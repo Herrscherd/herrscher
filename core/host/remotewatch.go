@@ -74,7 +74,7 @@ func awaitEntries(ctx context.Context, messages *hostMessages, category contract
 		}
 		select {
 		case <-ctx.Done():
-			return nil, wrapHost(messages, ctx.Err(), "remote.no_remote", map[string]any{"Category": category})
+			return nil, wrapHost(messages, ctx.Err(), msgRemoteNoRemote, map[string]any{"Category": category})
 		case <-watch.arrived:
 		}
 	}

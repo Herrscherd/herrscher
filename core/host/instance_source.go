@@ -49,39 +49,39 @@ func (o Options) idRequest() idRequest {
 	return idRequest{instance: o.Instance, owner: o.Owner, instanceFlag: o.InstanceFlag}
 }
 
-func (r idRequest) remedyKey() string {
+func (r idRequest) remedyKey() messageKey {
 	if r.instanceFlag {
-		return "serve.instance_id_remedy.flag"
+		return msgServeInstanceIDRemedyFlag
 	}
-	return "serve.instance_id_remedy.env"
+	return msgServeInstanceIDRemedyEnv
 }
 
-func (r idRequest) requestKey() string {
+func (r idRequest) requestKey() messageKey {
 	if r.instance.Value != "" {
 		return instanceSourceKey(r.instance.From)
 	}
 	return ownerSourceKey(r.owner.From)
 }
 
-func instanceSourceKey(from IDSource) string {
+func instanceSourceKey(from IDSource) messageKey {
 	switch from {
 	case IDFromFlag:
-		return "serve.id_source.instance_flag"
+		return msgServeIDSourceInstanceFlag
 	case IDFromEnv:
-		return "serve.id_source.instance_env"
+		return msgServeIDSourceInstanceEnv
 	case IDFromConfig:
-		return "serve.id_source.instance_config"
+		return msgServeIDSourceInstanceConfig
 	}
-	return "serve.id_source.instance_unknown"
+	return msgServeIDSourceInstanceUnknown
 }
 
-func ownerSourceKey(from IDSource) string {
+func ownerSourceKey(from IDSource) messageKey {
 	switch from {
 	case IDFromEnv:
-		return "serve.id_source.owner_env"
+		return msgServeIDSourceOwnerEnv
 	case IDFromConfig:
-		return "serve.id_source.owner_config"
+		return msgServeIDSourceOwnerConfig
 	case IDFromFlag:
 	}
-	return "serve.id_source.owner_unknown"
+	return msgServeIDSourceOwnerUnknown
 }

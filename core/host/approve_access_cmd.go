@@ -79,7 +79,7 @@ func approveAllowVerb(cliMessages *clitext.Messages, lang languageSource, approv
 func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsApprove, verbDeny).
 		Help(clitext.CmdHelpApproveDeny).
-		ValueParam("id", clitext.CmdParamApproveDenyID, false).
+		ValueParam("id", clitext.CmdParamApproveAllowID, false).
 		ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			approvalID := firstOf(input.Get("id"), input.Rest)

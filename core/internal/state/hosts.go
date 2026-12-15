@@ -8,9 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // LocalHost is the name of this machine. It is implicit: it always exists, it
@@ -18,13 +15,13 @@ import (
 const LocalHost = "local"
 
 // ErrUnknownFullPolicy reports a when-full setting that is neither wait nor refuse.
-var ErrUnknownFullPolicy = localized.NewSentinel(clitext.HostFaultWhenFullInvalid, "when-full must be wait or refuse")
+var ErrUnknownFullPolicy = errors.New("when-full must be wait or refuse")
 
 // ErrUnknownHost reports an update to a host that is not registered.
-var ErrUnknownHost = localized.NewSentinel(clitext.HostFaultUnknownHost, "no such host")
+var ErrUnknownHost = errors.New("no such host")
 
 // ErrHostExists reports an add of a host name that is already registered.
-var ErrHostExists = localized.NewSentinel(clitext.HostFaultHostExists, "the host is already registered")
+var ErrHostExists = errors.New("the host is already registered")
 
 // ErrHostFull reports a host whose live sessions and pending admissions fill its session limit.
 var ErrHostFull = errors.New("the host is at its session limit")
@@ -76,11 +73,14 @@ type Host struct {
 	MaxSessions int        `json:"maxsessions,omitempty"`
 	WhenFull    FullPolicy `json:"whenfull,omitempty"`
 	// Load is the 1-minute load average the last check read, and LoadAt when.
-	Load        *float64   `json:"load,omitempty"`
-	LoadAt      *time.Time `json:"loadat,omitempty"`
-	Cores       int        `json:"cores,omitempty"`
-	MemoryBytes uint64     `json:"memorybytes,omitempty"`
-	ResourcesAt *time.Time `json:"resourcesat,omitempty"`
+	Load            *float64   `json:"load,omitempty"`
+	LoadAt          *time.Time `json:"loadat,omitempty"`
+	Cores           int        `json:"cores,omitempty"`
+	MemoryBytes     uint64     `json:"memorybytes,omitempty"`
+	ResourcesAt     *time.Time `json:"resourcesat,omitempty"`
+	MemoryUsedBytes *uint64    `json:"memoryusedbytes,omitempty"`
+	Reachable       *bool      `json:"reachable,omitempty"`
+	ReachableAt     *time.Time `json:"reachableat,omitempty"`
 }
 
 // KnownHostsFile names the dedicated known_hosts file of host name, beside the state file.

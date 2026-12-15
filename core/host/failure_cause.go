@@ -14,7 +14,7 @@ type failureCause struct {
 }
 
 func localizeFailure(messages *clitext.Messages, language i18n.Language, params clitext.Params, err error, causes []failureCause) error {
-	if failure := messages.GitRefusalFailure(language, err); failure != nil {
+	if found, failure := messages.RefusalFailure(language, err); found {
 		return failure
 	}
 	for _, known := range causes {

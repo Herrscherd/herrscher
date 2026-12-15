@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func validateApprovalsMode(mode string) error {
@@ -49,7 +50,7 @@ func (h *Handler) hookFailedNote(name string, err error) string {
 	if key, params, ok := MaterializeProblem(err, ""); ok {
 		detail = h.text(key, params)
 	}
-	return "\n\n" + h.text(clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamErr: detail, clitext.ParamName: name})
+	return "\n\n" + h.text(clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamName: name}) + h.causeDetail(localized.CauseError(detail))
 }
 
 func (h *Handler) gatesApprovals(mode, vendor string) bool {

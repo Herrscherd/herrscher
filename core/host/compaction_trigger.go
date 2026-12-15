@@ -147,7 +147,7 @@ func (d *sessionDriver) runAutomatic(ctx context.Context, run compactionPass) bo
 		return false
 	}
 	if percent := d.compactPercent(); run.full && crossed(result.TokensAfter, d.contextLimit(), percent) {
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("compaction.no_effect", map[string]any{"Percent": percent})})
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgCompactionNoEffect, map[string]any{"Percent": percent})})
 	}
 	return true
 }

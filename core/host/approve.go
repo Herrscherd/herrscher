@@ -85,6 +85,10 @@ type approvalRules interface {
 	AddApprovalRule(rendered string) error
 }
 
+type approvalLedger interface {
+	RecordApproval(now time.Time) error
+}
+
 type riskJudge func(ctx context.Context, req approval.Request) (approval.Risk, error)
 
 // PendingApproval is one waiting request, as an operator sees it.
@@ -101,6 +105,7 @@ type approvalTable struct {
 	m        map[string]*pendingApproval
 	judge    riskJudge
 	rules    approvalRules
+	ledger   approvalLedger
 	warn     io.Writer
 	messages *hostMessages
 	lang     languageSource
@@ -121,18 +126,32 @@ func (t *approvalTable) withRules(rules approvalRules) *approvalTable {
 	return t
 }
 
+func (t *approvalTable) withLedger(ledger approvalLedger) *approvalTable {
+	t.ledger = ledger
+	return t
+}
+
+func (t *approvalTable) countGrant(answer approvalAnswer) {
+	if t.ledger == nil || answer.decision() != approval.Allow {
+		return
+	}
+	if err := t.ledger.RecordApproval(time.Now()); err != nil {
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalLedgerFailed, map[string]any{"Error": err.Error()})
+	}
+}
+
 func (t *approvalTable) withMessages(messages *hostMessages, lang languageSource) *approvalTable {
 	t.messages = messages
 	t.lang = lang
 	return t
 }
 
-func (t *approvalTable) text(key string, params map[string]any) string {
+func (t *approvalTable) text(key messageKey, params map[string]any) string {
 	return t.messages.text(t.lang(), key, params)
 }
 
 type denial struct {
-	key    string
+	key    messageKey
 	params map[string]any
 }
 
@@ -157,18 +176,18 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 		return risk.Decision()
 	}
 	if t.judge == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalSmartNoModel, displayedRequestParams(req))
 		return fallback
 	}
 	risk, err := t.judge(ctx, req)
 	if errors.Is(err, errNoRiskModel) {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalSmartNoModel, displayedRequestParams(req))
 		return fallback
 	}
 	if err != nil {
 		params := displayedRequestParams(req)
-		params["Detail"] = err.Error()
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_rate_failed", params)
+		params["Detail"] = err
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalSmartRateFailed, params)
 		return fallback
 	}
 	sessions.setVerdict(session, req, risk)
@@ -257,9 +276,9 @@ func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApprov
 	case verdict := <-pending.answer:
 		return verdict, denial{}
 	case <-time.After(wait):
-		return approvalVerdict{closed: approvalExpired}, denial{key: "approval.timeout", params: map[string]any{"Wait": humanWait(wait)}}
+		return approvalVerdict{closed: approvalExpired}, denial{key: msgApprovalTimeout, params: map[string]any{"Wait": humanWait(wait)}}
 	case <-ctx.Done():
-		return approvalVerdict{closed: approvalEnded}, denial{key: "approval.ended"}
+		return approvalVerdict{closed: approvalEnded}, denial{key: msgApprovalEnded}
 	}
 }
 
@@ -298,23 +317,23 @@ func closeApproval(approvals *approvalTable, pending *pendingApproval) (approval
 
 func modeDenial(mode approval.Mode) denial {
 	if mode == approval.ModePlan {
-		return denial{key: "approval.plan_mode"}
+		return denial{key: msgApprovalPlanMode}
 	}
-	return denial{key: "approval.policy_denied"}
+	return denial{key: msgApprovalPolicyDenied}
 }
 
 func operatorDenial(reason string) denial {
 	if reason == "" {
-		return denial{key: "approval.denied"}
+		return denial{key: msgApprovalDenied}
 	}
-	return denial{key: "approval.operator_refused", params: map[string]any{reasonParam: reason}}
+	return denial{key: msgApprovalOperatorRefused, params: map[string]any{detailParam: reason}}
 }
 
 func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(), denial) {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	if len(approvals.m) >= maxPendingApprovals {
-		return nil, denial{key: "approval.fleet_full", params: map[string]any{"Limit": maxPendingApprovals}}
+		return nil, denial{key: msgApprovalFleetFull, params: map[string]any{"Limit": maxPendingApprovals}}
 	}
 	mine := 0
 	for _, other := range approvals.m {
@@ -323,7 +342,7 @@ func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(
 		}
 	}
 	if mine >= maxPendingPerSession {
-		return nil, denial{key: "approval.session_full", params: map[string]any{"Session": pending.session, "Limit": maxPendingPerSession}}
+		return nil, denial{key: msgApprovalSessionFull, params: map[string]any{"Session": pending.session, "Limit": maxPendingPerSession}}
 	}
 	approvals.m[pending.id] = pending
 	return func() {
@@ -334,7 +353,7 @@ func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(
 }
 
 func (t *approvalTable) warnWaitTruncated(configured, bound time.Duration) {
-	warnTo(t.messages, t.warn, t.lang(), "approve.wait_truncated", map[string]any{waitParam: configured.String(), boundParam: bound.Round(time.Second).String()})
+	warnTo(t.messages, t.warn, t.lang(), msgApproveWaitTruncated, map[string]any{waitParam: configured.String(), boundParam: bound.Round(time.Second).String()})
 }
 
 func (t *approvalTable) requestOf(approvalID string) (approval.Request, bool) {
@@ -348,6 +367,14 @@ func (t *approvalTable) requestOf(approvalID string) (approval.Request, bool) {
 }
 
 func settleApproval(approvals *approvalTable, approvalID string, answer approvalAnswer) bool {
+	if !deliverApproval(approvals, approvalID, answer) {
+		return false
+	}
+	approvals.countGrant(answer)
+	return true
+}
+
+func deliverApproval(approvals *approvalTable, approvalID string, answer approvalAnswer) bool {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	pending := approvals.m[approvalID]
@@ -371,7 +398,7 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 		}
 		params := displayedRequestParams(pending.req)
 		params["Session"] = pending.session
-		warnTo(t.messages, t.warn, t.lang(), "approval.session_not_running", params)
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalSessionNotRunning, params)
 	case scopeAlways:
 		t.addRule(pending.req)
 	case scopeOnce, scopeDeny:
@@ -380,20 +407,20 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 
 func (t *approvalTable) addRule(req approval.Request) {
 	if hidesSubject(req) {
-		warnTo(t.messages, t.warn, t.lang(), "approval.secret_not_ruled", displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalSecretNotRuled, displayedRequestParams(req))
 		return
 	}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
 	if !ok {
-		warnTo(t.messages, t.warn, t.lang(), "approval.no_exact_subject", displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalNoExactSubject, displayedRequestParams(req))
 		return
 	}
 	if t.rules == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.no_rule_store", displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalNoRuleStore, displayedRequestParams(req))
 		return
 	}
 	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalRuleNotSaved, map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err})
 	}
 }
 

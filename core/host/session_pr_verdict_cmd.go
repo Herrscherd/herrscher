@@ -36,7 +36,7 @@ func (p sessionPRs) approveVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRApprove).
 		Help(clitext.CmdHelpSessionPRApprove).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return p.submitVerdict(ctx, input, contracts.ReviewVerdictApprove, clitext.SessionPRApproved)
@@ -47,7 +47,7 @@ func (p sessionPRs) requestChangesVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRRequestChanges).
 		Help(clitext.CmdHelpSessionPRRequestChanges).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return p.submitVerdict(ctx, input, contracts.ReviewVerdictRequestChanges, clitext.SessionPRChangesRequested)
@@ -58,7 +58,7 @@ func (p sessionPRs) mergeVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRMerge).
 		Help(clitext.CmdHelpSessionPRMerge).
 		Access(nsSession, contracts.LevelAdmin).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true).
 		Do(p.merge)
 }

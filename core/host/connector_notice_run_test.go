@@ -1,9 +1,11 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,8 +18,26 @@ import (
 
 const noticeRunFamily = "drive"
 
-func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowledged chan []string) {
+type markerWriter struct {
+	marker []byte
+	once   sync.Once
+	seen   chan struct{}
+}
+
+func newMarkerWriter(marker string) *markerWriter {
+	return &markerWriter{marker: []byte(marker), seen: make(chan struct{})}
+}
+
+func (w *markerWriter) Write(p []byte) (int, error) {
+	if bytes.Contains(p, w.marker) {
+		w.once.Do(func() { close(w.seen) })
+	}
+	return len(p), nil
+}
+
+func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowledged chan []string) (*markerWriter, func()) {
 	t.Helper()
+	heldBack := newMarkerWriter("connector notice held back")
 	fake := connectorstest.New(t, noticeRunFamily)
 	fake.SetNotify(5*time.Millisecond, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
 		return []contracts.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}, nil
@@ -41,12 +61,14 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		host.runNotifies(ctx, slog.New(slog.DiscardHandler), notices, func() []string { return sessions }, func() []Deps { return nil })
+		host.runNotifies(ctx, slog.New(slog.NewTextHandler(heldBack, nil)), notices, func() []string { return sessions }, func() []Deps { return nil })
 	}()
-	t.Cleanup(func() {
+	halt := func() {
 		stop()
 		<-done
-	})
+	}
+	t.Cleanup(halt)
+	return heldBack, halt
 }
 
 func TestAnAcknowledgedNoticeIsSentWhenThePostLanded(t *testing.T) {
@@ -64,10 +86,16 @@ func TestAnAcknowledgedNoticeIsSentWhenThePostLanded(t *testing.T) {
 
 func TestANoticeHeldBackIsNeverAcknowledged(t *testing.T) {
 	acknowledged := make(chan []string, 8)
-	runNoticeHost(t, operatorReaching(), []string{"alpha"}, acknowledged)
+	heldBack, halt := runNoticeHost(t, operatorReaching(), []string{"alpha"}, acknowledged)
+	select {
+	case <-heldBack.seen:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the notice was never considered for delivery")
+	}
+	halt()
 	select {
 	case ids := <-acknowledged:
 		t.Fatalf("acknowledged %v although no session reached the operator", ids)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }

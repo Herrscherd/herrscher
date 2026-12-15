@@ -117,7 +117,7 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 		clitext.ParamRole:    string(role),
 		clitext.ParamExpires: expires.Format(connTimeLayout),
 		clitext.ParamToken:   token,
-	}) + "\n" + reply.Text(clitext.HostOrgInviteWarning, nil), nil
+	}) + "\n" + reply.Text(clitext.ProjectInviteWarning, nil), nil
 }
 
 func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -131,7 +131,7 @@ func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang lan
 func joinOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	token := strings.TrimSpace(firstOperand(in))
 	if token == "" {
-		return "", wrapHost(messages, errOrgOperand, "org.token_missing", nil)
+		return "", wrapHost(messages, errOrgOperand, msgOrgTokenMissing, nil)
 	}
 	person, err := actingPerson(ctx, messages, store)
 	if err != nil {
@@ -215,7 +215,7 @@ func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *c
 	}
 	member, err := orgMemberOperand(input)
 	if err != nil {
-		return "", wrapHost(messages, err, "org.member_missing", nil)
+		return "", wrapHost(messages, err, msgOrgMemberMissing, nil)
 	}
 	actor, err := actingPerson(ctx, messages, store)
 	if err != nil {
@@ -285,7 +285,7 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 	}
 	if err = store.MoveConnectionToOrg(connID, org); err != nil {
 		if errors.Is(err, state.ErrConnectionAlreadyInOrg) {
-			return "", wrapHost(messages, err, "org.connection_in_org", map[string]any{"ID": connID, nameParam: org})
+			return "", wrapHost(messages, err, msgOrgConnectionInOrg, map[string]any{"ID": connID, nameParam: org})
 		}
 		return "", connectionStoreError(messages, err, connID)
 	}
@@ -296,7 +296,7 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 func orgTargetOf(messages *hostMessages, raw string) (string, error) {
 	org, isOrg := state.OrgOfOwner(strings.TrimSpace(raw))
 	if !isOrg || org == "" {
-		return "", wrapHost(messages, errOrgTargetWrong, "org.target_invalid", nil)
+		return "", wrapHost(messages, errOrgTargetWrong, msgOrgTargetInvalid, nil)
 	}
 	return org, nil
 }
@@ -304,7 +304,7 @@ func orgTargetOf(messages *hostMessages, raw string) (string, error) {
 func actingPerson(ctx context.Context, messages *hostMessages, store *state.State) (string, error) {
 	person, err := requiredPersonOf(store, principalOf(ctx))
 	if err != nil {
-		return "", wrapHost(messages, state.ErrOrgNotMember, "org.no_person", nil)
+		return "", wrapHost(messages, state.ErrOrgNotMember, msgOrgNoPerson, nil)
 	}
 	return person, nil
 }
@@ -319,10 +319,10 @@ func firstOperand(input contracts.Input) string {
 func orgNameOf(messages *hostMessages, in contracts.Input) (string, error) {
 	name := strings.TrimSpace(firstOperand(in))
 	if name == "" {
-		return "", wrapHost(messages, errOrgOperand, "org.name_missing", nil)
+		return "", wrapHost(messages, errOrgOperand, msgOrgNameMissing, nil)
 	}
 	if strings.ContainsAny(name, " \t\n:") {
-		return "", wrapHost(messages, errOrgOperand, "org.name_invalid", nil)
+		return "", wrapHost(messages, errOrgOperand, msgOrgNameInvalid, nil)
 	}
 	return name, nil
 }
@@ -334,28 +334,28 @@ func orgRoleOf(messages *hostMessages, raw string) (state.OrgRole, error) {
 	case orgRoleAdminArg:
 		return state.OrgRoleAdmin, nil
 	}
-	return "", wrapHost(messages, errOrgRoleWord, "org.role_invalid", nil)
+	return "", wrapHost(messages, errOrgRoleWord, msgOrgRoleInvalid, nil)
 }
 
 func orgStoreError(messages *hostMessages, err error, org, person string) error {
 	var roleErr *state.OrgRoleError
 	switch {
 	case errors.Is(err, state.ErrOrgExists):
-		return wrapHost(messages, err, "org.exists", map[string]any{nameParam: org})
+		return wrapHost(messages, err, msgOrgExists, map[string]any{nameParam: org})
 	case errors.Is(err, state.ErrOrgUnknown):
-		return wrapHost(messages, err, "org.unknown", map[string]any{nameParam: org})
+		return wrapHost(messages, err, msgOrgUnknown, map[string]any{nameParam: org})
 	case errors.Is(err, state.ErrOrgNotMember):
-		return wrapHost(messages, err, "org.not_member", map[string]any{nameParam: org, "Person": person})
+		return wrapHost(messages, err, msgOrgNotMember, map[string]any{nameParam: org, "Person": person})
 	case errors.As(err, &roleErr):
-		return wrapHost(messages, err, "org.role", map[string]any{nameParam: org, "Role": string(roleErr.Required)})
+		return wrapHost(messages, err, msgOrgRole, map[string]any{nameParam: org, "Role": string(roleErr.Required)})
 	case errors.Is(err, state.ErrOrgLastAdmin):
-		return wrapHost(messages, err, "org.last_admin", map[string]any{nameParam: org})
+		return wrapHost(messages, err, msgOrgLastAdmin, map[string]any{nameParam: org})
 	case errors.Is(err, state.ErrOrgOwnsConnections):
-		return wrapHost(messages, err, "org.owns_connections", map[string]any{nameParam: org})
+		return wrapHost(messages, err, msgOrgOwnsConnections, map[string]any{nameParam: org})
 	case errors.Is(err, state.ErrInviteExpired):
-		return wrapHost(messages, err, "org.invite_expired", nil)
+		return wrapHost(messages, err, msgOrgInviteExpired, nil)
 	case errors.Is(err, state.ErrInviteUnknown):
-		return wrapHost(messages, err, "org.invite_unknown", nil)
+		return wrapHost(messages, err, msgOrgInviteUnknown, nil)
 	}
 	return err
 }

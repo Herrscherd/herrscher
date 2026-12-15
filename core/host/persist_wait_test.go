@@ -17,5 +17,5 @@ func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 }
 
 func persistOverrunText(h *hub) string {
-	return newHostMessages().text(h.textLanguage()(), "warn.persist_overrun", map[string]any{graceParam: persistWriteGrace.String()})
+	return newHostMessages().text(h.textLanguage()(), msgWarnPersistOverrun, map[string]any{graceParam: persistWriteGrace.String()})
 }

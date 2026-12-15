@@ -86,9 +86,9 @@ func outcomeSummary(cliMessages *clitext.Messages, lang i18n.Language, outcome d
 	case outcome.Refreshed:
 		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
 	case outcome.Kept:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryKept, clitext.Params{clitext.ParamErr: outcome.Err})
+		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	default:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryStatic, clitext.Params{clitext.ParamErr: outcome.Err})
+		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryStatic, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	}
 }
 

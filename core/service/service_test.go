@@ -936,3 +936,45 @@ func TestDefaultConfigNamesThePluginWithARawHelpKey(t *testing.T) {
 		t.Fatalf("DefaultConfig() error %q does not name the plugin and setting", err)
 	}
 }
+
+func TestHostEnvHelpRendersByItsTypedKey(t *testing.T) {
+	translator := clitext.For(i18n.French)
+	got, err := renderHelp(translator, envHelp{host: clitext.SettingTerminalLearn})
+	if err != nil {
+		t.Fatalf("renderHelp(host) error = %v", err)
+	}
+	want, err := clitext.Text(i18n.French, clitext.SettingTerminalLearn, nil)
+	if err != nil {
+		t.Fatalf("clitext.Text error = %v", err)
+	}
+	if got == "" || got != want {
+		t.Fatalf("renderHelp(host) = %q, want %q", got, want)
+	}
+}
+
+func TestPluginEnvHelpRendersByItsExternalKey(t *testing.T) {
+	registerGatewaySetting(t, fakeGateway("fake", "Bot token", "Jeton du bot"))
+	translator := clitext.For(i18n.French)
+	got, err := renderHelp(translator, envHelp{plugin: "fake.setting.token"})
+	if err != nil {
+		t.Fatalf("renderHelp(plugin) error = %v", err)
+	}
+	if got != "Jeton du bot" {
+		t.Fatalf("renderHelp(plugin) = %q, want %q", got, "Jeton du bot")
+	}
+}
+
+func TestPluginEnvHelpUndeclaredKeyIsAnError(t *testing.T) {
+	translator := clitext.For(i18n.French)
+	_, err := renderHelp(translator, envHelp{plugin: "Bot token raw"})
+	if !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("renderHelp(plugin raw) error = %v, want clitext.ErrUndeclaredKey", err)
+	}
+}
+
+func TestEnvHelpEmptyRendersNothing(t *testing.T) {
+	got, err := renderHelp(clitext.For(i18n.French), envHelp{})
+	if err != nil || got != "" {
+		t.Fatalf("renderHelp(empty) = %q, %v, want empty and nil", got, err)
+	}
+}

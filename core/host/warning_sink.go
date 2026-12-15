@@ -102,7 +102,7 @@ func newWarningSink(messages *hostMessages, out io.Writer, lostLine func(lost in
 		commands:     make(chan func(), warningCommandLimit),
 		finished:     make(chan struct{}),
 		budget:       warningWriteBudget,
-		stillRunning: func() string { return messages.text(i18n.English, "warn.write_still_running", nil) },
+		stillRunning: func() string { return messages.text(i18n.English, msgWarnWriteStillRunning, nil) },
 		log:          boundedLog{logger: logger},
 	}
 	created.idleWait = created.budget

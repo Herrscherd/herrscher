@@ -57,7 +57,7 @@ type gitCommitView struct {
 func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "git").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionGit).
-		Param(paramName, clitext.CmdParamSessionGitName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			target, err := resolveSessionGit(ctx, messages, lang, store, in.Get(paramName))
 			if err != nil {
@@ -75,7 +75,7 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 func sessionGitFailures() []failureCause {
 	return []failureCause{
 		{errSessionGitDetached, clitext.SessionGitDetached},
-		{sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
 		{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
 		{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
 		{errSessionGitRead, clitext.SessionGitRead},

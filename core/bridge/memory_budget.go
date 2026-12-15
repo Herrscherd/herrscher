@@ -103,7 +103,7 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 		return messages.render(lang, "memory.budget.floor", map[string]any{agentParam: floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
 	}
 	if read, ok := errors.AsType[*budgetReadError](err); ok {
-		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
+		return messages.renderCaused(lang, read.key(), nil, budgetCause(read.err))
 	}
 	broken, ok := budgetErrorOf(err, agent.BudgetMemory)
 	if !ok {
@@ -113,7 +113,7 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	if broken.Directory {
 		key = "memory.budget.directory"
 	}
-	return messages.render(lang, key, map[string]any{agentParam: broken.Name, detailParam: budgetCause(broken.Err)})
+	return messages.renderCaused(lang, key, map[string]any{agentParam: broken.Name}, budgetCause(broken.Err))
 }
 
 func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {

@@ -9,7 +9,7 @@ import (
 func (h *Handler) admitWorkdir(sess state.Session) error {
 	if _, gone := supervision.MissingDir(sess); gone {
 		if err := h.persisted(func() error { return h.st.HoldPausedReason(sess.Name, state.PausedWorkdirGone) }); err != nil {
-			return h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+			return h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 		}
 		return sessionWorkdirGoneError(h.messages, h.currentLanguage(), sess.Name)
 	}

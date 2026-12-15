@@ -147,7 +147,7 @@
   {
     "id": "cli.error.line",
     "description": "Ligne écrite sur la sortie d'erreur avant qu'une commande échoue",
-    "other": "herrscher : {{.Message}}"
+    "other": "herrscher"
   },
   {
     "id": "cli.command.unknown",
@@ -182,7 +182,7 @@
   {
     "id": "cli.process.not_hardened",
     "description": "Avertissement quand le processus ne peut pas empêcher les autres processus de son utilisateur de lire son environnement et sa mémoire",
-    "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
+    "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire (le démarrage se poursuit)"
   },
   {
     "id": "cli.plugin.env_prefix_refused",
@@ -212,12 +212,12 @@
   {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
-    "other": "ouverture du fichier d'environnement : {{.Err}}"
+    "other": "ouverture du fichier d'environnement"
   },
   {
     "id": "cli.env.set_failed",
     "description": "Erreur quand une variable du fichier d'environnement ne peut pas être définie",
-    "other": "définition de {{.Key}} : {{.Err}}"
+    "other": "définition de {{.Key}}"
   },
   {
     "id": "cli.flag.channel",
@@ -257,17 +257,17 @@
   {
     "id": "cli.plugin_host.failed",
     "description": "Erreur relayée par plugin-host",
-    "other": "plugin-host : {{.Err}}"
+    "other": "plugin-host"
   },
   {
     "id": "cli.plugin_host.orchestrator",
     "description": "Erreur du plugin orchestrateur",
-    "other": "plugin-host orchestrateur : {{.Err}}"
+    "other": "plugin-host orchestrateur"
   },
   {
     "id": "cli.plugin_host.backend",
     "description": "Erreur du plugin backend",
-    "other": "plugin-host backend : {{.Err}}"
+    "other": "plugin-host backend"
   },
   {
     "id": "cli.plugin_host.no_orchestrator",
@@ -282,7 +282,7 @@
   {
     "id": "cli.skills.retire_failed",
     "description": "Avertissement quand les compétences plus livrées ne peuvent pas être retirées",
-    "other": "herrscher : retrait des compétences qui ne sont plus livrées : {{.Err}}"
+    "other": "herrscher : retrait des compétences qui ne sont plus livrées"
   },
   {
     "id": "cli.skills.removed",
@@ -322,12 +322,12 @@
   {
     "id": "cli.skills.not_configured",
     "description": "Notice d'un plugin de compétences ignoré faute de configuration",
-    "other": "herrscher : compétences non configurées, ignorées : {{.Kind}} : {{.Err}}"
+    "other": "herrscher : compétences non configurées, ignorées : {{.Kind}}"
   },
   {
     "id": "cli.skills.plugin_failed",
     "description": "Notice d'un plugin qui n'a fourni aucune compétence",
-    "other": "herrscher : aucune compétence du plugin {{.Kind}} : {{.Err}}"
+    "other": "herrscher : aucune compétence du plugin {{.Kind}}"
   },
   {
     "id": "cli.skills.no_content",
@@ -337,7 +337,7 @@
   {
     "id": "cli.skills.install_failed",
     "description": "Notice d'un plugin dont les compétences ne peuvent pas être installées",
-    "other": "herrscher : installation des compétences du plugin {{.Kind}} : {{.Err}}"
+    "other": "herrscher : installation des compétences du plugin {{.Kind}}"
   },
   {
     "id": "cli.skills.duplicate",
@@ -382,17 +382,17 @@
   {
     "id": "cli.serve.gateway_skipped",
     "description": "Ligne d'erreur pour une passerelle écartée parce que sa configuration est absente",
-    "other": "herrscher : passerelle non configurée, ignorée : {{.Failure}}"
+    "other": "herrscher : passerelle non configurée, ignorée"
   },
   {
     "id": "cli.serve.gateway_retrying",
     "description": "Ligne d'erreur pour une passerelle encore indisponible au démarrage, avant le prochain essai",
-    "other": "herrscher : passerelle pas encore prête : {{.Failure}} ; nouvel essai dans {{.Wait}}"
+    "other": "herrscher : passerelle pas encore prête ; nouvel essai dans {{.Wait}}"
   },
   {
     "id": "cli.serve.gateway_unavailable",
     "description": "Ligne d'erreur pour une passerelle restée indisponible au démarrage",
-    "other": "herrscher : passerelle indisponible : {{.Failure}}"
+    "other": "herrscher : passerelle indisponible"
   },
   {
     "id": "cli.serve.gateway_none",
@@ -407,7 +407,7 @@
   {
     "id": "cli.serve.gateway_commands",
     "description": "Erreur quand les commandes des passerelles ne peuvent pas être rattachées",
-    "other": "commandes de passerelle : {{.Err}}"
+    "other": "commandes de passerelle"
   },
   {
     "id": "cli.serve.session_started",
@@ -427,7 +427,7 @@
   {
     "id": "cli.bare.daemon_start_failed",
     "description": "Erreur quand le démon lancé par un herrscher nu se termine ou ne peut pas être lancé",
-    "other": "Le démon herrscher n’a pas démarré : {{.Err}}. Les détails sont dans {{.Path}}."
+    "other": "Le démon herrscher n’a pas démarré, les détails sont dans {{.Path}}"
   },
   {
     "id": "cli.bare.daemon_start_timeout",
@@ -437,7 +437,7 @@
   {
     "id": "cli.serve.session_failed",
     "description": "Erreur d'un prompt dont la session n'a pas répondu",
-    "other": "session {{.Name}} : {{.Err}}"
+    "other": "la session {{.Name}}"
   },
   {
     "id": "cli.bridge.flag.session",
@@ -542,7 +542,7 @@
   {
     "id": "cli.bridge.env_stdin_failed",
     "description": "Erreur quand une ligne KEY=VALUE lue sur l'entrée standard ne peut pas être posée dans l'environnement",
-    "other": "application de {{.Key}} depuis l'entrée standard : {{.Err}}"
+    "other": "application de {{.Key}} depuis l'entrée standard"
   },
   {
     "id": "cli.service.usage",
@@ -622,7 +622,7 @@
   {
     "id": "cli.service.not_checkout.no_module",
     "description": "Erreur : le dossier source n'a pas de fichier go.mod",
-    "other": "pas un dépôt source de herrscher (pas de go.mod) : {{.Path}} : {{.Err}}"
+    "other": "pas un dépôt source de herrscher (pas de go.mod) : {{.Path}}"
   },
   {
     "id": "cli.service.not_checkout.wrong_module",
@@ -642,47 +642,47 @@
   {
     "id": "cli.service.git_pull_failed",
     "description": "Erreur : git pull --ff-only a échoué sur le dépôt source",
-    "other": "git pull : {{.Err}} : {{.Output}}"
+    "other": "git pull : {{.Output}}"
   },
   {
     "id": "cli.service.go_build_failed",
     "description": "Erreur : go build a échoué sur le dépôt source",
-    "other": "go build : {{.Err}} : {{.Output}}"
+    "other": "go build : {{.Output}}"
   },
   {
     "id": "cli.service.go_build_for_failed",
     "description": "Erreur : go build a échoué pour une autre plateforme",
-    "other": "go build ({{.OS}}/{{.Arch}}) : {{.Err}} : {{.Output}}"
+    "other": "go build ({{.OS}}/{{.Arch}}) : {{.Output}}"
   },
   {
     "id": "cli.service.smoke_failed",
     "description": "Erreur : le binaire fraîchement compilé ne répond pas à --help",
-    "other": "le nouveau binaire échoue au test de fumée ({{.Path}} --help) : {{.Err}} : {{.Output}}"
+    "other": "le nouveau binaire échoue au test de fumée ({{.Path}} --help) : {{.Output}}"
   },
   {
     "id": "cli.service.locate_binary",
     "description": "Erreur : le chemin du binaire herrscher en cours d'exécution est illisible",
-    "other": "localisation du binaire herrscher : {{.Err}}"
+    "other": "localisation du binaire herrscher"
   },
   {
     "id": "cli.service.locate_home",
     "description": "Erreur : le dossier personnel est introuvable",
-    "other": "localisation du dossier personnel : {{.Err}}"
+    "other": "localisation du dossier personnel"
   },
   {
     "id": "cli.service.stat_failed",
     "description": "Erreur : un fichier du service ne peut pas être examiné",
-    "other": "impossible d'examiner {{.Path}} : {{.Err}}"
+    "other": "impossible d'examiner {{.Path}}"
   },
   {
     "id": "cli.service.mkdir_failed",
     "description": "Erreur : un dossier du service ne peut pas être créé",
-    "other": "création du dossier {{.Path}} : {{.Err}}"
+    "other": "création du dossier {{.Path}}"
   },
   {
     "id": "cli.service.write_failed",
     "description": "Erreur : un fichier du service ne peut pas être écrit",
-    "other": "écriture de {{.Path}} : {{.Err}}"
+    "other": "écriture de {{.Path}}"
   },
   {
     "id": "cli.service.note.unit_path",
@@ -712,7 +712,7 @@
   {
     "id": "cli.account.resolve_home",
     "description": "Erreur : herrscher account ne trouve pas le dossier personnel",
-    "other": "dossier personnel introuvable : {{.Err}}"
+    "other": "dossier personnel introuvable"
   },
   {
     "id": "cli.account.default",
@@ -720,8 +720,8 @@
     "other": "{{.Vendor}} par défaut : {{.Name}}"
   },
   {
-    "id": "cli.account.default_marker",
-    "description": "Liste : marque le profil qui est le défaut de son fournisseur",
+    "id": "cli.default_marker",
+    "description": "Marque le défaut d'un groupe : le profil par défaut de son fournisseur, ou le genre qu'une catégorie utilise par défaut",
     "other": "(par défaut)"
   },
   {
@@ -747,7 +747,7 @@
   {
     "id": "cli.account.login_failed",
     "description": "Erreur : la connexion du fournisseur pour un nouveau profil a échoué, et son dossier est conservé",
-    "other": "connexion {{.Vendor}} pour {{.Name}} : {{.Err}} (le dossier du profil est conservé, relancez add ou supprimez-le)"
+    "other": "connexion {{.Vendor}} pour {{.Name}} échouée, le dossier du profil est conservé, relancez add ou supprimez-le"
   },
   {
     "id": "cli.account.added",
@@ -762,7 +762,7 @@
   {
     "id": "cli.account.read_confirmation",
     "description": "Erreur : la réponse à la question de suppression n'a pas pu être lue",
-    "other": "lecture de la confirmation : {{.Err}}"
+    "other": "lecture de la confirmation"
   },
   {
     "id": "cli.account.cancelled",
@@ -783,12 +783,12 @@
   {
     "id": "cli.env.vault_read",
     "description": "Erreur : le coffre n'a pas pu être lu pour charger ses variables d'environnement",
-    "other": "lecture du coffre : {{.Err}}"
+    "other": "lecture du coffre"
   },
   {
     "id": "cli.env.read_failed",
     "description": "Erreur : le fichier d'environnement a été ouvert mais n'a pas pu être lu jusqu'au bout",
-    "other": "lecture du fichier d'environnement : {{.Err}}"
+    "other": "lecture du fichier d'environnement"
   },
   {
     "id": "cli.transport.announce_key_unset",
@@ -798,7 +798,7 @@
   {
     "id": "cli.transport.announce_key_invalid",
     "description": "Erreur : la clé d'annonce est définie mais refusée par le transport",
-    "other": "HERRSCHER_ANNOUNCE_KEY : {{.Err}}"
+    "other": "HERRSCHER_ANNOUNCE_KEY"
   },
   {
     "id": "cli.manage.plugin.usage",
@@ -943,27 +943,22 @@
   {
     "id": "cli.manage.read_failed",
     "description": "Error: a file could not be read",
-    "other": "lecture de {{.Path}} : {{.Err}}"
-  },
-  {
-    "id": "cli.manage.write_failed",
-    "description": "Error: a file could not be written",
-    "other": "écriture de {{.Path}} : {{.Err}}"
+    "other": "lecture de {{.Path}}"
   },
   {
     "id": "cli.manage.save_failed",
     "description": "Error: the composition files could not be saved before a change",
-    "other": "sauvegarde de {{.Path}} : {{.Err}}"
+    "other": "sauvegarde de {{.Path}}"
   },
   {
     "id": "cli.manage.restore_failed",
     "description": "Error: the composition files could not be put back after a failure",
-    "other": "restauration de {{.Path}} : {{.Err}}"
+    "other": "restauration de {{.Path}}"
   },
   {
     "id": "cli.manage.command_failed",
     "description": "Error: a command run by the verb failed",
-    "other": "échec de {{.Name}} : {{.Err}}"
+    "other": "échec de {{.Name}}"
   },
   {
     "id": "cli.manage.unknown_kind.listed",
@@ -979,11 +974,6 @@
     "id": "cli.manage.empty_stack",
     "description": "Error: every category of the wizard or flags was set to none",
     "other": "pile vide : toutes les catégories sont à none"
-  },
-  {
-    "id": "cli.manage.default_tag",
-    "description": "List: the mark of the kind that a category uses by default",
-    "other": "(par défaut)"
   },
   {
     "id": "cli.manage.unknown_action",
@@ -1028,17 +1018,17 @@
   {
     "id": "cli.manage.go_list_parse_module",
     "description": "Erreur : la sortie de go list -m -json pour un module n'a pas pu être lue",
-    "other": "analyse de go list -m -json {{.Module}}@{{.Version}} : {{.Err}}"
+    "other": "analyse de go list -m -json {{.Module}}@{{.Version}}"
   },
   {
     "id": "cli.manage.go_list_parse",
     "description": "Erreur : la sortie de go list -m -json n'a pas pu être lue",
-    "other": "analyse de go list -m -json : {{.Err}}"
+    "other": "analyse de go list -m -json"
   },
   {
     "id": "cli.manage.go_list",
     "description": "Erreur : l'outil go a refusé un appel à go list",
-    "other": "go list {{.Args}} : {{.Err}} : {{.Output}}"
+    "other": "échec de go list {{.Args}} ({{.Output}})"
   },
   {
     "id": "cli.manage.no_versions",
@@ -1137,9 +1127,14 @@
     "other": "échec de la compilation ; {{.Path}} restauré"
   },
   {
+    "id": "cli.manage.write_failed",
+    "description": "Error: a file could not be written",
+    "other": "écriture de {{.Path}}"
+  },
+  {
     "id": "cli.manage.seed_failed",
     "description": "Error: setup could not copy .env.example to .env",
-    "other": "amorçage de {{.Path}} : {{.Err}}"
+    "other": "amorçage de {{.Path}}"
   },
   {
     "id": "cli.manage.seeded",
@@ -1149,7 +1144,7 @@
   {
     "id": "cli.manage.env_write_failed",
     "description": "Error: setup could not write the secrets",
-    "other": "écriture des secrets : {{.Err}}"
+    "other": "écriture des secrets"
   },
   {
     "id": "cli.manage.route.policy_all",
@@ -1379,9 +1374,13 @@
   {
     "id": "cli.session.close.unsaved",
     "description": "Erreur de fermeture de session dont la suppression n'a pas pu être écrite dans le fichier d'état : la session est remise en place, arrêtée, et reste listée",
-    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée ({{.Err}}) : elle reste listée et arrêtée tant que ce démon tourne. Rétablissez l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."
+    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée : elle reste listée et arrêtée tant que ce démon tourne. Rétablissez l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus"
   },
-  {"id": "cli.session.workdir_gone", "description": "Erreur d'une reprise de session refusée parce que son dossier n'existe plus, Name nomme la session", "other": "la session {{.Name}} ne peut pas être reprise, son dossier n'existe plus. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier."},
+  {
+    "id": "cli.session.workdir_gone",
+    "description": "Erreur d'une reprise de session refusée parce que son dossier n'existe plus, Name nomme la session",
+    "other": "la session {{.Name}} ne peut pas être reprise, son dossier n'existe plus. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier."
+  },
   {
     "id": "cli.session.closed",
     "description": "Confirmation de la fermeture d'une session, avant une éventuelle note sur le salon",
@@ -1405,17 +1404,17 @@
   {
     "id": "cli.session.channel.left_open",
     "description": "Note après la fermeture ou l'archivage d'une session dont le salon n'a pas pu être archivé",
-    "other": "⚠️ le salon est resté ouvert : {{.Err}}"
+    "other": "⚠️ le salon est resté ouvert"
   },
   {
     "id": "cli.session.rename.transcript_left",
     "description": "Note après un renommage dont la transcription n'a pas pu être déplacée",
-    "other": "⚠️ la transcription est restée sous {{.Name}} : {{.Err}}"
+    "other": "⚠️ la transcription est restée sous {{.Name}}"
   },
   {
     "id": "cli.session.rename.participants_left",
     "description": "Note après un renommage dont le journal des participants n'a pas pu être déplacé",
-    "other": "⚠️ le journal des participants est resté sous {{.Name}} : {{.Err}}"
+    "other": "⚠️ le journal des participants est resté sous {{.Name}}"
   },
   {
     "id": "cli.session.rename.schedule_owns",
@@ -1441,7 +1440,7 @@
   {
     "id": "cli.session.move.origin_left",
     "description": "Note ajoutée à la réponse quand l'ancien worktree n'a pas pu être retiré après le déplacement",
-    "other": "l'ancien worktree de {{.Name}} reste sur son hôte d'origine : {{.Err}}"
+    "other": "l'ancien worktree de {{.Name}} reste sur son hôte d'origine"
   },
   {
     "id": "cli.session.move.deferred",
@@ -1451,7 +1450,7 @@
   {
     "id": "cli.session.move.deferred_failed",
     "description": "Notice seeded into a session whose deferred move failed: it stayed on its origin host, and why",
-    "other": "le déplacement de {{.Name}} vers {{.Host}} n'a pas eu lieu, la session reste sur son hôte d'origine : {{.Err}}"
+    "other": "le déplacement de {{.Name}} vers {{.Host}} n'a pas eu lieu, la session reste sur son hôte d'origine"
   },
   {
     "id": "cli.help.cmd.session.move",
@@ -1546,17 +1545,17 @@
   {
     "id": "cli.host.fault.move_stopped",
     "description": "Erreur de session move arrêtée à une de ses étapes, avec l'étape et sa cause",
-    "other": "le déplacement de session s'est arrêté à l'étape {{.Stage}} et la session reste sur son hôte d'origine : {{.Err}}"
+    "other": "le déplacement de session s'est arrêté à l'étape {{.Stage}} et la session reste sur son hôte d'origine"
   },
   {
     "id": "cli.host.fault.move_partial",
     "description": "Note ajoutée à une session move arrêtée quand la destination peut garder une copie partielle",
-    "other": "(la destination peut contenir une copie partielle : supprimez-la à la main, nettoyage : {{.Err}})"
+    "other": "(la destination peut contenir une copie partielle : supprimez-la à la main, le nettoyage a échoué)"
   },
   {
     "id": "cli.host.fault.move_state_at_destination",
     "description": "Erreur de session move dont l'origine n'a pas pu être rétablie dans l'état du démon",
-    "other": "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main ({{.Err}})"
+    "other": "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main"
   },
   {
     "id": "cli.host.fault.move_stage_transcript",
@@ -1591,7 +1590,7 @@
   {
     "id": "cli.host.fault.move_stage_commit",
     "description": "Nom de l'étape d'enregistrement d'une session move",
-    "other": "enregistrement"
+    "other": "validation"
   },
   {
     "id": "cli.host.fault.move_not_worktree",
@@ -1651,17 +1650,17 @@
   {
     "id": "cli.session.switch.restart_restored",
     "description": "Erreur de session switch quand le redémarrage du backend a échoué et que la session a été remise sur sa cible précédente",
-    "other": "redémarrage backend : {{.Err}} (session {{.Name}} restaurée sur {{.Vendor}})"
+    "other": "redémarrage backend échoué (session {{.Name}} restaurée sur {{.Vendor}})"
   },
   {
     "id": "cli.session.switch.prepare_kept",
     "description": "Erreur de session switch quand l'espace de travail de la nouvelle cible n'a pas pu être préparé et que la session est restée sur sa cible",
-    "other": "espace de travail non préparé : {{.Err}} (session {{.Name}} reste sur {{.Vendor}})"
+    "other": "espace de travail non préparé (session {{.Name}} reste sur {{.Vendor}})"
   },
   {
     "id": "cli.session.switch.restart_lost",
     "description": "Erreur de session switch quand le redémarrage du backend a échoué et que la cible précédente n'a pas pu non plus être restaurée",
-    "other": "redémarrage backend : {{.Err}} ; le retour arrière a échoué, session {{.Name}} hors service : {{.RollbackErr}}"
+    "other": "redémarrage backend échoué, le retour arrière a échoué aussi, session {{.Name}} hors service"
   },
   {
     "id": "cli.session.approvals.unenforced",
@@ -1691,7 +1690,7 @@
   {
     "id": "cli.session.approvals.hook_failed",
     "description": "Avertissement à la création de session : le point d'accroche des approbations n'a pas pu être écrit, la session tourne sans contrôle (Err est la cause)",
-    "other": "⚠️ approbations : le point d'accroche n'a pas pu être écrit ({{.Err}}), donc **{{.Name}}** tourne sans contrôle."
+    "other": "⚠️ approbations : le point d'accroche n'a pas pu être écrit, donc **{{.Name}}** tourne sans contrôle"
   },
   {
     "id": "cli.session.banner.ready",
@@ -1786,7 +1785,7 @@
   {
     "id": "cli.session.account.vendor_default",
     "description": "Libellé de compte : le compte par défaut du fournisseur, quand aucun profil n'est choisi",
-    "other": "le défaut du vendeur"
+    "other": "le défaut du fournisseur"
   },
   {
     "id": "cli.session.account.native",
@@ -1804,13 +1803,8 @@
     "other": "régler le profil de compte d'une session : un nom de profil, native pour la connexion propre à la machine, ou vide pour le défaut du fournisseur ; une session avec une conversation sous un autre compte a besoin de fresh"
   },
   {
-    "id": "cli.help.param.session.accounts.name",
-    "description": "Help of the --name param of the command session accounts",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.set_account.name",
-    "description": "Help of the --name param of the command session set-account",
+    "id": "cli.help.param.session.name",
+    "description": "Help of the --name param of the session commands",
     "other": "nom de la session"
   },
   {
@@ -1894,16 +1888,6 @@
     "other": "démarrer une nouvelle session à partir d'un point de contrôle, dans son propre worktree ; l'originale reste telle quelle"
   },
   {
-    "id": "cli.help.param.session.checkpoints.name",
-    "description": "Help of the --name param of the command session checkpoints",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.rewind.name",
-    "description": "Help of the --name param of the command session rewind",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.rewind.to",
     "description": "Help of the --to param of the command session rewind",
     "other": "numéro du point de contrôle, tel que listé par session checkpoints"
@@ -1914,19 +1898,9 @@
     "other": "code, conversation ou les deux"
   },
   {
-    "id": "cli.help.param.session.undo.name",
-    "description": "Help of the --name param of the command session undo",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.fork.name",
     "description": "Help of the --name param of the command session fork",
     "other": "session à bifurquer"
-  },
-  {
-    "id": "cli.help.param.session.fork.to",
-    "description": "Help of the --to param of the command session fork",
-    "other": "numéro du point de contrôle, tel que listé par session checkpoints"
   },
   {
     "id": "cli.help.param.session.fork.as",
@@ -2001,21 +1975,11 @@
   {
     "id": "cli.help.commands_warning",
     "description": "Avertissement affiché sous la liste des commandes quand des textes d'aide ne sont pas rendus",
-    "other": "certains textes d'aide ne sont pas rendus, la liste ci-dessus reste complète : {{.Err}}"
+    "other": "certains textes d'aide ne sont pas rendus, la liste ci-dessus reste complète"
   },
   {
     "id": "cli.help.param.memory.locate.key",
     "description": "Help of the --key param of the command memory locate",
-    "other": "clé du nœud"
-  },
-  {
-    "id": "cli.help.param.memory.forget.key",
-    "description": "Help of the --key param of the command memory forget",
-    "other": "clé du nœud"
-  },
-  {
-    "id": "cli.help.param.memory.record.key",
-    "description": "Help of the --key param of the command memory record",
     "other": "clé du nœud"
   },
   {
@@ -2109,11 +2073,6 @@
     "other": "un nom lisible pour `role list` ; il ne décide de rien"
   },
   {
-    "id": "cli.help.param.role.revoke.principal",
-    "description": "Help of the --principal param of the command role revoke",
-    "other": "qui, tel que l'écrit `role list` ; accepte aussi un argument nu"
-  },
-  {
     "id": "cli.help.param.role.show.principal",
     "description": "Help of the --principal param of the command role show",
     "other": "qui, tel que l'écrit `role list` ; accepte aussi un argument nu"
@@ -2122,11 +2081,6 @@
     "id": "cli.help.cmd.session.shell",
     "description": "Help of the command session shell",
     "other": "lance une commande dans le dossier de la session, après la politique d'approbation ; sa sortie entre dans le prochain message"
-  },
-  {
-    "id": "cli.help.param.session.shell.name",
-    "description": "Help of the --name param of the command session shell",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.shell.cmd",
@@ -2199,16 +2153,6 @@
     "other": "régler le seuil de compaction automatique d'une session, en pourcentage de sa fenêtre de contexte : 0 le désactive, vide revient au défaut de la configuration"
   },
   {
-    "id": "cli.help.param.session.seen.name",
-    "description": "Help of the --name param of the command session seen",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.seed.name",
-    "description": "Help of the --name param of the command session seed",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.seed.task",
     "description": "Help of the --task param of the command session seed",
     "other": "tâche d'ouverture"
@@ -2222,11 +2166,6 @@
     "id": "cli.help.param.session.seed.timeout",
     "description": "Help of the --timeout param of the command session seed",
     "other": "plafonner ce tour (durée Go, ex. 30m) ; par défaut HERRSCHER_SEED_TIMEOUT, puis 120s"
-  },
-  {
-    "id": "cli.help.param.session.send.name",
-    "description": "Help of the --name param of the command session send",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.send.text",
@@ -2249,16 +2188,6 @@
     "other": "type de passerelle d'où ceci a été saisi (ex. terminal) : le tour s'affiche là, plutôt que dans chaque canal lié à la session"
   },
   {
-    "id": "cli.help.param.session.scrollback.name",
-    "description": "Help of the --name param of the command session scrollback",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.watch.name",
-    "description": "Help of the --name param of the command session watch",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.watch.since",
     "description": "Help of the --since param of the command session watch",
     "other": "numéro du dernier événement déjà vu"
@@ -2274,19 +2203,9 @@
     "other": "id du tour terminé après lequel rejouer les tours de la transcription"
   },
   {
-    "id": "cli.help.param.session.history.name",
-    "description": "Help of the --name param of the command session history",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.history.since",
     "description": "Help of the --since param of the command session history",
     "other": "identifiant du dernier tour déjà lu ; seuls les tours suivants sont affichés"
-  },
-  {
-    "id": "cli.help.param.session.pick.name",
-    "description": "Help of the --name param of the command session pick",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.pick.value",
@@ -2294,34 +2213,9 @@
     "other": "valeur du menu à renvoyer"
   },
   {
-    "id": "cli.help.param.session.interrupt.name",
-    "description": "Help of the --name param of the command session interrupt",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.compact.name",
-    "description": "Help of the --name param of the command session compact",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.context.name",
-    "description": "Aide du paramètre --name de la commande session context",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.compact.instruction",
     "description": "Help of the --instruction param of the command session compact",
     "other": "texte libre pour la compaction, vide pour aucun"
-  },
-  {
-    "id": "cli.help.param.session.compact.origin",
-    "description": "Help of the --origin param of the command session compact",
-    "other": "type de passerelle d'où ceci a été saisi (ex. terminal) : le tour s'affiche là, plutôt que dans chaque canal lié à la session"
-  },
-  {
-    "id": "cli.help.param.session.set_compact.name",
-    "description": "Help of the --name param of the command session set-compact",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.set_compact.percent",
@@ -2411,7 +2305,7 @@
   {
     "id": "cli.discover.source_unavailable",
     "description": "Reply of host discover, a source could not be read",
-    "other": "source {{.Source}} indisponible ({{.Reason}}), ses hôtes ne sont pas listés"
+    "other": "source {{.Source}} indisponible, ses hôtes ne sont pas listés"
   },
   {
     "id": "cli.discover.add_unsafe",
@@ -2480,16 +2374,6 @@
     "other": "nom de l'hôte ; accepte aussi un argument nu"
   },
   {
-    "id": "cli.help.param.host.provision.name",
-    "description": "Help of the --name param of the command host provision",
-    "other": "nom de l'hôte ; accepte aussi un argument nu"
-  },
-  {
-    "id": "cli.help.param.host.rm.name",
-    "description": "Help of the --name param of the command host rm",
-    "other": "nom de l'hôte ; accepte aussi un argument nu"
-  },
-  {
     "id": "cli.help.cmd.schedule.add",
     "description": "Help of the command schedule add",
     "other": "réveiller une session à une cadence, sans humain dans la boucle"
@@ -2550,16 +2434,6 @@
     "other": "retard maximal avec lequel une fenêtre manquée pendant l'arrêt du démon peut encore se déclencher (défaut 1h)"
   },
   {
-    "id": "cli.help.param.schedule.rm.name",
-    "description": "Help of the --name param of the command schedule rm",
-    "other": "nom du planning"
-  },
-  {
-    "id": "cli.help.param.schedule.run.name",
-    "description": "Help of the --name param of the command schedule run",
-    "other": "nom du planning"
-  },
-  {
     "id": "cli.help.cmd.approve.list",
     "description": "Help of the command approve list",
     "other": "lister les actions qui attendent une réponse"
@@ -2578,6 +2452,11 @@
     "id": "cli.help.cmd.approve.rule",
     "description": "Help of the command approve rule",
     "other": "ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session"
+  },
+  {
+    "id": "cli.help.cmd.approve.granted",
+    "description": "Help of the command approve granted",
+    "other": "compter les accords accordés aujourd'hui"
   },
   {
     "id": "cli.help.cmd.approve.rules",
@@ -2608,11 +2487,6 @@
     "id": "cli.help.param.approve.allow.always",
     "description": "Help of the --always param of the command approve allow",
     "other": "écrire une règle qui laisse cette action exacte s'exécuter désormais"
-  },
-  {
-    "id": "cli.help.param.approve.deny.id",
-    "description": "Help of the --id param of the command approve deny",
-    "other": "identifiant de demande ; accepte aussi un argument nu"
   },
   {
     "id": "cli.help.param.approve.deny.reason",
@@ -2800,11 +2674,6 @@
     "other": "backend du pont : stream (défaut) | oneshot"
   },
   {
-    "id": "cli.help.param.session.create.vendor",
-    "description": "Help of the --vendor param of the command session create",
-    "other": "fournisseur du backend d'agent, l'un des backends installés"
-  },
-  {
     "id": "cli.help.param.session.create.effort",
     "description": "Aide de session create, l'effort de raisonnement, parmi ceux que le modèle propose",
     "other": "Effort de raisonnement de la session, parmi ceux que le modèle propose"
@@ -2915,24 +2784,9 @@
     "other": "mettre en pause toute la cohorte après ce nombre de jetons (0 = sans plafond)"
   },
   {
-    "id": "cli.help.param.session.close.name",
-    "description": "Help of the --name param of the command session close",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.close.force",
     "description": "Help of the --force param of the command session close",
     "other": "abandonner les modifications non commitées du worktree"
-  },
-  {
-    "id": "cli.help.param.session.archive.name",
-    "description": "Help of the --name param of the command session archive",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.rename.name",
-    "description": "Help of the --name param of the command session rename",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.rename.to",
@@ -2940,29 +2794,9 @@
     "other": "nom de la nouvelle session (converti en identifiant)"
   },
   {
-    "id": "cli.help.param.session.who.name",
-    "description": "Help of the --name param of the command session who",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.log.name",
-    "description": "Help of the --name param of the command session log",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.log.limit",
     "description": "Help of the --limit param of the command session log",
     "other": "nombre maximal d'entrées à renvoyer (défaut 200, les plus récentes gardées)"
-  },
-  {
-    "id": "cli.help.param.session.resume.name",
-    "description": "Help of the --name param of the command session resume",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.switch.name",
-    "description": "Help of the --name param of the command session switch",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.switch.vendor",
@@ -2983,11 +2817,6 @@
     "id": "cli.help.param.session.switch.handoff",
     "description": "Help of the --handoff param of the command session switch",
     "other": "passation du contexte : none, full ou summary"
-  },
-  {
-    "id": "cli.help.param.session.set_budget.name",
-    "description": "Help of the --name param of the command session set-budget",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.set_budget.cost-cap",
@@ -3015,19 +2844,9 @@
     "other": "session (défaut) | cohort"
   },
   {
-    "id": "cli.help.param.session.set_mode.name",
-    "description": "Help of the --name param of the command session set-mode",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.set_mode.mode",
     "description": "Help of the --mode param of the command session set-mode",
     "other": "{{.Modes}}"
-  },
-  {
-    "id": "cli.help.param.session.get_mode.name",
-    "description": "Help of the --name param of the command session get-mode",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.agent.create.name",
@@ -3067,11 +2886,6 @@
   {
     "id": "cli.help.param.agent.show.name",
     "description": "Help of the --name param of the command agent show",
-    "other": "nom de l'agent"
-  },
-  {
-    "id": "cli.help.param.agent.set_soul.name",
-    "description": "Help of the --name param of the command agent set-soul",
     "other": "nom de l'agent"
   },
   {
@@ -3167,7 +2981,7 @@
   {
     "id": "cli.host.err.unsupported_lang",
     "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "langue non prise en charge « {{.Lang}} », utilisez en, fr ou auto"
+    "other": "langue non prise en charge « {{.Lang}} », utilisez l'un de : {{.Choices}}"
   },
   {
     "id": "cli.host.agent.created",
@@ -3257,12 +3071,12 @@
   {
     "id": "cli.host.err.read_voice",
     "description": "Réponse d'une commande de l'hôte, erreur de lecture de la voix",
-    "other": "lecture de la règle ou des salons : {{.Err}}"
+    "other": "lecture de la règle ou des salons"
   },
   {
     "id": "cli.host.err.set_voice",
     "description": "Réponse d'une commande de l'hôte, erreur d'écriture de la voix",
-    "other": "écriture de la règle ou des salons : {{.Err}}"
+    "other": "écriture de la règle ou des salons"
   },
   {
     "id": "cli.host.service.restarting",
@@ -3277,22 +3091,22 @@
   {
     "id": "cli.host.session.budget_persist",
     "description": "Erreur d'une commande hôte, le budget d'une session n'a pas pu être enregistré",
-    "other": "impossible d'enregistrer le budget de {{.Name}} : {{.Err}}"
+    "other": "impossible d'enregistrer le budget de {{.Name}}"
   },
   {
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Erreur d'une commande hôte, le démon est reconstruit mais son redémarrage a échoué",
-    "other": "{{.Version}} reconstruit, mais le redémarrage a échoué : {{.Err}}"
+    "other": "{{.Version}} reconstruit, mais le redémarrage a échoué"
   },
   {
     "id": "cli.host.service.update_failed",
     "description": "Erreur d'une commande hôte, la mise à jour du démon a échoué",
-    "other": "mise à jour : {{.Err}}"
+    "other": "mise à jour"
   },
   {
     "id": "cli.host.service.restart_failed",
     "description": "Erreur d'une commande hôte, le redémarrage du démon a échoué",
-    "other": "redémarrage : {{.Err}}"
+    "other": "redémarrage"
   },
   {
     "id": "cli.host.session.started_post",
@@ -3393,7 +3207,7 @@
   {
     "id": "cli.host.models.discovery_kept",
     "description": "Reply of a host command, models discovery kept",
-    "other": "découverte échouée ({{.Err}}), dernière liste connue conservée"
+    "other": "découverte échouée, dernière liste connue conservée"
   },
   {
     "id": "cli.host.role.none",
@@ -3473,7 +3287,7 @@
   {
     "id": "cli.host.models.discovery_static",
     "description": "Reply of a host command, models discovery static",
-    "other": "découverte échouée ({{.Err}}), catalogue statique seul"
+    "other": "découverte échouée, catalogue statique seul"
   },
   {
     "id": "cli.host.memory.forgotten",
@@ -3501,11 +3315,6 @@
     "other": "aucun résultat"
   },
   {
-    "id": "cli.host.approve.mode_set",
-    "description": "Reply of a host command, approve mode set",
-    "other": "{{.Name}} passe en mode {{.Mode}}"
-  },
-  {
     "id": "cli.host.approve.smart_no_backend",
     "description": "Reply of a host command, approve smart no backend",
     "other": "{{.Name}} passe en mode {{.Mode}}, mais aucun backend LLM n'est configuré pour évaluer les appels : tant qu'il n'en existe pas, smart décide comme ask, donc un appel qu'aucune règle ne nomme s'exécute sans demander"
@@ -3529,16 +3338,6 @@
     "id": "cli.host.handoff.session",
     "description": "Reply of a host command, handoff session",
     "other": "la session"
-  },
-  {
-    "id": "cli.host.handoff.session_named",
-    "description": "Reply of a host command, handoff session named",
-    "other": "la session {{.Name}}"
-  },
-  {
-    "id": "cli.host.handoff.vendor_default",
-    "description": "Reply of a host command, handoff vendor default",
-    "other": "le compte par défaut du fournisseur"
   },
   {
     "id": "cli.host.handoff.pointer",
@@ -3578,7 +3377,7 @@
   {
     "id": "cli.host.err.missing_to",
     "description": "Reply of a host command, err missing to",
-    "other": "nouveau nom manquant"
+    "other": "to manquant"
   },
   {
     "id": "cli.host.err.conflicting_channel",
@@ -3623,7 +3422,7 @@
   {
     "id": "cli.host.err.clone_failed",
     "description": "Reply of a host command, err clone failed",
-    "other": "clonage : {{.Err}}"
+    "other": "clonage"
   },
   {
     "id": "cli.host.err.repo_spec",
@@ -3636,14 +3435,9 @@
     "other": "la session veut l'hôte \"{{.Host}}\" mais aucun hôte n'est enregistré"
   },
   {
-    "id": "cli.host.err.account_vendor",
-    "description": "Reply of a host command, err account vendor",
-    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
-  },
-  {
     "id": "cli.host.err.account_resolve",
     "description": "Reply of a host command, err account resolve",
-    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND: {{.Err}}"
+    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
   },
   {
     "id": "cli.host.err.account_remote",
@@ -3709,7 +3503,7 @@
   {
     "id": "cli.host.err.worktree",
     "description": "Reply of a host command, err worktree",
-    "other": "worktree : {{.Err}}"
+    "other": "worktree"
   },
   {
     "id": "cli.host.err.workspace_taken",
@@ -3739,7 +3533,7 @@
   {
     "id": "cli.host.err.declaration",
     "description": "Réponse de la vérification au démarrage, erreur d'une déclaration de backend invalide",
-    "other": "la déclaration du plugin {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
+    "other": "la déclaration du plugin {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée"
   },
   {
     "id": "cli.help.param.mcp.weight.role",
@@ -3799,37 +3593,37 @@
   {
     "id": "cli.host.err.provision_agent",
     "description": "Reply of a host command, err provision agent",
-    "other": "provisionnement de l'agent \"{{.Agent}}\" : {{.Err}}"
+    "other": "provisionnement de l'agent \"{{.Agent}}\""
   },
   {
     "id": "cli.host.err.create_channel",
     "description": "Reply of a host command, err create channel",
-    "other": "création du salon : {{.Err}}"
+    "other": "création du salon"
   },
   {
     "id": "cli.host.err.create_forum_post",
     "description": "Reply of a host command, err create forum post",
-    "other": "création du message de forum : {{.Err}}"
+    "other": "création du message de forum"
   },
   {
     "id": "cli.host.err.persist",
     "description": "Reply of a host command, err persist",
-    "other": "enregistrement : {{.Err}}"
+    "other": "enregistrement"
   },
   {
     "id": "cli.host.err.inspect_channel",
     "description": "Reply of a host command, err inspect channel",
-    "other": "inspection du salon : {{.Err}}"
+    "other": "inspection du salon"
   },
   {
     "id": "cli.host.err.read_soul",
     "description": "Reply of a host command, err read soul",
-    "other": "lecture de l'âme : {{.Err}}"
+    "other": "lecture de l'âme"
   },
   {
     "id": "cli.host.err.account_of_agent",
     "description": "Reply of a host command, err account of agent",
-    "other": "le compte de l'agent \"{{.Agent}}\" : {{.Err}}"
+    "other": "le compte de l'agent \"{{.Agent}}\""
   },
   {
     "id": "cli.host.agent.list_header",
@@ -3930,11 +3724,6 @@
     "id": "cli.host.fault.fork_needs_daemon",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (fork needs daemon)",
     "other": "la bifurcation de session n'est disponible que depuis le démon en cours"
-  },
-  {
-    "id": "cli.host.fault.turn_in_flight",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn in flight)",
-    "other": "a un tour en cours : interrompez-le (échap) avant de revenir en arrière"
   },
   {
     "id": "cli.host.fault.checkpoint_number",
@@ -4359,17 +4148,17 @@
   {
     "id": "cli.worktree.remote_materialize",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_materialize)",
-    "other": "matérialisation sur {{.Where}} : {{.Err}}"
+    "other": "matérialisation sur {{.Where}}"
   },
   {
     "id": "cli.worktree.remote_call",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_call)",
-    "other": "{{.Command}} sur {{.Where}} : {{.Err}}"
+    "other": "{{.Command}} sur {{.Where}}"
   },
   {
     "id": "cli.worktree.remote_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_unreadable)",
-    "other": "{{.Command}} sur {{.Where}} : réponse illisible {{.Output}} : {{.Err}}"
+    "other": "{{.Command}} sur {{.Where}} : réponse illisible {{.Output}}"
   },
   {
     "id": "cli.worktree.scratch_no_root",
@@ -4399,12 +4188,12 @@
   {
     "id": "cli.worktree.scratch_create",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_create)",
-    "other": "répertoire de travail {{.Path}} : {{.Err}}"
+    "other": "répertoire de travail {{.Path}}"
   },
   {
     "id": "cli.worktree.scratch_remove",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_remove)",
-    "other": "suppression du répertoire de travail {{.Path}} : {{.Err}}"
+    "other": "suppression du répertoire de travail {{.Path}}"
   },
   {
     "id": "cli.worktree.flag_base",
@@ -4434,42 +4223,42 @@
   {
     "id": "cli.worktree.uncommitted_remove",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.uncommitted_remove)",
-    "other": "worktree {{.Name}} : {{.Err}} ; fermez-le avec force:true pour le supprimer quand même"
+    "other": "worktree {{.Name}} a des modifications, fermez-le avec force:true pour le supprimer quand même"
   },
   {
     "id": "cli.worktree.add_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.add_failed)",
-    "other": "ajout du worktree : {{.Output}} : {{.Err}}"
+    "other": "ajout du worktree : {{.Output}}"
   },
   {
     "id": "cli.worktree.prune_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.prune_failed)",
-    "other": "élagage des worktrees : {{.Output}} : {{.Err}}"
+    "other": "élagage des worktrees : {{.Output}}"
   },
   {
     "id": "cli.worktree.remove_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remove_failed)",
-    "other": "suppression du worktree : {{.Output}} : {{.Err}}"
+    "other": "suppression du worktree : {{.Output}}"
   },
   {
     "id": "cli.worktree.orphan_recovery",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_recovery)",
-    "other": "{{.Remove}} ; récupération du répertoire orphelin vide : {{.Recovery}}"
+    "other": "la suppression du worktree a échoué, puis le répertoire orphelin vide n'a pas pu être récupéré"
   },
   {
     "id": "cli.worktree.orphan_remove",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_remove)",
-    "other": "suppression du répertoire orphelin vide {{.Path}} : {{.Err}}"
+    "other": "suppression du répertoire orphelin vide {{.Path}}"
   },
   {
     "id": "cli.worktree.inspect",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.inspect)",
-    "other": "inspection de {{.Path}} : {{.Err}}"
+    "other": "inspection de {{.Path}}"
   },
   {
     "id": "cli.worktree.branch_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unreadable)",
-    "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?) : {{.Err}}"
+    "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?)"
   },
   {
     "id": "cli.worktree.git_recursion_refused",
@@ -4489,7 +4278,7 @@
   {
     "id": "cli.worktree.git_settings_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
-    "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"
+    "other": "impossible de lire les réglages de commande du dépôt"
   },
   {
     "id": "cli.worktree.git_command_config_refused",
@@ -4534,42 +4323,42 @@
   {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
-    "other": "impossible de vérifier l'état propre de {{.Path}} : {{.Err}}"
+    "other": "impossible de vérifier l'état propre de {{.Path}}"
   },
   {
     "id": "cli.worktree.branch_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unverified)",
-    "other": "impossible de vérifier la branche {{.Branch}} dans {{.Path}} : {{.Err}}"
+    "other": "impossible de vérifier la branche {{.Branch}} dans {{.Path}}"
   },
   {
     "id": "cli.worktree.head_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.head_unreadable)",
-    "other": "fusion : impossible de lire HEAD de {{.Path}} : {{.Err}}"
+    "other": "fusion : impossible de lire HEAD de {{.Path}}"
   },
   {
     "id": "cli.worktree.head_unreadable_after_merge",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.head_unreadable_after_merge)",
-    "other": "fusion : impossible de lire HEAD de {{.Path}} après la fusion : {{.Err}}"
+    "other": "fusion : impossible de lire HEAD de {{.Path}} après la fusion"
   },
   {
     "id": "cli.worktree.merge_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.merge_failed)",
-    "other": "fusion de {{.Branch}} dans {{.Path}} : {{.Output}} : {{.Err}}"
+    "other": "fusion de {{.Branch}} dans {{.Path}} : {{.Output}}"
   },
   {
     "id": "cli.worktree.list_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.list_failed)",
-    "other": "liste des worktrees enregistrés : {{.Output}} : {{.Err}}"
+    "other": "liste des worktrees enregistrés : {{.Output}}"
   },
   {
     "id": "cli.worktree.resolve_target",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.resolve_target)",
-    "other": "résolution du chemin cible du worktree {{.Path}} : {{.Err}}"
+    "other": "résolution du chemin cible du worktree {{.Path}}"
   },
   {
     "id": "cli.worktree.resolve_registered",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.resolve_registered)",
-    "other": "résolution du chemin d'un worktree enregistré : {{.Err}}"
+    "other": "résolution du chemin d'un worktree enregistré"
   },
   {
     "id": "cli.service.env.owner_id",
@@ -4612,11 +4401,6 @@
     "other": "régler la langue des erreurs et réponses d'une session : en, fr ou auto"
   },
   {
-    "id": "cli.help.param.session.lang.name",
-    "description": "Paramètre session lang, nom",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
     "other": "en, fr ou auto (auto suit la langue de l'opérateur)"
@@ -4630,11 +4414,6 @@
     "id": "cli.host.session.lang.reset",
     "description": "Réponse de session lang, retour à la langue de l'opérateur",
     "other": "la session {{.Name}} suit la langue de l'opérateur ({{.Lang}})"
-  },
-  {
-    "id": "cli.host.fault.unsupported_lang",
-    "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "langue non prise en charge, utilisez en, fr ou auto"
   },
   {
     "id": "cli.terminal.no_session_control",
@@ -4654,7 +4433,7 @@
   {
     "id": "cli.usage.wrap",
     "description": "A failure to render the usage help, Detail carries the cause",
-    "other": "usage : {{.Detail}}"
+    "other": "usage"
   },
   {
     "id": "cli.help.cmd.health",
@@ -4731,16 +4510,6 @@
     "other": "cœur"
   },
   {
-    "id": "cli.health.group.gateways",
-    "description": "Name of the gateways group in health",
-    "other": "passerelles"
-  },
-  {
-    "id": "cli.health.group.backends",
-    "description": "Name of the backends group in health",
-    "other": "backends"
-  },
-  {
     "id": "cli.health.group.compaction",
     "description": "Name of the compaction group in health",
     "other": "compaction"
@@ -4749,11 +4518,6 @@
     "id": "cli.health.compact_stack",
     "description": "Pile de compaction configurée, à côté du titre du groupe compaction",
     "other": "compactStack = {{.Stack}}"
-  },
-  {
-    "id": "cli.health.group.memory",
-    "description": "Name of the memory group in health",
-    "other": "mémoire"
   },
   {
     "id": "cli.health.group.keys",
@@ -4798,7 +4562,7 @@
   {
     "id": "cli.health.state_unreadable",
     "description": "Erreur quand aucun démon ne répond et que le fichier d'état est illisible, si bien qu'aucun identifiant d'instance ni aucun socket ne peut être nommé",
-    "other": "impossible de lire l'état {{.Path}} ({{.Detail}}) : l'instance et son socket restent inconnus. Réparez le fichier ou ses droits, puis réessayez"
+    "other": "impossible de lire l'état {{.Path}} : l'instance et son socket restent inconnus. Réparez le fichier ou ses droits, puis réessayez"
   },
   {
     "id": "cli.health.unknown_service",
@@ -4912,19 +4676,9 @@
     "other": "{{.Window}} · {{.Scope}}"
   },
   {
-    "id": "cli.quota.account.native",
-    "description": "Name of the native account of a vendor",
-    "other": "natif"
-  },
-  {
     "id": "cli.quota.unavailable",
     "description": "Limits of an account the vendor does not report",
     "other": "non disponible"
-  },
-  {
-    "id": "cli.quota.failed",
-    "description": "Limits of an account whose read failed",
-    "other": "lecture en échec"
   },
   {
     "id": "cli.quota.empty",
@@ -4947,19 +4701,9 @@
     "other": "─"
   },
   {
-    "id": "cli.quota.reset.days",
-    "description": "Reset delay in days and hours",
-    "other": "{{.Days}} j {{.Hours}} h"
-  },
-  {
     "id": "cli.quota.reset.hours",
     "description": "Reset delay in hours and minutes",
     "other": "{{.Hours}} h {{.Minutes}}"
-  },
-  {
-    "id": "cli.quota.reset.minutes",
-    "description": "Reset delay in minutes",
-    "other": "{{.Minutes}} min"
   },
   {
     "id": "cli.quota.card.left",
@@ -5020,12 +4764,6 @@
     "description": "Usage limits: cli.quota.count.accounts",
     "one": "{{.Count}} compte",
     "other": "{{.Count}} comptes"
-  },
-  {
-    "id": "cli.quota.summary.ok",
-    "description": "Usage limits: cli.quota.summary.ok",
-    "one": "{{.Count}} ok",
-    "other": "{{.Count}} ok"
   },
   {
     "id": "cli.quota.summary.watch",
@@ -5447,11 +5185,6 @@
     "other": "un fournisseur, pour ne garder que ses comptes"
   },
   {
-    "id": "cli.spend.daemon_down",
-    "description": "Erreur quand aucun démon ne répond à la commande usage, Socket est son socket",
-    "other": "aucun démon herrscher n'écoute sur {{.Socket}}, démarrez-le avec `herrscher serve`"
-  },
-  {
     "id": "cli.spend.range_unknown",
     "description": "Erreur pour une valeur de --range qui n'est pas une période, Name est la valeur donnée",
     "other": "période {{.Name}} inconnue, utilisez 24h, 7d, 30d ou 90d"
@@ -5587,11 +5320,6 @@
     "other": "aucun détail"
   },
   {
-    "id": "cli.health.facts.compact_note.bridge_gone",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "le relais s'est fermé pendant la compaction"
-  },
-  {
     "id": "cli.health.facts.compact_note.no_compactor_factory",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le plugin de compaction ne fournit pas de fabrique Compactor"
@@ -5602,24 +5330,9 @@
     "other": "la fabrique du plugin de compaction n'a rendu aucun étage"
   },
   {
-    "id": "cli.health.facts.compact_note.no_compactor_plugin",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "aucun plugin de compaction n'est enregistré sous ce nom"
-  },
-  {
     "id": "cli.health.facts.compact_note.no_history_port",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le backend déclare Capabilities.HistoryEditor mais n'implémente pas le port"
-  },
-  {
-    "id": "cli.health.facts.compact_note.history_timeout",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
-  },
-  {
-    "id": "cli.health.facts.compact_note.compaction_timeout",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "la compaction n'a pas abouti à temps"
   },
   {
     "id": "cli.health.facts.compact_note.turn_queue_full",
@@ -5632,19 +5345,9 @@
     "other": "la file du tour s'est remplie après que la compaction a été remise au bridge, qui a pu s'appliquer"
   },
   {
-    "id": "cli.health.facts.compact_note.demux_stopped",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "le lecteur du pont de cette session s'est arrêté"
-  },
-  {
     "id": "cli.health.facts.compact_note.history_too_large",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "l'historique de la session est trop volumineux pour être modifié"
-  },
-  {
-    "id": "cli.health.facts.compact_note.too_many_edits",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "la compaction voudrait modifier trop d'appels d'outils à la fois et n'en modifie aucun"
   },
   {
     "id": "cli.health.facts.compact_note.unknown_failure",
@@ -5678,8 +5381,8 @@
   },
   {
     "id": "cli.tool.failed",
-    "description": "Un appel d'outil d'un tour en échec : son outil et son détail, sa durée, ses jetons déjà formatés et la raison",
-    "other": "  ✗ {{.Call}} · {{.Duration}} · jetons : {{.Tokens}} · {{.Error}}"
+    "description": "Un appel d'outil d'un tour en échec : son outil et son détail, sa durée et ses jetons déjà formatés",
+    "other": "  ✗ {{.Call}} · {{.Duration}} · jetons : {{.Tokens}} · raison : {{.Reason}}"
   },
   {
     "id": "cli.tool.failed_no_reason",
@@ -5724,7 +5427,7 @@
   {
     "id": "cli.setup.failed",
     "description": "Error: the setup screen stopped on an error",
-    "other": "le setup s'est arrêté : {{.Err}}"
+    "other": "le setup s'est arrêté"
   },
   {
     "id": "cli.setup.title",
@@ -5758,7 +5461,7 @@
   },
   {
     "id": "cli.setup.env.found",
-    "description": "Welcome screen: the settings file exists",
+    "description": "Chemin du fichier de réglages, affiché sur l'écran d'accueil et dans la revue",
     "other": "{{.Path}}"
   },
   {
@@ -5928,11 +5631,6 @@
     "other": "aucune clé saisie"
   },
   {
-    "id": "cli.setup.memory.sub",
-    "description": "Subtitle of the memory screen",
-    "other": "mémoire"
-  },
-  {
     "id": "cli.setup.route.sub",
     "description": "Subtitle of the routing screen",
     "other": "politique, modèle, langue"
@@ -5965,7 +5663,7 @@
   {
     "id": "cli.setup.route.catalog_failed",
     "description": "The model list could not be read",
-    "other": "liste des modèles indisponible : {{.Err}}"
+    "other": "liste des modèles indisponible"
   },
   {
     "id": "cli.setup.lang.en",
@@ -5992,11 +5690,6 @@
     "id": "cli.setup.review.binary",
     "description": "Review note on an installed binary",
     "other": "ce binaire inclut déjà tous les modules ; ceux non cochés restent sans réglage"
-  },
-  {
-    "id": "cli.setup.review.settings",
-    "description": "Header of the settings list in the review",
-    "other": "{{.Path}}"
   },
   {
     "id": "cli.setup.review.no_change",
@@ -6038,11 +5731,6 @@
     "id": "cli.setup.install.sub",
     "description": "Subtitle of the install screen",
     "other": "application"
-  },
-  {
-    "id": "cli.setup.step.env",
-    "description": "Install step: write the settings file",
-    "other": "écriture de {{.Path}}"
   },
   {
     "id": "cli.setup.step.plugins",
@@ -6090,6 +5778,11 @@
     "other": "remplacer le binaire {{.Path}}"
   },
   {
+    "id": "cli.setup.step.secrets",
+    "description": "Install step: write the secrets env file",
+    "other": "écriture des secrets dans {{.Path}}"
+  },
+  {
     "id": "cli.setup.trial.title",
     "description": "Heading of the trial turns run after the install",
     "other": "première réponse de chaque backend"
@@ -6118,12 +5811,6 @@
     "id": "cli.setup.hub.sub",
     "description": "Subtitle of the dashboard",
     "other": "tableau de bord"
-  },
-  {
-    "id": "cli.setup.hub.modules",
-    "description": "Dashboard state of the module section",
-    "one": "{{.Count}} module coché",
-    "other": "{{.Count}} modules cochés"
   },
   {
     "id": "cli.setup.hub.configured",
@@ -6186,11 +5873,6 @@
     "other": "connecté en tant que {{.Login}}, origine du jeton : {{.Source}}"
   },
   {
-    "id": "cli.setup.forge.not_connected",
-    "description": "Connections screen: not connected state",
-    "other": "non connecté"
-  },
-  {
     "id": "cli.setup.forge.connect",
     "description": "Action that starts the forge device sign-in",
     "other": "Connecter {{.Name}}"
@@ -6203,12 +5885,12 @@
   {
     "id": "cli.setup.forge.failed",
     "description": "Connections screen: the forge connection failed",
-    "other": "la connexion a échoué : {{.Err}}"
+    "other": "la connexion a échoué"
   },
   {
     "id": "cli.setup.forge.status_failed",
     "description": "Connections screen: the forge state could not be read",
-    "other": "la connexion n'a pas pu être vérifiée : {{.Err}}"
+    "other": "la connexion n'a pas pu être vérifiée"
   },
   {
     "id": "cli.setup.forge.refused",
@@ -6223,7 +5905,7 @@
   {
     "id": "cli.setup.forge.unreadable",
     "description": "Écran des connexions : la forge n'a pas pu indiquer qui est le compte",
-    "other": "le compte {{.Name}} n'a pas pu être lu : {{.Err}}"
+    "other": "le compte {{.Name}} n'a pas pu être lu"
   },
   {
     "id": "cli.setup.keys.move",
@@ -6258,7 +5940,7 @@
   {
     "id": "cli.setup.probe.failed",
     "description": "A check could not run",
-    "other": "vérification impossible : {{.Err}}"
+    "other": "vérification impossible"
   },
   {
     "id": "cli.setup.key_accepted",
@@ -6293,7 +5975,7 @@
   {
     "id": "cli.connect.host_invalid",
     "description": "Erreur : l'hôte donné à connect n'est pas un hôte de forge",
-    "other": "hôte forge invalide : {{.Err}}"
+    "other": "hôte forge invalide"
   },
   {
     "id": "cli.connect.done",
@@ -6303,7 +5985,7 @@
   {
     "id": "cli.connect.failed",
     "description": "Erreur : la connexion d'un hôte de forge a échoué pour une raison que le message nomme",
-    "other": "échec de la connexion à {{.Host}} : {{.Err}}"
+    "other": "échec de la connexion à {{.Host}}"
   },
   {
     "id": "cli.connect.status.line",
@@ -6384,7 +6066,7 @@
   {
     "id": "cli.health.facts.forge_repo_unreadable",
     "description": "Ligne de détail de la forge de code quand l’accès au dépôt de la session n’a pas pu être lu, Reason est la raison technique",
-    "other": "l’accès au dépôt n’a pas pu être lu : {{.Reason}}"
+    "other": "l’accès au dépôt n’a pas pu être lu"
   },
   {
     "id": "cli.forge.source.saved",
@@ -6512,11 +6194,6 @@
     "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
   },
   {
-    "id": "cli.help.param.session.changes.name",
-    "description": "Aide du paramètre --name de la commande session changes",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.session.create.base_ignored_shared",
     "description": "Avis : la base demandée pour une session partagée est ignorée",
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
@@ -6562,16 +6239,6 @@
     "other": "état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés"
   },
   {
-    "id": "cli.help.param.session.git.name",
-    "description": "Aide du paramètre --name de la commande session git",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.session.git.no_base",
-    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
-    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
-  },
-  {
     "id": "cli.session.git.no_dir",
     "description": "Erreur : la session n'a pas de dossier de travail",
     "other": "la session {{.Name}} n'a pas de dossier de travail"
@@ -6610,11 +6277,6 @@
     "id": "cli.help.cmd.session.commit",
     "description": "Aide de la commande session commit",
     "other": "committer les changements de la branche d'une session avec l'identité git configurée : passez --all, ou des chemins relatifs au dossier de la session"
-  },
-  {
-    "id": "cli.help.param.session.commit.name",
-    "description": "Aide du paramètre --name de la commande session commit",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.commit.message",
@@ -6660,11 +6322,6 @@
     "id": "cli.help.cmd.session.revert",
     "description": "Aide de la commande session revert",
     "other": "remettre un fichier suivi d'une session à son dernier commit, seulement si son contenu porte encore l'empreinte donnée avec --hash ; les fichiers non suivis ne sont jamais touchés"
-  },
-  {
-    "id": "cli.help.param.session.revert.name",
-    "description": "Aide du paramètre --name de la commande session revert",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.revert.path",
@@ -6742,11 +6399,6 @@
     "other": "pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais"
   },
   {
-    "id": "cli.help.param.session.push.name",
-    "description": "Aide du paramètre --name de la commande session push",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.session.push.base",
     "description": "Erreur : la session est sur sa branche de base, qui n'est jamais poussée d'ici",
     "other": "la session {{.Name}} est sur sa branche de base : elle n'est pas poussée d'ici, créez d'abord une branche de travail"
@@ -6785,11 +6437,6 @@
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
-  },
-  {
-    "id": "cli.help.param.session.pr.name",
-    "description": "Help of the --name param of the session pr commands",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.pr.title",
@@ -6929,7 +6576,7 @@
   {
     "id": "cli.session.pr.opened_unrecorded",
     "description": "Échec : la forge a ouvert la pull request mais la session ne l'a pas enregistrée",
-    "other": "session {{.Name}} : pull request #{{.Number}} ouverte à {{.URL}} mais non enregistrée dans la session : {{.Err}}"
+    "other": "session {{.Name}} : pull request #{{.Number}} ouverte à {{.URL}} mais non enregistrée dans la session"
   },
   {
     "id": "cli.session.pr.refresh_unrecorded",
@@ -6940,11 +6587,6 @@
     "id": "cli.help.cmd.session.end",
     "description": "Aide de la commande session end",
     "other": "fermer une session dont la pull request est fusionnée ou fermée, et retirer son worktree et sa branche"
-  },
-  {
-    "id": "cli.help.param.session.end.name",
-    "description": "Aide du paramètre --name de la commande session end",
-    "other": "nom de la session"
   },
   {
     "id": "cli.session.pr.ended_merged",
@@ -7019,7 +6661,7 @@
   {
     "id": "cli.session.end.remote_failed",
     "description": "Résultat de session end : la session est fermée mais la branche distante n'a pas pu être supprimée, avec la commande à lancer à la main",
-    "other": "session fermée, mais la branche {{.Branch}} n'a pas pu être supprimée sur origin ({{.Err}}). Supprimez-la à la main : git push origin --delete {{.Branch}}"
+    "other": "session fermée, mais la branche {{.Branch}} n'a pas pu être supprimée sur origin. Supprimez-la à la main : git push origin --delete {{.Branch}}"
   },
   {
     "id": "cli.session.pr.state.draft",
@@ -7054,17 +6696,17 @@
   {
     "id": "cli.session.pr.origin_read",
     "description": "Échec : git n'a pas pu lire le remote origin",
-    "other": "lecture de l'origine de {{.Path}} impossible : {{.Err}}"
+    "other": "lecture de l'origine de {{.Path}} impossible"
   },
   {
     "id": "cli.session.pr.failed",
     "description": "Échec : une cause sans clé du catalogue, transmise telle quelle",
-    "other": "la commande pull request a échoué : {{.Err}}"
+    "other": "la commande pull request a échoué"
   },
   {
     "id": "cli.session.pr.git_failed",
     "description": "Échec : git a refusé la commande, sa sortie d'erreur transmise masquée et bornée",
-    "other": "la commande pull request a échoué, git a répondu : {{.Output}}"
+    "other": "la commande pull request a échoué, git a répondu"
   },
   {
     "id": "cli.session.pr.git_exited",
@@ -7124,7 +6766,7 @@
   {
     "id": "cli.session.ci.refund_failed",
     "description": "Notice à l'humain d'une session : une tentative de correction a été dépensée sur un message non remis et son état n'a pu être restauré",
-    "other": "PR #{{.Number}} : la tentative de correction {{.Attempt}} a été dépensée sur un message non remis, et son état n'a pu être restauré. La boucle attend une nouvelle tête de la branche. Cause : {{.Cause}}"
+    "other": "PR #{{.Number}} : la boucle attend une nouvelle tête de la branche, la tentative de correction {{.Attempt}} a été dépensée sur un message non remis, et son état n'a pu être restauré"
   },
   {
     "id": "cli.session.pr.state.open",
@@ -7165,11 +6807,6 @@
     "id": "cli.session.pr.merge.behind",
     "description": "Mot d'état de fusion : la base a avancé",
     "other": "en retard"
-  },
-  {
-    "id": "cli.session.pr.merge.draft",
-    "description": "Mot d'état de fusion : encore un brouillon",
-    "other": "brouillon"
   },
   {
     "id": "cli.session.pr.check_status.queued",
@@ -7284,12 +6921,12 @@
   {
     "id": "cli.mcp.weight.failed",
     "description": "Un serveur du rapport mcp weight non mesuré, Reason est la cause",
-    "other": "{{.Name}} ({{.Transport}}) : non mesuré, {{.Reason}}"
+    "other": "{{.Name}} ({{.Transport}}) : non mesuré"
   },
   {
     "id": "cli.mcp.weight.stopped",
     "description": "Un serveur mesuré dont l'arrêt a échoué : ses outils sont gardés, Reason dit pourquoi",
-    "other": "{{.Name}} : mesuré, mais {{.Reason}}"
+    "other": "{{.Name}} : mesuré, mais la mesure s’est arrêtée"
   },
   {
     "id": "cli.mcp.weight.stderr",
@@ -7575,16 +7212,6 @@
     "id": "cli.host.env.secret_unset",
     "description": "Réponse de env unset pour un secret, qui quitte le coffre",
     "other": "{{.Key}} retiré du coffre."
-  },
-  {
-    "id": "cli.host.env.set",
-    "description": "Reply of env set",
-    "other": "{{.Key}} réglé dans {{.Path}}. Le démon le lit à son prochain démarrage : `herrscher service restart`."
-  },
-  {
-    "id": "cli.host.env.unset",
-    "description": "Reply of env unset",
-    "other": "{{.Key}} retiré de {{.Path}}. Le démon le lit à son prochain démarrage : `herrscher service restart`."
   },
   {
     "id": "cli.help.cmd.session.pr.reply",
@@ -8021,6 +7648,36 @@
     "other": "l'hôte {{.Host}} : le processeur et la RAM n'ont pas pu être lus, les derniers chiffres mesurés sont conservés"
   },
   {
+    "id": "cli.host.check.no_provision",
+    "description": "Note of host check, no herrscher binary is provisioned on the host",
+    "other": "aucun herrscher installé : lancez `host provision {{.Host}}`"
+  },
+  {
+    "id": "cli.host.check.unanswered",
+    "description": "Note of host check, the provisioned herrscher binary does not answer --help, its technical cause follows",
+    "other": "le herrscher installé ne répond pas à --help"
+  },
+  {
+    "id": "cli.host.check.drift",
+    "description": "Note of host check, the provisioned version differs from the source checkout",
+    "other": "installé {{.Version}} mais les sources sont à {{.Source}} : lancez `host provision {{.Host}}`"
+  },
+  {
+    "id": "cli.host.check.no_workspace",
+    "description": "Note of host check, no workspace is configured for the host",
+    "other": "aucun répertoire de travail configuré"
+  },
+  {
+    "id": "cli.host.check.workspace_missing",
+    "description": "Note of host check, the configured workspace is not a directory on the host",
+    "other": "le répertoire de travail {{.Path}} n'est pas un répertoire là-bas"
+  },
+  {
+    "id": "cli.host.check.git_missing",
+    "description": "Note of host check, git is not on the PATH of the host",
+    "other": "git n'est pas dans le PATH distant"
+  },
+  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "la clé d'hôte de {{.Host}} est passée de {{.Pinned}} à {{.Fingerprint}} : l'hôte n'accepte plus de session. Vérifiez le changement, puis lancez `host trust {{.Host}} --host-key {{.Fingerprint}}` pour l'accepter"
@@ -8155,7 +7812,11 @@
     "description": "Reply of a session move or set-project, the person's role in the session's project is too low",
     "other": "votre rôle dans le projet de la session est trop faible pour cela : il faut un rédacteur ou un admin"
   },
-  {"id": "cli.host.fault.caller_unlinked", "description": "Réponse quand l'appelant n'est lié à aucune personne et n'a aucun droit sur un projet", "other": "votre identité n'est liée à aucune personne et ne vous donne aucun droit sur un projet"},
+  {
+    "id": "cli.host.fault.caller_unlinked",
+    "description": "Réponse quand l'appelant n'est lié à aucune personne et n'a aucun droit sur un projet",
+    "other": "votre identité n'est liée à aucune personne et ne vous donne aucun droit sur un projet"
+  },
   {
     "id": "cli.host.fault.project_host_not_declared",
     "description": "Reply of a session move, the destination is not a host the session's project lives on",
@@ -8217,11 +7878,6 @@
     "other": "ce que fait une session quand l'hôte est plein : refuse (défaut) ou wait"
   },
   {
-    "id": "cli.help.param.host.trust.name",
-    "description": "Help of the name param of the command host trust",
-    "other": "nom de l'hôte enregistré"
-  },
-  {
     "id": "cli.help.param.host.trust.host_key",
     "description": "Help of the --host-key param of the command host trust",
     "other": "l'empreinte affichée par host trust, pour l'épingler (SHA256:...)"
@@ -8240,11 +7896,6 @@
     "id": "cli.help.param.host.set.allow_all_projects",
     "description": "Help of the --allow-all-projects param of the command host set",
     "other": "autoriser tous les projets sur l'hôte, noté comme un choix"
-  },
-  {
-    "id": "cli.help.param.host.set.max_sessions",
-    "description": "Help of the --max-sessions param of the command host set",
-    "other": "sessions simultanées sur l'hôte, zéro pour aucun plafond"
   },
   {
     "id": "cli.help.param.host.set.when_full",
@@ -8772,16 +8423,6 @@
     "other": "APPELS"
   },
   {
-    "id": "cli.spend.col.tool_size",
-    "description": "En-tête de colonne du tableau par outil : les jetons estimés renvoyés par l'outil",
-    "other": "JETONS"
-  },
-  {
-    "id": "cli.spend.tool_output.estimate",
-    "description": "Une ligne : les jetons estimés renvoyés par un outil, marqués comme estimation par le tilde de tête",
-    "other": "~{{.Tokens}}"
-  },
-  {
     "id": "cli.spend.tool_output.title",
     "description": "Titre du tableau par outil du rapport d'usage : les jetons renvoyés par les outils, estimés",
     "other": "Sorties d'outils par outil"
@@ -8913,11 +8554,6 @@
     "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
   },
   {
-    "id": "cli.help.param.connector.default",
-    "description": "Help of the parameter default of the add verb",
-    "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
-  },
-  {
     "id": "cli.host.connector.none",
     "description": "Reply of the list verb when no instance is visible",
     "other": "Aucun {{.Family}}. L'opérateur en branche un avec `herrscher {{.Family}} add <nom> --kind <type>`."
@@ -8988,6 +8624,107 @@
     "description": "Note on a journal entry after refusals that were left out",
     "one": "({{.Count}} refus de cette session écarté juste avant)",
     "other": "(les {{.Count}} refus de cette session juste avant ont été écartés)"
+  },
+  {
+    "id": "cli.host.connector.reason.refused",
+    "description": "Reason of a journal entry, an operation refused for a cause the code does not name",
+    "other": "l'opération a été refusée"
+  },
+  {
+    "id": "cli.host.connector.reason.operator_only",
+    "description": "Reason of a journal entry, an operation only the operator runs",
+    "other": "seul l'opérateur lance cette opération"
+  },
+  {
+    "id": "cli.host.connector.reason.journal_full",
+    "description": "Reason of a journal entry, the journal is full",
+    "other": "le journal est plein"
+  },
+  {
+    "id": "cli.host.connector.reason.failed",
+    "description": "Reason of a journal entry, an operation the connector could not carry out",
+    "other": "l'opération a échoué"
+  },
+  {
+    "id": "cli.host.connector.reason.copy_not_placed",
+    "description": "Reason of a journal entry, a copy whose staged file could not take the place of its target",
+    "other": "la copie n'a pas pu prendre la place du fichier"
+  },
+  {
+    "id": "cli.host.connector.reason.pruned",
+    "description": "Reason of a journal entry, a prune of the journal",
+    "one": "{{.Count}} fichier du journal retiré",
+    "other": "{{.Count}} fichiers du journal retirés"
+  },
+  {
+    "id": "cli.host.connector.reason.path_not_utf8",
+    "description": "Raison du journal : le nom de fichier local n'est pas en UTF-8 valide",
+    "other": "le nom du fichier n'est pas en UTF-8"
+  },
+  {
+    "id": "cli.host.connector.reason.path_control",
+    "description": "Raison du journal : le nom de fichier local contient un caractère de contrôle",
+    "other": "le nom du fichier contient un caractère de contrôle"
+  },
+  {
+    "id": "cli.host.connector.reason.path_invisible",
+    "description": "Raison du journal : le nom de fichier local contient un caractère invisible ou de format",
+    "other": "le nom du fichier contient un caractère invisible ou de format"
+  },
+  {
+    "id": "cli.host.connector.reason.unknown_operation",
+    "description": "Raison du journal : demande d'une opération que le connecteur ne déclare pas (son nom n'est pas journalisé)",
+    "other": "le connecteur ne déclare pas cette opération"
+  },
+  {
+    "id": "cli.host.connector.reason.local_symlink",
+    "description": "Raison du journal : le chemin local passe par un lien symbolique",
+    "other": "le chemin passe par un lien symbolique"
+  },
+  {
+    "id": "cli.host.connector.reason.local_short_name",
+    "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
+    "other": "un segment contient ~ et un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+  },
+  {
+    "id": "cli.host.connector.reason.local_path_protected",
+    "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
+    "other": "le chemin est sous .git ou dans un fichier qu'herrscher écrit pour l'agent, que le connecteur ne lit ni n'envoie jamais"
+  },
+  {
+    "id": "cli.host.connector.reason.local_path_outside",
+    "description": "Raison du journal : le chemin local sort du worktree de la session ou n'est pas absolu pour l'opérateur",
+    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
+  },
+  {
+    "id": "cli.host.connector.outcome.done",
+    "description": "Résultat du journal d'une opération qui a tourné",
+    "other": "fait"
+  },
+  {
+    "id": "cli.host.connector.outcome.refused",
+    "description": "Résultat du journal d'une opération refusée",
+    "other": "refusé"
+  },
+  {
+    "id": "cli.host.connector.outcome.failed",
+    "description": "Résultat du journal d'une opération que le connecteur n'a pas pu mener à bout",
+    "other": "échoué"
+  },
+  {
+    "id": "cli.host.connector.outcome.unsent",
+    "description": "Résultat du journal d'une écriture échouée avant tout envoi au service",
+    "other": "non envoyé"
+  },
+  {
+    "id": "cli.host.connector.outcome.requested",
+    "description": "Résultat du journal d'une instance que l'opérateur doit connecter depuis un terminal",
+    "other": "demandé"
+  },
+  {
+    "id": "cli.host.connector.outcome.unknown",
+    "description": "Résultat du journal d'une entrée dont le code ne reconnaît pas le résultat",
+    "other": "résultat inconnu"
   },
   {
     "id": "cli.host.connector.usage_tree",
@@ -9239,6 +8976,16 @@
     "other": "votre session n'a pas d'identité enregistrée dans l'état du démon, elle n'atteint donc aucun connecteur"
   },
   {
+    "id": "cli.host.fault.journal_unwritten",
+    "description": "Error of a connector verb shown to the operator, the journal could not record the operation",
+    "other": "le journal n'a pas pu consigner cette opération, son résultat est donc retenu"
+  },
+  {
+    "id": "cli.host.fault.journal_after_write",
+    "description": "Error of a connector verb shown to the operator, the write reached the service but its journal entry failed",
+    "other": "l'écriture a atteint le service, mais son entrée de journal n'a pas pu être écrite"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvrez ce lien dans un navigateur pour vous connecter, puis revenez ici : {{.Link}}"
@@ -9276,7 +9023,7 @@
   {
     "id": "cli.health.facts.config_ignored",
     "description": "One config.json value the daemon did not accept, in health and setup check: Name is the key, Value the value quoted, Mode what the daemon reads instead and Reason why it was refused",
-    "other": "{{.Name}} {{.Value}} lu comme {{.Mode}} ({{.Reason}})"
+    "other": "{{.Name}} {{.Value}} lu comme {{.Mode}}"
   },
   {
     "id": "cli.config.fallback.unset",
@@ -9301,7 +9048,7 @@
   {
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
-    "other": "illisible, le daemon ne démarrera pas : {{.Detail}}"
+    "other": "illisible, le daemon ne démarrera pas"
   },
   {
     "id": "cli.help.cmd.vault.set",
@@ -9602,7 +9349,7 @@
   {
     "id": "cli.mcp.list.cause",
     "description": "Line of mcp list giving why the last probe of a server failed, Reason is the cause",
-    "other": "  échec : {{.Reason}}"
+    "other": "  échec"
   },
   {
     "id": "cli.mcp.list.journal",
@@ -9613,11 +9360,6 @@
     "id": "cli.mcp.status.pending",
     "description": "State of an MCP server not probed yet",
     "other": "à connecter"
-  },
-  {
-    "id": "cli.mcp.status.connected",
-    "description": "State of an MCP server whose last probe connected",
-    "other": "connecté"
   },
   {
     "id": "cli.mcp.status.failed",
@@ -10112,7 +9854,7 @@
   {
     "id": "cli.env.continuing",
     "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
-    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
+    "other": "herrscher (le démarrage se poursuit)"
   },
   {
     "id": "cli.host.err.payload_syntax",
@@ -10137,7 +9879,7 @@
   {
     "id": "cli.host.err.provision_session",
     "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
-    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
+    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\""
   },
   {
     "id": "cli.host.fault.connector_forget_stalled",
@@ -10207,7 +9949,12 @@
   {
     "id": "cli.mcp.error.rollback",
     "description": "Échec de mcp enable ou disable --session quand le précédent ensemble MCP n'a pas pu être réinstallé après une régénération échouée, le changement reste donc partiellement appliqué",
-    "other": "le précédent ensemble de serveurs MCP n'a pas pu être réinstallé : le changement reste partiellement appliqué. Cause : {{.Cause}}. La réinstallation a aussi échoué : {{.Rollback}}. Pour continuer, corrigez la cause, puis pour chaque session signalée au démarrage suivant, désactive puis réactive un serveur qu'elle garde, ce qui régénère ses fichiers"
+    "other": "le précédent ensemble de serveurs MCP n'a pas pu être réinstallé : le changement reste partiellement appliqué. Pour continuer, corrigez la cause, puis pour chaque session signalée au démarrage suivant, désactive puis réactive un serveur qu'elle garde, ce qui régénère ses fichiers"
+  },
+  {
+    "id": "cli.mcp.error.rollback_also",
+    "description": "Libellé de l'échec de réinstallation qui suit la cause dans mcp enable ou disable --session, quand le précédent ensemble MCP n'a pas pu être réinstallé",
+    "other": "La réinstallation a aussi échoué"
   },
   {
     "id": "cli.mcp.list.weight",
@@ -10279,28 +10026,117 @@
     "description": "Avertissement au démarrage, un plugin de connecteur a été écarté pour une cause sans avis dédié ; le journal porte la cause",
     "other": "le connecteur {{.Family}} a été écarté au démarrage : sa déclaration a été refusée. Vérifiez-la ; le journal contient la cause"
   },
-  {"id": "cli.help.cmd.connector.propose", "description": "Aide du verbe propose d'une famille de connecteurs", "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"},
-  {"id": "cli.help.cmd.connector.proposals", "description": "Aide du verbe proposals d'une famille de connecteurs", "other": "lister les propositions qui attendent l'opérateur"},
-  {"id": "cli.help.cmd.connector.keep", "description": "Aide du verbe keep d'une famille de connecteurs", "other": "opérateur seul : lancer maintenant une proposition en attente, puis la retirer"},
-  {"id": "cli.help.cmd.connector.ignore", "description": "Aide du verbe ignore d'une famille de connecteurs", "other": "opérateur seul : retirer une proposition en attente sans la lancer"},
-  {"id": "cli.help.param.connector.proposal", "description": "Aide du paramètre proposition d'une famille de connecteurs", "other": "l'identifiant de la proposition, tel que proposals le liste"},
-  {"id": "cli.host.connector.proposed", "description": "Réponse du verbe propose", "other": "la proposition {{.ID}} pour {{.Instance}} attend l'opérateur : rien n'a été écrit."},
-  {"id": "cli.host.connector.ignored", "description": "Réponse du verbe ignore", "other": "la proposition {{.ID}} est ignorée et retirée."},
-  {"id": "cli.host.connector.no_proposals", "description": "Texte quand aucune proposition n'attend dans une famille", "other": "aucune proposition n'attend pour la famille {{.Family}}"},
-  {"id": "cli.host.fault.peer_absent", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand une instance déclarée manque sur l'hôte", "other": "une instance déclarée n'existe plus sur cet hôte"},
-  {"id": "cli.host.fault.peer_not_permitted", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand le connecteur ne déclare pas l'instance", "other": "le connecteur ne déclare pas cette instance dans ses réglages"},
-  {"id": "cli.host.fault.session_close_in_progress", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est en cours de fermeture et ne peut pas encore être reprise", "other": "la session est en cours de fermeture et ne peut pas être reprise tant que sa fermeture n'est pas terminée. Attendez la fin de la fermeture, puis reprenez-la"},
-  {"id": "cli.host.fault.session_workdir_gone", "description": "Erreur d'un verbe de session montrée à l'opérateur quand le dossier de la session n'existe plus, donc elle ne peut pas être reprise", "other": "son dossier n'existe plus, donc la session ne peut pas être reprise. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier"},
-  {"id": "cli.host.fault.session_watch_local", "description": "Erreur du verbe session watch du démon quand il lui est demandé de rejouer la transcription, ce que seul le CLI local fait", "other": "session watch --history et --since-turn rejouent la transcription : lance-les depuis le CLI local, le démon ne suit que les événements en direct"},
-  {"id": "cli.host.fault.session_close_unrecorded", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est arrêtée parce que sa fermeture n'a pas été enregistrée", "other": "la session est arrêtée parce que sa fermeture n'a pas été enregistrée : sa suppression n'a pas pu être écrite, donc elle reste arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."},
-  {"id": "cli.host.fault.connector_proposal_operation", "description": "Error of a connector proposal whose operation the connector no longer proposes", "other": "la proposition nomme une opération que ce connecteur ne propose pas"},
-  {"id": "cli.host.fault.connector_proposal_missing", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "aucune proposition de cet identifiant n'attend"},
-  {"id": "cli.host.fault.connector_proposal_name", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "nommez une proposition (voir le verbe proposals de sa famille)"},
-  {"id": "cli.host.fault.connector_proposal_busy", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision", "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"},
-  {"id": "cli.host.fault.connector_proposals_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être lues", "other": "les propositions en attente ne peuvent pas être lues dans leur registre"},
-  {"id": "cli.host.fault.connector_proposals_write", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être écrites", "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"},
-  {"id": "cli.host.fault.connector_proposals_full", "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente", "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre", "other": "la famille tient déjà {{.Count}} propositions en attente : gardez ou ignorez-en une avant d'en proposer une autre"},
-  {"id": "cli.host.fault.connector_create_from_session", "description": "Refus montré à une session qui lance directement une opération que le connecteur ne fait que proposer", "other": "une session n'exécute jamais {{.Operation}} directement : lancez propose-{{.Operation}}, et l'opérateur garde la proposition"},
+  {
+    "id": "cli.help.cmd.connector.propose",
+    "description": "Aide du verbe propose d'une famille de connecteurs",
+    "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"
+  },
+  {
+    "id": "cli.help.cmd.connector.proposals",
+    "description": "Aide du verbe proposals d'une famille de connecteurs",
+    "other": "lister les propositions qui attendent l'opérateur"
+  },
+  {
+    "id": "cli.help.cmd.connector.keep",
+    "description": "Aide du verbe keep d'une famille de connecteurs",
+    "other": "opérateur seul : lancer maintenant une proposition en attente, puis la retirer"
+  },
+  {
+    "id": "cli.help.cmd.connector.ignore",
+    "description": "Aide du verbe ignore d'une famille de connecteurs",
+    "other": "opérateur seul : retirer une proposition en attente sans la lancer"
+  },
+  {
+    "id": "cli.help.param.connector.proposal",
+    "description": "Aide du paramètre proposition d'une famille de connecteurs",
+    "other": "l'identifiant de la proposition, tel que proposals le liste"
+  },
+  {
+    "id": "cli.host.connector.proposed",
+    "description": "Réponse du verbe propose",
+    "other": "la proposition {{.ID}} pour {{.Instance}} attend l'opérateur : rien n'a été écrit."
+  },
+  {
+    "id": "cli.host.connector.ignored",
+    "description": "Réponse du verbe ignore",
+    "other": "la proposition {{.ID}} est ignorée et retirée."
+  },
+  {
+    "id": "cli.host.connector.no_proposals",
+    "description": "Texte quand aucune proposition n'attend dans une famille",
+    "other": "aucune proposition n'attend pour la famille {{.Family}}"
+  },
+  {
+    "id": "cli.host.fault.peer_absent",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand une instance déclarée manque sur l'hôte",
+    "other": "une instance déclarée n'existe plus sur cet hôte"
+  },
+  {
+    "id": "cli.host.fault.peer_not_permitted",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand le connecteur ne déclare pas l'instance",
+    "other": "le connecteur ne déclare pas cette instance dans ses réglages"
+  },
+  {
+    "id": "cli.host.fault.session_close_in_progress",
+    "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est en cours de fermeture et ne peut pas encore être reprise",
+    "other": "la session est en cours de fermeture et ne peut pas être reprise tant que sa fermeture n'est pas terminée. Attendez la fin de la fermeture, puis reprenez-la"
+  },
+  {
+    "id": "cli.host.fault.session_workdir_gone",
+    "description": "Erreur d'un verbe de session montrée à l'opérateur quand le dossier de la session n'existe plus, donc elle ne peut pas être reprise",
+    "other": "son dossier n'existe plus, donc la session ne peut pas être reprise. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier"
+  },
+  {
+    "id": "cli.host.fault.session_watch_local",
+    "description": "Erreur du verbe session watch du démon quand il lui est demandé de rejouer la transcription, ce que seul le CLI local fait",
+    "other": "session watch --history et --since-turn rejouent la transcription : lance-les depuis le CLI local, le démon ne suit que les événements en direct"
+  },
+  {
+    "id": "cli.host.fault.session_close_unrecorded",
+    "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est arrêtée parce que sa fermeture n'a pas été enregistrée",
+    "other": "la session est arrêtée parce que sa fermeture n'a pas été enregistrée : sa suppression n'a pas pu être écrite, donc elle reste arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_operation",
+    "description": "Error of a connector proposal whose operation the connector no longer proposes",
+    "other": "la proposition nomme une opération que ce connecteur ne propose pas"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_missing",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur",
+    "other": "aucune proposition de cet identifiant n'attend"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_name",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur",
+    "other": "nommez une proposition (voir le verbe proposals de sa famille)"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_busy",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision",
+    "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"
+  },
+  {
+    "id": "cli.host.fault.connector_proposals_read",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être lues",
+    "other": "les propositions en attente ne peuvent pas être lues dans leur registre"
+  },
+  {
+    "id": "cli.host.fault.connector_proposals_write",
+    "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être écrites",
+    "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"
+  },
+  {
+    "id": "cli.host.fault.connector_proposals_full",
+    "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente",
+    "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre",
+    "other": "la famille tient déjà {{.Count}} propositions en attente : gardez ou ignorez-en une avant d'en proposer une autre"
+  },
+  {
+    "id": "cli.host.fault.connector_create_from_session",
+    "description": "Refus montré à une session qui lance directement une opération que le connecteur ne fait que proposer",
+    "other": "une session n'exécute jamais {{.Operation}} directement : lancez propose-{{.Operation}}, et l'opérateur garde la proposition"
+  },
   {
     "id": "cli.help.cmd.connection.list",
     "description": "Help of the connection list command",
@@ -10710,89 +10546,405 @@
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "lit le jeton du backend dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
   },
-  {"id": "cli.help.cmd.session.set_project", "description": "Aide de la commande session set-project", "other": "rattacher une session à un autre projet de son hôte, en laissant son worktree et son dossier en place"},
-  {"id": "cli.help.param.session.set_project.name", "description": "Aide du paramètre name de la commande session set-project", "other": "la session à déplacer"},
-  {"id": "cli.help.param.session.set_project.project", "description": "Aide du paramètre project de la commande session set-project", "other": "le projet qui reçoit la session"},
-  {"id": "cli.help.param.session.create.repo", "description": "Aide du paramètre repo de la commande session create", "other": "le dépôt du projet dans lequel travaille la session ; obligatoire quand le projet en compte plusieurs"},
-  {"id": "cli.help.cmd.project.list", "description": "Aide de la commande project list", "other": "lister les projets enregistrés et leurs dépôts"},
-  {"id": "cli.help.cmd.project.show", "description": "Aide de la commande project show", "other": "afficher un projet et ses dépôts"},
-  {"id": "cli.help.cmd.project.create", "description": "Aide de la commande project create", "other": "enregistrer un nouveau projet, sans dépôt pour l'instant"},
-  {"id": "cli.help.cmd.project.repo_add", "description": "Aide de la commande project repo-add", "other": "ajouter à un projet un dossier de dépôt du workspace"},
-  {"id": "cli.help.cmd.project.repo_remove", "description": "Aide de la commande project repo-remove", "other": "retirer un dépôt d'un projet ; le dossier est conservé"},
-  {"id": "cli.help.param.project.name", "description": "Aide du paramètre name des verbes project", "other": "le nom du projet"},
-  {"id": "cli.help.param.project.project", "description": "Aide du paramètre project des commandes project repo-add et repo-remove", "other": "le projet qui détient le dépôt"},
-  {"id": "cli.help.param.project.repo", "description": "Aide du paramètre repo des commandes project repo-add et repo-remove", "other": "le nom du dossier du dépôt dans le workspace"},
-  {"id": "cli.help.cmd.project.add", "description": "Aide de la commande project add", "other": "ajouter une personne ou une organisation à un projet, avec un rôle"},
-  {"id": "cli.help.cmd.project.remove", "description": "Aide de la commande project remove", "other": "retirer une personne ou une organisation d'un projet"},
-  {"id": "cli.help.cmd.project.role", "description": "Aide de la commande project role", "other": "changer le rôle d'un membre d'un projet"},
-  {"id": "cli.help.cmd.project.host_add", "description": "Aide de la commande project host-add", "other": "déclarer un hôte enregistré où vit le projet"},
-  {"id": "cli.help.cmd.project.visibility", "description": "Aide de la commande project visibility", "other": "régler qui peut voir un projet au-delà de ses membres"},
-  {"id": "cli.help.cmd.project.abbrev_set", "description": "Aide de la commande project abbrev-set", "other": "régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules"},
-  {"id": "cli.help.cmd.project.abbrev_clear", "description": "Aide de la commande project abbrev-clear", "other": "effacer l'abréviation d'un projet"},
-  {"id": "cli.help.param.project.abbrev", "description": "Aide du paramètre abbrev de la commande project abbrev-set", "other": "d'une à trois lettres ASCII, comme HR ou hr"},
-  {"id": "cli.help.cmd.project.invite", "description": "Aide de la commande project invite", "other": "créer un jeton d'invitation au projet, avec le rôle qu'il accorde"},
-  {"id": "cli.help.cmd.project.join", "description": "Aide de la commande project join", "other": "rejoindre un projet avec un jeton d'invitation"},
-  {"id": "cli.help.cmd.project.invite_revoke", "description": "Aide de la commande project invite-revoke", "other": "révoquer un jeton d'invitation non utilisé d'un projet"},
-  {"id": "cli.help.param.project.member", "description": "Aide du paramètre member des commandes project add, remove et role", "other": "la personne, ou l'organisation écrite org:NOM"},
-  {"id": "cli.help.param.project.role", "description": "Aide du paramètre role des commandes project add et role", "other": "l'un de : {{.Allowed}}"},
-  {"id": "cli.help.param.project.host", "description": "Aide du paramètre host de la commande project host-add", "other": "l'hôte enregistré où vit le projet"},
-  {"id": "cli.help.param.project.visibility", "description": "Aide du paramètre visibility de la commande project visibility", "other": "l'une de : {{.Allowed}}"},
-  {"id": "cli.help.param.project.ref", "description": "Aide du paramètre ref de la commande project element", "other": "le nom de l'élément, du genre donné"},
-  {"id": "cli.help.param.project.kind", "description": "Aide du paramètre kind de la commande project element", "other": "l'un de : {{.Allowed}}"},
-  {"id": "cli.help.cmd.project.element", "description": "Aide de la commande project element", "other": "régler qui peut voir un élément du projet (dépôt, mémoire, planning, session) au-delà de ses membres"},
-  {"id": "cli.project.row", "description": "Ligne d'un projet dans la liste et dans show", "other": "{{.Name}} : {{.Repos}}"},
-  {"id": "cli.project.list_empty", "description": "Sortie de project list quand aucun projet n'est enregistré", "other": "aucun projet n'est enregistré"},
-  {"id": "cli.project.created", "description": "Sortie de project create", "other": "projet {{.Name}} créé"},
-  {"id": "cli.project.repo_added", "description": "Sortie de project repo-add", "other": "dépôt {{.Repo}} ajouté au projet {{.Name}}"},
-  {"id": "cli.project.repo_removed", "description": "Sortie de project repo-remove", "other": "dépôt {{.Repo}} retiré du projet {{.Name}}"},
-  {"id": "cli.project.repo_already", "description": "Erreur quand le dépôt appartient déjà au projet", "other": "le dépôt {{.Repo}} est déjà dans le projet {{.Project}}"},
-  {"id": "cli.project.member_added", "description": "Sortie de project add", "other": "membre {{.Member}} ajouté au projet {{.Name}} comme {{.Role}}"},
-  {"id": "cli.project.member_removed", "description": "Sortie de project remove", "other": "membre {{.Member}} retiré du projet {{.Name}}"},
-  {"id": "cli.project.member_role_set", "description": "Sortie de project role", "other": "le membre {{.Member}} du projet {{.Name}} est maintenant {{.Role}}"},
-  {"id": "cli.project.host_added", "description": "Sortie de project host-add", "other": "hôte {{.Host}} ajouté au projet {{.Name}}"},
-  {"id": "cli.project.visibility_set", "description": "Sortie de project visibility", "other": "le projet {{.Name}} est maintenant visible en mode {{.Visibility}}"},
-  {"id": "cli.project.abbrev_set", "description": "Sortie de project abbrev-set", "other": "le projet {{.Name}} a maintenant pour abréviation {{.Abbrev}}"},
-  {"id": "cli.project.abbrev_cleared", "description": "Sortie de project abbrev-clear", "other": "le projet {{.Name}} n'a plus d'abréviation"},
-  {"id": "cli.project.element_link", "description": "Lien public d un élément de projet, affiché après project element public", "other": "lien public : {{.Token}}, à révoquer en repassant l élément en private"},
-  {"id": "cli.project.element_set", "description": "Sortie de project element", "other": "élément {{.Kind}} {{.Ref}} du projet {{.Name}} visible en mode {{.Visibility}}"},
-  {"id": "cli.project.last_owner", "description": "Erreur quand un projet resterait sans aucun admin", "other": "le dernier admin d'un projet ne peut ni le quitter ni être rétrogradé"},
-  {"id": "cli.project.member_unknown", "description": "Erreur quand le membre n'est ni une personne ni une organisation enregistrée", "other": "aucune personne ni organisation ne porte cet identifiant"},
-  {"id": "cli.project.member_listed", "description": "Erreur quand le membre appartient déjà au projet", "other": "ce membre est déjà dans le projet"},
-  {"id": "cli.project.not_member", "description": "Erreur quand l'appelant n'a aucun rôle dans le projet", "other": "vous n'êtes pas membre du projet {{.Project}}"},
-  {"id": "cli.project.role_too_low", "description": "Erreur quand le rôle de l'appelant dans le projet est inférieur à celui que l'action demande", "other": "votre rôle dans le projet {{.Project}} est trop faible : {{.Role}} est requis"},
-  {"id": "cli.project.host_unknown", "description": "Erreur quand l'hôte n'est pas enregistré", "other": "aucun hôte enregistré ne porte ce nom"},
-  {"id": "cli.project.element_unknown", "description": "Erreur quand un élément n'appartient pas au projet", "other": "l'élément n'est pas dans le projet"},
-  {"id": "cli.project.host_not_declared", "description": "Erreur quand la session demande un hôte que le projet ne déclare pas", "other": "le projet {{.Project}} ne tourne pas sur cet hôte"},
-  {"id": "cli.project.host_listed", "description": "Erreur quand l'hôte appartient déjà au projet", "other": "l'hôte est déjà un hôte du projet"},
-  {"id": "cli.project.invited", "description": "Sortie de project invite : le jeton n'est montré qu'une fois", "other": "invitation à {{.Name}} comme {{.Role}}, valable jusqu'au {{.Expires}} : herrscher project join {{.Token}}"},
-  {"id": "cli.project.invite_warning", "description": "Avertissement affiché après une invitation à un projet", "other": "attention : le jeton ci-dessus donne accès à qui le détient ; envoyez-le en privé, jamais dans un canal partagé"},
-  {"id": "cli.project.joined", "description": "Sortie de project join", "other": "projet {{.Name}} rejoint comme {{.Role}}"},
-  {"id": "cli.project.invite_expired", "description": "Erreur quand une invitation au projet a expiré", "other": "l'invitation a expiré"},
-  {"id": "cli.project.invite_unknown", "description": "Erreur quand une invitation au projet est inconnue ou déjà utilisée", "other": "invitation inconnue, ou déjà utilisée"},
-  {"id": "cli.project.invite_revoked", "description": "Sortie de project invite-revoke", "other": "invitation à {{.Name}} révoquée"},
-  {"id": "cli.project.hint_member", "description": "Indication d'un argument de projet invalide", "other": "nommez une personne, ou une organisation écrite org:NOM"},
-  {"id": "cli.project.hint_host", "description": "Indication d'un argument de projet invalide", "other": "nommez un hôte enregistré"},
-  {"id": "cli.project.role.admin", "description": "Nom affiché du rôle admin d'un projet", "other": "admin"},
-  {"id": "cli.project.role.write", "description": "Nom affiché du rôle écriture d'un projet", "other": "écriture"},
-  {"id": "cli.project.role.read", "description": "Nom affiché du rôle lecture d'un projet", "other": "lecture"},
-  {"id": "cli.project.hint_role", "description": "Indication d'un argument de projet invalide", "other": "utilisez l'un de : {{.Allowed}}"},
-  {"id": "cli.project.hint_visibility", "description": "Indication d'un argument de projet invalide", "other": "utilisez l'une de : {{.Allowed}}"},
-  {"id": "cli.project.hint_abbrev", "description": "Indication d'une abréviation de projet invalide", "other": "utilisez d'une à trois lettres ASCII, comme HR ou hr"},
-  {"id": "cli.project.hint_element_ref", "description": "Indication d'un argument de projet invalide", "other": "nommez le dépôt, la mémoire, la planification ou la session"},
-  {"id": "cli.project.hint_element_kind", "description": "Indication d'un argument de projet invalide", "other": "utilisez l'un de : {{.Allowed}}"},
-  {"id": "cli.project.hint_token", "description": "Indication d'un argument de projet invalide", "other": "nommez le jeton d'invitation"},
-  {"id": "cli.project.not_governed", "description": "Erreur quand une invitation vise un projet sans aucun membre", "other": "le projet n'a encore aucun membre : ajoutez un membre avant d'inviter quelqu'un"},
-  {"id": "cli.project.repo_listed", "description": "Erreur quand un dépôt est ajouté à un projet qui le détient déjà", "other": "ce dépôt est déjà dans le projet"},
-  {"id": "cli.project.connection_listed", "description": "Erreur quand une connexion est rattachée à un projet qui la détient déjà", "other": "cette connexion est déjà rattachée au projet"},
-  {"id": "cli.project.hint_repo_project", "description": "Indication d'un dépôt donné sans son projet", "other": "nommez aussi le projet du dépôt"},
-  {"id": "cli.project.hint_repo_name", "description": "Indication d'un nom de dépôt qui n'est pas un seul nom de dossier", "other": "utilisez un seul nom de dossier (sans /, espace ni ..)"},
-  {"id": "cli.project.hint_name", "description": "Indication d'un nom de projet invalide", "other": "utilisez un nom sans /, espace ni .."},
-  {"id": "cli.project.caller_unlinked", "description": "Erreur quand l'appelant n'est lié à aucune personne et n'a aucun droit sur le projet", "other": "votre identifiant n'est lié à aucune personne : demandez à un administrateur du projet de vous ajouter, ou rejoignez avec une invitation"},
-  {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"},
+  {
+    "id": "cli.help.cmd.session.set_project",
+    "description": "Aide de la commande session set-project",
+    "other": "rattacher une session à un autre projet de son hôte, en laissant son worktree et son dossier en place"
+  },
+  {
+    "id": "cli.help.param.session.set_project.name",
+    "description": "Aide du paramètre name de la commande session set-project",
+    "other": "la session à déplacer"
+  },
+  {
+    "id": "cli.help.param.session.set_project.project",
+    "description": "Aide du paramètre project de la commande session set-project",
+    "other": "le projet qui reçoit la session"
+  },
+  {
+    "id": "cli.help.param.session.create.repo",
+    "description": "Aide du paramètre repo de la commande session create",
+    "other": "le dépôt du projet dans lequel travaille la session ; obligatoire quand le projet en compte plusieurs"
+  },
+  {
+    "id": "cli.help.cmd.project.list",
+    "description": "Aide de la commande project list",
+    "other": "lister les projets enregistrés et leurs dépôts"
+  },
+  {
+    "id": "cli.help.cmd.project.show",
+    "description": "Aide de la commande project show",
+    "other": "afficher un projet et ses dépôts"
+  },
+  {
+    "id": "cli.help.cmd.project.create",
+    "description": "Aide de la commande project create",
+    "other": "enregistrer un nouveau projet, sans dépôt pour l'instant"
+  },
+  {
+    "id": "cli.help.cmd.project.repo_add",
+    "description": "Aide de la commande project repo-add",
+    "other": "ajouter à un projet un dossier de dépôt du workspace"
+  },
+  {
+    "id": "cli.help.cmd.project.repo_remove",
+    "description": "Aide de la commande project repo-remove",
+    "other": "retirer un dépôt d'un projet ; le dossier est conservé"
+  },
+  {
+    "id": "cli.help.param.project.name",
+    "description": "Aide du paramètre name des verbes project",
+    "other": "le nom du projet"
+  },
+  {
+    "id": "cli.help.param.project.project",
+    "description": "Aide du paramètre project des commandes project repo-add et repo-remove",
+    "other": "le projet qui détient le dépôt"
+  },
+  {
+    "id": "cli.help.param.project.repo",
+    "description": "Aide du paramètre repo des commandes project repo-add et repo-remove",
+    "other": "le nom du dossier du dépôt dans le workspace"
+  },
+  {
+    "id": "cli.help.cmd.project.add",
+    "description": "Aide de la commande project add",
+    "other": "ajouter une personne ou une organisation à un projet, avec un rôle"
+  },
+  {
+    "id": "cli.help.cmd.project.remove",
+    "description": "Aide de la commande project remove",
+    "other": "retirer une personne ou une organisation d'un projet"
+  },
+  {
+    "id": "cli.help.cmd.project.role",
+    "description": "Aide de la commande project role",
+    "other": "changer le rôle d'un membre d'un projet"
+  },
+  {
+    "id": "cli.help.cmd.project.host_add",
+    "description": "Aide de la commande project host-add",
+    "other": "déclarer un hôte enregistré où vit le projet"
+  },
+  {
+    "id": "cli.help.cmd.project.visibility",
+    "description": "Aide de la commande project visibility",
+    "other": "régler qui peut voir un projet au-delà de ses membres"
+  },
+  {
+    "id": "cli.help.cmd.project.abbrev_set",
+    "description": "Aide de la commande project abbrev-set",
+    "other": "régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules"
+  },
+  {
+    "id": "cli.help.cmd.project.abbrev_clear",
+    "description": "Aide de la commande project abbrev-clear",
+    "other": "effacer l'abréviation d'un projet"
+  },
+  {
+    "id": "cli.help.param.project.abbrev",
+    "description": "Aide du paramètre abbrev de la commande project abbrev-set",
+    "other": "d'une à trois lettres ASCII, comme HR ou hr"
+  },
+  {
+    "id": "cli.help.cmd.project.invite",
+    "description": "Aide de la commande project invite",
+    "other": "créer un jeton d'invitation au projet, avec le rôle qu'il accorde"
+  },
+  {
+    "id": "cli.help.cmd.project.join",
+    "description": "Aide de la commande project join",
+    "other": "rejoindre un projet avec un jeton d'invitation"
+  },
+  {
+    "id": "cli.help.cmd.project.invite_revoke",
+    "description": "Aide de la commande project invite-revoke",
+    "other": "révoquer un jeton d'invitation non utilisé d'un projet"
+  },
+  {
+    "id": "cli.help.param.project.member",
+    "description": "Aide du paramètre member des commandes project add, remove et role",
+    "other": "la personne, ou l'organisation écrite org:NOM"
+  },
+  {
+    "id": "cli.help.param.project.role",
+    "description": "Aide du paramètre role des commandes project add et role",
+    "other": "l'un de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.help.param.project.host",
+    "description": "Aide du paramètre host de la commande project host-add",
+    "other": "l'hôte enregistré où vit le projet"
+  },
+  {
+    "id": "cli.help.param.project.visibility",
+    "description": "Aide du paramètre visibility de la commande project visibility",
+    "other": "l'une de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.help.param.project.ref",
+    "description": "Aide du paramètre ref de la commande project element",
+    "other": "le nom de l'élément, du genre donné"
+  },
+  {
+    "id": "cli.help.param.project.kind",
+    "description": "Aide du paramètre kind de la commande project element",
+    "other": "l'un de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.help.cmd.project.element",
+    "description": "Aide de la commande project element",
+    "other": "régler qui peut voir un élément du projet (dépôt, mémoire, planning, session) au-delà de ses membres"
+  },
+  {
+    "id": "cli.project.row",
+    "description": "Ligne d'un projet dans la liste et dans show",
+    "other": "{{.Name}} : {{.Repos}}"
+  },
+  {
+    "id": "cli.project.list_empty",
+    "description": "Sortie de project list quand aucun projet n'est enregistré",
+    "other": "aucun projet n'est enregistré"
+  },
+  {
+    "id": "cli.project.created",
+    "description": "Sortie de project create",
+    "other": "projet {{.Name}} créé"
+  },
+  {
+    "id": "cli.project.repo_added",
+    "description": "Sortie de project repo-add",
+    "other": "dépôt {{.Repo}} ajouté au projet {{.Name}}"
+  },
+  {
+    "id": "cli.project.repo_removed",
+    "description": "Sortie de project repo-remove",
+    "other": "dépôt {{.Repo}} retiré du projet {{.Name}}"
+  },
+  {
+    "id": "cli.project.repo_already",
+    "description": "Erreur quand le dépôt appartient déjà au projet",
+    "other": "le dépôt {{.Repo}} est déjà dans le projet {{.Project}}"
+  },
+  {
+    "id": "cli.project.member_added",
+    "description": "Sortie de project add",
+    "other": "membre {{.Member}} ajouté au projet {{.Name}} comme {{.Role}}"
+  },
+  {
+    "id": "cli.project.member_removed",
+    "description": "Sortie de project remove",
+    "other": "membre {{.Member}} retiré du projet {{.Name}}"
+  },
+  {
+    "id": "cli.project.member_role_set",
+    "description": "Sortie de project role",
+    "other": "le membre {{.Member}} du projet {{.Name}} est maintenant {{.Role}}"
+  },
+  {
+    "id": "cli.project.host_added",
+    "description": "Sortie de project host-add",
+    "other": "hôte {{.Host}} ajouté au projet {{.Name}}"
+  },
+  {
+    "id": "cli.project.visibility_set",
+    "description": "Sortie de project visibility",
+    "other": "le projet {{.Name}} est maintenant visible en mode {{.Visibility}}"
+  },
+  {
+    "id": "cli.project.abbrev_set",
+    "description": "Sortie de project abbrev-set",
+    "other": "le projet {{.Name}} a maintenant pour abréviation {{.Abbrev}}"
+  },
+  {
+    "id": "cli.project.abbrev_cleared",
+    "description": "Sortie de project abbrev-clear",
+    "other": "le projet {{.Name}} n'a plus d'abréviation"
+  },
+  {
+    "id": "cli.project.element_link",
+    "description": "Lien public d un élément de projet, affiché après project element public",
+    "other": "lien public : {{.Token}}, à révoquer en repassant l élément en private"
+  },
+  {
+    "id": "cli.project.element_set",
+    "description": "Sortie de project element",
+    "other": "élément {{.Kind}} {{.Ref}} du projet {{.Name}} visible en mode {{.Visibility}}"
+  },
+  {
+    "id": "cli.project.last_owner",
+    "description": "Erreur quand un projet resterait sans aucun admin",
+    "other": "le dernier admin d'un projet ne peut ni le quitter ni être rétrogradé"
+  },
+  {
+    "id": "cli.project.member_unknown",
+    "description": "Erreur quand le membre n'est ni une personne ni une organisation enregistrée",
+    "other": "aucune personne ni organisation ne porte cet identifiant"
+  },
+  {
+    "id": "cli.project.member_listed",
+    "description": "Erreur quand le membre appartient déjà au projet",
+    "other": "ce membre est déjà dans le projet"
+  },
+  {
+    "id": "cli.project.not_member",
+    "description": "Erreur quand l'appelant n'a aucun rôle dans le projet",
+    "other": "vous n'êtes pas membre du projet {{.Project}}"
+  },
+  {
+    "id": "cli.project.role_too_low",
+    "description": "Erreur quand le rôle de l'appelant dans le projet est inférieur à celui que l'action demande",
+    "other": "votre rôle dans le projet {{.Project}} est trop faible : {{.Role}} est requis"
+  },
+  {
+    "id": "cli.project.host_unknown",
+    "description": "Erreur quand l'hôte n'est pas enregistré",
+    "other": "aucun hôte enregistré ne porte ce nom"
+  },
+  {
+    "id": "cli.project.element_unknown",
+    "description": "Erreur quand un élément n'appartient pas au projet",
+    "other": "l'élément n'est pas dans le projet"
+  },
+  {
+    "id": "cli.project.host_not_declared",
+    "description": "Erreur quand la session demande un hôte que le projet ne déclare pas",
+    "other": "le projet {{.Project}} ne tourne pas sur cet hôte"
+  },
+  {
+    "id": "cli.project.host_listed",
+    "description": "Erreur quand l'hôte appartient déjà au projet",
+    "other": "l'hôte est déjà un hôte du projet"
+  },
+  {
+    "id": "cli.project.invited",
+    "description": "Sortie de project invite : le jeton n'est montré qu'une fois",
+    "other": "invitation à {{.Name}} comme {{.Role}}, valable jusqu'au {{.Expires}} : herrscher project join {{.Token}}"
+  },
+  {
+    "id": "cli.project.invite_warning",
+    "description": "Avertissement affiché après une invitation à un projet",
+    "other": "attention : le jeton ci-dessus donne accès à qui le détient ; envoyez-le en privé, jamais dans un canal partagé"
+  },
+  {
+    "id": "cli.project.joined",
+    "description": "Sortie de project join",
+    "other": "projet {{.Name}} rejoint comme {{.Role}}"
+  },
+  {
+    "id": "cli.project.invite_expired",
+    "description": "Erreur quand une invitation au projet a expiré",
+    "other": "l'invitation a expiré"
+  },
+  {
+    "id": "cli.project.invite_unknown",
+    "description": "Erreur quand une invitation au projet est inconnue ou déjà utilisée",
+    "other": "invitation inconnue, ou déjà utilisée"
+  },
+  {
+    "id": "cli.project.invite_revoked",
+    "description": "Sortie de project invite-revoke",
+    "other": "invitation à {{.Name}} révoquée"
+  },
+  {
+    "id": "cli.project.hint_member",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "nommez une personne, ou une organisation écrite org:NOM"
+  },
+  {
+    "id": "cli.project.hint_host",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "nommez un hôte enregistré"
+  },
+  {
+    "id": "cli.project.role.admin",
+    "description": "Nom affiché du rôle admin d'un projet",
+    "other": "admin"
+  },
+  {
+    "id": "cli.project.role.write",
+    "description": "Nom affiché du rôle écriture d'un projet",
+    "other": "écriture"
+  },
+  {
+    "id": "cli.project.role.read",
+    "description": "Nom affiché du rôle lecture d'un projet",
+    "other": "lecture"
+  },
+  {
+    "id": "cli.project.hint_role",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "utilisez l'un de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_visibility",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "utilisez l'une de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_abbrev",
+    "description": "Indication d'une abréviation de projet invalide",
+    "other": "utilisez d'une à trois lettres ASCII, comme HR ou hr"
+  },
+  {
+    "id": "cli.project.hint_element_ref",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "nommez le dépôt, la mémoire, la planification ou la session"
+  },
+  {
+    "id": "cli.project.hint_element_kind",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "utilisez l'un de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_token",
+    "description": "Indication d'un argument de projet invalide",
+    "other": "nommez le jeton d'invitation"
+  },
+  {
+    "id": "cli.project.not_governed",
+    "description": "Erreur quand une invitation vise un projet sans aucun membre",
+    "other": "le projet n'a encore aucun membre : ajoutez un membre avant d'inviter quelqu'un"
+  },
+  {
+    "id": "cli.project.repo_listed",
+    "description": "Erreur quand un dépôt est ajouté à un projet qui le détient déjà",
+    "other": "ce dépôt est déjà dans le projet"
+  },
+  {
+    "id": "cli.project.connection_listed",
+    "description": "Erreur quand une connexion est rattachée à un projet qui la détient déjà",
+    "other": "cette connexion est déjà rattachée au projet"
+  },
+  {
+    "id": "cli.project.hint_repo_project",
+    "description": "Indication d'un dépôt donné sans son projet",
+    "other": "nommez aussi le projet du dépôt"
+  },
+  {
+    "id": "cli.project.hint_repo_name",
+    "description": "Indication d'un nom de dépôt qui n'est pas un seul nom de dossier",
+    "other": "utilisez un seul nom de dossier (sans /, espace ni ..)"
+  },
+  {
+    "id": "cli.project.hint_name",
+    "description": "Indication d'un nom de projet invalide",
+    "other": "utilisez un nom sans /, espace ni .."
+  },
+  {
+    "id": "cli.project.caller_unlinked",
+    "description": "Erreur quand l'appelant n'est lié à aucune personne et n'a aucun droit sur le projet",
+    "other": "votre identifiant n'est lié à aucune personne : demandez à un administrateur du projet de vous ajouter, ou rejoignez avec une invitation"
+  },
+  {
+    "id": "cli.session.project_set",
+    "description": "Sortie de session set-project",
+    "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"
+  },
   {
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
-    "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation : {{.Err}}"
+    "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation"
   },
   {
     "id": "cli.connect.status.none",
@@ -10849,15 +11001,51 @@
     "description": "Help of the param profile of ui prefs set",
     "other": "le profil à garder, une valeur JSON de 256 Kio au plus"
   },
-  {"id": "cli.help.param.ui.revision", "description": "Help of the param revision of ui prefs get", "other": "rendre le profil dans un objet JSON avec sa révision : {\"revision\": ..., \"profile\": ...}"},
-  {"id": "cli.help.param.ui.if_revision", "description": "Help of the param if-revision of ui prefs set", "other": "n'enregistrer que si le profil gardé a encore cette révision, celle renvoyée par ui prefs get"},
-  {"id": "cli.help.param.ui.reset_if_revision", "description": "Help of the param if-revision of ui prefs reset", "other": "supprimer seulement si le profil stocké a encore cette révision"},
-  {"id": "cli.help.cmd.ui.apps.list", "description": "Aide du verbe ui apps list", "other": "liste les apps cr\u00e9\u00e9es par la personne, avec leurs r\u00e9visions"},
-  {"id": "cli.help.cmd.ui.apps.get", "description": "Aide du verbe ui apps get", "other": "affiche une app de la personne avec sa r\u00e9vision : {\"revision\": ..., \"app\": ...}"},
-  {"id": "cli.help.cmd.ui.apps.set", "description": "Aide du verbe ui apps set", "other": "enregistre une app de la personne, v\u00e9rifi\u00e9e par le contrat d'interface"},
-  {"id": "cli.help.cmd.ui.apps.delete", "description": "Aide du verbe ui apps delete", "other": "supprime une app de la personne"},
-  {"id": "cli.help.param.ui.app_id", "description": "l'identifiant de l'app, en minuscules, chiffres et tirets", "other": "l'identifiant de l'app, en minuscules, chiffres et tirets"},
-  {"id": "cli.help.param.ui.app", "description": "le document de l'app : {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}", "other": "le document de l'app : {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"},
+  {
+    "id": "cli.help.param.ui.revision",
+    "description": "Help of the param revision of ui prefs get",
+    "other": "rendre le profil dans un objet JSON avec sa révision : {\"revision\": ..., \"profile\": ...}"
+  },
+  {
+    "id": "cli.help.param.ui.if_revision",
+    "description": "Help of the param if-revision of ui prefs set",
+    "other": "n'enregistrer que si le profil gardé a encore cette révision, celle renvoyée par ui prefs get"
+  },
+  {
+    "id": "cli.help.param.ui.reset_if_revision",
+    "description": "Help of the param if-revision of ui prefs reset",
+    "other": "supprimer seulement si le profil stocké a encore cette révision"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.list",
+    "description": "Aide du verbe ui apps list",
+    "other": "liste les apps créées par la personne, avec leurs révisions"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.get",
+    "description": "Aide du verbe ui apps get",
+    "other": "affiche une app de la personne avec sa révision : {\"revision\": ..., \"app\": ...}"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.set",
+    "description": "Aide du verbe ui apps set",
+    "other": "enregistre une app de la personne, vérifiée par le contrat d'interface"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.delete",
+    "description": "Aide du verbe ui apps delete",
+    "other": "supprime une app de la personne"
+  },
+  {
+    "id": "cli.help.param.ui.app_id",
+    "description": "l'identifiant de l'app, en minuscules, chiffres et tirets",
+    "other": "l'identifiant de l'app, en minuscules, chiffres et tirets"
+  },
+  {
+    "id": "cli.help.param.ui.app",
+    "description": "le document de l'app : {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}",
+    "other": "le document de l'app : {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"
+  },
   {
     "id": "cli.help.cmd.settings.describe",
     "description": "Help of the command settings describe",
@@ -10903,17 +11091,61 @@
     "description": "Error of a host command shown to the operator (caller linked to no person)",
     "other": "cet appelant n'est relié à aucune personne, il n'a donc pas de profil d'interface : reliez-le avec `person link`"
   },
-  {"id": "cli.host.fault.ui_profile_revision_stale", "description": "Error of a host command shown to the operator (interface profile changed since it was read)", "other": "le profil d'interface a changé depuis sa lecture : relisez-le, reportez vos changements, puis réessayez"},
-  {"id": "cli.host.fault.ui_app_too_large", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "l'app d\u00e9passe 256 Kio"},
-  {"id": "cli.host.fault.ui_app_not_json", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "l'app n'est pas un document JSON avec une d\u00e9claration et un catalogue"},
-  {"id": "cli.host.fault.ui_app_id", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "l'identifiant de l'app fait 1 \u00e0 48 caract\u00e8res parmi minuscules, chiffres et tirets, sans tiret au d\u00e9but ni \u00e0 la fin"},
-  {"id": "cli.host.fault.ui_app_invalid", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "l'app est refus\u00e9e par le contrat d'interface : v\u00e9rifiez sa d\u00e9claration et son catalogue anglais"},
-  {"id": "cli.host.fault.ui_app_collides", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "l'identifiant de l'app est celui d'un plugin install\u00e9, ou recouvre son espace de noms : en choisir un autre"},
-  {"id": "cli.host.fault.ui_app_limit", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "cette personne a d\u00e9j\u00e0 32 apps : en supprimer une avant d'en ajouter une autre"},
-  {"id": "cli.host.fault.ui_app_exists", "description": "Error of a host command shown to the operator (interface app)", "other": "cette personne a déjà une app de cet identifiant : relisez-la avec ui apps get, puis réécrivez-la avec --if-revision pour la remplacer"},
-  {"id": "cli.host.fault.ui_app_missing", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "cette personne n'a aucune app avec cet identifiant"},
-  {"id": "cli.host.fault.ui_app_revision_stale", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "l'app a chang\u00e9 depuis sa lecture : relisez-la, reportez vos changements, puis r\u00e9essayez"},
-  {"id": "cli.host.fault.ui_app_no_person", "description": "Erreur d'une commande de l'h\u00f4te affich\u00e9e \u00e0 l'op\u00e9rateur (app d'interface)", "other": "cet appelant n'est li\u00e9 \u00e0 aucune personne, donc n'a pas d'apps : liez-le avec `person link`"},
+  {
+    "id": "cli.host.fault.ui_profile_revision_stale",
+    "description": "Error of a host command shown to the operator (interface profile changed since it was read)",
+    "other": "le profil d'interface a changé depuis sa lecture : relisez-le, reportez vos changements, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.ui_app_too_large",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "l'app dépasse 256 Kio"
+  },
+  {
+    "id": "cli.host.fault.ui_app_not_json",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "l'app n'est pas un document JSON avec une déclaration et un catalogue"
+  },
+  {
+    "id": "cli.host.fault.ui_app_id",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "l'identifiant de l'app fait 1 à 48 caractères parmi minuscules, chiffres et tirets, sans tiret au début ni à la fin"
+  },
+  {
+    "id": "cli.host.fault.ui_app_invalid",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "l'app est refusée par le contrat d'interface : vérifiez sa déclaration et son catalogue anglais"
+  },
+  {
+    "id": "cli.host.fault.ui_app_collides",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "l'identifiant de l'app est celui d'un plugin installé, ou recouvre son espace de noms : en choisir un autre"
+  },
+  {
+    "id": "cli.host.fault.ui_app_limit",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "cette personne a déjà 32 apps : en supprimer une avant d'en ajouter une autre"
+  },
+  {
+    "id": "cli.host.fault.ui_app_exists",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "cette personne a déjà une app de cet identifiant : relisez-la avec ui apps get, puis réécrivez-la avec --if-revision pour la remplacer"
+  },
+  {
+    "id": "cli.host.fault.ui_app_missing",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "cette personne n'a aucune app avec cet identifiant"
+  },
+  {
+    "id": "cli.host.fault.ui_app_revision_stale",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "l'app a changé depuis sa lecture : relisez-la, reportez vos changements, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.ui_app_no_person",
+    "description": "Erreur d'une commande de l'hôte affichée à l'opérateur (app d'interface)",
+    "other": "cet appelant n'est lié à aucune personne, donc n'a pas d'apps : liez-le avec `person link`"
+  },
   {
     "id": "cli.host.fault.ui_catalog",
     "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
@@ -11335,11 +11567,6 @@
     "other": "{{.Person}} retiré de {{.Name}}"
   },
   {
-    "id": "cli.host.org.invite_warning",
-    "description": "Avertissement affiché après une invitation : le jeton donne accès à son détenteur",
-    "other": "attention : le jeton ci-dessus donne accès à qui le détient ; envoyez-le en privé, jamais dans un canal partagé"
-  },
-  {
     "id": "cli.host.connection.moved",
     "description": "Réponse de connection move, la connexion change de propriétaire",
     "other": "{{.ID}} appartient désormais à {{.Owner}}"
@@ -11373,5 +11600,195 @@
     "id": "cli.host.fault.org_target_wrong",
     "description": "Erreur de connection move : la cible n'est pas une organisation écrite org:<nom>",
     "other": "herrscher : la cible du déplacement est une organisation écrite org:<nom>"
+  },
+  {
+    "id": "cli.state.err.connection_already_in_org",
+    "description": "Message of the state failure ErrConnectionAlreadyInOrg, rendered at the operator boundary",
+    "other": "la connexion appartient déjà à cette organisation"
+  },
+  {
+    "id": "cli.state.err.abbrev_invalid",
+    "description": "Message of the state failure ErrAbbrevInvalid, rendered at the operator boundary",
+    "other": "l'abréviation du projet doit comporter une à trois lettres ASCII"
+  },
+  {
+    "id": "cli.state.err.connection_exists",
+    "description": "Message of the state failure ErrConnectionExists, rendered at the operator boundary",
+    "other": "la connexion existe déjà"
+  },
+  {
+    "id": "cli.state.err.connection_in_use",
+    "description": "Message of the state failure ErrConnectionInUse, rendered at the operator boundary",
+    "other": "la connexion est utilisée par une session active"
+  },
+  {
+    "id": "cli.state.err.connection_unknown",
+    "description": "Message of the state failure ErrConnectionUnknown, rendered at the operator boundary",
+    "other": "connexion inconnue"
+  },
+  {
+    "id": "cli.state.err.identity_linked",
+    "description": "Message of the state failure ErrIdentityLinked, rendered at the operator boundary",
+    "other": "cette identité est déjà liée à une personne"
+  },
+  {
+    "id": "cli.state.err.instance_id_recorded",
+    "description": "Message of the state failure ErrInstanceIDRecorded, rendered at the operator boundary",
+    "other": "l'état enregistre déjà un autre identifiant d'instance"
+  },
+  {
+    "id": "cli.state.err.mcp_tool_invalid",
+    "description": "Message of the state failure ErrInvalidMCPTool, rendered at the operator boundary",
+    "other": "nom d'outil MCP invalide"
+  },
+  {
+    "id": "cli.state.err.mcp_tool_rule_invalid",
+    "description": "Message of the state failure ErrInvalidMCPToolRule, rendered at the operator boundary",
+    "other": "règle d'outil MCP invalide"
+  },
+  {
+    "id": "cli.state.err.mcp_server_exists",
+    "description": "Message of the state failure ErrMCPServerExists, rendered at the operator boundary",
+    "other": "le serveur MCP est déjà enregistré"
+  },
+  {
+    "id": "cli.state.err.project_unknown",
+    "description": "Message of the state failure ErrNoProject, rendered at the operator boundary",
+    "other": "projet inconnu"
+  },
+  {
+    "id": "cli.state.err.org_exists",
+    "description": "Message of the state failure ErrOrgExists, rendered at the operator boundary",
+    "other": "l'organisation existe déjà"
+  },
+  {
+    "id": "cli.state.err.org_last_admin",
+    "description": "Message of the state failure ErrOrgLastAdmin, rendered at the operator boundary",
+    "other": "le dernier administrateur ne peut pas partir tant que d'autres membres restent"
+  },
+  {
+    "id": "cli.state.err.org_not_member",
+    "description": "Message of the state failure ErrOrgNotMember, rendered at the operator boundary",
+    "other": "la personne n'est pas membre de l'organisation"
+  },
+  {
+    "id": "cli.state.err.org_owns_connections",
+    "description": "Message of the state failure ErrOrgOwnsConnections, rendered at the operator boundary",
+    "other": "l'organisation possède encore des connexions, donc son dernier membre ne peut pas partir"
+  },
+  {
+    "id": "cli.state.err.org_role",
+    "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary",
+    "other": "le rôle de la personne dans l'organisation est trop faible pour cette action"
+  },
+  {
+    "id": "cli.state.err.org_unknown",
+    "description": "Message of the state failure ErrOrgUnknown, rendered at the operator boundary",
+    "other": "organisation inconnue"
+  },
+  {
+    "id": "cli.state.err.person_exists",
+    "description": "Message of the state failure ErrPersonExists, rendered at the operator boundary",
+    "other": "la personne est déjà enregistrée"
+  },
+  {
+    "id": "cli.state.err.project_exists",
+    "description": "Message of the state failure ErrProjectExists, rendered at the operator boundary",
+    "other": "le projet existe déjà"
+  },
+  {
+    "id": "cli.state.err.project_host_unknown",
+    "description": "Message of the state failure ErrProjectHostUnknown, rendered at the operator boundary",
+    "other": "l'hôte n'est pas un hôte du projet"
+  },
+  {
+    "id": "cli.state.err.project_last_owner",
+    "description": "Message of the state failure ErrProjectLastOwner, rendered at the operator boundary",
+    "other": "le dernier propriétaire d'un projet ne peut pas le quitter"
+  },
+  {
+    "id": "cli.state.err.project_member_unknown",
+    "description": "Message of the state failure ErrProjectMemberUnknown, rendered at the operator boundary",
+    "other": "membre de projet inconnu : aucune personne ni organisation ne porte cet identifiant"
+  },
+  {
+    "id": "cli.state.err.project_not_governed",
+    "description": "Message of the state failure ErrProjectNotGoverned, rendered at the operator boundary",
+    "other": "le projet n'a encore aucun membre, donc personne ne peut y être invité"
+  },
+  {
+    "id": "cli.state.err.project_not_member",
+    "description": "Message of the state failure ErrProjectNotMember, rendered at the operator boundary",
+    "other": "la personne n'est pas membre du projet"
+  },
+  {
+    "id": "cli.state.err.project_role",
+    "description": "Message of the state failure ErrProjectRole, rendered at the operator boundary",
+    "other": "le rôle de la personne dans le projet est trop faible pour cette action"
+  },
+  {
+    "id": "cli.state.err.pull_request_mismatch",
+    "description": "Message of the state failure ErrPullRequestMismatch, rendered at the operator boundary",
+    "other": "la session référence une autre pull request"
+  },
+  {
+    "id": "cli.state.err.pull_request_opening",
+    "description": "Message of the state failure ErrPullRequestOpening, rendered at the operator boundary",
+    "other": "la pull request de la session est déjà en cours d'ouverture"
+  },
+  {
+    "id": "cli.state.err.pull_request_recorded",
+    "description": "Message of the state failure ErrPullRequestRecorded, rendered at the operator boundary",
+    "other": "la session a déjà une pull request"
+  },
+  {
+    "id": "cli.state.err.schedule_exists",
+    "description": "Message of the state failure ErrScheduleExists, rendered at the operator boundary",
+    "other": "une planification porte déjà ce nom"
+  },
+  {
+    "id": "cli.state.err.element_kind_unknown",
+    "description": "Message of the state failure ErrUnknownElementKind, rendered at the operator boundary",
+    "other": "genre d'élément inconnu"
+  },
+  {
+    "id": "cli.state.err.share_permission",
+    "description": "Message of the state failure ErrSharePermission, rendered at the operator boundary",
+    "other": "herrscher : le partage est refusé, son auteur n'a pas ce droit sur cette connexion"
+  },
+  {
+    "id": "cli.state.err.mcp_server_unknown",
+    "description": "Message of the state failure ErrUnknownMCPServer, rendered at the operator boundary",
+    "other": "serveur MCP inconnu"
+  },
+  {
+    "id": "cli.state.err.person_unknown",
+    "description": "Message of the state failure ErrUnknownPerson, rendered at the operator boundary",
+    "other": "personne inconnue"
+  },
+  {
+    "id": "cli.state.err.project_role_unknown",
+    "description": "Message of the state failure ErrUnknownProjectRole, rendered at the operator boundary",
+    "other": "rôle de projet inconnu"
+  },
+  {
+    "id": "cli.state.err.visibility_unknown",
+    "description": "Message of the state failure ErrUnknownVisibility, rendered at the operator boundary",
+    "other": "visibilité inconnue"
+  },
+  {
+    "id": "cli.state.err.repo_not_listed",
+    "description": "Message of the state failure ErrRepoNotListed, rendered at the operator boundary",
+    "other": "le dépôt n'est pas dans le projet"
+  },
+  {
+    "id": "cli.detail.cause",
+    "description": "Separator between a phrase and the cause that follows it",
+    "other": " : "
+  },
+  {
+    "id": "cli.detail.causes",
+    "description": "Separator between the causes that follow a phrase",
+    "other": " ; "
   }
 ]

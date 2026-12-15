@@ -158,14 +158,14 @@ func durationText(left time.Duration, text *renderer) string {
 	if left >= hoursPerDay*time.Hour {
 		days := int(left / (hoursPerDay * time.Hour))
 		hours := int(left % (hoursPerDay * time.Hour) / time.Hour)
-		return text.text(clitext.QuotaResetDays, clitext.Params{clitext.ParamDays: days, clitext.ParamHours: hours})
+		return text.text(clitext.HealthSpanDays, clitext.Params{clitext.ParamDays: days, clitext.ParamHours: hours})
 	}
 	if left >= time.Hour {
 		hours := int(left / time.Hour)
 		minutes := int(left % time.Hour / time.Minute)
 		return text.text(clitext.QuotaResetHours, clitext.Params{clitext.ParamHours: hours, clitext.ParamMinutes: fmt.Sprintf("%02d", minutes)})
 	}
-	return text.text(clitext.QuotaResetMinutes, clitext.Params{clitext.ParamMinutes: int((left + time.Minute - 1) / time.Minute)})
+	return text.text(clitext.HealthSpanMinutes, clitext.Params{clitext.ParamMinutes: int((left + time.Minute - 1) / time.Minute)})
 }
 
 func (r *renderer) vendorStyle(vendor string, bold bool) termpaint.Style {
@@ -233,7 +233,7 @@ func (c rowClass) glyph() string {
 func (c rowClass) summaryKey() clitext.Key {
 	switch c {
 	case classReady:
-		return clitext.QuotaSummaryOK
+		return clitext.HealthSummaryOK
 	case classWatch:
 		return clitext.QuotaSummaryWatch
 	case classSpent:

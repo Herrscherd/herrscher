@@ -81,9 +81,9 @@ func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *s
 }
 
 func revertVerb(messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) contracts.Cmd {
-	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).
+	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionRevert).
-		Param(paramName, clitext.CmdParamSessionRevertName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).
 		ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

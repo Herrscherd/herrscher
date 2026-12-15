@@ -97,6 +97,8 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 		{[]string{"project", "host-add"}, false, true},
 		{[]string{"project", "visibility"}, false, true},
 		{[]string{"project", "element"}, false, true},
+		{[]string{"project", "abbrev-set"}, false, true},
+		{[]string{"project", "abbrev-clear"}, false, true},
 	}
 	for _, tc := range cases {
 		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
@@ -1358,5 +1360,11 @@ func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
 		if ok, why := Decide(Request{Path: path}, RoleOwner); !ok {
 			t.Fatalf("the operator socket was refused %v: %+v", path, why)
 		}
+	}
+}
+
+func TestApproveGrantedIsARead(t *testing.T) {
+	if Writes([]string{"approve", "granted"}, false, false) {
+		t.Fatal("approve granted only reads the count of the day, it must not be a write")
 	}
 }

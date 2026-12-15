@@ -161,3 +161,32 @@ func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 		t.Fatalf("err = %v, want keyed git failure", err)
 	}
 }
+
+func TestSessionChangesFingerprintIsTheHashRevertAccepts(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+
+	out, err := runChanges(t, changesRegistry(t, st), "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Files []struct {
+			Path        string `json:"path"`
+			Fingerprint string `json:"fingerprint"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if len(view.Files) != 1 || view.Files[0].Path != "frame.go" {
+		t.Fatalf("files = %+v", view.Files)
+	}
+	fingerprint := view.Files[0].Fingerprint
+	if want := gitOutput(t, dir, "hash-object", "--", "frame.go"); fingerprint != want {
+		t.Fatalf("fingerprint = %q, want %q", fingerprint, want)
+	}
+	if _, err := runSessionRevert(t, st, "frame.go", fingerprint); err != nil {
+		t.Fatalf("revert refused the reported fingerprint: %v", err)
+	}
+}

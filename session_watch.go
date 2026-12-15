@@ -354,8 +354,11 @@ func (p *watchView) settleCalls(event *host.DaemonEvent) error {
 
 func (p *watchView) printCalls(calls []timeline.Call) error {
 	for index := range calls {
-		key, params := clitext.ToolCallLine(p.lang, calls[index])
-		if err := p.line(key, params); err != nil {
+		text, err := clitext.ToolCallText(p.messageText, p.lang, calls[index])
+		if err != nil {
+			return err
+		}
+		if err := p.write(text); err != nil {
 			return err
 		}
 	}
@@ -397,10 +400,18 @@ func (p *watchView) reply(event *host.DaemonEvent) error {
 }
 
 func (p *watchView) line(key clitext.Key, params clitext.Params) error {
-	text, err := p.messages.Text(p.lang, key, params)
+	text, err := p.messageText(key, params)
 	if err != nil {
 		return err
 	}
+	return p.write(text)
+}
+
+func (p *watchView) messageText(key clitext.Key, params clitext.Params) (string, error) {
+	return p.messages.Text(p.lang, key, params)
+}
+
+func (p *watchView) write(text string) error {
 	if p.midLine {
 		text = "\n" + text
 	}

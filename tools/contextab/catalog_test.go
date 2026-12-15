@@ -18,7 +18,7 @@ import (
 
 func declaredMessageKeys(t *testing.T) []msgKey {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "keys.go", nil, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(token.NewFileSet(), "keys_contextab.go", nil, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func (c messageSiteChecker) requireCoverage() {
 
 func declaredConstants(t *testing.T, fset *token.FileSet) (map[string]msgKey, map[string]string) {
 	t.Helper()
-	file, err := parser.ParseFile(fset, "keys.go", nil, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(fset, "keys_contextab.go", nil, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}

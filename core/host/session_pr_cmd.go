@@ -128,7 +128,7 @@ func (p sessionPRs) addTo(reg *cli.Registry) error {
 func (p sessionPRs) openVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPROpen).
 		Help(clitext.CmdHelpSessionPROpen).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTitle, clitext.CmdParamSessionPRTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRBody, false).
 		ValueParam(paramBase, clitext.CmdParamSessionPRBase, false).
@@ -141,28 +141,28 @@ func (p sessionPRs) openVerb() contracts.Cmd {
 func (p sessionPRs) statusVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRStatus).
 		Help(clitext.CmdHelpSessionPRStatus).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.status)
 }
 
 func (p sessionPRs) showVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRShow).
 		Help(clitext.CmdHelpSessionPRShow).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.show)
 }
 
 func (p sessionPRs) checksVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRChecks).
 		Help(clitext.CmdHelpSessionPRChecks).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.checks)
 }
 
 func (p sessionPRs) commentsVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRComments).
 		Help(clitext.CmdHelpSessionPRComments).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.comments)
 }
 
@@ -170,7 +170,7 @@ func (p sessionPRs) replyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReply).
 		Help(clitext.CmdHelpSessionPRReply).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true).
 		Do(p.reply)
@@ -328,11 +328,10 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	number := opened.Ref.Number()
 	record := state.NewPullRequestRecord(number, opened)
 	if err := p.store.RecordPullRequest(name, record); err != nil {
-		return "", p.messages.Failure(language, err, clitext.SessionPROpenedUnrecorded, clitext.Params{
+		return "", p.messages.CausedFailure(language, lineError{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
 			clitext.ParamName:   escapeLine(name),
 			clitext.ParamNumber: number,
 			clitext.ParamURL:    escapeLine(opened.URL),
-			clitext.ParamErr:    escapeLine(err.Error()),
 		})
 	}
 	return p.messages.Text(language, clitext.SessionPROpened, clitext.Params{clitext.ParamName: escapeLine(name), clitext.ParamNumber: number, clitext.ParamURL: escapeLine(opened.URL)})
@@ -422,7 +421,7 @@ func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contra
 }
 
 func (p sessionPRs) threadText(language i18n.Language, thread contracts.ReviewThread) (string, error) {
-	resolution := clitext.Key(clitext.SessionPRUnresolved)
+	var resolution clitext.Key = clitext.SessionPRUnresolved
 	if thread.Resolved {
 		resolution = clitext.SessionPRResolved
 	}
@@ -543,4 +542,16 @@ func escapeLine(text string) string {
 
 func escapeLines(text string) string {
 	return termpaint.EscapeLines(text).String()
+}
+
+type lineError struct {
+	err error
+}
+
+func (c lineError) Error() string {
+	return escapeLine(c.err.Error())
+}
+
+func (c lineError) Unwrap() error {
+	return c.err
 }

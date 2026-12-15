@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -74,14 +75,15 @@ type Changes struct {
 
 // File is one changed path with its line counts and bounded patch.
 type File struct {
-	Path      string `json:"path"`
-	OldPath   string `json:"oldPath,omitempty"`
-	Status    Status `json:"status"`
-	Binary    bool   `json:"binary"`
-	Added     int    `json:"added"`
-	Removed   int    `json:"removed"`
-	Patch     string `json:"patch"`
-	Truncated bool   `json:"truncated"`
+	Path        string `json:"path"`
+	OldPath     string `json:"oldPath,omitempty"`
+	Status      Status `json:"status"`
+	Binary      bool   `json:"binary"`
+	Added       int    `json:"added"`
+	Removed     int    `json:"removed"`
+	Patch       string `json:"patch"`
+	Truncated   bool   `json:"truncated"`
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 // Totals sums the line counts of every file.
@@ -144,11 +146,16 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	if err != nil {
 		return Changes{}, err
 	}
+	assignTrackedFingerprints(dir, tracked)
 	untracked, err := untrackedFiles(ctx, dir, paths, budget)
 	if err != nil {
 		return Changes{}, err
 	}
-	changes := summarize(base, mergeBase, head, append(tracked, untracked...))
+	if err := assignUntrackedFingerprints(ctx, dir, untracked); err != nil {
+		return Changes{}, err
+	}
+	all := slices.Concat(tracked, untracked)
+	changes := summarize(base, mergeBase, head, all)
 	changes.Truncated = changes.Truncated || trackedCapped || untrackedCapped
 	return changes, nil
 }
@@ -177,7 +184,7 @@ func resolveBase(ctx context.Context, dir, requested string) (string, error) {
 }
 
 func trackedDiffArgs(mergeBase string, extra ...string) []string {
-	args := []string{"diff", "-M", "--no-color"}
+	args := []string{"diff", "-M", "--no-color", "--full-index"}
 	args = append(args, extra...)
 	return append(args, mergeBase)
 }
@@ -387,7 +394,7 @@ func countLines(content []byte) int {
 }
 
 func untrackedPatch(ctx context.Context, dir, path string) (string, error) {
-	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--", os.DevNull, path)
+	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--full-index", "--", os.DevNull, path)
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {

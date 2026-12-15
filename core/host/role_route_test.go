@@ -33,7 +33,8 @@ func routeCoordinator(cr sessionCreator, roster []agent.Agent, lead state.Sessio
 	for idx := range roster {
 		profiles[roster[idx].Name] = roster[idx]
 	}
-	return newCoordinator(newHostMessages(),
+	return newCoordinator(
+		newHostMessages(),
 		cr,
 		fakeAgents{profiles: profiles, roster: roster},
 		&fakeWTC{clean: true},
@@ -677,7 +678,7 @@ func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
 		if len(rc.routes) != 0 {
 			t.Fatalf("%q: Route calls = %d, want 0", reply, len(rc.routes))
 		}
-		if !statusTextIs(shown, d.hostText("coordination.route_malformed", nil)) {
+		if !statusTextIs(shown, d.hostText(msgCoordinationRouteMalformed, nil)) {
 			t.Fatalf("%q: no visible route_malformed status in %+v", reply, shown)
 		}
 	}

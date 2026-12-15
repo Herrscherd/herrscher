@@ -166,7 +166,7 @@ func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target
 	if putErr := st.AddHost(provisioned); putErr != nil {
 		t.Fatal(putErr)
 	}
-	rep := checkHost(ctx, runnerForTest(t, provisioned), provisioned, service.SourceVersion(ctx, src))
+	rep := checkHost(ctx, runnerForTest(t, provisioned), provisioned, service.SourceVersion(ctx, src), checkNotes{messages: clitext.NewMessages(), lang: i18n.English})
 	if !rep.Reachable || !rep.Workspace || !rep.Git || rep.Drift {
 		t.Fatalf("a freshly provisioned host must check clean, got %+v", rep)
 	}

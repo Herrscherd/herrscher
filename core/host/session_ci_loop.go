@@ -160,13 +160,12 @@ func (c *ciLoop) refundFailed(name string, reserved state.CINudge, err error) {
 	detail, textErr := c.messages.Text(lang, clitext.SessionCIRefundFailed, clitext.Params{
 		clitext.ParamNumber:  reserved.Number,
 		clitext.ParamAttempt: reserved.Attempts,
-		clitext.ParamCause:   err.Error(),
 	})
 	if textErr != nil {
 		slog.Error("session ci refund notice not rendered", "session", name, "err", textErr)
 		return
 	}
-	notice := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", detail)}}
+	notice := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", detail+c.messages.CauseDetail(lang, err))}}
 	if !c.notify(name, notice) {
 		slog.Warn("session ci attempt notice not sent, no live session", "session", name)
 	}

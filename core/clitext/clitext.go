@@ -8,9 +8,11 @@ package clitext
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
+	"strings"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -25,6 +27,25 @@ var locales embed.FS
 // Key names one message of the command line.
 type Key = localized.Key
 
+// ExternalKey turns a message key that a plugin or an external contract supplies
+// into a Key. Rendering refuses a key that no keys file declares, with
+// ErrUndeclaredKey.
+func ExternalKey(raw string) Key {
+	return Key(raw)
+}
+
+// DeclaredKey turns a message key that an external contract names, such as the
+// help of a command of this binary, into a Key only when a keys file declares it.
+func DeclaredKey(raw string) (Key, error) {
+	key := Key(raw)
+	if _, declared := sharedDeclaredKeys()[key]; !declared {
+		return "", fmt.Errorf("%w: %q", ErrUndeclaredKey, raw)
+	}
+	return key, nil
+}
+
+var sharedDeclaredKeys = sync.OnceValue(declaredKeys)
+
 // Params carries the named arguments of a message. Each entry fills the
 // {{.Name}} field of that name, and a count entry, named Count, selects the
 // plural form. Values are strings, booleans or integers.
@@ -38,7 +59,7 @@ var (
 )
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys())
 }
 
 var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
@@ -174,7 +195,6 @@ func messageIDs(fsys fs.FS) ([]string, error) {
 
 // Names of the params shared by several keys.
 const (
-	ParamErr        = "Err"
 	ParamStage      = "Stage"
 	ParamDetail     = "Detail"
 	ParamKey        = "Key"
@@ -237,7 +257,6 @@ const (
 	ParamNames      = "Names"
 	ParamDuration   = "Duration"
 	ParamCall       = "Call"
-	ParamError      = "Error"
 	ParamHandoff    = "Handoff"
 	ParamNote       = "Note"
 	ParamBranch     = "Branch"
@@ -290,12 +309,6 @@ const (
 	ParamChannels   = "Channels"
 )
 
-// ParamRollbackErr names the error of the rollback that followed a failed session switch.
-const ParamRollbackErr = "RollbackErr"
-
-// ParamRollback names the error of putting the previous MCP set back.
-const ParamRollback = "Rollback"
-
 // Messages is the catalog of the command line: the locales of herrscher and the
 // catalogs of the plugins registered when it was built. Its owner builds it once,
 // after its registrations, and passes it to every caller that renders a message.
@@ -336,6 +349,68 @@ func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Para
 		return err
 	}
 	return localized.Wrap(m, lang, cause, key, params)
+}
+
+// CausedFailure returns an error that reads as key rendered in lang, followed by the detail of cause, and that wraps cause.
+func (m *Messages) CausedFailure(lang i18n.Language, cause error, key Key, params Params) error {
+	if _, err := m.Text(lang, key, params); err != nil {
+		return err
+	}
+	return localized.WrapDetailed(m, lang, cause, key, params, func(lang i18n.Language) string {
+		return m.CauseDetail(lang, cause)
+	})
+}
+
+// CauseDetail renders the cause as the detail that follows a phrase: a localized failure keeps its translation, and any other error stays in its own words.
+func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
+	if cause == nil {
+		return ""
+	}
+	return m.separator(lang, DetailCause, ": ") + m.renderCauses(lang, cause)
+}
+
+func (m *Messages) renderCauses(lang i18n.Language, cause error) string {
+	joined, several := cause.(interface{ Unwrap() []error })
+	if !several {
+		return m.renderCause(lang, cause)
+	}
+	parts := make([]string, 0, len(joined.Unwrap()))
+	for _, part := range joined.Unwrap() {
+		parts = append(parts, m.renderCause(lang, part))
+	}
+	return strings.Join(parts, m.separator(lang, DetailCauses, "; "))
+}
+
+func (m *Messages) separator(lang i18n.Language, key Key, fallback string) string {
+	text, err := m.Text(lang, key, nil)
+	if err != nil {
+		return fallback
+	}
+	return text
+}
+
+// CauseDetail renders cause as the detail that follows a phrase, against a catalog constructed for this call. See Text for when it is reserved.
+func CauseDetail(lang i18n.Language, cause error) string {
+	return NewMessages().CauseDetail(lang, cause)
+}
+
+// DetailOf joins detail, already rendered in the language of translator, to the phrase that precedes it.
+func DetailOf(translator *Translator, detail string) string {
+	return translator.Text(DetailCause, nil) + detail
+}
+
+func (m *Messages) renderCause(lang i18n.Language, cause error) string {
+	if failure, found := errors.AsType[*localized.Error](cause); found {
+		if text, err := failure.Render(lang); err == nil {
+			return text
+		}
+	}
+	if sentinel, found := errors.AsType[localized.SentinelError](cause); found {
+		if text, err := m.Text(lang, sentinel.Key(), nil); err == nil {
+			return text
+		}
+	}
+	return cause.Error()
 }
 
 // Text renders key in lang with params against a catalog built for this call.

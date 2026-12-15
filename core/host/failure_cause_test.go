@@ -21,7 +21,7 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 		key    clitext.Key
 	}{
 		{"git", sessionGitFailures(), errSessionGitDetached, clitext.SessionGitDetached},
-		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
 		{"git", sessionGitFailures(), gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
 		{"git", sessionGitFailures(), sessiondiff.ErrGit, clitext.SessionGitNotRepo},
 		{"git", sessionGitFailures(), errSessionGitRead, clitext.SessionGitRead},
@@ -50,10 +50,10 @@ func TestSessionFailuresSayEachGitRefusalInItsOwnWords(t *testing.T) {
 	refusals := []struct {
 		cause  error
 		key    clitext.Key
-		params clitext.Params
+		detail error
 	}{
 		{gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused, nil},
-		{gitenv.SettingsError{Err: errors.New("unreadable")}, clitext.GitSettingsUnreadable, clitext.Params{clitext.ParamErr: "unreadable"}},
+		{gitenv.SettingsError{Err: errors.New("unreadable")}, clitext.GitSettingsUnreadable, errors.New("unreadable")},
 	}
 	verbs := map[string][]failureCause{
 		"git":     sessionGitFailures(),
@@ -64,10 +64,11 @@ func TestSessionFailuresSayEachGitRefusalInItsOwnWords(t *testing.T) {
 	for verb, causes := range verbs {
 		for _, refusal := range refusals {
 			t.Run(verb+"/"+string(refusal.key), func(t *testing.T) {
-				want, err := messages.Text(i18n.French, refusal.key, refusal.params)
+				text, err := messages.Text(i18n.French, refusal.key, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
+				want := text + messages.CauseDetail(i18n.French, refusal.detail)
 				cause := fmt.Errorf("wrapped: %w", fmt.Errorf("%w: %w", sessiondiff.ErrGit, refusal.cause))
 				got := localizeFailure(messages, i18n.French, clitext.Params{clitext.ParamName: "alpha"}, cause, causes)
 				if got == nil || got.Error() != want {

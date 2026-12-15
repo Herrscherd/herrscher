@@ -146,12 +146,20 @@ var (
 	errNoBinaryPath      = errors.New("no binary path to smoke-test")
 )
 
-func coreEnvVars() []EnvVar {
-	vars := []EnvVar{{Key: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID}}
-	launchSettings := scope.LaunchSettings()
-	for index := range launchSettings {
-		setting := &launchSettings[index]
-		vars = append(vars, EnvVar{Key: setting.Env, Help: setting.Help})
+type envHelp struct {
+	host   clitext.Key
+	plugin string
+}
+
+type envSource struct {
+	Key  string
+	Help envHelp
+}
+
+func coreEnvVars() []envSource {
+	vars := []envSource{{Key: "HERRSCHER_OWNER_ID", Help: envHelp{host: clitext.ServiceEnvOwnerID}}}
+	for _, launch := range scope.LaunchHelps() {
+		vars = append(vars, envSource{Key: launch.Env, Help: envHelp{host: launch.Help}})
 	}
 	return vars
 }
@@ -311,7 +319,7 @@ func validateSource(messages *clitext.Messages, lang i18n.Language, src string) 
 	}
 	data, err := os.ReadFile(filepath.Clean(filepath.Join(src, "go.mod")))
 	if err != nil {
-		return messages.Failure(lang, errNotSourceCheckout, clitext.ServiceNotCheckoutNoModule, clitext.Params{clitext.ParamPath: src, clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(lang, fmt.Errorf("%w: %w", errNotSourceCheckout, err), clitext.ServiceNotCheckoutNoModule, clitext.Params{clitext.ParamPath: src})
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(line) == "module github.com/Herrscherd/herrscher" {
@@ -328,7 +336,7 @@ func Pull(ctx context.Context, messages *clitext.Messages, lang i18n.Language, s
 		return err
 	}
 	if out, err := runCapture(ctx, src, "git", "pull", "--ff-only"); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceGitPullFailed, clitext.Params{clitext.ParamErr: err.Error(), clitext.ParamOutput: redact.Output(out)})
+		return messages.CausedFailure(lang, err, clitext.ServiceGitPullFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)})
 	}
 	return nil
 }
@@ -344,7 +352,7 @@ func Build(ctx context.Context, messages *clitext.Messages, lang i18n.Language, 
 		return messages.Failure(lang, errNoGoToolchain, clitext.ServiceNoGoToolchain, nil)
 	}
 	if out, err := runCapture(ctx, src, "go", "build", "-o", binPath, "."); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceGoBuildFailed, clitext.Params{clitext.ParamErr: err.Error(), clitext.ParamOutput: redact.Output(out)})
+		return messages.CausedFailure(lang, err, clitext.ServiceGoBuildFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)})
 	}
 	return nil
 }
@@ -365,10 +373,9 @@ func BuildFor(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 	cmd.Env = append(gitenv.Environ(), "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return messages.Failure(lang, err, clitext.ServiceGoBuildForFailed, clitext.Params{
+		return messages.CausedFailure(lang, err, clitext.ServiceGoBuildForFailed, clitext.Params{
 			clitext.ParamOS:     goos,
 			clitext.ParamArch:   goarch,
-			clitext.ParamErr:    err.Error(),
 			clitext.ParamOutput: redact.Output(out),
 		})
 	}
@@ -394,9 +401,8 @@ func Smoke(ctx context.Context, messages *clitext.Messages, lang i18n.Language, 
 		return messages.Failure(lang, errNoBinaryPath, clitext.ServiceNoBinaryPath, nil)
 	}
 	if out, err := runCapture(ctx, "", binPath, "--help"); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceSmokeFailed, clitext.Params{
+		return messages.CausedFailure(lang, err, clitext.ServiceSmokeFailed, clitext.Params{
 			clitext.ParamPath:   binPath,
-			clitext.ParamErr:    err.Error(),
 			clitext.ParamOutput: redact.Output(out),
 		})
 	}
@@ -775,11 +781,11 @@ func DefaultConfig(messages *clitext.Messages) (Config, error) {
 	translator := messages.For(lang)
 	bin, err := os.Executable()
 	if err != nil {
-		return Config{}, messages.Failure(lang, err, clitext.ServiceLocateBinary, clitext.Params{clitext.ParamErr: err.Error()})
+		return Config{}, messages.CausedFailure(lang, err, clitext.ServiceLocateBinary, nil)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return Config{}, messages.Failure(lang, err, clitext.ServiceLocateHome, clitext.Params{clitext.ParamErr: err.Error()})
+		return Config{}, messages.CausedFailure(lang, err, clitext.ServiceLocateHome, nil)
 	}
 	uname := ""
 	if current, userErr := user.Current(); userErr == nil {
@@ -830,7 +836,7 @@ func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, se
 			continue
 		}
 		seen[setting.Env] = true
-		help, err := renderHelp(translator, setting.Help)
+		help, err := renderHelp(translator, envHelp{plugin: setting.Help})
 		if err != nil {
 			failures = append(failures, fmt.Errorf("plugin %s setting %s: %w", gateway.Manifest.Kind, setting.Key, err))
 		}
@@ -842,25 +848,28 @@ func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, se
 func hostEnvVars(translator *clitext.Translator, seen map[string]bool) ([]EnvVar, []error) {
 	var out []EnvVar
 	var failures []error
-	core := coreEnvVars()
-	for idx := range core {
-		if !seen[core[idx].Key] {
-			help, err := renderHelp(translator, core[idx].Help)
-			if err != nil {
-				failures = append(failures, fmt.Errorf("host setting %s: %w", core[idx].Key, err))
-			}
-			core[idx].Help = help
-			out = append(out, core[idx])
+	for _, source := range coreEnvVars() {
+		if seen[source.Key] {
+			continue
 		}
+		help, err := renderHelp(translator, source.Help)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("host setting %s: %w", source.Key, err))
+		}
+		out = append(out, EnvVar{Key: source.Key, Help: help})
 	}
 	return out, failures
 }
 
-func renderHelp(translator *clitext.Translator, key string) (string, error) {
-	if key == "" {
+func renderHelp(translator *clitext.Translator, help envHelp) (string, error) {
+	switch {
+	case help.host != "":
+		return translator.Render(help.host, nil)
+	case help.plugin != "":
+		return translator.Render(clitext.ExternalKey(help.plugin), nil)
+	default:
 		return "", nil
 	}
-	return translator.Render(clitext.Key(key), nil)
 }
 
 // Install runs the install plan for the current OS: it writes the unit/launcher
@@ -918,15 +927,15 @@ func writeFile(messages *clitext.Messages, write FileWrite) error {
 		case err == nil:
 			return nil
 		case !errors.Is(err, fs.ErrNotExist):
-			return messages.Failure(lang, err, clitext.ServiceStatFailed, clitext.Params{clitext.ParamPath: write.Path, clitext.ParamErr: err.Error()})
+			return messages.CausedFailure(lang, err, clitext.ServiceStatFailed, clitext.Params{clitext.ParamPath: write.Path})
 		}
 	}
 	dir := filepath.Dir(write.Path)
 	if err := os.MkdirAll(dir, privateDirMode); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceMkdirFailed, clitext.Params{clitext.ParamPath: dir, clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(lang, err, clitext.ServiceMkdirFailed, clitext.Params{clitext.ParamPath: dir})
 	}
 	if err := atomicfile.Write(write.Path, []byte(write.Content), write.Mode); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: write.Path, clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(lang, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: write.Path})
 	}
 	return nil
 }

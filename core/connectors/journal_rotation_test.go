@@ -35,7 +35,7 @@ func TestADeferredJournalRotationKeepsTheEntryAndWarns(t *testing.T) {
 
 func appendPadded(t *testing.T, journal Journal, size int) {
 	t.Helper()
-	entry := Entry{Time: time.Now(), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: strings.Repeat("x", size)}
+	entry := Entry{Time: time.Now(), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Cause: strings.Repeat("x", size)}
 	if err := journal.Append(t.Context(), entry); err != nil {
 		t.Fatal(err)
 	}

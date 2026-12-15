@@ -144,6 +144,6 @@ func (c *approvalChannel) refusal(lang i18n.Language, req contracts.ApprovalRequ
 	return contracts.ApprovalAnswer{
 		ID:       req.ID,
 		Decision: contracts.DecisionDeny,
-		Reason:   c.messages.render(lang, "approval.unavailable", map[string]any{detailParam: cause}),
+		Reason:   c.messages.renderCaused(lang, "approval.unavailable", nil, cause),
 	}
 }

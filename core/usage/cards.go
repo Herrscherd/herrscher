@@ -108,7 +108,7 @@ func idleAccounts(limits []AccountLimits, vendor string, text *renderer) []strin
 		}
 		state := text.text(clitext.QuotaUnavailable, nil)
 		if account.Status == LimitsFailed {
-			state = text.text(clitext.QuotaFailed, nil)
+			state = text.text(clitext.QuotaReadFailed, nil)
 		}
 		idle = append(idle, accountName(account, text)+summarySep+state)
 	}

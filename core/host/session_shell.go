@@ -41,7 +41,7 @@ var (
 func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "shell").
 		Help(clitext.CmdHelpSessionShell).
-		Param(paramName, clitext.CmdParamSessionShellName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramCommand, clitext.CmdParamSessionShellCmd, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(runSessionShell(ctx, messages, lang, warn, store, agents, approvals, sessions, input.Get(paramName), input.Get(paramCommand)))

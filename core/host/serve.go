@@ -189,7 +189,7 @@ func claimInstance(ctx context.Context, messages *hostMessages, layout runtimedi
 func prepareTurnOutboxes(log *slog.Logger, sessions *sessionTable, statePath string) error {
 	outboxRoot, err := OutboxRoot(statePath)
 	if err != nil {
-		return wrapHost(sessions.messages, err, "serve.outbox", nil)
+		return wrapHost(sessions.messages, err, msgServeOutbox, nil)
 	}
 	sessions.outboxRoot = outboxRoot
 	if purgeErr := outbox.Purge(outboxRoot, time.Now()); purgeErr != nil {

@@ -260,9 +260,9 @@ func statusLine(translator *translator, rep report) string {
 	switch rep.Status {
 	case statusFailed:
 		if len(rep.Rows) == 0 {
-			return joinSentences(translator.Text(msgStatusFailedEarly, params{paramDetail: rep.Failure}), notStartedText(translator, rep))
+			return joinSentences(failureSentence(translator, msgStatusFailedEarly, rep.Failure), notStartedText(translator, rep))
 		}
-		return joinSentences(translator.Text(msgStatusFailed, params{paramDetail: rep.Failure}), notStartedText(translator, rep))
+		return joinSentences(failureSentence(translator, msgStatusFailed, rep.Failure), notStartedText(translator, rep))
 	case statusInterrupted:
 		return joinSentences(translator.Text(msgStatusInterrupted, nil), notStartedText(translator, rep))
 	case statusPartial:
@@ -291,6 +291,14 @@ func joinSentences(sentences ...string) string {
 
 func notRunText(translator *translator, rep report) string {
 	return translator.Text(msgNotRun, params{paramCount: clitext.FormatNumber(translator.Lang(), float64(rep.NotRun), 0)})
+}
+
+func failureSentence(translator *translator, key msgKey, failure string) string {
+	text := translator.Text(key, nil)
+	if failure == "" {
+		return text
+	}
+	return text + causeDetail(translator, failure)
 }
 
 func notStartedText(translator *translator, rep report) string {

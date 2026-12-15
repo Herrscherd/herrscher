@@ -116,16 +116,16 @@ func lockOpenFailure(err error) error {
 
 func takeLock(messages *hostMessages, path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
-		return nil, wrapHost(messages, err, "lock.dir", nil)
+		return nil, wrapHost(messages, err, msgLockDir, nil)
 	}
 	lockFile, err := openLockFile(path)
 	if err != nil {
-		return nil, wrapHost(messages, lockOpenFailure(err), "lock.unsafe", map[string]any{pathParam: path, detailParam: err.Error()})
+		return nil, wrapHost(messages, lockOpenFailure(err), msgLockUnsafe, map[string]any{pathParam: path, detailParam: err})
 	}
 	locked, err := filelock.TryLock(lockFile)
 	if err != nil {
 		closeRead(lockFile)
-		return nil, wrapHost(messages, err, "lock.state", nil)
+		return nil, wrapHost(messages, err, msgLockState, nil)
 	}
 	if !locked {
 		holder := readHolder(lockFile)

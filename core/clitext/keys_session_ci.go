@@ -11,7 +11,6 @@ const (
 	ParamMax              = "Max"
 	ParamLog              = "Log"
 	ParamTag              = "Tag"
-	ParamCause            = "Cause"
 )
 
 func sessionCIKeys() map[Key][]string {
@@ -20,6 +19,6 @@ func sessionCIKeys() map[Key][]string {
 		SessionCIStop:         {ParamNumber, ParamMax},
 		SessionCIUnlocated:    {ParamNumber},
 		SessionCINoLog:        nil,
-		SessionCIRefundFailed: {ParamNumber, ParamAttempt, ParamCause},
+		SessionCIRefundFailed: {ParamNumber, ParamAttempt},
 	}
 }

@@ -50,7 +50,8 @@ func (r *selfRestarts) admit(session, verb string) error {
 	if previous, ok := r.store.LastSelfRestart(session); ok && now.Sub(previous) < selfRestartWindow {
 		return &accessDeniedError{Reason: fmt.Sprintf(
 			"herrscher: session %q already restarted the daemon %s ago; a session restarts it once every %s.",
-			session, now.Sub(previous).Round(time.Second), selfRestartWindow)}
+			session, now.Sub(previous).Round(time.Second), selfRestartWindow,
+		)}
 	}
 	return r.store.RecordSelfRestart(session, now, now.Add(-selfRestartWindow))
 }
@@ -109,7 +110,8 @@ func budgetWithinParent(store *state.State, caller string, input contracts.Input
 		if asked <= 0 || asked > ceiling {
 			return &accessDeniedError{Reason: fmt.Sprintf(
 				"herrscher: session %q may not set %s of %q to %s: its parent %q is capped at %s, and a session never goes above its parent.",
-				caller, budget.param, target.Name, raw, parent.Name, strconv.FormatFloat(ceiling, 'f', -1, 64))}
+				caller, budget.param, target.Name, raw, parent.Name, strconv.FormatFloat(ceiling, 'f', -1, 64),
+			)}
 		}
 	}
 	return nil

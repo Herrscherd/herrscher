@@ -196,13 +196,8 @@ func (s *eventSocket) awaitLateCursor(sub *subscriber, upTo uint64) {
 		return
 	}
 	cursor, outcome := parseCursor(line, err)
-	switch outcome {
-	case cursorUnreadable:
+	if outcome == cursorUnreadable || (outcome == cursorGiven && s.journal.owes(cursor, upTo)) {
 		s.flagDropped(sub)
-	case cursorGiven:
-		if s.journal.owes(cursor, upTo) {
-			s.flagDropped(sub)
-		}
 	}
 }
 

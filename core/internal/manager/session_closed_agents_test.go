@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -85,7 +84,7 @@ func TestClosingASubagentWhoseParentIsGoneRecordsNothingAndWarnsNothing(t *testi
 	if _, present := st.FindSession("inventaire-tui"); present {
 		t.Fatal("the sub-agent stayed after its close")
 	}
-	if strings.Contains(warnings.String(), "best effort") || warnings.Len() > 0 {
+	if warnings.Len() > 0 {
 		t.Fatalf("a missing parent logged at WARN or above: %s", warnings.String())
 	}
 }

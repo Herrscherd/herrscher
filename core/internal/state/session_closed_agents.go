@@ -38,27 +38,19 @@ func (s *State) RemoveSessionRecordingClosedAgent(name string, agent ClosedAgent
 		}
 		updated = append(updated, previous[idx])
 	}
-	if parentIdx := sessionPosition(updated, parent); parentIdx >= 0 {
-		updated[parentIdx].ClosedAgents = withClosedAgent(updated[parentIdx].ClosedAgents, agent)
+	s.Sessions = updated
+	if parentIdx, found := s.sessionIndexLocked(parent); found && parent != "" {
+		s.Sessions[parentIdx].ClosedAgents = withClosedAgent(s.Sessions[parentIdx].ClosedAgents, agent)
 	} else if parent != "" {
 		s.logger().Debug("closed sub-agent has no live parent to record it on", "agent", name, "parent", parent)
 	}
-	s.Sessions = updated
-	if err := s.saveLocked(); err != nil {
-		s.Sessions = previous
+	if err := s.saveOrRevertLocked(func() { s.Sessions = previous }); err != nil {
 		return err
 	}
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
 	return nil
-}
-
-func sessionPosition(sessions []Session, name string) int {
-	if name == "" {
-		return -1
-	}
-	return slices.IndexFunc(sessions, func(sess Session) bool { return sess.Name == name })
 }
 
 func withClosedAgent(previous []ClosedAgent, agent ClosedAgent) []ClosedAgent {

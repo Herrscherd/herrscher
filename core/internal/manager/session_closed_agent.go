@@ -7,7 +7,7 @@ import (
 )
 
 func (h *Handler) removeSession(sess state.Session) error {
-	if sess.Parent == "" {
+	if sess.Parent == "" || sess.Parent == sess.Name {
 		return h.st.RemoveSession(sess.Name)
 	}
 	return h.st.RemoveSessionRecordingClosedAgent(sess.Name, h.closedAgentOf(sess))

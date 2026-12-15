@@ -22,6 +22,13 @@ const (
 	lastEmbeddingOverride  rune = 0x202e
 	firstIsolate           rune = 0x2066
 	lastIsolate            rune = 0x2069
+
+	softHyphen             rune = 0x00ad
+	byteOrderMark          rune = 0xfeff
+	firstInvisibleOperator rune = 0x2060
+	lastInvisibleOperator  rune = 0x2064
+	firstTag               rune = 0xe0000
+	lastTag                rune = 0xe007f
 )
 
 // Printed is text that has been through [Escape] or [EscapeLines]. It is the only
@@ -33,9 +40,11 @@ type Printed struct {
 
 // Escape returns text as a terminal shows it without obeying it: every control
 // character (C0, DEL and C1) and every bidirectional control (U+202A to U+202E,
-// U+2066 to U+2069, U+200E, U+200F, U+061C, U+2028, U+2029) is written as its Go
-// escape, so ESC reads \x1b, BEL \a, CR \r, LF \n, U+009B \u009b and RLO \u202e,
-// and every byte that is not valid UTF-8 reads \xNN. Valid text comes back unchanged.
+// U+2066 to U+2069, U+200E, U+200F, U+061C, U+2028, U+2029) and every invisible
+// format character (U+00AD, U+FEFF, U+2060 to U+2064, U+E0000 to U+E007F) is written
+// as its Go escape, so ESC reads \x1b, BEL \a, CR \r, LF \n, U+009B \u009b, RLO
+// \u202e and a language tag \U000e0041, and every byte that is not valid UTF-8 reads
+// \xNN. Valid text comes back unchanged, joiners included: ZWJ and ZWNJ stay.
 func Escape(text string) Printed {
 	return Printed{text: escapeControls(text, false)}
 }
@@ -83,7 +92,15 @@ func isLayoutSpace(char rune) bool {
 }
 
 func isEscaped(char rune) bool {
-	return unicode.IsControl(char) || isBidiControl(char)
+	return unicode.IsControl(char) || isBidiControl(char) || isInvisibleFormat(char)
+}
+
+func isInvisibleFormat(char rune) bool {
+	switch char {
+	case softHyphen, byteOrderMark:
+		return true
+	}
+	return char >= firstInvisibleOperator && char <= lastInvisibleOperator || char >= firstTag && char <= lastTag
 }
 
 func isBidiControl(char rune) bool {

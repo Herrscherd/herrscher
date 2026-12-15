@@ -80,6 +80,44 @@ func TestPrintableLeavesTheNeighboursOfBidiControlsIntact(t *testing.T) {
 	}
 }
 
+func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "soft hyphen", in: "a\u00adb", want: `a\u00adb`},
+		{name: "byte order mark", in: "a\ufeffb", want: `a\ufeffb`},
+		{name: "word joiner, lower bound of the operators", in: "a\u2060b", want: `a\u2060b`},
+		{name: "invisible separator, upper bound of the operators", in: "a\u2064b", want: `a\u2064b`},
+		{name: "language tag, lower bound of the tags", in: "a\U000e0001b", want: `a\U000e0001b`},
+		{name: "cancel tag, upper bound of the tags", in: "a\U000e007fb", want: `a\U000e007fb`},
+		{name: "a hidden payload of tags", in: "ok\U000e0048\U000e0069", want: `ok\U000e0048\U000e0069`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := escapeText(tc.in); got != tc.want {
+				t.Errorf("Escape(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPrintableLeavesTheNeighboursOfInvisibleFormatsIntact(t *testing.T) {
+	neighbours := []rune{
+		0x00ac,
+		0x2065,
+		0xfe0f,
+		0xe0080,
+		0xe0100,
+	}
+	for _, char := range neighbours {
+		if got := escapeText(string(char)); got != string(char) {
+			t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
+		}
+	}
+}
+
 func TestPrintableOutputCarriesNoControlByte(t *testing.T) {
 	var in strings.Builder
 	in.WriteString("\x1b]8;;x\x07\u009b\r\n\x00\x7f\xffok")

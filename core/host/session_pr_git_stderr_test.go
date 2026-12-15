@@ -68,7 +68,7 @@ exit 1
 	if !strings.Contains(failed.output, "tailmark") {
 		t.Fatalf("prGit output lost the end of git's stderr: %q", failed.output)
 	}
-	for _, leak := range []string{"alice", "s3cret", "@forge"} {
+	for _, leak := range []string{"alice", "s3cret", "cret@"} {
 		if strings.Contains(failed.output, leak) {
 			t.Fatalf("prGit output leaks %q from a URL cut by the buffer: %q", leak, failed.output)
 		}

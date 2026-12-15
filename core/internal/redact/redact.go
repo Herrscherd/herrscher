@@ -120,15 +120,21 @@ func ShapeRegexps() []*regexp.Regexp {
 	return shapeMemo.compiled
 }
 
-// Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.
-func Output(b []byte) string {
-	text := strings.TrimSpace(string(b))
+// Mask masks credential-shaped substrings in b without trimming or capping it.
+func Mask(b []byte) string {
+	text := string(b)
 	for _, r := range rules {
 		text = r.re.ReplaceAllString(text, r.repl)
 	}
 	for _, re := range ShapeRegexps() {
 		text = re.ReplaceAllString(text, `${1}`+mask)
 	}
+	return text
+}
+
+// Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.
+func Output(b []byte) string {
+	text := strings.TrimSpace(Mask(b))
 	if rs := []rune(text); len(rs) > maxOutputRunes {
 		text = string(rs[:maxOutputRunes]) + TruncatedMarker
 	}

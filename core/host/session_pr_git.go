@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"slices"
 	"strings"
-	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -25,7 +23,13 @@ const (
 	prGitStderrLimit = 4 << 10
 )
 
-var gitOptionsWithValue = []string{"-c", "-C", "--git-dir", "--work-tree", "--namespace"}
+func gitOptionTakesValue(option string) bool {
+	switch option {
+	case "-c", "-C", "--git-dir", "--work-tree", "--namespace":
+		return true
+	}
+	return false
+}
 
 type prOriginError struct {
 	dir   string
@@ -138,7 +142,7 @@ func (p sessionPRs) refusePRRedirection(ctx context.Context, language i18n.Langu
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
-	stderr := &syncBuffer{limit: prGitStderrLimit}
+	stderr := &prGitStderr{}
 	cmd.Stderr = stderr
 	out, err := cmd.Output()
 	text := strings.TrimSpace(string(out))
@@ -154,10 +158,10 @@ func prGit(ctx context.Context, dir string, env []string, args ...string) (strin
 }
 
 func prGitVerb(args []string) string {
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if slices.Contains(gitOptionsWithValue, arg) {
-			i++
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		if gitOptionTakesValue(arg) {
+			index++
 			continue
 		}
 		if strings.HasPrefix(arg, "-") {
@@ -168,20 +172,27 @@ func prGitVerb(args []string) string {
 	return ""
 }
 
-func prGitOutput(stderr *syncBuffer) string {
-	if !stderr.Dropped() {
-		return redact.Output([]byte(stderr.String()))
-	}
-	output := redact.Output([]byte(withoutPartialWord(stderr.String())))
-	return strings.TrimSpace(redact.TruncatedMarker + " " + output)
+type prGitStderr struct {
+	text    string
+	dropped bool
 }
 
-func withoutPartialWord(text string) string {
-	start := strings.IndexFunc(text, unicode.IsSpace)
-	if start < 0 {
-		return ""
+func (s *prGitStderr) Write(data []byte) (int, error) {
+	masked := redact.Mask([]byte(s.text + string(data)))
+	if excess := len(masked) - prGitStderrLimit; excess > 0 {
+		masked = masked[excess:]
+		s.dropped = true
 	}
-	return text[start:]
+	s.text = masked
+	return len(data), nil
+}
+
+func prGitOutput(stderr *prGitStderr) string {
+	output := redact.Output([]byte(stderr.text))
+	if stderr.dropped {
+		return strings.TrimSpace(redact.TruncatedMarker + " " + output)
+	}
+	return output
 }
 
 type prGitFailedError struct {

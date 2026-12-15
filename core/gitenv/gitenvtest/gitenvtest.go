@@ -43,6 +43,15 @@ func PointInheritedGitDirAt(tb testing.TB, repo string) {
 	tb.Setenv("GIT_DIR", filepath.Join(repo, ".git"))
 }
 
+// IsolateConfig points HOME at a fresh directory, drops the global and system git configuration and forces the C locale for the rest of tb.
+func IsolateConfig(tb testing.TB) {
+	tb.Helper()
+	tb.Setenv("HOME", tb.TempDir())
+	tb.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	tb.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	tb.Setenv("LC_ALL", "C")
+}
+
 // HasVariable reports whether env sets the variable name, compared without regard to case.
 func HasVariable(env []string, name string) bool {
 	for _, entry := range env {

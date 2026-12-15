@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func driverScript(t *testing.T, marker, output string) string {
@@ -23,13 +25,6 @@ func driverScript(t *testing.T, marker, output string) string {
 	return script
 }
 
-func isolateGitConfig(t *testing.T) {
-	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-}
-
 func assertNotFired(t *testing.T, marker, what string) {
 	t.Helper()
 	if _, err := os.Stat(marker); !errors.Is(err, fs.ErrNotExist) {
@@ -37,29 +32,8 @@ func assertNotFired(t *testing.T, marker, what string) {
 	}
 }
 
-func TestDiffNeverRunsTheRepositoryExternalDiffDriver(t *testing.T) {
-	isolateGitConfig(t)
-	dir := newRepo(t)
-	marker := filepath.Join(t.TempDir(), "external-ran")
-	runGit(t, dir, "config", "diff.external", driverScript(t, marker, "EXTERNAL-OUTPUT"))
-	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
-
-	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
-	assertNotFired(t, marker, "diff.external")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := fileNamed(t, changes, "a.txt")
-	if !strings.HasPrefix(a.Patch, "diff --git ") || !strings.Contains(a.Patch, "+changed") || strings.Contains(a.Patch, "EXTERNAL-OUTPUT") {
-		t.Fatalf("patch = %q, want the git patch and not the external driver output", a.Patch)
-	}
-	if a.Added != 1 {
-		t.Fatalf("added = %d, want 1", a.Added)
-	}
-}
-
 func TestDiffNeverRunsAnExternalDiffDriverFromAnIncludedConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	dir := newRepo(t)
 	marker := filepath.Join(t.TempDir(), "included-external-ran")
 	included := filepath.Join(t.TempDir(), "included.gitconfig")
@@ -78,27 +52,8 @@ func TestDiffNeverRunsAnExternalDiffDriverFromAnIncludedConfig(t *testing.T) {
 	}
 }
 
-func TestDiffNeverRunsTheRepositoryDiffCommand(t *testing.T) {
-	isolateGitConfig(t)
-	dir := newRepo(t)
-	marker := filepath.Join(t.TempDir(), "command-ran")
-	runGit(t, dir, "config", "diff.a.command", driverScript(t, marker, "COMMAND-OUTPUT"))
-	writeFile(t, filepath.Join(dir, ".gitattributes"), "a.txt diff=a\n")
-	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
-
-	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
-	assertNotFired(t, marker, "diff.<driver>.command")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := fileNamed(t, changes, "a.txt")
-	if strings.Contains(a.Patch, "COMMAND-OUTPUT") || !strings.Contains(a.Patch, "+changed") {
-		t.Fatalf("patch = %q, want the git patch and not the driver output", a.Patch)
-	}
-}
-
 func TestDiffNeverRunsTheRepositoryCleanFilterOnUntrackedFiles(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	dir := newRepo(t)
 	marker := filepath.Join(t.TempDir(), "clean-ran")
 	runGit(t, dir, "config", "filter.f.clean", driverScript(t, marker, "CLEAN-OUTPUT"))

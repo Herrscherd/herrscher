@@ -80,6 +80,14 @@ func TestBoundedBufferCutOfAMultiByteRuneKeepsValidUTF8(t *testing.T) {
 	}
 }
 
+func TestBoundedBufferCutOfAKeptLineNeverSplitsAMultiByteRune(t *testing.T) {
+	buf := newBoundedBuffer(10)
+	writeAll(t, buf, "aé\n", "bbbbbbb\n")
+	if got := buf.String(); got != "bbbbbbb\n" || !utf8.ValidString(got) {
+		t.Fatalf("buffer = %q, want the last whole line as valid UTF-8", got)
+	}
+}
+
 func TestBoundedBufferFragmentedLineCostsNoCopyPerWrite(t *testing.T) {
 	letter, lineEnd := []byte("x"), []byte("\n")
 	allocs := testing.AllocsPerRun(5, func() {

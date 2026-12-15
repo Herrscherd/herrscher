@@ -3,6 +3,7 @@ package gitenv
 import (
 	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -15,7 +16,9 @@ func TestUntracedRemovesEveryVariableThatMakesGitWriteTraces(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "git", "status")
 	Untraced(cmd)
 	for _, name := range traces {
-		if slices.Contains(cmd.Env, name+"=/leaked") {
+		if slices.ContainsFunc(cmd.Env, func(entry string) bool {
+			return strings.HasPrefix(entry, name+"=") && !slices.Contains(traceTargetsOff(), entry)
+		}) {
 			t.Fatalf("Untraced kept %s in the environment of git", name)
 		}
 	}
@@ -24,7 +27,7 @@ func TestUntracedRemovesEveryVariableThatMakesGitWriteTraces(t *testing.T) {
 	}
 }
 
-func TestUntracedTurnsOffTheTraceTargetsSetInGitConfig(t *testing.T) {
+func TestUntracedSetsTheTraceTargetsOff(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "git", "status")
 	Untraced(cmd)
 	for _, entry := range []string{"GIT_TRACE2=0", "GIT_TRACE2_EVENT=0", "GIT_TRACE2_PERF=0"} {

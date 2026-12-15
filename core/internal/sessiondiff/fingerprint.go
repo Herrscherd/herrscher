@@ -87,9 +87,9 @@ func patchObjectID(patch string) string {
 	return ""
 }
 
-func isObjectID(id string) bool {
-	if len(id) != objectIDSHA1 && len(id) != objectIDSHA256 {
+func isObjectID(objectName string) bool {
+	if len(objectName) != objectIDSHA1 && len(objectName) != objectIDSHA256 {
 		return false
 	}
-	return strings.Trim(id, hexDigits) == ""
+	return strings.Trim(objectName, hexDigits) == ""
 }

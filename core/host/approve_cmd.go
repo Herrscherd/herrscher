@@ -234,9 +234,9 @@ func parseLockedRules(raw []string) ([]approval.Rule, []lockedRuleIssue) {
 	return rules, issues
 }
 
-func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
+func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, hostState *state.State, asJSON bool) (string, error) {
 	views := lockedRuleViews()
-	for _, entry := range st.ApprovalRuleEntries() {
+	for _, entry := range hostState.ApprovalRuleEntries() {
 		if hasRule(views, entry.Rule) {
 			continue
 		}
@@ -436,27 +436,48 @@ func readAgentPolicy(messages *hostMessages, lang languageSource, warn io.Writer
 }
 
 func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, session string) (approval.Policy, approval.Mode) {
-	var daemon approval.Policy
+	daemon := stateRulesPolicy(messages, lang, warn, hostState, session)
+	daemon = append(daemon, lockedRulesPolicy(messages, lang, warn)...)
+	daemon = append(daemon, mcpToolPolicy(hostState)...)
+	daemon = append(daemon, subagentPolicy(hostState)...)
+	mode, home := sessionModeAndHome(hostState, agents, session)
+	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
+}
+
+func stateRulesPolicy(messages *hostMessages, lang languageSource, warn io.Writer, hostState *state.State, session string) approval.Policy {
 	own, _ := hostState.SessionApprovalRules(session)
+	var policy approval.Policy
 	for _, raw := range append(hostState.ApprovalRules(), own...) {
 		rule, err := approval.ParseRule(raw)
 		if err != nil {
 			warnLive(messages, warn, lang, msgWarnApprovalsStateRule, map[string]any{ruleParam: raw, detailParam: err})
 			continue
 		}
-		daemon = append(daemon, rule)
+		policy = append(policy, rule)
 	}
+	return policy
+}
+
+func lockedRulesPolicy(messages *hostMessages, lang languageSource, warn io.Writer) approval.Policy {
 	locked, lockedIssues := parseLockedRules(configuredLockedRules())
 	for _, issue := range lockedIssues {
 		warnLive(messages, warn, lang, msgWarnApprovalsLockedRule, map[string]any{ruleParam: issue.raw, detailParam: issue.err})
 	}
-	daemon = append(daemon, locked...)
-	daemon = append(daemon, mcpToolPolicy(hostState)...)
-	if !hostState.ExecutionDefaults().Subagents {
-		for _, tool := range approval.SubagentTools {
-			daemon = append(daemon, approval.Rule{Decision: approval.Deny, Tool: tool})
-		}
+	return locked
+}
+
+func subagentPolicy(hostState *state.State) approval.Policy {
+	if hostState.ExecutionDefaults().Subagents {
+		return nil
 	}
+	var policy approval.Policy
+	for _, tool := range approval.SubagentTools() {
+		policy = append(policy, approval.Rule{Decision: approval.Deny, Tool: tool})
+	}
+	return policy
+}
+
+func sessionModeAndHome(hostState *state.State, agents *agent.Store, session string) (approval.Mode, string) {
 	var mode approval.Mode
 	var home string
 	sessions := hostState.SnapshotSessions()
@@ -464,15 +485,22 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		entry := sessions[idx]
 		if entry.Name == session {
 			mode, _ = approval.ParseMode(entry.Approvals)
-			if agents != nil && entry.Agent != "" {
-				if a, ok := agents.Get(entry.Agent); ok {
-					home = a.Home
-				}
-			}
+			home = homeOfAgent(agents, entry.Agent)
 			break
 		}
 	}
-	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
+	return mode, home
+}
+
+func homeOfAgent(agents *agent.Store, name string) string {
+	if agents == nil || name == "" {
+		return ""
+	}
+	a, ok := agents.Get(name)
+	if !ok {
+		return ""
+	}
+	return a.Home
 }
 
 func mcpToolPolicy(hostState *state.State) approval.Policy {

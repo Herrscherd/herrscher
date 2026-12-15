@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"testing"
@@ -39,7 +38,7 @@ func dayGateWith(t *testing.T, defaults state.ExecutionDefaults, inner budgetGat
 	if err := st.SetExecutionDefaults(defaults); err != nil {
 		t.Fatal(err)
 	}
-	return dayCapGate{inner: inner, state: st, spend: spend.spend, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	return dayCapGate{inner: inner, state: st, spend: spend.spend, log: slog.New(slog.DiscardHandler)}
 }
 
 func TestDayCapTripsAtTheCapNotBelow(t *testing.T) {

@@ -3,6 +3,7 @@ package usage
 import (
 	"testing"
 	"time"
+	_ "time/tzdata"
 )
 
 func TestCalendarMonthStartsOnTheFirstDayOfTheMonth(t *testing.T) {
@@ -75,5 +76,37 @@ func TestCalendarMonthBucketsStartAtLocalMidnight(t *testing.T) {
 		if got := spend.Buckets[index].Start; !got.Equal(want) {
 			t.Fatalf("bucket %d starts at %v, want %v", index, got, want)
 		}
+	}
+}
+
+func TestCalendarMonthCountsDaysAcrossTheSpringClockChange(t *testing.T) {
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, time.March, 31, 12, 0, 0, 0, paris)
+	spend := Summarize(nil, RangeMonth, now, AccountKey{})
+	if len(spend.Buckets) != 31 {
+		t.Fatalf("buckets = %d, want one per day from 1 to 31 March across the clock change", len(spend.Buckets))
+	}
+	want := time.Date(2026, time.March, 31, 0, 0, 0, 0, paris)
+	if got := spend.Buckets[30].Start; !got.Equal(want) {
+		t.Fatalf("bucket 30 starts at %v, want local midnight %v", got, want)
+	}
+}
+
+func TestCalendarMonthStaysLocalWhenUTCHasMovedToTheNextYear(t *testing.T) {
+	zone := time.FixedZone("UTC-5", -5*60*60)
+	now := time.Date(2026, time.December, 31, 23, 30, 0, 0, zone)
+	if now.UTC().Year() != 2027 {
+		t.Fatalf("now in UTC = %v, want 1 January 2027", now.UTC())
+	}
+	want := time.Date(2026, time.December, 1, 0, 0, 0, 0, zone)
+	if got := RangeMonth.Since(now); !got.Equal(want) {
+		t.Fatalf("since = %v, want the local start of December %v", got, want)
+	}
+	spend := Summarize(nil, RangeMonth, now, AccountKey{})
+	if len(spend.Buckets) != 31 {
+		t.Fatalf("buckets = %d, want 31 days of December", len(spend.Buckets))
 	}
 }

@@ -69,7 +69,7 @@ func (s *State) AddApprovalRuleFrom(rendered, origin string) error {
 	previous, previousRecords := slices.Clone(s.Approvals), maps.Clone(s.ApprovalRecords)
 	s.Approvals = append(s.Approvals, rendered)
 	if s.ApprovalRecords == nil {
-		s.ApprovalRecords = map[string]RuleRecord{}
+		s.ApprovalRecords = make(map[string]RuleRecord)
 	}
 	s.ApprovalRecords[rendered] = RuleRecord{Origin: origin, Added: time.Now().UTC()}
 	return s.saveOrRevertLocked(func() { s.Approvals, s.ApprovalRecords = previous, previousRecords })

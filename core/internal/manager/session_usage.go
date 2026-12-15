@@ -64,8 +64,8 @@ func usageView(tally transcripts.Tally) *usageJSON {
 
 func (h *Handler) attachUsage(row *sessionJSON) {
 	tally := h.folds.Tally(state.TranscriptPath(h.partDir, row.Name))
-	if usage := usageView(tally); usage != nil {
-		row.Usage = usage
+	if view := usageView(tally); view != nil {
+		row.Usage = view
 		if tally.LastUser != "" {
 			row.Task = tally.LastUser
 		}
@@ -75,7 +75,7 @@ func (h *Handler) attachUsage(row *sessionJSON) {
 	}
 }
 
-func (h *Handler) usageOf(s state.Session) sessionUsage {
-	spent := h.folds.Tally(state.TranscriptPath(h.partDir, s.Name)).Assistant
-	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut), subscription: h.st.ConnectionSubscription(s.Connection)}
+func (h *Handler) usageOf(session state.Session) sessionUsage {
+	spent := h.folds.Tally(state.TranscriptPath(h.partDir, session.Name)).Assistant
+	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut), subscription: h.st.ConnectionSubscription(session.Connection)}
 }

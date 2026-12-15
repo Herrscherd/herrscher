@@ -92,7 +92,7 @@ func TestDeclaredAliasNeverWidensATool(t *testing.T) {
 
 func TestSubagentLaunchesAreRuleTools(t *testing.T) {
 	declareAliases(t, map[string]string{"delegate": "Agent", "spawn": "Task"})
-	for _, tool := range SubagentTools {
+	for _, tool := range SubagentTools() {
 		if !isRuleTool(tool) {
 			t.Fatalf("%s is not a rule tool, a rule could not refuse it", tool)
 		}

@@ -24,7 +24,7 @@ type recordingRules struct {
 	rules []string
 }
 
-func (r *recordingRules) AddApprovalRuleFrom(rendered, origin string) error {
+func (r *recordingRules) AddApprovalRuleFrom(rendered, _ string) error {
 	r.rules = append(r.rules, rendered)
 	return nil
 }

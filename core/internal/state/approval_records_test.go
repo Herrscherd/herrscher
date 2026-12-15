@@ -31,9 +31,9 @@ func TestApprovalRuleOriginSurvivesReload(t *testing.T) {
 	if err := st.AddApprovalRuleFrom("ask Bash(git push*)", OriginManual); err != nil {
 		t.Fatalf("AddApprovalRuleFrom: %v", err)
 	}
-	reloaded, err := LoadState(path)
-	if err != nil {
-		t.Fatalf("reload: %v", err)
+	reloaded, reloadErr := LoadState(path)
+	if reloadErr != nil {
+		t.Fatalf("reload: %v", reloadErr)
 	}
 	entries := reloaded.ApprovalRuleEntries()
 	if len(entries) != 1 || entries[0].Origin != OriginManual || entries[0].Added.IsZero() {

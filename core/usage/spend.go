@@ -225,10 +225,10 @@ func bucketStep(rng Range) time.Duration {
 }
 
 func bucketStart(when time.Time, rng Range) time.Time {
-	switch rng {
-	case Range24h:
+	if rng == Range24h {
 		return when.UTC().Truncate(time.Hour)
-	case RangeMonth:
+	}
+	if rng == RangeMonth {
 		return when
 	}
 	return truncDay(when)

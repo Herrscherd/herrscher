@@ -8,7 +8,9 @@ import (
 )
 
 // SubagentTools are the tools a session calls to start a sub-agent, all refused while the sub-agent switch is off.
-var SubagentTools = []string{toolTask, toolAgent}
+func SubagentTools() []string {
+	return []string{toolTask, toolAgent}
+}
 
 // VerbTool is the tool name a daemon verb carries when a session asks the operator to run it: `allow --always` writes the exact verb, and a wider rule such as `allow Herrscher(schedule add *)` is written by hand with `approve rule`.
 const VerbTool = "Herrscher"
@@ -52,7 +54,7 @@ func CanonicalTool(tool string) string {
 }
 
 func isRuleTool(tool string) bool {
-	return ReadOnly(tool) || editsFiles(tool) || runsCommand(tool) || slices.Contains(SubagentTools, tool)
+	return ReadOnly(tool) || editsFiles(tool) || runsCommand(tool) || slices.Contains(SubagentTools(), tool)
 }
 
 const (

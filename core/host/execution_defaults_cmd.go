@@ -93,59 +93,80 @@ func setsSmartMode(input contracts.Input) bool {
 
 func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current state.ExecutionDefaults, input contracts.Input) (state.ExecutionDefaults, error) {
 	next := current
-	if raw := input.Get("wait"); raw != "" {
-		wait, err := parseApprovalWait(raw)
-		if err != nil {
-			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionWait, clitext.Params{
-				clitext.ParamValue: raw,
-				clitext.ParamMin:   state.MinApprovalWait.String(),
-				clitext.ParamMax:   approvalWaitCeiling().String(),
-			}, err)
-		}
-		next.ApprovalWait = wait
+	if err := applyWait(&next, cliMessages, lang, input.Get("wait")); err != nil {
+		return state.ExecutionDefaults{}, err
 	}
-	if raw := input.Get("mode"); raw != "" {
-		mode, ok := approval.ParseMode(raw)
-		if !ok {
-			return state.ExecutionDefaults{}, unknownApproveModeError(cliMessages, lang, raw)
-		}
-		next.Mode = mode.String()
+	if err := applyMode(&next, cliMessages, lang, input.Get("mode")); err != nil {
+		return state.ExecutionDefaults{}, err
 	}
-	if raw := input.Get("session-cost"); raw != "" {
-		cost, err := parseCap(raw, state.MaxSessionCost)
-		if err != nil {
-			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionCost, clitext.Params{
-				clitext.ParamValue: raw,
-				clitext.ParamMax:   formatCost(state.MaxSessionCost),
-			}, err)
-		}
-		next.SessionCost = cost
+	if err := applyCap(&next.SessionCost, cliMessages, lang, input.Get("session-cost"), state.MaxSessionCost, clitext.HostFaultExecutionCost); err != nil {
+		return state.ExecutionDefaults{}, err
 	}
-	if raw := input.Get("day-cost"); raw != "" {
-		cost, err := parseCap(raw, state.MaxDayCost)
-		if err != nil {
-			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionDay, clitext.Params{
-				clitext.ParamValue: raw,
-				clitext.ParamMax:   formatCost(state.MaxDayCost),
-			}, err)
-		}
-		next.DayCost = cost
+	if err := applyCap(&next.DayCost, cliMessages, lang, input.Get("day-cost"), state.MaxDayCost, clitext.HostFaultExecutionDay); err != nil {
+		return state.ExecutionDefaults{}, err
 	}
-	if raw := input.Get("subagents"); raw != "" {
-		on, err := parseSwitch("subagents", raw)
-		if err != nil {
-			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
-		}
-		next.Subagents = on
+	if err := applySwitch(&next.Subagents, cliMessages, lang, "subagents", input.Get("subagents")); err != nil {
+		return state.ExecutionDefaults{}, err
 	}
-	if raw := input.Get("subscriptions"); raw != "" {
-		on, err := parseSwitch("subscriptions", raw)
-		if err != nil {
-			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
-		}
-		next.Subscriptions = on
+	if err := applySwitch(&next.Subscriptions, cliMessages, lang, "subscriptions", input.Get("subscriptions")); err != nil {
+		return state.ExecutionDefaults{}, err
 	}
 	return next, nil
+}
+
+func applyWait(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+	if raw == "" {
+		return nil
+	}
+	wait, err := parseApprovalWait(raw)
+	if err != nil {
+		return executionFault(cliMessages, lang, clitext.HostFaultExecutionWait, clitext.Params{
+			clitext.ParamValue: raw,
+			clitext.ParamMin:   state.MinApprovalWait.String(),
+			clitext.ParamMax:   approvalWaitCeiling().String(),
+		}, err)
+	}
+	next.ApprovalWait = wait
+	return nil
+}
+
+func applyMode(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+	if raw == "" {
+		return nil
+	}
+	mode, ok := approval.ParseMode(raw)
+	if !ok {
+		return unknownApproveModeError(cliMessages, lang, raw)
+	}
+	next.Mode = mode.String()
+	return nil
+}
+
+func applyCap(target *float64, cliMessages *clitext.Messages, lang i18n.Language, raw string, ceiling float64, key clitext.Key) error {
+	if raw == "" {
+		return nil
+	}
+	cost, err := parseCap(raw, ceiling)
+	if err != nil {
+		return executionFault(cliMessages, lang, key, clitext.Params{
+			clitext.ParamValue: raw,
+			clitext.ParamMax:   formatCost(ceiling),
+		}, err)
+	}
+	*target = cost
+	return nil
+}
+
+func applySwitch(target *bool, cliMessages *clitext.Messages, lang i18n.Language, field, raw string) error {
+	if raw == "" {
+		return nil
+	}
+	enabled, err := parseSwitch(field, raw)
+	if err != nil {
+		return executionFault(cliMessages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
+	}
+	*target = enabled
+	return nil
 }
 
 func parseApprovalWait(raw string) (time.Duration, error) {
@@ -164,11 +185,16 @@ func parseCap(raw string, ceiling float64) (float64, error) {
 	return cost, nil
 }
 
+const (
+	switchOnWord  = "on"
+	switchOffWord = "off"
+)
+
 func parseSwitch(field, raw string) (bool, error) {
 	switch raw {
-	case "on":
+	case switchOnWord:
 		return true, nil
-	case "off":
+	case switchOffWord:
 		return false, nil
 	}
 	return false, &invalidExecutionError{Field: field, Value: raw}
@@ -209,11 +235,11 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 	}), nil
 }
 
-func onOff(on bool) string {
-	if on {
-		return "on"
+func onOff(enabled bool) string {
+	if enabled {
+		return switchOnWord
 	}
-	return "off"
+	return switchOffWord
 }
 
 func formatCost(cost float64) string {

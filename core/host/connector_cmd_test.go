@@ -151,17 +151,50 @@ func (g *plainGateway) changes() chan struct{} {
 	return g.changed
 }
 
-func awaitGatewayRecord(t *testing.T, gateway *operatorGateway, what string, holds func([]string) bool) {
+func awaitSignal(t *testing.T, changed <-chan struct{}, what string, holds func() bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	changed := gateway.changes()
-	for !holds(gateway.received()) {
+	for !holds() {
 		select {
 		case <-changed:
 		case <-ctx.Done():
-			t.Fatalf("timed out waiting until %s: %v", what, gateway.received())
+			t.Fatalf("timed out waiting until %s", what)
 		}
+	}
+}
+
+type ledgerWatch struct {
+	mu      sync.Mutex
+	written string
+	changed chan struct{}
+}
+
+func watchLedgerWrites(rig connRig) *ledgerWatch {
+	verbs := rig.hub.connectors.families["alpha"]
+	watch := &ledgerWatch{changed: make(chan struct{}, 1)}
+	write := verbs.ledger.write
+	verbs.ledger.write = func(path string, raw []byte, mode os.FileMode) error {
+		if err := write(path, raw, mode); err != nil {
+			return err
+		}
+		watch.mu.Lock()
+		watch.written += string(raw)
+		watch.mu.Unlock()
+		select {
+		case watch.changed <- struct{}{}:
+		default:
+		}
+		return nil
+	}
+	return watch
+}
+
+func (w *ledgerWatch) holds(text string) func() bool {
+	return func() bool {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return strings.Contains(w.written, text)
 	}
 }
 

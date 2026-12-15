@@ -74,17 +74,6 @@ func (r connRig) settleServer(t *testing.T) {
 	}
 }
 
-func waitFor(t *testing.T, what string, ready func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !ready() {
-		if time.Now().After(deadline) {
-			t.Fatalf("%s never happened", what)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 func (r connRig) noInstance(t *testing.T, name string) {
 	t.Helper()
 	parsed, err := contracts.ParseConnectorName(name)
@@ -288,7 +277,7 @@ func TestALinkThatCannotBeWithdrawnIsReportedToTheOperatorWithoutTheLink(t *test
 	if len(withdrawn) != 2 {
 		t.Fatalf("withdraw attempts = %v, want the failed one retried once", withdrawn)
 	}
-	waitFor(t, "the notice that the link stays", func() bool {
+	awaitSignal(t, rig.gateway.changes(), "the notice that the link stays", func() bool {
 		return strings.Contains(strings.Join(rig.gateway.plainGateway.received(), "\n"), "Delete it by hand")
 	})
 	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, connectorstest.Link) {
@@ -411,11 +400,11 @@ func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
 	if call := <-done; call.err == nil {
 		t.Fatal("a cancelled sign in reported success")
 	}
-	waitFor(t, "the failed add in the journal", func() bool {
-		entries := rig.journal(t)
-		return len(entries) == 1 && entries[0].Op == connectors.OpAdd && entries[0].Outcome == connectors.OutcomeFailed
-	})
 	rig.settleServer(t)
+	entries := rig.journal(t)
+	if len(entries) != 1 || entries[0].Op != connectors.OpAdd || entries[0].Outcome != connectors.OutcomeFailed {
+		t.Fatalf("journal after the cancelled sign in = %+v, want one failed add", entries)
+	}
 	rig.noInstance(t, "box")
 }
 
@@ -492,6 +481,7 @@ func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
+	writes := watchLedgerWrites(rig)
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the sign in")
@@ -499,10 +489,11 @@ func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 	if ledger.path != filepath.Join(rig.partDir, "alphas", "operator-posts.json") {
 		t.Fatalf("ledger path = %s, want the one the alphas always used", ledger.path)
 	}
-	waitFor(t, "the link in the ledger", func() bool {
-		records, err := ledger.load()
-		return err == nil && len(records) == 1 && records[0].Gateway == "chat" && records[0].Conversation == "" && records[0].Message == "private-1"
-	})
+	awaitSignal(t, writes.changed, "the link in the ledger", writes.holds("private-1"))
+	records, err := ledger.load()
+	if err != nil || len(records) != 1 || records[0].Gateway != "chat" || records[0].Conversation != "" || records[0].Message != "private-1" {
+		t.Fatalf("ledger after the link = %+v (%v), want the chat link alone with its message", records, err)
+	}
 
 	release()
 	if call := <-done; call.err != nil {
@@ -729,7 +720,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 
 	done := rig.callAsync(WithLocalOperator(t.Context()), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	waitFor(t, "the link to reach the operator", func() bool {
+	awaitSignal(t, rig.gateway.changes(), "the link to reach the operator", func() bool {
 		private, _ := rig.gateway.operatorPosts()
 		return len(private) > 0
 	})

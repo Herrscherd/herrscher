@@ -90,7 +90,7 @@ func tailWithin(text string, limit int) string {
 		return text
 	}
 	tail := text[len(text)-limit:]
-	if newline := strings.IndexByte(tail, '\n'); newline >= 0 {
+	if newline := strings.IndexByte(tail, '\n'); newline >= 0 && newline < len(tail)-1 {
 		return tail[newline+1:]
 	}
 	for start := 0; start < len(tail); start++ {

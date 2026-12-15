@@ -224,6 +224,19 @@ func TestStderrStaysWithinItsLimitOnceEscaped(t *testing.T) {
 	}
 }
 
+func TestStderrKeepsTheTailWhenTheLastLineIsLongOnceEscaped(t *testing.T) {
+	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	if _, err := conn.stderr.Write([]byte("start\n" + strings.Repeat("\x1b", proxyStderrLimit/3) + "\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := conn.Stderr()
+
+	if len(got) == 0 || len(got) > proxyStderrLimit || !strings.HasSuffix(got, `\x1b`+"\n") {
+		t.Fatalf("Stderr() holds %d bytes, want the escaped tail of the last line within %d bytes", len(got), proxyStderrLimit)
+	}
+}
+
 func TestStderrTailStartsOnAWholeLine(t *testing.T) {
 	line := strings.Repeat("é", 1000) + "\n"
 	text := strings.Repeat(line, proxyStderrLimit/len(line)+2)

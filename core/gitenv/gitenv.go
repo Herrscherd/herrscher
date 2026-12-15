@@ -108,7 +108,7 @@ func extendEnvironment(cmd *exec.Cmd, env []string) error {
 		switch {
 		case isConfigVariable(name):
 			extra[name] = value
-		case strings.HasPrefix(name, "GIT_CONFIG"), slices.Contains(programEnvironmentVariables(), name):
+		case strings.HasPrefix(name, "GIT_CONFIG"), slices.Contains(ProgramEnvironmentVariables(), name):
 			return EnvironmentConfigRefusalError{Key: name}
 		default:
 			cmd.Env = append(cmd.Env, entry)
@@ -135,7 +135,8 @@ func extendEnvironment(cmd *exec.Cmd, env []string) error {
 	return nil
 }
 
-func programEnvironmentVariables() []string {
+// ProgramEnvironmentVariables lists the variables that make git run a program or reach a remote through one, which the hardened environment refuses.
+func ProgramEnvironmentVariables() []string {
 	return []string{
 		"GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_EXTERNAL_DIFF", "GIT_ASKPASS",
 		"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_PROXY_COMMAND", "GIT_TEMPLATE_DIR", "GIT_EXEC_PATH",

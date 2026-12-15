@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,9 +47,17 @@ func PointInheritedGitDirAt(tb testing.TB, repo string) {
 
 const configFileMode fs.FileMode = 0o600
 
-// IsolatedEnv returns the inherited environment without steering variables, with no global or system git configuration.
+// IsolatedEnv returns the inherited environment without steering or program variables, with no global or system git configuration.
 func IsolatedEnv() []string {
-	return append(gitenv.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	inherited := slices.DeleteFunc(gitenv.Environ(), namesProgram)
+	return append(inherited, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+}
+
+func namesProgram(entry string) bool {
+	name, _, _ := strings.Cut(entry, "=")
+	return slices.ContainsFunc(gitenv.ProgramEnvironmentVariables(), func(program string) bool {
+		return strings.EqualFold(program, name)
+	})
 }
 
 // IsolateConfig points HOME at a fresh directory, drops the global and system git configuration and forces the C locale for the rest of tb.

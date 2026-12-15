@@ -6,7 +6,7 @@ import (
 	_ "time/tzdata"
 )
 
-func TestCalendarMonthStartsOnTheFirstDayOfTheMonth(t *testing.T) {
+func TestMonthPeriodStartsOnTheFirstDayOfTheMonth(t *testing.T) {
 	now := time.Date(2026, time.December, 15, 13, 0, 0, 0, time.UTC)
 	want := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
 	if got := RangeMonth.Since(now); !got.Equal(want) {
@@ -55,7 +55,7 @@ func TestSummarizeSplitsTheMonthBySessionProject(t *testing.T) {
 	}
 }
 
-func TestCalendarMonthFollowsTheZoneOfNow(t *testing.T) {
+func TestMonthPeriodFollowsTheZoneOfNow(t *testing.T) {
 	zone := time.FixedZone("UTC+5", 5*60*60)
 	now := time.Date(2026, time.December, 1, 3, 0, 0, 0, zone)
 	want := time.Date(2026, time.December, 1, 0, 0, 0, 0, zone)
@@ -64,7 +64,7 @@ func TestCalendarMonthFollowsTheZoneOfNow(t *testing.T) {
 	}
 }
 
-func TestCalendarMonthBucketsStartAtLocalMidnight(t *testing.T) {
+func TestMonthPeriodBucketsStartAtLocalMidnight(t *testing.T) {
 	zone := time.FixedZone("UTC+5", 5*60*60)
 	now := time.Date(2026, time.December, 3, 12, 0, 0, 0, zone)
 	spend := Summarize(nil, RangeMonth, now, AccountKey{})
@@ -79,7 +79,7 @@ func TestCalendarMonthBucketsStartAtLocalMidnight(t *testing.T) {
 	}
 }
 
-func TestCalendarMonthCountsDaysAcrossTheSpringClockChange(t *testing.T) {
+func TestMonthPeriodCountsDaysAcrossTheSpringClockChange(t *testing.T) {
 	paris, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestCalendarMonthCountsDaysAcrossTheSpringClockChange(t *testing.T) {
 	}
 }
 
-func TestCalendarMonthStaysLocalWhenUTCHasMovedToTheNextYear(t *testing.T) {
+func TestMonthPeriodStaysLocalWhenUTCHasMovedToTheNextYear(t *testing.T) {
 	zone := time.FixedZone("UTC-5", -5*60*60)
 	now := time.Date(2026, time.December, 31, 23, 30, 0, 0, zone)
 	if now.UTC().Year() != 2027 {

@@ -78,7 +78,7 @@ type Ledger struct {
 	Log      *slog.Logger
 }
 
-// LocalNow is the current instant in the location the calendar periods are counted in, the host's local zone unless Location is set.
+// LocalNow is the current instant in the location the monthly periods are counted in, the host's local zone unless Location is set.
 func (l Ledger) LocalNow() time.Time {
 	location := l.Location
 	if location == nil {

@@ -69,7 +69,7 @@ func (r Range) Span() time.Duration {
 	return daysWeek * day
 }
 
-// Since is the instant the period starts, counting back from now. A calendar month starts at midnight on the first day of the month, in the location of now.
+// Since is the instant the period starts, counting back from now. A month starts at midnight on the first day of the month, in the location of now.
 func (r Range) Since(now time.Time) time.Time {
 	if r == RangeMonth {
 		return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())

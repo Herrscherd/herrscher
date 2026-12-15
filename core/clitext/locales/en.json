@@ -5003,8 +5003,8 @@
   },
   {
     "id": "cli.spend.range.month",
-    "description": "Usage period name: calendar month",
-    "other": "calendar month"
+    "description": "Usage period name: month from the first day",
+    "other": "month to date"
   },
   {
     "id": "cli.spend.estimate",

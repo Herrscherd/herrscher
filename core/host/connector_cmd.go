@@ -458,11 +458,14 @@ type messageKeyed interface {
 }
 
 func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error {
+	lang := i18n.Resolve(v.language(ctx))
+	if journal, journaled := errors.AsType[*connectors.JournalError](err); journaled {
+		return v.messages.CausedFailure(lang, journal.Cause, journal.Key(), nil)
+	}
 	var keyed messageKeyed
 	if !errors.As(err, &keyed) {
 		return err
 	}
-	lang := i18n.Resolve(v.language(ctx))
 	key := clitext.Key(keyed.MessageKey())
 	params := keyed.MessageParams()
 	if _, textErr := v.messages.Text(lang, key, params); textErr != nil {
@@ -583,7 +586,7 @@ func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contra
 	lines := make([]string, 0, len(log.Entries)+1)
 	for index := range log.Entries {
 		entry := &log.Entries[index]
-		line := journalLine(entry)
+		line := journalLine(entry, replyText(v.messages, v.language(ctx)))
 		if entry.Suppressed > 0 {
 			line += "  " + v.text(ctx, clitext.HostConnectorLogSuppressed, clitext.Params{clitext.ParamCount: entry.Suppressed})
 		}
@@ -609,7 +612,32 @@ func (v *connectorVerbs) sessionFilter(filter connectors.Filter, name string) co
 	return filter
 }
 
-func journalLine(entry *connectors.Entry) string {
+func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
+	switch reason {
+	case connectors.ReasonRefused:
+		return clitext.HostConnectorReasonRefused, true
+	case connectors.ReasonOperatorOnly:
+		return clitext.HostConnectorReasonOperatorOnly, true
+	case connectors.ReasonJournalFull:
+		return clitext.HostConnectorReasonJournalFull, true
+	case connectors.ReasonFailed:
+		return clitext.HostConnectorReasonFailed, true
+	case connectors.ReasonCopyNotPlaced:
+		return clitext.HostConnectorReasonCopyNotPlaced, true
+	case connectors.ReasonPruned:
+		return clitext.HostConnectorReasonPruned, true
+	}
+	return "", false
+}
+
+func journalReasonParams(entry *connectors.Entry) clitext.Params {
+	if entry.Reason != connectors.ReasonPruned {
+		return nil
+	}
+	return clitext.Params{clitext.ParamCount: entry.Count}
+}
+
+func journalLine(entry *connectors.Entry, translator *clitext.Translator) string {
 	who := entry.Session
 	if who == "" {
 		who = "operator"
@@ -625,8 +653,12 @@ func journalLine(entry *connectors.Entry) string {
 	if entry.Bytes > 0 {
 		line += fmt.Sprintf("  %d bytes", entry.Bytes)
 	}
-	if entry.Reason != "" {
-		line += "  " + entry.Reason
+	if key, known := connectorReasonKey(entry.Reason); known {
+		reason := translator.Text(key, journalReasonParams(entry))
+		if entry.Cause != "" {
+			reason += clitext.DetailOf(translator, entry.Cause)
+		}
+		line += "  " + reason
 	}
 	return line
 }

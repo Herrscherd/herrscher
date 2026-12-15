@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -99,11 +100,28 @@ func (e *JournalError) sentinel() localized.SentinelError {
 	return errJournalUnwritten
 }
 
+// Key returns the catalog key of the sentinel that names the failure.
+func (e *JournalError) Key() localized.Key {
+	return e.sentinel().Key()
+}
+
 func (e *JournalError) Error() string {
-	return e.sentinel().Error() + ": " + e.Cause.Error()
+	return e.sentinel().Error() + clitext.CauseDetail(i18n.English, e.Cause)
 }
 
 func (e *JournalError) Unwrap() []error { return []error{e.sentinel(), e.Cause} }
+
+func withReason(entry Entry, err error, fallback Reason) Entry {
+	switch {
+	case errors.Is(err, ErrOperatorOnly):
+		entry.Reason = ReasonOperatorOnly
+	case errors.Is(err, ErrJournalFull):
+		entry.Reason = ReasonJournalFull
+	default:
+		entry.Reason, entry.Cause = fallback, err.Error()
+	}
+	return entry
+}
 
 // Caller is who runs an operation; the zero Caller is nobody and is refused.
 type Caller struct {
@@ -262,7 +280,7 @@ func (s Service) admitJournaled(ctx context.Context, caller Caller, request Requ
 		return admission{}, err
 	}
 	if err != nil {
-		s.record(ctx, caller, withPaths(Entry{Instance: request.Target, Op: Op(request.Operation), Outcome: OutcomeRefused, Reason: err.Error()}, s.requestPaths(request)))
+		s.record(ctx, caller, withPaths(withReason(Entry{Instance: request.Target, Op: Op(request.Operation), Outcome: OutcomeRefused}, err, ReasonRefused), s.requestPaths(request)))
 		return admission{}, err
 	}
 	return admitted, nil
@@ -414,8 +432,8 @@ func (s Service) reserve(ctx context.Context, caller Caller, entry Entry) error 
 		err = s.catalog.Journal().Reserve(ctx, caller.Incarnation, now)
 	}
 	if err != nil {
-		entry.Outcome, entry.Reason = OutcomeRefused, err.Error()
-		s.record(ctx, caller, entry)
+		entry.Outcome = OutcomeRefused
+		s.record(ctx, caller, withReason(entry, err, ReasonRefused))
 	}
 	return err
 }
@@ -629,7 +647,7 @@ func (s Service) runToSink(ctx context.Context, caller Caller, admitted admissio
 	}
 	if renameErr := root.Rename(stagingName, local); renameErr != nil {
 		discardStaging(root, stagingName)
-		entry.Outcome, entry.Bytes, entry.Reason = OutcomeFailed, 0, "the copy could not take the place of "+dest+": "+renameErr.Error()
+		entry.Outcome, entry.Bytes, entry.Reason, entry.Cause = OutcomeFailed, 0, ReasonCopyNotPlaced, renameErr.Error()
 		if appendErr := s.append(ctx, caller, entry); appendErr != nil {
 			slog.Warn("connector journal append failed", "family", s.catalog.family, "instance", entry.Instance, "path", entry.Path, "session", caller.Session, "op", string(entry.Op), "outcome", string(entry.Outcome), "err", appendErr)
 			return Result{}, errors.Join(renameErr, &JournalError{Cause: appendErr})
@@ -695,7 +713,11 @@ func (s Service) finish(ctx context.Context, caller Caller, entry Entry, opErr e
 		if entry.Outcome == OutcomeDone {
 			entry.Outcome = OutcomeFailed
 		}
-		entry.Reason = opErr.Error()
+		fallback := ReasonFailed
+		if entry.Outcome == OutcomeRefused {
+			fallback = ReasonRefused
+		}
+		entry = withReason(entry, opErr, fallback)
 		entry.Bytes = 0
 	}
 	if err := s.append(ctx, caller, entry); err != nil {
@@ -719,8 +741,8 @@ func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
 	entry.Session = caller.Session
 	entry.Incarnation = caller.Incarnation
 	entry.Agent = caller.Agent
-	if runes := []rune(entry.Reason); len(runes) > reasonRunes {
-		entry.Reason = string(runes[:reasonRunes])
+	if runes := []rune(entry.Cause); len(runes) > reasonRunes {
+		entry.Cause = string(runes[:reasonRunes])
 	}
 	journal := s.catalog.Journal()
 	written, err := journal.appendSized(context.WithoutCancel(ctx), entry)

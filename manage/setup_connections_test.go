@@ -97,7 +97,7 @@ func TestConnectionsShowTheConnectedForgeAccount(t *testing.T) {
 
 func TestConnectionsSayWhenForgeIsNotConnected(t *testing.T) {
 	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{})
-	want := harness.text(clitext.SetupForgeNotConnected)
+	want := harness.text(clitext.AccountStateDisconnected)
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -120,7 +120,7 @@ func TestConnectionsSayWhyTheForgeCannotNameTheAccount(t *testing.T) {
 	}{
 		{"refused credential", contracts.ErrForgeUnauthorized, clitext.SetupForgeRefused, forgeParams()},
 		{"rate limited", &contracts.ForgeRateLimitedError{}, clitext.SetupForgeLimited, forgeParams()},
-		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.SetupForgeNotConnected, nil},
+		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.AccountStateDisconnected, nil},
 		{"other failure", errors.New("dial tcp: refused"), clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: fakeForgeName}},
 	}
 	for _, tc := range cases {

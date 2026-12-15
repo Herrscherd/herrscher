@@ -110,6 +110,24 @@ const (
 	OpAdd Op = "add"
 )
 
+// Reason is the closed code of why a journaled operation was refused, failed or pruned; the operator's language renders it.
+type Reason string
+
+const (
+	// ReasonRefused is an operation the access of the agent or the operator refused, for a cause the code does not name.
+	ReasonRefused Reason = "refused"
+	// ReasonOperatorOnly is an operation only the operator runs.
+	ReasonOperatorOnly Reason = "operator_only"
+	// ReasonJournalFull is an operation the full journal could not record.
+	ReasonJournalFull Reason = "journal_full"
+	// ReasonFailed is an operation the connector could not carry out, for a cause the code does not name.
+	ReasonFailed Reason = "failed"
+	// ReasonCopyNotPlaced is a copy whose staged file could not take the place of its target.
+	ReasonCopyNotPlaced Reason = "copy_not_placed"
+	// ReasonPruned is a prune of the journal, whose removed files the entry counts.
+	ReasonPruned Reason = "pruned"
+)
+
 // Outcome is how a journaled operation ended.
 type Outcome string
 
@@ -144,7 +162,9 @@ type Entry struct {
 	Op          Op        `json:"op"`
 	Bytes       int64     `json:"bytes,omitempty"`
 	Outcome     Outcome   `json:"outcome"`
-	Reason      string    `json:"reason,omitempty"`
+	Reason      Reason    `json:"reason,omitempty"`
+	Cause       string    `json:"cause,omitempty"`
+	Count       int       `json:"count,omitempty"`
 	Suppressed  int       `json:"suppressed,omitempty"`
 	changes     bool
 }

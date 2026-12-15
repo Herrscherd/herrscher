@@ -291,7 +291,7 @@ func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18
 func sessionContextVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "context").
 		Help(clitext.CmdHelpSessionContext).
-		Param(paramName, clitext.CmdParamSessionContextName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(sizeSessionContext(ctx, store, sessions, in.Get(paramName)))
 		})

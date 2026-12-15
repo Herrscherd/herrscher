@@ -433,7 +433,7 @@ func accountName(check Check, text *renderer) string {
 		return string(check.Account)
 	}
 	if check.Group == GroupBackends {
-		return text.key(clitext.QuotaAccountNative, nil)
+		return text.key(clitext.AccountNativeLabel, nil)
 	}
 	return ""
 }

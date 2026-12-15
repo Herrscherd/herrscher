@@ -25,6 +25,7 @@ type prFault struct {
 	matches func(error, prFacts) bool
 	key     clitext.Key
 	params  func(sessionPRs, i18n.Language, error, prFacts) (clitext.Params, error)
+	cause   func(error) error
 }
 
 func (p sessionPRs) faultError(language i18n.Language, err error, facts prFacts) error {
@@ -36,9 +37,15 @@ func (p sessionPRs) faultError(language i18n.Language, err error, facts prFacts)
 		if paramsErr != nil {
 			return paramsErr
 		}
+		if fault.cause != nil {
+			return p.messages.CausedFailure(language, fault.cause(err), fault.key, params)
+		}
 		return p.messages.Failure(language, err, fault.key, params)
 	}
-	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
+	if found, refusal := p.messages.RefusalFailure(language, err); found {
+		return p.messages.CausedFailure(language, refusal, clitext.SessionPRFailed, nil)
+	}
+	return p.messages.CausedFailure(language, lineError{err}, clitext.SessionPRFailed, nil)
 }
 
 func whenErr(target error) func(error, prFacts) bool {
@@ -66,14 +73,6 @@ func noParams(sessionPRs, i18n.Language, error, prFacts) (clitext.Params, error)
 
 func forgeParams(sessionPRs, i18n.Language, error, prFacts) (clitext.Params, error) {
 	return clitext.Params{clitext.ParamForge: forgeport.Name()}, nil
-}
-
-func gitRefusalParams(p sessionPRs, language i18n.Language, err error, _ prFacts) (clitext.Params, error) {
-	_, local, found := p.messages.GitRefusal(language, err)
-	if !found {
-		return nil, err
-	}
-	return clitext.Params{clitext.ParamErr: escapeLine(local)}, nil
 }
 
 func numberParams(_ sessionPRs, _ i18n.Language, _ error, facts prFacts) (clitext.Params, error) {
@@ -115,9 +114,9 @@ func originPathParams(_ sessionPRs, _ i18n.Language, err error, _ prFacts) (clit
 	return clitext.Params{clitext.ParamPath: escapeLine(origin.dir)}, nil
 }
 
-func originReadParams(_ sessionPRs, _ i18n.Language, err error, _ prFacts) (clitext.Params, error) {
+func originCause(err error) error {
 	origin, _ := errors.AsType[prOriginError](err)
-	return clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.cause.Error())}, nil
+	return lineError{origin.cause}
 }
 
 func isNoOrigin(err error, _ prFacts) bool {
@@ -128,10 +127,6 @@ func isNoOrigin(err error, _ prFacts) bool {
 func isOriginRead(err error, _ prFacts) bool {
 	_, ok := errors.AsType[prOriginError](err)
 	return ok
-}
-
-func isGitRefusal(err error, _ prFacts) bool {
-	return clitext.IsGitRefusal(err)
 }
 
 func deadlineExceeded(err error, _ prFacts) bool {
@@ -153,7 +148,7 @@ func sessionPRFaults() []prFault {
 		{matches: whenErr(errPRNoBase), key: errPRNoBase.key, params: noParams},
 		{matches: isNoOrigin, key: clitext.SessionPRNoOrigin, params: originPathParams},
 		{matches: whenErr(contracts.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid, params: noParams},
-		{matches: isOriginRead, key: clitext.SessionPROriginRead, params: originReadParams},
+		{matches: isOriginRead, key: clitext.SessionPROriginRead, params: originPathParams, cause: originCause},
 		{matches: whenErr(connectors.ErrRepositoryRefused), key: clitext.SessionPRRepositoryRefused, params: noParams},
 		{matches: whenType[gitenv.RemoteRedirectionError](), key: clitext.SessionPRRedirected, params: noParams},
 		{matches: whenErr(state.ErrPullRequestMismatch), key: clitext.SessionPRRecordMismatch, params: noParams},
@@ -166,6 +161,5 @@ func sessionPRFaults() []prFault {
 		{matches: whenNumbered(whenErr(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: numberParams},
 		{matches: whenNumbered(whenType[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: mergeRefusedParams},
 		{matches: whenNumbered(whenErr(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: numberParams},
-		{matches: isGitRefusal, key: clitext.SessionPRFailed, params: gitRefusalParams},
 	}
 }

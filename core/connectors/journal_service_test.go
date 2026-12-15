@@ -187,7 +187,7 @@ func TestACopyWhoseRenameFailsIsJournaledAsFailed(t *testing.T) {
 		t.Fatal("a copy over a folder succeeded")
 	}
 	log, err := service.Log(Filter{Session: "s1", Incarnation: "s1"}, 0)
-	if err != nil || len(log.Entries) != 2 || log.Entries[1].Outcome != OutcomeFailed || !strings.Contains(log.Entries[1].Reason, "busy") {
+	if err != nil || len(log.Entries) != 2 || log.Entries[1].Outcome != OutcomeFailed || log.Entries[1].Reason != ReasonCopyNotPlaced {
 		t.Fatalf("journal = %+v, %v, want the read then its failed rename", log.Entries, err)
 	}
 	entries, err := os.ReadDir(caller.Worktree)

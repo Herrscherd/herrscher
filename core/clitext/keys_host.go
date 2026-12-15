@@ -77,7 +77,6 @@ const (
 	HostMemorySkillsNone            = "cli.host.memory.skills_none"
 	HostMemorySkillLastUsed         = "cli.host.memory.skill_last_used"
 	HostMemorySearchNone            = "cli.host.memory.search_none"
-	HostApproveModeSet              = "cli.host.approve.mode_set"
 	HostApproveSmartNoBackend       = "cli.host.approve.smart_no_backend"
 	HostCheckpointRewound           = "cli.host.checkpoint.rewound"
 	HostScheduleEvery               = "cli.host.schedule.every"
@@ -283,7 +282,6 @@ func hostKeys() map[Key][]string {
 		HostMemorySkillsNone:            nil,
 		HostMemorySkillLastUsed:         {ParamWhen},
 		HostMemorySearchNone:            nil,
-		HostApproveModeSet:              {ParamName, ParamMode},
 		HostApproveSmartNoBackend:       {ParamName, ParamMode},
 		HostCheckpointRewound:           {ParamName, ParamPosition, ParamWhat},
 		HostScheduleEvery:               {ParamEvery},

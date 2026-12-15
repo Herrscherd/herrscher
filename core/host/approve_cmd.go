@@ -270,7 +270,7 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	if parsed == approval.ModeSmart && !riskModelConfigured() {
 		return text.Text(clitext.HostApproveSmartNoBackend, params), nil
 	}
-	return text.Text(clitext.HostApproveModeSet, params), nil
+	return text.Text(clitext.SessionModeSet, params), nil
 }
 
 func approveModeUsageError(cliMessages *clitext.Messages, lang i18n.Language) error {

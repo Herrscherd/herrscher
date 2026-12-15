@@ -85,16 +85,16 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	return found.refusal.Error(), local, true
 }
 
-// RefusalFailure returns the localized failure of the typed gitenv refusal in err, wrapping err, and false when err carries none or cannot be rendered.
-func (m *Messages) RefusalFailure(lang i18n.Language, err error) (error, bool) {
+// RefusalFailure reports whether err carries a typed gitenv refusal and returns its localized failure, wrapping err. A refusal whose text cannot be rendered returns that rendering error.
+func (m *Messages) RefusalFailure(lang i18n.Language, err error) (bool, error) {
 	found, ok := findGitRefusal(err)
 	if !ok {
-		return nil, false
+		return false, nil
 	}
 	if _, textErr := m.Text(lang, found.key, found.params); textErr != nil {
-		return nil, false
+		return true, textErr
 	}
-	return localized.WrapDetailed(m, lang, err, found.key, found.params, func(lang i18n.Language) string {
+	return true, localized.WrapDetailed(m, lang, err, found.key, found.params, func(lang i18n.Language) string {
 		return m.CauseDetail(lang, found.detail)
-	}), true
+	})
 }

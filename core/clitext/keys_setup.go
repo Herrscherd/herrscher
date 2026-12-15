@@ -96,7 +96,6 @@ const (
 	SetupConnectionsSub       = "cli.setup.connections.sub"
 	SetupConnectionsSkip      = "cli.setup.connections.skip"
 	SetupForgeConnected       = "cli.setup.forge.connected"
-	SetupForgeNotConnected    = "cli.setup.forge.not_connected"
 	SetupForgeConnect         = "cli.setup.forge.connect"
 	SetupForgeInstall         = "cli.setup.forge.install"
 	SetupForgeFailed          = "cli.setup.forge.failed"
@@ -214,7 +213,6 @@ func setupKeys() map[Key][]string {
 		SetupConnectionsSub:       nil,
 		SetupConnectionsSkip:      nil,
 		SetupForgeConnected:       {ParamLogin, ParamSource},
-		SetupForgeNotConnected:    nil,
 		SetupForgeConnect:         {ParamName},
 		SetupForgeInstall:         {ParamURL},
 		SetupForgeFailed:          nil,

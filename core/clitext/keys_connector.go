@@ -40,6 +40,12 @@ const (
 	HostConnectorLogEmpty                   = "cli.host.connector.log_empty"
 	HostConnectorLogUnreadable              = "cli.host.connector.log_unreadable"
 	HostConnectorLogSuppressed              = "cli.host.connector.log_suppressed"
+	HostConnectorReasonRefused              = "cli.host.connector.reason.refused"
+	HostConnectorReasonOperatorOnly         = "cli.host.connector.reason.operator_only"
+	HostConnectorReasonJournalFull          = "cli.host.connector.reason.journal_full"
+	HostConnectorReasonFailed               = "cli.host.connector.reason.failed"
+	HostConnectorReasonCopyNotPlaced        = "cli.host.connector.reason.copy_not_placed"
+	HostConnectorReasonPruned               = "cli.host.connector.reason.pruned"
 	HostConnectorUsageTree                  = "cli.host.connector.usage_tree"
 	HostConnectorUsageTotal                 = "cli.host.connector.usage_total"
 	HostConnectorPruned                     = "cli.host.connector.pruned"
@@ -166,6 +172,12 @@ func connectorKeys() map[Key][]string {
 		HostConnectorLogEmpty:                   {ParamFamily},
 		HostConnectorLogUnreadable:              {ParamCount},
 		HostConnectorLogSuppressed:              {ParamCount},
+		HostConnectorReasonRefused:              nil,
+		HostConnectorReasonOperatorOnly:         nil,
+		HostConnectorReasonJournalFull:          nil,
+		HostConnectorReasonFailed:               nil,
+		HostConnectorReasonCopyNotPlaced:        nil,
+		HostConnectorReasonPruned:               {ParamCount},
 		HostConnectorUsageTree:                  {ParamName, ParamBytes},
 		HostConnectorUsageTotal:                 {ParamBytes, ParamLimit},
 		HostConnectorPruned:                     {ParamCount, ParamBytes},

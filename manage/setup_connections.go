@@ -273,7 +273,7 @@ func (model *setupModel) forgeSection() sectionState {
 	case !model.forge.known:
 		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
 	case !model.forge.status.connected:
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeNotConnected, nil)}
+		return sectionState{tone: toneWarn, text: model.text(clitext.AccountStateDisconnected, nil)}
 	case model.forge.status.forgeErr != nil:
 		return model.forgeFailure(model.forge.status.forgeErr)
 	}
@@ -292,7 +292,7 @@ func (model *setupModel) forgeFailure(err error) sectionState {
 	var limited *contracts.ForgeRateLimitedError
 	switch {
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeNotConnected, nil)}
+		return sectionState{tone: toneWarn, text: model.text(clitext.AccountStateDisconnected, nil)}
 	case errors.Is(err, contracts.ErrForgeUnauthorized):
 		return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeRefused, model.forgeName())}
 	case errors.As(err, &limited):

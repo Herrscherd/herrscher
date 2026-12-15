@@ -370,6 +370,11 @@ func (m *Messages) separator(lang i18n.Language, key Key, fallback string) strin
 	return text
 }
 
+// CauseDetail renders cause as the detail that follows a phrase, against a catalog constructed for this call. See Text for when it is reserved.
+func CauseDetail(lang i18n.Language, cause error) string {
+	return NewMessages().CauseDetail(lang, cause)
+}
+
 // DetailOf joins detail, already rendered in the language of translator, to the phrase that precedes it.
 func DetailOf(translator *Translator, detail string) string {
 	return translator.Text(DetailCause, nil) + detail

@@ -703,7 +703,7 @@ func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 
 func TestTheLogShowsEveryPathOfACallWhole(t *testing.T) {
 	entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Paths: []string{"a.md", "Mon Archive/a.md"}, Op: "move", Outcome: connectors.OutcomeDone}
-	line := journalLine(&entry)
+	line := journalLine(&entry, clitext.For(i18n.English))
 	if !strings.Contains(line, `move bravo:a.md "Mon Archive/a.md"  done`) {
 		t.Fatalf("log line = %q, want both paths, the one with a space quoted", line)
 	}
@@ -714,4 +714,29 @@ func startedSessionDriver(t *testing.T, name string, gateways []contracts.Gatewa
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, gateways, nil, nil, io.Discard)
 	go driver.deliverNotices(t.Context())
 	return driver
+}
+
+func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
+	for _, reason := range []connectors.Reason{connectors.ReasonRefused, connectors.ReasonOperatorOnly, connectors.ReasonJournalFull, connectors.ReasonFailed, connectors.ReasonCopyNotPlaced, connectors.ReasonPruned} {
+		key, _ := connectorReasonKey(reason)
+		entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: reason, Count: 2}
+		english := journalLine(&entry, clitext.For(i18n.English))
+		french := journalLine(&entry, clitext.For(i18n.French))
+		phrase, err := clitext.NewMessages().Text(i18n.French, key, journalReasonParams(&entry))
+		if err != nil {
+			t.Fatalf("%s: French phrase: %v", reason, err)
+		}
+		if !strings.Contains(french, phrase) || french == english {
+			t.Fatalf("%s: French line = %q, want the French phrase %q and not the English line %q", reason, french, phrase, english)
+		}
+	}
+}
+
+func TestTheJournalLineSeparatesTheReasonFromItsCause(t *testing.T) {
+	entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: connectors.ReasonFailed, Cause: "disk full"}
+	translator := clitext.For(i18n.French)
+	want := translator.Text(clitext.HostConnectorReasonFailed, nil) + clitext.DetailOf(translator, "disk full")
+	if line := journalLine(&entry, translator); !strings.HasSuffix(line, "  "+want) {
+		t.Fatalf("line = %q, want it to end with %q", line, want)
+	}
 }

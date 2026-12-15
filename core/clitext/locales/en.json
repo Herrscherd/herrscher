@@ -1804,7 +1804,7 @@
   },
   {
     "id": "cli.help.param.session.name",
-    "description": "Help of the --name param of the command session accounts",
+    "description": "Help of the --name param of the session commands",
     "other": "session name"
   },
   {
@@ -2211,11 +2211,6 @@
     "id": "cli.help.param.session.pick.value",
     "description": "Help of the --value param of the command session pick",
     "other": "menu value to answer with"
-  },
-  {
-    "id": "cli.help.param.session.context.name",
-    "description": "Help of the --name param of the command session context",
-    "other": "name of the session"
   },
   {
     "id": "cli.help.param.session.compact.instruction",
@@ -3313,11 +3308,6 @@
     "id": "cli.host.memory.search_none",
     "description": "Reply of a host command, memory search none",
     "other": "no matches"
-  },
-  {
-    "id": "cli.host.approve.mode_set",
-    "description": "Reply of a host command, approve mode set",
-    "other": "{{.Name}} is now {{.Mode}}"
   },
   {
     "id": "cli.host.approve.smart_no_backend",
@@ -4681,11 +4671,6 @@
     "other": "{{.Window}} · {{.Scope}}"
   },
   {
-    "id": "cli.quota.account.native",
-    "description": "Name of the native account of a vendor",
-    "other": "native"
-  },
-  {
     "id": "cli.quota.unavailable",
     "description": "Limits of an account the vendor does not report",
     "other": "unavailable"
@@ -5886,11 +5871,6 @@
     "id": "cli.setup.forge.connected",
     "description": "Connections screen: connected state",
     "other": "connected as {{.Login}}, token source: {{.Source}}"
-  },
-  {
-    "id": "cli.setup.forge.not_connected",
-    "description": "Connections screen: not connected state",
-    "other": "not connected"
   },
   {
     "id": "cli.setup.forge.connect",
@@ -8574,6 +8554,37 @@
     "description": "Note on a journal entry after refusals that were left out",
     "one": "(the {{.Count}} refusal of this session just before was left out)",
     "other": "(the {{.Count}} refusals of this session just before were left out)"
+  },
+  {
+    "id": "cli.host.connector.reason.refused",
+    "description": "Reason of a journal entry, an operation refused for a cause the code does not name",
+    "other": "the operation was refused"
+  },
+  {
+    "id": "cli.host.connector.reason.operator_only",
+    "description": "Reason of a journal entry, an operation only the operator runs",
+    "other": "only the operator runs this operation"
+  },
+  {
+    "id": "cli.host.connector.reason.journal_full",
+    "description": "Reason of a journal entry, the journal is full",
+    "other": "the journal is full"
+  },
+  {
+    "id": "cli.host.connector.reason.failed",
+    "description": "Reason of a journal entry, an operation the connector could not carry out",
+    "other": "the operation failed"
+  },
+  {
+    "id": "cli.host.connector.reason.copy_not_placed",
+    "description": "Reason of a journal entry, a copy whose staged file could not take the place of its target",
+    "other": "the copy could not take the place of the file"
+  },
+  {
+    "id": "cli.host.connector.reason.pruned",
+    "description": "Reason of a journal entry, a prune of the journal",
+    "one": "{{.Count}} journal file pruned",
+    "other": "{{.Count}} journal files pruned"
   },
   {
     "id": "cli.host.connector.usage_tree",

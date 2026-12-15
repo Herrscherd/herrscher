@@ -13,7 +13,7 @@ func TestUntracedRemovesEveryVariableThatMakesGitWriteTraces(t *testing.T) {
 		t.Setenv(name, "/leaked")
 	}
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
-	cmd := exec.Command("git", "status")
+	cmd := exec.CommandContext(t.Context(), "git", "status")
 	Untraced(cmd)
 	for _, name := range traces {
 		if slices.ContainsFunc(cmd.Env, func(entry string) bool { return strings.HasPrefix(entry, name+"=") }) {

@@ -22,11 +22,11 @@ func newBoundedBuffer(limit int, transform func(string) string) *boundedBuffer {
 func (b *boundedBuffer) Write(data []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	n := len(data)
+	written := len(data)
 	if b.discarding {
 		end := bytes.IndexByte(data, '\n')
 		if end < 0 {
-			return n, nil
+			return written, nil
 		}
 		data = data[end+1:]
 		b.discarding = false
@@ -36,29 +36,29 @@ func (b *boundedBuffer) Write(data []byte) (int, error) {
 		b.text = b.transform(b.text)
 	}
 	b.trim()
-	return n, nil
+	return written, nil
 }
 
 func (b *boundedBuffer) trim() {
-	for len(b.text) > b.limit {
-		excess := len(b.text) - b.limit
-		if cut := strings.LastIndexByte(b.text[:excess], '\n'); cut >= 0 {
-			b.text = b.text[cut+1:]
-			b.dropped = true
-			continue
-		}
-		if len(b.text) <= 2*b.limit {
-			return
-		}
-		b.dropped = true
-		end := strings.IndexByte(b.text, '\n')
-		if end < 0 {
-			b.text = ""
-			b.discarding = true
-			return
-		}
-		b.text = b.text[end+1:]
+	if len(b.text) <= b.limit {
+		return
 	}
+	from := len(b.text) - b.limit - 1
+	if end := strings.IndexByte(b.text[from:], '\n'); end >= 0 {
+		b.text = b.text[from+end+1:]
+		b.dropped = true
+		return
+	}
+	if cut := strings.LastIndexByte(b.text[:from], '\n'); cut >= 0 {
+		b.text = b.text[cut+1:]
+		b.dropped = true
+	}
+	if len(b.text) <= 2*b.limit {
+		return
+	}
+	b.dropped = true
+	b.text = ""
+	b.discarding = true
 }
 
 func (b *boundedBuffer) String() string {

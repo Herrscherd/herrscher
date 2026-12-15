@@ -87,7 +87,7 @@ func TestTallyOfAMissingTranscriptIsEmptyAndForgetsARemovedOne(t *testing.T) {
 	}
 }
 
-func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
+func TestTallyClipsTheLastTextsAndUserToTextMax(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	long := strings.Repeat("é", textMax+60)
 	writeFile(t, path, `{"ts":"t1","role":"user","text":"`+long+`"}`+"\n"+

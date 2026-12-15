@@ -109,7 +109,7 @@ func checkpointsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang
 		Help(clitext.CmdHelpSessionCheckpoints).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+			sess, err := checkpointSession(sessionStore, input.Get(paramName))
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -202,7 +202,7 @@ func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang langua
 		Help(clitext.CmdHelpSessionUndo).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+			sess, err := checkpointSession(sessionStore, input.Get(paramName))
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -244,7 +244,7 @@ func (h *hub) forkSession(ctx context.Context, input contracts.Input) (string, e
 }
 
 func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *ModelDiscovery, input contracts.Input) (string, error) {
-	source, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+	source, err := checkpointSession(sessionStore, input.Get(paramName))
 	if err != nil {
 		return "", err
 	}
@@ -385,7 +385,7 @@ func checkpointable(sess state.Session) bool {
 	return sess.Worktree != "" && !sess.Scratch && sess.Host == ""
 }
 
-func checkpointSession(messages *hostMessages, sessionStore *state.State, name string) (state.Session, error) {
+func checkpointSession(sessionStore *state.State, name string) (state.Session, error) {
 	sess, ok := sessionStore.FindSession(name)
 	if !ok {
 		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
@@ -417,7 +417,7 @@ func (e *sessionNotCheckpointableError) render(messages *hostMessages, lang i18n
 }
 
 func checkpointTarget(messages *hostMessages, sessionStore *state.State, input contracts.Input) (state.Session, int, error) {
-	sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+	sess, err := checkpointSession(sessionStore, input.Get(paramName))
 	if err != nil {
 		return state.Session{}, 0, err
 	}

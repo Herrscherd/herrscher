@@ -135,9 +135,24 @@ func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
 		t.Fatalf("the note changed to %q", saved)
 	}
 	out, err := rig.dispatch(t, "notes", "log")
-	if err != nil || !strings.Contains(out, "put mine:ideas/today  refusé") {
+	if err != nil || !journalsRefusedWrite(t, out) {
 		t.Fatalf("notes log = %q, %v, want the refused write journaled", out, err)
 	}
+}
+
+func journalsRefusedWrite(t *testing.T, log string) bool {
+	t.Helper()
+	messages := clitext.NewMessages()
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		refused, err := messages.Text(lang, clitext.HostConnectorOutcomeRefused, nil)
+		if err != nil {
+			t.Fatalf("outcome text in %v: %v", lang, err)
+		}
+		if strings.Contains(log, "put mine:ideas/today  "+refused) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *testing.T) {

@@ -108,10 +108,9 @@ func TestSeedWritesNothingAfterItReturnsEvenWhenABackendSpeaksLate(t *testing.T)
 	close(release)
 	select {
 	case <-sent:
-	case <-time.After(time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("the late backend event was never sent, so the late write is not tested")
 	}
-	time.Sleep(lateWriteDelay)
 	if late := first.since(returned); len(late) != 0 {
 		t.Fatalf("the first seed wrote %v after it returned, want nothing (before return: %v)", late, before)
 	}

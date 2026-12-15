@@ -41,8 +41,7 @@ func TestSessionRevertRefusesAFifoWithoutWriterWithinADeadline(t *testing.T) {
 		requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
 	case <-time.After(fifoRevertDeadline):
 		releaseFifoReader(t, file)
-		<-done
-		t.Fatal("revert blocked on a FIFO without a writer")
+		t.Fatalf("revert blocked on a FIFO without a writer, then returned %v", <-done)
 	}
 }
 

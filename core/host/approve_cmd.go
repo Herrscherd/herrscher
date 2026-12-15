@@ -31,6 +31,7 @@ func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *
 	return addVerbs(
 		reg,
 		approveListVerb(cliMessages, lang, hostState, approvals, sessions),
+		approveGrantedVerb(hostState),
 		approveAllowVerb(cliMessages, lang, approvals, hostState, sessions),
 		approveDenyVerb(cliMessages, lang, approvals, hostState, sessions),
 		approveRuleVerb(cliMessages, lang, hostState),

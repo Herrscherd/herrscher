@@ -6,6 +6,7 @@ const (
 	msgApprovalEnded               messageKey = "approval.ended"
 	msgApprovalFleetFull           messageKey = "approval.fleet_full"
 	msgApprovalHint                messageKey = "approval.hint"
+	msgApprovalLedgerFailed        messageKey = "approval.ledger_failed"
 	msgApprovalNoDesk              messageKey = "approval.no_desk"
 	msgApprovalNoExactSubject      messageKey = "approval.no_exact_subject"
 	msgApprovalNoRuleStore         messageKey = "approval.no_rule_store"

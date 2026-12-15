@@ -2454,6 +2454,11 @@
     "other": "ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session"
   },
   {
+    "id": "cli.help.cmd.approve.granted",
+    "description": "Help of the command approve granted",
+    "other": "compter les accords accordés aujourd'hui"
+  },
+  {
     "id": "cli.help.cmd.approve.rules",
     "description": "Help of the command approve rules",
     "other": "lister les règles : celles de la session sans argument, celles de la session nommée avec --session, les globales pour l'opérateur"

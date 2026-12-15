@@ -316,6 +316,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgApprovalSmartNoModel):            {"Request"},
 		string(msgApprovalSmartRateFailed):         {"Request"},
 		string(msgApprovalSecretNotRuled):          {"Request"},
+		string(msgApprovalLedgerFailed):            {"Error"},
 		string(msgHookDecisionUnwritable):          {"Decision"},
 		string(msgTelemetryEndpointInvalid):        nil,
 		string(msgTelemetryProtocolUnsupported):    nil,

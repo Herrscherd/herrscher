@@ -185,7 +185,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	if rep.Reachable {
 		answering = run
 	}
-	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, store.SessionsOn(name))
+	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHost(name, probe.apply)
 	if err != nil {
@@ -193,7 +193,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
-	rep.Cores, rep.MemoryBytes = host.Cores, host.MemoryBytes
+	rep.Cores, rep.MemoryBytes, rep.MemoryUsed = host.Cores, host.MemoryBytes, host.MemoryUsedBytes
 	if input.JSON {
 		b, err := json.Marshal(rep)
 		return string(b), err

@@ -2454,6 +2454,11 @@
     "other": "add a rule or remove one with --rm; list them with `approve rules`; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights"
   },
   {
+    "id": "cli.help.cmd.approve.granted",
+    "description": "Help of the command approve granted",
+    "other": "list the approvals granted today"
+  },
+  {
     "id": "cli.help.cmd.approve.rules",
     "description": "Help of the command approve rules",
     "other": "list the rules: the session's own with no argument, the session's with --session, the global ones for the operator"

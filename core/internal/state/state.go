@@ -229,6 +229,8 @@ type State struct {
 	SelfRestarts map[string]time.Time `json:"selfRestarts,omitempty"`
 	// RestartResumes are the sessions whose turn asked for the restart, told to carry on once the daemon is back.
 	RestartResumes []string `json:"restartResumes,omitempty"`
+	ApprovalDay    string   `json:"approvalDay,omitempty"`
+	ApprovalCount  int      `json:"approvalCount,omitempty"`
 }
 
 // RoleAssignment is one principal's role, plus a name a human can read.

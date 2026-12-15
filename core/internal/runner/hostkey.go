@@ -308,15 +308,16 @@ func ParseLoad(out string) (float64, error) {
 	return load, nil
 }
 
-// Resources is the CPU count and the total memory of a host.
+// Resources is the CPU count, the total memory and, when the host reports it, the memory available to new processes.
 type Resources struct {
-	CPUs        int
-	MemoryBytes uint64
+	CPUs           int
+	MemoryBytes    uint64
+	AvailableBytes *uint64
 }
 
-// ResourcesArgv prints the CPU count and total memory of a host, on Linux and on macOS.
+// ResourcesArgv prints the CPU count, the total memory and the available memory of a host, on Linux and on macOS.
 func ResourcesArgv() []string {
-	return []string{"sh", "-c", `echo "cpus $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; if [ -r /proc/meminfo ]; then echo "memory_kb $(awk '/^MemTotal:/{print $2}' /proc/meminfo)"; else echo "memory_bytes $(sysctl -n hw.memsize)"; fi`}
+	return []string{"sh", "-c", `echo "cpus $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; if [ -r /proc/meminfo ]; then echo "memory_kb $(awk '/^MemTotal:/{print $2}' /proc/meminfo)"; echo "memory_available_kb $(awk '/^MemAvailable:/{print $2}' /proc/meminfo)"; else echo "memory_bytes $(sysctl -n hw.memsize)"; fi`}
 }
 
 const (
@@ -324,9 +325,12 @@ const (
 	decimalBase        = 10
 	uintBitSize        = 64
 	bytesPerKiB        = 1 << 10
+	memoryKiBKey       = "memory_kb"
+	memoryBytesKey     = "memory_bytes"
+	availableKiBKey    = "memory_available_kb"
 )
 
-// ParseResources reads the output of ResourcesArgv, failing when either figure is missing.
+// ParseResources reads the output of ResourcesArgv, failing when the CPU count or the total memory is missing.
 func ParseResources(out string) (Resources, error) {
 	var res Resources
 	var haveCPUs, haveMemory bool
@@ -340,6 +344,9 @@ func ParseResources(out string) (Resources, error) {
 		}
 		if memory, ok := parseMemory(fields); ok {
 			res.MemoryBytes, haveMemory = memory, true
+		}
+		if available, ok := parseAvailable(fields); ok {
+			res.AvailableBytes = &available
 		}
 	}
 	if !haveCPUs || !haveMemory {
@@ -357,16 +364,25 @@ func parseCPUs(fields []string) (int, bool) {
 }
 
 func parseMemory(fields []string) (uint64, bool) {
-	var unit uint64
 	switch fields[0] {
-	case "memory_kb":
-		unit = bytesPerKiB
-	case "memory_bytes":
-		unit = 1
+	case memoryKiBKey:
+		return parseScaled(fields[1], bytesPerKiB)
+	case memoryBytesKey:
+		return parseScaled(fields[1], 1)
 	default:
 		return 0, false
 	}
-	value, err := strconv.ParseUint(fields[1], decimalBase, uintBitSize)
+}
+
+func parseAvailable(fields []string) (uint64, bool) {
+	if fields[0] != availableKiBKey {
+		return 0, false
+	}
+	return parseScaled(fields[1], bytesPerKiB)
+}
+
+func parseScaled(raw string, unit uint64) (uint64, bool) {
+	value, err := strconv.ParseUint(raw, decimalBase, uintBitSize)
 	if err != nil || value > math.MaxUint64/unit {
 		return 0, false
 	}

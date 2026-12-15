@@ -233,7 +233,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
-	approvals := newApprovalTable(options.Warnings).withRules(store).withMessages(messages, options.languageSource())
+	approvals := newApprovalTable(options.Warnings).withRules(store).withLedger(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
 	options.usage = newUsageSource(messages, partDir, log)

@@ -139,7 +139,7 @@ func checkKeyConversions(t *testing.T, path string, constants map[string]bool) {
 	}
 	set := fileKeyScope(parsed)
 	for _, decl := range parsed.Decls {
-		if isExternalKeyBoundary(decl, parsed.Name.Name) {
+		if isKeyBoundary(decl, parsed.Name.Name) {
 			continue
 		}
 		ast.Inspect(decl, func(node ast.Node) bool {
@@ -155,9 +155,14 @@ func checkKeyConversions(t *testing.T, path string, constants map[string]bool) {
 	}
 }
 
-func isExternalKeyBoundary(decl ast.Decl, pkg string) bool {
+var keyBoundaries = map[string]bool{
+	"clitext.ExternalKey": true,
+	"host.catalogKey":     true,
+}
+
+func isKeyBoundary(decl ast.Decl, pkg string) bool {
 	fn, isFunc := decl.(*ast.FuncDecl)
-	return isFunc && pkg == "clitext" && fn.Recv == nil && fn.Name.Name == "ExternalKey"
+	return isFunc && fn.Recv == nil && keyBoundaries[pkg+"."+fn.Name.Name]
 }
 
 func isKeyConversion(fun ast.Expr, set keyFileScope) bool {

@@ -414,7 +414,7 @@ func checkpointIndex(messages *hostMessages, raw string) (int, error) {
 }
 
 func busyRewindError(messages *hostMessages, name string) error {
-	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, nil, localized.Key(msgSessionTurnInFlight), localized.Params{nameParam: name})}
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, nil, catalogKey(msgSessionTurnInFlight), localized.Params{nameParam: name})}
 }
 
 func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktree, key string) ([]checkpointView, error) {

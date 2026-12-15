@@ -144,7 +144,7 @@ func (m *hostMessages) causeSeparator(lang i18n.Language) string {
 }
 
 func (m *hostMessages) text(lang i18n.Language, key messageKey, params map[string]any) string {
-	text, err := m.Text(lang, localized.Key(key), params)
+	text, err := m.Text(lang, catalogKey(key), params)
 	if err != nil {
 		slog.Error("host message does not render in english", "key", key, "err", err)
 		return err.Error()
@@ -311,5 +311,9 @@ func wrapHost(messages *hostMessages, cause error, key messageKey, params locali
 	} else {
 		detailed[detailParam] = cause
 	}
-	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, localized.Key(key), detailed)}
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, catalogKey(key), detailed)}
+}
+
+func catalogKey(key messageKey) localized.Key {
+	return localized.Key(key)
 }

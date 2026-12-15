@@ -43,7 +43,7 @@ func (b *boundedBuffer) Write(data []byte) (int, error) {
 }
 
 func (b *boundedBuffer) appendPending(data []byte) {
-	if len(b.pending)+len(data) > 2*b.limit {
+	if len(b.pending)+len(data) > b.limit {
 		b.overflow()
 		return
 	}

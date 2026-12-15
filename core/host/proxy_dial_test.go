@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -195,6 +196,63 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 		}
 	case <-time.After(proxyTestTimeout):
 		t.Fatal("Close did not stop the channel the daemon keeps open")
+	}
+}
+
+func TestStderrIsEscapedBeforeItIsShown(t *testing.T) {
+	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	if _, err := conn.stderr.Write([]byte("\x1b[31mred\x1b[0m\r\n\x1b]0;titre\x07ok\n\xff tail")); err != nil {
+		t.Fatal(err)
+	}
+	const want = `\x1b[31mred\x1b[0m\r` + "\n" + `\x1b]0;titre\aok` + "\n" + `\xff tail`
+	if got := conn.Stderr(); got != want {
+		t.Fatalf("Stderr() = %q, want %q", got, want)
+	}
+}
+
+func TestStderrStaysWithinItsLimitOnceEscaped(t *testing.T) {
+	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	if _, err := conn.stderr.Write([]byte(strings.Repeat("\x1b", proxyStderrLimit/2) + "\nthe daemon reason é")); err != nil {
+		t.Fatal(err)
+	}
+	got := conn.Stderr()
+	if len(got) > proxyStderrLimit {
+		t.Fatalf("Stderr() holds %d bytes once escaped, want at most %d", len(got), proxyStderrLimit)
+	}
+	if !strings.HasSuffix(got, "the daemon reason é") || !utf8.ValidString(got) {
+		t.Fatalf("Stderr() = %q, want the valid tail ending with the reason", got[max(0, len(got)-64):])
+	}
+}
+
+func TestStderrKeepsTheTailWhenTheLastLineIsLongOnceEscaped(t *testing.T) {
+	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	if _, err := conn.stderr.Write([]byte("start\n" + strings.Repeat("\x1b", proxyStderrLimit/3) + "\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := conn.Stderr()
+
+	if got == "" || len(got) > proxyStderrLimit || !strings.HasSuffix(got, `\x1b`+"\n") {
+		t.Fatalf("Stderr() holds %d bytes, want the escaped tail of the last line within %d bytes", len(got), proxyStderrLimit)
+	}
+}
+
+func TestStderrTailStartsOnAWholeLine(t *testing.T) {
+	line := strings.Repeat("é", 1000) + "\n"
+	text := strings.Repeat(line, proxyStderrLimit/len(line)+2)
+
+	got := tailWithin(text, proxyStderrLimit)
+
+	if len(got) > proxyStderrLimit || len(got)%len(line) != 0 || strings.Count(got, line) != len(got)/len(line) {
+		t.Fatalf("tail of %d bytes starts with %q, want whole lines within %d bytes", len(got), got[:min(8, len(got))], proxyStderrLimit)
+	}
+}
+
+func TestStderrTailWithoutALineBreakStartsOnARune(t *testing.T) {
+	got := tailWithin(strings.Repeat("é", proxyStderrLimit)+"a", proxyStderrLimit)
+
+	if len(got) > proxyStderrLimit || !utf8.ValidString(got) {
+		t.Fatalf("tail of %d bytes is valid UTF-8 %v, want a whole-rune tail within %d bytes", len(got), utf8.ValidString(got), proxyStderrLimit)
 	}
 }
 

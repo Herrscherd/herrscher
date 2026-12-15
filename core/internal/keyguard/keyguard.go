@@ -9,6 +9,7 @@ import (
 	"go/constant"
 	"go/types"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -32,6 +33,26 @@ const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedSyntax | 
 // named in boundaries, written as import path and function name. The empty key, the zero value that
 // means no key, is not a catalogue key and is accepted.
 func Violations(dir, pattern, keyPkg, keyName string, boundaries ...string) ([]string, error) {
+	loaded, err := loadChecked(dir, pattern)
+	if err != nil {
+		return nil, err
+	}
+	keyType := keyTypeOf(loaded, keyPkg, keyName)
+	if keyType == nil {
+		return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, keyPkg, keyName)
+	}
+	allowed := make(map[string]bool, len(boundaries))
+	for _, name := range boundaries {
+		allowed[name] = true
+	}
+	var found []string
+	for _, pkg := range loaded {
+		found = append(found, packageViolations(pkg, keyType, allowed)...)
+	}
+	return found, nil
+}
+
+func loadChecked(dir, pattern string) ([]*packages.Package, error) {
 	loaded, err := packages.Load(&packages.Config{Mode: loadMode, Dir: dir}, pattern)
 	if err != nil {
 		return nil, err
@@ -44,61 +65,54 @@ func Violations(dir, pattern, keyPkg, keyName string, boundaries ...string) ([]s
 			return nil, pkg.Errors[0]
 		}
 	}
-	keyType := keyTypeOf(loaded, keyPkg, keyName)
-	if keyType == nil {
-		return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, keyPkg, keyName)
+	return loaded, nil
+}
+
+func keyTypeOf(loaded []*packages.Package, keyPkg, keyName string) types.Type {
+	owner := findPackage(loaded, keyPkg)
+	if owner == nil || owner.Types == nil {
+		return nil
 	}
-	allowed := make(map[string]bool, len(boundaries))
-	for _, name := range boundaries {
-		allowed[name] = true
+	object := owner.Types.Scope().Lookup(keyName)
+	if object == nil {
+		return nil
 	}
+	return object.Type()
+}
+
+func findPackage(roots []*packages.Package, path string) *packages.Package {
+	seen := make(map[string]bool)
+	queue := slices.Clone(roots)
+	for len(queue) > 0 {
+		pkg := queue[0]
+		queue = queue[1:]
+		if pkg.PkgPath == path {
+			return pkg
+		}
+		if seen[pkg.PkgPath] {
+			continue
+		}
+		seen[pkg.PkgPath] = true
+		for _, imported := range pkg.Imports {
+			queue = append(queue, imported)
+		}
+	}
+	return nil
+}
+
+func packageViolations(pkg *packages.Package, keyType types.Type, allowed map[string]bool) []string {
 	var found []string
-	for _, pkg := range loaded {
-		for _, file := range pkg.Syntax {
-			if isKeysFile(pkg.Fset.Position(file.Pos()).Filename) {
-				continue
-			}
-			for _, decl := range file.Decls {
-				if isBoundary(pkg.PkgPath, decl, allowed) {
-					continue
-				}
+	for _, file := range pkg.Syntax {
+		if isKeysFile(pkg.Fset.Position(file.Pos()).Filename) {
+			continue
+		}
+		for _, decl := range file.Decls {
+			if !isBoundary(pkg.PkgPath, decl, allowed) {
 				found = append(found, declViolations(pkg, decl, keyType)...)
 			}
 		}
 	}
-	return found, nil
-}
-
-func keyTypeOf(loaded []*packages.Package, keyPkg, keyName string) types.Type {
-	seen := make(map[string]bool)
-	var visit func(pkg *packages.Package) types.Type
-	visit = func(pkg *packages.Package) types.Type {
-		if seen[pkg.PkgPath] {
-			return nil
-		}
-		seen[pkg.PkgPath] = true
-		if pkg.PkgPath == keyPkg {
-			if pkg.Types == nil {
-				return nil
-			}
-			if object := pkg.Types.Scope().Lookup(keyName); object != nil {
-				return object.Type()
-			}
-			return nil
-		}
-		for _, imported := range pkg.Imports {
-			if found := visit(imported); found != nil {
-				return found
-			}
-		}
-		return nil
-	}
-	for _, pkg := range loaded {
-		if found := visit(pkg); found != nil {
-			return found
-		}
-	}
-	return nil
+	return found
 }
 
 func isBoundary(pkgPath string, decl ast.Decl, allowed map[string]bool) bool {

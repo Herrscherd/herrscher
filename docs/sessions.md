@@ -136,11 +136,26 @@ and the subject of the new commit.
 `herrscher session revert --name <session> --path <file> --hash <fingerprint>`
 puts one tracked file back to its last commit, in the index and in the worktree.
 The fingerprint is the `git hash-object` of the file's current content, as the
-caller read it: the daemon recomputes it and refuses the revert, touching
-nothing, when the file changed since. The check protects against a stale view
-of the session, not against an agent that rewrites the file while the revert
-runs: the fingerprint check and the restore are two git calls, not one atomic
-step. A repository whose local or worktree configuration sets `core.worktree`
+caller read it: the daemon recomputes it first and refuses the revert, touching
+nothing, when the file changed since. The file is then rebuilt in a temporary
+file in the same folder, with the content git would check out for the last
+commit and the executable bit of that commit. The fingerprint is checked again
+just before that temporary file replaces the file by a rename, and the file is
+never truncated or rewritten in place: a reader that already holds the old file
+keeps its content. A write that lands before this second check is detected, the
+revert is refused with the stale error, and the file keeps what was written: no
+restore and no rollback happens in silence. The index is reset to the last
+commit only after the file has been replaced, so a refused revert leaves the
+index and the worktree alone. A path whose last commit records a symbolic link
+or a submodule is refused as a failed revert, since only regular files are
+restored.
+
+What remains is a window that the verb cannot close: between the second check,
+which runs one `git hash-object` process, and the rename. A write made in that
+window is overwritten without detection. A write made after the rename goes to
+the old file, which is no longer at the path, so it is lost to whoever holds it
+open. If the index reset fails after the file was replaced, the verb reports a
+failed revert, and the worktree already holds the last commit. A repository whose local or worktree configuration sets `core.worktree`
 to a directory other than its own is refused by every session git command, so
 git never works in a directory other than the repository's own working tree.
 The check follows symbolic links: a `.git` that links to a git directory outside

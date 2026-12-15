@@ -64,6 +64,9 @@ func TestPrintableEscapesTheBoundsOfEveryBidiRange(t *testing.T) {
 
 func TestPrintableLeavesTheNeighboursOfBidiControlsIntact(t *testing.T) {
 	neighbours := []rune{
+		0x061b,
+		0x2027,
+		0x2030,
 		0x2065,
 		0x202f,
 		0x200d,
@@ -109,6 +112,50 @@ func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
 				t.Errorf("Escape(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestPrintableWritesInvisibleFillersAsVisibleEscapes(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "hangul choseong filler, lower bound of the fillers", in: "a\u115fb", want: `a\u115fb`},
+		{name: "hangul jungseong filler, upper bound of the fillers", in: "a\u1160b", want: `a\u1160b`},
+		{name: "hangul filler", in: "a\u3164b", want: `a\u3164b`},
+		{name: "halfwidth hangul filler", in: "a\uffa0b", want: `a\uffa0b`},
+		{name: "braille pattern blank", in: "a\u2800b", want: `a\u2800b`},
+		{name: "egyptian hieroglyph full blank, lower bound of the blanks", in: "a\U00013441b", want: `a\U00013441b`},
+		{name: "egyptian hieroglyph half blank, upper bound of the blanks", in: "a\U00013442b", want: `a\U00013442b`},
+		{name: "a message made only of fillers", in: "\u3164\u3164", want: `\u3164\u3164`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := escapeText(tc.in); got != tc.want {
+				t.Errorf("Escape(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPrintableLeavesTheNeighboursOfInvisibleFillersIntact(t *testing.T) {
+	neighbours := []rune{
+		0x115e,
+		0x1161,
+		0x3163,
+		0x3165,
+		0xff9f,
+		0xffa1,
+		0x27ff,
+		0x2801,
+		0x13440,
+		0x13443,
+	}
+	for _, char := range neighbours {
+		if got := escapeText(string(char)); got != string(char) {
+			t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
+		}
 	}
 }
 

@@ -300,7 +300,7 @@ linters:
         text: "returns nil"
       - path: ^core/termpaint/printable\.go$
         linters: [gochecknoglobals]
-        text: "^(bidiControlRanges|invisibleFormatRanges) is a global"
+        text: "^(bidiControlRanges|invisibleFormatRanges|invisibleFillerRanges) is a global"
       - path: ^core/termpaint/printable\.go$
         linters: [mnd]
         text: "in <assign> detected"

@@ -40,12 +40,20 @@ var invisibleFormatRanges = []runeRange{
 	{first: 0xe0000, last: 0xe007f},
 }
 
+var invisibleFillerRanges = []runeRange{
+	{first: 0x115f, last: 0x1160},
+	{first: 0x2800, last: 0x2800},
+	{first: 0x3164, last: 0x3164},
+	{first: 0xffa0, last: 0xffa0},
+	{first: 0x13441, last: 0x13442},
+}
+
 // Printed is text that has been through [Escape] or [EscapeLines], so it never carries a raw control to a terminal, except the line feeds and tabulations of [EscapeLines].
 type Printed struct {
 	text string
 }
 
-// Escape returns text with every control, bidirectional control, invisible format character and invalid byte written as its Go escape, ZWJ and ZWNJ kept.
+// Escape returns text with every control, bidirectional control, invisible format character, blank filler and invalid byte written as its Go escape, ZWJ and ZWNJ kept.
 func Escape(text string) Printed {
 	return Printed{text: escapeControls(text, false)}
 }
@@ -90,7 +98,7 @@ func isLayoutSpace(char rune) bool {
 }
 
 func isEscaped(char rune) bool {
-	return unicode.IsControl(char) || inAnyRange(char, bidiControlRanges) || inAnyRange(char, invisibleFormatRanges)
+	return unicode.IsControl(char) || inAnyRange(char, bidiControlRanges) || inAnyRange(char, invisibleFormatRanges) || inAnyRange(char, invisibleFillerRanges)
 }
 
 func inAnyRange(char rune, ranges []runeRange) bool {
@@ -103,6 +111,6 @@ func inAnyRange(char rune, ranges []runeRange) bool {
 }
 
 func controlEscape(char rune) string {
-	quoted := strconv.QuoteRune(char)
+	quoted := strconv.QuoteRuneToASCII(char)
 	return quoted[1 : len(quoted)-1]
 }

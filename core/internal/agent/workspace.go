@@ -501,7 +501,7 @@ func (w Workspaces) Materialize(ctx context.Context, profile Agent, worktree, he
 	return installWorkspace(ctx, profile.launchedBackend(), selection, input, profile.resumeTestBreakpoint)
 }
 
-// Stage prepares the agent's files for a worktree on another machine and returns them in memory. The preparer writes into a private scratch directory of the temporary directory of this machine, which is locked while the preparer runs and removed before Stage returns, also when the preparer fails; a crash leaves it to the next preparation, which sweeps it. The remote worktree path is only substituted into the text, never created here.
+// Stage prepares the agent's files for a worktree on another machine and returns them in memory. The preparer writes into a private scratch directory of the temporary directory of this machine, which is locked while the preparer runs and removed before Stage returns, also when the preparer fails; a crash leaves it there until the next Stage, which sweeps the abandoned ones before it creates its own. The remote worktree path is only substituted into the text, never created here.
 func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herrscherBin string) (map[string][]byte, error) {
 	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {

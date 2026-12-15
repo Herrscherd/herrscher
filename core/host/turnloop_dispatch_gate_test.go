@@ -112,8 +112,8 @@ func (k *emitRecorder) record(e contracts.Event) {
 func (k *emitRecorder) has(match func(contracts.Event) bool) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	for _, e := range k.events {
-		if match(e) {
+	for index := range k.events {
+		if match(k.events[index]) {
 			return true
 		}
 	}
@@ -130,9 +130,10 @@ func (k *emitRecorder) scanRefusal(t *testing.T) refusalScan {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	var scan refusalScan
-	for _, e := range k.events {
+	for index := range k.events {
+		e := &k.events[index]
 		if e.T == eventwire.EventHuman {
-			t.Fatalf("a turn was opened for input refused by the budget gate: %+v", e)
+			t.Fatalf("a turn was opened for input refused by the budget gate: %+v", *e)
 		}
 		scan.paused = scan.paused || e.T == eventwire.EventPaused
 		scan.refused = scan.refused || (e.T == eventwire.EventStatus && strings.Contains(e.Text, "refus"))

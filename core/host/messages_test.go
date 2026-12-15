@@ -117,6 +117,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgForkCheckpointNotApplied):        {"Name", "Position"},
 		string(msgForkNotTaken):                    {"Name", "Position"},
 		string(msgForkNotResumed):                  {"Name"},
+		string(msgSessionNotCheckpointable):        {"Name"},
 		string(msgSessionRefused):                  {"Name"},
 		string(msgSessionTurnInFlight):             {"Name"},
 		string(msgCheckpointIndex):                 {"Got"},

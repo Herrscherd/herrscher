@@ -391,9 +391,29 @@ func checkpointSession(messages *hostMessages, sessionStore *state.State, name s
 		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if !checkpointable(sess) {
-		return state.Session{}, wrapHost(messages, errNotCheckpointable, msgSessionRefused, map[string]any{nameParam: name})
+		return state.Session{}, &sessionNotCheckpointableError{Name: name}
 	}
 	return sess, nil
+}
+
+type sessionNotCheckpointableError struct {
+	Name string
+}
+
+func (e *sessionNotCheckpointableError) Error() string {
+	return fmt.Sprintf("session %q %s", e.Name, errNotCheckpointable.Error())
+}
+
+func (e *sessionNotCheckpointableError) Unwrap() error {
+	return errNotCheckpointable
+}
+
+func (e *sessionNotCheckpointableError) Notice() contracts.Notice {
+	return namedNotice(contracts.CodeSessionNotCheckpointable, e.Name)
+}
+
+func (e *sessionNotCheckpointableError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgSessionNotCheckpointable, map[string]any{nameParam: e.Name})
 }
 
 func checkpointTarget(messages *hostMessages, sessionStore *state.State, input contracts.Input) (state.Session, int, error) {

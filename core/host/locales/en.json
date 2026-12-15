@@ -148,6 +148,11 @@
     "other": "session \"{{.Name}}\""
   },
   {
+    "id": "session.not_checkpointable",
+    "description": "A session that runs in no worktree of its own has no checkpoints: Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own"
+  },
+  {
     "id": "session.turn_in_flight",
     "description": "A session whose rewind is refused while one of its turns runs, Name names the session",
     "other": "the session \"{{.Name}}\" has a turn in progress: interrupt it (esc) before rewinding"

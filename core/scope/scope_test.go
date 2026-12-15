@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func gitRepo(t *testing.T, name string) string {
@@ -18,7 +19,7 @@ func gitRepo(t *testing.T, name string) string {
 	run := func(args ...string) {
 		t.Helper()
 		cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
-		cmd.Env = append(gitenv.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		cmd.Env = gitenvtest.IsolatedEnv(t)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}

@@ -313,6 +313,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgApprovalSessionFull):             {"Request", "Session", "Limit"},
 		string(msgApprovalPickNotOwned):            {"Name"},
 		string(msgApprovalPickMalformed):           {"Name"},
+		string(msgApprovalRequestNotWaiting):       {"Request"},
 		string(msgApprovalOperatorRefused):         nil,
 		string(msgApprovalSessionNotRunning):       {"Request", "Session"},
 		string(msgApprovalNoExactSubject):          {"Request"},

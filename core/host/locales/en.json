@@ -1099,6 +1099,11 @@
     "other": "herrscher: session \"{{.Name}}\" sent a malformed answer to a tool request"
   },
   {
+    "id": "approval.request_not_waiting",
+    "description": "A session or an operator answered a tool request that is no longer waiting, because it was already answered or its deadline passed, Request names it",
+    "other": "herrscher: no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
+  },
+  {
     "id": "approval.operator_refused",
     "description": "The operator refused a tool request and gave a reason, which the agent receives, Reason carries that reason",
     "other": "herrscher: the operator refused"

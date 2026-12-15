@@ -5,10 +5,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func TestRawGitWritesTheMaintenanceSectionToTheConfigFile(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := threeCommitRepo(t)
 	cfg := filepath.Join(t.TempDir(), "maintenance.cfg")
 	rawGit(t, repo, "maintenance", "register", "--config-file", cfg)

@@ -64,7 +64,7 @@ func strategyCommand(verb []string, form strategyForm, trail []string) []string 
 }
 
 func TestStrategyProgramIsRefusedBeforeGitRunsIt(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	cases := []struct {
 		name  string
 		verb  []string
@@ -91,7 +91,7 @@ func TestStrategyProgramIsRefusedBeforeGitRunsIt(t *testing.T) {
 }
 
 func TestStrategyOptionIsRefusedForEveryMergeFamilyVerb(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	cases := []struct {
 		name  string
 		verb  []string
@@ -115,7 +115,7 @@ func TestStrategyOptionIsRefusedForEveryMergeFamilyVerb(t *testing.T) {
 }
 
 func TestAbbreviatedStrategyOptionIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	for _, sp := range []spelling{abbreviated("--strategy-o"), abbreviated("--strategy-op")} {
 		t.Run(sp.name, func(t *testing.T) {
 			repo := divergedRepo(t)
@@ -126,7 +126,7 @@ func TestAbbreviatedStrategyOptionIsRefused(t *testing.T) {
 }
 
 func TestShortValueLettersAreNotReadAsStrategyFlags(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := divergedRepo(t)
 	var refusal gitenv.ProgramOptionRefusalError
 	err := gitenv.Command(t.Context(), "-C", repo, "merge", "--no-commit", "-Sours", "side").Run()

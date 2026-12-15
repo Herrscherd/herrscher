@@ -324,7 +324,7 @@ total prices those turns from the transcripts, not from the ledger, and a row ca
 share of that total. A row is per session name: a name reused after its session is deleted
 adds the turns of both sessions into one row. The herrscher session transcripts are not
 read. Vendor sessions read from the vendor transcripts have no row, and the vendor
-transcripts still feed the period totals and the by-model figures, as before. The cache
+transcripts still feed the period totals and the by-model figures. The cache
 share is the cache read over the input of the session, the input, the cache read and the
 cache write together, as the period's cache share is. The rows are sorted by cost and the
 text views show the first eight, with a line for the sessions they leave out.
@@ -639,7 +639,7 @@ servers a session of that role keeps:
 ```
 
 The file is optional and off by default. Without it, for a session whose role has no
-entry, and for a session with no role, every server of `mcp.json` is kept, as before.
+entry, and for a session with no role, every server of `mcp.json` is kept.
 The role of a session is the delegation role the coordinator gives it: a session spawned
 by a lead is a `worker`, and a top-level session has no role. `worker` is the only role
 the provisioning assigns, so it is the only key the file accepts. Any other key (`lead`,

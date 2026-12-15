@@ -236,7 +236,7 @@ is not condensed.
   `<state dir>/condensed/<session>/`, the last 50 per session, and the marker
   names its path.
 - A command that exits with a non-zero code is shown as written, without the filter.
-  Its exit code is kept as before. Up to 8 MiB of output, so a failing command's
+  Its exit code is kept. Up to 8 MiB of output, so a failing command's
   output is shown in full up to that size; above 8 MiB it is shown as written with
   the skipped line, the same as any output that large.
 - The filter does run on a command that exits with zero, even when it writes errors
@@ -506,7 +506,7 @@ Gaps found and fixed:
 
 - rtk filtered the output of a failing command too. A filter that shortens an
   error message hides the failure from the model. A command that exits non-zero
-  is now printed as written, and its full output stays on disk as before.
+  is printed as written, and its full output stays on disk.
   Test: `TestRunShowsAFailedCommandAsWrittenNotThroughTheFilter`.
 - The memory cut notice named no route to the rest. It now names the two-step route
   `herrscher memory search --text <query>` then `herrscher memory locate --key <key> --json`,

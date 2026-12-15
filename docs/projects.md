@@ -79,7 +79,7 @@ takes the project's first declared host. A session that asks for a host missing
 from that list is refused before any worktree is created, and that includes the
 local host: a project that lives on another host refuses `local`. A session
 moved to another host must land on a host the project declares. A project with
-no declared host accepts any host, as before.
+no declared host accepts any host.
 
 A session bridged to an orchestrator pins its project explicitly when the project
 is governed, so the scope check applies to it. If the state file cannot be read,

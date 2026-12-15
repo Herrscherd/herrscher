@@ -332,6 +332,11 @@ func (s SSH) VerifyBinary(ctx context.Context, bin, want string) error {
 	return nil
 }
 
+// VerifyBinaryOver refuses a binary on transport whose digest is not want, in the shape callers inject as their binary check.
+func VerifyBinaryOver(ctx context.Context, transport SSH, bin, want string) error {
+	return transport.VerifyBinary(ctx, bin, want)
+}
+
 // LoadArgv is the command that prints the 1-minute load average on Linux or macOS.
 func LoadArgv() []string {
 	return []string{"sh", "-c", "cat /proc/loadavg 2>/dev/null || sysctl -n vm.loadavg"}

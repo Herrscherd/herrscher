@@ -1354,7 +1354,7 @@ The connection, on the tailnet route, in order:
   three seconds, also refuses the connection.
 - **Certificate.** The rest is the protocol of the local route: pairing, the command
   and events channels, the roles, revocation and the pre-authentication slots are the
-  same code. A client certificate is verified against the authority as before.
+  same code. A client certificate is verified against the authority.
 - **Node pinning.** A device paired through this route keeps the stable ID of the
   node it paired from and the login of that node's user. On this route, a connection
   presenting a valid certificate from another node of the tailnet is refused, so a
@@ -1413,8 +1413,7 @@ appears when a TLS route is served, so a client checks the same authority whiche
 route it takes.
 
 Nothing else leaves the daemon through this verb or this reply: no user name, session
-name, version, path or secret. The routes reply has only the fields above. An old
-client ignores the `routes` field of the `issued` reply.
+name, version, path or secret. The routes reply has only the fields above.
 
 The `routes` verb is read-only. Every paired device may run it, with the viewer
 role, on every route, the ssh one included.

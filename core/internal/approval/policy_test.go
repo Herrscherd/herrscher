@@ -191,7 +191,7 @@ func TestSmartRatesOnlyWhatTheRulesLeaveOpen(t *testing.T) {
 		}
 	}
 	if Judged(ModeSmart, "Read", Allow, false) {
-		t.Fatal("a read is never sent to the model, as before")
+		t.Fatal("a read is never sent to the model")
 	}
 	if Judged(ModeAsk, "Bash", Allow, false) {
 		t.Fatal("only smart mode asks a model")

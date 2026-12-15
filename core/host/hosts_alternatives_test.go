@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -97,7 +98,7 @@ func TestUnreachableHostOffersAnotherHost(t *testing.T) {
 	origin.SSH = "me@herrscher-unreachable.invalid"
 	origin.BinSHA256 = strings.Repeat("a", 64)
 	p, _ := placerWithHosts(t, origin, provisioned("spare"))
-	p.binaryVerifier = sshBinaryVerifier
+	p.binaryVerifier = runner.VerifyBinaryOver
 	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "")
 	if !errors.Is(err, errHostUnreachable) {
 		t.Fatalf("an unreachable host must keep errHostUnreachable, got %v", err)

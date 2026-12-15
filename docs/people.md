@@ -6,9 +6,9 @@ that reach the daemon on that person's behalf. An identity is a chat account
 (`chat:189234`, `chat:5521`), a paired device (`device:laptop-7f2c`) or
 `local` for the operator's own shell.
 
-On a machine with one person, nothing changes. The local person `local` exists
-from the first start, holds the `local` identity, and owns every session. No
-command or prompt appears for it. `herrscher whoami` adds three lines to the
+On a machine with one person, the local person `local` exists from the first
+start, holds the `local` identity, and owns every session. No command or prompt
+appears for it. `herrscher whoami` adds three lines to the
 identity git gives: the person it acts for, the role it holds on the daemon, and
 the organisations the person belongs to (see [Organisations](organisations.md)).
 
@@ -29,9 +29,7 @@ is refused them.
 A session started through a linked identity belongs to that person. A session
 started without one, from the local shell, belongs to the person the local shell
 is linked to, `local` by default. A session opened by a device, a gateway
-identity or a guest that no person holds belongs to no person. A session that
-existed before people were introduced belongs to `local` after the first start
-on the new version, whether or not it had an agent, unless it is a guest session.
+identity or a guest that no person holds belongs to no person.
 
 An identity acts for its own person only. An identity linked to `alex` that
 asks for a session of `sam` is refused. Outside a chat channel, such as a paired

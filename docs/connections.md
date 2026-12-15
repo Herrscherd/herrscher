@@ -304,7 +304,7 @@ A session bound to a token connection receives the token through the relayed
 calls described below, never in its environment, when the key proxy runs and the
 backend declares its upstream. Without the proxy, the session receives
 `CLAUDE_CODE_OAUTH_TOKEN` in its process environment. A session without a token
-connection keeps the local profile, as before. `connection remove` deletes the connection, then its token from
+connection keeps the local profile. `connection remove` deletes the connection, then its token from
 the vault; a refused removal keeps both. If the token cannot be deleted, the
 connection stays removed, the token stays in the vault, and the error prints the
 `herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
@@ -374,7 +374,7 @@ and the proxy substitutes the stored OAuth token as `Authorization: Bearer` on t
 way to the upstream. The journal names the connection, never the token. This
 applies when the key proxy runs and the backend declares both its upstream and its
 gateway; without the proxy, or for a backend that declares no upstream, the token
-goes into the session environment as before, and only for the owner or an
+goes into the session environment, and only for the owner or an
 `administrer` share: the proxy cannot narrow a raw token, so a narrower share is
 refused there with a message naming the connection. `connection remove` ends the grants
 of the connection, so a session that still holds the old grant is refused with a

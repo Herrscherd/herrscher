@@ -155,17 +155,13 @@ func (s *Supervisor) bridgeArgs(sess state.Session) []string {
 	return args
 }
 
-func sshBinaryVerifier(ctx context.Context, transport runner.SSH, bin, digest string) error {
-	return transport.VerifyBinary(ctx, bin, digest)
-}
-
 // NewSupervisor builds a Supervisor bound to ctx whose sockets and control paths
 // live in layout. sshVersion is the ssh memo of the process, shared with the host
 // commands; nil reads the ssh banner on each use. It logs through a quiet default
 // until SetLogger installs the daemon's operator logger.
 func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout, sshVersion *runner.SSHVersion) *Supervisor {
 	sup := &Supervisor{
-		verifyBinary: sshBinaryVerifier,
+		verifyBinary: runner.VerifyBinaryOver,
 		ctx:          ctx,
 		selfBin:      selfBin,
 		runs:         make(map[string]*supervisedRun),

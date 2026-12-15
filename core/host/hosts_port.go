@@ -82,10 +82,6 @@ func (q *admissionQueue) leave(name string, ticket uint64) {
 
 type binaryVerifier func(ctx context.Context, transport runner.SSH, bin, digest string) error
 
-func sshBinaryVerifier(ctx context.Context, transport runner.SSH, bin, digest string) error {
-	return transport.VerifyBinary(ctx, bin, digest)
-}
-
 func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
 		cli:           cliMessages,
@@ -99,7 +95,7 @@ func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
 			return worktree.NewRemote(cliMessages, r, bin, instanceID)
 		},
-		binaryVerifier: sshBinaryVerifier,
+		binaryVerifier: runner.VerifyBinaryOver,
 		waitLimit:      defaultHostWaitLimit,
 		pollInterval:   defaultHostPollInterval,
 		queue:          newAdmissionQueue(),

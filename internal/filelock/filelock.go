@@ -34,7 +34,15 @@ func AcquireIn(ctx context.Context, root *os.Root, name string) (func(), error) 
 	if err := localname.Check(name); err != nil {
 		return nil, err
 	}
-	return acquire(ctx, func() (*os.File, error) { return OpenIn(root, name) }, TryLock)
+	return acquire(ctx, func() (*os.File, error) { return openIn(root, name) }, TryLock)
+}
+
+// OpenIn opens or creates the lock file name inside root. It refuses a name that is not local to root, a symbolic link and a file that another user owns.
+func OpenIn(root *os.Root, name string) (*os.File, error) {
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
+	return openIn(root, name)
 }
 
 // AcquireSharedIn waits until no exclusive lock holds the file name inside root and takes a shared one, which other
@@ -44,7 +52,7 @@ func AcquireSharedIn(ctx context.Context, root *os.Root, name string) (func(), e
 	if err := localname.Check(name); err != nil {
 		return nil, err
 	}
-	return acquire(ctx, func() (*os.File, error) { return OpenIn(root, name) }, TryLockShared)
+	return acquire(ctx, func() (*os.File, error) { return openIn(root, name) }, TryLockShared)
 }
 
 // TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the file stays.
@@ -53,7 +61,7 @@ func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 		return nil, false, err
 	}
 	for {
-		file, err := OpenIn(root, name)
+		file, err := openIn(root, name)
 		if err != nil {
 			return nil, false, err
 		}

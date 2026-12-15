@@ -9,16 +9,9 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
-
-	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
-// OpenIn opens or creates the lock file name inside root for the owner only. It refuses a symbolic link and a file
-// owned by another user.
-func OpenIn(root *os.Root, name string) (*os.File, error) {
-	if err := localname.Check(name); err != nil {
-		return nil, err
-	}
+func openIn(root *os.Root, name string) (*os.File, error) {
 	file, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, lockFileMode)
 	if err != nil {
 		return nil, symlinkOr(root, name, err)

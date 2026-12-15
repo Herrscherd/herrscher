@@ -120,10 +120,12 @@ With no rule configured nothing is ever asked.
 `approve defaults` also sets the daily cap (`day_cost`), a rolling 24 hour
 window of spend that stops a session like the session cap does, the sub-agent
 switch (`subagents`, on by default: `Task` and `Agent` are refused when it is
-off, a typed refusal named by the rule) and the subscription switch
+off, a typed refusal named by the rule; a rule can also name them, as in
+`deny Agent`, `Task` being the older name of the same tool) and the subscription switch
 (`subscriptions`). A connection added with `connection add --subscription` is
-recorded as a subscription login, valued at its API price and counted in the day
-and session caps only when the switch is on. A connection added without that
+recorded as a subscription login, valued at its API price. Its cost is counted in
+the session, cohort and day cost caps only when the switch is on; token caps count
+its tokens either way. A connection added without that
 flag, or without a recorded mode, counts as an API key.
 
 `approve rules --json` lists each rule as an object with its `rule`, its
@@ -140,8 +142,9 @@ a rule (`deny Bash(rm -rf /*)`) and is read from the configuration file only, so
 the app cannot remove a locked rule. A locked rule that does not parse is
 reported as a warning and skipped.
 
-`usage --range month` reports the calendar month to date, UTC, with its spend
-split by project (`projects` in the JSON snapshot). Each record carries the
+`usage --range month` reports the calendar month to date, counted from midnight
+on the first day in the host's local time zone, with its spend split by project
+(`projects` in the JSON snapshot). Each record carries the
 project of its session when it is written; records written before this change
 count under the empty project name.
 

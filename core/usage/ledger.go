@@ -71,10 +71,20 @@ type Record struct {
 
 // Ledger is the directory of daily JSON lines files, one file per UTC day.
 type Ledger struct {
-	Dir  string
-	Now  func() time.Time
-	Days *DayCache
-	Log  *slog.Logger
+	Dir      string
+	Now      func() time.Time
+	Location *time.Location
+	Days     *DayCache
+	Log      *slog.Logger
+}
+
+// LocalNow is the current instant in the location the calendar periods are counted in, the host's local zone unless Location is set.
+func (l Ledger) LocalNow() time.Time {
+	location := l.Location
+	if location == nil {
+		location = time.Local
+	}
+	return l.Now().In(location)
 }
 
 // Append writes the records to the files of their days, then prunes the files
@@ -192,7 +202,7 @@ func lockDay(name string) (time.Time, bool) {
 
 // Records returns the records of the period, read-only and shared with the cache.
 func (l Ledger) Records(rng Range) ([]Record, error) {
-	now := l.Now().UTC()
+	now := l.LocalNow()
 	since := rng.Since(now)
 	root, err := os.OpenRoot(l.Dir)
 	if errors.Is(err, fs.ErrNotExist) {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -107,10 +108,9 @@ type Share struct {
 // Summarize totals the records of the period that the key matches, counting back from
 // now.
 func Summarize(records []Record, rng Range, now time.Time, key AccountKey) Spend {
-	now = now.UTC()
 	step := bucketStep(rng)
 	start := bucketStart(rng.Since(now), rng)
-	count := int(now.Sub(start)/step) + 1
+	count := bucketIndex(start, step, now) + 1
 	totals := spendTotals{
 		spend:    Spend{Buckets: make([]Bucket, count)},
 		start:    start,
@@ -122,7 +122,7 @@ func Summarize(records []Record, rng Range, now time.Time, key AccountKey) Spend
 		projects: make(map[string]ProjectShare),
 	}
 	for index := range totals.spend.Buckets {
-		totals.spend.Buckets[index].Start = start.Add(time.Duration(index) * step)
+		totals.spend.Buckets[index].Start = bucketAt(start, step, index)
 	}
 	for index := range records {
 		if records[index].Compaction == nil && key.Matches(records[index].Vendor, records[index].Account) {
@@ -155,7 +155,7 @@ func (t *spendTotals) add(record *Record) {
 	if record.Unpriced {
 		t.unpriced[record.Model] = true
 	}
-	if at := int(record.Time.UTC().Sub(t.start) / t.step); at >= 0 && at < len(spend.Buckets) {
+	if at := bucketIndex(t.start, t.step, record.Time); at >= 0 && at < len(spend.Buckets) {
 		spend.Buckets[at].Cost += record.Cost
 	}
 	account := AccountKey{Vendor: record.Vendor, Account: record.Account}
@@ -225,8 +225,27 @@ func bucketStep(rng Range) time.Duration {
 }
 
 func bucketStart(when time.Time, rng Range) time.Time {
-	if rng == Range24h {
+	switch rng {
+	case Range24h:
 		return when.UTC().Truncate(time.Hour)
+	case RangeMonth:
+		return when
 	}
 	return truncDay(when)
+}
+
+func bucketAt(start time.Time, step time.Duration, index int) time.Time {
+	if step == day {
+		return start.AddDate(0, 0, index)
+	}
+	return start.Add(time.Duration(index) * step)
+}
+
+func bucketIndex(start time.Time, step time.Duration, when time.Time) int {
+	if step != day {
+		return int(when.Sub(start) / step)
+	}
+	year, month, dayOfMonth := when.In(start.Location()).Date()
+	midnight := time.Date(year, month, dayOfMonth, 0, 0, 0, 0, start.Location())
+	return int(math.Round(float64(midnight.Sub(start)) / float64(day)))
 }

@@ -1,6 +1,7 @@
 package approval
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -51,7 +52,7 @@ func CanonicalTool(tool string) string {
 }
 
 func isRuleTool(tool string) bool {
-	return ReadOnly(tool) || editsFiles(tool) || runsCommand(tool) || tool == toolTask
+	return ReadOnly(tool) || editsFiles(tool) || runsCommand(tool) || slices.Contains(SubagentTools, tool)
 }
 
 const (

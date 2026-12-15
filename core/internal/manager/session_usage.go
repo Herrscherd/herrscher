@@ -3,10 +3,11 @@ package manager
 import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func cohortTotals(target state.Session, all []state.Session,
-	usageFor func(state.Session) sessionUsage,
+	usageFor func(state.Session) sessionUsage, countSubscriptions bool,
 ) sessionUsage {
 	byName := make(map[string]state.Session, len(all))
 	children := make(map[string][]string, len(all))
@@ -17,7 +18,7 @@ func cohortTotals(target state.Session, all []state.Session,
 			children[session.Parent] = append(children[session.Parent], session.Name)
 		}
 	}
-	var totalCost float64
+	var charges []usage.Charge
 	var totalTokens uint64
 	visited := make(map[string]bool)
 	var walk func(name string)
@@ -30,15 +31,15 @@ func cohortTotals(target state.Session, all []state.Session,
 		if !ok {
 			return
 		}
-		usage := usageFor(member)
-		totalCost += usage.cost
-		totalTokens += usage.tokens
+		spent := usageFor(member)
+		charges = append(charges, usage.Charge{Cost: spent.cost, Subscription: spent.subscription})
+		totalTokens += spent.tokens
 		for _, ch := range children[name] {
 			walk(ch)
 		}
 	}
 	walk(state.TreeRoot(all, target.Name))
-	return sessionUsage{cost: totalCost, tokens: totalTokens}
+	return sessionUsage{cost: usage.CountedCost(charges, countSubscriptions), tokens: totalTokens}
 }
 
 func usageView(tally transcripts.Tally) *usageJSON {

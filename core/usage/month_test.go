@@ -53,3 +53,27 @@ func TestSummarizeSplitsTheMonthBySessionProject(t *testing.T) {
 		}
 	}
 }
+
+func TestCalendarMonthFollowsTheZoneOfNow(t *testing.T) {
+	zone := time.FixedZone("UTC+5", 5*60*60)
+	now := time.Date(2026, time.December, 1, 3, 0, 0, 0, zone)
+	want := time.Date(2026, time.December, 1, 0, 0, 0, 0, zone)
+	if got := RangeMonth.Since(now); !got.Equal(want) {
+		t.Fatalf("since = %v, want the local start of December %v (UTC is still November here)", got, want)
+	}
+}
+
+func TestCalendarMonthBucketsStartAtLocalMidnight(t *testing.T) {
+	zone := time.FixedZone("UTC+5", 5*60*60)
+	now := time.Date(2026, time.December, 3, 12, 0, 0, 0, zone)
+	spend := Summarize(nil, RangeMonth, now, AccountKey{})
+	if len(spend.Buckets) != 3 {
+		t.Fatalf("buckets = %d, want one per day from 1 to 3 December", len(spend.Buckets))
+	}
+	for index, day := range []int{1, 2, 3} {
+		want := time.Date(2026, time.December, day, 0, 0, 0, 0, zone)
+		if got := spend.Buckets[index].Start; !got.Equal(want) {
+			t.Fatalf("bucket %d starts at %v, want %v", index, got, want)
+		}
+	}
+}

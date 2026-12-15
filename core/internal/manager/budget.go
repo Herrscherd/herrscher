@@ -82,7 +82,7 @@ func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 	var cohortCost float64
 	var cohortTokens uint64
 	if sess.CohortCostCap > 0 || sess.CohortTokenCap > 0 {
-		cohort := cohortTotals(sess, handler.st.SnapshotSessions(), handler.usageOf)
+		cohort := cohortTotals(sess, handler.st.SnapshotSessions(), handler.usageOf, countSubscriptions)
 		cohortCost, cohortTokens = cohort.cost, cohort.tokens
 	}
 	reason := budgetReason(spentCost, stk, sess.CostCap, sess.TokenCap, cohortCost, cohortTokens, sess.CohortCostCap, sess.CohortTokenCap)

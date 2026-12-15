@@ -485,7 +485,7 @@ func answerApprovalPick(approvals *approvalTable, session, value string) (bool, 
 		return false, nil
 	}
 	if !settleApproval(approvals, approvalID, answer) {
-		return false, &requestNotWaitingError{ID: approvalID}
+		return false, requestNotWaitingRefusal(approvals.messages, approvalID)
 	}
 	return true, nil
 }

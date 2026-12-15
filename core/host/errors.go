@@ -135,16 +135,8 @@ func nameRefusal(messages *hostMessages, cause error, key messageKey, code contr
 	return &hostRefusal{messages: messages, key: key, params: map[string]any{nameParam: name}, notice: namedNotice(code, name), cause: cause}
 }
 
-type requestNotWaitingError struct {
-	ID string
-}
-
-func (e *requestNotWaitingError) Error() string {
-	return fmt.Sprintf("no request %q is waiting: it may have been answered, or timed out", e.ID)
-}
-
-func (e *requestNotWaitingError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgApprovalRequestNotWaiting, map[string]any{"Request": e.ID})
+func requestNotWaitingRefusal(messages *hostMessages, id string) error {
+	return &hostRefusal{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
 }
 
 type noSuchRuleError struct {

@@ -188,7 +188,7 @@ func (req BackendRequest) shareLease() (heldLease, error) {
 func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseUrl, nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
 	grant, err := req.Keys.Grant(route, lease.Lease)

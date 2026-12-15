@@ -36,8 +36,8 @@ const (
 // carries a default, so a build with no environment learns, under the project it
 // is standing in, as itself.
 func LaunchSettings() []contracts.Setting {
-	settings := make([]contracts.Setting, 0, len(launchDeclarations))
-	for _, declaration := range launchDeclarations {
+	settings := make([]contracts.Setting, 0, len(launchDeclarations()))
+	for _, declaration := range launchDeclarations() {
 		settings = append(settings, contracts.Setting{
 			Key: declaration.key, Env: declaration.env, Default: declaration.defaultValue,
 			Help: string(declaration.help),
@@ -55,8 +55,8 @@ type LaunchHelp struct {
 
 // LaunchHelps lists the help catalog key of every launch setting.
 func LaunchHelps() []LaunchHelp {
-	helps := make([]LaunchHelp, 0, len(launchDeclarations))
-	for _, declaration := range launchDeclarations {
+	helps := make([]LaunchHelp, 0, len(launchDeclarations()))
+	for _, declaration := range launchDeclarations() {
 		helps = append(helps, LaunchHelp{Env: declaration.env, Help: declaration.help})
 	}
 	return helps
@@ -69,13 +69,15 @@ type launchDeclaration struct {
 	help         clitext.Key
 }
 
-var launchDeclarations = []launchDeclaration{
-	{SetLearn, "TERMINAL_LEARN", "true", clitext.SettingTerminalLearn},
-	{SetExtractor, "TERMINAL_EXTRACTOR", "default", clitext.SettingTerminalExtractor},
-	{SetEvery, "TERMINAL_CONSOLIDATE_EVERY", strconv.Itoa(defaultEvery), clitext.SettingTerminalConsolidate},
-	{SetMemAgent, "TERMINAL_MEMORY_AGENT", "tui", clitext.SettingTerminalMemoryAgent},
-	{SetProject, "TERMINAL_PROJECT", "", clitext.SettingTerminalProject},
-	{SetProjectPin, "TERMINAL_PROJECT_PIN", "first-turn", clitext.SettingTerminalProjectPin},
+func launchDeclarations() []launchDeclaration {
+	return []launchDeclaration{
+		{SetLearn, "TERMINAL_LEARN", "true", clitext.SettingTerminalLearn},
+		{SetExtractor, "TERMINAL_EXTRACTOR", "default", clitext.SettingTerminalExtractor},
+		{SetEvery, "TERMINAL_CONSOLIDATE_EVERY", strconv.Itoa(defaultEvery), clitext.SettingTerminalConsolidate},
+		{SetMemAgent, "TERMINAL_MEMORY_AGENT", "tui", clitext.SettingTerminalMemoryAgent},
+		{SetProject, "TERMINAL_PROJECT", "", clitext.SettingTerminalProject},
+		{SetProjectPin, "TERMINAL_PROJECT_PIN", "first-turn", clitext.SettingTerminalProjectPin},
+	}
 }
 
 // Launch is what a launch decided about the session it is about to open: where

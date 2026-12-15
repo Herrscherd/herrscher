@@ -34,7 +34,7 @@ const (
 	msgWarnSessionTurnMarkClear      messageKey = "warn.session_turn_mark_clear"
 	msgWarnSessionTurnMarkSet        messageKey = "warn.session_turn_mark_set"
 	msgWarnSessionUsage              messageKey = "warn.session_usage"
-	msgWarnSshMultiplexingDisabled   messageKey = "warn.ssh_multiplexing_disabled"
+	msgWarnSSHMultiplexingDisabled   messageKey = "warn.ssh_multiplexing_disabled"
 	msgWarnStablePrefixFileIgnored   messageKey = "warn.stable_prefix_file_ignored"
 	msgWarnWarningsDropped           messageKey = "warn.warnings_dropped"
 	msgWarnWriteStillRunning         messageKey = "warn.write_still_running"

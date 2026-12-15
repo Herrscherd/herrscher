@@ -105,11 +105,13 @@ func TestHealthCarriesTheIgnoredValuesInADegradedConfigCheck(t *testing.T) {
 	}
 }
 
-var knownFallbacks = []config.Fallback{config.FallbackUnset, config.FallbackOff, config.FallbackAsk}
+func knownFallbacks() []config.Fallback {
+	return []config.Fallback{config.FallbackUnset, config.FallbackOff, config.FallbackAsk}
+}
 
 func TestEveryFallbackValueHasABranch(t *testing.T) {
 	keys := make(map[messageKey]bool)
-	for _, fallback := range knownFallbacks {
+	for _, fallback := range knownFallbacks() {
 		key, err := fallbackKey(fallback)
 		if err != nil {
 			t.Fatalf("fallbackKey(%d) error = %v", fallback, err)
@@ -119,13 +121,13 @@ func TestEveryFallbackValueHasABranch(t *testing.T) {
 		}
 		keys[key] = true
 	}
-	if len(keys) != len(knownFallbacks) {
+	if len(keys) != len(knownFallbacks()) {
 		t.Fatalf("fallback values share keys: %v", keys)
 	}
 }
 
 func TestAnUnhandledFallbackValueIsAVisibleError(t *testing.T) {
-	unknown := config.Fallback(len(knownFallbacks))
+	unknown := config.Fallback(len(knownFallbacks()))
 	if _, err := fallbackKey(unknown); !errors.Is(err, errUnknownFallback) {
 		t.Fatalf("fallbackKey(%d) error = %v, want errUnknownFallback", unknown, err)
 	}

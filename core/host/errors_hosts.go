@@ -260,9 +260,9 @@ func (e *instanceIDMismatchError) Error() string {
 }
 
 func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	var key messageKey = msgServeInstanceIdMismatch
+	key := msgServeInstanceIDMismatch
 	if e.Sessions == 0 {
-		key = msgServeInstanceIdMismatchUnused
+		key = msgServeInstanceIDMismatchUnused
 	}
 	sourceKey := e.sourceKey
 	if sourceKey == "" {
@@ -304,9 +304,9 @@ func (e *requestedInstanceInvalidError) Unwrap() error {
 func (e *requestedInstanceInvalidError) render(messages *hostMessages, lang i18n.Language) string {
 	source := messages.text(lang, e.sourceKey, nil)
 	if e.invalid.Owner {
-		return messages.text(lang, msgServeInstanceIdInvalidOwner, map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, sourceParam: source})
+		return messages.text(lang, msgServeInstanceIDInvalidOwner, map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, sourceParam: source})
 	}
-	return messages.text(lang, msgServeInstanceIdInvalid, map[string]any{"Value": e.invalid.Value, sourceParam: source})
+	return messages.text(lang, msgServeInstanceIDInvalid, map[string]any{"Value": e.invalid.Value, sourceParam: source})
 }
 
 type remoteAccountError struct {

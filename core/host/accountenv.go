@@ -212,7 +212,7 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 	}
 	upstream, err := url.Parse(creds.BaseURL())
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseUrl, nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
 	grant, err := keys.Grant(route, daemonLease(connectionGatewayPrefix+entry.Vendor, owner))

@@ -94,32 +94,43 @@ func declaredHostKeys(t *testing.T) map[string]string {
 			t.Fatal(err)
 		}
 		for _, decl := range parsed.Decls {
-			general, isGen := decl.(*ast.GenDecl)
-			if !isGen || general.Tok != token.CONST {
-				continue
-			}
-			for _, spec := range general.Specs {
-				value, isValue := spec.(*ast.ValueSpec)
-				if !isValue || !isIdentNamed(value.Type, messageKeyTypeName) || len(value.Names) != 1 || len(value.Values) != 1 {
-					continue
-				}
-				literal, isLit := value.Values[0].(*ast.BasicLit)
-				if !isLit {
-					t.Errorf("%s: %s is not a string literal", path, value.Names[0].Name)
-					continue
-				}
-				id, err := strconv.Unquote(literal.Value)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if previous, dup := declared[value.Names[0].Name]; dup {
-					t.Errorf("%s declared twice (%q and %q)", value.Names[0].Name, previous, id)
-				}
-				declared[value.Names[0].Name] = id
-			}
+			collectMessageKeyDecl(t, path, decl, declared)
 		}
 	}
 	return declared
+}
+
+func collectMessageKeyDecl(t *testing.T, path string, decl ast.Decl, declared map[string]string) {
+	t.Helper()
+	general, isGen := decl.(*ast.GenDecl)
+	if !isGen || general.Tok != token.CONST {
+		return
+	}
+	for _, spec := range general.Specs {
+		value, isValue := spec.(*ast.ValueSpec)
+		if !isValue || !isIdentNamed(value.Type, messageKeyTypeName) || len(value.Names) != 1 || len(value.Values) != 1 {
+			continue
+		}
+		recordDeclaredKey(t, path, value, declared)
+	}
+}
+
+func recordDeclaredKey(t *testing.T, path string, value *ast.ValueSpec, declared map[string]string) {
+	t.Helper()
+	name := value.Names[0].Name
+	literal, isLit := value.Values[0].(*ast.BasicLit)
+	if !isLit {
+		t.Errorf("%s: %s is not a string literal", path, name)
+		return
+	}
+	id, err := strconv.Unquote(literal.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if previous, dup := declared[name]; dup {
+		t.Errorf("%s declared twice (%q and %q)", name, previous, id)
+	}
+	declared[name] = id
 }
 
 func checkHostKeySites(t *testing.T, path string, catalog map[string]bool) {

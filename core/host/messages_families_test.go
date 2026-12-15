@@ -29,7 +29,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"gateway": {
 			{msgGatewayModel, map[string]any{"Model": "m1", "Detail": "boom"}, `le modèle "m1" exige une passerelle : boom`, `model "m1" needs a gateway: boom`},
-			{msgGatewayBaseUrl, map[string]any{"Detail": "boom"}, "URL de base de la passerelle : boom", "gateway base URL: boom"},
+			{msgGatewayBaseURL, map[string]any{"Detail": "boom"}, "URL de base de la passerelle : boom", "gateway base URL: boom"},
 		},
 		"coordination": {
 			{msgCoordinationDelegateRefused, nil, "delegate refusé", "delegate refused"},

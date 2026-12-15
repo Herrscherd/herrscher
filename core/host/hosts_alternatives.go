@@ -136,7 +136,7 @@ func (e *AlternativesError) render(messages *hostMessages, lang i18n.Language) s
 }
 
 func (e *AlternativesError) offerText(messages *hostMessages, lang i18n.Language, offer PlacementOffer) string {
-	var commandKey messageKey = msgHostsOfferCommand
+	commandKey := msgHostsOfferCommand
 	if e.project != "" {
 		commandKey = msgHostsOfferCommandProject
 	}

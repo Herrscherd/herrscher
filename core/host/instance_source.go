@@ -51,9 +51,9 @@ func (o Options) idRequest() idRequest {
 
 func (r idRequest) remedyKey() messageKey {
 	if r.instanceFlag {
-		return msgServeInstanceIdRemedyFlag
+		return msgServeInstanceIDRemedyFlag
 	}
-	return msgServeInstanceIdRemedyEnv
+	return msgServeInstanceIDRemedyEnv
 }
 
 func (r idRequest) requestKey() messageKey {
@@ -66,22 +66,22 @@ func (r idRequest) requestKey() messageKey {
 func instanceSourceKey(from IDSource) messageKey {
 	switch from {
 	case IDFromFlag:
-		return msgServeIdSourceInstanceFlag
+		return msgServeIDSourceInstanceFlag
 	case IDFromEnv:
-		return msgServeIdSourceInstanceEnv
+		return msgServeIDSourceInstanceEnv
 	case IDFromConfig:
-		return msgServeIdSourceInstanceConfig
+		return msgServeIDSourceInstanceConfig
 	}
-	return msgServeIdSourceInstanceUnknown
+	return msgServeIDSourceInstanceUnknown
 }
 
 func ownerSourceKey(from IDSource) messageKey {
 	switch from {
 	case IDFromEnv:
-		return msgServeIdSourceOwnerEnv
+		return msgServeIDSourceOwnerEnv
 	case IDFromConfig:
-		return msgServeIdSourceOwnerConfig
+		return msgServeIDSourceOwnerConfig
 	case IDFromFlag:
 	}
-	return msgServeIdSourceOwnerUnknown
+	return msgServeIDSourceOwnerUnknown
 }

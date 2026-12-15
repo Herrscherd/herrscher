@@ -301,9 +301,6 @@ linters:
       - path: ^core/termpaint/printable\.go$
         linters: [gochecknoglobals]
         text: "^(bidiControlRanges|invisibleFormatRanges|invisibleFillerRanges) is a global"
-      - path: ^core/termpaint/printable\.go$
-        linters: [mnd]
-        text: "in <assign> detected"
       - path: ^core/clitext/clitext\.go$
         linters: [gochecknoglobals]
         text: "^(hostCatalog|pluginCatalogMemo) is a global"

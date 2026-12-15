@@ -164,7 +164,6 @@ func TestPrintableLeavesTheNeighboursOfInvisibleFormatsIntact(t *testing.T) {
 		0x200a,
 		0x205f,
 		0x2065,
-		0xfff8,
 		0x1bca4,
 		0xe0080,
 	}
@@ -172,6 +171,61 @@ func TestPrintableLeavesTheNeighboursOfInvisibleFormatsIntact(t *testing.T) {
 		if got := escapeText(string(char)); got != string(char) {
 			t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
 		}
+	}
+}
+
+func TestPrintableWritesUnassignedDefaultIgnorablesAsVisibleEscapes(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "lower bound of the unassigned default ignorables", in: "a\ufff0b", want: `a\ufff0b`},
+		{name: "upper bound of the unassigned default ignorables", in: "a\ufff8b", want: `a\ufff8b`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := escapeText(tc.in); got != tc.want {
+				t.Errorf("Escape(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPrintableLeavesTheNeighboursOfUnassignedDefaultIgnorablesIntact(t *testing.T) {
+	neighbours := []rune{
+		0xffee,
+		0xfffc,
+	}
+	for _, char := range neighbours {
+		if got := escapeText(string(char)); got != string(char) {
+			t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
+		}
+	}
+}
+
+func TestPrintableLeavesThePrefixedConcatenationMarksIntact(t *testing.T) {
+	ranges := []struct {
+		name  string
+		first rune
+		last  rune
+	}{
+		{name: "arabic number sign to arabic number mark above", first: 0x0600, last: 0x0605},
+		{name: "arabic end of ayah", first: 0x06dd, last: 0x06dd},
+		{name: "syriac abbreviation mark", first: 0x070f, last: 0x070f},
+		{name: "arabic pound mark above to piastre mark above", first: 0x0890, last: 0x0891},
+		{name: "arabic disputed end of ayah", first: 0x08e2, last: 0x08e2},
+		{name: "kaithi number sign", first: 0x110bd, last: 0x110bd},
+		{name: "kaithi number sign above", first: 0x110cd, last: 0x110cd},
+	}
+	for _, span := range ranges {
+		t.Run(span.name, func(t *testing.T) {
+			for _, char := range []rune{span.first, span.last} {
+				if got := escapeText(string(char)); got != string(char) {
+					t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
+				}
+			}
+		})
 	}
 }
 

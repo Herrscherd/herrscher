@@ -10,8 +10,9 @@ import (
 const hexDigits = "0123456789abcdef"
 
 const (
-	nibbleShift = 4
-	nibbleMask  = 0x0f
+	nibbleShift    = 4
+	nibbleMask     = 0x0f
+	quoteMarkWidth = 1
 )
 
 type runeRange struct {
@@ -33,6 +34,7 @@ var invisibleFormatRanges = []runeRange{
 	{first: 0x2060, last: 0x2064},
 	{first: 0x206a, last: 0x206f},
 	{first: 0xfeff, last: 0xfeff},
+	{first: 0xfff0, last: 0xfff8},
 	{first: 0xfff9, last: 0xfffb},
 	{first: 0x13430, last: 0x1343f},
 	{first: 0x1bca0, last: 0x1bca3},
@@ -53,7 +55,7 @@ type Printed struct {
 	text string
 }
 
-// Escape returns text with every control, bidirectional control, invisible format character, blank filler and invalid byte written as its Go escape, ZWJ and ZWNJ kept.
+// Escape returns text with every control, bidirectional control, invisible format character, blank filler and invalid byte written as its Go escape; ZWJ, ZWNJ and the prefixed concatenation marks, which have a visible glyph, are kept.
 func Escape(text string) Printed {
 	return Printed{text: escapeControls(text, false)}
 }
@@ -112,5 +114,5 @@ func inAnyRange(char rune, ranges []runeRange) bool {
 
 func controlEscape(char rune) string {
 	quoted := strconv.QuoteRuneToASCII(char)
-	return quoted[1 : len(quoted)-1]
+	return quoted[quoteMarkWidth : len(quoted)-quoteMarkWidth]
 }

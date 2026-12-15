@@ -182,7 +182,7 @@ func (c bridgeCompactor) Compact(ctx context.Context, req contracts.CompactReque
 func (d *sessionDriver) decodeCompactResult(frame contracts.Event) (contracts.CompactResult, error) {
 	res, err := compactwire.DecodeResult(frame)
 	if errors.Is(err, compactwire.ErrNoticeMalformed) {
-		warnTo(d.messages, d.warnings, d.textLanguage()(), "warn.session_compaction_notice", map[string]any{nameParam: d.name, detailParam: err})
+		warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnSessionCompactionNotice, map[string]any{nameParam: d.name, detailParam: err})
 		return res, nil
 	}
 	return res, err

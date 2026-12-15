@@ -8,8 +8,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -145,10 +143,10 @@ func warningWriter(writer io.Writer) io.Writer {
 	return writer
 }
 
-func warnTo(messages *hostMessages, w io.Writer, lang i18n.Language, key clitext.Key, params map[string]any) {
+func warnTo(messages *hostMessages, w io.Writer, lang i18n.Language, key messageKey, params map[string]any) {
 	logWriteFailure(fmt.Fprintln(warningWriter(w), messages.text(lang, key, params)))
 }
 
-func warnLive(messages *hostMessages, w io.Writer, lang languageSource, key clitext.Key, params map[string]any) {
+func warnLive(messages *hostMessages, w io.Writer, lang languageSource, key messageKey, params map[string]any) {
 	warnTo(messages, w, lang(), key, params)
 }

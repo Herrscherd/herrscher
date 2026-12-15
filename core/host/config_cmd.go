@@ -54,7 +54,7 @@ func LoadConfig(messages *Messages, path string) (config.Config, error) {
 func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
 	if err != nil {
-		return config.Config{}, wrapHost(messages, err, "serve.config", nil)
+		return config.Config{}, wrapHost(messages, err, msgServeConfig, nil)
 	}
 	return configured, nil
 }

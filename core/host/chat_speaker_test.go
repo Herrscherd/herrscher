@@ -449,11 +449,12 @@ func refusalMessagesFrom(t *testing.T, en, fr string) *hostMessages {
 }
 
 func TestAccessRefusalFallsBackToTheEnglishGenericWhenTheSessionLanguageFails(t *testing.T) {
-	messages := refusalMessagesFrom(t,
+	messages := refusalMessagesFrom(
+		t,
 		`[{"id":"access.refusal.generic","other":"`+accessGenericEN+`"}]`,
 		`[{"id":"access.refusal.generic","other":"{{ . 1 }}"},{"id":"access.refusal.identity_unlinked","other":"{{ . 1 }}"}]`,
 	)
-	got, err := accessRefusalText(messages, i18n.French, accessRefusedUnlinkedKey)
+	got, err := accessRefusalText(messages, i18n.French, msgAccessRefusalIdentityUnlinked)
 	if err != nil {
 		t.Fatalf("no reason rendered, want the english generic: %v", err)
 	}
@@ -463,11 +464,12 @@ func TestAccessRefusalFallsBackToTheEnglishGenericWhenTheSessionLanguageFails(t 
 }
 
 func TestAccessRefusalFallsBackToTheGenericWhenTheTextIsBlank(t *testing.T) {
-	messages := refusalMessagesFrom(t,
+	messages := refusalMessagesFrom(
+		t,
 		`[{"id":"access.refusal.generic","other":"`+accessGenericEN+`"}]`,
 		`[{"id":"access.refusal.generic","other":"`+accessGenericFR+`"},{"id":"access.refusal.identity_unlinked","other":"   "}]`,
 	)
-	got, err := accessRefusalText(messages, i18n.French, accessRefusedUnlinkedKey)
+	got, err := accessRefusalText(messages, i18n.French, msgAccessRefusalIdentityUnlinked)
 	if err != nil || got != accessGenericFR {
 		t.Fatalf("a blank text gave %q, %v, want the french generic %q", got, err, accessGenericFR)
 	}

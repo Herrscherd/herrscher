@@ -204,14 +204,14 @@ func TestCohortStatusesAgreeInNumber(t *testing.T) {
 	tests := []struct {
 		name   string
 		lang   i18n.Language
-		key    clitext.Key
+		key    messageKey
 		params map[string]any
 		want   string
 	}{
-		{name: "one partial, french", lang: i18n.French, key: "coordination.fanout_partial", params: map[string]any{countParam: 1}, want: "lancement incomplet : 1 lancé"},
-		{name: "two partial, french", lang: i18n.French, key: "coordination.fanout_partial", params: map[string]any{countParam: 2}, want: "lancement incomplet : 2 lancés"},
-		{name: "one worker, english", lang: i18n.English, key: "coordination.launched", params: map[string]any{countParam: 1, "Workers": "w"}, want: "cohort launched: 1 worker (w)"},
-		{name: "two workers, french", lang: i18n.French, key: "coordination.launched", params: map[string]any{countParam: 2, "Workers": "v, w"}, want: "cohorte lancée : 2 workers (v, w)"},
+		{name: "one partial, french", lang: i18n.French, key: msgCoordinationFanoutPartial, params: map[string]any{countParam: 1}, want: "lancement incomplet : 1 lancé"},
+		{name: "two partial, french", lang: i18n.French, key: msgCoordinationFanoutPartial, params: map[string]any{countParam: 2}, want: "lancement incomplet : 2 lancés"},
+		{name: "one worker, english", lang: i18n.English, key: msgCoordinationLaunched, params: map[string]any{countParam: 1, "Workers": "w"}, want: "cohort launched: 1 worker (w)"},
+		{name: "two workers, french", lang: i18n.French, key: msgCoordinationLaunched, params: map[string]any{countParam: 2, "Workers": "v, w"}, want: "cohorte lancée : 2 workers (v, w)"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

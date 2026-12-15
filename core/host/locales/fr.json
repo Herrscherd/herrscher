@@ -368,21 +368,6 @@
     "other": "routage"
   },
   {
-    "id": "session.launch_failed",
-    "description": "Le pont d'une session n'a pas pu être lancé sur cette machine, Name nomme la session et Detail donne la cause",
-    "other": "la session {{.Name}} n'a pas démarré : son pont n'a pas pu être lancé"
-  },
-  {
-    "id": "session.prepare_failed",
-    "description": "L'hôte distant d'une session n'a pas pu être préparé pour son pont, Name nomme la session et Detail donne la cause",
-    "other": "la session {{.Name}} n'a pas démarré : son hôte distant n'a pas pu être préparé"
-  },
-  {
-    "id": "session.workdir_gone",
-    "description": "Une session dont le dossier a disparu est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
-    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré, fermez-la avec force:true pour la supprimer, ou rétablissez le dossier puis reprenez-la"
-  },
-  {
     "id": "session.go_live",
     "description": "A session cannot go live, Name names the session and Detail carries the cause",
     "other": "session \"{{.Name}}\" ne peut pas démarrer"
@@ -666,11 +651,6 @@
     "id": "serve.load_state",
     "description": "The host state cannot be loaded, Detail carries the cause",
     "other": "chargement de l'état impossible"
-  },
-  {
-    "id": "serve.resolve_instance",
-    "description": "The instance identifier cannot be resolved, Detail carries the cause",
-    "other": "résolution de l'identifiant d'instance impossible"
   },
   {
     "id": "serve.compaction",
@@ -1239,64 +1219,9 @@
     "other": "la télémétrie des tours est désactivée : la configuration met telemetry.enabled à false"
   },
   {
-    "id": "selftools.refused",
-    "description": "Notice: a verb a session asked for was refused; Subject names that verb alone, never its arguments, and Detail gives the cause (the operator's typed reason, or a timeout, a policy, plan mode or a full queue) with the verb in place of the request",
-    "other": "herrscher : la session a demandé {{.Subject}}, refusé"
-  },
-  {
-    "id": "selftools.ran_asked",
-    "description": "Notice: a verb a session asked for ran after the operator allowed it",
-    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur"
-  },
-  {
-    "id": "selftools.ran_steward",
-    "description": "Notice: a steward session ran a configuration verb",
-    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward"
-  },
-  {
-    "id": "selftools.failed_asked",
-    "description": "Notice: a verb the operator allowed failed",
-    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur, et l'appel a échoué"
-  },
-  {
-    "id": "selftools.failed_steward",
-    "description": "Notice: a verb a steward session ran failed",
-    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward, et l'appel a échoué"
-  },
-  {
-    "id": "daemon.env_requested",
-    "description": "Notice: a session asks the operator to set a secret",
-    "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
-  },
-  {
-    "id": "connector.link_unrecorded",
-    "description": "Notice : le lien de connexion a été envoyé à l'opérateur, mais son entrée au registre n'a pas pu être écrite",
-    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après un redémarrage : vérifiez sa conversation à la main si la connexion échoue."
-  },
-  {
-    "id": "operator.ledger_unreadable",
-    "description": "Notice : le registre des messages pour l'opérateur d'un connecteur est illisible",
-    "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifiez ses conversations, puis supprimez seulement l'entrée sans jeton."
-  },
-  {
-    "id": "connector.add_requested",
-    "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
-    "other": "herrscher : la session vous demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que vous seul tapez, alors lancez ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```"
-  },
-  {
     "id": "daemon.restart_resumed",
     "description": "Turn handed to a session after the daemon restart it asked for",
     "other": "herrscher : le démon est revenu après le redémarrage que vous avez demandé. Reprenez la tâche en cours."
-  },
-  {
-    "id": "selftools.ran_direct",
-    "description": "Notice: a session ran a verb that changes something, within its own rights",
-    "other": "herrscher : la session a lancé {{.Subject}}"
-  },
-  {
-    "id": "selftools.failed_direct",
-    "description": "Notice: a verb a session ran within its own rights failed",
-    "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué"
   },
   {
     "id": "condense.usage",

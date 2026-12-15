@@ -234,7 +234,7 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 			if answerApprovalPick(approvals, name, value) || sessions.pick(name, value) {
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}
-			return contracts.Result{}, wrapHost(sessions.messages, errNoPendingChoice, "session.refused", map[string]any{nameParam: name})
+			return contracts.Result{}, wrapHost(sessions.messages, errNoPendingChoice, msgSessionRefused, map[string]any{nameParam: name})
 		})
 }
 
@@ -345,7 +345,7 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 	}
 	percent, err := strconv.Atoi(raw)
 	if err != nil {
-		return false, wrapHost(messages, err, "session.percent", map[string]any{"Raw": raw})
+		return false, wrapHost(messages, err, msgSessionPercent, map[string]any{"Raw": raw})
 	}
 	if err := contracts.ValidateAutoCompactPercent(percent); err != nil {
 		return false, err

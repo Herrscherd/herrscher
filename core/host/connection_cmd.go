@@ -317,10 +317,10 @@ func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, wrapHost(messages, errConnectionLimit, "connection.limit_invalid", map[string]any{nameParam: value})
+		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: value})
 	}
 	if limit > connectionLogMaximum {
-		return 0, wrapHost(messages, errConnectionLimitMaximum, "connection.limit_too_large", map[string]any{nameParam: value, "Max": connectionLogMaximum})
+		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: value, "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }
@@ -419,7 +419,7 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	}
 	connType, name, _ := strings.Cut(ref, ":")
 	if !declarableType(connType, catalog.families) {
-		return "", wrapHost(messages, errConnectionType, "connection.type_unknown", map[string]any{nameParam: connType})
+		return "", wrapHost(messages, errConnectionType, msgConnectionTypeUnknown, map[string]any{nameParam: connType})
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
 	if owner == "" {
@@ -430,13 +430,13 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 		owner = caller
 	}
 	if _, found := store.FindPerson(owner); !found {
-		return "", wrapHost(messages, state.ErrUnknownPerson, "connection.unknown_owner", map[string]any{nameParam: owner})
+		return "", wrapHost(messages, state.ErrUnknownPerson, msgConnectionUnknownOwner, map[string]any{nameParam: owner})
 	}
 	if name == "" {
 		name = owner
 	}
 	if _, err = contracts.ParseProfileName(name); err != nil {
-		return "", wrapHost(messages, err, "connection.name_invalid", map[string]any{nameParam: name})
+		return "", wrapHost(messages, err, msgConnectionNameInvalid, map[string]any{nameParam: name})
 	}
 	connID := connType + ":" + name
 	unlock, err := lockConnectionIDs(ctx, store.Path())
@@ -479,7 +479,7 @@ func storeConnectionToken(ctx context.Context, messages *hostMessages, store *st
 		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
 	if err = tokens.store(ctx, connID, token); err != nil {
-		return wrapHost(messages, err, "connection.token_store", map[string]any{nameParam: connID})
+		return wrapHost(messages, err, msgConnectionTokenStore, map[string]any{nameParam: connID})
 	}
 	return nil
 }
@@ -563,7 +563,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	}
 	if _, declared := connectionTokenOf(connID); declared {
 		if err = tokens.forget(ctx, connID); err != nil {
-			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
+			return wrapHost(messages, err, msgConnectionTokenForget, map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
 		}
 	}
 	return nil
@@ -615,12 +615,12 @@ func connectionStoreError(messages *hostMessages, err error, connID string) erro
 	params := map[string]any{nameParam: connID}
 	switch {
 	case errors.Is(err, state.ErrConnectionUnknown):
-		return wrapHost(messages, err, "connection.unknown", params)
+		return wrapHost(messages, err, msgConnectionUnknown, params)
 	case errors.Is(err, state.ErrConnectionExists):
-		return wrapHost(messages, err, "connection.exists", params)
+		return wrapHost(messages, err, msgConnectionExists, params)
 	}
 	if inUse, ok := errors.AsType[*state.ConnectionInUseError](err); ok {
-		return wrapHost(messages, err, "connection.in_use", map[string]any{nameParam: connID, sessionParam: inUse.Session})
+		return wrapHost(messages, err, msgConnectionInUse, map[string]any{nameParam: connID, sessionParam: inUse.Session})
 	}
 	return err
 }

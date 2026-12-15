@@ -248,7 +248,7 @@ func (e *RemoteResolveError) Error() string {
 }
 
 func (e *RemoteResolveError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "remote.unavailable", map[string]any{
+	return messages.text(lang, msgRemoteUnavailable, map[string]any{
 		"Category":  string(e.Category),
 		"Attempts":  e.Attempts,
 		"Elapsed":   e.Elapsed.String(),

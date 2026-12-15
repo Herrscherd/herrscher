@@ -59,7 +59,7 @@ func TestInstanceLockRefusesASymlinkAtItsPath(t *testing.T) {
 	}
 	_, err := lockInstance(newHostMessages(), layout, "t8")
 	wrapped, ok := errors.AsType[*hostWrapError](err)
-	if !ok || wrapped.Key() != "lock.unsafe" {
+	if !ok || string(wrapped.Key()) != string(msgLockUnsafe) {
 		t.Fatalf("lockInstance over a symlink = %v, want the lock.unsafe error", err)
 	}
 	if !errors.Is(err, filelock.ErrSymlink) {
@@ -72,11 +72,11 @@ func TestInstanceLockRefusesASymlinkAtItsPath(t *testing.T) {
 
 func TestRuntimeDirErrorNamesTheRemedyForItsKind(t *testing.T) {
 	tests := map[runtimedir.Kind]string{
-		runtimedir.KindSymlink:      "runtime.unsafe_dir.symlink",
-		runtimedir.KindForeignOwner: "runtime.unsafe_dir.foreign_owner",
-		runtimedir.KindOpenAccess:   "runtime.unsafe_dir.open_access",
-		runtimedir.KindNotDir:       "runtime.unsafe_dir",
-		runtimedir.KindOther:        "runtime.unsafe_dir",
+		runtimedir.KindSymlink:      string(msgRuntimeUnsafeDirSymlink),
+		runtimedir.KindForeignOwner: string(msgRuntimeUnsafeDirForeignOwner),
+		runtimedir.KindOpenAccess:   string(msgRuntimeUnsafeDirOpenAccess),
+		runtimedir.KindNotDir:       string(msgRuntimeUnsafeDir),
+		runtimedir.KindOther:        string(msgRuntimeUnsafeDir),
 	}
 	for kind, want := range tests {
 		if got := string(runtimeDirKey(kind)); got != want {

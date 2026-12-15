@@ -368,21 +368,6 @@
     "other": "route"
   },
   {
-    "id": "session.launch_failed",
-    "description": "A session's bridge could not be started on this machine, Name names the session and Detail carries the cause",
-    "other": "session {{.Name}} did not start: its bridge could not be launched"
-  },
-  {
-    "id": "session.prepare_failed",
-    "description": "A session's remote host could not be readied for its bridge, Name names the session and Detail carries the cause",
-    "other": "session {{.Name}} did not start: its remote host could not be prepared"
-  },
-  {
-    "id": "session.workdir_gone",
-    "description": "A session whose folder is gone is paused and its bridge is not started, Name names the session and Detail gives the path that is missing",
-    "other": "session {{.Name}} is paused and its bridge did not start, so close it with force:true to remove it, or restore the folder and resume it"
-  },
-  {
     "id": "session.go_live",
     "description": "A session cannot go live, Name names the session and Detail carries the cause",
     "other": "session \"{{.Name}}\" cannot go live"
@@ -666,11 +651,6 @@
     "id": "serve.load_state",
     "description": "The host state cannot be loaded, Detail carries the cause",
     "other": "load state"
-  },
-  {
-    "id": "serve.resolve_instance",
-    "description": "The instance identifier cannot be resolved, Detail carries the cause",
-    "other": "resolve instance id"
   },
   {
     "id": "serve.compaction",
@@ -1239,64 +1219,9 @@
     "other": "turn telemetry is off: the configuration sets telemetry.enabled to false"
   },
   {
-    "id": "selftools.refused",
-    "description": "Notice: a verb a session asked for was refused; Subject names that verb alone, never its arguments, and Detail gives the cause (the operator's typed reason, or a timeout, a policy, plan mode or a full queue) with the verb in place of the request",
-    "other": "herrscher: the session asked for {{.Subject}}, refused"
-  },
-  {
-    "id": "selftools.ran_asked",
-    "description": "Notice: a verb a session asked for ran after the operator allowed it",
-    "other": "herrscher: the session ran {{.Subject}}, allowed by the operator"
-  },
-  {
-    "id": "selftools.ran_steward",
-    "description": "Notice: a steward session ran a configuration verb",
-    "other": "herrscher: the session ran {{.Subject}} as steward"
-  },
-  {
-    "id": "selftools.failed_asked",
-    "description": "Notice: a verb the operator allowed failed",
-    "other": "herrscher: the session ran {{.Subject}}, allowed by the operator, and it failed"
-  },
-  {
-    "id": "selftools.failed_steward",
-    "description": "Notice: a verb a steward session ran failed",
-    "other": "herrscher: the session ran {{.Subject}} as steward, and it failed"
-  },
-  {
-    "id": "daemon.env_requested",
-    "description": "Notice: a session asks the operator to set a secret",
-    "other": "herrscher: the session asks you to set {{.Key}} in the daemon's settings file. Run `herrscher env set --key {{.Key}} --value …` in a terminal, then `herrscher service restart`. {{.Reason}}"
-  },
-  {
-    "id": "connector.link_unrecorded",
-    "description": "Notice: the sign in link was sent to the operator but its ledger entry could not be written",
-    "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails."
-  },
-  {
-    "id": "operator.ledger_unreadable",
-    "description": "Notice: the ledger of posts for the operator of a connector is unreadable",
-    "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token."
-  },
-  {
-    "id": "connector.add_requested",
-    "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
-    "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"
-  },
-  {
     "id": "daemon.restart_resumed",
     "description": "Turn handed to a session after the daemon restart it asked for",
     "other": "herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on."
-  },
-  {
-    "id": "selftools.ran_direct",
-    "description": "Notice: a session ran a verb that changes something, within its own rights",
-    "other": "herrscher: the session ran {{.Subject}}"
-  },
-  {
-    "id": "selftools.failed_direct",
-    "description": "Notice: a verb a session ran within its own rights failed",
-    "other": "herrscher: the session ran {{.Subject}}, and it failed"
   },
   {
     "id": "condense.usage",

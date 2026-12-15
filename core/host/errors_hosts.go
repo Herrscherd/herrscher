@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
@@ -25,7 +23,7 @@ func (e *gatewayEnvUnsupportedError) Error() string {
 }
 
 func (e *gatewayEnvUnsupportedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "remote.gateway_env_unsupported", map[string]any{modelParam: e.Model})
+	return messages.text(lang, msgRemoteGatewayEnvUnsupported, map[string]any{modelParam: e.Model})
 }
 
 type hostNeedsSSHError struct {
@@ -75,9 +73,9 @@ func (e *hostNameRequiredError) Error() string {
 
 func (e *hostNameRequiredError) render(messages *hostMessages, lang i18n.Language) string {
 	if e.Verb == "" {
-		return messages.text(lang, "host.name_required_plain", map[string]any{knownParam: e.Known})
+		return messages.text(lang, msgHostNameRequiredPlain, map[string]any{knownParam: e.Known})
 	}
-	return messages.text(lang, "host.name_required", map[string]any{"Verb": e.Verb, knownParam: e.Known})
+	return messages.text(lang, msgHostNameRequired, map[string]any{"Verb": e.Verb, knownParam: e.Known})
 }
 
 type hostNotFoundError struct {
@@ -94,9 +92,9 @@ func (e *hostNotFoundError) Error() string {
 
 func (e *hostNotFoundError) render(messages *hostMessages, lang i18n.Language) string {
 	if e.Known == "" {
-		return messages.text(lang, "host.not_found_none", map[string]any{nameParam: e.Name})
+		return messages.text(lang, msgHostNotFoundNone, map[string]any{nameParam: e.Name})
 	}
-	return messages.text(lang, "host.not_found", map[string]any{nameParam: e.Name, knownParam: e.Known})
+	return messages.text(lang, msgHostNotFound, map[string]any{nameParam: e.Name, knownParam: e.Known})
 }
 
 type hostCarriesError struct {
@@ -116,7 +114,7 @@ func (e *hostCarriesError) render(messages *hostMessages, lang i18n.Language) st
 	for _, session := range e.Sessions {
 		commands = append(commands, "  herrscher session close --name "+session)
 	}
-	return messages.text(lang, "host.carries", map[string]any{nameParam: e.Name, "Commands": strings.Join(commands, "\n")})
+	return messages.text(lang, msgHostCarries, map[string]any{nameParam: e.Name, "Commands": strings.Join(commands, "\n")})
 }
 
 type hostVersionMismatchError struct {
@@ -233,7 +231,7 @@ func (e *unsafeTarMemberError) Error() string {
 }
 
 func (e *unsafeTarMemberError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "remote.unsafe_member", map[string]any{memberParam: e.Member, "Root": e.Root})
+	return messages.text(lang, msgRemoteUnsafeMember, map[string]any{memberParam: e.Member, "Root": e.Root})
 }
 
 type noRemoteBackendError struct {
@@ -250,8 +248,8 @@ type instanceIDMismatchError struct {
 	Want     string
 	Sessions int
 
-	sourceKey clitext.Key
-	remedyKey clitext.Key
+	sourceKey messageKey
+	remedyKey messageKey
 }
 
 func (e *instanceIDMismatchError) Error() string {
@@ -262,9 +260,9 @@ func (e *instanceIDMismatchError) Error() string {
 }
 
 func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	var key clitext.Key = "serve.instance_id_mismatch"
+	var key messageKey = msgServeInstanceIdMismatch
 	if e.Sessions == 0 {
-		key = "serve.instance_id_mismatch_unused"
+		key = msgServeInstanceIdMismatchUnused
 	}
 	sourceKey := e.sourceKey
 	if sourceKey == "" {
@@ -281,7 +279,7 @@ func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Langu
 type requestedInstanceInvalidError struct {
 	messages  *hostMessages
 	invalid   *instanceid.InvalidIDError
-	sourceKey clitext.Key
+	sourceKey messageKey
 }
 
 func requestedIDError(messages *hostMessages, ids idRequest, err error) error {
@@ -306,9 +304,9 @@ func (e *requestedInstanceInvalidError) Unwrap() error {
 func (e *requestedInstanceInvalidError) render(messages *hostMessages, lang i18n.Language) string {
 	source := messages.text(lang, e.sourceKey, nil)
 	if e.invalid.Owner {
-		return messages.text(lang, "serve.instance_id_invalid_owner", map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, sourceParam: source})
+		return messages.text(lang, msgServeInstanceIdInvalidOwner, map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, sourceParam: source})
 	}
-	return messages.text(lang, "serve.instance_id_invalid", map[string]any{"Value": e.invalid.Value, sourceParam: source})
+	return messages.text(lang, msgServeInstanceIdInvalid, map[string]any{"Value": e.invalid.Value, sourceParam: source})
 }
 
 type remoteAccountError struct {
@@ -324,5 +322,5 @@ func (e *remoteAccountError) Error() string {
 }
 
 func (e *remoteAccountError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "remote.account_unsupported", map[string]any{"Account": e.Account})
+	return messages.text(lang, msgRemoteAccountUnsupported, map[string]any{"Account": e.Account})
 }

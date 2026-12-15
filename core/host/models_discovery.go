@@ -287,11 +287,11 @@ func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, er
 		return empty, nil
 	}
 	if err != nil {
-		return empty, wrapHost(messages, err, "models.cache_read", nil)
+		return empty, wrapHost(messages, err, msgModelsCacheRead, nil)
 	}
 	var cache discoveryCache
 	if err := json.Unmarshal(data, &cache); err != nil {
-		return empty, wrapHost(messages, err, "models.cache_decode", nil)
+		return empty, wrapHost(messages, err, msgModelsCacheDecode, nil)
 	}
 	if cache.Vendors == nil {
 		cache.Vendors = make(map[string]vendorDiscovery)
@@ -302,30 +302,30 @@ func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, er
 func saveDiscoveryCache(messages *hostMessages, path string, cache discoveryCache) error {
 	data, err := json.MarshalIndent(cache, "", "  ")
 	if err != nil {
-		return wrapHost(messages, err, "models.cache_encode", nil)
+		return wrapHost(messages, err, msgModelsCacheEncode, nil)
 	}
 	dir := filepath.Dir(path)
 	if mkdirErr := os.MkdirAll(dir, cacheDirMode); mkdirErr != nil {
-		return wrapHost(messages, mkdirErr, "models.cache_dir", nil)
+		return wrapHost(messages, mkdirErr, msgModelsCacheDir, nil)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return wrapHost(messages, err, "models.cache_dir_open", nil)
+		return wrapHost(messages, err, msgModelsCacheDirOpen, nil)
 	}
 	defer func() { logCleanup(root.Close()) }()
 	name := filepath.Base(path)
 	tempName := fmt.Sprintf(".%s-%d.tmp", name, time.Now().UnixNano())
 	temp, err := root.OpenFile(tempName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, cacheFileMode)
 	if err != nil {
-		return wrapHost(messages, err, "models.cache_temp", nil)
+		return wrapHost(messages, err, msgModelsCacheTemp, nil)
 	}
 	if err := writeAndClose(temp, data); err != nil {
 		logCleanup(root.Remove(tempName))
-		return wrapHost(messages, err, "models.cache_write", nil)
+		return wrapHost(messages, err, msgModelsCacheWrite, nil)
 	}
 	if err := root.Rename(tempName, name); err != nil {
 		logCleanup(root.Remove(tempName))
-		return wrapHost(messages, err, "models.cache_replace", nil)
+		return wrapHost(messages, err, msgModelsCacheReplace, nil)
 	}
 	return nil
 }
@@ -348,11 +348,11 @@ func persistRefreshed(messages *hostMessages, path string, next discoveryCache, 
 func withCacheLock(messages *hostMessages, path string, critical func() error) error {
 	lockPath := cacheLockPath(path)
 	if err := os.MkdirAll(filepath.Dir(lockPath), cacheDirMode); err != nil {
-		return wrapHost(messages, err, "models.cache_dir", nil)
+		return wrapHost(messages, err, msgModelsCacheDir, nil)
 	}
 	lockFile, err := os.OpenFile(filepath.Clean(lockPath), os.O_CREATE|os.O_RDWR, cacheFileMode)
 	if err != nil {
-		return wrapHost(messages, err, "models.cache_lock_open", nil)
+		return wrapHost(messages, err, msgModelsCacheLockOpen, nil)
 	}
 	defer func() { logCleanup(lockFile.Close()) }()
 	if err := acquireCacheLock(messages, lockFile); err != nil {
@@ -371,7 +371,7 @@ func acquireCacheLock(messages *hostMessages, lockFile *os.File) error {
 	for {
 		locked, err := filelock.TryLock(lockFile)
 		if err != nil {
-			return wrapHost(messages, err, "models.cache_lock", nil)
+			return wrapHost(messages, err, msgModelsCacheLock, nil)
 		}
 		if locked {
 			return nil

@@ -72,7 +72,7 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	}
 	for _, identity := range identities {
 		if owner, linked := store.PersonOf(identity); linked && owner != personID {
-			return "", wrapHost(messages, state.ErrIdentityLinked, "person.identity_linked", map[string]any{nameParam: identity})
+			return "", wrapHost(messages, state.ErrIdentityLinked, msgPersonIdentityLinked, map[string]any{nameParam: identity})
 		}
 	}
 	person, err := store.LinkIdentities(personID, identities)
@@ -140,9 +140,9 @@ func validIdentity(identity string) bool {
 func personStoreError(messages *hostMessages, err error, personID string) error {
 	switch {
 	case errors.Is(err, state.ErrPersonExists):
-		return wrapHost(messages, err, "person.exists", map[string]any{nameParam: personID})
+		return wrapHost(messages, err, msgPersonExists, map[string]any{nameParam: personID})
 	case errors.Is(err, state.ErrUnknownPerson):
-		return wrapHost(messages, err, "person.unknown", map[string]any{nameParam: personID})
+		return wrapHost(messages, err, msgPersonUnknown, map[string]any{nameParam: personID})
 	}
 	return err
 }

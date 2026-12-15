@@ -83,7 +83,7 @@ const (
 	tokenConsumer
 )
 
-const approvalUnknownConsumer = "approval.unknown_consumer"
+const approvalUnknownConsumer = msgApprovalUnknownConsumer
 
 func consumerBound(consumer approvalConsumer) (time.Duration, bool) {
 	switch consumer {

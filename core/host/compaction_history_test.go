@@ -52,7 +52,7 @@ func historyFixture(t *testing.T, declared bool) (*compactFixture, chan historyR
 	policy.plugins["oak"] = pruningCompactor{runs: runs}
 	policy.historyEditors[backendfixture.Kind] = declared
 	warned := new([]string)
-	policy.warn = func(key clitext.Key, _ map[string]any) { *warned = append(*warned, string(key)) }
+	policy.warn = func(key messageKey, _ map[string]any) { *warned = append(*warned, string(key)) }
 	return newCompactFixture(t, backendfixture.Kind, policy), runs, warned
 }
 
@@ -129,7 +129,7 @@ func TestBackendWithoutTheHistoryPortFailsTheStageAndWarnsOnce(t *testing.T) {
 		}
 		waitEmitted(t, f, eventwire.EventCompactionFailed)
 	}
-	if len(*warned) != 1 || (*warned)[0] != "warn.history_port_missing" {
+	if len(*warned) != 1 || (*warned)[0] != string(msgWarnHistoryPortMissing) {
 		t.Fatalf("warnings = %q, want one line about the missing history port", *warned)
 	}
 }

@@ -3,8 +3,6 @@ package host
 import (
 	"sync"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type inflight struct {
@@ -79,15 +77,15 @@ func (h *hub) flushWarningsWithin(window teardownWindow) {
 
 func (h *hub) warnHubOverrun() {
 	if h.hubOverrunWarned.CompareAndSwap(false, true) {
-		h.warnOverrun("warn.hub_teardown_overrun", h.teardownGrace)
+		h.warnOverrun(msgWarnHubTeardownOverrun, h.teardownGrace)
 	}
 }
 
 func (h *hub) warnCommandHandlerOverrun(budget time.Duration) {
-	h.warnOverrun("warn.command_handler_overrun", budget)
+	h.warnOverrun(msgWarnCommandHandlerOverrun, budget)
 }
 
-func (h *hub) warnOverrun(key clitext.Key, grace time.Duration) {
+func (h *hub) warnOverrun(key messageKey, grace time.Duration) {
 	lang := h.textLanguage()()
 	params := map[string]any{graceParam: grace.String()}
 	logCleanup(h.sink.announce(h.messages.text(lang, key, params)))

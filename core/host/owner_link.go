@@ -17,7 +17,7 @@ func (h *hub) linkDeclaredOwner(principal authz.Principal) {
 		return
 	}
 	if _, err := h.st.LinkIdentities(state.LocalPersonID, []string{principal.ID}); err != nil {
-		warnLive(h.messages, h.warnings, h.textLanguage(), "warn.owner_link_failed", map[string]any{nameParam: principal.ID, detailParam: err})
+		warnLive(h.messages, h.warnings, h.textLanguage(), msgWarnOwnerLinkFailed, map[string]any{nameParam: principal.ID, detailParam: err})
 	}
 }
 

@@ -18,15 +18,15 @@ import (
 func stageAgentTar(ctx context.Context, messages *hostMessages, workspaces agent.Workspaces, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
 	providers, err := workspaces.Stage(ctx, sessionAgent, remoteWorktree, remoteBin)
 	if err != nil {
-		return nil, wrapHost(messages, err, "remote.stage_agent", map[string]any{nameParam: sessionAgent.Name})
+		return nil, wrapHost(messages, err, msgRemoteStageAgent, map[string]any{nameParam: sessionAgent.Name})
 	}
 	var buf bytes.Buffer
 	tarWriter := tar.NewWriter(&buf)
 	if err := writeProviderMembers(tarWriter, providers); err != nil {
-		return nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
+		return nil, wrapHost(messages, err, msgRemotePackAgent, map[string]any{nameParam: sessionAgent.Name})
 	}
 	if err := tarWriter.Close(); err != nil {
-		return nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
+		return nil, wrapHost(messages, err, msgRemotePackAgent, map[string]any{nameParam: sessionAgent.Name})
 	}
 	return &buf, nil
 }
@@ -62,17 +62,17 @@ func readArchive(messages *hostMessages, src io.Reader, dst string) (stagedArchi
 			break
 		}
 		if err != nil {
-			return staged, wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+			return staged, wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
 		}
 		if err := staged.add(writer, tarReader, hdr); err != nil {
-			return staged, wrapHost(messages, err, "remote.extract_member", map[string]any{memberParam: hdr.Name})
+			return staged, wrapHost(messages, err, msgRemoteExtractMember, map[string]any{memberParam: hdr.Name})
 		}
 	}
 	if err := writer.Close(); err != nil {
-		return staged, wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+		return staged, wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
 	}
 	staged.files = rest.Bytes()
 	return staged, nil
@@ -96,11 +96,11 @@ func (s *stagedArchive) add(writer *tar.Writer, reader *tar.Reader, hdr *tar.Hea
 
 func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 	if err := os.MkdirAll(dst, privateDirMode); err != nil {
-		return wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+		return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
 	}
 	root, err := os.OpenRoot(dst)
 	if err != nil {
-		return wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+		return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
 	}
 	defer closeRead(root)
 	tarReader := tar.NewReader(src)
@@ -110,13 +110,13 @@ func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 			return nil
 		}
 		if err != nil {
-			return wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+			return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
 		}
 		if err := extractRegularMember(messages, tarReader, hdr, root); err != nil {
-			return wrapHost(messages, err, "remote.extract_member", map[string]any{memberParam: hdr.Name})
+			return wrapHost(messages, err, msgRemoteExtractMember, map[string]any{memberParam: hdr.Name})
 		}
 	}
 }

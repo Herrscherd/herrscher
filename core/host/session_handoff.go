@@ -283,7 +283,7 @@ func (d handoffDeps) checkedArgs(source, target, parent string, input contracts.
 func (d handoffDeps) launch(ctx context.Context, source string, input contracts.Input, account string, args map[string]string) (string, string, error) {
 	brief, err := d.brief(ctx, source)
 	if err != nil {
-		return "", "", wrapHost(d.messages, err, "handoff.brief_from", map[string]any{sourceParam: source})
+		return "", "", wrapHost(d.messages, err, msgHandoffBriefFrom, map[string]any{sourceParam: source})
 	}
 	reply, err := d.create(ctx, contracts.Input{Args: args})
 	if err != nil {
@@ -320,7 +320,7 @@ func inheritedAccountError(messages *hostMessages, input contracts.Input, source
 	if _, given := input.Lookup("account"); given || account == "" || !isAccountRefusal(err) {
 		return err
 	}
-	return wrapHost(messages, err, "handoff.account_inherited", map[string]any{"Account": account, sourceParam: source, commandParam: retryCommand(source, input)})
+	return wrapHost(messages, err, msgHandoffAccountInherited, map[string]any{"Account": account, sourceParam: source, commandParam: retryCommand(source, input)})
 }
 
 func retryCommand(source string, input contracts.Input) string {
@@ -351,7 +351,7 @@ func shellQuote(value string) string {
 
 func (d handoffDeps) deliver(ctx context.Context, source, target, reply, brief, account string) (string, error) {
 	if err := d.send(ctx, target, "session "+source, handoffMessage(source, brief)); err != nil {
-		return "", wrapHost(d.messages, err, "handoff.not_delivered", map[string]any{nameParam: target})
+		return "", wrapHost(d.messages, err, msgHandoffNotDelivered, map[string]any{nameParam: target})
 	}
 	return handoffReport(d.cliMessages, d.replyLang(source), source, target, reply, brief, account), nil
 }

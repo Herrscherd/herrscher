@@ -39,6 +39,8 @@ const (
 
 const nilErrorText = "<nil>"
 
+type messageKey string
+
 type hostMessages struct {
 	catalog    func() (*i18n.Catalog, error)
 	sshVersion *runner.SSHVersion
@@ -141,8 +143,8 @@ func (m *hostMessages) causeSeparator(lang i18n.Language) string {
 	return text
 }
 
-func (m *hostMessages) text(lang i18n.Language, key clitext.Key, params map[string]any) string {
-	text, err := m.Text(lang, key, params)
+func (m *hostMessages) text(lang i18n.Language, key messageKey, params map[string]any) string {
+	text, err := m.Text(lang, localized.Key(key), params)
 	if err != nil {
 		slog.Error("host message does not render in english", "key", key, "err", err)
 		return err.Error()
@@ -150,7 +152,7 @@ func (m *hostMessages) text(lang i18n.Language, key clitext.Key, params map[stri
 	return text
 }
 
-func (m *hostMessages) plain(lang i18n.Language, key clitext.Key) (string, error) {
+func (m *hostMessages) plain(lang i18n.Language, key messageKey) (string, error) {
 	catalog, err := m.catalog()
 	if err != nil {
 		return "", err
@@ -165,7 +167,7 @@ func (m *hostMessages) plain(lang i18n.Language, key clitext.Key) (string, error
 	return text, nil
 }
 
-func (d *sessionDriver) hostText(key clitext.Key, params map[string]any) string {
+func (d *sessionDriver) hostText(key messageKey, params map[string]any) string {
 	return d.messages.text(d.textLanguage()(), key, params)
 }
 
@@ -301,7 +303,7 @@ func isLocalized(err error) bool {
 	return found
 }
 
-func wrapHost(messages *hostMessages, cause error, key localized.Key, params localized.Params) error {
+func wrapHost(messages *hostMessages, cause error, key messageKey, params localized.Params) error {
 	detailed := make(localized.Params, len(params)+1)
 	maps.Copy(detailed, params)
 	if cause == nil {
@@ -309,5 +311,5 @@ func wrapHost(messages *hostMessages, cause error, key localized.Key, params loc
 	} else {
 		detailed[detailParam] = cause
 	}
-	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, key, detailed)}
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, localized.Key(key), detailed)}
 }

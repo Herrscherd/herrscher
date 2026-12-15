@@ -62,7 +62,7 @@ func (d *sessionDriver) noticeNames(names []string) string {
 	labelled := make([]string, 0, len(names))
 	for _, name := range names {
 		if name == "" {
-			name = d.hostText("outbound.unnamed", nil)
+			name = d.hostText(msgOutboundUnnamed, nil)
 		}
 		labelled = append(labelled, name)
 	}
@@ -97,7 +97,7 @@ func (d *sessionDriver) sendReplyFiles(ctx context.Context, index int, gateway c
 }
 
 func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, index int, gateway contracts.GatewaySet, files []contracts.OutboundFile) {
-	notice := d.hostText("outbound.failed", map[string]any{namesParam: d.noticeNames(fileNames(files))})
+	notice := d.hostText(msgOutboundFailed, map[string]any{namesParam: d.noticeNames(fileNames(files))})
 	d.emitToGateway(ctx, index, gateway, d.stamp(contracts.Event{T: eventwire.EventStatus, Text: notice}))
 }
 

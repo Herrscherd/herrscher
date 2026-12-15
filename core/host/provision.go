@@ -41,7 +41,7 @@ func sshRunner(messages *hostMessages, lang languageSource, warn io.Writer, layo
 	}
 	controlPath, err := runner.ControlPathFor(layout, host.SSH)
 	if err != nil {
-		warnLive(messages, warn, lang, "warn.ssh_multiplexing_disabled", map[string]any{nameParam: host.SSH, detailParam: err})
+		warnLive(messages, warn, lang, msgWarnSshMultiplexingDisabled, map[string]any{nameParam: host.SSH, detailParam: err})
 	}
 	transport := runner.SSH{Target: host.SSH, ControlPath: controlPath, Version: messages.sshVersion}
 	if host.HostKey == "" || host.KnownHosts == "" {
@@ -174,7 +174,7 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 		return host, err
 	}
 	if _, err := capture(ctx, run, bin, "--help"); err != nil {
-		return host, wrapHost(messages, err, "provision.smoke", map[string]any{"Host": host.Name})
+		return host, wrapHost(messages, err, msgProvisionSmoke, map[string]any{"Host": host.Name})
 	}
 
 	host.Bin, host.GOOS, host.GOARCH, host.BinSHA256 = bin, goos, goarch, stagedDigest

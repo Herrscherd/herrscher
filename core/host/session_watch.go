@@ -61,7 +61,7 @@ func journaledEvents(messages *hostMessages, store *state.State, journal *eventJ
 	if rawSince != "" {
 		after, err := strconv.ParseUint(rawSince, 10, 64)
 		if err != nil {
-			return nil, wrapHost(messages, err, "session.since", map[string]any{"Raw": rawSince})
+			return nil, wrapHost(messages, err, msgSessionSince, map[string]any{"Raw": rawSince})
 		}
 		cursor.Since = &after
 	}

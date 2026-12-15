@@ -11,17 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcprelay"
 )
 
-const (
-	mcpRelayStatusKey           = "mcp.relay_status"
-	mcpRelayUnauthorizedKey     = "mcp.relay_unauthorized"
-	mcpRelayStalledKey          = "mcp.relay_stalled"
-	mcpRelayTooLargeKey         = "mcp.relay_too_large"
-	mcpRelayUnreachableKey      = "mcp.relay_unreachable"
-	mcpRelayUnparsableKey       = "mcp.relay_unparsable"
-	mcpRelayInsecureRedirectKey = "mcp.relay_insecure_redirect"
-	mcpRelayTooManyRedirectsKey = "mcp.relay_too_many_redirects"
-)
-
 // RunMCPRelay serves the stdio side of a relay for the named OAuth server, forwarding to its upstream URL.
 func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *Messages, requests io.Reader, out io.Writer, name, upstream string) error {
 	headers := func(ctx context.Context, renew bool) (map[string]string, error) {
@@ -36,28 +25,28 @@ func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *Messages, req
 
 type relayFailure struct {
 	sentinel error
-	key      clitext.Key
+	key      messageKey
 	detailed bool
 }
 
 func relayFailureOf(err error) (relayFailure, bool) {
 	switch {
 	case errors.Is(err, mcprelay.ErrUnauthorized):
-		return relayFailure{mcprelay.ErrUnauthorized, mcpRelayUnauthorizedKey, false}, true
+		return relayFailure{mcprelay.ErrUnauthorized, msgMcpRelayUnauthorized, false}, true
 	case errors.Is(err, mcprelay.ErrStatus):
-		return relayFailure{mcprelay.ErrStatus, mcpRelayStatusKey, true}, true
+		return relayFailure{mcprelay.ErrStatus, msgMcpRelayStatus, true}, true
 	case errors.Is(err, mcprelay.ErrStalled):
-		return relayFailure{mcprelay.ErrStalled, mcpRelayStalledKey, false}, true
+		return relayFailure{mcprelay.ErrStalled, msgMcpRelayStalled, false}, true
 	case errors.Is(err, mcprelay.ErrTooLarge):
-		return relayFailure{mcprelay.ErrTooLarge, mcpRelayTooLargeKey, false}, true
+		return relayFailure{mcprelay.ErrTooLarge, msgMcpRelayTooLarge, false}, true
 	case errors.Is(err, mcprelay.ErrUnreachable):
-		return relayFailure{mcprelay.ErrUnreachable, mcpRelayUnreachableKey, true}, true
+		return relayFailure{mcprelay.ErrUnreachable, msgMcpRelayUnreachable, true}, true
 	case errors.Is(err, mcprelay.ErrUnparsable):
-		return relayFailure{mcprelay.ErrUnparsable, mcpRelayUnparsableKey, true}, true
+		return relayFailure{mcprelay.ErrUnparsable, msgMcpRelayUnparsable, true}, true
 	case errors.Is(err, mcprelay.ErrInsecureRedirect):
-		return relayFailure{mcprelay.ErrInsecureRedirect, mcpRelayInsecureRedirectKey, false}, true
+		return relayFailure{mcprelay.ErrInsecureRedirect, msgMcpRelayInsecureRedirect, false}, true
 	case errors.Is(err, mcprelay.ErrTooManyRedirects):
-		return relayFailure{mcprelay.ErrTooManyRedirects, mcpRelayTooManyRedirectsKey, false}, true
+		return relayFailure{mcprelay.ErrTooManyRedirects, msgMcpRelayTooManyRedirects, false}, true
 	}
 	return relayFailure{}, false
 }

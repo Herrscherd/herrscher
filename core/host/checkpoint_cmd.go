@@ -192,7 +192,7 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 		return errRewindNeedsDaemon
 	}
 	if err := restarter.RestartWithResume(name, token); err != nil {
-		return wrapHost(messages, err, "checkpoint.rewind_resume", map[string]any{nameParam: name})
+		return wrapHost(messages, err, msgCheckpointRewindResume, map[string]any{nameParam: name})
 	}
 	return nil
 }
@@ -276,26 +276,26 @@ func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, 
 		Base:         head,
 		TerminalOnly: true,
 	}, source.Vendor, ""); err != nil {
-		return "", wrapHost(messages, err, "fork.failed", map[string]any{nameParam: source.Name})
+		return "", wrapHost(messages, err, msgForkFailed, map[string]any{nameParam: source.Name})
 	}
 	fork, ok := sessionStore.FindSession(forkName)
 	if !ok || fork.Worktree == "" {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, errForkNoWorktree, "fork.failed", map[string]any{nameParam: forkName})
+		return "", wrapHost(messages, errForkNoWorktree, msgForkFailed, map[string]any{nameParam: forkName})
 	}
 	if err = checkpoints.Materialize(ctx, fork.Worktree, entry.Commit); err != nil {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, err, "fork.checkpoint_not_applied", map[string]any{nameParam: forkName, "Position": index})
+		return "", wrapHost(messages, err, msgForkCheckpointNotApplied, map[string]any{nameParam: forkName, "Position": index})
 	}
 	token, err := forkConversation(models, source, entry, fork)
 	if err != nil {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, err, "fork.not_taken", map[string]any{nameParam: forkName, "Position": index})
+		return "", wrapHost(messages, err, msgForkNotTaken, map[string]any{nameParam: forkName, "Position": index})
 	}
 	if token != "" {
 		if err = host.RestartWithResume(forkName, token); err != nil {
 			rollbackFork(ctx, host, forkName)
-			return "", wrapHost(messages, err, "fork.not_resumed", map[string]any{nameParam: forkName})
+			return "", wrapHost(messages, err, msgForkNotResumed, map[string]any{nameParam: forkName})
 		}
 	}
 	if input.JSON {
@@ -320,7 +320,7 @@ func (h *hub) takeCheckpoint(ctx context.Context, sess state.Session, turnID, te
 	defer end()
 	meta := checkpoint.Meta{Turn: turnID, Text: text, Conversation: conversationPosition(h.models, current)}
 	if _, err := h.checkpoints.Take(context.WithoutCancel(ctx), sess.Worktree, sess.Incarnation, meta); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), "warn.session_checkpoint", map[string]any{nameParam: sess.Name, detailParam: err})
+		warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), msgWarnSessionCheckpoint, map[string]any{nameParam: sess.Name, detailParam: err})
 	}
 }
 
@@ -391,7 +391,7 @@ func checkpointSession(messages *hostMessages, sessionStore *state.State, name s
 		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if !checkpointable(sess) {
-		return state.Session{}, wrapHost(messages, errNotCheckpointable, "session.refused", map[string]any{nameParam: name})
+		return state.Session{}, wrapHost(messages, errNotCheckpointable, msgSessionRefused, map[string]any{nameParam: name})
 	}
 	return sess, nil
 }
@@ -408,13 +408,13 @@ func checkpointTarget(messages *hostMessages, sessionStore *state.State, input c
 func checkpointIndex(messages *hostMessages, raw string) (int, error) {
 	index, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || index < 1 {
-		return 0, wrapHost(messages, errCheckpointNumber, "checkpoint.index", map[string]any{"Got": raw})
+		return 0, wrapHost(messages, errCheckpointNumber, msgCheckpointIndex, map[string]any{"Got": raw})
 	}
 	return index, nil
 }
 
 func busyRewindError(messages *hostMessages, name string) error {
-	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, nil, "session.turn_in_flight", localized.Params{nameParam: name})}
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, nil, localized.Key(msgSessionTurnInFlight), localized.Params{nameParam: name})}
 }
 
 func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktree, key string) ([]checkpointView, error) {

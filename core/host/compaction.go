@@ -100,7 +100,7 @@ type compactionPolicy struct {
 	historyEditors map[string]bool
 	warnOnce       *sync.Once
 	historyOnce    *sync.Once
-	warn           func(key clitext.Key, params map[string]any)
+	warn           func(key messageKey, params map[string]any)
 }
 
 func newCompactionPolicy(ctx context.Context, messages *hostMessages, lang languageSource, warn io.Writer, percent *int, names []string, perVendor map[string]int) (compactionPolicy, error) {
@@ -114,18 +114,18 @@ func newCompactionPolicy(ctx context.Context, messages *hostMessages, lang langu
 		historyEditors: make(map[string]bool),
 		warnOnce:       &sync.Once{},
 		historyOnce:    &sync.Once{},
-		warn: func(key clitext.Key, params map[string]any) {
+		warn: func(key messageKey, params map[string]any) {
 			warnLive(messages, warn, lang, key, params)
 		},
 	}
 	if percent != nil {
 		if err := contracts.ValidateAutoCompactPercent(*percent); err != nil {
-			return compactionPolicy{}, wrapHost(messages, err, "compaction.at", nil)
+			return compactionPolicy{}, wrapHost(messages, err, msgCompactionAt, nil)
 		}
 		policy.percent = *percent
 	}
 	if err := config.ValidateCompactStack(names); err != nil {
-		return compactionPolicy{}, wrapHost(messages, err, "compaction.stack", nil)
+		return compactionPolicy{}, wrapHost(messages, err, msgCompactionStack, nil)
 	}
 	if len(names) > 0 {
 		policy.names = names
@@ -160,12 +160,12 @@ func newCompactionPolicy(ctx context.Context, messages *hostMessages, lang langu
 func (p *compactionPolicy) addStage(ctx context.Context, name string) error {
 	compactor, err := customStage(ctx, name, os.Getenv)
 	if err != nil {
-		return wrapHost(p.messages, err, "compaction.stack_named", map[string]any{nameParam: name})
+		return wrapHost(p.messages, err, msgCompactionStackNamed, map[string]any{nameParam: name})
 	}
 	if trigger, ok := compactor.(contracts.StageTrigger); ok {
 		percent := trigger.TriggerPercent()
 		if err := contracts.ValidateStageTriggerPercent(percent); err != nil {
-			return wrapHost(p.messages, err, "compaction.stage_trigger", map[string]any{nameParam: name, "Percent": percent})
+			return wrapHost(p.messages, err, msgCompactionStageTrigger, map[string]any{nameParam: name, "Percent": percent})
 		}
 		if percent != 0 {
 			p.triggers[name] = percent
@@ -175,16 +175,16 @@ func (p *compactionPolicy) addStage(ctx context.Context, name string) error {
 	return nil
 }
 
-func warnInvalidContextLimit(warn func(key clitext.Key, params map[string]any), raw string) {
+func warnInvalidContextLimit(warn func(key messageKey, params map[string]any), raw string) {
 	if err := contextwindow.CheckOverride(raw); err != nil {
-		warn("warn.context_limit_env", map[string]any{nameParam: contextwindow.EnvVar(), detailParam: err})
+		warn(msgWarnContextLimitEnv, map[string]any{nameParam: contextwindow.EnvVar(), detailParam: err})
 	}
 }
 
-func warnUnknownContextLimits(warn func(key clitext.Key, params map[string]any), perVendor map[string]int, kinds []string) {
+func warnUnknownContextLimits(warn func(key messageKey, params map[string]any), perVendor map[string]int, kinds []string) {
 	for _, vendor := range slices.Sorted(maps.Keys(perVendor)) {
 		if !slices.ContainsFunc(kinds, func(kind string) bool { return strings.EqualFold(kind, vendor) }) {
-			warn("warn.context_limit_unknown_vendor", map[string]any{nameParam: vendor})
+			warn(msgWarnContextLimitUnknownVendor, map[string]any{nameParam: vendor})
 		}
 	}
 }
@@ -235,12 +235,12 @@ func (p *compactionPolicy) editsHistory(vendor string) bool {
 
 func (p *compactionPolicy) warnNoHistoryPort(vendor string) {
 	p.historyOnce.Do(func() {
-		p.warn("warn.history_port_missing", map[string]any{nameParam: vendor})
+		p.warn(msgWarnHistoryPortMissing, map[string]any{nameParam: vendor})
 	})
 }
 
 func (p *compactionPolicy) warnNoPort(vendor string) {
 	p.warnOnce.Do(func() {
-		p.warn("warn.compactor_port_missing", map[string]any{nameParam: vendor})
+		p.warn(msgWarnCompactorPortMissing, map[string]any{nameParam: vendor})
 	})
 }

@@ -71,7 +71,7 @@ func (p sessionPRs) submitVerdict(ctx context.Context, input contracts.Input, ve
 	if verdict == contracts.ReviewVerdictRequestChanges && body == "" {
 		return contracts.Result{}, p.blankReviewText(input.Get(paramName))
 	}
-	target, err := p.reviewTarget(ctx, input.Get(paramName), contracts.EffectWrite)
+	target, err := p.reviewTarget(ctx, input.Get(paramName), contracts.EffectSend, nil)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -82,10 +82,10 @@ func (p sessionPRs) submitVerdict(ctx context.Context, input contracts.Input, ve
 	}
 	review, err := contracts.NewReviewSubmission(target.ref, head, verdict, body)
 	if err != nil {
-		return contracts.Result{}, p.verdictFailure(target.language, number, head.String(), err)
+		return contracts.Result{}, p.reviewFailure(target.language, number, head.String(), err)
 	}
 	if err := target.reviewer.SubmitReview(ctx, review); err != nil {
-		return contracts.Result{}, p.verdictFailure(target.language, number, head.String(), err)
+		return contracts.Result{}, p.reviewFailure(target.language, number, head.String(), err)
 	}
 	return cli.Data(p.messages.Text(target.language, done, clitext.Params{clitext.ParamNumber: number}))
 }
@@ -98,7 +98,7 @@ func (p sessionPRs) merge(ctx context.Context, input contracts.Input) (contracts
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.reviewTarget(ctx, name, contracts.EffectWrite)
+	target, err := p.reviewTarget(ctx, name, contracts.EffectAdmin, nil)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -116,10 +116,10 @@ func (p sessionPRs) merge(ctx context.Context, input contracts.Input) (contracts
 	}
 	merge, err := contracts.NewPullRequestMerge(target.ref, contracts.MergeMethodMerge, confirmed)
 	if err != nil {
-		return contracts.Result{}, p.verdictFailure(target.language, number, confirmed.String(), err)
+		return contracts.Result{}, p.reviewFailure(target.language, number, confirmed.String(), err)
 	}
 	if err := target.reviewer.MergeAtHead(ctx, merge); err != nil {
-		return contracts.Result{}, p.verdictFailure(target.language, number, confirmed.String(), err)
+		return contracts.Result{}, p.reviewFailure(target.language, number, confirmed.String(), err)
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: number}))
 }
@@ -136,7 +136,7 @@ func (p sessionPRs) blankReviewText(name string) error {
 	return p.messages.Failure(language, contracts.ErrReviewBodyRequired, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: sess.PullRequest})
 }
 
-func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contracts.Effect) (reviewTarget, error) {
+func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contracts.Effect, check reviewCheck) (reviewTarget, error) {
 	sess, err := p.session(name)
 	if err != nil {
 		return reviewTarget{}, err
@@ -152,13 +152,22 @@ func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contra
 	if err != nil {
 		return reviewTarget{}, err
 	}
-	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, effect)
+	repo, err := p.verifiedOrigin(ctx, language, dir)
 	if err != nil {
 		return reviewTarget{}, err
 	}
 	ref, err := contracts.NewPullRequestRef(repo, sess.PullRequest)
 	if err != nil {
 		return reviewTarget{}, p.failure(language, err)
+	}
+	if check != nil {
+		if checkErr := check(ref); checkErr != nil {
+			return reviewTarget{}, checkErr
+		}
+	}
+	credentials, err := p.grant(ctx, language, repo, effect)
+	if err != nil {
+		return reviewTarget{}, err
 	}
 	client, err := p.opener(ctx, repo.Host(), credentials)
 	if err != nil {
@@ -175,7 +184,7 @@ func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contra
 	}, nil
 }
 
-func (p sessionPRs) verdictFailure(language i18n.Language, number int, head string, err error) error {
+func (p sessionPRs) reviewFailure(language i18n.Language, number int, head string, err error) error {
 	if errors.Is(err, contracts.ErrHeadMoved) {
 		return p.messages.Failure(language, err, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: number, clitext.ParamHead: escapeLine(head)})
 	}

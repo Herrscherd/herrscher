@@ -7436,6 +7436,81 @@
     "other": "réponse postée dans un fil de revue de la pull request #{{.Number}}"
   },
   {
+    "id": "cli.help.cmd.session.pr.ready",
+    "description": "Help of the command session pr ready",
+    "other": "passer la pull request brouillon d'une session en prête pour revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.resolve",
+    "description": "Help of the command session pr resolve",
+    "other": "résoudre un fil de revue de la pull request d'une session"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.comment_line",
+    "description": "Help of the command session pr comment-line",
+    "other": "commenter une ligne du diff de la pull request d'une session, sur la tête connue de la session"
+  },
+  {
+    "id": "cli.help.param.session.pr.path",
+    "description": "Help of the parameter path of session pr comment-line",
+    "other": "le chemin du fichier dans le diff, relatif à la racine du dépôt"
+  },
+  {
+    "id": "cli.help.param.session.pr.line",
+    "description": "Help of the parameter line of session pr comment-line",
+    "other": "le numéro de la ligne dans le fichier, à partir de 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.side",
+    "description": "Help of the parameter side of session pr comment-line",
+    "other": "le côté du diff où la ligne est lue : left ou right (right par défaut)"
+  },
+  {
+    "id": "cli.help.param.session.pr.line_body",
+    "description": "Help of the parameter body of session pr comment-line",
+    "other": "le commentaire, en Markdown"
+  },
+  {
+    "id": "cli.session.pr.marked_ready",
+    "description": "Reply of session pr ready",
+    "other": "pull request #{{.Number}} prête pour revue"
+  },
+  {
+    "id": "cli.session.pr.thread_resolved",
+    "description": "Reply of session pr resolve",
+    "other": "fil de revue résolu dans la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.line_commented",
+    "description": "Reply of session pr comment-line",
+    "other": "ligne {{.Path}}:{{.Line}} commentée dans la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.comment_empty",
+    "description": "Error: un commentaire de ligne n'a pas de texte",
+    "other": "un commentaire de ligne a besoin d'un texte : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_path_invalid",
+    "description": "Error: le chemin d'un commentaire de ligne n'est pas un chemin relatif dans le dépôt",
+    "other": "{{.Value}} n'est pas un chemin relatif dans le dépôt : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_line_invalid",
+    "description": "Error: la ligne d'un commentaire de ligne n'est pas un nombre à partir de 1",
+    "other": "une ligne est un nombre à partir de 1, pas {{.Value}} : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_side_invalid",
+    "description": "Error: le côté d'un commentaire de ligne n'est ni left ni right",
+    "other": "un côté du diff est left ou right, pas {{.Value}} : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.ref_invalid",
+    "description": "Error: le fil à résoudre est absent ou n'est pas un identifiant de fil",
+    "other": "un identifiant de fil est nécessaire pour résoudre un fil : rien n'a été envoyé"
+  },
+  {
     "id": "cli.help.cmd.session.pr.approve",
     "description": "Help of the command session pr approve",
     "other": "approuver la pull request d'une session par une revue"
@@ -7513,7 +7588,7 @@
   {
     "id": "cli.session.pr.review_unsupported",
     "description": "Error: the forge plugin cannot move a pull request through review",
-    "other": "la forge {{.Forge}} ne permet pas d'approuver, de demander des modifications ni de fusionner une pull request depuis herrscher"
+    "other": "la forge {{.Forge}} ne permet pas de revoir une pull request depuis herrscher"
   },
   {
     "id": "cli.health.facts.rtk",

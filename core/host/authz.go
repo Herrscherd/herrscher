@@ -110,6 +110,10 @@ func sessionArgs() map[string]string {
 		"session pr request-changes": paramName,
 		"session pr merge":           paramName,
 
+		"session pr ready":        paramName,
+		"session pr resolve":      paramName,
+		"session pr comment-line": paramName,
+
 		"session push":          paramName,
 		"session set-project":   paramName,
 		"session pr open":       paramName,

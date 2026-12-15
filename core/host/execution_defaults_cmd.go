@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"math"
 	"strconv"
 	"time"
@@ -15,8 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-var errExecutionOperatorOnly = errors.New("approve defaults is reserved to the operator")
 
 type invalidExecutionError struct {
 	Field string
@@ -49,10 +46,7 @@ func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, sto
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			operator := lang()
 			if principalOf(ctx).Session != "" {
-				return contracts.Result{}, localizedHostError{
-					text:  renderText(cliMessages, operator, clitext.HostFaultExecutionSession, nil),
-					cause: errExecutionOperatorOnly,
-				}
+				return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultExecutionSession, nil)}
 			}
 			if !wantsExecutionChange(input) {
 				return cli.Data(renderExecutionDefaults(cliMessages, operator, store.ExecutionDefaults(), input.JSON))

@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the execution-defaults commands, their parameters and the host replies that report them.
 const (
 	CmdHelpApproveDefaults      = "cli.help.cmd.approve.defaults"
 	CmdParamApproveDefaultsWait = "cli.help.param.approve.defaults.wait"

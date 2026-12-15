@@ -60,6 +60,7 @@ func jsonStringInner(value string) string {
 	return string(data[1 : len(data)-1])
 }
 
+// HookWait is how long an approval hook waits for an answer before it gives up.
 const HookWait = state.HookWaitCut
 
 // SelfBin is the herrscher binary running this process, which is what a hook

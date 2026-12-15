@@ -37,7 +37,7 @@ func TestAChangeIsComputedFromTheDefaultsItReplaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, SessionCost: 3}); err != nil {
+	if err = st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, SessionCost: 3}); err != nil {
 		t.Fatal(err)
 	}
 	next, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
@@ -95,7 +95,7 @@ func TestAnIdenticalChangeNeitherSavesNorChangesTheDefaults(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+	if _, err := st.ChangeExecutionDefaults(func(ExecutionDefaults) (ExecutionDefaults, error) {
 		return want, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -115,17 +115,21 @@ func TestConcurrentChangesToDifferentFieldsBothSurvive(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, _ = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+		if _, changeErr := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
 			current.Mode = "accept-edits"
 			return current, nil
-		})
+		}); changeErr != nil {
+			t.Error(changeErr)
+		}
 	}()
 	go func() {
 		defer wg.Done()
-		_, _ = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+		if _, changeErr := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
 			current.SessionCost = 7
 			return current, nil
-		})
+		}); changeErr != nil {
+			t.Error(changeErr)
+		}
 	}()
 	wg.Wait()
 	reloaded, err := LoadState(path)

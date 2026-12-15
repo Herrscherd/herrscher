@@ -6997,6 +6997,31 @@
     "other": "the pull request command failed: {{.Err}}"
   },
   {
+    "id": "cli.session.pr.forbidden",
+    "description": "Failure: the forge refused the action for lack of rights",
+    "other": "the forge refused access: this account lacks the rights for this action"
+  },
+  {
+    "id": "cli.session.pr.forge_not_found",
+    "description": "Failure: the forge has no such pull request or resource",
+    "other": "the forge does not find this pull request or this resource"
+  },
+  {
+    "id": "cli.session.pr.repository_refused",
+    "description": "Failure: the repository is closed to herrscher",
+    "other": "this repository is closed to herrscher: no pull request can be opened here"
+  },
+  {
+    "id": "cli.session.pr.origin_invalid",
+    "description": "Failure: the origin remote is not a repository reference",
+    "other": "the origin remote is not a valid repository reference"
+  },
+  {
+    "id": "cli.session.pr.record_mismatch",
+    "description": "Failure: the recorded pull request differs from the forge's",
+    "other": "the recorded pull request does not match the one the forge returned"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Fallback for an enum value this build does not know",
     "other": "unknown value {{.Value}}"

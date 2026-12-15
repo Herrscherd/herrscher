@@ -7,61 +7,75 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
-// GitRefusal reports the typed refusal of the gitenv package found in err, with its
-// English text and its text rendered in lang. found is false when err carries no
-// refusal, or when the catalog cannot render it.
-func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bool) {
+type gitRefusal struct {
+	refusal error
+	key     Key
+	params  Params
+}
+
+func findGitRefusal(err error) (gitRefusal, bool) {
 	var uploadPack gitenv.UploadPackRefusalError
 	if errors.As(err, &uploadPack) {
-		return m.localizeRefusal(lang, uploadPack, GitUploadPackRefused, Params{ParamKey: uploadPack.Key})
+		return gitRefusal{uploadPack, GitUploadPackRefused, Params{ParamKey: uploadPack.Key}}, true
 	}
 	var config gitenv.ConfigRefusalError
 	if errors.As(err, &config) {
-		return m.localizeRefusal(lang, config, GitConfigRefused, Params{ParamKey: config.Key})
+		return gitRefusal{config, GitConfigRefused, Params{ParamKey: config.Key}}, true
 	}
 	var recursion gitenv.RecursionRefusalError
 	if errors.As(err, &recursion) {
-		return m.localizeRefusal(lang, recursion, GitRecursionRefused, Params{ParamOption: recursion.Option})
+		return gitRefusal{recursion, GitRecursionRefused, Params{ParamOption: recursion.Option}}, true
 	}
 	var commandConfig gitenv.CommandConfigRefusalError
 	if errors.As(err, &commandConfig) {
-		return m.localizeRefusal(lang, commandConfig, GitCommandConfigRefused, Params{ParamVerb: commandConfig.Verb, ParamKey: commandConfig.Key})
+		return gitRefusal{commandConfig, GitCommandConfigRefused, Params{ParamVerb: commandConfig.Verb, ParamKey: commandConfig.Key}}, true
 	}
 	var programOption gitenv.ProgramOptionRefusalError
 	if errors.As(err, &programOption) {
-		return m.localizeRefusal(lang, programOption, GitProgramOptionRefused, Params{ParamOption: programOption.Option})
+		return gitRefusal{programOption, GitProgramOptionRefused, Params{ParamOption: programOption.Option}}, true
 	}
 	var origin gitenv.OriginRefusalError
 	if errors.As(err, &origin) {
-		return m.localizeRefusal(lang, origin, GitOriginRefused, Params{ParamOrigin: origin.Origin})
+		return gitRefusal{origin, GitOriginRefused, Params{ParamOrigin: origin.Origin}}, true
 	}
 	var globalOption gitenv.UnknownGlobalOptionError
 	if errors.As(err, &globalOption) {
-		return m.localizeRefusal(lang, globalOption, GitGlobalOptionRefused, Params{ParamOption: globalOption.Option})
+		return gitRefusal{globalOption, GitGlobalOptionRefused, Params{ParamOption: globalOption.Option}}, true
 	}
 	var redirect gitenv.GlobalRedirectRefusalError
 	if errors.As(err, &redirect) {
-		return m.localizeRefusal(lang, redirect, GitRedirectRefused, Params{ParamOption: redirect.Option})
+		return gitRefusal{redirect, GitRedirectRefused, Params{ParamOption: redirect.Option}}, true
 	}
 	var verb gitenv.UnknownVerbError
 	if errors.As(err, &verb) {
-		return m.localizeRefusal(lang, verb, GitVerbRefused, Params{ParamVerb: verb.Verb})
+		return gitRefusal{verb, GitVerbRefused, Params{ParamVerb: verb.Verb}}, true
 	}
 	var environment gitenv.EnvironmentConfigRefusalError
 	if errors.As(err, &environment) {
-		return m.localizeRefusal(lang, environment, GitEnvironmentRefused, Params{ParamKey: environment.Key})
+		return gitRefusal{environment, GitEnvironmentRefused, Params{ParamKey: environment.Key}}, true
 	}
 	var settings gitenv.SettingsError
 	if errors.As(err, &settings) {
-		return m.localizeRefusal(lang, settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()})
+		return gitRefusal{settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()}}, true
 	}
-	return "", "", false
+	return gitRefusal{}, false
 }
 
-func (m *Messages) localizeRefusal(lang i18n.Language, refusal error, key Key, params Params) (string, string, bool) {
-	local, err := m.Text(lang, key, params)
-	if err != nil {
+// IsGitRefusal reports whether err carries a typed refusal of the gitenv package.
+func IsGitRefusal(err error) bool {
+	_, found := findGitRefusal(err)
+	return found
+}
+
+// GitRefusal returns the English and lang texts of the typed gitenv refusal in err, and false when it carries none or cannot be rendered.
+func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bool) {
+	found, ok := findGitRefusal(err)
+	if !ok {
 		return "", "", false
 	}
-	return refusal.Error(), local, true
+	local, textErr := m.Text(lang, found.key, found.params)
+	if textErr != nil {
+		return "", "", false
+	}
+	return found.refusal.Error(), local, true
 }

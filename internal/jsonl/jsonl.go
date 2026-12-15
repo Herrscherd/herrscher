@@ -13,9 +13,6 @@ import (
 	"sync"
 )
 
-// MaxRecordLine is the longest line, newline included, that the journal writes and reads back.
-const MaxRecordLine = 2 << 20
-
 var appendMu sync.Mutex
 
 // Rotation says when a journal moves its file aside. A zero Bytes never rotates; otherwise a record that would take the file past Bytes starts a new file, and at least one generation is kept beside it.
@@ -72,6 +69,8 @@ func (j Journal) Hold() (*Writer, error) {
 
 // Append writes record as it is, with no newline added or repaired, rotating the journal first when the record would take it past the rotation size. It serves a byte stream whose chunks split lines, which a line-oriented append would corrupt.
 func (w *Writer) Append(record []byte) error {
+	appendMu.Lock()
+	defer appendMu.Unlock()
 	info, err := w.file.Stat()
 	if err != nil {
 		return err

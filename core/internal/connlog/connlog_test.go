@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 type entry struct {
@@ -278,7 +280,7 @@ func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
 
 func TestHasCallsIgnoresJournalsHoldingOnlyLinesTooLong(t *testing.T) {
 	store, _ := openStore(t)
-	journal := strings.Repeat("a", maxJournalLine+1) + "\n" + strings.Repeat("b", maxJournalLine+1) + "\n"
+	journal := strings.Repeat("a", jsonl.MaxRecordLine+1) + "\n" + strings.Repeat("b", jsonl.MaxRecordLine+1) + "\n"
 	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
@@ -350,9 +352,9 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
-	if !errors.Is(err, ErrRecordTooLarge) {
-		t.Fatalf("Append = %v, want ErrRecordTooLarge", err)
+	_, err = store.Append(connection, recordOfLineLength(t, jsonl.MaxRecordLine+1))
+	if !errors.Is(err, jsonl.ErrRecordTooLarge) {
+		t.Fatalf("Append = %v, want jsonl.ErrRecordTooLarge", err)
 	}
 	after, err := os.ReadFile(store.path(connection))
 	if err != nil {
@@ -376,7 +378,7 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
-	appendAll(t, store, connection, recordOfLineLength(t, maxJournalLine), entry{Seq: 2})
+	appendAll(t, store, connection, recordOfLineLength(t, jsonl.MaxRecordLine), entry{Seq: 2})
 
 	records, _, err := store.Read(connection, 0)
 	if err != nil {
@@ -385,13 +387,13 @@ func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 2 {
 		t.Fatalf("read %v, want [1 2]", got)
 	}
-	if len(records[0]) != maxJournalLine-1 {
-		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), maxJournalLine-1)
+	if len(records[0]) != jsonl.MaxRecordLine-1 {
+		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), jsonl.MaxRecordLine-1)
 	}
 }
 
 func TestReadSkipsALineTooLongToReadBack(t *testing.T) {
-	tooLong := strings.Repeat("a", maxJournalLine+1)
+	tooLong := strings.Repeat("a", jsonl.MaxRecordLine+1)
 	tests := []struct {
 		name    string
 		journal string
@@ -448,7 +450,7 @@ func TestReadOfALineTooLongKeepsMemoryBounded(t *testing.T) {
 }
 
 func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
-	tooLong := strings.Repeat("a", maxJournalLine+1) + "\n"
+	tooLong := strings.Repeat("a", jsonl.MaxRecordLine+1) + "\n"
 	valid := `{"seq":1}` + "\n"
 	tests := []struct {
 		name    string
@@ -646,7 +648,7 @@ func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
 			skipped, err = store.SkippedLines(connection)
 			return err
 		})
-		appendRaw(t, store, connection, strings.Repeat("a", maxJournalLine+1)+"\n")
+		appendRaw(t, store, connection, strings.Repeat("a", jsonl.MaxRecordLine+1)+"\n")
 		if err := held.finish(t); err != nil {
 			t.Fatalf("held SkippedLines: %v", err)
 		}

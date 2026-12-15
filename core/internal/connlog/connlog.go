@@ -2,7 +2,6 @@
 package connlog
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,7 +13,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Herrscherd/herrscher/internal/boundedlines"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 const (
@@ -23,15 +22,11 @@ const (
 	maxJournal          = 1 << 20
 	journalSuffix       = ".jsonl"
 	rotatedSuffix       = ".1"
-	maxJournalLine      = 2 * maxJournal
 	maxUnrotatedJournal = 2 * maxJournal
 )
 
 // ErrEncode reports a record that could not be written as one JSON line.
 var ErrEncode = errors.New("connection journal record is not encodable")
-
-// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read keeps, so Read would skip it.
-var ErrRecordTooLarge = errors.New("connection journal record is too large to read back")
 
 // ErrRotationBlocked reports a journal that stays past twice its size limit because a reader holds it open and it cannot rotate.
 var ErrRotationBlocked = errors.New("connection journal rotation is blocked")
@@ -59,15 +54,15 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir, checkpoint: func() {}}, nil
 }
 
-// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read would skip, and reports in the result a rotation deferred while the record is kept.
+// Append writes record as one JSON line, refusing with jsonl.ErrRecordTooLarge a line Read would skip, and reports in the result a rotation deferred while the record is kept.
 func (s *Store) Append(connection string, record any) (AppendResult, error) {
-	line, err := json.Marshal(record)
+	encoded, err := json.Marshal(record)
 	if err != nil {
 		return AppendResult{}, errors.Join(ErrEncode, err)
 	}
-	line = append(line, '\n')
-	if len(line) > maxJournalLine {
-		return AppendResult{}, fmt.Errorf("%w: %d bytes, limit %d", ErrRecordTooLarge, len(line), maxJournalLine)
+	line, err := jsonl.AsRecord(encoded)
+	if err != nil {
+		return AppendResult{}, err
 	}
 
 	s.mu.Lock()
@@ -84,8 +79,8 @@ func (s *Store) Append(connection string, record any) (AppendResult, error) {
 			return AppendResult{}, err
 		}
 	}
-	if err := appendLine(path, line); err != nil {
-		return AppendResult{}, err
+	if _, err := jsonl.New(path, fileMode, jsonl.Rotation{}).AppendRecord(line); err != nil {
+		return AppendResult{}, fmt.Errorf("write connection journal: %w", err)
 	}
 	return result, nil
 }
@@ -214,8 +209,8 @@ func closeParts(parts []journalPart) error {
 
 func containsRecord(source io.Reader) (bool, error) {
 	found := false
-	err := forEachLine(source, func(line []byte, tooLong bool) bool {
-		found = !tooLong && isRecord(line)
+	err := scanRecords(source, func(record jsonl.Record) bool {
+		found = !record.TooLong
 		return found
 	})
 	return found, err
@@ -223,8 +218,8 @@ func containsRecord(source io.Reader) (bool, error) {
 
 func countSkipped(source io.Reader) (int, error) {
 	skipped := 0
-	err := forEachLine(source, func(_ []byte, tooLong bool) bool {
-		if tooLong {
+	err := scanRecords(source, func(record jsonl.Record) bool {
+		if record.TooLong {
 			skipped++
 		}
 		return false
@@ -247,54 +242,14 @@ func fileSize(path string) (int64, error) {
 	return info.Size(), nil
 }
 
-func appendLine(path string, line []byte) error {
-	file, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_CREATE|os.O_RDWR, fileMode)
-	if err != nil {
-		return fmt.Errorf("open connection journal: %w", err)
-	}
-	writeErr := writeTerminatedLine(file, line)
-	closeErr := file.Close()
-	if err := errors.Join(writeErr, closeErr); err != nil {
-		return fmt.Errorf("write connection journal: %w", err)
-	}
-	return nil
-}
-
-func writeTerminatedLine(file *os.File, line []byte) error {
-	terminated, err := endsWithNewline(file)
-	if err != nil {
-		return err
-	}
-	if !terminated {
-		line = append([]byte{'\n'}, line...)
-	}
-	_, err = file.Write(line)
-	return err
-}
-
-func endsWithNewline(file *os.File) (bool, error) {
-	info, err := file.Stat()
-	if err != nil {
-		return false, fmt.Errorf("inspect connection journal: %w", err)
-	}
-	if info.Size() == 0 {
-		return true, nil
-	}
-	last := make([]byte, 1)
-	if _, err := file.ReadAt(last, info.Size()-1); err != nil {
-		return false, fmt.Errorf("read connection journal tail: %w", err)
-	}
-	return last[0] == '\n', nil
-}
-
 func scanJournal(source io.Reader) ([]json.RawMessage, int, error) {
 	var records []json.RawMessage
 	skipped := 0
-	err := forEachLine(source, func(line []byte, tooLong bool) bool {
-		if tooLong {
+	err := scanRecords(source, func(record jsonl.Record) bool {
+		if record.TooLong {
 			skipped++
-		} else if record, ok := validRecord(line); ok {
-			records = append(records, record)
+		} else {
+			records = append(records, record.Data)
 		}
 		return false
 	})
@@ -304,29 +259,9 @@ func scanJournal(source io.Reader) ([]json.RawMessage, int, error) {
 	return records, skipped, nil
 }
 
-func forEachLine(source io.Reader, visit func(line []byte, tooLong bool) bool) error {
-	lines := boundedlines.New(source, maxJournalLine)
-	for {
-		line, err := lines.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("read connection journal: %w", err)
-		}
-		if visit(line.Data, line.TooLong) {
-			return nil
-		}
+func scanRecords(source io.Reader, visit func(jsonl.Record) bool) error {
+	if err := jsonl.ScanRecords(source, visit); err != nil {
+		return fmt.Errorf("read connection journal: %w", err)
 	}
-}
-
-func isRecord(line []byte) bool {
-	return json.Valid(bytes.TrimSpace(line))
-}
-
-func validRecord(line []byte) (json.RawMessage, bool) {
-	if !isRecord(line) {
-		return nil, false
-	}
-	return json.RawMessage(bytes.Clone(bytes.TrimSpace(line))), true
+	return nil
 }

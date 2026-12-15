@@ -14,7 +14,7 @@ const (
 )
 
 func TestKeyExpressionsAreDeclaredConstants(t *testing.T) {
-	found, err := keyguard.Violations("../..", "./core/...", localizedPackagePath, "Key", clitextPackagePath+".ExternalKey", clitextPackagePath+".DeclaredKey", hostPackagePath+".catalogKey")
+	found, err := keyguard.Violations("../..", "./...", localizedPackagePath, "Key", clitextPackagePath+".ExternalKey", clitextPackagePath+".DeclaredKey", hostPackagePath+".catalogKey")
 	if err != nil {
 		t.Fatal(err)
 	}

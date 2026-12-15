@@ -155,14 +155,16 @@ func checkKeyConversions(t *testing.T, path string, constants map[string]bool) {
 	}
 }
 
-var keyBoundaries = map[string]bool{
-	"clitext.ExternalKey": true,
-	"host.catalogKey":     true,
-}
-
 func isKeyBoundary(decl ast.Decl, pkg string) bool {
 	fn, isFunc := decl.(*ast.FuncDecl)
-	return isFunc && fn.Recv == nil && keyBoundaries[pkg+"."+fn.Name.Name]
+	if !isFunc || fn.Recv != nil {
+		return false
+	}
+	switch pkg + "." + fn.Name.Name {
+	case "clitext.ExternalKey", "host.catalogKey":
+		return true
+	}
+	return false
 }
 
 func isKeyConversion(fun ast.Expr, set keyFileScope) bool {

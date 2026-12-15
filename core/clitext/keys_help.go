@@ -329,6 +329,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpApproveAllow:                   nil,
 		CmdHelpApproveAsk:                     nil,
 		CmdHelpApproveDeny:                    nil,
+		CmdHelpApproveGranted:                 nil,
 		CmdHelpApproveList:                    nil,
 		CmdHelpApproveMode:                    {ParamModes},
 		CmdHelpApproveRule:                    nil,

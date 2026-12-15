@@ -403,6 +403,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"access.refusal.identity_unlinked":   nil,
 		"access.refusal.generic":             nil,
 		"access.refusal.name_taken":          nil,
+		"approval.ledger_failed":             {"Error"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

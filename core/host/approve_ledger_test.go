@@ -17,15 +17,17 @@ func (l *countingLedger) RecordApproval(time.Time) error {
 	return l.err
 }
 
-func pendingApprovalFor(table *approvalTable, id string, answer chan approvalVerdict, deadline time.Time) {
-	table.m[id] = &pendingApproval{id: id, deadline: deadline, answer: answer}
+const pendingApprovalID = "a1"
+
+func pendingApprovalFor(table *approvalTable, answer chan approvalVerdict, deadline time.Time) {
+	table.m[pendingApprovalID] = &pendingApproval{id: pendingApprovalID, deadline: deadline, answer: answer}
 }
 
 func TestSettleApprovalCountsAnAllow(t *testing.T) {
 	ledger := &countingLedger{}
 	table := newApprovalTable(io.Discard).withLedger(ledger)
-	pendingApprovalFor(table, "a1", make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
-	if !settleApproval(table, "a1", approvalAnswer{scope: scopeOnce}) {
+	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
+	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 		t.Fatal("an answer to a pending approval must be delivered")
 	}
 	if ledger.grants != 1 {
@@ -36,8 +38,8 @@ func TestSettleApprovalCountsAnAllow(t *testing.T) {
 func TestSettleApprovalDoesNotCountADeny(t *testing.T) {
 	ledger := &countingLedger{}
 	table := newApprovalTable(io.Discard).withLedger(ledger)
-	pendingApprovalFor(table, "a1", make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
-	if !settleApproval(table, "a1", approvalAnswer{scope: scopeDeny}) {
+	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
+	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeDeny}) {
 		t.Fatal("a deny must be delivered")
 	}
 	if ledger.grants != 0 {
@@ -48,10 +50,10 @@ func TestSettleApprovalDoesNotCountADeny(t *testing.T) {
 func TestSettleApprovalDoesNotCountAnAnswerThatWasNotDelivered(t *testing.T) {
 	cases := map[string]func(*approvalTable){
 		"nobody waits for the verdict": func(table *approvalTable) {
-			pendingApprovalFor(table, "a1", make(chan approvalVerdict), time.Now().Add(time.Hour))
+			pendingApprovalFor(table, make(chan approvalVerdict), time.Now().Add(time.Hour))
 		},
 		"the deadline has passed": func(table *approvalTable) {
-			pendingApprovalFor(table, "a1", make(chan approvalVerdict, 1), time.Now().Add(-time.Hour))
+			pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(-time.Hour))
 		},
 		"the approval is unknown": func(*approvalTable) {},
 	}
@@ -60,7 +62,7 @@ func TestSettleApprovalDoesNotCountAnAnswerThatWasNotDelivered(t *testing.T) {
 			ledger := &countingLedger{}
 			table := newApprovalTable(io.Discard).withLedger(ledger)
 			setup(table)
-			if settleApproval(table, "a1", approvalAnswer{scope: scopeOnce}) {
+			if settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 				t.Fatal("the answer must not be reported as delivered")
 			}
 			if ledger.grants != 0 {
@@ -74,8 +76,8 @@ func TestSettleApprovalWarnsWhenTheGrantCannotBeCounted(t *testing.T) {
 	var warnings bytes.Buffer
 	ledger := &countingLedger{err: io.ErrShortWrite}
 	table := newApprovalTable(&warnings).withLedger(ledger).withMessages(newHostMessages(), testLanguage())
-	pendingApprovalFor(table, "a1", make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
-	if !settleApproval(table, "a1", approvalAnswer{scope: scopeOnce}) {
+	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
+	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 		t.Fatal("the answer is delivered even when the count fails")
 	}
 	if warnings.Len() == 0 {

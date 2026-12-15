@@ -121,6 +121,7 @@ const fakeLoadOutput = "1.50 0.00 0.00 1/100 1\n"
 
 type outputRunner struct {
 	resourcesRunner
+
 	output string
 }
 

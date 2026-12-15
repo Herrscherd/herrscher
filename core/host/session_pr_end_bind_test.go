@@ -33,10 +33,8 @@ func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) 
 	}
 	lang := fixedLanguage(i18n.English)
 	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	watcher.Run(ctx)
-	watcher.Run(ctx)
+	watcher.round(t.Context())
+	watcher.round(t.Context())
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 	if notified := endNotifiedOf(t, st); notified != prTestNumber {

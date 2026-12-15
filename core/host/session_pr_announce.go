@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"log/slog"
 	"maps"
 	"slices"
@@ -125,7 +126,12 @@ func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecor
 	return nil
 }
 
-func (p sessionPRs) announceHeldEnd(name string) {
+func (p sessionPRs) announceHeldEnd(ctx context.Context, name string) {
+	release, err := p.refreshes.acquire(ctx, name)
+	if err != nil {
+		return
+	}
+	defer release()
 	sess, ok := p.store.FindSession(name)
 	if !ok {
 		return

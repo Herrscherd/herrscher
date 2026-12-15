@@ -112,8 +112,7 @@ func (w *prWatcher) Run(ctx context.Context) {
 	ticker := time.NewTicker(prWatchScan)
 	defer ticker.Stop()
 	for {
-		w.announceHeldEnds()
-		w.scan(ctx)
+		w.round(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -122,12 +121,17 @@ func (w *prWatcher) Run(ctx context.Context) {
 	}
 }
 
-func (w *prWatcher) announceHeldEnds() {
+func (w *prWatcher) round(ctx context.Context) {
+	w.announceHeldEnds(ctx)
+	w.scan(ctx)
+}
+
+func (w *prWatcher) announceHeldEnds(ctx context.Context) {
 	if !w.prs.notices.bound() {
 		return
 	}
 	for _, name := range w.prs.notices.takeHeldEnds() {
-		w.prs.announceHeldEnd(name)
+		w.prs.announceHeldEnd(ctx, name)
 	}
 }
 

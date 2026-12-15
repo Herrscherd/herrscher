@@ -7,17 +7,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
-	prs := sessionPRs{store: st, notices: notices}
+	prs := replayPRs(st, notices)
 	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
@@ -27,7 +24,7 @@ func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
-	(&prWatcher{prs: prs}).announceHeldEnds()
+	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 	want := []contracts.Arg{contracts.Text(nameParam, escapeLine(testSession)), contracts.Text(numberParam, strconv.Itoa(prTestNumber+1))}
@@ -39,7 +36,7 @@ func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing
 func TestHeldEndReplayIsSilentWhenTheCurrentPullRequestIsNotEnded(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
-	prs := sessionPRs{store: st, notices: notices}
+	prs := replayPRs(st, notices)
 	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
@@ -49,7 +46,7 @@ func TestHeldEndReplayIsSilentWhenTheCurrentPullRequestIsNotEnded(t *testing.T) 
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
-	(&prWatcher{prs: prs}).announceHeldEnds()
+	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
 
 	if len(recorder.events) != 0 {
 		t.Fatalf("published %d events for a session whose current pull request is open, want none", len(recorder.events))
@@ -74,10 +71,22 @@ func TestTakeHeldEndsEmptiesTheHeldSet(t *testing.T) {
 	}
 }
 
+func TestTakeHeldEndsReturnsNamesSorted(t *testing.T) {
+	notices := &sessionNotices{}
+	names := []string{"sess-h", "sess-g", "sess-f", "sess-e", "sess-d", "sess-c", "sess-b", "sess-a"}
+	for _, name := range names {
+		notices.holdEndUntilBound(name)
+	}
+
+	if got := notices.takeHeldEnds(); !slices.Equal(got, []string{"sess-a", "sess-b", "sess-c", "sess-d", "sess-e", "sess-f", "sess-g", "sess-h"}) {
+		t.Fatalf("take = %v, want the held names sorted", got)
+	}
+}
+
 func TestHeldEndReplayAnnouncesOnceAcrossRepeatedReplays(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
-	prs := sessionPRs{store: st, notices: notices}
+	prs := replayPRs(st, notices)
 	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
@@ -86,8 +95,8 @@ func TestHeldEndReplayAnnouncesOnceAcrossRepeatedReplays(t *testing.T) {
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
 	watcher := &prWatcher{prs: prs}
-	watcher.announceHeldEnds()
-	watcher.announceHeldEnds()
+	watcher.announceHeldEnds(t.Context())
+	watcher.announceHeldEnds(t.Context())
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 }
@@ -108,32 +117,91 @@ func TestHeldEndAlreadyHeldAtTheLimitIsNotCountedAsLost(t *testing.T) {
 	}
 }
 
-func TestEndHeldWhileTheWatcherRunsBeforeBindIsAnnouncedOnce(t *testing.T) {
+func TestHeldEndSurvivesAnUnboundRoundWhenItsSessionIsGone(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
-	prs := sessionPRs{store: st, notices: notices}
+	prs := replayPRs(st, notices)
 	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
-	lang := fixedLanguage(i18n.English)
-	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	watcher.Run(ctx)
+	if err := st.RemoveSession(testSession); err != nil {
+		t.Fatal(err)
+	}
+
+	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
 
 	if held := heldEndCount(notices); held != 1 {
-		t.Fatalf("held %d ends after the watcher ran before the bind, want 1: the end must wait for the socket", held)
+		t.Fatalf("held %d ends after a round before the bind, want 1: the unbound round must not take the end", held)
 	}
+}
+
+func TestHeldEndIsAnnouncedByTheFirstRoundAfterTheBind(t *testing.T) {
+	st := openedSessionState(t)
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+	watcher := &prWatcher{prs: prs, store: st}
+
+	watcher.round(t.Context())
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a round before the bind, want 1", held)
+	}
+
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
-	watcher.announceHeldEnds()
-	watcher.announceHeldEnds()
+	watcher.round(t.Context())
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 	if notified := endNotifiedOf(t, st); notified != prTestNumber {
-		t.Fatalf("end notified flag = %d after the replay, want %d", notified, prTestNumber)
+		t.Fatalf("end notified flag = %d after the first round once bound, want %d", notified, prTestNumber)
 	}
+
+	watcher.round(t.Context())
+	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
+}
+
+func TestHeldEndAnnouncementWaitsForThePullRequestRefresh(t *testing.T) {
+	st := openedSessionState(t)
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+
+	release, err := prs.refreshes.acquire(t.Context(), testSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		prs.announceHeldEnd(ctx, testSession)
+	}()
+	cancel()
+	<-done
+	release()
+
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events while the refresh of the session was held, want none", len(recorder.events))
+	}
+	if notified := endNotifiedOf(t, st); notified != 0 {
+		t.Fatalf("end notified flag = %d while the refresh was held, want 0", notified)
+	}
+
+	prs.announceHeldEnd(t.Context(), testSession)
+	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
+}
+
+func replayPRs(st *state.State, notices *sessionNotices) sessionPRs {
+	return sessionPRs{store: st, notices: notices, refreshes: newRefreshLocks()}
 }
 
 func heldEndCount(n *sessionNotices) int {

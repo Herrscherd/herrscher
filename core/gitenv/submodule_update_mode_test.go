@@ -1,7 +1,9 @@
 package gitenv_test
 
 import (
+	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -14,11 +16,42 @@ func TestSubmoduleUpdateModeIsTheLastOneGitReads(t *testing.T) {
 	repo := t.TempDir()
 	gitenvtest.Git(t, repo, "init", "-q")
 	gitenvtest.Git(t, repo, "config", key, "!touch marker")
-	got, err := gitenv.NeutralisedSettingsOf(t.Context(), repo)
+	want := gitGlobalValue(t, key)
+	cmd := gitenv.CommandIn(t.Context(), repo, "status")
+	if cmd.Err != nil {
+		t.Fatal(cmd.Err)
+	}
+	if got := configPairsFor(cmd.Env, key); !slices.Equal(got, []string{want}) {
+		t.Fatalf("command sets %v for %s, want the mode git reads from the global configuration: %q", got, key, want)
+	}
+}
+
+func gitGlobalValue(t *testing.T, key string) string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "git", "config", "--global", "--get", key).Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("git config --global --get %s: %v", key, err)
 	}
-	if want := []string{key + "=rebase"}; !slices.Equal(got, want) {
-		t.Fatalf("got %v, want %v: git reads the last update mode of the global configuration", got, want)
+	return strings.TrimSpace(string(out))
+}
+
+func configPairsFor(env []string, key string) []string {
+	names := map[string]string{}
+	values := map[string]string{}
+	for _, entry := range env {
+		name, value, _ := strings.Cut(entry, "=")
+		if index, found := strings.CutPrefix(name, "GIT_CONFIG_KEY_"); found {
+			names[index] = value
+		}
+		if index, found := strings.CutPrefix(name, "GIT_CONFIG_VALUE_"); found {
+			values[index] = value
+		}
 	}
+	var got []string
+	for index, name := range names {
+		if name == key {
+			got = append(got, values[index])
+		}
+	}
+	return got
 }

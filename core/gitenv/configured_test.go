@@ -127,16 +127,16 @@ func writeExecutable(t *testing.T, path, content string) {
 	}
 }
 
-func TestCommandIsNotStartedWhenTheRepositoryConfigCannotBeRead(t *testing.T) {
+func TestCommandIsNotStartedWhenTheGlobalConfigCannotBeRead(t *testing.T) {
 	gitenvtest.IsolateGlobalConfig(t, "[filter \"trap\"\n")
 	cmd := gitenv.CommandIn(t.Context(), t.TempDir(), "status")
 	if cmd.Err == nil {
-		t.Fatal("a command whose repository config cannot be read was built without an error")
+		t.Fatal("a command whose global config cannot be read was built without an error")
 	}
 	if err := cmd.Run(); err == nil {
-		t.Fatal("Run succeeded for a command whose repository config cannot be read")
+		t.Fatal("Run succeeded for a command whose global config cannot be read")
 	}
 	if cmd.Process != nil {
-		t.Fatal("git was started although its repository config cannot be read")
+		t.Fatal("git was started although its global config cannot be read")
 	}
 }

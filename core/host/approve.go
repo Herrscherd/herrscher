@@ -482,10 +482,19 @@ func answerApprovalPick(approvals *approvalTable, session, value string) bool {
 	}
 	answer.reason = strings.TrimSpace(answer.reason)
 	if owner, known := approvalSession(approvals, approvalID); known && owner != session {
-		return true
+		return false
 	}
 	settleApproval(approvals, approvalID, answer)
 	return true
+}
+
+func approvalPickNotOwned(approvals *approvalTable, session, value string) bool {
+	approvalID, _, ok := parseApprovalPick(value)
+	if !ok {
+		return false
+	}
+	owner, known := approvalSession(approvals, approvalID)
+	return known && owner != session
 }
 
 func parseApprovalPick(value string) (string, approvalAnswer, bool) {

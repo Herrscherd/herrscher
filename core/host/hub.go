@@ -623,6 +623,9 @@ func (h *hub) Pick(name, value string) bool {
 	if answerApprovalPick(h.approvals, name, value) {
 		return true
 	}
+	if approvalPickNotOwned(h.approvals, name, value) {
+		return false
+	}
 	return h.sessions.pick(name, value)
 }
 

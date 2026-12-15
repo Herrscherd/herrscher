@@ -3896,6 +3896,16 @@
     "other": "command socket: empty response"
   },
   {
+    "id": "cli.host.fault.command_socket_absent",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket absent)",
+    "other": "no daemon listens on the command socket"
+  },
+  {
+    "id": "cli.host.fault.approval_not_owned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval not owned)",
+    "other": "approval belongs to another session"
+  },
+  {
     "id": "cli.host.fault.no_gateway_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no gateway plugin)",
     "other": "no gateway plugin registered"

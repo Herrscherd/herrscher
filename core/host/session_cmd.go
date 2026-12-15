@@ -231,6 +231,9 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 				}
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}
+			if approvalPickNotOwned(approvals, name, value) {
+				return contracts.Result{}, wrapHost(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, map[string]any{nameParam: name})
+			}
 			if answerApprovalPick(approvals, name, value) || sessions.pick(name, value) {
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}

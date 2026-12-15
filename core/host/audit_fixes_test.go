@@ -23,7 +23,7 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 		answered bool
 	}{
 		{name: "own session answers", owner: "alpha", clicker: "alpha", swallowd: true, answered: true},
-		{name: "other session cannot answer", owner: "alpha", clicker: "beta", swallowd: true, answered: false},
+		{name: "other session cannot answer", owner: "alpha", clicker: "beta", swallowd: false, answered: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

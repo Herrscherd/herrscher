@@ -12,6 +12,7 @@ const (
 	msgApprovalNoRuleStore         messageKey = "approval.no_rule_store"
 	msgApprovalOperatorRefused     messageKey = "approval.operator_refused"
 	msgApprovalPlanMode            messageKey = "approval.plan_mode"
+	msgApprovalPickNotOwned        messageKey = "approval.pick_not_owned"
 	msgApprovalPolicyDenied        messageKey = "approval.policy_denied"
 	msgApprovalPrompt              messageKey = "approval.prompt"
 	msgApprovalRefusalCancelled    messageKey = "approval.refusal.cancelled"

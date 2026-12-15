@@ -6,14 +6,18 @@ const (
 	CmdParamSessionRevertPath = "cli.help.param.session.revert.path"
 	CmdParamSessionRevertHash = "cli.help.param.session.revert.hash"
 
-	SessionRevertBadPath   = "cli.session.revert.bad_path"
-	SessionRevertGitDir    = "cli.session.revert.git_dir"
-	SessionRevertBadHash   = "cli.session.revert.bad_hash"
-	SessionRevertAbsent    = "cli.session.revert.absent"
-	SessionRevertSymlink   = "cli.session.revert.symlink"
-	SessionRevertUntracked = "cli.session.revert.untracked"
-	SessionRevertStale     = "cli.session.revert.stale"
-	SessionRevertFailed    = "cli.session.revert.failed"
+	SessionRevertBadPath         = "cli.session.revert.bad_path"
+	SessionRevertGitDir          = "cli.session.revert.git_dir"
+	SessionRevertBadHash         = "cli.session.revert.bad_hash"
+	SessionRevertAbsent          = "cli.session.revert.absent"
+	SessionRevertSymlink         = "cli.session.revert.symlink"
+	SessionRevertUntracked       = "cli.session.revert.untracked"
+	SessionRevertStale           = "cli.session.revert.stale"
+	SessionRevertFailed          = "cli.session.revert.failed"
+	SessionRevertSubmodule       = "cli.session.revert.submodule"
+	SessionRevertUnstaged        = "cli.session.revert.unstaged"
+	SessionRevertUnsupportedMode = "cli.session.revert.unsupported_mode"
+	SessionRevertMalformedTree   = "cli.session.revert.malformed_tree"
 )
 
 func sessionRevertKeys() map[Key][]string {
@@ -30,5 +34,10 @@ func sessionRevertKeys() map[Key][]string {
 		SessionRevertUntracked: {ParamName, ParamPath},
 		SessionRevertStale:     {ParamName, ParamPath},
 		SessionRevertFailed:    {ParamName, ParamPath},
+		SessionRevertSubmodule: {ParamName, ParamPath},
+		SessionRevertUnstaged:  {ParamName, ParamPath},
+
+		SessionRevertUnsupportedMode: {ParamName, ParamPath},
+		SessionRevertMalformedTree:   {ParamName, ParamPath},
 	}
 }

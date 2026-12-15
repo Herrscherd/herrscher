@@ -152,12 +152,42 @@ and the subject of the new commit.
 
 `herrscher session revert --name <session> --path <file> --hash <fingerprint>`
 puts one tracked file back to its last commit, in the index and in the worktree.
-The fingerprint is the `git hash-object` of the file's current content, as the
-caller read it: the daemon recomputes it and refuses the revert, touching
-nothing, when the file changed since. The check protects against a stale view
-of the session, not against an agent that rewrites the file while the revert
-runs: the fingerprint check and the restore are two git calls, not one atomic
-step. A repository whose local or worktree configuration sets `core.worktree`
+Each call covers one path: a later call that is refused leaves the reverts made
+before it in place. The fingerprint is the `git hash-object` of the file's
+current content, as the caller read it: the daemon recomputes it first and
+refuses the revert, touching nothing, when the file changed since. The file is
+then rebuilt in a temporary file in the same folder. A regular file gets the
+content git would check out for the last commit, and the permissions git gives a
+checkout under the process umask (`0644` or `0755` with a umask of `022`). A
+symbolic link is restored as a symbolic link to the target the last commit
+records. Just before that temporary file replaces the file by a rename, the verb
+checks that the path still names the folder that holds the temporary file, and
+that the file in that folder hashes to the fingerprint. The file is never
+truncated or rewritten in place: a reader that already holds the old file keeps
+its content. A write that lands before this check is detected, the revert is
+refused with the stale error, and the file keeps what was written: no restore
+and no rollback happens in silence. A temporary file never outlives the call: it
+is removed whenever it is not put in place, when the revert is refused, when the
+rename fails, and even when the folder was moved in the meantime. The index is
+reset to the last commit only after the file has been replaced, so a refused
+revert leaves the index and the worktree alone. A path whose last commit records
+a submodule is refused with its own error, since a submodule is not restored.
+
+On Windows, a rename cannot replace a file that another process holds open. The
+revert then fails with the failed error and overwrites nothing.
+
+What is not bounded is the time between that check and the rename, which runs
+one `git hash-object` process and then the rename. The verb does not hold a lock
+on the file or the folder, so a change made in that time is not detected. A
+write to the file is overwritten without a trace. A move of the folder is not
+detected either: the rename then lands in the moved folder, while the index
+reset still targets the path, so the reset may apply to another file. A write
+made after the rename goes to the old file, which is no longer at the path, so
+it is lost to whoever holds it open. If the index reset fails after the file was
+replaced, the verb reports that the file was restored but the index was not, and
+the worktree already holds the last commit.
+
+A repository whose local or worktree configuration sets `core.worktree`
 to a directory other than its own is refused by every session git command, so
 git never works in a directory other than the repository's own working tree.
 The check follows symbolic links: a `.git` that links to a git directory outside

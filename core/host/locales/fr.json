@@ -904,6 +904,11 @@
     "other": "approbations : règle d'état \"{{.Rule}}\" retirée, elle ne s'applique plus"
   },
   {
+    "id": "warn.approvals_locked_rule",
+    "description": "Une règle verrouillée par la configuration ne s'analyse plus et n'est pas appliquée",
+    "other": "approbations : règle verrouillée \"{{.Rule}}\" ignorée, elle ne s'analyse pas"
+  },
+  {
     "id": "warn.context_limit_env",
     "description": "The context window override in the environment is invalid",
     "other": "herrscher serve : {{.Name}} ignoré, la fenêtre par défaut du fournisseur s'applique"

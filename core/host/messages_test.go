@@ -253,6 +253,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgWarnApprovalsUnreadable):         {"Path"},
 		string(msgWarnApprovalsFile):               {"Path"},
 		string(msgWarnApprovalsStateRule):          {"Rule"},
+		string(msgWarnApprovalsLockedRule):         {"Rule"},
 		string(msgWarnContextLimitEnv):             {"Name"},
 		string(msgWarnContextLimitUnknownVendor):   {"Name"},
 		string(msgWarnHistoryPortMissing):          {"Name"},

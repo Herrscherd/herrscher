@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -158,7 +160,11 @@ func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *
 	if err != nil {
 		return "", err
 	}
-	return renderRules(cliMessages, lang, rules, asJSON)
+	views := make([]ruleView, 0, len(rules))
+	for _, rule := range rules {
+		views = append(views, ruleView{Rule: rule, Origin: state.OriginSession})
+	}
+	return renderRules(cliMessages, lang, views, asJSON)
 }
 
 func rulesOfSession(store *state.State, session string) ([]string, error) {
@@ -174,6 +180,9 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 	if err != nil {
 		return "", err
 	}
+	if isLockedRule(parsed.String()) {
+		return "", lockedRuleRefusal(cliMessages, lang, parsed.String())
+	}
 	removed, err := store.RemoveApprovalRule(parsed.String())
 	if err != nil {
 		return "", err
@@ -184,22 +193,105 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
-	return renderRules(cliMessages, lang, st.ApprovalRules(), asJSON)
+func lockedRuleRefusal(cliMessages *clitext.Messages, lang i18n.Language, rule string) error {
+	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), cause: lockedRuleError{Rule: rule}}
 }
 
-func renderRules(cliMessages *clitext.Messages, lang i18n.Language, rules []string, asJSON bool) (string, error) {
-	if asJSON {
-		if rules == nil {
-			rules = []string{}
+func isLockedRule(rule string) bool {
+	locked, _ := parseLockedRules(configuredLockedRules())
+	for _, lockedRule := range locked {
+		if lockedRule.String() == rule {
+			return true
 		}
-		encoded, err := json.Marshal(rules)
+	}
+	return false
+}
+
+func configuredLockedRules() []string {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		return nil
+	}
+	return cfg.LockedRules()
+}
+
+type lockedRuleIssue struct {
+	raw string
+	err error
+}
+
+func parseLockedRules(raw []string) ([]approval.Rule, []lockedRuleIssue) {
+	var rules []approval.Rule
+	var issues []lockedRuleIssue
+	for _, text := range raw {
+		rule, err := approval.ParseRule(text)
+		if err != nil {
+			issues = append(issues, lockedRuleIssue{raw: text, err: err})
+			continue
+		}
+		rules = append(rules, rule)
+	}
+	return rules, issues
+}
+
+func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
+	views := lockedRuleViews()
+	for _, entry := range st.ApprovalRuleEntries() {
+		if hasRule(views, entry.Rule) {
+			continue
+		}
+		views = append(views, ruleView{Rule: entry.Rule, Origin: entry.Origin, Date: dateText(entry.Added)})
+	}
+	return renderRules(cliMessages, lang, views, asJSON)
+}
+
+func lockedRuleViews() []ruleView {
+	locked, _ := parseLockedRules(configuredLockedRules())
+	views := make([]ruleView, 0, len(locked))
+	for _, rule := range locked {
+		views = append(views, ruleView{Rule: rule.String(), Origin: state.OriginLocked})
+	}
+	return views
+}
+
+func hasRule(views []ruleView, rule string) bool {
+	for _, view := range views {
+		if view.Rule == rule {
+			return true
+		}
+	}
+	return false
+}
+
+func dateText(added time.Time) string {
+	if added.IsZero() {
+		return ""
+	}
+	return added.Format(time.RFC3339)
+}
+
+type ruleView struct {
+	Rule   string `json:"rule"`
+	Origin string `json:"origin"`
+	Date   string `json:"date"`
+}
+
+func renderRules(cliMessages *clitext.Messages, lang i18n.Language, views []ruleView, asJSON bool) (string, error) {
+	if asJSON {
+		if views == nil {
+			views = []ruleView{}
+		}
+		encoded, err := json.Marshal(views)
 		return string(encoded), err
 	}
-	if len(rules) == 0 {
+	if len(views) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
 	}
-	return "- " + strings.Join(rules, "\n- "), nil
+	texts := make([]string, 0, len(views))
+	for _, view := range views {
+		texts = append(texts, view.Rule)
+	}
+	return "- " + strings.Join(texts, "\n- "), nil
 }
 
 func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {
@@ -207,7 +299,7 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 	if err != nil {
 		return "", err
 	}
-	if err := store.AddApprovalRule(parsed.String()); err != nil {
+	if err := store.AddApprovalRuleFrom(parsed.String(), state.OriginManual); err != nil {
 		return "", err
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
@@ -354,6 +446,11 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		}
 		daemon = append(daemon, rule)
 	}
+	locked, lockedIssues := parseLockedRules(configuredLockedRules())
+	for _, issue := range lockedIssues {
+		warnLive(messages, warn, lang, msgWarnApprovalsLockedRule, map[string]any{ruleParam: issue.raw, detailParam: issue.err})
+	}
+	daemon = append(daemon, locked...)
 	daemon = append(daemon, mcpToolPolicy(hostState)...)
 	if !hostState.ExecutionDefaults().Subagents {
 		daemon = append(daemon, approval.Rule{Decision: approval.Deny, Tool: approval.SubagentTool})

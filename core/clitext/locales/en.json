@@ -3836,6 +3836,11 @@
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
   },
   {
+    "id": "cli.host.fault.approve_rule_locked",
+    "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
+    "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"
+  },
+  {
     "id": "cli.host.fault.seed_without_approval_desk",
     "description": "Erreur d'un seed refusé car son runtime n'a pas de bureau d'approbation, son pont refuserait chaque outil sans consulter personne",
     "other": "the seed runtime has no approval desk"

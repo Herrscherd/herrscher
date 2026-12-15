@@ -904,6 +904,11 @@
     "other": "approvals: state rule \"{{.Rule}}\" dropped, it no longer applies"
   },
   {
+    "id": "warn.approvals_locked_rule",
+    "description": "A rule locked by the configuration no longer parses and is not enforced",
+    "other": "approvals: locked rule \"{{.Rule}}\" ignored, it does not parse"
+  },
+  {
     "id": "warn.context_limit_env",
     "description": "The context window override in the environment is invalid",
     "other": "herrscher serve: {{.Name}} ignored, the vendor default window applies"

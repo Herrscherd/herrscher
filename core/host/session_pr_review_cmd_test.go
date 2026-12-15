@@ -99,6 +99,7 @@ func TestReviewVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
 }
 
 func requireRedirectRefused(t *testing.T, verb reviewVerb, setup func(t *testing.T, dir, bare, decoy string)) {
+	t.Helper()
 	dir, bare, decoy := redirectFixture(t)
 	setup(t, dir, bare, decoy)
 	trace := traceGit(t)

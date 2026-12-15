@@ -39,6 +39,7 @@ type Tally struct {
 	LastTs     string
 	LastDone   string
 	LastText   string
+	FirstUser  string
 	LastUser   string
 	LastReply  string
 	LastTurnMs int
@@ -77,6 +78,9 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	case "user":
 		t.Messages++
 		t.LastUser = clipText(entry.Text)
+		if t.FirstUser == "" {
+			t.FirstUser = clipText(entry.Text)
+		}
 	}
 }
 

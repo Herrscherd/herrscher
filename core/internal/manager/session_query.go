@@ -33,6 +33,7 @@ type sessionJSON struct {
 	Resumable    bool              `json:"resumable"`
 	Usage        *usageJSON        `json:"usage,omitempty"`
 	Task         string            `json:"task,omitempty"`
+	Brief        string            `json:"brief,omitempty"`
 	PullRequest  *pullRequestJSON  `json:"pullRequest,omitempty"`
 }
 

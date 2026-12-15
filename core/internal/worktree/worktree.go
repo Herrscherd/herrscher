@@ -306,7 +306,7 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 		if force {
 			recovered, recoverErr := w.recoverEmptyOrphan(ctx, repo, name)
 			if recoverErr != nil {
-				return NewFailure(w.messages, clitext.WorktreeOrphanRecovery, clitext.Params{clitext.ParamRemove: removeErr, clitext.ParamRecovery: recoverErr}, recoverErr)
+				return NewFailure(w.messages, clitext.WorktreeOrphanRecovery, nil, errors.Join(removeErr, recoverErr))
 			}
 			if recovered {
 				return nil

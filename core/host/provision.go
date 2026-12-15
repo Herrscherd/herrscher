@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -201,19 +202,36 @@ type hostReport struct {
 	Notes       []string `json:"notes,omitempty"`
 }
 
-func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion string) hostReport {
+type checkNotes struct {
+	messages *clitext.Messages
+	lang     i18n.Language
+}
+
+func (n checkNotes) text(key clitext.Key, params clitext.Params) string {
+	text, err := n.messages.Text(n.lang, key, params)
+	if err != nil {
+		return string(key)
+	}
+	return text
+}
+
+func (n checkNotes) caused(key clitext.Key, cause error) string {
+	return n.text(key, nil) + n.messages.CauseDetail(n.lang, cause)
+}
+
+func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion string, notes checkNotes) hostReport {
 	rep := hostReport{Host: host.Name, SSH: host.SSH}
 	if _, err := capture(ctx, run, valueTrue); err != nil {
-		rep.Notes = append(rep.Notes, err.Error())
+		rep.Notes = append(rep.Notes, notes.caused(clitext.HostFaultUnreachable, err))
 		return rep
 	}
 	rep.Reachable = true
 	var binary binaryCheck
 	var workspace, git checkStep
 	together(
-		func() { binary = checkBinary(ctx, run, host, wantVersion) },
-		func() { workspace = checkWorkspace(ctx, run, host) },
-		func() { git = checkGit(ctx, run) },
+		func() { binary = checkBinary(ctx, run, host, wantVersion, notes) },
+		func() { workspace = checkWorkspace(ctx, run, host, notes) },
+		func() { git = checkGit(ctx, run, notes) },
 	)
 	rep.Herrscher, rep.Drift = binary.version, binary.drift
 	rep.Workspace, rep.Git = workspace.ok, git.ok
@@ -234,34 +252,38 @@ type checkStep struct {
 	notes []string
 }
 
-func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersion string) binaryCheck {
+func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersion string, notes checkNotes) binaryCheck {
 	if host.Bin == "" {
-		return binaryCheck{notes: []string{"no herrscher provisioned: run `host provision " + host.Name + "`"}}
+		return binaryCheck{notes: []string{notes.text(clitext.HostCheckNoProvision, clitext.Params{clitext.ParamHost: host.Name})}}
 	}
 	if _, err := capture(ctx, run, host.Bin, "--help"); err != nil {
-		return binaryCheck{notes: []string{"the provisioned herrscher does not answer --help: " + err.Error()}}
+		return binaryCheck{notes: []string{notes.caused(clitext.HostCheckUnanswered, err)}}
 	}
 	check := binaryCheck{version: host.Version}
 	if wantVersion != "" && host.Version != wantVersion {
 		check.drift = true
-		check.notes = []string{"provisioned " + host.Version + " but the source is at " + wantVersion + ": run `host provision " + host.Name + "`"}
+		check.notes = []string{notes.text(clitext.HostCheckDrift, clitext.Params{
+			clitext.ParamVersion: host.Version,
+			clitext.ParamSource:  wantVersion,
+			clitext.ParamHost:    host.Name,
+		})}
 	}
 	return check
 }
 
-func checkWorkspace(ctx context.Context, run hostRunner, host state.Host) checkStep {
+func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes checkNotes) checkStep {
 	if host.Workspace == "" {
-		return checkStep{notes: []string{"no workspace configured"}}
+		return checkStep{notes: []string{notes.text(clitext.HostCheckNoWorkspace, nil)}}
 	}
 	if _, err := capture(ctx, run, "test", "-d", host.Workspace); err != nil {
-		return checkStep{notes: []string{"workspace " + host.Workspace + " is not a directory over there"}}
+		return checkStep{notes: []string{notes.text(clitext.HostCheckWorkspaceMissing, clitext.Params{clitext.ParamPath: host.Workspace})}}
 	}
 	return checkStep{ok: true}
 }
 
-func checkGit(ctx context.Context, run hostRunner) checkStep {
+func checkGit(ctx context.Context, run hostRunner, notes checkNotes) checkStep {
 	if _, err := capture(ctx, run, "git", "--version"); err != nil {
-		return checkStep{notes: []string{"git is not on the remote PATH"}}
+		return checkStep{notes: []string{notes.text(clitext.HostCheckGitMissing, nil)}}
 	}
 	return checkStep{ok: true}
 }

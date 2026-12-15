@@ -4443,7 +4443,7 @@
   {
     "id": "cli.worktree.orphan_recovery",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_recovery)",
-    "other": "{{.Remove}} ; récupération du répertoire orphelin vide : {{.Recovery}}"
+    "other": "la suppression du worktree a échoué, puis le répertoire orphelin vide n'a pas pu être récupéré"
   },
   {
     "id": "cli.worktree.orphan_remove",
@@ -7808,6 +7808,36 @@
     "id": "cli.host.resources.unreadable",
     "description": "Warning of host check, the CPU and RAM of a host could not be read",
     "other": "l'hôte {{.Host}} : le processeur et la RAM n'ont pas pu être lus, les derniers chiffres mesurés sont conservés"
+  },
+  {
+    "id": "cli.host.check.no_provision",
+    "description": "Note of host check, no herrscher binary is provisioned on the host",
+    "other": "aucun herrscher installé : lancez `host provision {{.Host}}`"
+  },
+  {
+    "id": "cli.host.check.unanswered",
+    "description": "Note of host check, the provisioned herrscher binary does not answer --help, its technical cause follows",
+    "other": "le herrscher installé ne répond pas à --help"
+  },
+  {
+    "id": "cli.host.check.drift",
+    "description": "Note of host check, the provisioned version differs from the source checkout",
+    "other": "installé {{.Version}} mais les sources sont à {{.Source}} : lancez `host provision {{.Host}}`"
+  },
+  {
+    "id": "cli.host.check.no_workspace",
+    "description": "Note of host check, no workspace is configured for the host",
+    "other": "aucun répertoire de travail configuré"
+  },
+  {
+    "id": "cli.host.check.workspace_missing",
+    "description": "Note of host check, the configured workspace is not a directory on the host",
+    "other": "le répertoire de travail {{.Path}} n'est pas un répertoire là-bas"
+  },
+  {
+    "id": "cli.host.check.git_missing",
+    "description": "Note of host check, git is not on the PATH of the host",
+    "other": "git n'est pas dans le PATH distant"
   },
   {
     "id": "cli.host.key.unpinned",

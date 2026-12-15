@@ -20,7 +20,8 @@ import (
 )
 
 func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout) error {
-	return addVerbs(reg,
+	return addVerbs(
+		reg,
 		hostAddVerb(messages, cliMessages, lang, warn, hostState, layout),
 		hostListVerb(cliMessages, lang, hostState),
 		hostCheckVerb(messages, cliMessages, lang, warn, hostState, layout),
@@ -181,7 +182,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	if err != nil {
 		return "", err
 	}
-	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store))
+	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store), checkNotes{messages: cliMessages, lang: lang()})
 	var answering hostRunner
 	if rep.Reachable {
 		answering = run

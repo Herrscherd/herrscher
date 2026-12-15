@@ -4443,7 +4443,7 @@
   {
     "id": "cli.worktree.orphan_recovery",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_recovery)",
-    "other": "{{.Remove}}; empty-orphan recovery: {{.Recovery}}"
+    "other": "removing the worktree failed, then the empty orphan directory could not be recovered"
   },
   {
     "id": "cli.worktree.orphan_remove",
@@ -7823,6 +7823,36 @@
     "id": "cli.host.resources.unreadable",
     "description": "Warning of host check, the CPU and RAM of a host could not be read",
     "other": "host {{.Host}}: the CPU and RAM could not be read, the last measured figures are kept"
+  },
+  {
+    "id": "cli.host.check.no_provision",
+    "description": "Note of host check, no herrscher binary is provisioned on the host",
+    "other": "no herrscher provisioned: run `host provision {{.Host}}`"
+  },
+  {
+    "id": "cli.host.check.unanswered",
+    "description": "Note of host check, the provisioned herrscher binary does not answer --help, its technical cause follows",
+    "other": "the provisioned herrscher does not answer --help"
+  },
+  {
+    "id": "cli.host.check.drift",
+    "description": "Note of host check, the provisioned version differs from the source checkout",
+    "other": "provisioned {{.Version}} but the source is at {{.Source}}: run `host provision {{.Host}}`"
+  },
+  {
+    "id": "cli.host.check.no_workspace",
+    "description": "Note of host check, no workspace is configured for the host",
+    "other": "no workspace configured"
+  },
+  {
+    "id": "cli.host.check.workspace_missing",
+    "description": "Note of host check, the configured workspace is not a directory on the host",
+    "other": "workspace {{.Path}} is not a directory over there"
+  },
+  {
+    "id": "cli.host.check.git_missing",
+    "description": "Note of host check, git is not on the PATH of the host",
+    "other": "git is not on the remote PATH"
   },
   {
     "id": "cli.host.key.unpinned",

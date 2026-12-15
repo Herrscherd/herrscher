@@ -17,6 +17,12 @@ const (
 	HostResourcesLine         = "cli.host.resources.line"
 	HostResourcesUnknown      = "cli.host.resources.unknown"
 	HostResourcesUnreadable   = "cli.host.resources.unreadable"
+	HostCheckNoProvision      = "cli.host.check.no_provision"
+	HostCheckUnanswered       = "cli.host.check.unanswered"
+	HostCheckDrift            = "cli.host.check.drift"
+	HostCheckNoWorkspace      = "cli.host.check.no_workspace"
+	HostCheckWorkspaceMissing = "cli.host.check.workspace_missing"
+	HostCheckGitMissing       = "cli.host.check.git_missing"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
 	HostWarnUnpinned          = "cli.host.warn.unpinned"
@@ -105,6 +111,12 @@ func hostKeyKeys() map[Key][]string {
 		HostResourcesLine:         {ParamCores, ParamMemory},
 		HostResourcesUnknown:      nil,
 		HostResourcesUnreadable:   {ParamHost},
+		HostCheckNoProvision:      {ParamHost},
+		HostCheckUnanswered:       nil,
+		HostCheckDrift:            {ParamVersion, ParamSource, ParamHost},
+		HostCheckNoWorkspace:      nil,
+		HostCheckWorkspaceMissing: {ParamPath},
+		HostCheckGitMissing:       nil,
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnUnpinned:          {ParamHost},

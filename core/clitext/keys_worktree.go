@@ -2,11 +2,9 @@ package clitext
 
 // Names of the params of the worktree messages.
 const (
-	ParamRef      = "Ref"
-	ParamTip      = "Tip"
-	ParamRemove   = "Remove"
-	ParamRecovery = "Recovery"
-	ParamRoot     = "Root"
+	ParamRef  = "Ref"
+	ParamTip  = "Tip"
+	ParamRoot = "Root"
 )
 
 // Keys of the worktree package, rendered through worktree.FailureError.
@@ -69,7 +67,7 @@ func worktreeKeys() map[Key][]string {
 		WorktreeAddFailed:                {ParamOutput},
 		WorktreePruneFailed:              {ParamOutput},
 		WorktreeRemoveFailed:             {ParamOutput},
-		WorktreeOrphanRecovery:           {ParamRemove, ParamRecovery},
+		WorktreeOrphanRecovery:           nil,
 		WorktreeOrphanRemove:             {ParamPath},
 		WorktreeInspect:                  {ParamPath},
 		WorktreeBranchUnreadable:         {ParamPath},

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 type memoryNotes struct {
@@ -121,6 +122,7 @@ func TestASecondConnectorsWriteIsAskedUnderItsCanonicalSubjectAndJournaled(t *te
 }
 
 func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
+	t.Setenv(language.EnvVar, "en")
 	rig, store := newNotesRig(t, connectors.AccessRead)
 	rig.refusedWithoutAQuestion(t, "notes", "put", "mine", "ideas/today", "--text", "overwritten")
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
@@ -142,17 +144,11 @@ func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
 
 func journalsRefusedWrite(t *testing.T, log string) bool {
 	t.Helper()
-	messages := clitext.NewMessages()
-	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		refused, err := messages.Text(lang, clitext.HostConnectorOutcomeRefused, nil)
-		if err != nil {
-			t.Fatalf("outcome text in %v: %v", lang, err)
-		}
-		if strings.Contains(log, "put mine:ideas/today  "+refused) {
-			return true
-		}
+	refused, err := clitext.NewMessages().Text(i18n.English, clitext.HostConnectorOutcomeRefused, nil)
+	if err != nil {
+		t.Fatalf("outcome text in English: %v", err)
 	}
-	return false
+	return strings.Contains(log, "put mine:ideas/today  "+refused)
 }
 
 func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *testing.T) {

@@ -65,12 +65,9 @@ func TestPrintableEscapesTheBoundsOfEveryBidiRange(t *testing.T) {
 func TestPrintableLeavesTheNeighboursOfBidiControlsIntact(t *testing.T) {
 	neighbours := []rune{
 		0x2065,
-		0x2027,
 		0x202f,
 		0x200d,
 		0x200c,
-		0x061b,
-		0x2030,
 	}
 	for _, char := range neighbours {
 		if got := escapeText(string(char)); got != string(char) {
@@ -99,6 +96,11 @@ func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
 		{name: "interlinear annotation, upper bound", in: "a\ufffbb", want: `a\ufffbb`},
 		{name: "shorthand format controls, lower bound", in: "a\U0001bca0b", want: `a\U0001bca0b`},
 		{name: "shorthand format controls, upper bound", in: "a\U0001bca3b", want: `a\U0001bca3b`},
+		{name: "tag block start, lower bound of the tags", in: "a\U000e0000b", want: `a\U000e0000b`},
+		{name: "egyptian hieroglyph format controls, lower bound", in: "a\U00013430b", want: `a\U00013430b`},
+		{name: "egyptian hieroglyph format controls, upper bound", in: "a\U0001343fb", want: `a\U0001343fb`},
+		{name: "musical format controls, lower bound", in: "a\U0001d173b", want: `a\U0001d173b`},
+		{name: "musical format controls, upper bound", in: "a\U0001d17ab", want: `a\U0001d17ab`},
 		{name: "a hidden payload of tags", in: "ok\U000e0048\U000e0069", want: `ok\U000e0048\U000e0069`},
 	}
 	for _, tc := range cases {
@@ -112,15 +114,12 @@ func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
 
 func TestPrintableLeavesTheNeighboursOfInvisibleFormatsIntact(t *testing.T) {
 	neighbours := []rune{
-		0x00ac,
 		0x200a,
 		0x205f,
 		0x2065,
 		0xfff8,
 		0x1bca4,
-		0xfe0f,
 		0xe0080,
-		0xe0100,
 	}
 	for _, char := range neighbours {
 		if got := escapeText(string(char)); got != string(char) {

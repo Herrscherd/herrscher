@@ -12,17 +12,6 @@ const hexDigits = "0123456789abcdef"
 const (
 	nibbleShift = 4
 	nibbleMask  = 0x0f
-
-	arabicLetterMark   rune = 0x061c
-	leftToRightMark    rune = 0x200e
-	rightToLeftMark    rune = 0x200f
-	lineSeparator      rune = 0x2028
-	paragraphSeparator rune = 0x2029
-
-	softHyphen        rune = 0x00ad
-	mongolianVowelSep rune = 0x180e
-	zeroWidthSpace    rune = 0x200b
-	byteOrderMark     rune = 0xfeff
 )
 
 type runeRange struct {
@@ -31,19 +20,27 @@ type runeRange struct {
 }
 
 var bidiControlRanges = []runeRange{
-	{first: 0x202a, last: 0x202e},
+	{first: 0x061c, last: 0x061c},
+	{first: 0x200e, last: 0x200f},
+	{first: 0x2028, last: 0x202e},
 	{first: 0x2066, last: 0x2069},
 }
 
 var invisibleFormatRanges = []runeRange{
+	{first: 0x00ad, last: 0x00ad},
+	{first: 0x180e, last: 0x180e},
+	{first: 0x200b, last: 0x200b},
 	{first: 0x2060, last: 0x2064},
 	{first: 0x206a, last: 0x206f},
+	{first: 0xfeff, last: 0xfeff},
 	{first: 0xfff9, last: 0xfffb},
+	{first: 0x13430, last: 0x1343f},
 	{first: 0x1bca0, last: 0x1bca3},
+	{first: 0x1d173, last: 0x1d17a},
 	{first: 0xe0000, last: 0xe007f},
 }
 
-// Printed is text that has been through [Escape] or [EscapeLines], so it never carries a raw control to a terminal.
+// Printed is text that has been through [Escape] or [EscapeLines], so it never carries a raw control to a terminal, except the line feeds and tabulations of [EscapeLines].
 type Printed struct {
 	text string
 }
@@ -93,23 +90,7 @@ func isLayoutSpace(char rune) bool {
 }
 
 func isEscaped(char rune) bool {
-	return unicode.IsControl(char) || isBidiControl(char) || isInvisibleFormat(char)
-}
-
-func isInvisibleFormat(char rune) bool {
-	switch char {
-	case softHyphen, mongolianVowelSep, zeroWidthSpace, byteOrderMark:
-		return true
-	}
-	return inAnyRange(char, invisibleFormatRanges)
-}
-
-func isBidiControl(char rune) bool {
-	switch char {
-	case arabicLetterMark, leftToRightMark, rightToLeftMark, lineSeparator, paragraphSeparator:
-		return true
-	}
-	return inAnyRange(char, bidiControlRanges)
+	return unicode.IsControl(char) || inAnyRange(char, bidiControlRanges) || inAnyRange(char, invisibleFormatRanges)
 }
 
 func inAnyRange(char rune, ranges []runeRange) bool {

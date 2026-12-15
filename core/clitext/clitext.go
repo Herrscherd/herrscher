@@ -34,6 +34,18 @@ func ExternalKey(raw string) Key {
 	return Key(raw)
 }
 
+// DeclaredKey turns a message key that an external contract names, such as the
+// help of a command of this binary, into a Key only when a keys file declares it.
+func DeclaredKey(raw string) (Key, error) {
+	key := Key(raw)
+	if _, declared := sharedDeclaredKeys()[key]; !declared {
+		return "", fmt.Errorf("%w: %q", ErrUndeclaredKey, raw)
+	}
+	return key, nil
+}
+
+var sharedDeclaredKeys = sync.OnceValue(declaredKeys)
+
 // Params carries the named arguments of a message. Each entry fills the
 // {{.Name}} field of that name, and a count entry, named Count, selects the
 // plural form. Values are strings, booleans or integers.

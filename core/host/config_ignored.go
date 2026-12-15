@@ -12,24 +12,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-const (
-	fallbackParam = "Fallback"
-
-	fallbackUnsetKey messageKey = msgConfigFallbackUnset
-	fallbackOffKey   messageKey = msgConfigFallbackOff
-	fallbackAskKey   messageKey = msgConfigFallbackAsk
-)
+const fallbackParam = "Fallback"
 
 var errUnknownFallback = localized.NewSentinel(clitext.HostFaultConfigFallback, "no fallback is defined for this config value")
 
 func fallbackKey(fallback config.Fallback) (messageKey, error) {
 	switch fallback {
 	case config.FallbackUnset:
-		return fallbackUnsetKey, nil
+		return msgConfigFallbackUnset, nil
 	case config.FallbackOff:
-		return fallbackOffKey, nil
+		return msgConfigFallbackOff, nil
 	case config.FallbackAsk:
-		return fallbackAskKey, nil
+		return msgConfigFallbackAsk, nil
 	}
 	return "", fmt.Errorf("%w: %d", errUnknownFallback, int(fallback))
 }

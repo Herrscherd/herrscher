@@ -161,7 +161,7 @@ func isKeyBoundary(decl ast.Decl, pkg string) bool {
 		return false
 	}
 	switch pkg + "." + fn.Name.Name {
-	case "clitext.ExternalKey", "host.catalogKey":
+	case "clitext.ExternalKey", "clitext.DeclaredKey", "host.catalogKey":
 		return true
 	}
 	return false

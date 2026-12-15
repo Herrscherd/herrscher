@@ -83,8 +83,6 @@ const (
 	tokenConsumer
 )
 
-const approvalUnknownConsumer = msgApprovalUnknownConsumer
-
 func consumerBound(consumer approvalConsumer) (time.Duration, bool) {
 	switch consumer {
 	case bridgeConsumer:
@@ -114,7 +112,7 @@ func (d *approvalDesk) decideFor(ctx context.Context, consumer approvalConsumer,
 }
 
 func (d *approvalDesk) unknownConsumerReason() string {
-	return d.messages.text(d.lang(), approvalUnknownConsumer, nil)
+	return d.messages.text(d.lang(), msgApprovalUnknownConsumer, nil)
 }
 
 func (d *approvalDesk) askerWithin(session string, bound time.Duration) contracts.ApprovalAsker {

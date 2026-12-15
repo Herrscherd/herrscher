@@ -507,9 +507,13 @@ func (r *Registry) helpText(translator *clitext.Translator, path []string, helpK
 	if helpKey == "" {
 		return "", nil
 	}
-	key := clitext.Key(helpKey)
-	if r.Contributed(path) {
-		key = clitext.ExternalKey(helpKey)
+	key := clitext.ExternalKey(helpKey)
+	if !r.Contributed(path) {
+		declared, err := clitext.DeclaredKey(helpKey)
+		if err != nil {
+			return "", err
+		}
+		key = declared
 	}
 	return translator.Render(key, r.helpParams[key])
 }

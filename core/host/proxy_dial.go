@@ -4,8 +4,10 @@ import (
 	"context"
 	"io"
 	"os/exec"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
@@ -78,9 +80,25 @@ func (c *ProxyConn) CloseWrite() error {
 	return c.stdin.Close()
 }
 
-// Stderr is what the remote proxy wrote to its standard error, escaped so that the text is safe to display.
+// Stderr is the tail of the remote proxy's standard error, at most proxyStderrLimit bytes with control bytes written as Go escapes like \x1b, readable while ssh runs.
 func (c *ProxyConn) Stderr() string {
-	return escapeLines(c.stderr.String())
+	return tailWithin(escapeLines(c.stderr.String()), proxyStderrLimit)
+}
+
+func tailWithin(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	tail := text[len(text)-limit:]
+	if newline := strings.IndexByte(tail, '\n'); newline >= 0 {
+		return tail[newline+1:]
+	}
+	for start := 0; start < len(tail); start++ {
+		if utf8.RuneStart(tail[start]) {
+			return tail[start:]
+		}
+	}
+	return ""
 }
 
 // Close waits briefly for the ssh process to exit on its own, reporting its status,

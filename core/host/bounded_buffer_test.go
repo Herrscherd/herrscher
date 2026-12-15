@@ -80,7 +80,7 @@ func TestBoundedBufferCutOfAMultiByteRuneKeepsValidUTF8(t *testing.T) {
 	}
 }
 
-func TestBoundedBufferCutOfAKeptLineNeverSplitsAMultiByteRune(t *testing.T) {
+func TestBoundedBufferCutNeverSplitsAMultiByteRune(t *testing.T) {
 	buf := newBoundedBuffer(10)
 	writeAll(t, buf, "aé\n", "bbbbbbb\n")
 	if got := buf.String(); got != "bbbbbbb\n" || !utf8.ValidString(got) {

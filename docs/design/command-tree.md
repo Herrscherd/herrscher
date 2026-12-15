@@ -433,7 +433,7 @@ Règle de priorité : un verbe présent dans plusieurs listes (36 verbes dans `v
 
 Ce que la table des listes devient, pour les exceptions d'un rôle :
 
-- `ui prefs *`, `ui apps *`, `settings get`, `settings set`, `role *`, `device *`, `person *`, `connection *`, `org *`, `approve allow`, `approve deny`, `vault *` et les écritures MCP (`neverForSessions`) : `Sessions` et `Stewards` à `SessionNever`, sauf les exemptions déclarées sur le nœud. `mcp header` est dans la même liste : il est refusé aux sessions, et reste permis à `RoleOperator`.
+- `ui prefs *`, `ui apps *`, `settings get`, `settings set`, `role *`, `device *`, `person *`, `connection *`, `org *`, `approve allow`, `approve deny`, `approve defaults`, `vault *` et les écritures MCP (`neverForSessions`) : `Sessions` et `Stewards` à `SessionNever`, sauf les exemptions déclarées sur le nœud. `mcp header` est dans la même liste : il est refusé aux sessions, et reste permis à `RoleOperator`.
 - `approve rule`, `approve mode`, `session create`, `config set`, `config unset`, `env set`, `env unset` (`stewardAsks`) : `Stewards` à `SessionAsks`.
 - `session close`, `session archive`, `session interrupt` (`sessionLifecycleVerbs`, `authz.go:266`) : rôle minimum `RoleOperator`, `Sessions` et `Stewards` à `SessionAll` (§2, « Verbes que les sessions lancent aujourd'hui »).
 

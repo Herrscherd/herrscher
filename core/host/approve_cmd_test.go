@@ -25,7 +25,12 @@ func approveReg(t *testing.T, approvalTab *approvalTable, sessionTab *sessionTab
 
 func approveRegIn(t *testing.T, lang i18n.Language, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
 	t.Helper()
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	return approveRegOn(t, filepath.Join(t.TempDir(), "state.json"), lang, approvalTab, sessionTab)
+}
+
+func approveRegOn(t *testing.T, path string, lang i18n.Language, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
+	t.Helper()
+	st, err := state.LoadState(path)
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}

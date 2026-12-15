@@ -144,20 +144,59 @@ func (h *Handler) checkProjectOn(hostName, project string) error {
 	return h.hs.CheckProject(hostName, project)
 }
 
-func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
+type createChoices struct {
+	mode, base, lang string
+}
+
+func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return createRequest{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
+		return "", h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return createRequest{}, &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
+		return "", &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	if _, exists := h.st.FindSession(name); exists {
-		return createRequest{}, &SessionExistsError{Name: name}
+		return "", &SessionExistsError{Name: name}
 	}
 	if n := len(h.st.SnapshotSessions()); n >= maxSessions {
-		return createRequest{}, NewSessionLimitError(h.messages, maxSessions)
+		return "", NewSessionLimitError(h.messages, maxSessions)
+	}
+	return name, nil
+}
+
+func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, error) {
+	mode := strings.TrimSpace(input.Get("approvals"))
+	if mode == "" {
+		mode = h.defaultApprovalMode()
+	}
+	if modeErr := validateApprovalsMode(mode); modeErr != nil {
+		return createChoices{}, modeErr
+	}
+	base, _ := input.Lookup("base")
+	if baseErr := h.checkCreateBase(base); baseErr != nil {
+		return createChoices{}, baseErr
+	}
+	lang, err := parseSessionLanguage(input)
+	if err != nil {
+		return createChoices{}, err
+	}
+	return createChoices{mode: mode, base: base, lang: lang}, nil
+}
+
+func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
+	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
+	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	local := hostName == "" && !h.remoteBackend
+	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
+	return runtime, account, accountNotice, outageNotice
+}
+
+func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
+	name, err := h.parseCreateName(input)
+	if err != nil {
+		return createRequest{}, err
 	}
 	terminalOnly := input.Bool("terminal-only")
 	adopted, _ := input.Lookup("channel-id")
@@ -183,28 +222,17 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if cycleErr := checkParentCycle(name, options.parent, h.st.SnapshotSessions()); cycleErr != nil {
 		return createRequest{}, cycleErr
 	}
-	mode := strings.TrimSpace(input.Get("approvals"))
-	if modeErr := validateApprovalsMode(mode); modeErr != nil {
-		return createRequest{}, modeErr
-	}
-	base, _ := input.Lookup("base")
-	if baseErr := h.checkCreateBase(base); baseErr != nil {
-		return createRequest{}, baseErr
-	}
-	lang, err := parseSessionLanguage(input)
+	choices, err := h.parseCreateChoices(input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
-	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	local := hostName == "" && !h.remoteBackend
-	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
+	runtime, account, accountNotice, outageNotice := h.settleCreateAccount(ctx, runtime, hostName, planned, explicitAccount)
 	repo, _ := input.Lookup(repoParam)
 	return createRequest{
 		repo:     repo,
-		lang:     lang,
+		lang:     choices.lang,
 		name:     name,
-		base:     base,
+		base:     choices.base,
 		home:     home,
 		admin:    admin,
 		adopted:  adopted,
@@ -214,7 +242,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		account:  account,
 		notice:   accountNotice,
 		outage:   outageNotice,
-		mode:     mode,
+		mode:     choices.mode,
 		shared:   input.Bool("shared"),
 	}, nil
 }

@@ -12,14 +12,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const approvalDeskMargin = 30 * time.Second
-
 func bridgeDeskBound() time.Duration {
-	return BridgeApprovalWait() - approvalDeskMargin
+	return BridgeApprovalWait() - state.DeskAnswerMargin
 }
 
 func hookDeskBound() time.Duration {
-	return HookAnswerWait() - approvalDeskMargin
+	return HookAnswerWait() - state.DeskAnswerMargin
 }
 
 type approvalDesk struct {

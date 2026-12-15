@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	errPackageCount   = errors.New("keyguard: the directory does not load exactly one package")
-	errKeyTypeMissing = errors.New("keyguard: the key type is not declared in the package")
+	errPackageCount   = errors.New("keyguard: the pattern loads no package")
+	errKeyTypeMissing = errors.New("keyguard: the key type is not declared in the loaded packages")
 )
 
 const keysFilePrefix = "keys_"
@@ -24,58 +24,100 @@ const keysFilePrefix = "keys_"
 const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes |
 	packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps
 
-// Violations loads the package in dir without its tests and returns one message per constant
-// expression of the type keyName declared in keyPkg that is not an identifier of a constant
-// declared in a keys_*.go file. Implicit conversions count: a literal passed where the key type is
-// expected is refused as well. The empty key, the zero value that means no key, is not a catalogue
-// key and is accepted.
-func Violations(dir, keyPkg, keyName string) ([]string, error) {
-	loaded, err := packages.Load(&packages.Config{Mode: loadMode, Dir: dir}, ".")
+// Violations loads the packages matching pattern in dir, without their tests, and returns one message
+// per expression of the type keyName declared in keyPkg that is not an identifier of a constant
+// declared in a keys_*.go file. A literal passed where the key type is expected is refused, a
+// conversion of a runtime string to the key type is refused, and so is a constant that merely equals
+// a catalogue key. The conversions allowed to build a key from a runtime string are the functions
+// named in boundaries, written as import path and function name. The empty key, the zero value that
+// means no key, is not a catalogue key and is accepted.
+func Violations(dir, pattern, keyPkg, keyName string, boundaries ...string) ([]string, error) {
+	loaded, err := packages.Load(&packages.Config{Mode: loadMode, Dir: dir}, pattern)
 	if err != nil {
 		return nil, err
 	}
-	if len(loaded) != 1 {
-		return nil, fmt.Errorf("%w: %s loads %d", errPackageCount, dir, len(loaded))
+	if len(loaded) == 0 {
+		return nil, fmt.Errorf("%w: %s", errPackageCount, pattern)
 	}
-	pkg := loaded[0]
-	if len(pkg.Errors) > 0 {
-		return nil, pkg.Errors[0]
+	for _, pkg := range loaded {
+		if len(pkg.Errors) > 0 {
+			return nil, pkg.Errors[0]
+		}
 	}
-	keyType := lookupType(pkg, keyPkg, keyName)
+	keyType := keyTypeOf(loaded, keyPkg, keyName)
 	if keyType == nil {
-		return nil, fmt.Errorf("%w: %s.%s, from %s", errKeyTypeMissing, keyPkg, keyName, pkg.PkgPath)
+		return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, keyPkg, keyName)
+	}
+	allowed := make(map[string]bool, len(boundaries))
+	for _, name := range boundaries {
+		allowed[name] = true
 	}
 	var found []string
-	for _, file := range pkg.Syntax {
-		name := pkg.Fset.Position(file.Pos()).Filename
-		if isKeysFile(name) {
-			continue
+	for _, pkg := range loaded {
+		for _, file := range pkg.Syntax {
+			if isKeysFile(pkg.Fset.Position(file.Pos()).Filename) {
+				continue
+			}
+			for _, decl := range file.Decls {
+				if isBoundary(pkg.PkgPath, decl, allowed) {
+					continue
+				}
+				found = append(found, declViolations(pkg, decl, keyType)...)
+			}
 		}
-		found = append(found, fileViolations(pkg, file, keyType)...)
 	}
 	return found, nil
 }
 
-func lookupType(pkg *packages.Package, keyPkg, keyName string) types.Type {
-	owner := pkg
-	if pkg.PkgPath != keyPkg {
-		owner = pkg.Imports[keyPkg]
-	}
-	if owner == nil || owner.Types == nil {
+func keyTypeOf(loaded []*packages.Package, keyPkg, keyName string) types.Type {
+	seen := make(map[string]bool)
+	var visit func(pkg *packages.Package) types.Type
+	visit = func(pkg *packages.Package) types.Type {
+		if seen[pkg.PkgPath] {
+			return nil
+		}
+		seen[pkg.PkgPath] = true
+		if pkg.PkgPath == keyPkg {
+			if pkg.Types == nil {
+				return nil
+			}
+			if object := pkg.Types.Scope().Lookup(keyName); object != nil {
+				return object.Type()
+			}
+			return nil
+		}
+		for _, imported := range pkg.Imports {
+			if found := visit(imported); found != nil {
+				return found
+			}
+		}
 		return nil
 	}
-	object := owner.Types.Scope().Lookup(keyName)
-	if object == nil {
-		return nil
+	for _, pkg := range loaded {
+		if found := visit(pkg); found != nil {
+			return found
+		}
 	}
-	return object.Type()
+	return nil
 }
 
-func fileViolations(pkg *packages.Package, file *ast.File, keyType types.Type) []string {
+func isBoundary(pkgPath string, decl ast.Decl, allowed map[string]bool) bool {
+	fn, isFunc := decl.(*ast.FuncDecl)
+	return isFunc && fn.Recv == nil && allowed[pkgPath+"."+fn.Name.Name]
+}
+
+func declViolations(pkg *packages.Package, decl ast.Decl, keyType types.Type) []string {
 	var found []string
-	ast.Inspect(file, func(node ast.Node) bool {
+	ast.Inspect(decl, func(node ast.Node) bool {
 		expr, isExpr := node.(ast.Expr)
-		if !isExpr || isConversion(pkg, expr) {
+		if !isExpr {
+			return true
+		}
+		if call, isCall := expr.(*ast.CallExpr); isCall && isRuntimeConversion(pkg, call, keyType) {
+			found = append(found, fmt.Sprintf("%s: conversion %s builds a key from a runtime string", pkg.Fset.Position(expr.Pos()), types.ExprString(expr)))
+			return true
+		}
+		if isConversion(pkg, expr) {
 			return true
 		}
 		value, typed := pkg.TypesInfo.Types[expr]
@@ -89,6 +131,18 @@ func fileViolations(pkg *packages.Package, file *ast.File, keyType types.Type) [
 		return true
 	})
 	return found
+}
+
+func isRuntimeConversion(pkg *packages.Package, call *ast.CallExpr, keyType types.Type) bool {
+	if len(call.Args) != 1 || !pkg.TypesInfo.Types[call.Fun].IsType() {
+		return false
+	}
+	result, typed := pkg.TypesInfo.Types[call]
+	if !typed || !types.Identical(result.Type, keyType) {
+		return false
+	}
+	arg, typed := pkg.TypesInfo.Types[call.Args[0]]
+	return typed && arg.Value == nil && !types.Identical(arg.Type, keyType)
 }
 
 func isEmptyKey(value constant.Value) bool {

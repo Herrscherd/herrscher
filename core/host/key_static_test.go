@@ -18,13 +18,6 @@ const (
 	keyFilePrefix      = "keys_"
 )
 
-func TestHostKeyLiteralsNeverReachAKeyType(t *testing.T) {
-	catalog := hostCatalogIDs(t)
-	for _, path := range sourcesOutsideKeyFiles(t) {
-		checkHostKeySites(t, path, catalog)
-	}
-}
-
 func TestHostKeyConstantsMatchTheCatalogs(t *testing.T) {
 	constants := declaredHostKeys(t)
 	en := catalogIDSet(t, "en.json")
@@ -55,15 +48,6 @@ func TestHostKeyConstantsMatchTheCatalogs(t *testing.T) {
 			t.Errorf("constant %s is never used outside its keys file", name)
 		}
 	}
-}
-
-func hostCatalogIDs(t *testing.T) map[string]bool {
-	t.Helper()
-	ids := catalogIDSet(t, "en.json")
-	for id := range catalogIDSet(t, "fr.json") {
-		ids[id] = true
-	}
-	return ids
 }
 
 func catalogIDSet(t *testing.T, file string) map[string]bool {
@@ -131,34 +115,6 @@ func recordDeclaredKey(t *testing.T, path string, value *ast.ValueSpec, declared
 		t.Errorf("%s declared twice (%q and %q)", name, previous, id)
 	}
 	declared[name] = id
-}
-
-func checkHostKeySites(t *testing.T, path string, catalog map[string]bool) {
-	t.Helper()
-	parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ast.Inspect(parsed, func(node ast.Node) bool {
-		switch site := node.(type) {
-		case *ast.BasicLit:
-			if site.Kind != token.STRING {
-				return true
-			}
-			value, err := strconv.Unquote(site.Value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if catalog[value] {
-				t.Errorf("%s: literal %q is a host catalog key, reference its messageKey constant", path, value)
-			}
-		case *ast.CallExpr:
-			if isIdentNamed(site.Fun, messageKeyTypeName) {
-				t.Errorf("%s: messageKey(...) builds a key outside the keys files, declare a constant instead", path)
-			}
-		}
-		return true
-	})
 }
 
 func referencedIdentifiers(t *testing.T) map[string]bool {

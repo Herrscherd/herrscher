@@ -7,3 +7,5 @@ func bad() string {
 	use(messageKey("fixture.typo2"))
 	return use(local)
 }
+
+func forge(raw string) messageKey { return messageKey(raw) }

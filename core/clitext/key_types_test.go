@@ -7,10 +7,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/keyguard"
 )
 
-const localizedPackagePath = "github.com/Herrscherd/herrscher/core/localized"
+const (
+	localizedPackagePath = "github.com/Herrscherd/herrscher/core/localized"
+	clitextPackagePath   = "github.com/Herrscherd/herrscher/core/clitext"
+	hostPackagePath      = "github.com/Herrscherd/herrscher/core/host"
+)
 
 func TestKeyExpressionsAreDeclaredConstants(t *testing.T) {
-	found, err := keyguard.Violations(".", localizedPackagePath, "Key")
+	found, err := keyguard.Violations("../..", "./core/...", localizedPackagePath, "Key", clitextPackagePath+".ExternalKey", clitextPackagePath+".DeclaredKey", hostPackagePath+".catalogKey")
 	if err != nil {
 		t.Fatal(err)
 	}

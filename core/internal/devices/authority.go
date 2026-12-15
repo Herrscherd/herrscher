@@ -128,7 +128,9 @@ func unspecifiedHost(host string) bool {
 }
 
 func sweepTemporaries(dir string) error {
-	if err := atomicfile.SweepDir(dir, ".pem"); err != nil {
+	if err := atomicfile.WithRoot(dir, func(root *os.Root) error {
+		return atomicfile.SweepDirIn(root, ".pem")
+	}); err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
 	return nil

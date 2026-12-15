@@ -229,34 +229,22 @@ func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode,
 	return WriteIn(root, name, next, perm)
 }
 
-// Sweep removes the stale staging files of path. Every write through this package already sweeps the stale staging files of its own target, so Sweep serves only a file that may never be written again, such as one read at startup.
-func Sweep(path string) error {
-	if path == "" {
-		return nil
-	}
-	base := filepath.Base(path)
-	return sweepPath(filepath.Dir(path), func(name string) bool {
-		return isStagingName(name, base)
-	})
-}
-
-// SweepDir removes the stale staging files of the files in dir whose names end with suffix, with the same rules as Sweep.
-func SweepDir(dir, suffix string) error {
-	return sweepPath(dir, func(name string) bool {
-		return isSuffixedStagingName(name, suffix)
-	})
-}
-
-func sweepStaleStaging(root *os.Root, name string) {
-	err := sweepStagingIn(root, func(entry string) bool {
+// SweepIn removes the stale staging files of the file name inside root, with the rule every write through root already applies to its own target. It serves a file that may never be written again, such as one read at startup.
+func SweepIn(root *os.Root, name string) error {
+	return sweepStagingIn(root, func(entry string) bool {
 		return isStagingName(entry, name)
 	})
-	if err != nil {
-		slog.Debug("staging files not swept", "dir", root.Name(), "file", name, "err", err)
-	}
 }
 
-func sweepPath(dir string, isStaging func(name string) bool) error {
+// SweepDirIn removes the stale staging files of the files inside root whose names end with suffix, with the same rules as SweepIn.
+func SweepDirIn(root *os.Root, suffix string) error {
+	return sweepStagingIn(root, func(entry string) bool {
+		return isSuffixedStagingName(entry, suffix)
+	})
+}
+
+// WithRoot runs use on the root of dir, and does nothing when dir does not exist yet.
+func WithRoot(dir string, use func(root *os.Root) error) error {
 	root, err := os.OpenRoot(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -264,7 +252,13 @@ func sweepPath(dir string, isStaging func(name string) bool) error {
 	if err != nil {
 		return fmt.Errorf("sweep %s: %w", dir, err)
 	}
-	return errors.Join(sweepStagingIn(root, isStaging), root.Close())
+	return errors.Join(use(root), root.Close())
+}
+
+func sweepStaleStaging(root *os.Root, name string) {
+	if err := SweepIn(root, name); err != nil {
+		slog.Debug("staging files not swept", "dir", root.Name(), "file", name, "err", err)
+	}
 }
 
 func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
@@ -290,13 +284,6 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// SweepLogged runs Sweep and logs a failure at debug level, for callers that carry on whatever the sweep finds.
-func SweepLogged(path string) {
-	if err := Sweep(path); err != nil {
-		slog.Debug("staging files not swept", "path", path, "err", err)
-	}
 }
 
 // MakeScratch creates a private directory whose name starts with prefix inside base/rel, creating rel when it is missing, and returns its path with the function that removes it. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty.

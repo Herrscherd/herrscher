@@ -1,10 +1,18 @@
 package host
 
 import (
+	"os"
+
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func sweepTranscriptStaging(partDir string) {
-	logCleanup(atomicfile.SweepDir(state.TranscriptsDir(partDir), state.TranscriptSuffix))
+	logCleanup(sweepDirStaging(state.TranscriptsDir(partDir), state.TranscriptSuffix))
+}
+
+func sweepDirStaging(dir, suffix string) error {
+	return atomicfile.WithRoot(dir, func(root *os.Root) error {
+		return atomicfile.SweepDirIn(root, suffix)
+	})
 }

@@ -64,15 +64,15 @@ func TestSweepRemovesStaleStagingFilesOnly(t *testing.T) {
 	if err := os.Chtimes(stale, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := Sweep(path); err != nil {
-		t.Fatalf("Sweep: %v", err)
+	if err := sweepFile(path); err != nil {
+		t.Fatalf("sweepFile: %v", err)
 	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatalf("stale staging file survived the sweep: %v", err)
 	}
 	for _, name := range kept {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			t.Fatalf("Sweep removed %s, which is not a stale staging file of state.json: %v", name, err)
+			t.Fatalf("sweepFile removed %s, which is not a stale staging file of state.json: %v", name, err)
 		}
 	}
 }
@@ -84,11 +84,11 @@ func TestSweepKeepsAFreshStagingFile(t *testing.T) {
 	if err := os.WriteFile(live, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Sweep(path); err != nil {
-		t.Fatalf("Sweep: %v", err)
+	if err := sweepFile(path); err != nil {
+		t.Fatalf("sweepFile: %v", err)
 	}
 	if _, err := os.Stat(live); err != nil {
-		t.Fatalf("Sweep removed a staging file that a live writer may hold: %v", err)
+		t.Fatalf("sweepFile removed a staging file that a live writer may hold: %v", err)
 	}
 }
 
@@ -114,14 +114,14 @@ func TestSweepReportsARemovalFailure(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := Sweep(path); err == nil {
-		t.Fatal("Sweep of a stale file in a read-only directory returned no error")
+	if err := sweepFile(path); err == nil {
+		t.Fatal("sweepFile of a stale file in a read-only directory returned no error")
 	}
 }
 
 func TestSweepOfAMissingDirectoryIsNotAnError(t *testing.T) {
-	if err := Sweep(filepath.Join(t.TempDir(), "absent", "state.json")); err != nil {
-		t.Fatalf("Sweep of a missing directory: %v", err)
+	if err := sweepFile(filepath.Join(t.TempDir(), "absent", "state.json")); err != nil {
+		t.Fatalf("sweepFile of a missing directory: %v", err)
 	}
 }
 
@@ -162,8 +162,8 @@ func TestConcurrentSweepNeverFailsAWriter(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 20 {
-				if err := Sweep(path); err != nil {
-					t.Errorf("Sweep: %v", err)
+				if err := sweepFile(path); err != nil {
+					t.Errorf("sweepFile: %v", err)
 				}
 			}
 		}()
@@ -193,24 +193,24 @@ func TestSweepDirRemovesOnlyStaleStagingFilesOfTheSuffix(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := SweepDir(dir, ".jsonl"); err != nil {
-		t.Fatalf("SweepDir: %v", err)
+	if err := sweepDir(dir, ".jsonl"); err != nil {
+		t.Fatalf("sweepDir: %v", err)
 	}
 	for _, name := range stale {
 		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
-			t.Fatalf("SweepDir left the stale staging file %s: %v", name, err)
+			t.Fatalf("sweepDir left the stale staging file %s: %v", name, err)
 		}
 	}
 	for _, name := range slices.Concat(aged, kept) {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
-			t.Fatalf("SweepDir removed %s, which is not a stale staging file of a .jsonl target: %v", name, err)
+			t.Fatalf("sweepDir removed %s, which is not a stale staging file of a .jsonl target: %v", name, err)
 		}
 	}
 }
 
 func TestSweepDirOfAMissingDirectoryIsNotAnError(t *testing.T) {
-	if err := SweepDir(filepath.Join(t.TempDir(), "absent"), ".jsonl"); err != nil {
-		t.Fatalf("SweepDir of a missing directory: %v", err)
+	if err := sweepDir(filepath.Join(t.TempDir(), "absent"), ".jsonl"); err != nil {
+		t.Fatalf("sweepDir of a missing directory: %v", err)
 	}
 }
 
@@ -321,4 +321,16 @@ func TestUpdateKeepsEveryConcurrentChange(t *testing.T) {
 	if lines := strings.Count(string(raw), "\n"); lines != writers*rounds {
 		t.Fatalf("file holds %d changes, want %d: a concurrent update was lost", lines, writers*rounds)
 	}
+}
+
+func sweepFile(path string) error {
+	return WithRoot(filepath.Dir(path), func(root *os.Root) error {
+		return SweepIn(root, filepath.Base(path))
+	})
+}
+
+func sweepDir(dir, suffix string) error {
+	return WithRoot(dir, func(root *os.Root) error {
+		return SweepDirIn(root, suffix)
+	})
 }

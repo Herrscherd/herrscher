@@ -226,7 +226,7 @@ func CloseKeyProxy(ctx context.Context, log *slog.Logger, keys *keyproxy.Proxy) 
 }
 
 func loadHubState(opts Options, log *slog.Logger) (*state.State, error) {
-	logCleanup(atomicfile.Sweep(opts.StatePath))
+	logCleanup(sweepStateStaging(opts.StatePath))
 	store, err := state.LoadState(opts.StatePath, state.Logger(log))
 	if err != nil {
 		return nil, err
@@ -470,4 +470,13 @@ func boundGateways(all []Deps, kinds []string) []Deps {
 		}
 	}
 	return out
+}
+
+func sweepStateStaging(path string) error {
+	if path == "" {
+		return nil
+	}
+	return atomicfile.WithRoot(filepath.Dir(path), func(root *os.Root) error {
+		return atomicfile.SweepIn(root, filepath.Base(path))
+	})
 }

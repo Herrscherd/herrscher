@@ -103,7 +103,7 @@ func sweepUIAppDirs(dir string) {
 	}
 	for _, person := range people {
 		if person.IsDir() {
-			logCleanup(atomicfile.SweepDir(filepath.Join(dir, person.Name()), uiAppFileSuffix))
+			logCleanup(sweepDirStaging(filepath.Join(dir, person.Name()), uiAppFileSuffix))
 		}
 	}
 }

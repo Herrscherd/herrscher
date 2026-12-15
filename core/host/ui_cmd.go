@@ -337,7 +337,7 @@ type uiProfileRead struct {
 }
 
 func newUIProfiles(dir string, store *state.State) *uiProfiles {
-	logCleanup(atomicfile.SweepDir(dir, uiProfileSuffix))
+	logCleanup(sweepDirStaging(dir, uiProfileSuffix))
 	return &uiProfiles{dir: dir, store: store}
 }
 

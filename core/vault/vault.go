@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -189,8 +190,15 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 }
 
 func sweepStaging(dir string) {
-	for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
-		atomicfile.SweepLogged(filepath.Join(dir, name))
+	err := atomicfile.WithRoot(dir, func(root *os.Root) error {
+		var errs []error
+		for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
+			errs = append(errs, atomicfile.SweepIn(root, name))
+		}
+		return errors.Join(errs...)
+	})
+	if err != nil {
+		slog.Debug("staging files not swept", "dir", dir, "err", err)
 	}
 }
 

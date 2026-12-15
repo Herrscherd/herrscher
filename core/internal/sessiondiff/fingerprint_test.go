@@ -54,7 +54,7 @@ func TestDiffLeavesDeletedFileWithoutFingerprint(t *testing.T) {
 	}
 }
 
-func TestHashFilesReturnsNoFingerprintForEntriesThatAreNotRegularFiles(t *testing.T) {
+func TestUntrackedFingerprintSkipsEntriesThatAreNotRegularFiles(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "sub", "inner.txt"), "inner\n")
 	writeFile(t, filepath.Join(dir, "plain.txt"), "plain\n")
@@ -65,27 +65,103 @@ func TestHashFilesReturnsNoFingerprintForEntriesThatAreNotRegularFiles(t *testin
 	if err := os.Truncate(filepath.Join(dir, "huge.bin"), maxFingerprintBytes+1); err != nil {
 		t.Fatal(err)
 	}
+	shown := plainObjectPatch(t, dir)
 	cases := []struct {
-		name   string
-		file   File
-		wantOK bool
+		name string
+		file File
+		want string
 	}{
-		{name: "gitlink checkout is a directory", file: File{Path: "sub", Status: StatusModified}},
-		{name: "vanished entry", file: File{Path: "gone.txt", Status: StatusModified}},
-		{name: "deleted entry", file: File{Path: "a.txt", Status: StatusDeleted}},
-		{name: "symbolic link", file: File{Path: "link.txt", Status: StatusAdded}},
-		{name: "beyond the size cap", file: File{Path: "huge.bin", Status: StatusAdded}},
-		{name: "regular file", file: File{Path: "plain.txt", Status: StatusAdded}, wantOK: true},
+		{name: "gitlink checkout is a directory", file: File{Path: "sub", Status: StatusModified, Patch: shown}},
+		{name: "vanished entry", file: File{Path: "gone.txt", Status: StatusModified, Patch: shown}},
+		{name: "deleted entry", file: File{Path: "a.txt", Status: StatusDeleted, Patch: shown}},
+		{name: "symbolic link to a readable file", file: File{Path: "link.txt", Status: StatusAdded, Patch: shown}},
+		{name: "beyond the size cap", file: File{Path: "huge.bin", Status: StatusAdded, Patch: shown}},
+		{name: "regular file", file: File{Path: "plain.txt", Status: StatusAdded, Patch: shown}, want: plainObjectID(t, dir)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			hashes, err := hashFiles(t.Context(), dir, []File{tc.file})
-			if err != nil {
-				t.Fatalf("hashFiles failed on %s: %v", tc.name, err)
+			files := []File{tc.file}
+			if err := assignUntrackedFingerprints(t.Context(), dir, files); err != nil {
+				t.Fatalf("assignUntrackedFingerprints failed on %s: %v", tc.name, err)
 			}
-			if tc.wantOK != (hashes[0] != "") {
-				t.Fatalf("hash of %s = %q, want present=%v", tc.name, hashes[0], tc.wantOK)
+			if files[0].Fingerprint != tc.want {
+				t.Fatalf("fingerprint of %s = %q, want %q", tc.name, files[0].Fingerprint, tc.want)
 			}
 		})
+	}
+}
+
+func plainObjectID(t *testing.T, dir string) string {
+	t.Helper()
+	return strings.TrimSpace(runGit(t, dir, "hash-object", "plain.txt"))
+}
+
+func plainObjectPatch(t *testing.T, dir string) string {
+	t.Helper()
+	return "diff --git a/plain.txt b/plain.txt\nnew file mode 100644\nindex 0000000000000000000000000000000000000000.." + plainObjectID(t, dir) + "\n"
+}
+
+func TestDiffFingerprintsTrackedFileWithTheObjectOfThePatch(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
+
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := fileNamed(t, changes, "a.txt")
+	if want := strings.TrimSpace(runGit(t, dir, "hash-object", "a.txt")); file.Fingerprint != want {
+		t.Fatalf("fingerprint = %q, want the object shown in the patch %q", file.Fingerprint, want)
+	}
+}
+
+func TestDiffFingerprintsUntrackedFileWithItsCleanedObject(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, ".gitattributes"), "*.txt text eol=lf\n")
+	writeFile(t, filepath.Join(dir, "crlf.txt"), "one\r\ntwo\r\n")
+
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.TrimSpace(runGit(t, dir, "hash-object", "crlf.txt"))
+	if got := fileNamed(t, changes, "crlf.txt").Fingerprint; got != want {
+		t.Fatalf("fingerprint = %q, want the cleaned object %q", got, want)
+	}
+}
+
+func TestUntrackedFingerprintRefusesFileChangedAfterItsPatch(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "new.txt"), "one\n")
+	patch, err := untrackedPatch(t.Context(), dir, "new.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "new.txt"), "two\n")
+
+	files := []File{{Path: "new.txt", Status: StatusAdded, Patch: patch}}
+	if err := assignUntrackedFingerprints(t.Context(), dir, files); err != nil {
+		t.Fatal(err)
+	}
+	if got := files[0].Fingerprint; got != "" {
+		t.Fatalf("fingerprint = %q, want none: the object shown is not the object on disk", got)
+	}
+}
+
+func TestDiffRefusesUnreadableTrackedFileInsteadOfFingerprintingIt(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	dir := newRepo(t)
+	path := filepath.Join(dir, "a.txt")
+	writeFile(t, path, "changed\n")
+	if err := os.Chmod(path, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
+
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	if err == nil {
+		t.Fatalf("Diff returned %+v for an unreadable tracked file, want an error", changes.Files)
 	}
 }

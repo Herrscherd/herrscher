@@ -141,27 +141,22 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	if err != nil {
 		return Changes{}, err
 	}
-	before, err := hashFiles(ctx, dir, slices.Concat(tracked, untrackedStubs(dir, paths, int64(limits.FilePatchBytes))))
-	if err != nil {
-		return Changes{}, err
-	}
 	budget := newPatchBudget(limits)
 	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget, indexEnv)
 	if err != nil {
 		return Changes{}, err
 	}
+	assignTrackedFingerprints(dir, tracked)
 	untracked, err := untrackedFiles(ctx, dir, paths, budget)
 	if err != nil {
 		return Changes{}, err
 	}
-	all := slices.Concat(tracked, untracked)
-	after, err := hashFiles(ctx, dir, all)
-	if err != nil {
+	if err := assignUntrackedFingerprints(ctx, dir, untracked); err != nil {
 		return Changes{}, err
 	}
+	all := slices.Concat(tracked, untracked)
 	changes := summarize(base, mergeBase, head, all)
 	changes.Truncated = changes.Truncated || trackedCapped || untrackedCapped
-	keepStableFingerprints(changes.Files, before, after)
 	return changes, nil
 }
 
@@ -189,7 +184,7 @@ func resolveBase(ctx context.Context, dir, requested string) (string, error) {
 }
 
 func trackedDiffArgs(mergeBase string, extra ...string) []string {
-	args := []string{"diff", "-M", "--no-color"}
+	args := []string{"diff", "-M", "--no-color", "--full-index"}
 	args = append(args, extra...)
 	return append(args, mergeBase)
 }
@@ -399,7 +394,7 @@ func countLines(content []byte) int {
 }
 
 func untrackedPatch(ctx context.Context, dir, path string) (string, error) {
-	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--", os.DevNull, path)
+	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--full-index", "--", os.DevNull, path)
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {

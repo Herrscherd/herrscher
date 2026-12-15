@@ -67,15 +67,20 @@ and when reading, because git would read it as an option. The comparison starts
 at the merge base of `HEAD` and the base, and
 includes uncommitted and untracked files, ignored files excluded. Each file that
 still exists carries its `fingerprint`, the `git hash-object` of its current
-content: the value `session revert` takes as `--hash`. The file is hashed
-before its patch is read and again after, and the fingerprint is kept only when
-both hashes agree, so it names the content the patch shows. Some entries carry
-no `fingerprint` and the field is absent. They stay in the list all the same:
-a deleted file; a truncated file, whose patch is cut at the file bound; a
-symbolic link; a gitlink, which is a submodule checkout and a directory; a file
-that vanished before it was hashed; and a regular file larger than 8 MiB, the
-`maxFingerprintBytes` cap. An untracked file beyond the patch bound is not read
-for its fingerprint at all.
+content: the value `session revert` takes as `--hash`. For a tracked file it is
+the object id on the `index` line of the patch, so it names exactly the content
+the patch was built from. An untracked file's object id from its no-index patch
+is kept only when `git hash-object` on the file gives the same id, which means
+the file did not change between the two reads. Some entries carry no
+`fingerprint` and the field is absent. They stay in the list all the same: a
+deleted file; a truncated file, whose patch is cut at the file bound; a symbolic
+link; a gitlink, which is a submodule checkout and a directory; a file that
+vanished before it was read; a regular file larger than 8 MiB, the
+`maxFingerprintBytes` cap; an untracked file whose patch was not emitted because
+the total budget ran out; a rename with no content change, which has no `index`
+line; and an untracked file changed between its patch and the hash check. A
+tracked file that cannot be read makes the whole read fail with an error rather
+than an entry without a fingerprint.
 
 The verb only reads. It writes nothing to the state file, sends no event and
 notifies nobody. The uncommitted part is computed against a temporary copy of

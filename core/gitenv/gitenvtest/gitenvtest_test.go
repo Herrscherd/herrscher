@@ -47,6 +47,53 @@ func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
 	}
 }
 
+func lastValue(env []string, name string) string {
+	value := ""
+	for _, entry := range env {
+		key, val, _ := strings.Cut(entry, "=")
+		if key == name {
+			value = val
+		}
+	}
+	return value
+}
+
+func TestIsolatedEnvDisablesTheSystemAttributes(t *testing.T) {
+	if got := lastValue(IsolatedEnv(t), "GIT_ATTR_NOSYSTEM"); got != "1" {
+		t.Fatalf("IsolatedEnv sets GIT_ATTR_NOSYSTEM = %q, want 1", got)
+	}
+}
+
+func TestIsolateConfigIsolatesXDGConfigHome(t *testing.T) {
+	xdg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(xdg, "git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "git", "ignore"), []byte("hidden.txt\n"), configFileMode); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	IsolateConfig(t)
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "hidden.txt"), []byte("visible\n"), configFileMode); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "git", "init", "-q")
+	cmd.Dir = repo
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	status := exec.CommandContext(t.Context(), "git", "status", "--porcelain", "--untracked-files=all")
+	status.Dir = repo
+	out, err := status.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "?? hidden.txt") {
+		t.Fatalf("the XDG ignore file of the host hid hidden.txt from git status: %q", out)
+	}
+}
+
 func TestGlobalIgnoreFileHasNoEffect(t *testing.T) {
 	host := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(host, "git"), 0o700); err != nil {

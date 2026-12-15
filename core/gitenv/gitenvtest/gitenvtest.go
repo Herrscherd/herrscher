@@ -52,7 +52,7 @@ func IsolatedEnv(tb testing.TB) []string {
 	tb.Helper()
 	home := tb.TempDir()
 	inherited := slices.DeleteFunc(gitenv.Environ(), namesProgram)
-	return append(inherited, "HOME="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	return append(inherited, "HOME="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_ATTR_NOSYSTEM=1")
 }
 
 func namesProgram(entry string) bool {

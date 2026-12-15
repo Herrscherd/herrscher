@@ -3,6 +3,7 @@ package gitenvtest
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,7 +30,7 @@ func Git(tb testing.TB, dir string, args ...string) string {
 	cmd := exec.CommandContext(context.Background(), "git")
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
-	cmd.Env = append(gitenv.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = IsolatedEnv()
 	out, err := cmd.Output()
 	if err != nil {
 		tb.Fatalf("git %s in %s: %v", strings.Join(args, " "), dir, err)
@@ -43,11 +44,42 @@ func PointInheritedGitDirAt(tb testing.TB, repo string) {
 	tb.Setenv("GIT_DIR", filepath.Join(repo, ".git"))
 }
 
+const configFileMode fs.FileMode = 0o600
+
+// IsolatedEnv returns the inherited environment without steering variables, with no global or system git configuration.
+func IsolatedEnv() []string {
+	return append(gitenv.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+}
+
 // IsolateConfig points HOME at a fresh directory, drops the global and system git configuration and forces the C locale for the rest of tb.
 func IsolateConfig(tb testing.TB) {
 	tb.Helper()
+	isolate(tb, os.DevNull)
+}
+
+// IsolateGlobalConfig is IsolateConfig with the global git configuration read from a fresh file holding content, which may be empty.
+func IsolateGlobalConfig(tb testing.TB, content string) {
+	tb.Helper()
+	path := filepath.Join(tb.TempDir(), "gitconfig")
+	if err := os.WriteFile(path, []byte(content), configFileMode); err != nil {
+		tb.Fatal(err)
+	}
+	isolate(tb, path)
+}
+
+// IsolateIdentity sets the author and committer name and email for the rest of tb.
+func IsolateIdentity(tb testing.TB, name, email string) {
+	tb.Helper()
+	tb.Setenv("GIT_AUTHOR_NAME", name)
+	tb.Setenv("GIT_AUTHOR_EMAIL", email)
+	tb.Setenv("GIT_COMMITTER_NAME", name)
+	tb.Setenv("GIT_COMMITTER_EMAIL", email)
+}
+
+func isolate(tb testing.TB, globalConfig string) {
+	tb.Helper()
 	tb.Setenv("HOME", tb.TempDir())
-	tb.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	tb.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
 	tb.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	tb.Setenv("LC_ALL", "C")
 }

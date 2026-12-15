@@ -39,7 +39,7 @@ func cloneOfChain(t *testing.T, levels int) string {
 }
 
 func TestStatusFromASubdirectoryDoesNotRunTheCleanFilterOfASubmodule(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	clone := fixture.clones[0]
 	sub := filepath.Join(clone, "sub")
@@ -67,7 +67,7 @@ func TestStatusFromASubdirectoryDoesNotRunTheCleanFilterOfASubmodule(t *testing.
 }
 
 func TestStatusDoesNotRunTheCleanFilterOfASubmoduleTwoLevelsDown(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	top := cloneOfChain(t, 2)
 	leaf := filepath.Join(top, "s", "s")
 	marker := filepath.Join(t.TempDir(), "fired")
@@ -89,7 +89,7 @@ func TestStatusDoesNotRunTheCleanFilterOfASubmoduleTwoLevelsDown(t *testing.T) {
 }
 
 func TestStatusIgnoresALiteralPathspecVariableInheritedFromTheEnvironment(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	clone := fixture.clones[0]
 	gitenvtest.Git(t, filepath.Join(clone, "sub"), "config", "--unset", "remote.origin.uploadpack")
@@ -112,13 +112,13 @@ func TestStatusIgnoresALiteralPathspecVariableInheritedFromTheEnvironment(t *tes
 }
 
 func TestStatusRefusesSeventeenNestedSubmoduleLevels(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	top := cloneOfChain(t, 17)
 	requireRefusal(t, gitenv.Command(t.Context(), "-C", top, "status", "--porcelain"), "nested too deeply")
 }
 
 func TestStatusAcceptsSixteenNestedSubmoduleLevels(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	top := cloneOfChain(t, 16)
 	if err := gitenv.Command(t.Context(), "-C", top, "status", "--porcelain").Run(); err != nil {
 		t.Fatalf("status of sixteen nested levels: %v", err)
@@ -126,7 +126,7 @@ func TestStatusAcceptsSixteenNestedSubmoduleLevels(t *testing.T) {
 }
 
 func TestStatusOfARepoWithoutSubmodulesListsItsSettingsOnce(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(repo, "f.txt"), "x\n")
 	gitenvtest.Git(t, repo, "add", ".")

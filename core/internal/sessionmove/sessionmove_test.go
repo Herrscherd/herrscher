@@ -12,17 +12,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
-
-func isolateGit(t *testing.T) {
-	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_AUTHOR_NAME", "fixture")
-	t.Setenv("GIT_AUTHOR_EMAIL", "fixture@localhost")
-	t.Setenv("GIT_COMMITTER_NAME", "fixture")
-	t.Setenv("GIT_COMMITTER_EMAIL", "fixture@localhost")
-}
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -55,7 +46,8 @@ func write(t *testing.T, path, body string) {
 
 func fixtureRepo(t *testing.T) string {
 	t.Helper()
-	isolateGit(t)
+	gitenvtest.IsolateConfig(t)
+	gitenvtest.IsolateIdentity(t, "fixture", "fixture@localhost")
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "work")
 	write(t, filepath.Join(dir, "tracked.txt"), "base\n")
@@ -79,7 +71,8 @@ func fixtureRepo(t *testing.T) string {
 
 func emptyTarget(t *testing.T) string {
 	t.Helper()
-	isolateGit(t)
+	gitenvtest.IsolateConfig(t)
+	gitenvtest.IsolateIdentity(t, "fixture", "fixture@localhost")
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "work")
 	return dir
@@ -279,7 +272,8 @@ func TestDiscardIsSafeWhenNothingWasStaged(t *testing.T) {
 }
 
 func TestCaptureRefusesWhenNotAWorktree(t *testing.T) {
-	isolateGit(t)
+	gitenvtest.IsolateConfig(t)
+	gitenvtest.IsolateIdentity(t, "fixture", "fixture@localhost")
 	dir := t.TempDir()
 	_, err := Capture(context.Background(), dir, &bytes.Buffer{})
 	if !errors.Is(err, ErrNotWorktree) {

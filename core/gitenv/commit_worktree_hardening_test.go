@@ -9,7 +9,7 @@ import (
 )
 
 func TestDefaultKeyCommandOfTheRepoDoesNotRunOnCommit(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "gpg.format", "ssh")
@@ -31,7 +31,7 @@ func TestDefaultKeyCommandOfTheRepoDoesNotRunOnCommit(t *testing.T) {
 }
 
 func TestWorktreeRemoveDoesNotRunTheCleanOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "f.txt filter=trap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "filter.trap.clean", trapScript(t, marker))

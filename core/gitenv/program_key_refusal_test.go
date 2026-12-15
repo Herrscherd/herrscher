@@ -80,7 +80,7 @@ func programKeyValue(key, program string) string {
 }
 
 func TestOrdinaryVerbsRefuseEveryProgramKeyOnTheCommandLine(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	for _, verb := range ordinaryVerbs() {
 		for _, key := range programKeys() {
@@ -107,7 +107,7 @@ func requireOrdinaryVerbRefusal(t *testing.T, repo string, verb []string, form c
 }
 
 func TestCloneRefusesEveryProgramKeyBeforeAndAfterTheVerb(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	for _, key := range programKeys() {
 		probe := newProgramProbe(t, key)
 		for _, form := range configForms(key, probe.value) {
@@ -169,7 +169,7 @@ func requireNoRun(t *testing.T, marker, verb string) {
 }
 
 func TestRawGitRunsTheFsmonitorProgramOnStatus(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	rawGit(t, repo, "-c", "core.fsmonitor="+trapScript(t, marker), "status", "--porcelain")
@@ -179,7 +179,7 @@ func TestRawGitRunsTheFsmonitorProgramOnStatus(t *testing.T) {
 }
 
 func TestOrdinaryVerbsKeepAnOrdinaryCommandLineKey(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	t.Setenv("HERRSCHER_ORDINARY_KEY_PROBE", "fixture")
 	for _, verb := range ordinaryVerbs() {
@@ -197,7 +197,7 @@ func TestOrdinaryVerbsKeepAnOrdinaryCommandLineKey(t *testing.T) {
 }
 
 func TestConfiguredVerbsDoNotRunALocalHooksPath(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	hooks := t.TempDir()

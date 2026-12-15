@@ -13,15 +13,16 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(gitenv.Environ(),
+	cmd.Env = append(
+		gitenvtest.IsolatedEnv(),
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid",
-		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=gc.auto", "GIT_CONFIG_VALUE_0=0",
 		"GIT_CONFIG_KEY_1=maintenance.auto", "GIT_CONFIG_VALUE_1=false",
 	)

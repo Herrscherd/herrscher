@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -155,11 +156,7 @@ func TestSessionCommitRefusesANonRepositoryAsATypedGitFailure(t *testing.T) {
 
 func TestSessionCommitRefusesWithoutAnIdentityInsteadOfGuessingOne(t *testing.T) {
 	work, _ := gitFixture(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", home)
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	gitenvtest.IsolateConfig(t)
 	t.Setenv("EMAIL", "guessed@example.test")
 	t.Setenv("GIT_AUTHOR_NAME", "Guessed Name")
 	t.Setenv("GIT_COMMITTER_NAME", "Guessed Name")

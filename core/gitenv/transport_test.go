@@ -72,7 +72,7 @@ func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			isolateGitConfig(t)
+			gitenvtest.IsolateConfig(t)
 			origin, clone := originAndClone(t)
 			marker := filepath.Join(t.TempDir(), "fired")
 			script := filepath.Join(t.TempDir(), "upload.sh")
@@ -94,7 +94,7 @@ func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
 }
 
 func TestPartialCloneLazyFetchOfTheRepoRunsNoUploadPack(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	advanceOrigin(t, origin, "one")
 	advanceOrigin(t, origin, "two")
@@ -122,7 +122,7 @@ func TestPartialCloneLazyFetchOfTheRepoRunsNoUploadPack(t *testing.T) {
 }
 
 func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	gitenvtest.Git(t, clone, "remote", "add", "other", origin)
 	globalMarker := filepath.Join(t.TempDir(), "global")
@@ -137,7 +137,7 @@ func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
 }
 
 func TestPullCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	helpers := t.TempDir()
@@ -158,7 +158,7 @@ func TestPullCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
 }
 
 func TestPullCannotOpenTheExtTransportOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	script := filepath.Join(t.TempDir(), "ext.sh")
@@ -177,7 +177,7 @@ func TestPullCannotOpenTheExtTransportOfTheRepo(t *testing.T) {
 }
 
 func TestPullCannotOpenTheExtTransportThroughInsteadOf(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	script := filepath.Join(t.TempDir(), "ext.sh")
@@ -197,7 +197,7 @@ func TestPullCannotOpenTheExtTransportThroughInsteadOf(t *testing.T) {
 }
 
 func TestPullUsesTheSSHCommandOfTheGlobalConfigNotTheRepoOne(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	unsetEnv(t, "GIT_SSH_COMMAND")
 	unsetEnv(t, "GIT_SSH")
 	_, clone := originAndClone(t)
@@ -225,7 +225,7 @@ func TestPullUsesTheSSHCommandOfTheGlobalConfigNotTheRepoOne(t *testing.T) {
 }
 
 func TestPullKeepsTheGitSSHOfTheOperator(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	unsetEnv(t, "GIT_SSH_COMMAND")
 	_, clone := originAndClone(t)
 	operatorMarker := filepath.Join(t.TempDir(), "operator")
@@ -256,7 +256,7 @@ func TestPullKeepsTheGitSSHOfTheOperator(t *testing.T) {
 }
 
 func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n"))
 	sub := gitenvtest.NewRepo(t, "main")
 	advanceOrigin(t, sub, "sub")
@@ -284,7 +284,7 @@ func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
 }
 
 func TestCredentialHelperOfTheGlobalConfigIsKeptAndTheRepoOneIgnored(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	globalMarker := filepath.Join(t.TempDir(), "global")
 	localMarker := filepath.Join(t.TempDir(), "local")
@@ -315,7 +315,7 @@ func TestCredentialHelperOfTheGlobalConfigIsKeptAndTheRepoOneIgnored(t *testing.
 }
 
 func TestFsmonitorOfTheGlobalConfigDoesNotRun(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tfsmonitor = "+trapScript(t, marker)+"\n"))

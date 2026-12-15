@@ -99,7 +99,6 @@ func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
 		{name: "interlinear annotation, upper bound", in: "a\ufffbb", want: `a\ufffbb`},
 		{name: "shorthand format controls, lower bound", in: "a\U0001bca0b", want: `a\U0001bca0b`},
 		{name: "shorthand format controls, upper bound", in: "a\U0001bca3b", want: `a\U0001bca3b`},
-		{name: "tag block start, lower bound of the tags", in: "a\U000e0000b", want: `a\U000e0000b`},
 		{name: "egyptian hieroglyph format controls, lower bound", in: "a\U00013430b", want: `a\U00013430b`},
 		{name: "egyptian hieroglyph format controls, upper bound", in: "a\U0001343fb", want: `a\U0001343fb`},
 		{name: "musical format controls, lower bound", in: "a\U0001d173b", want: `a\U0001d173b`},
@@ -182,6 +181,9 @@ func TestPrintableWritesUnassignedDefaultIgnorablesAsVisibleEscapes(t *testing.T
 	}{
 		{name: "lower bound of the unassigned default ignorables", in: "a\ufff0b", want: `a\ufff0b`},
 		{name: "upper bound of the unassigned default ignorables", in: "a\ufff8b", want: `a\ufff8b`},
+		{name: "unassigned tag block start", in: "a\U000e0000b", want: `a\U000e0000b`},
+		{name: "unassigned tag block, lower bound of the gap", in: "a\U000e0002b", want: `a\U000e0002b`},
+		{name: "unassigned tag block, upper bound of the gap", in: "a\U000e001fb", want: `a\U000e001fb`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -195,6 +197,7 @@ func TestPrintableWritesUnassignedDefaultIgnorablesAsVisibleEscapes(t *testing.T
 func TestPrintableLeavesTheNeighboursOfUnassignedDefaultIgnorablesIntact(t *testing.T) {
 	neighbours := []rune{
 		0xffee,
+		0xffef,
 		0xfffc,
 	}
 	for _, char := range neighbours {
@@ -220,7 +223,7 @@ func TestPrintableLeavesThePrefixedConcatenationMarksIntact(t *testing.T) {
 	}
 	for _, span := range ranges {
 		t.Run(span.name, func(t *testing.T) {
-			for _, char := range []rune{span.first, span.last} {
+			for char := span.first; char <= span.last; char++ {
 				if got := escapeText(string(char)); got != string(char) {
 					t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
 				}

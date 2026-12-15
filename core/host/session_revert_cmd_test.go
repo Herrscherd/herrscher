@@ -237,7 +237,7 @@ func TestSessionRevertNeverWritesThroughACoreWorktreeRedirect(t *testing.T) {
 	gitIn(t.Context(), t, work, "config", "core.worktree", neighbor)
 
 	_, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash)
-	requireRevertRefusal(t, err, clitext.SessionRevertFailed, revertTracked)
+	requireRevertRefusal(t, err, clitext.GitWorktreeRefused, revertTracked)
 	if got := readRevertFile(t, filepath.Join(neighbor, revertTracked)); got != revertOutsideBody {
 		t.Fatalf("outside file = %q, a revert must not write into the directory core.worktree points to", got)
 	}

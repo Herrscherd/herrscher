@@ -51,12 +51,12 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 }
 
 func sessionChangesFailures() []failureCause {
-	return []failureCause{
-		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
-		{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
-		{sessiondiff.ErrGit, clitext.SessionChangesGit},
-		{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
-	}
+	return append(gitRefusalFailures(),
+		failureCause{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		failureCause{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
+		failureCause{sessiondiff.ErrGit, clitext.SessionChangesGit},
+		failureCause{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
+	)
 }
 
 func baseSource(sess state.Session) string {

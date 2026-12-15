@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -630,20 +631,24 @@ func startDirectory(dir string, globals []string) string {
 
 func gitDirOf(marker string, info fs.FileInfo, top string) (string, error) {
 	if info.IsDir() {
-		return marker, nil
-	}
-	if info.Size() > maxGitFileSize {
-		return "", WorktreeRedirectError{}
+		return resolvedPath(marker), nil
 	}
 	content, err := readMarker(top)
 	if err != nil {
-		return "", SettingsError{Err: err}
+		return "", markerError(err)
 	}
 	target, found := strings.CutPrefix(strings.TrimSpace(string(content)), "gitdir:")
 	if !found {
 		return "", WorktreeRedirectError{}
 	}
-	return redirectTarget(top, strings.TrimSpace(target)), nil
+	return resolvedPath(redirectTarget(top, strings.TrimSpace(target))), nil
+}
+
+func markerError(err error) error {
+	if _, refused := errors.AsType[WorktreeRedirectError](err); refused {
+		return err
+	}
+	return SettingsError{Err: err}
 }
 
 func readMarker(top string) ([]byte, error) {
@@ -651,8 +656,49 @@ func readMarker(top string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	content, err := root.ReadFile(gitMarker)
+	content, err := readMarkerIn(root)
 	return content, errors.Join(err, root.Close())
+}
+
+func readMarkerIn(root *os.Root) ([]byte, error) {
+	info, err := root.Stat(gitMarker)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkMarkerFile(info); err != nil {
+		return nil, err
+	}
+	file, err := root.Open(gitMarker)
+	if err != nil {
+		return nil, err
+	}
+	content, err := readOpenMarker(file)
+	return content, errors.Join(err, file.Close())
+}
+
+func readOpenMarker(file *os.File) ([]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if err := checkMarkerFile(info); err != nil {
+		return nil, err
+	}
+	content, err := io.ReadAll(io.LimitReader(file, maxGitFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(content) > maxGitFileSize {
+		return nil, WorktreeRedirectError{}
+	}
+	return content, nil
+}
+
+func checkMarkerFile(info fs.FileInfo) error {
+	if !info.Mode().IsRegular() || info.Size() > maxGitFileSize {
+		return WorktreeRedirectError{}
+	}
+	return nil
 }
 
 func redirectTarget(gitDir, value string) string {

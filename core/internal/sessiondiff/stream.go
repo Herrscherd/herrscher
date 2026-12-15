@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 const (
@@ -137,7 +138,11 @@ func isExitCode(err error, code int) bool {
 }
 
 func gitFailure(name, stderr string, cause error) error {
-	return fmt.Errorf("%w: git %s: %s: %w", ErrGit, name, stderr, cause)
+	detail := redact.Output([]byte(stderr))
+	if detail == "" {
+		return fmt.Errorf("%w: git %s: %w", ErrGit, name, cause)
+	}
+	return fmt.Errorf("%w: git %s: %s: %w", ErrGit, name, detail, cause)
 }
 
 func gitCommand(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {

@@ -203,8 +203,7 @@ func TestSessionCommitNeverStagesTheFilesOfARedirectedWorktree(t *testing.T) {
 	}
 
 	_, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "--all")
-	var refusal gitenv.WorktreeRedirectError
-	if !errors.As(err, &refusal) {
+	if _, refused := errors.AsType[gitenv.WorktreeRedirectError](err); !refused {
 		t.Fatalf("commit through a redirected worktree: err = %v, want WorktreeRedirectError", err)
 	}
 	if staged := rawGitOutput(t, work, "--work-tree="+work, "diff", "--cached", "--name-only"); staged != "" {

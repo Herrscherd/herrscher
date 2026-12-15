@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 )
@@ -18,6 +19,9 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 		cause  error
 		key    clitext.Key
 	}{
+		{"git", sessionGitFailures(), gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
+		{"changes", sessionChangesFailures(), gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
+		{"revert", sessionRevertFailures(), gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
 		{"git", sessionGitFailures(), errSessionGitDetached, clitext.SessionGitDetached},
 		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
 		{"git", sessionGitFailures(), gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},

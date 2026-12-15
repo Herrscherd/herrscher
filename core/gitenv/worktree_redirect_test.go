@@ -43,8 +43,7 @@ func TestCommandsRefuseARepositoryWhoseCoreWorktreeLeavesTheDirectory(t *testing
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			err := gitenv.CommandIn(t.Context(), repo, args...).Run()
-			var refusal gitenv.WorktreeRedirectError
-			if !errors.As(err, &refusal) {
+			if _, refused := errors.AsType[gitenv.WorktreeRedirectError](err); !refused {
 				t.Fatalf("err = %v, want WorktreeRedirectError", err)
 			}
 		})
@@ -70,15 +69,14 @@ func TestCoreWorktreeIsRefusedOnTheCommandLineAndInTheEnvironment(t *testing.T) 
 	repo := gitenvtest.NewRepo(t, "main")
 
 	err := gitenv.CommandIn(t.Context(), repo, "-c", "core.worktree=/elsewhere", "status").Run()
-	var refusal gitenv.CommandConfigRefusalError
-	if !errors.As(err, &refusal) {
+	if _, refused := errors.AsType[gitenv.CommandConfigRefusalError](err); !refused {
 		t.Fatalf("command-line core.worktree: err = %v, want CommandConfigRefusalError", err)
 	}
 
 	cmd := gitenv.Command(t.Context(), "status")
 	gitenv.Extend(cmd, []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.worktree", "GIT_CONFIG_VALUE_0=/elsewhere"})
-	var environmentRefusal gitenv.EnvironmentConfigRefusalError
-	if err := cmd.Run(); !errors.As(err, &environmentRefusal) {
+	err = cmd.Run()
+	if _, refused := errors.AsType[gitenv.EnvironmentConfigRefusalError](err); !refused {
 		t.Fatalf("environment core.worktree: err = %v, want EnvironmentConfigRefusalError", err)
 	}
 }
@@ -115,8 +113,7 @@ func TestCoreWorktreeInTheWorktreeConfigIsRefused(t *testing.T) {
 		t.Fatalf("control: raw git did not follow the worktree config into the neighbour: %q, %v", out, err)
 	}
 	err := gitenv.CommandIn(t.Context(), repo, "status", "--porcelain").Run()
-	var refusal gitenv.WorktreeRedirectError
-	if !errors.As(err, &refusal) {
+	if _, refused := errors.AsType[gitenv.WorktreeRedirectError](err); !refused {
 		t.Fatalf("status with core.worktree in config.worktree: err = %v, want WorktreeRedirectError", err)
 	}
 }
@@ -140,8 +137,7 @@ func TestCommandsInASubmoduleCheckoutRefuseWhenCoreWorktreeLeavesIt(t *testing.T
 	gitenvtest.Git(t, sub, "config", "core.worktree", neighbor)
 
 	err := gitenv.CommandIn(t.Context(), sub, "status", "--porcelain").Run()
-	var refusal gitenv.WorktreeRedirectError
-	if !errors.As(err, &refusal) {
+	if _, refused := errors.AsType[gitenv.WorktreeRedirectError](err); !refused {
 		t.Fatalf("status inside a submodule whose core.worktree leaves it: err = %v, want WorktreeRedirectError", err)
 	}
 }

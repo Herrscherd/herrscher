@@ -101,7 +101,9 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	served := acceptCommands(ctx, openTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket), asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, serverJoinBudget, func(time.Duration) {})
+	served := acceptCommands(ctx, openTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket), asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, serverJoinBudget, func(budget time.Duration) {
+		t.Errorf("command handler overran its join budget of %v", budget)
+	})
 	return connRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
 		catalog:       catalog,

@@ -18,7 +18,6 @@ import (
 
 const (
 	cutSeedBudget       = 2 * time.Second
-	lateWriteDelay      = 300 * time.Millisecond
 	cutHistoryResult    = "long tool output"
 	prunedHistoryResult = "long tool [pruned]"
 	pruneKeepChars      = 9
@@ -176,12 +175,17 @@ func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 
 func TestSeedDeliversNothingAfterItReturns(t *testing.T) {
 	var emissions seedEmissions
-	reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, cutSeedBudget, slowFailureNotice(&emissions))
+	failed := make(chan struct{})
+	reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, cutSeedBudget, failureNoticeSignal(&emissions, failed))
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply", reply, err)
 	}
 	returnedAt := time.Now()
-	time.Sleep(2 * lateWriteDelay)
+	select {
+	case <-failed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the compaction failure was never emitted, so the emission after the return is not tested")
+	}
 	emissions.mu.Lock()
 	defer emissions.mu.Unlock()
 	for index, stamp := range emissions.stamps {
@@ -191,11 +195,11 @@ func TestSeedDeliversNothingAfterItReturns(t *testing.T) {
 	}
 }
 
-func slowFailureNotice(emissions *seedEmissions) func(string, contracts.Event) {
+func failureNoticeSignal(emissions *seedEmissions, failed chan<- struct{}) func(string, contracts.Event) {
 	return func(session string, event contracts.Event) {
-		if event.T == eventwire.EventCompactionFailed {
-			time.Sleep(lateWriteDelay)
-		}
 		emissions.record(session, event)
+		if event.T == eventwire.EventCompactionFailed {
+			close(failed)
+		}
 	}
 }

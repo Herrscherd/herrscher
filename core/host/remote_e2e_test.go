@@ -140,15 +140,22 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	removeE2EWorktree(ctx, t, wt, provisioned, repo, path)
 }
 
-func e2eHost(t *testing.T, target, workspace string) state.Host {
+func e2eHost(ctx context.Context, t *testing.T, target, workspace string) state.Host {
 	t.Helper()
-	key, pinned := pinFor(t, target)
+	key, err := runner.ScanHostKey(ctx, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned := filepath.Join(t.TempDir(), "pinned.known_hosts")
+	if err := runner.PinHostKey(pinned, key); err != nil {
+		t.Fatal(err)
+	}
 	return state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: workspace, HostKey: key.Fingerprint, KnownHosts: pinned}
 }
 
 func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) state.Host {
 	t.Helper()
-	h := e2eHost(t, target, remoteWorkspace(ctx, t, target))
+	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -326,7 +333,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	src := sourceRoot(t)
 	layout := testRuntime(t)
 
-	h := e2eHost(t, target, remoteWorkspace(ctx, t, target))
+	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -366,7 +373,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 	defer cancel()
 	layout := testRuntime(t)
 
-	h := e2eHost(t, target, remoteWorkspace(ctx, t, target))
+	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -413,7 +420,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	defer cancel()
 	layout := testRuntime(t)
 
-	h := e2eHost(t, target, remoteWorkspace(ctx, t, target))
+	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -579,13 +586,17 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 	bin := work + "/herrscher"
 	marker := work + "/run-ended"
 	installRemoteScript(ctx, t, bare, bin, orphanBridgeScript(marker))
+	digest, err := bare.BinaryDigest(ctx, bin)
+	if err != nil {
+		t.Fatalf("digest the installed binary: %v", err)
+	}
 	if _, err := capture(ctx, bare, "sh", "-c", `: > "$1"`, "sh", other); err != nil {
 		t.Fatalf("plant the other session's socket: %v", err)
 	}
 	removeRemoteFileOnExit(t, target, other)
 	removeRemoteFileOnExit(t, target, orphan)
 
-	sup := e2eSupervisor(ctx, t, layout, instID, target, bin)
+	sup := e2eSupervisor(ctx, t, layout, instID, state.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
 	sup.Start(e2eSession(work, "true"))
 	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
 	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })

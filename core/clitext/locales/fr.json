@@ -4522,6 +4522,11 @@
     "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"
   },
   {
+    "id": "cli.worktree.git_worktree_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "other": "refusé : le dépôt définit core.worktree vers un autre dossier, git travaillerait donc dans ce dossier à la place"
+  },
+  {
     "id": "cli.worktree.git_environment_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
     "other": "refusé : l'environnement fixerait {{.Key}}, ce qui lancerait un programme ou un hook"
@@ -6650,6 +6655,66 @@
     "id": "cli.session.commit.failed",
     "description": "Erreur : git n'a pas pu créer le commit",
     "other": "git n'a pas pu committer les changements de la session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.revert",
+    "description": "Aide de la commande session revert",
+    "other": "remettre un fichier suivi d'une session à son dernier commit, seulement si son contenu porte encore l'empreinte donnée avec --hash ; les fichiers non suivis ne sont jamais touchés"
+  },
+  {
+    "id": "cli.help.param.session.revert.name",
+    "description": "Aide du paramètre --name de la commande session revert",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.revert.path",
+    "description": "Aide du paramètre --path de la commande session revert",
+    "other": "chemin du fichier, relatif au dossier de la session"
+  },
+  {
+    "id": "cli.help.param.session.revert.hash",
+    "description": "Aide du paramètre --hash de la commande session revert",
+    "other": "git hash-object du fichier tel qu'affiché avant l'annulation ; l'annulation est refusée si le fichier a changé depuis"
+  },
+  {
+    "id": "cli.session.revert.bad_path",
+    "description": "Erreur : le chemin est vide, absolu, contient .. ou sort du dossier de la session",
+    "other": "session {{.Name}} : le chemin {{.Path}} est refusé, il doit être relatif au dossier de la session et y rester"
+  },
+  {
+    "id": "cli.session.revert.git_dir",
+    "description": "Erreur : le chemin est dans un dossier .git",
+    "other": "session {{.Name}} : le chemin {{.Path}} est dans un dossier .git et il est refusé"
+  },
+  {
+    "id": "cli.session.revert.bad_hash",
+    "description": "Erreur : l'empreinte n'est pas un identifiant d'objet git",
+    "other": "session {{.Name}} : l'empreinte de {{.Path}} n'est pas un identifiant d'objet git, rien n'a été annulé"
+  },
+  {
+    "id": "cli.session.revert.absent",
+    "description": "Erreur : le chemin n'est pas un fichier régulier du dossier de la session",
+    "other": "session {{.Name}} : {{.Path}} n'est pas un fichier régulier du dossier de la session, rien n'a été annulé"
+  },
+  {
+    "id": "cli.session.revert.symlink",
+    "description": "Erreur : un lien symbolique est sur le chemin",
+    "other": "session {{.Name}} : {{.Path}} passe par un lien symbolique, les liens symboliques ne sont jamais annulés"
+  },
+  {
+    "id": "cli.session.revert.untracked",
+    "description": "Erreur : le chemin n'est pas suivi par le dernier commit",
+    "other": "session {{.Name}} : {{.Path}} n'est pas suivi par le dernier commit, il ne peut pas y être remis ; rien n'a été touché"
+  },
+  {
+    "id": "cli.session.revert.stale",
+    "description": "Erreur : le fichier a changé depuis la lecture de son empreinte",
+    "other": "session {{.Name}} : {{.Path}} a changé depuis sa lecture, l'annulation est refusée et le fichier est intact"
+  },
+  {
+    "id": "cli.session.revert.failed",
+    "description": "Erreur : git n'a pas pu restaurer le fichier",
+    "other": "git n'a pas pu annuler {{.Path}} dans la session {{.Name}}"
   },
   {
     "id": "cli.help.cmd.session.push",

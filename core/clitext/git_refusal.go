@@ -54,6 +54,10 @@ func findGitRefusal(err error) (gitRefusal, bool) {
 	if errors.As(err, &environment) {
 		return gitRefusal{environment, GitEnvironmentRefused, Params{ParamKey: environment.Key}}, true
 	}
+	var worktree gitenv.WorktreeRedirectError
+	if errors.As(err, &worktree) {
+		return gitRefusal{worktree, GitWorktreeRefused, nil}, true
+	}
 	var settings gitenv.SettingsError
 	if errors.As(err, &settings) {
 		return gitRefusal{settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()}}, true

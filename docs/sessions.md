@@ -133,6 +133,29 @@ repository without one refuses the commit. Nothing is committed when the chosen
 paths have no change. The answer is JSON with the session name, the short SHA
 and the subject of the new commit.
 
+`herrscher session revert --name <session> --path <file> --hash <fingerprint>`
+puts one tracked file back to its last commit, in the index and in the worktree.
+The fingerprint is the `git hash-object` of the file's current content, as the
+caller read it: the daemon recomputes it and refuses the revert, touching
+nothing, when the file changed since. The check protects against a stale view
+of the session, not against an agent that rewrites the file while the revert
+runs: the fingerprint check and the restore are two git calls, not one atomic
+step. A repository whose local or worktree configuration sets `core.worktree`
+to a directory other than its own is refused by every session git command, so
+git never works in a directory other than the repository's own working tree.
+The check follows symbolic links: a `.git` that links to a git directory outside
+the working tree, whose `core.worktree` leaves the working tree, is refused the
+same way. A `.git` file that links to a target outside the working tree is refused
+as unreadable settings. A `.git` that is neither a directory nor a regular file
+(a named pipe, for example) is refused without being opened, and a `.git` file
+larger than 4 KiB is refused without being read in full.
+The path is relative to the session
+folder and must not be absolute, contain `..`, lead into `.git`, or go through
+a symbolic link. A file the last commit does not track is refused rather than
+deleted, because deleting unsaved work cannot be undone. A tracked file that is
+missing from the worktree is refused too. The verb needs the write level of the
+session, like commit. The answer is JSON with the session name and the path.
+
 `herrscher session push --name <session>` pushes the session's branch to
 `origin`. The first push creates the remote branch and sets its upstream to
 `origin/<branch>`; later pushes update it. The answer is JSON with the session,

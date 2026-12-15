@@ -231,7 +231,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 }
 
 func accountTokenRefusal(messages *hostMessages, connection, command string) error {
-	return &hostRefusal{
+	return &hostRefusalError{
 		messages: messages,
 		key:      msgAccountTokenRefused,
 		params:   map[string]any{nameParam: connection, commandParam: command},

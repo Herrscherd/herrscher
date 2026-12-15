@@ -101,7 +101,7 @@ func namedNotice(code contracts.Code, name string) contracts.Notice {
 	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Text("Name", name)}}
 }
 
-type hostRefusal struct {
+type hostRefusalError struct {
 	messages *hostMessages
 	key      messageKey
 	params   map[string]any
@@ -109,34 +109,34 @@ type hostRefusal struct {
 	cause    error
 }
 
-func (e *hostRefusal) Error() string {
+func (e *hostRefusalError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
 	return e.render(e.messages, i18n.English)
 }
 
-func (e *hostRefusal) Unwrap() error {
+func (e *hostRefusalError) Unwrap() error {
 	if e == nil {
 		return nil
 	}
 	return e.cause
 }
 
-func (e *hostRefusal) Notice() contracts.Notice {
+func (e *hostRefusalError) Notice() contracts.Notice {
 	return e.notice
 }
 
-func (e *hostRefusal) render(messages *hostMessages, lang i18n.Language) string {
+func (e *hostRefusalError) render(messages *hostMessages, lang i18n.Language) string {
 	return messages.text(lang, e.key, e.params)
 }
 
 func nameRefusal(messages *hostMessages, cause error, key messageKey, code contracts.Code, name string) error {
-	return &hostRefusal{messages: messages, key: key, params: map[string]any{nameParam: name}, notice: namedNotice(code, name), cause: cause}
+	return &hostRefusalError{messages: messages, key: key, params: map[string]any{nameParam: name}, notice: namedNotice(code, name), cause: cause}
 }
 
 func requestNotWaitingRefusal(messages *hostMessages, id string) error {
-	return &hostRefusal{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
+	return &hostRefusalError{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
 }
 
 type noSuchRuleError struct {

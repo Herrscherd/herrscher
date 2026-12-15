@@ -56,6 +56,20 @@ func TestGatewayCheckCarriesTheDeclaredIdentity(t *testing.T) {
 	}
 }
 
+func vendorAndProfileChecks(t *testing.T, probes []health.Probe) map[string]health.Check {
+	t.Helper()
+	checks := make(map[string]health.Check, len(probes))
+	for _, probe := range probes {
+		checks[string(probe.Check.Account)] = probe.Check
+	}
+	vendor, hasVendor := checks[""]
+	account, hasAccount := checks["work"]
+	if !hasVendor || !hasAccount {
+		t.Fatalf("checks = %v, want the vendor check and the work profile check", checks)
+	}
+	return map[string]health.Check{"vendor": vendor, "profile": account}
+}
+
 func TestBackendChecksCarryTheDeclaredIdentity(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -80,17 +94,7 @@ func TestBackendChecksCarryTheDeclaredIdentity(t *testing.T) {
 			if _, err := store.Create("backend-one", "work"); err != nil {
 				t.Fatalf("create profile: %v", err)
 			}
-			probes := backendProbes(healthInputs{accounts: store})
-			checks := map[string]health.Check{}
-			for _, probe := range probes {
-				checks[string(probe.Check.Account)] = probe.Check
-			}
-			vendor, hasVendor := checks[""]
-			account, hasAccount := checks["work"]
-			if !hasVendor || !hasAccount {
-				t.Fatalf("checks = %v, want the vendor check and the work profile check", checks)
-			}
-			for label, check := range map[string]health.Check{"vendor": vendor, "profile": account} {
+			for label, check := range vendorAndProfileChecks(t, backendProbes(healthInputs{accounts: store})) {
 				if got := (displayIdentity{name: check.DisplayName, logo: check.Logo}); got != tt.want {
 					t.Fatalf("%s identity = %+v, want %+v", label, got, tt.want)
 				}

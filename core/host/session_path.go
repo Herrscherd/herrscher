@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -26,8 +28,11 @@ func relativeSessionPath(raw string, errs sessionPathErrors) (string, error) {
 		return "", errs.outside
 	}
 	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(raw)))
-	if clean == "." || !filepath.IsLocal(filepath.FromSlash(clean)) {
+	if clean == "." {
 		return "", errs.outside
+	}
+	if err := localname.Check(filepath.FromSlash(clean)); err != nil {
+		return "", fmt.Errorf("%w: %w", errs.outside, err)
 	}
 	if slices.ContainsFunc(strings.Split(clean, "/"), isGitDirName) {
 		return "", errs.gitDir

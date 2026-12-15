@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -81,7 +82,7 @@ func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpre
 }
 
 func isSingleSegment(name string) bool {
-	return name != "." && filepath.IsLocal(name) && filepath.Base(name) == name
+	return name != "." && localname.Check(name) == nil && filepath.Base(name) == name
 }
 
 func writeSessionConfig(dir string, body []byte) (string, error) {

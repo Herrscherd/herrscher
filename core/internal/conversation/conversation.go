@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -79,8 +80,8 @@ func (t transcripts) file(dir, token string) (string, error) {
 		return "", err
 	}
 	name := t.format.File(dir, token)
-	if !filepath.IsLocal(name) {
-		return "", fmt.Errorf("%w: its file is outside the transcripts of the backend", ErrUnsupported)
+	if err := localname.Check(name); err != nil {
+		return "", fmt.Errorf("%w: its file is outside the transcripts of the backend: %w", ErrUnsupported, err)
 	}
 	return name, nil
 }

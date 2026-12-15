@@ -47,7 +47,7 @@ func TestAnAdminMayMoveAReadOnlySessionOfAGovernedProject(t *testing.T) {
 
 func TestAReadOnlyPersonCannotMoveAnotherPersonsSession(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddSession(state.Session{Name: "other", Project: "shop", Repo: "api", Person: "sam"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "other", Project: "shop", Repo: "api", Person: "sam"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err := checkWriterAs(t, st, authz.Principal{ID: "chat:2"}, "other")
@@ -66,7 +66,7 @@ func TestAnUnlinkedCallerCannotMoveASessionOfAGovernedProject(t *testing.T) {
 
 func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "orphan", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
@@ -77,7 +77,7 @@ func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 
 func TestASessionOutsideAProjectNeedsNoRoleToBeMoved(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "loose", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "loose", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkWriterAs(t, st, authz.Principal{ID: "chat:9", Session: "loose"}, "loose"); err != nil {
@@ -90,7 +90,7 @@ func TestASessionWithoutAPersonIsUnlinkedEvenForTheLocalAdminOfAGovernedProject(
 	if err := st.AddProjectMember("shop", state.LocalPersonID, state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "orphan", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")

@@ -53,7 +53,7 @@ func TestASessionNeverSetsABudgetAboveItsParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sess := range []state.Session{{Name: "lead", CostCap: 5, TokenCap: 1000}, {Name: "worker", Parent: "lead"}, {Name: "free"}} {
-		if err := st.AddSession(sess); err != nil {
+		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

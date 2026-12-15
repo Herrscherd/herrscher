@@ -15,7 +15,7 @@ func TestSetMovedSessionKeepsItsGatewaysAndRules(t *testing.T) {
 		Gateways:      []string{"relay"},
 		ApprovalRules: []string{"ask Bash(git push*)"},
 	}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetMovedSession("alpha", "spare", "/wt/destination", "tok"); err != nil {

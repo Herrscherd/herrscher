@@ -295,11 +295,6 @@ marked as a draft. The `--json` form adds a `pullRequest` object with `number`,
 `state` (`open`, `closed`, `merged` or `unknown`, always in English), `draft` and
 `url`. A session without a pull request omits the field.
 
-A session whose pull request was recorded before its state was stored keeps its
-number with the state `unknown`. The session info that the gateways
-receive carries no pull request for such a session, so they show nothing until
-`session pr status` stores the state, draft flag and URL.
-
 ## CI loop of a session
 
 While a session has a pull request, the host follows its checks (the same watch
@@ -392,9 +387,6 @@ at the next change or after a restart.
   created at that exact instant. A comment created before that time counts as
   seen, so deleting an earlier comment does not hide the next one. A message that
   no live session takes is not recorded, and it is retried on the next observation.
-- A state written with the former per-thread counts is converted on its first
-  observation: each thread it knows is marked at its latest comment, so nothing it
-  already held is sent again, and a thread it does not know is handed over in full.
 - The marks of a thread move only once its message is delivered. The reply
   command and the watcher share one review loop, and the observations of one
   session and pull request run one at a time on it, so two observations never

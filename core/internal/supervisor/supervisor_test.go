@@ -358,7 +358,7 @@ func TestBridgeArgsThreadsModelID(t *testing.T) {
 
 	args = s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1"})
 	if strings.Contains(strings.Join(args, " "), "--model") {
-		t.Fatalf("--model present for a legacy session with no model: %v", args)
+		t.Fatalf("--model present for a session with no model: %v", args)
 	}
 }
 
@@ -378,7 +378,7 @@ func TestBridgeArgsKeepsThePlacementFieldsWhenNoMemoryRootIsSet(t *testing.T) {
 	s := &Supervisor{}
 	joined := strings.Join(s.bridgeArgs(state.Session{Name: "demo", Project: "game", Agent: "scout"}), " ")
 	if !strings.Contains(joined, "--project game") || !strings.Contains(joined, "--agent scout") {
-		t.Fatalf("legacy scope flags changed: %s", joined)
+		t.Fatalf("scope flags changed: %s", joined)
 	}
 	if strings.Contains(joined, "--project-pinned") {
 		t.Fatalf("nothing pinned this: %s", joined)

@@ -170,7 +170,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 	mem := newCloseGuardMemory()
 	orch := &memoryWritingObserveOrchestrator{seen: make(chan struct{}, 1), release: make(chan struct{}), memory: mem}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
@@ -228,7 +228,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 
 func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	opened := registerSeedPlugins(t, newCloseGuardMemory(), nil)

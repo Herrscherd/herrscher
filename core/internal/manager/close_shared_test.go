@@ -22,7 +22,7 @@ func TestClosingASessionWhoseFolderAnotherSessionRecordsIsRefusedEvenForced(t *t
 	if err := os.WriteFile(work, []byte("beta works here"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "c-beta", Worktree: folder + string(filepath.Separator), Dir: folder}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "c-beta", Worktree: folder + string(filepath.Separator), Dir: folder}, nil); err != nil {
 		t.Fatal(err)
 	}
 

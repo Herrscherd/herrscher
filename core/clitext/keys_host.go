@@ -157,7 +157,6 @@ const (
 	HostErrMCPGitMissing            = "cli.host.err.mcp_git_missing"
 	HostErrMCPHandEdited            = "cli.host.err.mcp_hand_edited"
 	HostErrMCPForeign               = "cli.host.err.mcp_foreign"
-	HostErrMCPFootprint             = "cli.host.err.mcp_footprint"
 	HostErrMCPBusy                  = "cli.host.err.mcp_busy"
 	HostErrFileInUse                = "cli.host.err.file_in_use"
 	HostErrAgentMCPRemoved          = "cli.host.err.agent_mcp_removed"
@@ -357,7 +356,6 @@ func hostKeys() map[Key][]string {
 		HostErrMCPGitMissing:            {ParamPath},
 		HostErrMCPHandEdited:            {ParamPath},
 		HostErrMCPForeign:               {ParamPath},
-		HostErrMCPFootprint:             {ParamPath},
 		HostErrMCPBusy:                  nil,
 		HostErrFileInUse:                {ParamPath},
 		HostErrAgentMCPRemoved:          nil,

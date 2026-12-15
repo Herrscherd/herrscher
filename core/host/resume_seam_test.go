@@ -23,7 +23,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	p := state.TranscriptPath(partDir, "seam")

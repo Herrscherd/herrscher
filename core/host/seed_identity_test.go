@@ -126,7 +126,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	isolateSeedAgent(t, dir, "reviewer")
 	path := filepath.Join(dir, "state.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Agent: "reviewer"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Agent: "reviewer"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("solo")
@@ -235,9 +235,9 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 	isolateSeedAgent(t, partDir, "orchestrator")
 	statePath := filepath.Join(partDir, "state.json")
 	st := state.NewState(statePath)
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)

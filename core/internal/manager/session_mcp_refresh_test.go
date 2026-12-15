@@ -25,7 +25,7 @@ func refreshHandler(t *testing.T) (*Handler, *state.State) {
 func addRefreshSession(t *testing.T, st *state.State, sess state.Session) {
 	t.Helper()
 	sess.Approvals = approval.ModeBypass.String()
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -107,12 +107,12 @@ func TestStageBehindShare(t *testing.T) {
 
 func TestCompactionsFollowTheAccountFilterLikeTurns(t *testing.T) {
 	at := testNow().Add(-time.Hour)
-	legacy := stageRecord(at, "", "s1", "", prunerStage, contracts.CompactDone)
+	unattributed := stageRecord(at, "", "s1", "", prunerStage, contracts.CompactDone)
 	pro := stageRecord(at, "vendor-a", "s1", "", prunerStage, contracts.CompactDone)
 	pro.Account = "pro"
 	perso := stageRecord(at, "vendor-a", "s1", "", prunerStage, contracts.CompactDone)
 	perso.Account = "perso"
-	records := []Record{legacy, pro, perso}
+	records := []Record{unattributed, pro, perso}
 	tests := []struct {
 		name string
 		key  AccountKey

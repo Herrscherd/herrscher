@@ -29,7 +29,6 @@ var (
 	errWatchMissingName = errors.New("session watch needs --name")
 	errWatchBadSince    = errors.New("session watch --since needs a seq number")
 	errWatchDaemonLost  = errors.New("the daemon stopped answering")
-	errWatchOldDaemon   = errors.New("the daemon sends events without a seq")
 )
 
 type watchOptions struct {
@@ -252,9 +251,6 @@ func (f *sessionFollow) take(event *host.DaemonEvent) (followStep, error) {
 	if event.T == eventwire.EventGap || event.T == eventwire.EventCaughtUp {
 		return stepContinue, f.view.show(event)
 	}
-	if event.Seq == 0 {
-		return stepClosed, f.view.refuse(errWatchOldDaemon, clitext.SessionWatchOldDaemon)
-	}
 	if event.Coordination != nil {
 		if f.hides(event) {
 			return stepContinue, nil
@@ -429,11 +425,4 @@ func (p *watchView) lost(seen uint64) error {
 		return err
 	}
 	return renderError(p.messages, p.lang, errWatchDaemonLost, clitext.SessionWatchDaemonLost, clitext.Params{clitext.ParamSeq: strconv.FormatUint(seen, 10)})
-}
-
-func (p *watchView) refuse(cause error, key clitext.Key) error {
-	if err := p.finish(); err != nil {
-		return err
-	}
-	return renderError(p.messages, p.lang, cause, key, nil)
 }

@@ -7,21 +7,6 @@ import (
 	"testing"
 )
 
-func TestCheckProviderFilesRefusesAFootprintFileOfAnEarlierFormat(t *testing.T) {
-	wt := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(wt, ".herrscher"), dirMode); err != nil {
-		t.Fatal(err)
-	}
-	earlier := `{"` + fixtureFile + `":"0123456789abcdef"}`
-	if err := os.WriteFile(filepath.Join(wt, footprintFile), []byte(earlier), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	format, ok := errors.AsType[*FootprintFormatError](CheckProviderFiles(t.Context(), wt))
-	if !ok || format.Path != footprintFile {
-		t.Fatalf("CheckProviderFiles over a footprint file of the earlier format = %v, want FootprintFormatError for %s", format, footprintFile)
-	}
-}
-
 func TestAFailedWriteRetiresItsPendingFootprint(t *testing.T) {
 	wt := t.TempDir()
 	if err := os.Mkdir(filepath.Join(wt, fixtureFile), dirMode); err != nil {

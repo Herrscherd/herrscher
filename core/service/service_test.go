@@ -593,11 +593,11 @@ func TestEnvFileHasRequired(t *testing.T) {
 	if envFileHasRequired(t.Context(), tmpl, vars) {
 		t.Error("empty template should report not ready")
 	}
-	legacy := filepath.Join(dir, "legacy.env")
-	if err := os.WriteFile(legacy, []byte("GW_TOKEN=  abc.def  \n"), 0o600); err != nil {
+	envWithSecret := filepath.Join(dir, "secret.env")
+	if err := os.WriteFile(envWithSecret, []byte("GW_TOKEN=  abc.def  \n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if envFileHasRequired(t.Context(), legacy, vars) {
+	if envFileHasRequired(t.Context(), envWithSecret, vars) {
 		t.Error("a secret written in the env file should not count: the vault holds the secret")
 	}
 	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {

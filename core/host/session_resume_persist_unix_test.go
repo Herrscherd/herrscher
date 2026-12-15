@@ -15,7 +15,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 	t.Helper()
 	layout := isolatedRuntimeDir(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if err := ensureRuntimeDir(newHostMessages(), layout, SessionCommandSocketPathIn(layout, "", sess.Name)); err != nil {

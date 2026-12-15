@@ -272,13 +272,3 @@ func jsonResult(value any) (contracts.Result, error) {
 	}
 	return contracts.DataResult(string(body)), nil
 }
-
-func (h *Handler) registerProject(project string) {
-	if project == "" {
-		return
-	}
-	h.warnIfFailed(h.persisted(func() error {
-		_, err := h.st.EnsureMonoProject(project)
-		return err
-	}), "register project "+project)
-}

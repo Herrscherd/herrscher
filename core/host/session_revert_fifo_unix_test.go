@@ -96,10 +96,10 @@ func TestSessionRevertRefusesAFifoSwappedInBeforeTheFingerprint(t *testing.T) {
 	requireFifoRefusalWithinDeadline(t, work, file, hash, seams)
 }
 
-func fifoRevertFixture(t *testing.T) (work, file, hash string) {
+func fifoRevertFixture(t *testing.T) (string, string, string) {
 	t.Helper()
-	work = revertFixture(t)
-	file = filepath.Join(work, revertTracked)
+	work := revertFixture(t)
+	file := filepath.Join(work, revertTracked)
 	writeFile(t, file, "staged\n")
 	gitIn(t.Context(), t, work, "add", revertTracked)
 	writeFile(t, file, "seen\n")

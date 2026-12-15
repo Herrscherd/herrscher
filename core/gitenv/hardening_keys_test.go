@@ -130,6 +130,19 @@ func TestLogPatchSwitchesOffTheExternalDiffOfTheRepo(t *testing.T) {
 	runHardened(t, repo, marker, []string{"log", "-p", "-1"})
 }
 
+func TestPatchVerbsAreBuiltWithNoTextconv(t *testing.T) {
+	isolateGitConfig(t)
+	repo := trackedRepoWithDirtyFile(t, "")
+	for _, args := range [][]string{{"diff"}, {"show", "HEAD"}, {"log", "-p", "-1"}} {
+		t.Run(args[0], func(t *testing.T) {
+			cmd := gitenv.Command(t.Context(), append([]string{"-C", repo}, args...)...)
+			if !slices.Contains(cmd.Args, "--no-textconv") {
+				t.Fatalf("%s is built without --no-textconv: %v", args[0], cmd.Args)
+			}
+		})
+	}
+}
+
 func rawGit(t *testing.T, repo string, args ...string) {
 	t.Helper()
 	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {

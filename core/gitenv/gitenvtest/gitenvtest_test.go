@@ -15,7 +15,7 @@ func TestIsolatedEnvDropsTheProgramsGitWouldRun(t *testing.T) {
 	for _, name := range gitenv.ProgramEnvironmentVariables() {
 		t.Setenv(name, "inherited")
 	}
-	env := IsolatedEnv()
+	env := IsolatedEnv(t)
 	for _, name := range gitenv.ProgramEnvironmentVariables() {
 		if HasVariable(env, name) {
 			t.Fatalf("IsolatedEnv keeps %s from the inherited environment", name)
@@ -44,5 +44,24 @@ func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(out)); got != "" {
 		t.Fatalf("git read the original home's configuration: user.name = %q", got)
+	}
+}
+
+func TestGlobalIgnoreFileHasNoEffect(t *testing.T) {
+	host := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(host, "git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(host, "git", "ignore"), []byte("hidden.txt\n"), configFileMode); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", host)
+	t.Setenv("XDG_CONFIG_HOME", host)
+	repo := NewRepo(t, "main")
+	if err := os.WriteFile(filepath.Join(repo, "hidden.txt"), []byte("visible\n"), configFileMode); err != nil {
+		t.Fatal(err)
+	}
+	if got := Git(t, repo, "status", "--porcelain", "--untracked-files=all"); !strings.Contains(got, "?? hidden.txt") {
+		t.Fatalf("the host's global ignore file hid hidden.txt from git status: %q", got)
 	}
 }

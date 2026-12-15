@@ -1808,13 +1808,8 @@
     "other": "régler le profil de compte d'une session : un nom de profil, native pour la connexion propre à la machine, ou vide pour le défaut du fournisseur ; une session avec une conversation sous un autre compte a besoin de fresh"
   },
   {
-    "id": "cli.help.param.session.accounts.name",
+    "id": "cli.help.param.session.name",
     "description": "Help of the --name param of the command session accounts",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.set_account.name",
-    "description": "Help of the --name param of the command session set-account",
     "other": "nom de la session"
   },
   {
@@ -1898,16 +1893,6 @@
     "other": "démarrer une nouvelle session à partir d'un point de contrôle, dans son propre worktree ; l'originale reste telle quelle"
   },
   {
-    "id": "cli.help.param.session.checkpoints.name",
-    "description": "Help of the --name param of the command session checkpoints",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.rewind.name",
-    "description": "Help of the --name param of the command session rewind",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.rewind.to",
     "description": "Help of the --to param of the command session rewind",
     "other": "numéro du point de contrôle, tel que listé par session checkpoints"
@@ -1918,19 +1903,9 @@
     "other": "code, conversation ou les deux"
   },
   {
-    "id": "cli.help.param.session.undo.name",
-    "description": "Help of the --name param of the command session undo",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.fork.name",
     "description": "Help of the --name param of the command session fork",
     "other": "session à bifurquer"
-  },
-  {
-    "id": "cli.help.param.session.fork.to",
-    "description": "Help of the --to param of the command session fork",
-    "other": "numéro du point de contrôle, tel que listé par session checkpoints"
   },
   {
     "id": "cli.help.param.session.fork.as",
@@ -2010,16 +1985,6 @@
   {
     "id": "cli.help.param.memory.locate.key",
     "description": "Help of the --key param of the command memory locate",
-    "other": "clé du nœud"
-  },
-  {
-    "id": "cli.help.param.memory.forget.key",
-    "description": "Help of the --key param of the command memory forget",
-    "other": "clé du nœud"
-  },
-  {
-    "id": "cli.help.param.memory.record.key",
-    "description": "Help of the --key param of the command memory record",
     "other": "clé du nœud"
   },
   {
@@ -2113,11 +2078,6 @@
     "other": "un nom lisible pour `role list` ; il ne décide de rien"
   },
   {
-    "id": "cli.help.param.role.revoke.principal",
-    "description": "Help of the --principal param of the command role revoke",
-    "other": "qui, tel que l'écrit `role list` ; accepte aussi un argument nu"
-  },
-  {
     "id": "cli.help.param.role.show.principal",
     "description": "Help of the --principal param of the command role show",
     "other": "qui, tel que l'écrit `role list` ; accepte aussi un argument nu"
@@ -2126,11 +2086,6 @@
     "id": "cli.help.cmd.session.shell",
     "description": "Help of the command session shell",
     "other": "lance une commande dans le dossier de la session, après la politique d'approbation ; sa sortie entre dans le prochain message"
-  },
-  {
-    "id": "cli.help.param.session.shell.name",
-    "description": "Help of the --name param of the command session shell",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.shell.cmd",
@@ -2203,16 +2158,6 @@
     "other": "régler le seuil de compaction automatique d'une session, en pourcentage de sa fenêtre de contexte : 0 le désactive, vide revient au défaut de la configuration"
   },
   {
-    "id": "cli.help.param.session.seen.name",
-    "description": "Help of the --name param of the command session seen",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.seed.name",
-    "description": "Help of the --name param of the command session seed",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.seed.task",
     "description": "Help of the --task param of the command session seed",
     "other": "tâche d'ouverture"
@@ -2226,11 +2171,6 @@
     "id": "cli.help.param.session.seed.timeout",
     "description": "Help of the --timeout param of the command session seed",
     "other": "plafonner ce tour (durée Go, ex. 30m) ; par défaut HERRSCHER_SEED_TIMEOUT, puis 120s"
-  },
-  {
-    "id": "cli.help.param.session.send.name",
-    "description": "Help of the --name param of the command session send",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.send.text",
@@ -2253,16 +2193,6 @@
     "other": "type de passerelle d'où ceci a été saisi (ex. terminal) : le tour s'affiche là, plutôt que dans chaque canal lié à la session"
   },
   {
-    "id": "cli.help.param.session.scrollback.name",
-    "description": "Help of the --name param of the command session scrollback",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.watch.name",
-    "description": "Help of the --name param of the command session watch",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.watch.since",
     "description": "Help of the --since param of the command session watch",
     "other": "numéro du dernier événement déjà vu"
@@ -2278,34 +2208,14 @@
     "other": "id du tour terminé après lequel rejouer les tours de la transcription"
   },
   {
-    "id": "cli.help.param.session.history.name",
-    "description": "Help of the --name param of the command session history",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.history.since",
     "description": "Help of the --since param of the command session history",
     "other": "identifiant du dernier tour déjà lu ; seuls les tours suivants sont affichés"
   },
   {
-    "id": "cli.help.param.session.pick.name",
-    "description": "Help of the --name param of the command session pick",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.pick.value",
     "description": "Help of the --value param of the command session pick",
     "other": "valeur du menu à renvoyer"
-  },
-  {
-    "id": "cli.help.param.session.interrupt.name",
-    "description": "Help of the --name param of the command session interrupt",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.compact.name",
-    "description": "Help of the --name param of the command session compact",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.context.name",
@@ -2316,16 +2226,6 @@
     "id": "cli.help.param.session.compact.instruction",
     "description": "Help of the --instruction param of the command session compact",
     "other": "texte libre pour la compaction, vide pour aucun"
-  },
-  {
-    "id": "cli.help.param.session.compact.origin",
-    "description": "Help of the --origin param of the command session compact",
-    "other": "type de passerelle d'où ceci a été saisi (ex. terminal) : le tour s'affiche là, plutôt que dans chaque canal lié à la session"
-  },
-  {
-    "id": "cli.help.param.session.set_compact.name",
-    "description": "Help of the --name param of the command session set-compact",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.set_compact.percent",
@@ -2484,16 +2384,6 @@
     "other": "nom de l'hôte ; accepte aussi un argument nu"
   },
   {
-    "id": "cli.help.param.host.provision.name",
-    "description": "Help of the --name param of the command host provision",
-    "other": "nom de l'hôte ; accepte aussi un argument nu"
-  },
-  {
-    "id": "cli.help.param.host.rm.name",
-    "description": "Help of the --name param of the command host rm",
-    "other": "nom de l'hôte ; accepte aussi un argument nu"
-  },
-  {
     "id": "cli.help.cmd.schedule.add",
     "description": "Help of the command schedule add",
     "other": "réveiller une session à une cadence, sans humain dans la boucle"
@@ -2554,16 +2444,6 @@
     "other": "retard maximal avec lequel une fenêtre manquée pendant l'arrêt du démon peut encore se déclencher (défaut 1h)"
   },
   {
-    "id": "cli.help.param.schedule.rm.name",
-    "description": "Help of the --name param of the command schedule rm",
-    "other": "nom du planning"
-  },
-  {
-    "id": "cli.help.param.schedule.run.name",
-    "description": "Help of the --name param of the command schedule run",
-    "other": "nom du planning"
-  },
-  {
     "id": "cli.help.cmd.approve.list",
     "description": "Help of the command approve list",
     "other": "lister les actions qui attendent une réponse"
@@ -2612,11 +2492,6 @@
     "id": "cli.help.param.approve.allow.always",
     "description": "Help of the --always param of the command approve allow",
     "other": "écrire une règle qui laisse cette action exacte s'exécuter désormais"
-  },
-  {
-    "id": "cli.help.param.approve.deny.id",
-    "description": "Help of the --id param of the command approve deny",
-    "other": "identifiant de demande ; accepte aussi un argument nu"
   },
   {
     "id": "cli.help.param.approve.deny.reason",
@@ -2804,11 +2679,6 @@
     "other": "backend du pont : stream (défaut) | oneshot"
   },
   {
-    "id": "cli.help.param.session.create.vendor",
-    "description": "Help of the --vendor param of the command session create",
-    "other": "fournisseur du backend d'agent, l'un des backends installés"
-  },
-  {
     "id": "cli.help.param.session.create.effort",
     "description": "Aide de session create, l'effort de raisonnement, parmi ceux que le modèle propose",
     "other": "Effort de raisonnement de la session, parmi ceux que le modèle propose"
@@ -2919,24 +2789,9 @@
     "other": "mettre en pause toute la cohorte après ce nombre de jetons (0 = sans plafond)"
   },
   {
-    "id": "cli.help.param.session.close.name",
-    "description": "Help of the --name param of the command session close",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.close.force",
     "description": "Help of the --force param of the command session close",
     "other": "abandonner les modifications non commitées du worktree"
-  },
-  {
-    "id": "cli.help.param.session.archive.name",
-    "description": "Help of the --name param of the command session archive",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.rename.name",
-    "description": "Help of the --name param of the command session rename",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.rename.to",
@@ -2944,29 +2799,9 @@
     "other": "nom de la nouvelle session (converti en identifiant)"
   },
   {
-    "id": "cli.help.param.session.who.name",
-    "description": "Help of the --name param of the command session who",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.log.name",
-    "description": "Help of the --name param of the command session log",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.log.limit",
     "description": "Help of the --limit param of the command session log",
     "other": "nombre maximal d'entrées à renvoyer (défaut 200, les plus récentes gardées)"
-  },
-  {
-    "id": "cli.help.param.session.resume.name",
-    "description": "Help of the --name param of the command session resume",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.help.param.session.switch.name",
-    "description": "Help of the --name param of the command session switch",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.switch.vendor",
@@ -2987,11 +2822,6 @@
     "id": "cli.help.param.session.switch.handoff",
     "description": "Help of the --handoff param of the command session switch",
     "other": "passation du contexte : none, full ou summary"
-  },
-  {
-    "id": "cli.help.param.session.set_budget.name",
-    "description": "Help of the --name param of the command session set-budget",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.set_budget.cost-cap",
@@ -3019,19 +2849,9 @@
     "other": "session (défaut) | cohort"
   },
   {
-    "id": "cli.help.param.session.set_mode.name",
-    "description": "Help of the --name param of the command session set-mode",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.set_mode.mode",
     "description": "Help of the --mode param of the command session set-mode",
     "other": "{{.Modes}}"
-  },
-  {
-    "id": "cli.help.param.session.get_mode.name",
-    "description": "Help of the --name param of the command session get-mode",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.agent.create.name",
@@ -3071,11 +2891,6 @@
   {
     "id": "cli.help.param.agent.show.name",
     "description": "Help of the --name param of the command agent show",
-    "other": "nom de l'agent"
-  },
-  {
-    "id": "cli.help.param.agent.set_soul.name",
-    "description": "Help of the --name param of the command agent set-soul",
     "other": "nom de l'agent"
   },
   {
@@ -3171,7 +2986,7 @@
   {
     "id": "cli.host.err.unsupported_lang",
     "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "langue non prise en charge « {{.Lang}} », utilisez {{.Choices}}"
+    "other": "langue non prise en charge « {{.Lang}} », utilisez l'un de : {{.Choices}}"
   },
   {
     "id": "cli.host.agent.created",
@@ -4596,11 +4411,6 @@
     "other": "régler la langue des erreurs et réponses d'une session : en, fr ou auto"
   },
   {
-    "id": "cli.help.param.session.lang.name",
-    "description": "Paramètre session lang, nom",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
     "other": "en, fr ou auto (auto suit la langue de l'opérateur)"
@@ -4710,16 +4520,6 @@
     "other": "cœur"
   },
   {
-    "id": "cli.health.group.gateways",
-    "description": "Name of the gateways group in health",
-    "other": "passerelles"
-  },
-  {
-    "id": "cli.health.group.backends",
-    "description": "Name of the backends group in health",
-    "other": "backends"
-  },
-  {
     "id": "cli.health.group.compaction",
     "description": "Name of the compaction group in health",
     "other": "compaction"
@@ -4728,11 +4528,6 @@
     "id": "cli.health.compact_stack",
     "description": "Pile de compaction configurée, à côté du titre du groupe compaction",
     "other": "compactStack = {{.Stack}}"
-  },
-  {
-    "id": "cli.health.group.memory",
-    "description": "Name of the memory group in health",
-    "other": "mémoire"
   },
   {
     "id": "cli.health.group.keys",
@@ -4926,19 +4721,9 @@
     "other": "─"
   },
   {
-    "id": "cli.quota.reset.days",
-    "description": "Reset delay in days and hours",
-    "other": "{{.Days}} j {{.Hours}} h"
-  },
-  {
     "id": "cli.quota.reset.hours",
     "description": "Reset delay in hours and minutes",
     "other": "{{.Hours}} h {{.Minutes}}"
-  },
-  {
-    "id": "cli.quota.reset.minutes",
-    "description": "Reset delay in minutes",
-    "other": "{{.Minutes}} min"
   },
   {
     "id": "cli.quota.card.left",
@@ -4999,12 +4784,6 @@
     "description": "Usage limits: cli.quota.count.accounts",
     "one": "{{.Count}} compte",
     "other": "{{.Count}} comptes"
-  },
-  {
-    "id": "cli.quota.summary.ok",
-    "description": "Usage limits: cli.quota.summary.ok",
-    "one": "{{.Count}} ok",
-    "other": "{{.Count}} ok"
   },
   {
     "id": "cli.quota.summary.watch",
@@ -5426,11 +5205,6 @@
     "other": "un fournisseur, pour ne garder que ses comptes"
   },
   {
-    "id": "cli.spend.daemon_down",
-    "description": "Erreur quand aucun démon ne répond à la commande usage, Socket est son socket",
-    "other": "aucun démon herrscher n'écoute sur {{.Socket}}, démarrez-le avec `herrscher serve`"
-  },
-  {
     "id": "cli.spend.range_unknown",
     "description": "Erreur pour une valeur de --range qui n'est pas une période, Name est la valeur donnée",
     "other": "période {{.Name}} inconnue, utilisez 24h, 7d, 30d ou 90d"
@@ -5596,11 +5370,6 @@
     "other": "l'historique de la session est trop volumineux pour être modifié"
   },
   {
-    "id": "cli.health.facts.compact_note.too_many_edits",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "la compaction voudrait modifier trop d'appels d'outils à la fois et n'en modifie aucun"
-  },
-  {
     "id": "cli.health.facts.compact_note.unknown_failure",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "l'étage a échoué pour une raison sans code propre, son détail n'est pas conservé"
@@ -5633,7 +5402,7 @@
   {
     "id": "cli.tool.failed",
     "description": "Un appel d'outil d'un tour en échec : son outil et son détail, sa durée et ses jetons déjà formatés",
-    "other": "  ✗ {{.Call}} · {{.Duration}} · jetons : {{.Tokens}}"
+    "other": "  ✗ {{.Call}} · {{.Duration}} · jetons : {{.Tokens}} · raison : {{.Reason}}"
   },
   {
     "id": "cli.tool.failed_no_reason",
@@ -5882,11 +5651,6 @@
     "other": "aucune clé saisie"
   },
   {
-    "id": "cli.setup.memory.sub",
-    "description": "Subtitle of the memory screen",
-    "other": "mémoire"
-  },
-  {
     "id": "cli.setup.route.sub",
     "description": "Subtitle of the routing screen",
     "other": "politique, modèle, langue"
@@ -6067,12 +5831,6 @@
     "id": "cli.setup.hub.sub",
     "description": "Subtitle of the dashboard",
     "other": "tableau de bord"
-  },
-  {
-    "id": "cli.setup.hub.modules",
-    "description": "Dashboard state of the module section",
-    "one": "{{.Count}} module coché",
-    "other": "{{.Count}} modules cochés"
   },
   {
     "id": "cli.setup.hub.configured",
@@ -6461,11 +6219,6 @@
     "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
   },
   {
-    "id": "cli.help.param.session.changes.name",
-    "description": "Aide du paramètre --name de la commande session changes",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.session.create.base_ignored_shared",
     "description": "Avis : la base demandée pour une session partagée est ignorée",
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
@@ -6511,16 +6264,6 @@
     "other": "état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés"
   },
   {
-    "id": "cli.help.param.session.git.name",
-    "description": "Aide du paramètre --name de la commande session git",
-    "other": "nom de la session"
-  },
-  {
-    "id": "cli.session.git.no_base",
-    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
-    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
-  },
-  {
     "id": "cli.session.git.no_dir",
     "description": "Erreur : la session n'a pas de dossier de travail",
     "other": "la session {{.Name}} n'a pas de dossier de travail"
@@ -6559,11 +6302,6 @@
     "id": "cli.help.cmd.session.commit",
     "description": "Aide de la commande session commit",
     "other": "committer les changements de la branche d'une session avec l'identité git configurée : passez --all, ou des chemins relatifs au dossier de la session"
-  },
-  {
-    "id": "cli.help.param.session.commit.name",
-    "description": "Aide du paramètre --name de la commande session commit",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.commit.message",
@@ -6611,11 +6349,6 @@
     "other": "pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais"
   },
   {
-    "id": "cli.help.param.session.push.name",
-    "description": "Aide du paramètre --name de la commande session push",
-    "other": "nom de la session"
-  },
-  {
     "id": "cli.session.push.base",
     "description": "Erreur : la session est sur sa branche de base, qui n'est jamais poussée d'ici",
     "other": "la session {{.Name}} est sur sa branche de base : elle n'est pas poussée d'ici, créez d'abord une branche de travail"
@@ -6654,11 +6387,6 @@
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
-  },
-  {
-    "id": "cli.help.param.session.pr.name",
-    "description": "Help of the --name param of the session pr commands",
-    "other": "nom de la session"
   },
   {
     "id": "cli.help.param.session.pr.title",
@@ -6809,11 +6537,6 @@
     "id": "cli.help.cmd.session.end",
     "description": "Aide de la commande session end",
     "other": "fermer une session dont la pull request est fusionnée ou fermée, et retirer son worktree et sa branche"
-  },
-  {
-    "id": "cli.help.param.session.end.name",
-    "description": "Aide du paramètre --name de la commande session end",
-    "other": "nom de la session"
   },
   {
     "id": "cli.session.pr.ended_merged",
@@ -6999,11 +6722,6 @@
     "id": "cli.session.pr.merge.behind",
     "description": "Mot d'état de fusion : la base a avancé",
     "other": "en retard"
-  },
-  {
-    "id": "cli.session.pr.merge.draft",
-    "description": "Mot d'état de fusion : encore un brouillon",
-    "other": "brouillon"
   },
   {
     "id": "cli.session.pr.check_status.queued",
@@ -8110,11 +7828,6 @@
     "other": "ce que fait une session quand l'hôte est plein : refuse (défaut) ou wait"
   },
   {
-    "id": "cli.help.param.host.trust.name",
-    "description": "Help of the name param of the command host trust",
-    "other": "nom de l'hôte enregistré"
-  },
-  {
     "id": "cli.help.param.host.trust.host_key",
     "description": "Help of the --host-key param of the command host trust",
     "other": "l'empreinte affichée par host trust, pour l'épingler (SHA256:...)"
@@ -8133,11 +7846,6 @@
     "id": "cli.help.param.host.set.allow_all_projects",
     "description": "Help of the --allow-all-projects param of the command host set",
     "other": "autoriser tous les projets sur l'hôte, noté comme un choix"
-  },
-  {
-    "id": "cli.help.param.host.set.max_sessions",
-    "description": "Help of the --max-sessions param of the command host set",
-    "other": "sessions simultanées sur l'hôte, zéro pour aucun plafond"
   },
   {
     "id": "cli.help.param.host.set.when_full",
@@ -8670,16 +8378,6 @@
     "other": "APPELS"
   },
   {
-    "id": "cli.spend.col.tool_size",
-    "description": "En-tête de colonne du tableau par outil : les jetons estimés renvoyés par l'outil",
-    "other": "JETONS"
-  },
-  {
-    "id": "cli.spend.tool_output.estimate",
-    "description": "Une ligne : les jetons estimés renvoyés par un outil, marqués comme estimation par le tilde de tête",
-    "other": "~{{.Tokens}}"
-  },
-  {
     "id": "cli.spend.tool_output.title",
     "description": "Titre du tableau par outil du rapport d'usage : les jetons renvoyés par les outils, estimés",
     "other": "Sorties d'outils par outil"
@@ -8814,11 +8512,6 @@
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
     "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
-  },
-  {
-    "id": "cli.help.param.connector.default",
-    "description": "Help of the parameter default of the add verb",
-    "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
   },
   {
     "id": "cli.host.connector.none",
@@ -9140,6 +8833,16 @@
     "id": "cli.host.fault.no_incarnation",
     "description": "Error of a connector verb shown to the operator",
     "other": "votre session n'a pas d'identité enregistrée dans l'état du démon, elle n'atteint donc aucun connecteur"
+  },
+  {
+    "id": "cli.host.fault.journal_unwritten",
+    "description": "Error of a connector verb shown to the operator, the journal could not record the operation",
+    "other": "le journal n'a pas pu consigner cette opération, son résultat est donc retenu"
+  },
+  {
+    "id": "cli.host.fault.journal_after_write",
+    "description": "Error of a connector verb shown to the operator, the write reached the service but its journal entry failed",
+    "other": "l'écriture a atteint le service, mais son entrée de journal n'a pas pu être écrite"
   },
   {
     "id": "cli.connector.oauth_link",
@@ -11003,16 +10706,6 @@
     "other": "admin"
   },
   {
-    "id": "cli.project.role.write",
-    "description": "Nom affiché du rôle écriture d'un projet",
-    "other": "écriture"
-  },
-  {
-    "id": "cli.project.role.read",
-    "description": "Nom affiché du rôle lecture d'un projet",
-    "other": "lecture"
-  },
-  {
     "id": "cli.project.hint_role",
     "description": "Indication d'un argument de projet invalide",
     "other": "utilisez l'un de : {{.Allowed}}"
@@ -11701,11 +11394,6 @@
     "id": "cli.host.org.member_removed",
     "description": "Réponse de org remove, la personne a été retirée",
     "other": "{{.Person}} retiré de {{.Name}}"
-  },
-  {
-    "id": "cli.host.org.invite_warning",
-    "description": "Avertissement affiché après une invitation : le jeton donne accès à son détenteur",
-    "other": "attention : le jeton ci-dessus donne accès à qui le détient ; envoyez-le en privé, jamais dans un canal partagé"
   },
   {
     "id": "cli.host.connection.moved",

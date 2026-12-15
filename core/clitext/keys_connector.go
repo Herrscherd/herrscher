@@ -26,7 +26,6 @@ const (
 	CmdParamConnectorKind                   = "cli.help.param.connector.kind"
 	CmdParamConnectorFolders                = "cli.help.param.connector.folders"
 	CmdParamConnectorAgents                 = "cli.help.param.connector.agents"
-	CmdParamConnectorDefault                = "cli.help.param.connector.default"
 	HostConnectorNone                       = "cli.host.connector.none"
 	HostConnectorNeedsReconnect             = "cli.host.connector.needs_reconnect"
 	HostConnectorTokensUnreadable           = "cli.host.connector.tokens_unreadable"
@@ -105,6 +104,8 @@ const (
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
 	HostFaultUnknownPrincipal               = "cli.host.fault.unknown_principal"
 	HostFaultNoIncarnation                  = "cli.host.fault.no_incarnation"
+	HostFaultJournalUnwritten               = "cli.host.fault.journal_unwritten"
+	HostFaultJournalAfterWrite              = "cli.host.fault.journal_after_write"
 	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
 	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
 	HostFaultSessionWorkdirGone             = "cli.host.fault.session_workdir_gone"
@@ -151,7 +152,6 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorKind:                   nil,
 		CmdParamConnectorFolders:                nil,
 		CmdParamConnectorAgents:                 nil,
-		CmdParamConnectorDefault:                nil,
 		HostConnectorNone:                       {ParamFamily},
 		HostConnectorNeedsReconnect:             nil,
 		HostConnectorTokensUnreadable:           nil,
@@ -229,6 +229,8 @@ func connectorKeys() map[Key][]string {
 		HostFaultLinkUnrecorded:                 nil,
 		HostFaultUnknownPrincipal:               nil,
 		HostFaultNoIncarnation:                  nil,
+		HostFaultJournalUnwritten:               nil,
+		HostFaultJournalAfterWrite:              nil,
 		HostFaultSessionCloseUnrecorded:         nil,
 		HostFaultSessionCloseInProgress:         nil,
 		HostFaultSessionWorkdirGone:             nil,

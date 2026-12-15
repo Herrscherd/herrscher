@@ -87,14 +87,23 @@ type JournalError struct {
 	Cause   error
 }
 
-func (e *JournalError) Error() string {
+var (
+	errJournalUnwritten  = localized.NewSentinel(clitext.HostFaultJournalUnwritten, "the journal could not record this operation, so its result is withheld")
+	errJournalAfterWrite = localized.NewSentinel(clitext.HostFaultJournalAfterWrite, "the write reached the service, but its journal entry could not be written")
+)
+
+func (e *JournalError) sentinel() localized.SentinelError {
 	if e.Changes {
-		return "the write reached the service, but its journal entry could not be written: " + e.Cause.Error()
+		return errJournalAfterWrite
 	}
-	return "the journal could not record this operation, so its result is withheld: " + e.Cause.Error()
+	return errJournalUnwritten
 }
 
-func (e *JournalError) Unwrap() error { return e.Cause }
+func (e *JournalError) Error() string {
+	return e.sentinel().Error() + ": " + e.Cause.Error()
+}
+
+func (e *JournalError) Unwrap() []error { return []error{e.sentinel(), e.Cause} }
 
 // Caller is who runs an operation; the zero Caller is nobody and is refused.
 type Caller struct {

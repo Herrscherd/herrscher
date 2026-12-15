@@ -28,7 +28,7 @@ var errConversationAccount = localized.NewSentinel(clitext.HostFaultConversation
 func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "accounts").Reads().
 		Help(clitext.CmdHelpSessionAccounts).
-		Param(paramName, clitext.CmdParamSessionAccountsName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(listSessionAccounts(messages, cliMessages, lang(), store, input.Get(paramName)))
 		})
@@ -37,7 +37,7 @@ func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, 
 func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "set-account").
 		Help(clitext.CmdHelpSessionSetAccount).
-		Param(paramName, clitext.CmdParamSessionSetAccountName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
 		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {

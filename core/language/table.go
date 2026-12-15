@@ -32,13 +32,12 @@ func FromLocale(locale string) (i18n.Language, error) {
 	return lang, nil
 }
 
-// Choices lists the values an operator may name for a language, in English: "en, fr or auto".
+// Choices lists the codes an operator may name for a language: "en, fr, auto". A phrase that shows them adds its own conjunction in its language.
 func Choices() string {
 	tags := make([]string, 0, len(Supported())+1)
 	for _, lang := range Supported() {
 		tags = append(tags, lang.String())
 	}
 	tags = append(tags, auto)
-	last := len(tags) - 1
-	return strings.Join(tags[:last], ", ") + " or " + tags[last]
+	return strings.Join(tags, ", ")
 }

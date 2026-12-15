@@ -19,9 +19,9 @@ func gatewayPlugin(body string) []contracts.Plugin {
 
 func TestAPluginSkillFollowsItsShippedTextWhenTheCopyIsUnmodified(t *testing.T) {
 	dst := t.TempDir()
-	installPluginSkills(context.Background(), testTranslator(), gatewayPlugin("v0.40"), noEnv, dst)
+	installPluginSkills(context.Background(), testMessages(), testLang(), gatewayPlugin("v0.40"), noEnv, dst)
 
-	out, _ := installPluginSkills(context.Background(), testTranslator(), gatewayPlugin("v0.41"), noEnv, dst)
+	out, _ := installPluginSkills(context.Background(), testMessages(), testLang(), gatewayPlugin("v0.41"), noEnv, dst)
 	if !slices.Contains(out.Updated, "demo") {
 		t.Fatalf("outcome = %+v, want demo refreshed to the shipped text", out)
 	}
@@ -36,13 +36,13 @@ func TestAPluginSkillFollowsItsShippedTextWhenTheCopyIsUnmodified(t *testing.T) 
 
 func TestAPluginSkillEditedByTheUserIsKeptWhenTheShippedTextChanges(t *testing.T) {
 	dst := t.TempDir()
-	installPluginSkills(context.Background(), testTranslator(), gatewayPlugin("v0.40"), noEnv, dst)
+	installPluginSkills(context.Background(), testMessages(), testLang(), gatewayPlugin("v0.40"), noEnv, dst)
 	mine := filepath.Join(dst, "demo", "SKILL.md")
 	if err := os.WriteFile(mine, []byte("my own notes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	out, _ := installPluginSkills(context.Background(), testTranslator(), gatewayPlugin("v0.41"), noEnv, dst)
+	out, _ := installPluginSkills(context.Background(), testMessages(), testLang(), gatewayPlugin("v0.41"), noEnv, dst)
 	if !slices.Contains(out.Diverged, "demo") || slices.Contains(out.Updated, "demo") {
 		t.Fatalf("outcome = %+v, want demo reported as diverged, not overwritten", out)
 	}

@@ -429,7 +429,7 @@ func compactNoteKey(class string) (clitext.Key, bool) {
 	case "compaction.history_too_large":
 		return clitext.HealthNoteHistoryBig, true
 	case "compaction.too_many_edits":
-		return clitext.HealthNoteTooManyEdits, true
+		return clitext.HostFaultTooManyEdits, true
 	case unknownFailureNote:
 		return clitext.HealthNoteUnknown, true
 	case fellBackNote:

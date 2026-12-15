@@ -17,11 +17,8 @@ const (
 	HealthPoolCooling         = "cli.health.facts.cooling"
 	HealthHeader              = "cli.health.header"
 	HealthGroupCore           = "cli.health.group.core"
-	HealthGroupGateways       = "cli.health.group.gateways"
-	HealthGroupBackends       = "cli.health.group.backends"
 	HealthGroupCompaction     = "cli.health.group.compaction"
 	HealthCompactStack        = "cli.health.compact_stack"
-	HealthGroupMemory         = "cli.health.group.memory"
 	HealthGroupKeys           = "cli.health.group.keys"
 	HealthStateOK             = "cli.health.state.ok"
 	HealthStateDegraded       = "cli.health.state.degraded"
@@ -74,11 +71,8 @@ func healthKeys() map[Key][]string {
 		HealthPoolCooling:         {ParamDuration},
 		HealthHeader:              nil,
 		HealthGroupCore:           nil,
-		HealthGroupGateways:       nil,
-		HealthGroupBackends:       nil,
 		HealthGroupCompaction:     nil,
 		HealthCompactStack:        {ParamStack},
-		HealthGroupMemory:         nil,
 		HealthGroupKeys:           nil,
 		HealthStateOK:             nil,
 		HealthStateDegraded:       nil,

@@ -130,7 +130,7 @@ func (p sessionPRs) addTo(reg *cli.Registry) error {
 func (p sessionPRs) openVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPROpen).
 		Help(clitext.CmdHelpSessionPROpen).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTitle, clitext.CmdParamSessionPRTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRBody, false).
 		ValueParam(paramBase, clitext.CmdParamSessionPRBase, false).
@@ -143,28 +143,28 @@ func (p sessionPRs) openVerb() contracts.Cmd {
 func (p sessionPRs) statusVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRStatus).
 		Help(clitext.CmdHelpSessionPRStatus).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.status)
 }
 
 func (p sessionPRs) showVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRShow).
 		Help(clitext.CmdHelpSessionPRShow).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.show)
 }
 
 func (p sessionPRs) checksVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRChecks).
 		Help(clitext.CmdHelpSessionPRChecks).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.checks)
 }
 
 func (p sessionPRs) commentsVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRComments).
 		Help(clitext.CmdHelpSessionPRComments).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.comments)
 }
 
@@ -172,7 +172,7 @@ func (p sessionPRs) replyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReply).
 		Help(clitext.CmdHelpSessionPRReply).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true).
 		Do(p.reply)

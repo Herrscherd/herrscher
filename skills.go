@@ -24,21 +24,22 @@ func installShippedSkills(ctx context.Context, messages *clitext.Messages, lang 
 	}
 	translator := messages.For(lang)
 	for _, dir := range declaration.SkillsDirs() {
-		installSkillsInto(ctx, translator, filepath.Join(home, filepath.FromSlash(dir)))
+		installSkillsInto(ctx, messages, lang, filepath.Join(home, filepath.FromSlash(dir)))
 	}
 	return translator.Err()
 }
 
-func installSkillsInto(ctx context.Context, translator *clitext.Translator, dst string) {
+func installSkillsInto(ctx context.Context, messages *clitext.Messages, lang i18n.Language, dst string) {
+	translator := messages.For(lang)
 	plugins := append([]contracts.Plugin{herrscherSkillsPlugin()}, contracts.Default.Plugins()...)
-	plug, notes := installPluginSkills(ctx, translator, plugins, os.Getenv, dst)
+	plug, notes := installPluginSkills(ctx, messages, lang, plugins, os.Getenv, dst)
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, termpaint.Escape(n).String())
 	}
 	reportSkills(translator, dst, plug)
 	retired, err := retireSkills(dst, plug)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, translator.Text(clitext.SkillsRetireFailed, nil)+clitext.DetailOf(translator, err))
+		fmt.Fprintln(os.Stderr, translator.Text(clitext.SkillsRetireFailed, nil)+messages.CauseDetail(lang, err))
 	}
 	reportRetired(translator, dst, retired)
 }
@@ -77,7 +78,8 @@ func reportSkills(translator *clitext.Translator, dst string, out skills.Outcome
 	}
 }
 
-func installPluginSkills(ctx context.Context, translator *clitext.Translator, plugins []contracts.Plugin, getenv func(string) string, dst string) (skills.Outcome, []string) {
+func installPluginSkills(ctx context.Context, messages *clitext.Messages, lang i18n.Language, plugins []contracts.Plugin, getenv func(string) string, dst string) (skills.Outcome, []string) {
+	translator := messages.For(lang)
 	var all skills.Outcome
 	var notes []string
 	claimed := make(map[string]string)
@@ -89,13 +91,13 @@ func installPluginSkills(ctx context.Context, translator *clitext.Translator, pl
 		kind := plugin.Manifest.Kind
 		cfg, err := pluginSkillsConfig(plugin, getenv)
 		if err != nil {
-			notes = append(notes, translator.Text(clitext.SkillsNotConfigured, clitext.Params{clitext.ParamKind: kind})+clitext.DetailOf(translator, err))
+			notes = append(notes, translator.Text(clitext.SkillsNotConfigured, clitext.Params{clitext.ParamKind: kind})+messages.CauseDetail(lang, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}
 		tree, err := plugin.Skills(ctx, cfg)
 		if err != nil {
-			notes = append(notes, translator.Text(clitext.SkillsPluginFailed, clitext.Params{clitext.ParamKind: kind})+clitext.DetailOf(translator, err))
+			notes = append(notes, translator.Text(clitext.SkillsPluginFailed, clitext.Params{clitext.ParamKind: kind})+messages.CauseDetail(lang, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}
@@ -111,7 +113,7 @@ func installPluginSkills(ctx context.Context, translator *clitext.Translator, pl
 		}
 		out, err := skills.Install(src, dst)
 		if err != nil {
-			notes = append(notes, translator.Text(clitext.SkillsInstallFailed, clitext.Params{clitext.ParamKind: kind})+clitext.DetailOf(translator, err))
+			notes = append(notes, translator.Text(clitext.SkillsInstallFailed, clitext.Params{clitext.ParamKind: kind})+messages.CauseDetail(lang, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}

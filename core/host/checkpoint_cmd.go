@@ -107,7 +107,7 @@ func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sess
 func checkpointsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
 	return contracts.New(nsSession, verbCheckpoints).
 		Help(clitext.CmdHelpSessionCheckpoints).
-		Param(paramName, clitext.CmdParamSessionCheckpointsName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
 			if err != nil {
@@ -132,7 +132,7 @@ func marshalJSON[T any](value T) (string, error) {
 func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
 	return contracts.New(nsSession, verbRewind).
 		Help(clitext.CmdHelpSessionRewind).
-		Param(paramName, clitext.CmdParamSessionRewindName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
 		ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -200,7 +200,7 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, verbUndo).
 		Help(clitext.CmdHelpSessionUndo).
-		Param(paramName, clitext.CmdParamSessionUndoName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
 			if err != nil {
@@ -222,7 +222,7 @@ func forkVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbFork).
 		Help(clitext.CmdHelpSessionFork).
 		Param(paramName, clitext.CmdParamSessionForkName, true).
-		ValueParam(paramTo, clitext.CmdParamSessionForkTo, true).
+		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
 		ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			fork, ok := forkerFrom(ctx)

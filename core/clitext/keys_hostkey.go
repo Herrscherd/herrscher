@@ -77,12 +77,10 @@ const (
 	CmdParamHostAddProjects   = "cli.help.param.host.add.allow_project"
 	CmdParamHostAddMax        = "cli.help.param.host.add.max_sessions"
 	CmdParamHostAddWhenFull   = "cli.help.param.host.add.when_full"
-	CmdParamHostTrustName     = "cli.help.param.host.trust.name"
 	CmdParamHostTrustKey      = "cli.help.param.host.trust.host_key"
 	CmdParamHostSetName       = "cli.help.param.host.set.name"
 	CmdParamHostSetProjects   = "cli.help.param.host.set.allow_project"
 	CmdParamHostSetAllowAll   = "cli.help.param.host.set.allow_all_projects"
-	CmdParamHostSetMax        = "cli.help.param.host.set.max_sessions"
 	CmdParamHostSetWhenFull   = "cli.help.param.host.set.when_full"
 )
 
@@ -171,12 +169,10 @@ func hostKeyKeys() map[Key][]string {
 		CmdParamHostAddProjects:   nil,
 		CmdParamHostAddMax:        nil,
 		CmdParamHostAddWhenFull:   nil,
-		CmdParamHostTrustName:     nil,
 		CmdParamHostTrustKey:      nil,
 		CmdParamHostSetName:       nil,
 		CmdParamHostSetProjects:   nil,
 		CmdParamHostSetAllowAll:   nil,
-		CmdParamHostSetMax:        nil,
 		CmdParamHostSetWhenFull:   nil,
 	}
 }

@@ -14,10 +14,6 @@ func testLang() i18n.Language { return i18n.English }
 
 func testMessages() *clitext.Messages { return clitext.NewMessages() }
 
-func testTranslator() *clitext.Translator {
-	return testMessages().For(testLang())
-}
-
 func closeQuietly(c io.Closer) {
 	if err := c.Close(); err != nil {
 		slog.Debug("close", "err", err)

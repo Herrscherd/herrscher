@@ -63,7 +63,7 @@ var (
 	errBridgeGone             = localized.NewSentinel(clitext.HostFaultBridgeGone, "the bridge closed during a compaction")
 	errHistoryTimeout         = localized.NewSentinel(clitext.HostFaultHistoryTimeout, "the bridge did not answer a history call in time")
 	errCompactionTimeout      = localized.NewSentinel(clitext.HostFaultCompactionTimeout, "the compaction did not finish in time")
-	errTooManyEdits           = localized.NewSentinel(clitext.HostFaultTooManyEdits, "the compaction would edit too many tool calls at once")
+	errTooManyEdits           = localized.NewSentinel(clitext.HostFaultTooManyEdits, "the compaction would edit too many tool calls at once and edits none of them")
 	errNoCompactorFactory     = localized.NewSentinel(clitext.HostFaultNoCompactorFactory, "is a compactor plugin but provides no Compactor factory")
 	errNilCompactor           = localized.NewSentinel(clitext.HostFaultNilCompactor, "its Compactor factory returned no stage")
 	errNoCompactorPlugin      = localized.NewSentinel(clitext.HostFaultNoCompactorPlugin, "no compactor plugin is registered under this name")

@@ -48,7 +48,6 @@ const (
 	SetupLoginUnfinished      = "cli.setup.login_unfinished"
 	SetupCLIMissing           = "cli.setup.cli_missing"
 	SetupKeyEmpty             = "cli.setup.key_empty"
-	SetupMemorySub            = "cli.setup.memory.sub"
 	SetupRouteSub             = "cli.setup.route.sub"
 	SetupRoutePolicy          = "cli.setup.route.policy"
 	SetupRouteModel           = "cli.setup.route.model"
@@ -85,7 +84,6 @@ const (
 	SetupTrialRemedy          = "cli.setup.trial.remedy"
 	SetupTrialNotStopped      = "cli.setup.trial.not_stopped"
 	SetupHubSub               = "cli.setup.hub.sub"
-	SetupHubModules           = "cli.setup.hub.modules"
 	SetupHubConfigured        = "cli.setup.hub.configured"
 	SetupHubMissing           = "cli.setup.hub.missing"
 	SetupHubUnchecked         = "cli.setup.hub.unchecked"
@@ -168,7 +166,6 @@ func setupKeys() map[Key][]string {
 		SetupLoginUnfinished:      nil,
 		SetupCLIMissing:           {ParamName},
 		SetupKeyEmpty:             nil,
-		SetupMemorySub:            nil,
 		SetupRouteSub:             nil,
 		SetupRoutePolicy:          nil,
 		SetupRouteModel:           nil,
@@ -205,7 +202,6 @@ func setupKeys() map[Key][]string {
 		SetupTrialMissing:         {ParamName},
 		SetupTrialRemedy:          {ParamCommand},
 		SetupHubSub:               nil,
-		SetupHubModules:           {ParamCount},
 		SetupHubConfigured:        nil,
 		SetupHubMissing:           nil,
 		SetupHubUnchecked:         nil,

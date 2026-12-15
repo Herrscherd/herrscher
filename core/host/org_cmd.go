@@ -117,7 +117,7 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 		clitext.ParamRole:    string(role),
 		clitext.ParamExpires: expires.Format(connTimeLayout),
 		clitext.ParamToken:   token,
-	}) + "\n" + reply.Text(clitext.HostOrgInviteWarning, nil), nil
+	}) + "\n" + reply.Text(clitext.ProjectInviteWarning, nil), nil
 }
 
 func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {

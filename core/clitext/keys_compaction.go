@@ -32,7 +32,6 @@ const (
 	HealthNoteCompactFull  = "cli.health.facts.compact_note.turn_queue_full"
 	HealthNoteCompactSent  = "cli.health.facts.compact_note.turn_queue_full_after_send"
 	HealthNoteHistoryBig   = "cli.health.facts.compact_note.history_too_large"
-	HealthNoteTooManyEdits = "cli.health.facts.compact_note.too_many_edits"
 	HealthNoteUnknown      = "cli.health.facts.compact_note.unknown_failure"
 	HealthNoteFellBack     = "cli.health.facts.compact_note.fell_back"
 	CompactionBehind       = "cli.compaction.behind"
@@ -98,7 +97,6 @@ func compactionKeys() map[Key][]string {
 		HealthNoteCompactFull:  nil,
 		HealthNoteCompactSent:  nil,
 		HealthNoteHistoryBig:   nil,
-		HealthNoteTooManyEdits: nil,
 		HealthNoteUnknown:      nil,
 		HealthNoteFellBack:     nil,
 		CompactionBehind:       {ParamBehind, ParamSessions, ParamPercent},

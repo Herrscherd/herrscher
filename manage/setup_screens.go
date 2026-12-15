@@ -551,7 +551,7 @@ type hubSection struct {
 func (model *setupModel) sections() []hubSection {
 	sections := []hubSection{model.connectionsSection(), {
 		name:   model.text(clitext.SetupSectionModules, nil),
-		state:  model.text(clitext.SetupHubModules, clitext.Params{clitext.ParamCount: model.modules.count()}),
+		state:  model.text(clitext.SetupModulesCount, clitext.Params{clitext.ParamCount: model.modules.count()}),
 		screen: screenModules,
 		tone:   toneOK,
 	}}

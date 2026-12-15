@@ -56,7 +56,7 @@ func TestFollowSessionRendersAFailedCallWithItsError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "  ✗ read env.go · "+clitext.FormatDuration(i18n.English, time.Second)+" · tokens: 0: exit 2\n") {
+	if !strings.Contains(out, "  ✗ read env.go · "+clitext.FormatDuration(i18n.English, time.Second)+" · tokens: 0 · reason: exit 2\n") {
 		t.Fatalf("output %q does not show the failed call with its error", out)
 	}
 }

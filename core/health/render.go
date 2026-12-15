@@ -191,13 +191,13 @@ func groupKey(group Group) clitext.Key {
 	case GroupCore:
 		return clitext.HealthGroupCore
 	case GroupGateways:
-		return clitext.HealthGroupGateways
+		return clitext.SetupCategoryGateway
 	case GroupBackends:
-		return clitext.HealthGroupBackends
+		return clitext.SetupCategoryBackend
 	case GroupCompaction:
 		return clitext.HealthGroupCompaction
 	case GroupMemory:
-		return clitext.HealthGroupMemory
+		return clitext.SetupCategoryMemory
 	case GroupKeys:
 		return clitext.HealthGroupKeys
 	case GroupForge:

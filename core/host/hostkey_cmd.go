@@ -30,7 +30,7 @@ const (
 func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("host", "trust").
 		Help(clitext.CmdHelpHostTrust).
-		ValueParam(paramName, clitext.CmdParamHostTrustName, false).
+		ValueParam(paramName, clitext.CmdParamHostSetName, false).
 		ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(trustHost(ctx, messages, cliMessages, lang, store, input))
@@ -43,7 +43,7 @@ func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *stat
 		ValueParam(paramName, clitext.CmdParamHostSetName, false).
 		ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).
 		Param(paramAllowAll, clitext.CmdParamHostSetAllowAll, false).
-		ValueParam(paramMaxSessions, clitext.CmdParamHostSetMax, false).
+		ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
 		ValueParam(paramWhenFull, clitext.CmdParamHostSetWhenFull, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(setHost(cliMessages, lang, store, input))

@@ -19,7 +19,7 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 		key    clitext.Key
 	}{
 		{"git", sessionGitFailures(), errSessionGitDetached, clitext.SessionGitDetached},
-		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
 		{"git", sessionGitFailures(), gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
 		{"git", sessionGitFailures(), sessiondiff.ErrGit, clitext.SessionGitNotRepo},
 		{"git", sessionGitFailures(), errSessionGitRead, clitext.SessionGitRead},

@@ -103,7 +103,7 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "forget").
 		Help(clitext.CmdHelpMemoryForget).
-		Param("key", clitext.CmdParamMemoryForgetKey, true).
+		Param("key", clitext.CmdParamMemoryLocateKey, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
 				return contracts.Result{}, err
@@ -128,7 +128,7 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "record").
 		Help(clitext.CmdHelpMemoryRecord).
-		Param("key", clitext.CmdParamMemoryRecordKey, true).
+		Param("key", clitext.CmdParamMemoryLocateKey, true).
 		Param("kind", clitext.CmdParamMemoryRecordKind, true).
 		Param("title", clitext.CmdParamMemoryRecordTitle, false).
 		Param("body", clitext.CmdParamMemoryRecordBody, false).

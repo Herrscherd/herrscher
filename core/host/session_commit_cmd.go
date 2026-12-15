@@ -43,7 +43,7 @@ type sessionCommitView struct {
 func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "commit").Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionCommit).
-		Param(paramName, clitext.CmdParamSessionCommitName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).
 		Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -61,7 +61,8 @@ func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *s
 }
 
 func sessionCommitFailures() []failureCause {
-	return append(sessionGitFailures(),
+	return append(
+		sessionGitFailures(),
 		failureCause{errSessionCommitEmpty, clitext.SessionCommitEmpty},
 		failureCause{errSessionCommitTooLong, clitext.SessionCommitTooLong},
 		failureCause{errSessionCommitScope, clitext.SessionCommitScope},

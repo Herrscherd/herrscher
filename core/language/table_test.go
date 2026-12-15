@@ -8,8 +8,8 @@ import (
 )
 
 func TestChoicesNamesEverySupportedLanguageThenAuto(t *testing.T) {
-	if got := Choices(); got != "en, fr or auto" {
-		t.Fatalf("Choices = %q, want %q", got, "en, fr or auto")
+	if got := Choices(); got != "en, fr, auto" {
+		t.Fatalf("Choices = %q, want %q", got, "en, fr, auto")
 	}
 }
 

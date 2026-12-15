@@ -370,9 +370,9 @@ func (m *Messages) separator(lang i18n.Language, key Key, fallback string) strin
 	return text
 }
 
-// DetailOf renders cause as the detail that follows a phrase in the language of translator.
-func DetailOf(translator *Translator, cause error) string {
-	return translator.Text(DetailCause, nil) + cause.Error()
+// DetailOf joins detail, already rendered in the language of translator, to the phrase that precedes it.
+func DetailOf(translator *Translator, detail string) string {
+	return translator.Text(DetailCause, nil) + detail
 }
 
 func (m *Messages) renderCause(lang i18n.Language, cause error) string {

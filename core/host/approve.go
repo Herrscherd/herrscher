@@ -488,6 +488,14 @@ func answerApprovalPick(approvals *approvalTable, session, value string) bool {
 	return true
 }
 
+func approvalPickMalformed(value string) bool {
+	if !strings.HasPrefix(value, approvalPickPrefix) {
+		return false
+	}
+	_, _, ok := parseApprovalPick(value)
+	return !ok
+}
+
 func approvalPickNotOwned(approvals *approvalTable, session, value string) bool {
 	approvalID, _, ok := parseApprovalPick(value)
 	if !ok {

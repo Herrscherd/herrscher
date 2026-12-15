@@ -1089,6 +1089,11 @@
     "other": "herrscher: session \"{{.Name}}\" cannot answer this tool request: it belongs to another session"
   },
   {
+    "id": "approval.pick_malformed",
+    "description": "A session sent an answer to a tool request that does not read as one, Name names the session that sent it",
+    "other": "herrscher: session \"{{.Name}}\" sent a malformed answer to a tool request"
+  },
+  {
     "id": "approval.operator_refused",
     "description": "The operator refused a tool request and gave a reason, which the agent receives, Reason carries that reason",
     "other": "herrscher: the operator refused"

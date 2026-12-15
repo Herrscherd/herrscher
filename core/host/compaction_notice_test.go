@@ -645,7 +645,7 @@ func TestFailureFromAnotherSurfaceTapsOnceAndReachesNoGateway(t *testing.T) {
 
 	d.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
 
-	got := drainEmitted(emitted)
+	got := drainReady(emitted)
 	requireSingleTap(t, tapped)
 	if len(got) != 0 || len(notified) != 0 {
 		t.Fatalf("gateway received %d events and %d notices for a turn said elsewhere, want none", len(got), len(notified))
@@ -678,15 +678,28 @@ func (g *noticeCounter) Notify(_ context.Context, _ contracts.Conversation, _ i1
 	return "", nil
 }
 
-func drainEmitted(events chan contracts.Event) []contracts.Event {
+func awaitEmitted(t *testing.T, events chan contracts.Event, want int) []contracts.Event {
+	t.Helper()
+	got := make([]contracts.Event, 0, want)
+	guard := time.After(10 * time.Second)
+	for len(got) < want {
+		select {
+		case event := <-events:
+			got = append(got, event)
+		case <-guard:
+			t.Fatalf("gateway received %d events, want %d", len(got), want)
+		}
+	}
+	return got
+}
+
+func drainReady(events chan contracts.Event) []contracts.Event {
 	var out []contracts.Event
-	idle := time.After(300 * time.Millisecond)
 	for {
 		select {
 		case event := <-events:
 			out = append(out, event)
-			idle = time.After(300 * time.Millisecond)
-		case <-idle:
+		default:
 			return out
 		}
 	}
@@ -745,7 +758,11 @@ func runFailureOutcome(t *testing.T, outcome failureOutcome) {
 	var tapped []contracts.Event
 	d := newOutcomeDriver(t, outcome, outcomeGateway(outcome, emitted, notified), &tapped)
 	d.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
-	got := drainEmitted(emitted)
+	got := awaitEmitted(t, emitted, outcome.wantEmits)
+	if !outcome.full {
+		drainNotices(t, d)
+	}
+	got = append(got, drainReady(emitted)...)
 	requireSingleTap(t, tapped)
 	checkGatewayOutcome(t, outcome, got, len(notified))
 }

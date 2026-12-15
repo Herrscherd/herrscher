@@ -103,7 +103,7 @@ func (model *setupModel) installSteps() []installStep {
 	written := model.draft.written()
 	envPath := model.deps.envPath
 	steps := []installStep{{
-		label: model.text(clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: envPath}),
+		label: model.text(clitext.SetupStepSecrets, clitext.Params{clitext.ParamPath: envPath}),
 		run: func(context.Context) ([]byte, error) {
 			return nil, writeSecretsTo(envPath, written)
 		},

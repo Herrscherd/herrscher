@@ -5773,6 +5773,11 @@
     "other": "remplacer le binaire {{.Path}}"
   },
   {
+    "id": "cli.setup.step.secrets",
+    "description": "Install step: write the secrets env file",
+    "other": "écriture des secrets dans {{.Path}}"
+  },
+  {
     "id": "cli.setup.trial.title",
     "description": "Heading of the trial turns run after the install",
     "other": "première réponse de chaque backend"

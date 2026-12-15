@@ -76,6 +76,7 @@ const (
 	SetupInstallStopping      = "cli.setup.install.stopping"
 	SetupInstallNotRestored   = "cli.setup.install.not_restored"
 	SetupStepBinary           = "cli.setup.step.binary"
+	SetupStepSecrets          = "cli.setup.step.secrets"
 	SetupTrialTitle           = "cli.setup.trial.title"
 	SetupTrialStep            = "cli.setup.trial.step"
 	SetupTrialFailed          = "cli.setup.trial.failed"
@@ -193,6 +194,7 @@ func setupKeys() map[Key][]string {
 		SetupInstallNotRestored:   nil,
 		SetupTrialNotStopped:      nil,
 		SetupStepBinary:           {ParamPath},
+		SetupStepSecrets:          {ParamPath},
 		SetupTrialTitle:           nil,
 		SetupTrialStep:            {ParamName},
 		SetupTrialFailed:          nil,

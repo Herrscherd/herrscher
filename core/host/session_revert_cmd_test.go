@@ -366,9 +366,51 @@ func TestSessionRevertMovedFolderLeavesNoTemporaryFile(t *testing.T) {
 	}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
-	requireRevertRefusal(t, err, clitext.SessionRevertFailed, "sub/"+revertTracked)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, "sub/"+revertTracked)
 	if temps := revertTempsUnder(t, moved); len(temps) != 0 {
 		t.Fatalf("temporary files left in the moved folder: %v", temps)
+	}
+}
+
+func TestSessionRevertRefusesAFolderMovedAndRecreatedBeforeTheReplacement(t *testing.T) {
+	work := commitFixture(t)
+	ctx := t.Context()
+	if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(work, "sub", revertTracked), revertCommitted)
+	gitIn(ctx, t, work, "add", "sub/"+revertTracked)
+	gitIn(ctx, t, work, "commit", "-q", "-m", "track")
+	file := filepath.Join(work, "sub", revertTracked)
+	writeFile(t, file, "staged\n")
+	gitIn(ctx, t, work, "add", "sub/"+revertTracked)
+	writeFile(t, file, "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", "sub/"+revertTracked)
+	moved := filepath.Join(work, "moved")
+	seams := revertSeams{afterStage: func(path string) {
+		writeFile(t, path, "editor\n")
+		if err := os.Rename(filepath.Join(work, "sub"), moved); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, path, "seen\n")
+	}}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, "sub/"+revertTracked)
+	if got := gitOutput(t, work, "show", ":sub/"+revertTracked); got != "staged" {
+		t.Fatalf("index holds %q, a refused revert must not reset the index of the path", got)
+	}
+	if got := readRevertFile(t, filepath.Join(moved, revertTracked)); got != "editor\n" {
+		t.Fatalf("moved file = %q, the editor's write must survive the refused revert", got)
+	}
+	if got := readRevertFile(t, file); got != "seen\n" {
+		t.Fatalf("recreated file = %q, a refused revert must not touch it", got)
+	}
+	if temps := revertTempsUnder(t, work); len(temps) != 0 {
+		t.Fatalf("temporary files left behind after a refusal: %v", temps)
 	}
 }
 
@@ -407,11 +449,11 @@ func TestSessionRevertReplacesTheFileByRenameNotInPlace(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = reader.Close() })
+		t.Cleanup(func() { logCleanup(reader.Close()) })
 	}
 
-	if _, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash); err != nil {
-		t.Fatal(err)
+	if _, revertErr := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash); revertErr != nil {
+		t.Fatal(revertErr)
 	}
 	after, err := os.Stat(file)
 	if err != nil {
@@ -421,9 +463,9 @@ func TestSessionRevertReplacesTheFileByRenameNotInPlace(t *testing.T) {
 		t.Fatal("the file kept its inode: it was rewritten in place instead of replaced by rename")
 	}
 	if reader != nil {
-		held, err := io.ReadAll(reader)
-		if err != nil {
-			t.Fatal(err)
+		held, readErr := io.ReadAll(reader)
+		if readErr != nil {
+			t.Fatal(readErr)
 		}
 		if string(held) != "edited\n" {
 			t.Fatalf("a reader holding the old file sees %q, want the old content kept intact", held)

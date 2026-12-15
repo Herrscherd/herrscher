@@ -29,7 +29,9 @@ func TestSessionRevertFollowsTheUmaskLikeGit(t *testing.T) {
 		want  os.FileMode
 	}{
 		{"regular file under umask 022", revertTracked, 0o022, 0o644},
+		{"regular file under umask 002", revertTracked, 0o002, 0o664},
 		{"regular file under umask 077", revertTracked, 0o077, 0o600},
+		{"executable under umask 002", "run.sh", 0o002, 0o775},
 		{"executable under umask 022", "run.sh", 0o022, 0o755},
 		{"executable under umask 077", "run.sh", 0o077, 0o700},
 	}

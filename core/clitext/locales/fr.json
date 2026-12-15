@@ -6727,6 +6727,16 @@
     "other": "{{.Path}} dans la session {{.Name}} a été restauré, mais l'index n'a pas été réinitialisé : lancez git restore --staged dessus"
   },
   {
+    "id": "cli.session.revert.unsupported_mode",
+    "description": "Erreur : le dernier commit enregistre une entrée qui n'est ni un fichier régulier, ni un fichier exécutable, ni un lien symbolique",
+    "other": "{{.Path}} dans la session {{.Name}} a une entrée du dernier commit qui n'est ni un fichier régulier, ni un fichier exécutable, ni un lien symbolique"
+  },
+  {
+    "id": "cli.session.revert.malformed_tree",
+    "description": "Erreur : git a renvoyé une entrée d'arbre sans identifiant d'objet",
+    "other": "{{.Path}} dans la session {{.Name}} : git a renvoyé une entrée d'arbre sans identifiant d'objet"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Aide de la commande session push",
     "other": "pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais"

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 	"log/slog"
 
@@ -134,7 +135,7 @@ type bridgeApprovals struct {
 	lang     languageSource
 }
 
-func (a bridgeApprovals) refusal(requestID, key string, params map[string]any) contracts.ApprovalAnswer {
+func (a bridgeApprovals) refusal(requestID string, key clitext.Key, params map[string]any) contracts.ApprovalAnswer {
 	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.messages.text(a.lang(), key, params)}
 }
 

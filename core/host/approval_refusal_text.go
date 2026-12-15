@@ -3,6 +3,7 @@ package host
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -10,7 +11,7 @@ const (
 	approvalDenialUnexplainedKey = "approval.denial_without_reason"
 )
 
-func approvalRefusalKey(refusal contracts.ApprovalRefusal) string {
+func approvalRefusalKey(refusal contracts.ApprovalRefusal) clitext.Key {
 	switch refusal {
 	case contracts.RefusalInvalid:
 		return "approval.refusal.invalid"

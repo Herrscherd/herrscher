@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestHookRefusesADaemonAnswerWithoutEchoingIt(t *testing.T) {
@@ -65,7 +66,7 @@ func TestApprovalSocketFailureNamesTheCausesWithoutAnExchange(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		err  error
-		want string
+		want clitext.Key
 	}{
 		{"foreign peer", approvalsock.ErrForeignPeer, hookForeignPeer},
 		{"unreadable answer", approvalsock.ErrUnreadableAnswer, hookApprovalUnreadable},

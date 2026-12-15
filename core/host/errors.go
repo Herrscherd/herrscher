@@ -500,7 +500,7 @@ func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) s
 	return messages.text(lang, "worker_models.unreadable_other", map[string]any{nameParam: e.Agent})
 }
 
-func unreadableKey(err error) string {
+func unreadableKey(err error) clitext.Key {
 	switch {
 	case errors.Is(err, fs.ErrPermission):
 		return "worker_models.unreadable_permission"
@@ -512,7 +512,7 @@ func unreadableKey(err error) string {
 	return "worker_models.unreadable_other"
 }
 
-func workerModelKey(reason agent.WorkerModelsReason) (string, bool) {
+func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
 	switch reason {
 	case agent.WorkerModelsMissingSeparator:
 		return "worker_models.missing_separator", true

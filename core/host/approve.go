@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 	"strconv"
 	"strings"
@@ -127,12 +128,12 @@ func (t *approvalTable) withMessages(messages *hostMessages, lang languageSource
 	return t
 }
 
-func (t *approvalTable) text(key string, params map[string]any) string {
+func (t *approvalTable) text(key clitext.Key, params map[string]any) string {
 	return t.messages.text(t.lang(), key, params)
 }
 
 type denial struct {
-	key    string
+	key    clitext.Key
 	params map[string]any
 }
 

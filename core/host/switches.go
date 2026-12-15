@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -22,7 +23,7 @@ const valueParam = "Value"
 type switchSetting struct {
 	env         string
 	fileName    string
-	fileWarning string
+	fileWarning clitext.Key
 	configured  func(config.Config) bool
 	agentSwitch func(agent.Agent) (agent.Switch, string)
 }

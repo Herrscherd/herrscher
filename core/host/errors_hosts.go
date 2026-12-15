@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -247,8 +248,8 @@ type instanceIDMismatchError struct {
 	Want     string
 	Sessions int
 
-	sourceKey string
-	remedyKey string
+	sourceKey clitext.Key
+	remedyKey clitext.Key
 }
 
 func (e *instanceIDMismatchError) Error() string {
@@ -259,7 +260,7 @@ func (e *instanceIDMismatchError) Error() string {
 }
 
 func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	key := "serve.instance_id_mismatch"
+	var key clitext.Key = "serve.instance_id_mismatch"
 	if e.Sessions == 0 {
 		key = "serve.instance_id_mismatch_unused"
 	}
@@ -278,7 +279,7 @@ func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Langu
 type requestedInstanceInvalidError struct {
 	messages  *hostMessages
 	invalid   *instanceid.InvalidIDError
-	sourceKey string
+	sourceKey clitext.Key
 }
 
 func requestedIDError(messages *hostMessages, ids idRequest, err error) error {

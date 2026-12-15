@@ -36,7 +36,7 @@ func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *Messages, req
 
 type relayFailure struct {
 	sentinel error
-	key      string
+	key      clitext.Key
 	detailed bool
 }
 

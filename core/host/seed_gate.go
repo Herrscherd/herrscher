@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 	"sync"
 )
@@ -15,7 +16,7 @@ const (
 type seedGate struct {
 	mu       sync.Mutex
 	closed   bool
-	refused  map[string]bool
+	refused  map[clitext.Key]bool
 	session  string
 	messages *hostMessages
 	warn     io.Writer
@@ -23,10 +24,10 @@ type seedGate struct {
 }
 
 func newSeedGate(messages *hostMessages, session string, warn io.Writer, language languageSource) *seedGate {
-	return &seedGate{refused: make(map[string]bool), messages: messages, session: session, warn: warn, language: language}
+	return &seedGate{refused: make(map[clitext.Key]bool), messages: messages, session: session, warn: warn, language: language}
 }
 
-func (g *seedGate) admit(lateKey string, deliver func()) {
+func (g *seedGate) admit(lateKey clitext.Key, deliver func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.closed {

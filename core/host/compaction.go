@@ -100,7 +100,7 @@ type compactionPolicy struct {
 	historyEditors map[string]bool
 	warnOnce       *sync.Once
 	historyOnce    *sync.Once
-	warn           func(key string, params map[string]any)
+	warn           func(key clitext.Key, params map[string]any)
 }
 
 func newCompactionPolicy(ctx context.Context, messages *hostMessages, lang languageSource, warn io.Writer, percent *int, names []string, perVendor map[string]int) (compactionPolicy, error) {
@@ -114,7 +114,7 @@ func newCompactionPolicy(ctx context.Context, messages *hostMessages, lang langu
 		historyEditors: make(map[string]bool),
 		warnOnce:       &sync.Once{},
 		historyOnce:    &sync.Once{},
-		warn: func(key string, params map[string]any) {
+		warn: func(key clitext.Key, params map[string]any) {
 			warnLive(messages, warn, lang, key, params)
 		},
 	}
@@ -175,13 +175,13 @@ func (p *compactionPolicy) addStage(ctx context.Context, name string) error {
 	return nil
 }
 
-func warnInvalidContextLimit(warn func(key string, params map[string]any), raw string) {
+func warnInvalidContextLimit(warn func(key clitext.Key, params map[string]any), raw string) {
 	if err := contextwindow.CheckOverride(raw); err != nil {
 		warn("warn.context_limit_env", map[string]any{nameParam: contextwindow.EnvVar(), detailParam: err})
 	}
 }
 
-func warnUnknownContextLimits(warn func(key string, params map[string]any), perVendor map[string]int, kinds []string) {
+func warnUnknownContextLimits(warn func(key clitext.Key, params map[string]any), perVendor map[string]int, kinds []string) {
 	for _, vendor := range slices.Sorted(maps.Keys(perVendor)) {
 		if !slices.ContainsFunc(kinds, func(kind string) bool { return strings.EqualFold(kind, vendor) }) {
 			warn("warn.context_limit_unknown_vendor", map[string]any{nameParam: vendor})

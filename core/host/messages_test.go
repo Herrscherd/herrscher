@@ -408,9 +408,9 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }
 
-func renderedHostText(lang i18n.Language, key string, params map[string]any) string {
-	if strings.HasPrefix(key, "cli.") {
-		text, err := clitext.Text(lang, clitext.Key(key), params)
+func renderedHostText(lang i18n.Language, key clitext.Key, params map[string]any) string {
+	if strings.HasPrefix(string(key), "cli.") {
+		text, err := clitext.Text(lang, key, params)
 		if err != nil {
 			return err.Error()
 		}
@@ -423,7 +423,7 @@ func TestHostTextRendersEachLanguage(t *testing.T) {
 	tests := []struct {
 		name   string
 		lang   i18n.Language
-		key    string
+		key    clitext.Key
 		params map[string]any
 		want   string
 	}{

@@ -10,7 +10,7 @@ import (
 )
 
 type frozenMessage struct {
-	key    string
+	key    clitext.Key
 	params map[string]any
 	fr     string
 	en     string

@@ -52,7 +52,7 @@ func historyFixture(t *testing.T, declared bool) (*compactFixture, chan historyR
 	policy.plugins["oak"] = pruningCompactor{runs: runs}
 	policy.historyEditors[backendfixture.Kind] = declared
 	warned := new([]string)
-	policy.warn = func(key string, _ map[string]any) { *warned = append(*warned, key) }
+	policy.warn = func(key clitext.Key, _ map[string]any) { *warned = append(*warned, string(key)) }
 	return newCompactFixture(t, backendfixture.Kind, policy), runs, warned
 }
 

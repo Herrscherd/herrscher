@@ -154,7 +154,7 @@ func (h *hub) journalStart(name string, err error) {
 	}
 }
 
-func (h *hub) deferWarning(lang i18n.Language, key string, params map[string]any) {
+func (h *hub) deferWarning(lang i18n.Language, key clitext.Key, params map[string]any) {
 	line := []byte(h.messages.text(lang, key, params) + "\n")
 	h.deferred = append(h.deferred, h.sink.Enqueue(line))
 }

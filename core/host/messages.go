@@ -141,8 +141,8 @@ func (m *hostMessages) causeSeparator(lang i18n.Language) string {
 	return text
 }
 
-func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {
-	text, err := m.Text(lang, clitext.ExternalKey(key), params)
+func (m *hostMessages) text(lang i18n.Language, key clitext.Key, params map[string]any) string {
+	text, err := m.Text(lang, key, params)
 	if err != nil {
 		slog.Error("host message does not render in english", "key", key, "err", err)
 		return err.Error()
@@ -150,22 +150,22 @@ func (m *hostMessages) text(lang i18n.Language, key string, params map[string]an
 	return text
 }
 
-func (m *hostMessages) plain(lang i18n.Language, key string) (string, error) {
+func (m *hostMessages) plain(lang i18n.Language, key clitext.Key) (string, error) {
 	catalog, err := m.catalog()
 	if err != nil {
 		return "", err
 	}
-	text, err := catalog.Message(language.Effective(lang), key, nil)
+	text, err := catalog.Message(language.Effective(lang), string(key), nil)
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(text) == "" || text == key {
+	if strings.TrimSpace(text) == "" || text == string(key) {
 		return "", errAccessRefusalTextUnavailable
 	}
 	return text, nil
 }
 
-func (d *sessionDriver) hostText(key string, params map[string]any) string {
+func (d *sessionDriver) hostText(key clitext.Key, params map[string]any) string {
 	return d.messages.text(d.textLanguage()(), key, params)
 }
 

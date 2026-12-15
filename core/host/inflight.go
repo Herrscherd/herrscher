@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"sync"
 	"time"
 )
@@ -85,7 +86,7 @@ func (h *hub) warnCommandHandlerOverrun(budget time.Duration) {
 	h.warnOverrun("warn.command_handler_overrun", budget)
 }
 
-func (h *hub) warnOverrun(key string, grace time.Duration) {
+func (h *hub) warnOverrun(key clitext.Key, grace time.Duration) {
 	lang := h.textLanguage()()
 	params := map[string]any{graceParam: grace.String()}
 	logCleanup(h.sink.announce(h.messages.text(lang, key, params)))

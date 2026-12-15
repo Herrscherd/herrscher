@@ -204,7 +204,7 @@ func TestCohortStatusesAgreeInNumber(t *testing.T) {
 	tests := []struct {
 		name   string
 		lang   i18n.Language
-		key    string
+		key    clitext.Key
 		params map[string]any
 		want   string
 	}{

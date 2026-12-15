@@ -196,7 +196,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	}, rtkRewriter(options.RTK))
 }
 
-func approvalSocketFailureKey(err error) string {
+func approvalSocketFailureKey(err error) clitext.Key {
 	switch {
 	case errors.Is(err, approvalsock.ErrAnswerMismatch):
 		return hookAnswerMismatch
@@ -218,7 +218,7 @@ func answerTimedOut(parent, bounded context.Context) bool {
 	return parent.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded)
 }
 
-func refuseHook(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, key string, params map[string]any) error {
+func refuseHook(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, key clitext.Key, params map[string]any) error {
 	return refuseHookWithText(messages, out, errOut, lang, hookText(messages, lang, key, params))
 }
 
@@ -227,7 +227,7 @@ func refuseHookWithText(messages *hostMessages, out, errOut io.Writer, lang i18n
 	return writeHookDecision(messages, out, errOut, lang, verbDeny, reason, nil)
 }
 
-func hookText(messages *hostMessages, lang i18n.Language, key string, params map[string]any) string {
+func hookText(messages *hostMessages, lang i18n.Language, key clitext.Key, params map[string]any) string {
 	return messages.text(lang, key, params)
 }
 

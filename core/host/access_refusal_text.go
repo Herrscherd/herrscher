@@ -39,7 +39,7 @@ func matchesAny(err error, sentinels []error) bool {
 
 type accessRefusalAttempt struct {
 	lang i18n.Language
-	key  string
+	key  clitext.Key
 }
 
 func (h *hub) accessRefused(ctx context.Context, session string, err error) error {
@@ -49,7 +49,7 @@ func (h *hub) accessRefused(ctx context.Context, session string, err error) erro
 	return h.chatRefusal(ctx, session, accessRefusalKey(err), err)
 }
 
-func (h *hub) chatRefusal(ctx context.Context, session, key string, cause error) error {
+func (h *hub) chatRefusal(ctx context.Context, session string, key clitext.Key, cause error) error {
 	principal := principalOf(ctx).ID
 	lang := h.sessionLanguageSource(session)()
 	reason, renderErr := accessRefusalText(h.messages, lang, key)
@@ -62,7 +62,7 @@ func (h *hub) chatRefusal(ctx context.Context, session, key string, cause error)
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: cause}
 }
 
-func accessRefusalKey(err error) string {
+func accessRefusalKey(err error) clitext.Key {
 	if errors.Is(err, errIdentityUnlinked) {
 		return accessRefusedUnlinkedKey
 	}
@@ -82,7 +82,7 @@ func accessRefusalKey(err error) string {
 	return accessRefusedGenericKey
 }
 
-func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (string, error) {
+func accessRefusalText(messages *hostMessages, lang i18n.Language, key clitext.Key) (string, error) {
 	var failures []error
 	for _, attempt := range accessRefusalAttempts(lang, key) {
 		text, err := messages.plain(attempt.lang, attempt.key)
@@ -94,7 +94,7 @@ func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (
 	return "", errors.Join(failures...)
 }
 
-func accessRefusalAttempts(lang i18n.Language, key string) []accessRefusalAttempt {
+func accessRefusalAttempts(lang i18n.Language, key clitext.Key) []accessRefusalAttempt {
 	lang = language.Effective(lang)
 	attempts := []accessRefusalAttempt{
 		{lang: lang, key: key},

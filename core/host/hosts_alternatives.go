@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"slices"
 	"strings"
 
@@ -136,7 +137,7 @@ func (e *AlternativesError) render(messages *hostMessages, lang i18n.Language) s
 }
 
 func (e *AlternativesError) offerText(messages *hostMessages, lang i18n.Language, offer PlacementOffer) string {
-	commandKey := "hosts.offer_command"
+	var commandKey clitext.Key = "hosts.offer_command"
 	if e.project != "" {
 		commandKey = "hosts.offer_command_project"
 	}

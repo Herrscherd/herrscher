@@ -1,5 +1,7 @@
 package host
 
+import "github.com/Herrscherd/herrscher/core/clitext"
+
 // IDSource names where a requested instance id or owner id came from, so a mismatch names the setting to change; the zero value means no setting gave one.
 type IDSource int
 
@@ -49,21 +51,21 @@ func (o Options) idRequest() idRequest {
 	return idRequest{instance: o.Instance, owner: o.Owner, instanceFlag: o.InstanceFlag}
 }
 
-func (r idRequest) remedyKey() string {
+func (r idRequest) remedyKey() clitext.Key {
 	if r.instanceFlag {
 		return "serve.instance_id_remedy.flag"
 	}
 	return "serve.instance_id_remedy.env"
 }
 
-func (r idRequest) requestKey() string {
+func (r idRequest) requestKey() clitext.Key {
 	if r.instance.Value != "" {
 		return instanceSourceKey(r.instance.From)
 	}
 	return ownerSourceKey(r.owner.From)
 }
 
-func instanceSourceKey(from IDSource) string {
+func instanceSourceKey(from IDSource) clitext.Key {
 	switch from {
 	case IDFromFlag:
 		return "serve.id_source.instance_flag"
@@ -75,7 +77,7 @@ func instanceSourceKey(from IDSource) string {
 	return "serve.id_source.instance_unknown"
 }
 
-func ownerSourceKey(from IDSource) string {
+func ownerSourceKey(from IDSource) clitext.Key {
 	switch from {
 	case IDFromEnv:
 		return "serve.id_source.owner_env"

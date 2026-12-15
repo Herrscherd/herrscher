@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -86,7 +87,7 @@ func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) 
 	}
 }
 
-func (d *sessionDriver) refusedStatus(key string, params map[string]any, err error) string {
+func (d *sessionDriver) refusedStatus(key clitext.Key, params map[string]any, err error) string {
 	refusal := d.hostText(key, params)
 	d.logRefusal(refusal, err)
 	if orphan, found := errors.AsType[*orphanedSessionError](err); found {

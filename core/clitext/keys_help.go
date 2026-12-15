@@ -114,6 +114,12 @@ const (
 	CmdHelpSessionRewind                  = "cli.help.cmd.session.rewind"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
 	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
+	CmdHelpAttach                         = "cli.help.cmd.attach"
+	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
+	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
+	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
+	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
+	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
 	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
 	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"
 	CmdHelpSessionSeen                    = "cli.help.cmd.session.seen"
@@ -373,6 +379,12 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionRewind:                  nil,
 		CmdHelpSessionScrollback:              nil,
 		CmdHelpSessionWatch:                   nil,
+		CmdHelpAttach:                         nil,
+		CmdHelpSessionFollow:                  nil,
+		CmdHelpSessionUnfollow:                nil,
+		CmdParamSessionFollowGateway:          nil,
+		CmdParamSessionFollowMode:             nil,
+		CmdParamSessionFollowLevel:            nil,
 		CmdHelpSessionHistory:                 nil,
 		CmdHelpSessionSeed:                    nil,
 		CmdHelpSessionSeen:                    nil,

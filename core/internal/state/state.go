@@ -111,6 +111,9 @@ type Session struct {
 
 	Gateways []string `json:"gateways,omitempty"`
 
+	// NotifyLevels maps a bound gateway kind to the level of news it gets; a kind absent from it gets every notice.
+	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
+
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`

@@ -1,0 +1,126 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	paramGateway    = "gateway"
+	paramFollowMode = "mode"
+	paramFollowLvl  = "level"
+	followMirror    = "mirror"
+	followTransfer  = "transfer"
+	followLevelAll  = "all"
+	followAgreement = "agreements"
+	followNextStart = "next-start"
+)
+
+var (
+	errFollowMode    = sessionPRError{clitext.HostFaultFollowMode}
+	errFollowLevel   = sessionPRError{clitext.HostFaultFollowLevel}
+	errFollowGateway = sessionPRError{clitext.HostFaultFollowGateway}
+	errFollowUnbound = sessionPRError{clitext.HostFaultFollowUnbound}
+)
+
+type followResult struct {
+	Session   string   `json:"session"`
+	Gateway   string   `json:"gateway"`
+	Mode      string   `json:"mode,omitempty"`
+	Level     string   `json:"level,omitempty"`
+	Gateways  []string `json:"gateways"`
+	AppliesAt string   `json:"appliesAt"`
+}
+
+func sessionFollowVerb(store *state.State) contracts.Cmd {
+	return contracts.New(nsSession, "follow").
+		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
+		Help(clitext.CmdHelpSessionFollow).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
+		ValueParam(paramFollowMode, clitext.CmdParamSessionFollowMode, false).
+		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false).
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			mode := valueOr(input.Get(paramFollowMode), followMirror)
+			if mode != followMirror && mode != followTransfer {
+				return contracts.Result{}, errFollowMode
+			}
+			level := valueOr(input.Get(paramFollowLvl), followLevelAll)
+			if level != followLevelAll && level != followAgreement {
+				return contracts.Result{}, errFollowLevel
+			}
+			kind, err := knownGateway(input.Get(paramGateway))
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			name := SessionSlug(input.Get(paramName))
+			if _, ok := store.FindSession(name); !ok {
+				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+			}
+			if _, err := store.FollowSessionGateway(name, kind, level, mode == followTransfer); err != nil {
+				return contracts.Result{}, err
+			}
+			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level})
+		})
+}
+
+func sessionUnfollowVerb(store *state.State) contracts.Cmd {
+	return contracts.New(nsSession, "unfollow").
+		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
+		Help(clitext.CmdHelpSessionUnfollow).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			kind, err := knownGateway(input.Get(paramGateway))
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			name := SessionSlug(input.Get(paramName))
+			if _, ok := store.FindSession(name); !ok {
+				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+			}
+			released, err := store.UnfollowSessionGateway(name, kind)
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			if !released {
+				return contracts.Result{}, errFollowUnbound
+			}
+			return followReply(store, name, followResult{Session: name, Gateway: kind})
+		})
+}
+
+func knownGateway(raw string) (string, error) {
+	kind := strings.TrimSpace(raw)
+	for _, plugin := range contracts.Default.Gateways() {
+		if plugin.Manifest.Kind == kind {
+			return kind, nil
+		}
+	}
+	return "", errFollowGateway
+}
+
+func followReply(store *state.State, name string, result followResult) (contracts.Result, error) {
+	sess, ok := store.FindSession(name)
+	if !ok {
+		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	result.Gateways = slices.Clone(sess.BoundGateways())
+	result.AppliesAt = followNextStart
+	b, err := json.Marshal(result)
+	return contracts.DataResult(string(b)), err
+}
+
+func valueOr(raw, fallback string) string {
+	if value := strings.TrimSpace(raw); value != "" {
+		return value
+	}
+	return fallback
+}

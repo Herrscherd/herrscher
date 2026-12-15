@@ -2123,6 +2123,36 @@
     "other": "suivre en direct le tour en cours d'une session dans le terminal, jusqu'à interruption ; avec --json, un événement numéroté par ligne. --history N rejoue d'abord les N derniers tours terminés de la transcription, --since-turn ID les tours terminés après ce tour, puis le suivi en direct continue sans trou ni doublon. Un client autre que le terminal reçoit les événements que le démon garde : le tour en cours, ou tout ce qui suit --since ; le démon refuse --history et --since-turn, que seul le CLI local rejoue"
   },
   {
+    "id": "cli.help.cmd.attach",
+    "description": "Aide de la commande attach",
+    "other": "suivre une session en direct dans le terminal, avec les mêmes événements que session watch ; herrscher attach NOM"
+  },
+  {
+    "id": "cli.help.cmd.session.follow",
+    "description": "Aide de la commande session follow",
+    "other": "lier une passerelle à une session en direct : mirror la garde à côté des autres, transfer en fait la seule passerelle ; --level all donne toutes les notes, agreements seulement les accords et la fin de tour. La liaison prend effet au prochain démarrage de la session"
+  },
+  {
+    "id": "cli.help.cmd.session.unfollow",
+    "description": "Aide de la commande session unfollow",
+    "other": "délier une passerelle d'une session ; la liaison cesse au prochain démarrage de la session"
+  },
+  {
+    "id": "cli.help.param.session.follow.gateway",
+    "description": "Aide ou réponse d une commande de session, passerelle suivie",
+    "other": "le type de passerelle à lier ou délier, par exemple telegram"
+  },
+  {
+    "id": "cli.help.param.session.follow.mode",
+    "description": "Aide ou réponse d une commande de session, mode de suivi",
+    "other": "mirror (par défaut) garde les autres passerelles, transfer les délie"
+  },
+  {
+    "id": "cli.help.param.session.follow.level",
+    "description": "Aide ou réponse d une commande de session, niveau de suivi",
+    "other": "all (par défaut) ou agreements, pour les accords et la fin de tour seulement"
+  },
+  {
     "id": "cli.help.cmd.session.history",
     "description": "Help of the command session history",
     "other": "relire les tours passés d'une session, un bloc par tour avec sa demande, sa réponse, sa durée et ses jetons ; --json pour un programme"
@@ -8061,6 +8091,26 @@
     "id": "cli.host.fault.device_unspecified_host",
     "description": "Error of a host command, device listener on an unspecified host",
     "other": "l'écoute des appareils a besoin d'un hôte que les appareils joignent, par exemple 192.0.2.10 dans deviceListen, et non une adresse vide ou non spécifiée"
+  },
+  {
+    "id": "cli.host.fault.follow_mode",
+    "description": "Erreur d une commande hôte, mode de suivi inconnu",
+    "other": "le mode de suivi est mirror ou transfer"
+  },
+  {
+    "id": "cli.host.fault.follow_level",
+    "description": "Erreur d une commande hôte, niveau de suivi inconnu",
+    "other": "le niveau de notification est all ou agreements"
+  },
+  {
+    "id": "cli.host.fault.follow_gateway",
+    "description": "Erreur d une commande hôte, passerelle inconnue",
+    "other": "aucune passerelle de ce type n est installée"
+  },
+  {
+    "id": "cli.host.fault.follow_unbound",
+    "description": "Erreur d une commande hôte, passerelle non liée",
+    "other": "cette passerelle ne suit pas la session"
   },
   {
     "id": "cli.host.fault.device_platform_unknown",

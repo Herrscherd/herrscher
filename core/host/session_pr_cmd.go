@@ -124,7 +124,7 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.endVerb(reg))...)
+	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.readyVerb(), p.resolveVerb(), p.commentLineVerb(), p.endVerb(reg), p.approveVerb(), p.requestChangesVerb(), p.mergeVerb())...)
 }
 
 func (p sessionPRs) openVerb() contracts.Cmd {
@@ -260,8 +260,11 @@ func (p sessionPRs) observeAfterReply(ctx context.Context, target prTarget) {
 }
 
 func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, dir string, repo contracts.ForgeRepoRef, credentials contracts.ForgeCredentials) (string, error) {
-	branch, err := prGit(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || branch == "" {
+	branch, detached, err := p.currentBranch(ctx, dir)
+	if err != nil {
+		return "", p.failure(language, err)
+	}
+	if detached {
 		return "", p.messages.Failure(language, errPRBranchUnpushed, errPRBranchUnpushed.key, clitext.Params{clitext.ParamBranch: "HEAD"})
 	}
 	env, err := forge.GitEnvironment(ctx, credentials, repo.Host())
@@ -490,11 +493,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 	if err != nil {
 		return prTarget{}, err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return prTarget{}, p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, effect)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, effect)
 	if err != nil {
 		return prTarget{}, err
 	}

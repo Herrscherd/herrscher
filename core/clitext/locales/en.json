@@ -4517,6 +4517,11 @@
     "other": "refused: the git option {{.Option}} is not one herrscher knows, so it could hide the command it runs"
   },
   {
+    "id": "cli.worktree.git_redirect_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_redirect_refused)",
+    "other": "refused: {{.Option}} would point git at another repository, work tree, namespace or path prefix than the one herrscher protects"
+  },
+  {
     "id": "cli.worktree.git_verb_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
     "other": "refused: {{.Verb}} is not a command herrscher allows, so git could run it as an alias, a helper or a program"
@@ -7570,6 +7575,161 @@
     "id": "cli.session.pr.replied",
     "description": "Reply of session pr reply",
     "other": "replied in a review thread of pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.ready",
+    "description": "Help of the command session pr ready",
+    "other": "mark the draft pull request of a session ready for review"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.resolve",
+    "description": "Help of the command session pr resolve",
+    "other": "resolve one review thread of a session's pull request"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.comment_line",
+    "description": "Help of the command session pr comment-line",
+    "other": "comment one line of the diff of a session's pull request, on the head the session knows"
+  },
+  {
+    "id": "cli.help.param.session.pr.path",
+    "description": "Help of the parameter path of session pr comment-line",
+    "other": "the path of the file in the diff, relative to the repository root"
+  },
+  {
+    "id": "cli.help.param.session.pr.line",
+    "description": "Help of the parameter line of session pr comment-line",
+    "other": "the line number in the file, from 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.side",
+    "description": "Help of the parameter side of session pr comment-line",
+    "other": "the side of the diff the line is read from: left or right (right by default)"
+  },
+  {
+    "id": "cli.help.param.session.pr.line_body",
+    "description": "Help of the parameter body of session pr comment-line",
+    "other": "the comment, in Markdown"
+  },
+  {
+    "id": "cli.session.pr.marked_ready",
+    "description": "Reply of session pr ready",
+    "other": "pull request #{{.Number}} is ready for review"
+  },
+  {
+    "id": "cli.session.pr.thread_resolved",
+    "description": "Reply of session pr resolve",
+    "other": "review thread resolved in pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.line_commented",
+    "description": "Reply of session pr comment-line",
+    "other": "line {{.Path}}:{{.Line}} commented in pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.comment_empty",
+    "description": "Error: a line comment has no text",
+    "other": "a line comment needs a text: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.diff_path_invalid",
+    "description": "Error: the path of a line comment is not a relative path inside the repository",
+    "other": "{{.Value}} is not a relative path inside the repository: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.diff_line_invalid",
+    "description": "Error: the line of a line comment is not a number from 1",
+    "other": "a line is a number from 1, not {{.Value}}: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.diff_side_invalid",
+    "description": "Error: the side of a line comment is not left or right",
+    "other": "a diff side is left or right, not {{.Value}}: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.ref_invalid",
+    "description": "Error: the thread to resolve is missing or not a thread id",
+    "other": "a thread id is needed to resolve a thread: nothing was sent"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.approve",
+    "description": "Help of the command session pr approve",
+    "other": "approve the pull request of a session as a review"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.request_changes",
+    "description": "Help of the command session pr request-changes",
+    "other": "ask for changes on the pull request of a session, with the text of the review"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.merge",
+    "description": "Help of the command session pr merge",
+    "other": "merge the pull request of a session by a merge commit, on the head that --confirm names"
+  },
+  {
+    "id": "cli.help.param.session.pr.verdict_body",
+    "description": "Help of the parameter body of session pr approve and request-changes",
+    "other": "the text of the review, in Markdown (required by request-changes)"
+  },
+  {
+    "id": "cli.help.param.session.pr.confirm",
+    "description": "Help of the parameter confirm of session pr merge",
+    "other": "the head of the pull request, as session pr show gives it: the merge runs only on that head"
+  },
+  {
+    "id": "cli.session.pr.approved",
+    "description": "Reply of session pr approve",
+    "other": "pull request #{{.Number}} approved"
+  },
+  {
+    "id": "cli.session.pr.changes_requested",
+    "description": "Reply of session pr request-changes",
+    "other": "changes requested on pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.merged",
+    "description": "Reply of session pr merge",
+    "other": "pull request #{{.Number}} merged by a merge commit"
+  },
+  {
+    "id": "cli.session.pr.head_moved",
+    "description": "Error: the head of the pull request is no longer the one the action named",
+    "other": "the head of pull request #{{.Number}} is no longer {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
+  },
+  {
+    "id": "cli.session.pr.head_changed",
+    "description": "Error: the merge found the head of the pull request moved since the action named it, and the forge now reads another",
+    "other": "the head of pull request #{{.Number}} is {{.Live}}, not {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
+  },
+  {
+    "id": "cli.session.pr.head_unrecorded",
+    "description": "Error: the session records no head for its pull request",
+    "other": "pull request #{{.Number}} has no recorded head: run session pr status first, nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.merge_unconfirmed",
+    "description": "Error: session pr merge ran without a valid --confirm head",
+    "other": "merge of session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.merge_refused",
+    "description": "Error: the forge refused the merge with the state of the pull request",
+    "other": "the forge refused the merge of pull request #{{.Number}}: the pull request is {{.Merge}}"
+  },
+  {
+    "id": "cli.session.pr.review_body_required",
+    "description": "Error: session pr request-changes ran with no text",
+    "other": "a request for changes needs a text: nothing was sent to pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.write_refused",
+    "description": "Error: the forge refused the review or the merge as invalid",
+    "other": "the forge refused the write on pull request #{{.Number}} as invalid"
+  },
+  {
+    "id": "cli.session.pr.review_unsupported",
+    "description": "Error: the forge plugin cannot move a pull request through review",
+    "other": "the {{.Forge}} forge cannot review a pull request through herrscher"
   },
   {
     "id": "cli.health.facts.rtk",

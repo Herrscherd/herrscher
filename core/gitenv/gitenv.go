@@ -768,6 +768,15 @@ func (refusal UnknownGlobalOptionError) Error() string {
 	return fmt.Sprintf("refused: the git option %s is not one herrscher knows, so it could hide the command it runs", refusal.Option)
 }
 
+// GlobalRedirectRefusalError refuses a git global option that would point git at another repository, work tree, namespace or path prefix than the one herrscher protects.
+type GlobalRedirectRefusalError struct {
+	Option string
+}
+
+func (refusal GlobalRedirectRefusalError) Error() string {
+	return fmt.Sprintf("refused: %s would point git at another repository, work tree, namespace or path prefix than the one herrscher protects", refusal.Option)
+}
+
 // UnknownVerbError refuses a command that is not a built-in git command, since git could run it as an alias or an external program.
 type UnknownVerbError struct {
 	Verb string
@@ -1126,6 +1135,9 @@ func isDiffVerb(verb string) bool {
 func verbAt(args []string) (int, error) {
 	for position := 0; position < len(args); position++ {
 		arg := args[position]
+		if option, found := redirectingGlobal(arg); found {
+			return position, GlobalRedirectRefusalError{Option: option}
+		}
 		switch {
 		case strings.HasPrefix(arg, "--exec-path="):
 			return position, ProgramOptionRefusalError{Option: "--exec-path"}
@@ -1141,9 +1153,22 @@ func verbAt(args []string) (int, error) {
 	return len(args), nil
 }
 
+func redirectingGlobal(arg string) (string, bool) {
+	name, _, _ := strings.Cut(arg, "=")
+	long, isLong := strings.CutPrefix(name, "--")
+	if !isLong {
+		return "", false
+	}
+	switch long {
+	case "git-dir", "work-tree", "namespace", "super-prefix":
+		return name, true
+	}
+	return "", false
+}
+
 func takesValue(arg string) bool {
 	switch arg {
-	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source", "--shallow-file":
+	case "-C", "-c", "--config-env", "--attr-source", "--shallow-file":
 		return true
 	}
 	return isSeparatedLongConfig(arg)
@@ -1167,7 +1192,7 @@ func isAttachedGlobal(arg string) bool {
 
 func isAttachableGlobal(name, value string) bool {
 	switch name {
-	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
+	case "config-env", "attr-source", "shallow-file", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
 		return value != ""
 	}
 	return false

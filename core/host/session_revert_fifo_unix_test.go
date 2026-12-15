@@ -109,6 +109,34 @@ func TestSessionRevertRefusesAFileReplacedBeforeTheRead(t *testing.T) {
 	}
 }
 
+func TestSessionRevertRefusesAFifoSwappedInBeforeTheFingerprint(t *testing.T) {
+	work := revertFixture(t)
+	file := filepath.Join(work, revertTracked)
+	writeFile(t, file, "staged\n")
+	gitIn(t.Context(), t, work, "add", revertTracked)
+	writeFile(t, file, "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	seams := revertSeams{beforeFingerprint: func(path string) {
+		if err := replaceWithFifo(path); err != nil {
+			t.Error(err)
+		}
+	}}
+	reg := revertRegistry(t, alphaGitState(t, state.Session{Dir: work}), seams)
+	argv := []string{nsSession, "revert", "--name=alpha", "--path=" + revertTracked, "--hash=" + hash}
+	done := make(chan error, 1)
+	go func() {
+		_, err := reg.Dispatch(t.Context(), argv)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
+	case <-time.After(fifoRevertDeadline):
+		releaseFifoReader(t, file)
+		t.Fatal("revert blocked hashing a FIFO swapped in before the fingerprint check")
+	}
+}
+
 func replaceWithFifo(path string) error {
 	if err := os.Remove(path); err != nil {
 		return err

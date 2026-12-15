@@ -29,6 +29,18 @@ func Open(path string) (*os.File, error) {
 	return os.NewFile(uintptr(handle), path), nil
 }
 
+func openIn(root *os.Root, name string) (*os.File, error) {
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR, lockFileMode)
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseReparsePoint(windows.Handle(file.Fd())); err != nil {
+		closeFile(file)
+		return nil, err
+	}
+	return file, nil
+}
+
 func refuseReparsePoint(handle windows.Handle) error {
 	var info windows.ByHandleFileInformation
 	if err := windows.GetFileInformationByHandle(handle, &info); err != nil {

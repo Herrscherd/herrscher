@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -48,12 +49,30 @@ func AcquireShared(ctx context.Context, path string) (func(), error) {
 // opens it again, so two holders never share a removed file. On Windows an
 // open file cannot be removed: the removal then fails and the file stays.
 func TryAcquireAndRemove(path string) (func(), bool, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, false, err
+	}
+	release, held, err := TryAcquireAndRemoveIn(root, filepath.Base(path))
+	if err != nil || !held {
+		return nil, false, errors.Join(err, root.Close())
+	}
+	return func() {
+		release()
+		if closeErr := root.Close(); closeErr != nil {
+			slog.Warn("close lock directory", "err", closeErr)
+		}
+	}, true, nil
+}
+
+// TryAcquireAndRemoveIn is TryAcquireAndRemove for the file name inside root, every step of which, the lock and its removal included, stays confined to root.
+func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	for {
-		file, err := Open(path)
+		file, err := openIn(root, name)
 		if err != nil {
 			return nil, false, err
 		}
-		release, state, err := attemptLock(file, path)
+		release, state, err := attemptLockIn(file, root, name)
 		if err != nil {
 			return nil, false, err
 		}
@@ -75,7 +94,7 @@ const (
 	lockStale
 )
 
-func attemptLock(file *os.File, path string) (func(), lockState, error) {
+func attemptLockIn(file *os.File, root *os.Root, name string) (func(), lockState, error) {
 	locked, err := TryLock(file)
 	if err != nil {
 		closeFile(file)
@@ -85,7 +104,7 @@ func attemptLock(file *os.File, path string) (func(), lockState, error) {
 		closeFile(file)
 		return nil, lockBusy, nil
 	}
-	current, err := isPath(file, path)
+	current, err := isPathIn(file, root, name)
 	if err != nil {
 		closeFile(file)
 		return nil, lockBusy, err
@@ -95,19 +114,19 @@ func attemptLock(file *os.File, path string) (func(), lockState, error) {
 		return nil, lockStale, nil
 	}
 	return func() {
-		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+		if removeErr := root.Remove(name); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
 			slog.Warn("remove lock file", "err", removeErr)
 		}
 		closeFile(file)
 	}, lockHeld, nil
 }
 
-func isPath(file *os.File, path string) (bool, error) {
+func isPathIn(file *os.File, root *os.Root, name string) (bool, error) {
 	opened, err := file.Stat()
 	if err != nil {
 		return false, err
 	}
-	current, err := os.Stat(path)
+	current, err := root.Stat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}

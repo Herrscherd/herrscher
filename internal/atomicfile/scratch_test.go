@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -50,6 +51,84 @@ func TestCleanupRemovesTheParentsItCreatedButNotUsedOnes(t *testing.T) {
 	cleanupFirst()
 	if _, err := os.Stat(filepath.Join(base, "herrscher")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the parents created for the scratch directories survived: %v", err)
+	}
+}
+
+func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testing.T) {
+	base := t.TempDir()
+	rel := filepath.Join("herrscher", "tmp")
+	dir := filepath.Join(base, rel)
+	pruned := false
+	scratch, cleanup, err := makeScratch(base, rel, "job-", func() {
+		if pruned {
+			return
+		}
+		pruned = true
+		if err := os.Remove(dir); err != nil {
+			t.Fatalf("prune the parent between its creation and its use: %v", err)
+		}
+	})
+	if err != nil {
+		t.Fatalf("MakeScratch after its parent was pruned: %v", err)
+	}
+	defer cleanup()
+	if !pruned {
+		t.Fatal("the parent was never pruned: the race did not happen")
+	}
+	if _, err := os.Stat(scratch); err != nil {
+		t.Fatalf("the scratch directory is missing: %v", err)
+	}
+}
+
+func TestSweepLocksThroughTheRootNotThePath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a directory swapped for a symbolic link is not portable to windows")
+	}
+	base := t.TempDir()
+	dir := filepath.Join(base, "scratch-root")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	live, cleanup, err := MakeScratch(dir, "", "job-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	name := filepath.Base(live)
+	makeOld(t, live)
+
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+
+	moved := filepath.Join(base, "moved")
+	elsewhere := filepath.Join(base, "elsewhere")
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, dir); err != nil {
+		t.Fatal(err)
+	}
+	impostor := filepath.Join(elsewhere, name)
+	if err := os.MkdirAll(impostor, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	makeOld(t, impostor)
+
+	if err := removeAbandonedScratch(root, name); err != nil {
+		t.Fatalf("removeAbandonedScratch: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(moved, name)); err != nil {
+		t.Fatalf("the scratch held by a live preparer was swept through the path: %v", err)
+	}
+	if _, err := os.Stat(impostor); err != nil {
+		t.Fatalf("the sweep locked a directory outside the root: %v", err)
 	}
 }
 

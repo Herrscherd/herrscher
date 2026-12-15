@@ -68,14 +68,21 @@ func TestAStatErrorOtherThanMissingIsReturned(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a path under a regular file reports its error differently on Windows")
 	}
-	dir := t.TempDir()
-	base := filepath.Join(dir, "plain")
-	file, err := Open(base)
+	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
-		t.Fatalf("Open: %v", err)
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	file, err := root.Create("plain")
+	if err != nil {
+		t.Fatalf("Create: %v", err)
 	}
 	defer closeFile(file)
-	current, err := isPath(file, filepath.Join(base, "child"))
+	current, err := isPathIn(file, root, filepath.Join("plain", "child"))
 	if err == nil {
 		t.Fatalf("isPath under a regular file = %v, nil error: the failure must be returned, not retried", current)
 	}

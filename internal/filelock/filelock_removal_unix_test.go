@@ -27,30 +27,40 @@ func TestTryAcquireAndRemoveRemovesTheFileOnRelease(t *testing.T) {
 }
 
 func TestAStaleHandleOfARemovedLockFileDoesNotHoldTheName(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "name.reserve")
-	stale, err := Open(path)
+	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
-		t.Fatalf("Open: %v", err)
+		t.Fatal(err)
 	}
-	releaseFirst, held, err := TryAcquireAndRemove(path)
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	const name = "name.reserve"
+	stale, err := openIn(root, name)
+	if err != nil {
+		t.Fatalf("openIn: %v", err)
+	}
+	defer closeFile(stale)
+	releaseFirst, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+		t.Fatalf("first TryAcquireAndRemoveIn = %v, %v, want the lock", held, err)
 	}
 	releaseFirst()
-	releaseSecond, held, err := TryAcquireAndRemove(path)
+	releaseSecond, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("second TryAcquireAndRemove = %v, %v, want the lock on a new file", held, err)
+		t.Fatalf("second TryAcquireAndRemoveIn = %v, %v, want the lock on a new file", held, err)
 	}
 	defer releaseSecond()
 
-	release, state, err := attemptLock(stale, path)
+	release, state, err := attemptLockIn(stale, root, name)
 	if err != nil {
-		t.Fatalf("attemptLock of the stale handle: %v", err)
+		t.Fatalf("attemptLockIn of the stale handle: %v", err)
 	}
 	if release != nil || state != lockStale {
 		t.Fatalf("the stale handle returned state %v, want lockStale: it must not hold the name", state)
 	}
-	if _, again, err := TryAcquireAndRemove(path); err != nil || again {
-		t.Fatalf("TryAcquireAndRemove while the second holder keeps the name = %v, %v, want busy", again, err)
+	if _, again, err := TryAcquireAndRemoveIn(root, name); err != nil || again {
+		t.Fatalf("TryAcquireAndRemoveIn while the second holder keeps the name = %v, %v, want busy", again, err)
 	}
 }

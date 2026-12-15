@@ -28,6 +28,21 @@ func Open(path string) (*os.File, error) {
 	return file, nil
 }
 
+func openIn(root *os.Root, name string) (*os.File, error) {
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, lockFileMode)
+	if errors.Is(err, syscall.ELOOP) {
+		return nil, ErrSymlink
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := checkOwner(file, os.Getuid()); err != nil {
+		closeFile(file)
+		return nil, err
+	}
+	return file, nil
+}
+
 func checkOwner(file *os.File, uid int) error {
 	info, err := file.Stat()
 	if err != nil {

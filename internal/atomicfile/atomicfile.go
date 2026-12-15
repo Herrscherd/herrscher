@@ -288,11 +288,15 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 
 // MakeScratch creates a private directory whose name starts with prefix inside base/rel, creating rel when it is missing, and returns its path with the function that removes it. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty.
 func MakeScratch(base, rel, prefix string) (string, func(), error) {
+	return makeScratch(base, rel, prefix, func() {})
+}
+
+func makeScratch(base, rel, prefix string, afterMkdir func()) (string, func(), error) {
 	var err error
 	for range stagingAttempts {
 		var scratch string
 		var cleanup func()
-		scratch, cleanup, err = makeScratchOnce(base, rel, prefix)
+		scratch, cleanup, err = makeScratchOnce(base, rel, prefix, afterMkdir)
 		if !errors.Is(err, fs.ErrNotExist) {
 			return scratch, cleanup, err
 		}
@@ -300,7 +304,7 @@ func MakeScratch(base, rel, prefix string) (string, func(), error) {
 	return "", nil, err
 }
 
-func makeScratchOnce(base, rel, prefix string) (string, func(), error) {
+func makeScratchOnce(base, rel, prefix string, afterMkdir func()) (string, func(), error) {
 	dir := filepath.Join(base, rel)
 	created := missingBelow(base, dir)
 	fail := func(err error, root *os.Root) (string, func(), error) {
@@ -313,6 +317,7 @@ func makeScratchOnce(base, rel, prefix string) (string, func(), error) {
 	if err := os.MkdirAll(dir, scratchDirMode); err != nil {
 		return fail(fmt.Errorf("create %s: %w", dir, err), nil)
 	}
+	afterMkdir()
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return fail(fmt.Errorf("open %s: %w", dir, err), nil)
@@ -404,15 +409,20 @@ func sweepScratchIn(root *os.Root, prefix string) error {
 }
 
 func removeAbandonedScratch(root *os.Root, name string) error {
-	release, held, err := filelock.TryAcquireAndRemove(filepath.Join(root.Name(), name, scratchLock))
+	scratch, err := root.OpenRoot(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if err != nil || !held {
+	if err != nil {
 		return err
 	}
-	defer release()
-	return root.RemoveAll(name)
+	release, held, err := filelock.TryAcquireAndRemoveIn(scratch, scratchLock)
+	if err != nil || !held {
+		return errors.Join(err, scratch.Close())
+	}
+	removeErr := root.RemoveAll(name)
+	release()
+	return errors.Join(removeErr, scratch.Close())
 }
 
 func isStagingName(name, base string) bool {

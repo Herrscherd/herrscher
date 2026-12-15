@@ -88,7 +88,7 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 }
 
 func (d *sessionDriver) run(ctx context.Context) {
-	for _, gateway := range d.gateways {
+	for _, gateway := range d.boundGateways() {
 		if gateway.Reader != nil {
 			go d.poll(ctx, gateway.Reader)
 		}

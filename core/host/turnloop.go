@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -83,6 +84,7 @@ type sessionDriver struct {
 	notices       chan noticeDelivery
 	relays        chan relayedEvent
 	noticeLog     *slog.Logger
+	bindMu        sync.RWMutex
 	gateways      []contracts.GatewaySet
 	toBridge      chan<- contracts.Event
 	bridgeFrames  <-chan contracts.Event
@@ -155,6 +157,25 @@ type queued struct {
 	ev         contracts.Event
 	origin     contracts.Conversation
 	interrupts uint64
+}
+
+func (d *sessionDriver) boundGateways() []contracts.GatewaySet {
+	d.bindMu.RLock()
+	defer d.bindMu.RUnlock()
+	return slices.Clone(d.gateways)
+}
+
+func (d *sessionDriver) attachmentAllowlist() map[string]bool {
+	d.bindMu.RLock()
+	defer d.bindMu.RUnlock()
+	return d.attachHosts
+}
+
+func (d *sessionDriver) bind(gws []contracts.GatewaySet) {
+	d.bindMu.Lock()
+	defer d.bindMu.Unlock()
+	d.gateways = gws
+	d.attachHosts = attachmentHosts(gws)
 }
 
 func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {

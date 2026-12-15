@@ -241,7 +241,7 @@ func (d *sessionDriver) askAccess(ctx context.Context, question *accessQuestion)
 	}
 	d.publishApproval(events)
 	opts := accessChoices(question.id)
-	for _, gateway := range d.gateways {
+	for _, gateway := range d.boundGateways() {
 		d.announceApproval(ctx, gateway, nil, prompt, hint, opts)
 	}
 }

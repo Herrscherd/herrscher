@@ -21,6 +21,7 @@ const (
 	followLevelAll  = "all"
 	followAgreement = "agreements"
 	followNextStart = "next-start"
+	followLive      = "live"
 )
 
 var (
@@ -39,7 +40,7 @@ type followResult struct {
 	AppliesAt string   `json:"appliesAt"`
 }
 
-func sessionFollowVerb(store *state.State) contracts.Cmd {
+func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "follow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionFollow).
@@ -67,11 +68,12 @@ func sessionFollowVerb(store *state.State) contracts.Cmd {
 			if _, err := store.FollowSessionGateway(name, kind, level, mode == followTransfer); err != nil {
 				return contracts.Result{}, err
 			}
-			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level})
+			live := sessions.Rebind(store, name)
+			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level}, live)
 		})
 }
 
-func sessionUnfollowVerb(store *state.State) contracts.Cmd {
+func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "unfollow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionUnfollow).
@@ -93,7 +95,8 @@ func sessionUnfollowVerb(store *state.State) contracts.Cmd {
 			if !released {
 				return contracts.Result{}, errFollowUnbound
 			}
-			return followReply(store, name, followResult{Session: name, Gateway: kind})
+			live := sessions.Rebind(store, name)
+			return followReply(store, name, followResult{Session: name, Gateway: kind}, live)
 		})
 }
 
@@ -107,13 +110,16 @@ func knownGateway(raw string) (string, error) {
 	return "", errFollowGateway
 }
 
-func followReply(store *state.State, name string, result followResult) (contracts.Result, error) {
+func followReply(store *state.State, name string, result followResult, live bool) (contracts.Result, error) {
 	sess, ok := store.FindSession(name)
 	if !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	result.Gateways = slices.Clone(sess.BoundGateways())
 	result.AppliesAt = followNextStart
+	if live {
+		result.AppliesAt = followLive
+	}
 	b, err := json.Marshal(result)
 	return contracts.DataResult(string(b)), err
 }

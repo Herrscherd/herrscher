@@ -44,6 +44,7 @@ type sessionTable struct {
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
+	gateways         []Deps
 	telemetry        otelexport.Exporter
 
 	tokens     map[string]string
@@ -88,6 +89,22 @@ func (t *sessionTable) register(name string, driver *sessionDriver) {
 	if onRegister != nil {
 		onRegister(name)
 	}
+}
+
+func (t *sessionTable) Rebind(store *state.State, name string) bool {
+	t.mu.Lock()
+	driver, live := t.m[name]
+	gateways := t.gateways
+	t.mu.Unlock()
+	if !live {
+		return false
+	}
+	sess, ok := store.FindSession(name)
+	if !ok {
+		return false
+	}
+	driver.bind(boundGateways(gateways, sess.BoundGateways()))
+	return true
 }
 
 func (t *sessionTable) unregister(name string, driver *sessionDriver) {

@@ -271,6 +271,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	wireGatewayHandler(deps.handler, gws, terminal)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
+	sessions.gateways = gws
 	notices := newGatewayNotices(gws, sessions.notices)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)

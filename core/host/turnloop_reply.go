@@ -123,7 +123,7 @@ func (d *sessionDriver) observeCalls(event contracts.Event) {
 }
 
 func (d *sessionDriver) carriesFiles() bool {
-	for _, gateway := range d.gateways {
+	for _, gateway := range d.boundGateways() {
 		if _, ok := d.fileSenders[gateway.Gateway.Manifest().Kind]; ok {
 			return true
 		}

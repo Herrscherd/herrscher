@@ -17,8 +17,8 @@ func writeAll(t *testing.T, buf *boundedBuffer, parts ...string) {
 
 func TestBoundedBufferCutsOnlyAfterALineBreak(t *testing.T) {
 	buf := newBoundedBuffer(10)
-	writeAll(t, buf, "first\n", "second-line-is-long")
-	if got := buf.String(); got != "second-line-is-long" {
+	writeAll(t, buf, "first\n", "second")
+	if got := buf.String(); got != "second" {
 		t.Fatalf("buffer = %q, want the first line cut at its break and the pending line kept", got)
 	}
 	if !buf.Dropped() {
@@ -34,11 +34,34 @@ func TestBoundedBufferCutsAfterTheFirstBreakThatBringsTheTextUnderTheLimit(t *te
 	}
 }
 
-func TestBoundedBufferKeepsAPendingLineUpToTwiceItsLimit(t *testing.T) {
+func TestBoundedBufferKeepsAPendingLineUpToItsLimit(t *testing.T) {
 	buf := newBoundedBuffer(10)
-	writeAll(t, buf, strings.Repeat("p", 15))
-	if got := buf.String(); got != strings.Repeat("p", 15) {
-		t.Fatalf("buffer = %q, want the pending line whole under twice the limit", got)
+	writeAll(t, buf, strings.Repeat("p", 10))
+	if got := buf.String(); got != strings.Repeat("p", 10) {
+		t.Fatalf("buffer = %q, want the pending line whole up to the limit", got)
+	}
+}
+
+func TestBoundedBufferCapsAPendingLineOneByteOverItsLimit(t *testing.T) {
+	buf := newBoundedBuffer(10)
+	writeAll(t, buf, strings.Repeat("p", 11))
+	if got := buf.String(); len(got) > 10 {
+		t.Fatalf("buffer holds %d bytes before any line break, want at most the limit 10", len(got))
+	}
+	if !buf.Dropped() {
+		t.Fatal("a pending line one byte over the limit is not reported as dropped")
+	}
+	writeAll(t, buf, "\n", "ok\n")
+	if got := buf.String(); got != "ok\n" {
+		t.Fatalf("buffer = %q, want the line after the break of the overlong pending one readable", got)
+	}
+}
+
+func TestBoundedBufferCutsTheTextWhenTextAndPendingPassTheLimit(t *testing.T) {
+	buf := newBoundedBuffer(10)
+	writeAll(t, buf, "ab\n", strings.Repeat("p", 8))
+	if got := buf.String(); got != strings.Repeat("p", 8) {
+		t.Fatalf("buffer = %q, want the complete line cut once it and the pending line pass the limit 10", got)
 	}
 }
 
@@ -46,10 +69,10 @@ func TestBoundedBufferDropsAnOverlongPendingLineAndItsRestWithoutAnyBreak(t *tes
 	buf := newBoundedBuffer(10)
 	writeAll(t, buf, strings.Repeat("x", 25))
 	if got := buf.String(); got != "" {
-		t.Fatalf("buffer = %q before any line break, want nothing of a line over twice the limit", got)
+		t.Fatalf("buffer = %q before any line break, want nothing of a line over the limit", got)
 	}
 	if !buf.Dropped() {
-		t.Fatal("a line over twice the limit is not reported as dropped")
+		t.Fatal("a line over the limit is not reported as dropped")
 	}
 	writeAll(t, buf, "yyyy\n")
 	if got := buf.String(); got != "" {
@@ -73,7 +96,7 @@ func TestBoundedBufferReplacesAnOverlongLineWithoutKeepingItsHalf(t *testing.T) 
 }
 
 func TestBoundedBufferCutOfAMultiByteRuneKeepsValidUTF8(t *testing.T) {
-	buf := newBoundedBuffer(7)
+	buf := newBoundedBuffer(8)
 	writeAll(t, buf, "ab\n", "éééé")
 	if got := buf.String(); got != "éééé" || !utf8.ValidString(got) {
 		t.Fatalf("buffer = %q, want the four whole runes of the pending line as valid UTF-8", got)

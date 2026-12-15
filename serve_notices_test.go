@@ -8,7 +8,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const hostileGateway = "parlour \x1b]0;pwn\a"
@@ -50,7 +49,7 @@ func TestGatewayNoticesEscapeTheFailureOfEveryState(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("notices = %d, want 3 (skipped, retrying, unavailable)", len(got))
 	}
-	want := termpaint.Escape(hostileGateway).String()
+	want := `parlour \x1b]0;pwn\a`
 	for _, notice := range got {
 		if notice.params[clitext.ParamFailure] != want {
 			t.Errorf("%s: failure param = %v, want %q", notice.key, notice.params[clitext.ParamFailure], want)

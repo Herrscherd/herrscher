@@ -69,12 +69,20 @@ func awaitNotice(t *testing.T, gateway *noticeGateway) noticeRecord {
 	return noticeRecord{}
 }
 
-func expectNoNotice(t *testing.T, gateway *noticeGateway) {
+func drainNotices(t *testing.T, d *sessionDriver) {
 	t.Helper()
+	barrier := newNoticeGateway()
+	d.notices <- noticeDelivery{sink: barrier, lang: func() i18n.Language { return i18n.English }, notice: contracts.Notice{Code: contracts.CodeCompacted}}
+	awaitNotice(t, barrier)
+}
+
+func expectNoNotice(t *testing.T, gateway *noticeGateway, d *sessionDriver) {
+	t.Helper()
+	drainNotices(t, d)
 	select {
 	case record := <-gateway.delivered:
 		t.Fatalf("gateway received notice %+v, want none", record.notice)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }
 
@@ -151,7 +159,7 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "compacté" || done.Tokens != 50_000 {
 		t.Fatalf("compaction_done = %+v, want the note and the measured figures", done)
 	}
-	expectNoNotice(t, gateway)
+	expectNoNotice(t, gateway, f.driver)
 }
 
 func TestMalformedNoticeKeepsTheNoteAndTheFigures(t *testing.T) {
@@ -171,7 +179,7 @@ func TestMalformedNoticeKeepsTheNoteAndTheFigures(t *testing.T) {
 	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "compacté" || done.Tokens != 50_000 {
 		t.Fatalf("compaction_done = %+v, want the note and the measured figures", done)
 	}
-	expectNoNotice(t, gateway)
+	expectNoNotice(t, gateway, f.driver)
 }
 
 func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
@@ -526,7 +534,6 @@ func TestNoticeDeliveryFailureRelaysTheSuccessAsDoneNeverAsAFailure(t *testing.T
 			t.Fatalf("relayed = %+v, want compaction_done carrying the compacted code, no text and the measured figures", relayed)
 		}
 	}
-	<-time.After(100 * time.Millisecond)
 	if n := len(f.emittedOf(eventwire.EventCompactionFailed)); n != 0 {
 		t.Fatalf("compaction_failed tapped %d times, want none for a success", n)
 	}
@@ -575,10 +582,11 @@ func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 	if text := awaitPosted(t, postOnly); text != want {
 		t.Fatalf("post-only gateway text = %q, want %q", text, want)
 	}
+	drainNotices(t, f.driver)
 	select {
 	case text := <-postOnly.posted:
 		t.Fatalf("post-only gateway received a second text %q, want one", text)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }
 
@@ -605,7 +613,7 @@ func TestRefusedFailureNoticeTapsTheFailureOnce(t *testing.T) {
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
 	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
-	<-time.After(100 * time.Millisecond)
+	awaitRelayedCode(t, gateway.events, eventwire.EventCompactionFailed)
 	if n := len(f.emittedOf(eventwire.EventCompactionFailed)); n != 1 {
 		t.Fatalf("compaction_failed tapped %d times, want exactly once", n)
 	}

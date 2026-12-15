@@ -65,7 +65,7 @@ func TestABackendNoticeWithANonNumericCodeIsNotDelivered(t *testing.T) {
 		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 		go d.deliverNotices(ctx)
 		d.notifyBackendNotice(contracts.Event{T: eventwire.EventBackendNotice, Value: value})
-		expectNoNotice(t, gateway)
+		expectNoNotice(t, gateway, d)
 		cancel()
 	}
 }

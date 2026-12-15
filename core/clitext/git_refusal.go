@@ -39,6 +39,10 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	if errors.As(err, &globalOption) {
 		return m.localizeRefusal(lang, globalOption, GitGlobalOptionRefused, Params{ParamOption: globalOption.Option})
 	}
+	var redirect gitenv.GlobalRedirectRefusalError
+	if errors.As(err, &redirect) {
+		return m.localizeRefusal(lang, redirect, GitRedirectRefused, Params{ParamOption: redirect.Option})
+	}
 	var verb gitenv.UnknownVerbError
 	if errors.As(err, &verb) {
 		return m.localizeRefusal(lang, verb, GitVerbRefused, Params{ParamVerb: verb.Verb})

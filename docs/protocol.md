@@ -33,9 +33,23 @@ An `EventCursor` names a session and optionally the last `seq` the client saw.
 - With a `since` seq, the daemon replays the events of that session after it, then sends a `caught_up` frame.
 - Without `since`, it replays the turn in progress, then sends `caught_up`.
 - A `gap` frame with `value` `expired` says the requested seq is older than the journal keeps, or ahead of the daemon. The journal is in memory, so a daemon restart empties it.
-- A `gap` frame with `value` `dropped` says this subscriber fell behind and lost events. The client should resynchronise from its last complete state.
+- A `gap` frame with `value` `dropped` says this subscriber lost events: it fell behind, or it lost the state needed to tell what it missed (see the late cursor below). The client should resynchronise from its last complete state.
 - The `caught_up` frame's value says the state of the turn: `idle`, `running`, or `empty`.
-- A cursor that is not a JSON object, that is cut before its line ends, or that carries a `since` without a `session`, gets an `error` frame with `value` `malformed_cursor`, and the daemon closes the subscription. Nothing is replayed.
+- A cursor that is not a JSON object, that is cut before its line ends, or that carries a `since` without a `session`, gets an `error` frame with `value` `malformed_cursor`, and the daemon closes the subscription. Nothing is replayed. This answer is given only to a cursor sent within the 200 ms window after connecting. A cursor line ends at its `\n`, or at the end of the stream when the client closes its write side, as long as it is shorter than the byte bound: a valid object ended by the end of the stream is replayed like one ended by `\n`.
+- A cursor object with neither `session` nor `since` (`{}`) is no cursor: it asks for no replay, so the subscriber gets the live stream only, in the 200 ms window and after it, with no gap.
+
+### Late cursor
+
+A cursor written after the 200 ms window is never answered with an `error` frame, nor with a `gap` frame of value `expired`. It may only produce a `gap` frame of value `dropped`, and only when the daemon has nothing to replay for it, or a replay it cannot give:
+
+- An unreadable line (not a JSON object, cut by the byte bound, or with a `since` and no `session`) gets `dropped`, because the daemon cannot know what the client has seen.
+- A readable cursor whose replay would hold events, or whose `since` the journal no longer keeps, gets `dropped`. An expired `since` counts even when the client missed nothing, because the daemon cannot tell that case apart from a real loss.
+- The floor the journal keeps rises when it evicts its quietest session to make room for a new one. A cursor whose session the journal no longer keeps is checked against that floor, so a `since` below it counts as expired even when the eviction was of another session and the client missed nothing.
+- A readable cursor whose replay would be empty gets no gap, and so does a cursor with neither `session` nor `since` (`{}`), which asks for no replay.
+- A blank line (empty, or only whitespace) gets no gap.
+- A late cursor is read up to its `\n`, or to the end of the stream, with no deadline. A client that writes a cursor and keeps its write side open without ending the line gets nothing from the daemon until it closes the stream, and the live stream keeps flowing meanwhile.
+
+The late cursor only ever sends the `dropped` frame. The client resynchronises from its last complete state, as above.
 
 ## Errors
 

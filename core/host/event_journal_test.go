@@ -292,6 +292,9 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 	}{
 		{name: "cut before its line ends", line: `{"session":"a"`},
 		{name: "null", line: "null\n"},
+		{name: "array", line: "[]\n"},
+		{name: "string", line: "\"x\"\n"},
+		{name: "number", line: "1\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -440,6 +443,9 @@ func TestEventSocketSignalsADroppedGapToALateCursorThatIsUnreadable(t *testing.T
 	}{
 		{name: "not JSON", line: "not json\n"},
 		{name: "null", line: "null\n"},
+		{name: "array", line: "[]\n"},
+		{name: "string", line: "\"x\"\n"},
+		{name: "number", line: "1\n"},
 		{name: "cut by the byte bound", line: `{"session":"` + strings.Repeat("a", cursorBytes) + `"}` + "\n"},
 		{name: "valid object cut by the byte bound", line: `{"session":"a"}` + strings.Repeat(" ", cursorBytes) + "\n"},
 		{name: "since without session", line: `{"since":1}` + "\n"},
@@ -500,7 +506,7 @@ func TestEventSocketDeliversAnEventPublishedBeforeTheLateCursorExactlyOnce(t *te
 	}
 }
 
-func TestEventSocketSignalsDroppedToALateCursorWhoseSinceIsBelowTheFloorRaisedByEvictingOtherSessions(t *testing.T) {
+func TestEventSocketSignalsDroppedToALateCursorWhoseSessionWasEvicted(t *testing.T) {
 	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 	defer es.closeAll()
 	last := es.journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "last"})

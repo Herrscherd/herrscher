@@ -391,6 +391,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgAccessRefusalIdentityUnlinked):   nil,
 		string(msgAccessRefusalGeneric):            nil,
 		string(msgAccessRefusalNameTaken):          nil,
+		string(msgSessionChoiceRefused):            {"Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

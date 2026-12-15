@@ -1,10 +1,11 @@
 package host
 
 const (
-	msgSessionGoLive       messageKey = "session.go_live"
-	msgSessionPercent      messageKey = "session.percent"
-	msgSessionRead         messageKey = "session.read"
-	msgSessionRefused      messageKey = "session.refused"
-	msgSessionSince        messageKey = "session.since"
-	msgSessionTurnInFlight messageKey = "session.turn_in_flight"
+	msgSessionChoiceRefused messageKey = "session.choice_refused"
+	msgSessionGoLive        messageKey = "session.go_live"
+	msgSessionPercent       messageKey = "session.percent"
+	msgSessionRead          messageKey = "session.read"
+	msgSessionRefused       messageKey = "session.refused"
+	msgSessionSince         messageKey = "session.since"
+	msgSessionTurnInFlight  messageKey = "session.turn_in_flight"
 )

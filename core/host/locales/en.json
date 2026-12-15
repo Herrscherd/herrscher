@@ -143,6 +143,11 @@
     "other": "fork \"{{.Name}}\": conversation not resumed"
   },
   {
+    "id": "session.choice_refused",
+    "description": "A choice made on a session that the session did not take, Name names the session",
+    "other": "the session \"{{.Name}}\" did not take this choice"
+  },
+  {
     "id": "session.refused",
     "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
     "other": "session \"{{.Name}}\""

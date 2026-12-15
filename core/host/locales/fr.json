@@ -143,6 +143,11 @@
     "other": "bifurcation de \"{{.Name}}\" : conversation non reprise"
   },
   {
+    "id": "session.choice_refused",
+    "description": "Un choix fait sur une session que la session n'a pas pris, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas pris ce choix"
+  },
+  {
     "id": "session.refused",
     "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
     "other": "la session \"{{.Name}}\""

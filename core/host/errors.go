@@ -113,6 +113,30 @@ func (e *requestNotWaitingError) render(messages *hostMessages, lang i18n.Langua
 	return messages.text(lang, msgApprovalRequestNotWaiting, map[string]any{"Request": e.ID})
 }
 
+func (e *requestNotWaitingError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", e.ID)}}
+}
+
+type choiceRefusedError struct {
+	Name string
+}
+
+func (e *choiceRefusedError) Error() string {
+	return fmt.Sprintf("session %q did not take this choice", e.Name)
+}
+
+func (e *choiceRefusedError) Unwrap() error {
+	return errNoPendingChoice
+}
+
+func (e *choiceRefusedError) Notice() contracts.Notice {
+	return namedNotice(contracts.CodeChoiceRefused, e.Name)
+}
+
+func (e *choiceRefusedError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgSessionChoiceRefused, map[string]any{nameParam: e.Name})
+}
+
 type noSuchRuleError struct {
 	Rule string
 }

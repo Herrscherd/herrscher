@@ -244,7 +244,7 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 			if handled || sessions.pick(name, value) {
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}
-			return contracts.Result{}, wrapHost(sessions.messages, errNoPendingChoice, msgSessionRefused, map[string]any{nameParam: name})
+			return contracts.Result{}, &choiceRefusedError{Name: name}
 		})
 }
 

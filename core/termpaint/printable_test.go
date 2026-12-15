@@ -39,7 +39,7 @@ func TestPrintableWritesEveryControlCharacterAsVisibleEscape(t *testing.T) {
 		{name: "LRM and RLM marks", in: "a\u200eb\u200fc", want: `a\u200eb\u200fc`},
 		{name: "ALM arabic letter mark", in: "a\u061cb", want: `a\u061cb`},
 		{name: "line and paragraph separators", in: "a\u2028b\u2029c", want: `a\u2028b\u2029c`},
-		{name: "ZWJ joins an emoji sequence", in: "👨‍👩‍👧", want: "👨‍👩‍👧"},
+		{name: "ZWJ joins an emoji sequence", in: "👨\u200d👩\u200d👧", want: "👨\u200d👩\u200d👧"},
 		{name: "valid UTF-8 unchanged", in: "démon ✕ ● 日本 🟢", want: "démon ✕ ● 日本 🟢"},
 		{name: "replacement character unchanged", in: "a�b", want: "a�b"},
 		{name: "empty", in: "", want: ""},
@@ -65,7 +65,6 @@ func TestPrintableEscapesTheBoundsOfEveryBidiRange(t *testing.T) {
 func TestPrintableLeavesTheNeighboursOfBidiControlsIntact(t *testing.T) {
 	neighbours := []rune{
 		0x2065,
-		0x206a,
 		0x2027,
 		0x202f,
 		0x200d,
@@ -92,6 +91,14 @@ func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
 		{name: "invisible separator, upper bound of the operators", in: "a\u2064b", want: `a\u2064b`},
 		{name: "language tag, lower bound of the tags", in: "a\U000e0001b", want: `a\U000e0001b`},
 		{name: "cancel tag, upper bound of the tags", in: "a\U000e007fb", want: `a\U000e007fb`},
+		{name: "mongolian vowel separator", in: "a\u180eb", want: `a\u180eb`},
+		{name: "zero width space", in: "pass\u200bword", want: `pass\u200bword`},
+		{name: "deprecated format controls, lower bound", in: "a\u206ab", want: `a\u206ab`},
+		{name: "deprecated format controls, upper bound", in: "a\u206fb", want: `a\u206fb`},
+		{name: "interlinear annotation, lower bound", in: "a\ufff9b", want: `a\ufff9b`},
+		{name: "interlinear annotation, upper bound", in: "a\ufffbb", want: `a\ufffbb`},
+		{name: "shorthand format controls, lower bound", in: "a\U0001bca0b", want: `a\U0001bca0b`},
+		{name: "shorthand format controls, upper bound", in: "a\U0001bca3b", want: `a\U0001bca3b`},
 		{name: "a hidden payload of tags", in: "ok\U000e0048\U000e0069", want: `ok\U000e0048\U000e0069`},
 	}
 	for _, tc := range cases {
@@ -106,7 +113,11 @@ func TestPrintableWritesInvisibleFormatsAsVisibleEscapes(t *testing.T) {
 func TestPrintableLeavesTheNeighboursOfInvisibleFormatsIntact(t *testing.T) {
 	neighbours := []rune{
 		0x00ac,
+		0x200a,
+		0x205f,
 		0x2065,
+		0xfff8,
+		0x1bca4,
 		0xfe0f,
 		0xe0080,
 		0xe0100,

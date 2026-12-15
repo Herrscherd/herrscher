@@ -13,46 +13,47 @@ const (
 	nibbleShift = 4
 	nibbleMask  = 0x0f
 
-	arabicLetterMark       rune = 0x061c
-	leftToRightMark        rune = 0x200e
-	rightToLeftMark        rune = 0x200f
-	lineSeparator          rune = 0x2028
-	paragraphSeparator     rune = 0x2029
-	firstEmbeddingOverride rune = 0x202a
-	lastEmbeddingOverride  rune = 0x202e
-	firstIsolate           rune = 0x2066
-	lastIsolate            rune = 0x2069
+	arabicLetterMark   rune = 0x061c
+	leftToRightMark    rune = 0x200e
+	rightToLeftMark    rune = 0x200f
+	lineSeparator      rune = 0x2028
+	paragraphSeparator rune = 0x2029
 
-	softHyphen             rune = 0x00ad
-	byteOrderMark          rune = 0xfeff
-	firstInvisibleOperator rune = 0x2060
-	lastInvisibleOperator  rune = 0x2064
-	firstTag               rune = 0xe0000
-	lastTag                rune = 0xe007f
+	softHyphen        rune = 0x00ad
+	mongolianVowelSep rune = 0x180e
+	zeroWidthSpace    rune = 0x200b
+	byteOrderMark     rune = 0xfeff
 )
 
-// Printed is text that has been through [Escape] or [EscapeLines]. It is the only
-// way to hold text that a terminal may show, so a Printed value never carries a raw
-// control to it, a line feed or tabulation of an [EscapeLines] text aside.
+type runeRange struct {
+	first rune
+	last  rune
+}
+
+var bidiControlRanges = []runeRange{
+	{first: 0x202a, last: 0x202e},
+	{first: 0x2066, last: 0x2069},
+}
+
+var invisibleFormatRanges = []runeRange{
+	{first: 0x2060, last: 0x2064},
+	{first: 0x206a, last: 0x206f},
+	{first: 0xfff9, last: 0xfffb},
+	{first: 0x1bca0, last: 0x1bca3},
+	{first: 0xe0000, last: 0xe007f},
+}
+
+// Printed is text that has been through [Escape] or [EscapeLines], so it never carries a raw control to a terminal.
 type Printed struct {
 	text string
 }
 
-// Escape returns text as a terminal shows it without obeying it: every control
-// character (C0, DEL and C1) and every bidirectional control (U+202A to U+202E,
-// U+2066 to U+2069, U+200E, U+200F, U+061C, U+2028, U+2029) and every invisible
-// format character (U+00AD, U+FEFF, U+2060 to U+2064, U+E0000 to U+E007F) is written
-// as its Go escape, so ESC reads \x1b, BEL \a, CR \r, LF \n, U+009B \u009b, RLO
-// \u202e and a language tag \U000e0041, and every byte that is not valid UTF-8 reads
-// \xNN. Valid text comes back unchanged, joiners included: ZWJ and ZWNJ stay.
+// Escape returns text with every control, bidirectional control, invisible format character and invalid byte written as its Go escape, ZWJ and ZWNJ kept.
 func Escape(text string) Printed {
 	return Printed{text: escapeControls(text, false)}
 }
 
-// EscapeLines is [Escape] for a text that is laid out in lines, such as an agent
-// reply: line feeds and tabulations stay as they are, so the layout survives, and
-// every other control or bidirectional control is written as its escape. Lipgloss
-// turns a tabulation into spaces when it renders, so a kept tabulation moves nothing.
+// EscapeLines is [Escape] for text laid out in lines: line feeds and tabulations stay as they are.
 func EscapeLines(text string) Printed {
 	return Printed{text: escapeControls(text, true)}
 }
@@ -97,10 +98,10 @@ func isEscaped(char rune) bool {
 
 func isInvisibleFormat(char rune) bool {
 	switch char {
-	case softHyphen, byteOrderMark:
+	case softHyphen, mongolianVowelSep, zeroWidthSpace, byteOrderMark:
 		return true
 	}
-	return char >= firstInvisibleOperator && char <= lastInvisibleOperator || char >= firstTag && char <= lastTag
+	return inAnyRange(char, invisibleFormatRanges)
 }
 
 func isBidiControl(char rune) bool {
@@ -108,7 +109,16 @@ func isBidiControl(char rune) bool {
 	case arabicLetterMark, leftToRightMark, rightToLeftMark, lineSeparator, paragraphSeparator:
 		return true
 	}
-	return char >= firstEmbeddingOverride && char <= lastEmbeddingOverride || char >= firstIsolate && char <= lastIsolate
+	return inAnyRange(char, bidiControlRanges)
+}
+
+func inAnyRange(char rune, ranges []runeRange) bool {
+	for _, span := range ranges {
+		if char >= span.first && char <= span.last {
+			return true
+		}
+	}
+	return false
 }
 
 func controlEscape(char rune) string {

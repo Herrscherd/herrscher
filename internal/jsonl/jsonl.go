@@ -93,7 +93,7 @@ func (w *Writer) Append(record []byte) (Appended, error) {
 	if err != nil {
 		return Appended{}, err
 	}
-	deferred, err := rotateIfFull(w.root, w.name, w.rotation, current, len(record))
+	rotated, err := rotateIfFull(w.root, w.name, w.rotation, current, len(record))
 	if err != nil {
 		return Appended{}, err
 	}
@@ -102,7 +102,7 @@ func (w *Writer) Append(record []byte) (Appended, error) {
 		return Appended{}, err
 	}
 	written, err := file.Write(record)
-	return Appended{Written: written, RotationDeferred: deferred}, errors.Join(err, file.Close())
+	return Appended{Written: written, RotationDeferred: rotated.RotationDeferred}, errors.Join(err, file.Close())
 }
 
 // Close closes the directory the journal was opened in.
@@ -171,7 +171,7 @@ func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, 
 	if err != nil {
 		return Appended{}, err
 	}
-	deferred, err := rotateIfFull(root, name, rotation, current, len(payload))
+	rotated, err := rotateIfFull(root, name, rotation, current, len(payload))
 	if err != nil {
 		return Appended{}, err
 	}
@@ -182,7 +182,7 @@ func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, 
 	written, err := appendRecord(file, func() (*os.File, error) {
 		return root.Open(name)
 	}, payload)
-	return Appended{Written: written, RotationDeferred: deferred}, errors.Join(err, file.Close())
+	return Appended{Written: written, RotationDeferred: rotated.RotationDeferred}, errors.Join(err, file.Close())
 }
 
 func keptGenerations(rotation Rotation) int {
@@ -215,18 +215,18 @@ func exceeds(rotation Rotation, current int64, size int) bool {
 	return current+int64(size) > rotation.Bytes
 }
 
-func rotateIfFull(root *os.Root, name string, rotation Rotation, current int64, size int) (deferred error, err error) {
+func rotateIfFull(root *os.Root, name string, rotation Rotation, current int64, size int) (Appended, error) {
 	if !exceeds(rotation, current, size) {
-		return nil, nil
+		return Appended{}, nil
 	}
 	renameErr := rotateGenerations(root, name, rotation)
 	if renameErr == nil {
-		return nil, nil
+		return Appended{}, nil
 	}
 	if current+int64(size) > boundFactor*rotation.Bytes {
-		return nil, fmt.Errorf("%w: %w", ErrRotationBlocked, renameErr)
+		return Appended{}, fmt.Errorf("%w: %w", ErrRotationBlocked, renameErr)
 	}
-	return fmt.Errorf("rotate journal: %w", renameErr), nil
+	return Appended{RotationDeferred: fmt.Errorf("rotate journal: %w", renameErr)}, nil
 }
 
 func rotateGenerations(root *os.Root, name string, rotation Rotation) error {

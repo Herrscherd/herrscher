@@ -23,7 +23,9 @@ const (
 	journalSuffix = ".jsonl"
 )
 
-var journalRotation = jsonl.Rotation{Bytes: maxJournal, Generations: 1}
+func journalRotation() jsonl.Rotation {
+	return jsonl.Rotation{Bytes: maxJournal, Generations: 1}
+}
 
 // ErrEncode reports a record that could not be written as one JSON line.
 var ErrEncode = errors.New("connection journal record is not encodable")
@@ -63,7 +65,7 @@ func (s *Store) Append(connection string, record any) (jsonl.Appended, error) {
 	if err != nil {
 		return jsonl.Appended{}, fmt.Errorf("open connection journal directory: %w", err)
 	}
-	appended, err := jsonl.AppendRotatedIn(root, fileName(connection), line, fileMode, journalRotation)
+	appended, err := jsonl.AppendRotatedIn(root, fileName(connection), line, fileMode, journalRotation())
 	if err != nil {
 		return jsonl.Appended{}, errors.Join(fmt.Errorf("write connection journal: %w", err), root.Close())
 	}
@@ -135,7 +137,7 @@ func (s *Store) snapshot(connection string) ([]journalPart, error) {
 
 func openParts(path string) ([]journalPart, error) {
 	var parts []journalPart
-	for _, candidate := range jsonl.New(path, fileMode, journalRotation).Files() {
+	for _, candidate := range jsonl.New(path, fileMode, journalRotation()).Files() {
 		part, found, err := openPart(candidate)
 		if err != nil {
 			return nil, errors.Join(err, closeParts(parts))

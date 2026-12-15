@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
@@ -289,5 +291,39 @@ func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.Pu
 	}
 	if err := st.RecordPullRequest(testSession, record); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHeldEndIsKeptWhenItsClaimCannotBeSaved(t *testing.T) {
+	stateDir := t.TempDir()
+	st, err := state.LoadState(filepath.Join(stateDir, "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = st.RecordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+		t.Fatal(err)
+	}
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	if err = prs.recordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+	if err = os.Chmod(stateDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(stateDir, 0o700) })
+
+	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
+
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a claim that could not be saved, want 1: the end was dropped", held)
+	}
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events for an unsaved claim, want none", len(recorder.events))
 	}
 }

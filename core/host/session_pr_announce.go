@@ -142,26 +142,29 @@ func (p sessionPRs) announceHeldEnd(ctx context.Context, name string) error {
 	}
 	defer release()
 	if sess, ok := p.store.FindSession(name); ok {
-		p.announceEnd(name, sess.PullRequestRecord())
+		return p.claimAndAnnounceEnd(name, sess.PullRequestRecord())
 	}
 	return nil
 }
 
 func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
+	if err := p.claimAndAnnounceEnd(name, record); err != nil {
+		slog.Warn("session pull request end not recorded", "session", name, "err", err)
+	}
+}
+
+func (p sessionPRs) claimAndAnnounceEnd(name string, record state.PullRequestRecord) error {
 	if !record.Ended() || p.notices.holdEndUntilBound(name) {
-		return
+		return nil
 	}
 	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(nameParam, escapeLine(name)), contracts.Text(numberParam, strconv.Itoa(record.Number))}}
 	if record.State == contracts.PullRequestMerged {
 		notice.Code = contracts.CodeSessionPRMerged
 	}
 	claimed, err := p.store.ClaimPullRequestEnd(name)
-	if err != nil {
-		slog.Warn("session pull request end not recorded", "session", name, "err", err)
-		return
-	}
-	if !claimed {
-		return
+	if err != nil || !claimed {
+		return err
 	}
 	p.notices.notice(name, notice)
+	return nil
 }

@@ -79,15 +79,22 @@ func (n *sessionNotices) holdEndUntilBound(name string) bool {
 	return true
 }
 
-func (n *sessionNotices) takeHeldEnds() []string {
+func (n *sessionNotices) heldEndNames() []string {
 	if n == nil {
 		return nil
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	names := slices.Sorted(maps.Keys(n.heldEnds))
-	clear(n.heldEnds)
-	return names
+	return slices.Sorted(maps.Keys(n.heldEnds))
+}
+
+func (n *sessionNotices) forgetHeldEnd(name string) {
+	if n == nil {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	delete(n.heldEnds, name)
 }
 
 func (n *sessionNotices) emit(session string, event contracts.Event) {
@@ -126,17 +133,18 @@ func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecor
 	return nil
 }
 
-func (p sessionPRs) announceHeldEnd(ctx context.Context, name string) {
-	release, err := p.refreshes.acquire(ctx, name)
+func (p sessionPRs) announceHeldEnd(ctx context.Context, name string) error {
+	waitCtx, cancel := context.WithTimeout(ctx, p.forgeLimit)
+	defer cancel()
+	release, err := p.refreshes.acquire(waitCtx, name)
 	if err != nil {
-		return
+		return err
 	}
 	defer release()
-	sess, ok := p.store.FindSession(name)
-	if !ok {
-		return
+	if sess, ok := p.store.FindSession(name); ok {
+		p.announceEnd(name, sess.PullRequestRecord())
 	}
-	p.announceEnd(name, sess.PullRequestRecord())
+	return nil
 }
 
 func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {

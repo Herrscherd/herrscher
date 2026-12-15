@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"testing"
@@ -56,30 +57,67 @@ func TestHeldEndReplayIsSilentWhenTheCurrentPullRequestIsNotEnded(t *testing.T) 
 	}
 }
 
-func TestTakeHeldEndsEmptiesTheHeldSet(t *testing.T) {
+func TestForgetHeldEndEmptiesTheHeldSet(t *testing.T) {
 	notices := &sessionNotices{}
 	notices.holdEndUntilBound(testSession)
 
-	if first := notices.takeHeldEnds(); !slices.Equal(first, []string{testSession}) {
-		t.Fatalf("first take = %v, want [%s]", first, testSession)
+	if names := notices.heldEndNames(); !slices.Equal(names, []string{testSession}) {
+		t.Fatalf("held names = %v, want [%s]", names, testSession)
 	}
-	if second := notices.takeHeldEnds(); len(second) != 0 {
-		t.Fatalf("second take = %v, want the held set already emptied", second)
+	notices.forgetHeldEnd(testSession)
+	if names := notices.heldEndNames(); len(names) != 0 {
+		t.Fatalf("held names after forget = %v, want none", names)
 	}
 	if held := heldEndCount(notices); held != 0 {
-		t.Fatalf("held set holds %d ends after the take, want 0", held)
+		t.Fatalf("held set holds %d ends after forget, want 0", held)
 	}
 }
 
-func TestTakeHeldEndsReturnsNamesSorted(t *testing.T) {
+func TestHeldEndNamesAreSorted(t *testing.T) {
 	notices := &sessionNotices{}
 	names := []string{"sess-h", "sess-g", "sess-f", "sess-e", "sess-d", "sess-c", "sess-b", "sess-a"}
 	for _, name := range names {
 		notices.holdEndUntilBound(name)
 	}
 
-	if got := notices.takeHeldEnds(); !slices.Equal(got, []string{"sess-a", "sess-b", "sess-c", "sess-d", "sess-e", "sess-f", "sess-g", "sess-h"}) {
-		t.Fatalf("take = %v, want the held names sorted", got)
+	if got := notices.heldEndNames(); !slices.Equal(got, []string{"sess-a", "sess-b", "sess-c", "sess-d", "sess-e", "sess-f", "sess-g", "sess-h"}) {
+		t.Fatalf("held names = %v, want them sorted", got)
+	}
+}
+
+func TestHeldEndIsKeptWhenTheReplayIsCancelled(t *testing.T) {
+	st := openedSessionState(t)
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+	watcher := &prWatcher{prs: prs}
+
+	release, err := prs.refreshes.acquire(t.Context(), testSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	watcher.announceHeldEnds(cancelled)
+	release()
+
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a cancelled replay, want 1: the end was dropped", held)
+	}
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events on a cancelled replay, want none", len(recorder.events))
+	}
+
+	watcher.announceHeldEnds(t.Context())
+
+	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
+	if held := heldEndCount(notices); held != 0 {
+		t.Fatalf("held %d ends after the live replay, want 0", held)
 	}
 }
 
@@ -117,15 +155,12 @@ func TestHeldEndAlreadyHeldAtTheLimitIsNotCountedAsLost(t *testing.T) {
 	}
 }
 
-func TestHeldEndSurvivesAnUnboundRoundWhenItsSessionIsGone(t *testing.T) {
+func TestHeldEndSurvivesAnUnboundRound(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
 	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.RemoveSession(testSession); err != nil {
 		t.Fatal(err)
 	}
 
@@ -134,6 +169,34 @@ func TestHeldEndSurvivesAnUnboundRoundWhenItsSessionIsGone(t *testing.T) {
 	if held := heldEndCount(notices); held != 1 {
 		t.Fatalf("held %d ends after a round before the bind, want 1: the unbound round must not take the end", held)
 	}
+}
+
+func TestHeldEndIsKeptWhenTheRefreshWaitTimesOut(t *testing.T) {
+	st := openedSessionState(t)
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+	watcher := &prWatcher{prs: prs}
+
+	prs.forgeLimit = 0
+	watcher.announceHeldEnds(t.Context())
+
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a timed-out wait, want 1: the end was dropped", held)
+	}
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events after a timed-out wait, want none", len(recorder.events))
+	}
+
+	prs.forgeLimit = sessionPRForgeLimit
+	watcher.announceHeldEnds(t.Context())
+
+	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 }
 
 func TestHeldEndIsAnnouncedByTheFirstRoundAfterTheBind(t *testing.T) {
@@ -181,13 +244,17 @@ func TestHeldEndAnnouncementWaitsForThePullRequestRefresh(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
+	var waitErr error
 	go func() {
 		defer close(done)
-		prs.announceHeldEnd(ctx, testSession)
+		waitErr = prs.announceHeldEnd(ctx, testSession)
 	}()
 	cancel()
 	<-done
 	release()
+	if !errors.Is(waitErr, context.Canceled) {
+		t.Fatalf("announce while the refresh was held returned %v, want context.Canceled", waitErr)
+	}
 
 	if len(recorder.events) != 0 {
 		t.Fatalf("published %d events while the refresh of the session was held, want none", len(recorder.events))
@@ -196,12 +263,14 @@ func TestHeldEndAnnouncementWaitsForThePullRequestRefresh(t *testing.T) {
 		t.Fatalf("end notified flag = %d while the refresh was held, want 0", notified)
 	}
 
-	prs.announceHeldEnd(t.Context(), testSession)
+	if err := prs.announceHeldEnd(t.Context(), testSession); err != nil {
+		t.Fatal(err)
+	}
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 }
 
 func replayPRs(st *state.State, notices *sessionNotices) sessionPRs {
-	return sessionPRs{store: st, notices: notices, refreshes: newRefreshLocks()}
+	return sessionPRs{store: st, notices: notices, refreshes: newRefreshLocks(), forgeLimit: sessionPRForgeLimit}
 }
 
 func heldEndCount(n *sessionNotices) int {

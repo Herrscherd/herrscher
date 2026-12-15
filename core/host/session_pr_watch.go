@@ -130,8 +130,10 @@ func (w *prWatcher) announceHeldEnds(ctx context.Context) {
 	if !w.prs.notices.bound() {
 		return
 	}
-	for _, name := range w.prs.notices.takeHeldEnds() {
-		w.prs.announceHeldEnd(ctx, name)
+	for _, name := range w.prs.notices.heldEndNames() {
+		if err := w.prs.announceHeldEnd(ctx, name); err == nil {
+			w.prs.notices.forgetHeldEnd(name)
+		}
 	}
 }
 

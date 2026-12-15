@@ -27,12 +27,19 @@ func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) 
 	}
 
 	recorder := &socketRecorder{}
+	lang := fixedLanguage(i18n.English)
+	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	watcher.Run(ctx)
+	if notified := endNotifiedOf(t, st); notified != 0 {
+		t.Fatalf("end notified flag = %d after an unbound run, want 0", notified)
+	}
+
 	notices.bind(recorder.record)
 	if len(recorder.events) != 0 {
 		t.Fatalf("published %d events on bind, want none before the watcher resumes the held end", len(recorder.events))
 	}
-	lang := fixedLanguage(i18n.English)
-	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
 	watcher.round(t.Context())
 	watcher.round(t.Context())
 
@@ -71,7 +78,7 @@ func TestHeldEndsBeyondTheLimitAreCountedNotKept(t *testing.T) {
 		notices.holdEndUntilBound(fmt.Sprintf("session-%d", i))
 	}
 
-	if held := notices.takeHeldEnds(); len(held) != pendingNoticeLimit {
+	if held := notices.heldEndNames(); len(held) != pendingNoticeLimit {
 		t.Fatalf("held %d ends, want the limit %d", len(held), pendingNoticeLimit)
 	}
 	if notices.lost != 1 {

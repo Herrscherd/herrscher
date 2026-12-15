@@ -8128,6 +8128,11 @@
     "other": "this gateway does not follow the session"
   },
   {
+    "id": "cli.host.fault.follow_unlinked",
+    "description": "Error of a host command, session linked to no person",
+    "other": "this session is linked to no person, so it cannot be followed"
+  },
+  {
     "id": "cli.host.fault.device_platform_unknown",
     "description": "Error of a host command, device platform unknown",
     "other": "the platform of a device is computer or phone"

@@ -8104,13 +8104,18 @@
   },
   {
     "id": "cli.host.fault.follow_gateway",
-    "description": "Erreur d une commande hôte, passerelle inconnue",
-    "other": "aucune passerelle de ce type n est installée"
+    "description": "Erreur d'une commande hôte, passerelle inconnue",
+    "other": "aucune passerelle de ce type n'est installée"
   },
   {
     "id": "cli.host.fault.follow_unbound",
-    "description": "Erreur d une commande hôte, passerelle non liée",
+    "description": "Erreur d'une commande hôte, passerelle non liée",
     "other": "cette passerelle ne suit pas la session"
+  },
+  {
+    "id": "cli.host.fault.follow_unlinked",
+    "description": "Erreur d'une commande hôte, session liée à aucune personne",
+    "other": "cette session n'est liée à aucune personne, elle ne peut pas être suivie"
   },
   {
     "id": "cli.host.fault.device_platform_unknown",

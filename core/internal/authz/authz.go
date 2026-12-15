@@ -240,6 +240,7 @@ func agentVerbs() []string {
 		"session send", "session seed", "session handoff",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
+		"session pr ready", "session pr resolve", "session pr comment-line",
 		"session issue open", "session issue comment",
 		"agent list", "agent show",
 		"models list",

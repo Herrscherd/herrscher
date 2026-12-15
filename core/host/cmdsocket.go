@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"syscall"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -55,7 +56,10 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketAbsent, map[string]any{pathParam: path})
 		}
-		return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path})
+		if errors.Is(err, syscall.ECONNREFUSED) {
+			return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketDial, map[string]any{pathParam: path, detailParam: err})
+		}
+		return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path, detailParam: err})
 	}
 	defer closeRead(conn)
 	stopClose := closeOnDone(ctx, conn)

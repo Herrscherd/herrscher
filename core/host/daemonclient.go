@@ -161,7 +161,11 @@ func IsDaemonNotRunning(err error) bool {
 }
 
 func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layout RuntimeLayout, path string, argv []string) (string, bool, error) {
-	return dispatchLiveCommand(ctx, messages, layout, path, argv)
+	out, handled, err := dispatchLiveCommand(ctx, messages, layout, path, argv)
+	if errors.Is(err, errCommandSocketAbsent) {
+		return "", false, nil
+	}
+	return out, handled, err
 }
 
 // ForwardToDaemon hands a raw argv to the daemon serving statePath and returns

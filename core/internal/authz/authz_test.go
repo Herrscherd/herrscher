@@ -1368,3 +1368,26 @@ func TestApproveGrantedIsARead(t *testing.T) {
 		t.Fatal("approve granted only reads the count of the day, it must not be a write")
 	}
 }
+
+func TestRoleNoneRefusesAnUnnamedCallOnADeclaredVerb(t *testing.T) {
+	request := req(Principal{}, "session", "close")
+	request.Access = &contracts.Access{Level: contracts.LevelAdmin}
+	ok, why := Decide(request, RoleNone)
+	if ok || why.Kind != RefusalNoPrincipal {
+		t.Fatalf("a call naming no identity ran a declared verb: ok=%v why=%+v", ok, why)
+	}
+}
+
+func TestRoleNoneStillAllowsALinkedCallerOnADeclaredVerb(t *testing.T) {
+	request := req(Principal{ID: "chat:1"}, "session", "close")
+	request.Access = &contracts.Access{Level: contracts.LevelAdmin}
+	if ok, why := Decide(request, RoleNone); !ok {
+		t.Fatalf("a linked caller with no role table was refused: %+v", why)
+	}
+}
+
+func TestRoleNoneLeavesAnUndeclaredCallAsItWas(t *testing.T) {
+	if ok, why := Decide(req(Principal{}, "session", "close"), RoleNone); !ok {
+		t.Fatalf("a call naming no identity on an undeclared verb was refused: %+v", why)
+	}
+}

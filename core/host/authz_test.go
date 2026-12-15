@@ -548,3 +548,42 @@ func TestAGuestSessionActsWithViewerRights(t *testing.T) {
 		t.Fatalf("owned session role = %q, want agent", got)
 	}
 }
+
+func declaredSessionHub(t *testing.T, st *state.State) *hub {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, spec := range []struct {
+		verb  string
+		level contracts.Level
+	}{{"send", contracts.LevelSend}, {"close", contracts.LevelAdmin}} {
+		cmd := contracts.New(nsSession, spec.verb).Help("test verb").ValueParam("name", "session name", false).Access(nsSession, spec.level)
+		if err := reg.Add(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+			return contracts.DataResult("ran"), nil
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return authzHubOver(t, st, reg)
+}
+
+func TestAnUnnamedCallIsRefusedOnDeclaredSessionVerbs(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
+	h := declaredSessionHub(t, st)
+	for _, args := range [][]string{{nsSession, "send", "--name", "release"}, {nsSession, "close", "--name", "release"}} {
+		_, err := h.authorize(context.Background(), args)
+		denied, typed := errors.AsType[*accessDeniedError](err)
+		if !typed || denied.Refusal.Kind != authz.RefusalNoPrincipal {
+			t.Fatalf("%v with no identity: err = %v, want a no-principal refusal", args, err)
+		}
+	}
+}
+
+func TestTheLocalOperatorStillRunsDeclaredSessionVerbs(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
+	h := declaredSessionHub(t, st)
+	for _, args := range [][]string{{nsSession, "send", "--name", "release"}, {nsSession, "close", "--name", "release"}} {
+		if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
+			t.Fatalf("the local operator's internal call %v was refused: %v", args, err)
+		}
+	}
+}

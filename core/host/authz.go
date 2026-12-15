@@ -212,7 +212,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	}
 	role := h.roleOf(principal)
 	if role == authz.RoleNone {
-		return admission{}, h.refuseWithoutRoles(principal, args)
+		if err := h.refuseWithoutRoles(principal, args); err != nil {
+			return admission{}, err
+		}
 	}
 	path, input, ok := h.reg.Resolve(args)
 	if !ok {

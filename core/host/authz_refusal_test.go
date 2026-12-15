@@ -53,6 +53,11 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 			want:    "herrscher : `session close` ne nomme aucune session. Une session nomme la session sur laquelle elle agit, pour que le démon distingue les siennes des autres.",
 		},
 		{
+			name:    "no principal",
+			refusal: authz.Refusal{Kind: authz.RefusalNoPrincipal, Verb: "session close"},
+			want:    "herrscher : `session close` demande un appelant identifié : un appel sans identité ne lance aucun verbe qui déclare une ressource.",
+		},
+		{
 			name:    "session alone",
 			refusal: authz.Refusal{Kind: authz.RefusalSessionAlone, Verb: "approve rule"},
 			want:    "herrscher : `approve rule` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous.",

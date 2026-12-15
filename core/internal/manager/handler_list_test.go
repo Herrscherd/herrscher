@@ -104,7 +104,7 @@ func TestSessionListAggregatesUsage(t *testing.T) {
 
 func TestSessionListCarriesSubagentSummary(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "sonnet"}}
+	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent"}}
 	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
 	for _, e := range []state.TranscriptEntry{
 		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages", TurnID: "t1"},
@@ -154,7 +154,7 @@ func TestSessionListCarriesSubagentSummary(t *testing.T) {
 
 func TestSessionListWireKeysOfTheSubagentSummary(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "sonnet"}}
+	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent"}}
 	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
 	for _, e := range []state.TranscriptEntry{
 		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste", TurnID: "t1"},

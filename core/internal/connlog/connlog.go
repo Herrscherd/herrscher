@@ -54,7 +54,7 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir, checkpoint: func() {}}, nil
 }
 
-// Append writes record as one JSON line, refusing with jsonl.ErrRecordTooLarge a line Read would skip, and reports in the result a rotation deferred while the record is kept.
+// Append writes record as one JSON line, refusing with jsonl.ErrRecordTooLarge, jsonl.ErrRecordMultiline or jsonl.ErrRecordInvalid a record that would not read back, and reports in the result a rotation deferred while the record is kept.
 func (s *Store) Append(connection string, record any) (AppendResult, error) {
 	encoded, err := json.Marshal(record)
 	if err != nil {

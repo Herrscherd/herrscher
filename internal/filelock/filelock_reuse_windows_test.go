@@ -3,20 +3,29 @@
 package filelock
 
 import (
-	"path/filepath"
+	"os"
 	"testing"
 )
 
 func TestAReservationIsReusableAfterItsHolderEnds(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "name.reserve")
-	first, held, err := TryAcquireAndRemove(path)
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	const name = "name.reserve"
+	first, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+		t.Fatalf("first TryAcquireAndRemoveIn = %v, %v, want the lock", held, err)
 	}
 	first()
-	second, held, err := TryAcquireAndRemove(path)
+	second, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("TryAcquireAndRemove after the holder ended = %v, %v, want the name reusable", held, err)
+		t.Fatalf("TryAcquireAndRemoveIn after the holder ended = %v, %v, want the name reusable", held, err)
 	}
 	second()
 }

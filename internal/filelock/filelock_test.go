@@ -53,14 +53,23 @@ func TestAcquireCreatesTheLockFileOwnerOnly(t *testing.T) {
 }
 
 func TestTryAcquireAndRemoveIsBusyWhileHeld(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "name.reserve")
-	release, held, err := TryAcquireAndRemove(path)
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	const name = "name.reserve"
+	release, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+		t.Fatalf("first TryAcquireAndRemoveIn = %v, %v, want the lock", held, err)
 	}
 	defer release()
-	if _, again, err := TryAcquireAndRemove(path); err != nil || again {
-		t.Fatalf("second TryAcquireAndRemove = %v, %v, want busy while the first holds it", again, err)
+	if _, again, err := TryAcquireAndRemoveIn(root, name); err != nil || again {
+		t.Fatalf("second TryAcquireAndRemoveIn = %v, %v, want busy while the first holds it", again, err)
 	}
 }
 

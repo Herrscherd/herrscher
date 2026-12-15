@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"path/filepath"
+	"os"
 	"strings"
 	"sync"
 
@@ -141,22 +141,31 @@ func (s Service) endpointOf(instance Instance) (contracts.OAuthEndpoint, error) 
 	return endpoint, nil
 }
 
-func (s Service) reservePath(name contracts.ConnectorName) string {
-	return filepath.Join(s.catalog.dir, s.catalog.family+"."+name.String()+reserveSuffix)
+func (s Service) reserveFile(name contracts.ConnectorName) string {
+	return s.catalog.family + "." + name.String() + reserveSuffix
 }
 
 func (s Service) reserveName(name contracts.ConnectorName) (func(), error) {
 	if err := s.catalog.Ensure(); err != nil {
 		return nil, err
 	}
-	release, reserved, err := filelock.TryAcquireAndRemove(s.reservePath(name))
+	root, err := os.OpenRoot(s.catalog.dir)
 	if err != nil {
 		return nil, err
 	}
-	if !reserved {
-		return nil, ErrSignInNameBusy
+	release, reserved, err := filelock.TryAcquireAndRemoveIn(root, s.reserveFile(name))
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
 	}
-	return release, nil
+	if !reserved {
+		return nil, errors.Join(ErrSignInNameBusy, root.Close())
+	}
+	return func() {
+		release()
+		if closeErr := root.Close(); closeErr != nil {
+			slog.Warn("close the sign in reservation root", "err", closeErr)
+		}
+	}, nil
 }
 
 func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool) {

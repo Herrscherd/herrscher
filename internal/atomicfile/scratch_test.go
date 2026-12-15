@@ -10,11 +10,31 @@ import (
 	"time"
 )
 
-func TestMakeScratchIsPrivateAndRemovedByCleanup(t *testing.T) {
-	scratch, cleanup, err := MakeScratch(t.TempDir(), "tmp", "job-")
+func openRootAt(t *testing.T, dir string) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
 	if err != nil {
-		t.Fatalf("MakeScratch: %v", err)
+		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	return root
+}
+
+func makeScratchAt(t *testing.T, dir, rel string) (string, func()) {
+	t.Helper()
+	scratch, cleanup, err := MakeScratchIn(openRootAt(t, dir), rel, "job-")
+	if err != nil {
+		t.Fatalf("MakeScratchIn: %v", err)
+	}
+	return scratch, cleanup
+}
+
+func TestMakeScratchIsPrivateAndRemovedByCleanup(t *testing.T) {
+	scratch, cleanup := makeScratchAt(t, t.TempDir(), "tmp")
 	info, err := os.Stat(scratch)
 	if err != nil {
 		t.Fatal(err)
@@ -30,11 +50,13 @@ func TestMakeScratchIsPrivateAndRemovedByCleanup(t *testing.T) {
 
 func TestCleanupRemovesTheParentsItCreatedButNotUsedOnes(t *testing.T) {
 	base := t.TempDir()
-	first, cleanupFirst, err := MakeScratch(base, filepath.Join("herrscher", "tmp"), "job-")
+	root := openRootAt(t, base)
+	rel := filepath.Join("herrscher", "tmp")
+	first, cleanupFirst, err := MakeScratchIn(root, rel, "job-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, cleanupSecond, err := MakeScratch(base, filepath.Join("herrscher", "tmp"), "job-")
+	second, cleanupSecond, err := MakeScratchIn(root, rel, "job-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,16 +79,18 @@ func TestCleanupRemovesTheParentsItCreatedButNotUsedOnes(t *testing.T) {
 func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testing.T) {
 	base := t.TempDir()
 	rel := filepath.Join("herrscher", "tmp")
-	dir := filepath.Join(base, rel)
+	root := openRootAt(t, base)
 	pruned := false
-	scratch, cleanup, err := makeScratch(base, rel, "job-", func() {
-		if pruned {
-			return
-		}
-		pruned = true
-		if err := os.Remove(dir); err != nil {
-			t.Fatalf("prune the parent between its creation and its use: %v", err)
-		}
+	scratch, cleanup, err := makeScratch(root, rel, "job-", scratchSeams{
+		afterMkdir: func() {
+			if pruned {
+				return
+			}
+			pruned = true
+			if err := root.Remove(rel); err != nil {
+				t.Fatalf("prune the parent between its creation and its use: %v", err)
+			}
+		},
 	})
 	if err != nil {
 		t.Fatalf("MakeScratch after its parent was pruned: %v", err)
@@ -80,6 +104,58 @@ func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testin
 	}
 }
 
+func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a directory swapped for a symbolic link is not portable to windows")
+	}
+	base := t.TempDir()
+	dir := filepath.Join(base, "state")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := t.TempDir()
+	moved := filepath.Join(base, "moved")
+	swapped := false
+	scratch, cleanup, err := makeScratch(openRootAt(t, base), "state", "job-", scratchSeams{
+		afterOpen: func() {
+			if swapped {
+				return
+			}
+			swapped = true
+			if err := os.Rename(dir, moved); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(elsewhere, dir); err != nil {
+				t.Fatal(err)
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("MakeScratch after its directory was swapped for a symbolic link: %v", err)
+	}
+	if !swapped {
+		t.Fatal("the directory was never swapped: the race did not happen")
+	}
+	entries, err := os.ReadDir(elsewhere)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("the scratch directory locked through the path went to the directory the link names: %d entries there", len(entries))
+	}
+	if _, err = os.Stat(filepath.Join(moved, filepath.Base(scratch))); err != nil {
+		t.Fatalf("the scratch directory is not in the directory the root holds: %v", err)
+	}
+	cleanup()
+	remaining, err := os.ReadDir(moved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("cleanup left %d entries in the directory the root holds", len(remaining))
+	}
+}
+
 func TestSweepLocksThroughTheRootNotThePath(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a directory swapped for a symbolic link is not portable to windows")
@@ -89,23 +165,12 @@ func TestSweepLocksThroughTheRootNotThePath(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	live, cleanup, err := MakeScratch(dir, "", "job-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	live, cleanup := makeScratchAt(t, dir, "")
 	defer cleanup()
 	name := filepath.Base(live)
 	makeOld(t, live)
 
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if closeErr := root.Close(); closeErr != nil {
-			t.Error(closeErr)
-		}
-	})
+	root := openRootAt(t, dir)
 
 	moved := filepath.Join(base, "moved")
 	elsewhere := filepath.Join(base, "elsewhere")
@@ -134,17 +199,11 @@ func TestSweepLocksThroughTheRootNotThePath(t *testing.T) {
 
 func TestSweepKeepsAScratchHeldByALivePreparer(t *testing.T) {
 	dir := t.TempDir()
-	live, cleanup, err := MakeScratch(dir, "", "job-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	live, cleanup := makeScratchAt(t, dir, "")
 	defer cleanup()
 	makeOld(t, live)
 
-	other, otherCleanup, err := MakeScratch(dir, "", "job-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	other, otherCleanup := makeScratchAt(t, dir, "")
 	defer otherCleanup()
 	if _, err := os.Stat(live); err != nil {
 		t.Fatalf("a scratch held by a live preparer was swept: %v", err)
@@ -165,10 +224,7 @@ func TestSweepRemovesAnAbandonedScratchOfItsPrefixOnly(t *testing.T) {
 		makeOld(t, path)
 	}
 
-	_, cleanup, err := MakeScratch(dir, "", "job-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, cleanup := makeScratchAt(t, dir, "")
 	defer cleanup()
 	if _, err := os.Stat(abandoned); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the abandoned scratch directory survived the next MakeScratch: %v", err)

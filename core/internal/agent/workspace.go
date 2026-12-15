@@ -235,27 +235,35 @@ func prepareWorkspaceIn(ctx context.Context, kind string, input workspaceInput, 
 type scratchMaker func(worktree string) (dir string, cleanup func(), err error)
 
 func homeScratch(worktree string) (string, func(), error) {
-	var dir string
-	var cleanup func()
-	err := withHome(worktree, func(home homeFS) error {
-		if err := home.refuseSymlinkedPath(scratchDir); err != nil {
-			return err
-		}
-		var err error
-		dir, cleanup, err = atomicfile.MakeScratch(home.root.Name(), scratchDir, workspaceScratchPrefix)
-		return err
-	})
+	home, err := openHome(worktree)
 	if err != nil {
-		if cleanup != nil {
-			cleanup()
-		}
 		return "", nil, err
 	}
-	return dir, cleanup, nil
+	if err := home.refuseSymlinkedPath(scratchDir); err != nil {
+		return "", nil, errors.Join(err, home.close())
+	}
+	return scratchInRoot(home.root, scratchDir)
 }
 
 func tempScratch(string) (string, func(), error) {
-	return atomicfile.MakeScratch(os.TempDir(), "", workspaceScratchPrefix)
+	root, err := os.OpenRoot(os.TempDir())
+	if err != nil {
+		return "", nil, err
+	}
+	return scratchInRoot(root, "")
+}
+
+func scratchInRoot(root *os.Root, rel string) (string, func(), error) {
+	dir, cleanup, err := atomicfile.MakeScratchIn(root, rel, workspaceScratchPrefix)
+	if err != nil {
+		return "", nil, errors.Join(err, root.Close())
+	}
+	return dir, func() {
+		cleanup()
+		if closeErr := root.Close(); closeErr != nil {
+			slog.Warn("close the scratch root", "dir", root.Name(), "err", closeErr)
+		}
+	}, nil
 }
 
 func enforcesApprovals(kind string) bool {

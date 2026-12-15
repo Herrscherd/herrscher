@@ -95,7 +95,7 @@ func (s *Staged) Commit() error {
 	if err != nil {
 		return fmt.Errorf("write %s: %w", s.label, errors.Join(err, s.removeStaging()))
 	}
-	if err := syncDirectory(s.root.Name()); err != nil {
+	if err := syncDirectory(s.root); err != nil {
 		return fmt.Errorf("write %s: %w", s.label, err)
 	}
 	return nil
@@ -286,17 +286,22 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 	return errors.Join(errs...)
 }
 
-// MakeScratch creates a private directory whose name starts with prefix inside base/rel, creating rel when it is missing, and returns its path with the function that removes it. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty.
-func MakeScratch(base, rel, prefix string) (string, func(), error) {
-	return makeScratch(base, rel, prefix, func() {})
+// MakeScratchIn creates a private directory whose name starts with prefix inside root/rel, creating rel when it is missing, and returns its path with the function that removes it. Every step stays confined to root. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty. The root stays open for the caller, and cleanup must run before the caller closes it.
+func MakeScratchIn(root *os.Root, rel, prefix string) (string, func(), error) {
+	return makeScratch(root, filepath.Clean(rel), prefix, scratchSeams{})
 }
 
-func makeScratch(base, rel, prefix string, afterMkdir func()) (string, func(), error) {
+type scratchSeams struct {
+	afterMkdir func()
+	afterOpen  func()
+}
+
+func makeScratch(root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
 	var err error
 	for range stagingAttempts {
 		var scratch string
 		var cleanup func()
-		scratch, cleanup, err = makeScratchOnce(base, rel, prefix, afterMkdir)
+		scratch, cleanup, err = makeScratchOnce(root, rel, prefix, seams)
 		if !errors.Is(err, fs.ErrNotExist) {
 			return scratch, cleanup, err
 		}
@@ -304,68 +309,66 @@ func makeScratch(base, rel, prefix string, afterMkdir func()) (string, func(), e
 	return "", nil, err
 }
 
-func makeScratchOnce(base, rel, prefix string, afterMkdir func()) (string, func(), error) {
-	dir := filepath.Join(base, rel)
-	created := missingBelow(base, dir)
-	fail := func(err error, root *os.Root) (string, func(), error) {
-		if root != nil {
-			err = errors.Join(err, root.Close())
+func makeScratchOnce(root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
+	created := missingBelow(root, rel)
+	fail := func(err error, dir *os.Root) (string, func(), error) {
+		if dir != nil {
+			err = errors.Join(err, dir.Close())
 		}
-		pruneCreated(created)
+		pruneCreated(root, created)
 		return "", nil, err
 	}
-	if err := os.MkdirAll(dir, scratchDirMode); err != nil {
-		return fail(fmt.Errorf("create %s: %w", dir, err), nil)
+	if err := root.MkdirAll(rel, scratchDirMode); err != nil {
+		return fail(fmt.Errorf("create %s: %w", filepath.Join(root.Name(), rel), err), nil)
 	}
-	afterMkdir()
-	root, err := os.OpenRoot(dir)
+	if seams.afterMkdir != nil {
+		seams.afterMkdir()
+	}
+	dir, err := root.OpenRoot(rel)
 	if err != nil {
-		return fail(fmt.Errorf("open %s: %w", dir, err), nil)
+		return fail(fmt.Errorf("open %s: %w", filepath.Join(root.Name(), rel), err), nil)
 	}
-	if err = sweepScratchIn(root, prefix); err != nil {
-		slog.Debug("scratch directories not swept", "dir", dir, "err", err)
+	if seams.afterOpen != nil {
+		seams.afterOpen()
 	}
-	name, err := createScratchIn(root, prefix)
+	if err = sweepScratchIn(dir, prefix); err != nil {
+		slog.Debug("scratch directories not swept", "dir", dir.Name(), "err", err)
+	}
+	name, err := createScratchIn(dir, prefix)
 	if err != nil {
-		return fail(err, root)
+		return fail(err, dir)
 	}
-	release, err := filelock.AcquireIn(context.Background(), root, filepath.Join(name, scratchLock))
+	release, err := filelock.AcquireIn(context.Background(), dir, filepath.Join(name, scratchLock))
 	if err != nil {
-		return fail(errors.Join(err, root.RemoveAll(name)), root)
+		return fail(errors.Join(err, dir.RemoveAll(name)), dir)
 	}
 	cleanup := func() {
-		if err := root.RemoveAll(name); err != nil {
-			slog.Warn("remove the scratch directory", "dir", filepath.Join(dir, name), "err", err)
+		if err := dir.RemoveAll(name); err != nil {
+			slog.Warn("remove the scratch directory", "dir", filepath.Join(dir.Name(), name), "err", err)
 		}
 		release()
-		if err := root.Close(); err != nil {
-			slog.Warn("close scratch directory root", "dir", dir, "err", err)
+		if err := dir.Close(); err != nil {
+			slog.Warn("close scratch directory root", "dir", dir.Name(), "err", err)
 		}
-		pruneCreated(created)
+		pruneCreated(root, created)
 	}
-	return filepath.Join(dir, name), cleanup, nil
+	return filepath.Join(root.Name(), rel, name), cleanup, nil
 }
 
-func missingBelow(base, dir string) []string {
-	stop := filepath.Clean(base)
+func missingBelow(root *os.Root, rel string) []string {
 	var missing []string
-	for current := filepath.Clean(dir); current != stop; {
-		if _, err := os.Stat(current); err == nil {
+	for current := rel; current != "."; current = filepath.Dir(current) {
+		if _, err := root.Stat(current); err == nil {
 			break
 		}
 		missing = append(missing, current)
-		parent := filepath.Dir(current)
-		if parent == current {
-			break
-		}
-		current = parent
 	}
 	return missing
 }
 
-func pruneCreated(created []string) {
+func pruneCreated(root *os.Root, created []string) {
 	for _, dir := range created {
-		if err := os.Remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return
 		}
 	}

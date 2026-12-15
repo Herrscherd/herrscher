@@ -5,11 +5,10 @@ package atomicfile
 import (
 	"errors"
 	"os"
-	"path/filepath"
 )
 
-func syncDirectory(dir string) error {
-	handle, err := os.Open(filepath.Clean(dir))
+func syncDirectory(root *os.Root) error {
+	handle, err := root.Open(".")
 	if err != nil {
 		return err
 	}

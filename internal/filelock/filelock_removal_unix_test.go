@@ -5,23 +5,31 @@ package filelock
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
 func TestTryAcquireAndRemoveRemovesTheFileOnRelease(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "name.reserve")
-	release, held, err := TryAcquireAndRemove(path)
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	const name = "name.reserve"
+	release, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("TryAcquireAndRemove = %v, %v, want the lock", held, err)
+		t.Fatalf("TryAcquireAndRemoveIn = %v, %v, want the lock", held, err)
 	}
 	release()
-	if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := root.Stat(name); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("the lock file after release: %v, want it removed", statErr)
 	}
-	again, held, err := TryAcquireAndRemove(path)
+	again, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("TryAcquireAndRemove after release = %v, %v, want the lock", held, err)
+		t.Fatalf("TryAcquireAndRemoveIn after release = %v, %v, want the lock", held, err)
 	}
 	again()
 }

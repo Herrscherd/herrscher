@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"time"
 )
 
@@ -47,30 +46,7 @@ func AcquireShared(ctx context.Context, path string) (func(), error) {
 	return acquire(ctx, func() (*os.File, error) { return Open(path) }, TryLockShared)
 }
 
-// TryAcquireAndRemove takes the exclusive lock of path without waiting. It
-// returns the function that removes the file and then releases the lock, and
-// true, or false when another holder has the lock. A holder that opened the
-// file before another one removed it finds the path gone or replaced, and
-// opens it again, so two holders never share a removed file. On Windows an
-// open file cannot be removed: the removal then fails and the file stays.
-func TryAcquireAndRemove(path string) (func(), bool, error) {
-	root, err := os.OpenRoot(filepath.Dir(path))
-	if err != nil {
-		return nil, false, err
-	}
-	release, held, err := TryAcquireAndRemoveIn(root, filepath.Base(path))
-	if err != nil || !held {
-		return nil, false, errors.Join(err, root.Close())
-	}
-	return func() {
-		release()
-		if closeErr := root.Close(); closeErr != nil {
-			slog.Warn("close lock directory", "err", closeErr)
-		}
-	}, true, nil
-}
-
-// TryAcquireAndRemoveIn is TryAcquireAndRemove for the file name inside root, every step of which, the lock and its removal included, stays confined to root.
+// TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the file stays.
 func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	for {
 		file, err := openIn(root, name)

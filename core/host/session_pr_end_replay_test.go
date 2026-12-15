@@ -23,9 +23,7 @@ func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing
 		t.Fatal(err)
 	}
 	successor := state.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestMerged}
-	if err := st.RefreshPullRequest(testSession, successor); err != nil {
-		t.Fatal(err)
-	}
+	reopenSessionWithPullRequest(t, st, successor)
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
@@ -47,9 +45,7 @@ func TestHeldEndReplayIsSilentWhenTheCurrentPullRequestIsNotEnded(t *testing.T) 
 		t.Fatal(err)
 	}
 	successor := state.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestOpen}
-	if err := st.RefreshPullRequest(testSession, successor); err != nil {
-		t.Fatal(err)
-	}
+	reopenSessionWithPullRequest(t, st, successor)
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
@@ -144,4 +140,17 @@ func heldEndCount(n *sessionNotices) int {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return len(n.heldEnds)
+}
+
+func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.PullRequestRecord) {
+	t.Helper()
+	if err := st.RemoveSession(testSession); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequest(testSession, record); err != nil {
+		t.Fatal(err)
+	}
 }

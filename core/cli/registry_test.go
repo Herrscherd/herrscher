@@ -56,7 +56,8 @@ func build(t *testing.T, cmds ...contracts.Cmd) *cli.Registry {
 
 func TestDispatchResolvesLongestPath(t *testing.T) {
 	got := ""
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "list").Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 			got = "list"
 			return contracts.Result{}, nil
@@ -232,7 +233,8 @@ func TestDispatchGlobalJSONFlag(t *testing.T) {
 }
 
 func TestHelpRendersSortedUsage(t *testing.T) {
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("set", "home").Help(string(clitext.CmdHelpRoleList)).Param("channel", "", true).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
 		contracts.New("session", "list").Help(string(clitext.CmdHelpSessionAccounts)).
@@ -249,7 +251,8 @@ func TestHelpRendersSortedUsage(t *testing.T) {
 
 func TestRunInvokesCommandByExactPathWithTypedInput(t *testing.T) {
 	var gotName string
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "create").Param("name", "", true).
 			Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 				gotName = in.Get("name")
@@ -274,7 +277,8 @@ func TestRunRejectsUnknownPath(t *testing.T) {
 }
 
 func TestRunChecksRequiredParams(t *testing.T) {
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "create").Param("name", "", true).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
 	)
@@ -418,7 +422,8 @@ func TestRenderPicksTheErrorOrTheResult(t *testing.T) {
 }
 
 func TestSpecsAndHelpRenderTheHelpKeyInTheRequestedLanguage(t *testing.T) {
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
 	)

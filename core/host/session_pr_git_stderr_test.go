@@ -54,6 +54,58 @@ exit 128
 	}
 }
 
+func TestPRGitMasksACredentialStraddlingTheCutOfAHugeStderr(t *testing.T) {
+	shimGit(t, `printf 'https://alice:s3cret@forge.example.test/x.git\n' >&2
+head -c 4056 /dev/zero | tr '\0' ' ' >&2
+printf '\ntailmark\n' >&2
+exit 1
+`)
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse", "--verify", "HEAD")
+	var failed prGitFailedError
+	if !errors.As(err, &failed) {
+		t.Fatalf("prGit on a failing git = %v, want a prGitFailedError", err)
+	}
+	if !strings.Contains(failed.output, "tailmark") {
+		t.Fatalf("prGit output lost the end of git's stderr: %q", failed.output)
+	}
+	for _, leak := range []string{"alice", "s3cret", "@forge"} {
+		if strings.Contains(failed.output, leak) {
+			t.Fatalf("prGit output leaks %q from a URL cut by the buffer: %q", leak, failed.output)
+		}
+	}
+}
+
+func TestPRGitVerbSkipsGlobalOptions(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"config override before commit", []string{"-c", "user.useConfigOnly=true", "commit", "--quiet"}, "commit"},
+		{"directory before push", []string{"-C", "repo", "push", "origin"}, "push"},
+		{"pager flag before status", []string{"--no-pager", "status"}, "status"},
+		{"git dir as separate argument", []string{"--git-dir", "x/.git", "log"}, "log"},
+		{"git dir with equal sign", []string{"--git-dir=x/.git", "log"}, "log"},
+		{"options only", []string{"-c", "k=v"}, ""},
+		{"no arguments", nil, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := prGitVerb(c.args); got != c.want {
+				t.Fatalf("prGitVerb(%q) = %q, want %q", c.args, got, c.want)
+			}
+		})
+	}
+}
+
+func TestPRGitNamesTheRealVerbOfAGlobalOptionCommand(t *testing.T) {
+	shimGit(t, "exit 1\n")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "-c", "user.useConfigOnly=true", "commit", "--quiet")
+	if err == nil || !strings.HasPrefix(err.Error(), "git commit: ") {
+		t.Fatalf("prGit error = %v, want the verb commit", err)
+	}
+}
+
 func TestPRGitErrorNamesTheVerbButNotItsArguments(t *testing.T) {
 	shimGit(t, "exit 1\n")
 	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse", "--verify", "https://user:s3cret-token@forge.example.test/x.git", "note s3cret-token")

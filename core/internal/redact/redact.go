@@ -37,8 +37,8 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
 	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
-	{regexp.MustCompile(`(?i)(x-api-key:\s*)[^\s"']+`), `${1}` + mask},
-	{regexp.MustCompile(`(?i)(authorization:\s*(?:(?:basic|bearer|token|digest)\s+)?)[^\s"']+`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask},
+	{regexp.MustCompile(`(?im)(^[ \t]*(?:[<>=]+[ \t]+)?(?:(?:send|recv) header:[ \t]*)?(?:proxy-)?authorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask},
 }
 
 // TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.

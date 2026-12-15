@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"slices"
 	"strings"
+	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -22,6 +24,8 @@ const (
 	gitUnbornKey     = 1
 	prGitStderrLimit = 4 << 10
 )
+
+var gitOptionsWithValue = []string{"-c", "-C", "--git-dir", "--work-tree", "--namespace"}
 
 type prOriginError struct {
 	dir   string
@@ -150,18 +154,34 @@ func prGit(ctx context.Context, dir string, env []string, args ...string) (strin
 }
 
 func prGitVerb(args []string) string {
-	if len(args) == 0 {
-		return ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if slices.Contains(gitOptionsWithValue, arg) {
+			i++
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		return arg
 	}
-	return args[0]
+	return ""
 }
 
 func prGitOutput(stderr *syncBuffer) string {
-	output := redact.Output([]byte(stderr.String()))
-	if stderr.Dropped() {
-		return redact.TruncatedMarker + " " + output
+	if !stderr.Dropped() {
+		return redact.Output([]byte(stderr.String()))
 	}
-	return output
+	output := redact.Output([]byte(withoutPartialWord(stderr.String())))
+	return strings.TrimSpace(redact.TruncatedMarker + " " + output)
+}
+
+func withoutPartialWord(text string) string {
+	start := strings.IndexFunc(text, unicode.IsSpace)
+	if start < 0 {
+		return ""
+	}
+	return text[start:]
 }
 
 type prGitFailedError struct {

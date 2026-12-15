@@ -25,8 +25,13 @@ func TestOutputMasksSecrets(t *testing.T) {
 		{"env variable", "ORCHARD_API_KEY=sk-live-ABC123 rejected", "sk-live-ABC123", "ORCHARD_API_KEY="},
 		{"snake case key", "x_api_key=ZZ1 rejected", "ZZ1", "rejected"},
 		{"x-api-key header", "request headers: X-Api-Key: HDR123 refused", "HDR123", "refused"},
-		{"basic authorization header", "Authorization: Basic dXNlcjpzM2NyZXQ= refused", "dXNlcjpzM2NyZXQ=", "refused"},
-		{"authorization header without scheme", "authorization: tok_Q7xZ refused", "tok_Q7xZ", "refused"},
+		{"basic authorization header", "Authorization: Basic dXNlcjpzM2NyZXQ=\nrefused", "dXNlcjpzM2NyZXQ=", "refused"},
+		{"authorization header without scheme", "authorization: tok_Q7xZ\nrefused", "tok_Q7xZ", "refused"},
+		{"negotiate authorization header", "Authorization: Negotiate YWJjZGVmZ2g=\nrefused", "YWJjZGVmZ2g=", "refused"},
+		{"ntlm authorization header", "Authorization: NTLM TlRMTVNTUAABAAAA\nrefused", "TlRMTVNTUAABAAAA", "refused"},
+		{"aws4 authorization header", "Authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260101/us-east-1/s3/aws4_request, Signature=abcdef0123\nrefused", "AKIDEXAMPLE", "refused"},
+		{"proxy authorization header", "Proxy-Authorization: Basic cHJveHk=\nrefused", "cHJveHk=", "refused"},
+		{"git trace send header", "=> Send header: Authorization: NTLM TlRMTVNTUAABAAAA\nrefused", "TlRMTVNTUAABAAAA", "refused"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -39,6 +44,37 @@ func TestOutputMasksSecrets(t *testing.T) {
 			}
 			if c.wantKeep != "" && !strings.Contains(got, c.wantKeep) {
 				t.Fatalf("diagnostic context %q lost from %q", c.wantKeep, got)
+			}
+		})
+	}
+}
+
+func TestOutputReadsAuthorizationOnlyAsAHeaderLine(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			"phrase mid-sentence is not a header and stays",
+			"the forge replied authorization: denied by policy, retry later",
+			"the forge replied authorization: denied by policy, retry later",
+		},
+		{
+			"a bare name followed by a line break does not swallow the next line",
+			"authorization:\nfatal: x",
+			"authorization:\nfatal: x",
+		},
+		{
+			"a header line at the start of a line masks its value to the end of that line only",
+			"authorization: denied by policy\nfatal: x",
+			"authorization: REDACTED\nfatal: x",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Output([]byte(c.in)); got != c.want {
+				t.Fatalf("Output(%q) = %q, want %q", c.in, got, c.want)
 			}
 		})
 	}

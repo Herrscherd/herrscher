@@ -1,5 +1,5 @@
-// Package keyguard checks, with the type checker, that every constant of a catalogue key type is a
-// constant declared in a keys_*.go file of its package.
+// Package keyguard checks, with the type checker, that every message key of a catalogue is written
+// by its constant declared in a keys_*.go file, never by a literal or a conversion.
 package keyguard
 
 import (
@@ -26,12 +26,12 @@ const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedSyntax | 
 	packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps
 
 // Violations loads the packages matching pattern in dir, without their tests, and returns one message
-// per expression of the type keyName declared in keyPkg that is not an identifier of a constant
-// declared in a keys_*.go file. A literal passed where the key type is expected is refused, a
-// conversion of a runtime string to the key type is refused, and so is a constant that merely equals
-// a catalogue key. The conversions allowed to build a key from a runtime string are the functions
-// named in boundaries, written as import path and function name. The empty key, the zero value that
-// means no key, is not a catalogue key and is accepted.
+// per expression that spells a declared key without its constant. A literal or a constant that equals
+// a declared key is refused wherever it appears, outside keys_*.go files. A conversion to the key type
+// of a constant that no keys file declares is refused, and so is a conversion of a runtime string to
+// the key type, unless the conversion sits in a function named in boundaries, written as import path
+// and function name. A boundary exempts only its runtime conversion, never the rest of its body. The
+// empty key, the zero value that means no key, is not a catalogue key and is accepted.
 func Violations(dir, pattern, keyPkg, keyName string, boundaries ...string) ([]string, error) {
 	loaded, err := loadChecked(dir, pattern)
 	if err != nil {
@@ -45,9 +45,10 @@ func Violations(dir, pattern, keyPkg, keyName string, boundaries ...string) ([]s
 	for _, name := range boundaries {
 		allowed[name] = true
 	}
+	declared := declaredValues(loaded, keyType)
 	var found []string
 	for _, pkg := range loaded {
-		found = append(found, packageViolations(pkg, keyType, allowed)...)
+		found = append(found, packageViolations(pkg, keyType, declared, allowed)...)
 	}
 	return found, nil
 }
@@ -100,16 +101,76 @@ func findPackage(roots []*packages.Package, path string) *packages.Package {
 	return nil
 }
 
-func packageViolations(pkg *packages.Package, keyType types.Type, allowed map[string]bool) []string {
+func declaredValues(loaded []*packages.Package, keyType types.Type) map[string]bool {
+	values := make(map[string]bool)
+	for _, pkg := range loaded {
+		for ident, object := range pkg.TypesInfo.Defs {
+			declared, isConst := object.(*types.Const)
+			if !isConst || !types.Identical(declared.Type(), keyType) || !isKeysFile(pkg.Fset.Position(ident.Pos()).Filename) {
+				continue
+			}
+			if text, isStr := stringValue(declared.Val()); isStr {
+				values[text] = true
+			}
+		}
+		for _, file := range pkg.Syntax {
+			if isKeysFile(pkg.Fset.Position(file.Pos()).Filename) {
+				collectCatalogueKeys(pkg, file, keyType, values)
+			}
+		}
+	}
+	return values
+}
+
+func collectCatalogueKeys(pkg *packages.Package, file *ast.File, keyType types.Type, values map[string]bool) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		lit, isLit := node.(*ast.CompositeLit)
+		if !isLit || !isMapOfKeys(pkg.TypesInfo.TypeOf(lit), keyType) {
+			return true
+		}
+		for _, element := range lit.Elts {
+			pair, isPair := element.(*ast.KeyValueExpr)
+			if !isPair {
+				continue
+			}
+			if value, isStr := stringValue(pkg.TypesInfo.Types[pair.Key].Value); isStr {
+				values[value] = true
+			}
+		}
+		return true
+	})
+}
+
+func isMapOfKeys(typ types.Type, keyType types.Type) bool {
+	if typ == nil {
+		return false
+	}
+	mapType, isMap := typ.Underlying().(*types.Map)
+	return isMap && types.Identical(mapType.Key(), keyType)
+}
+
+func stringValue(value constant.Value) (string, bool) {
+	if value == nil || value.Kind() != constant.String {
+		return "", false
+	}
+	return constant.StringVal(value), true
+}
+
+func packageViolations(pkg *packages.Package, keyType types.Type, declared, allowed map[string]bool) []string {
 	var found []string
 	for _, file := range pkg.Syntax {
 		if isKeysFile(pkg.Fset.Position(file.Pos()).Filename) {
 			continue
 		}
 		for _, decl := range file.Decls {
-			if !isBoundary(pkg.PkgPath, decl, allowed) {
-				found = append(found, declViolations(pkg, decl, keyType)...)
+			check := &declCheck{
+				pkg:      pkg,
+				keyType:  keyType,
+				declared: declared,
+				boundary: isBoundary(pkg.PkgPath, decl, allowed),
+				skipped:  make(map[ast.Expr]bool),
 			}
+			found = append(found, check.violations(decl)...)
 		}
 	}
 	return found
@@ -120,47 +181,77 @@ func isBoundary(pkgPath string, decl ast.Decl, allowed map[string]bool) bool {
 	return isFunc && fn.Recv == nil && allowed[pkgPath+"."+fn.Name.Name]
 }
 
-func declViolations(pkg *packages.Package, decl ast.Decl, keyType types.Type) []string {
+type declCheck struct {
+	pkg      *packages.Package
+	keyType  types.Type
+	declared map[string]bool
+	boundary bool
+	skipped  map[ast.Expr]bool
+}
+
+func (c *declCheck) violations(decl ast.Decl) []string {
 	var found []string
 	ast.Inspect(decl, func(node ast.Node) bool {
 		expr, isExpr := node.(ast.Expr)
-		if !isExpr {
+		if !isExpr || c.skipped[expr] {
 			return true
 		}
-		if call, isCall := expr.(*ast.CallExpr); isCall && isRuntimeConversion(pkg, call, keyType) {
-			found = append(found, fmt.Sprintf("%s: conversion %s builds a key from a runtime string", pkg.Fset.Position(expr.Pos()), types.ExprString(expr)))
-			return true
+		if call, isCall := expr.(*ast.CallExpr); isCall && c.isKeyConversion(call) {
+			found = append(found, c.conversionViolations(call)...)
+		} else if finding := c.exprViolation(expr); finding != "" {
+			found = append(found, finding)
 		}
-		if isConversion(pkg, expr) {
-			return true
-		}
-		value, typed := pkg.TypesInfo.Types[expr]
-		if !typed || value.Value == nil || !types.Identical(value.Type, keyType) {
-			return true
-		}
-		if isEmptyKey(value.Value) || declaredInKeysFile(pkg, unparen(expr)) {
-			return true
-		}
-		found = append(found, fmt.Sprintf("%s: constant %s is not a declared key", pkg.Fset.Position(expr.Pos()), types.ExprString(expr)))
 		return true
 	})
 	return found
 }
 
-func isRuntimeConversion(pkg *packages.Package, call *ast.CallExpr, keyType types.Type) bool {
-	if len(call.Args) != 1 || !pkg.TypesInfo.Types[call.Fun].IsType() {
+func (c *declCheck) isKeyConversion(call *ast.CallExpr) bool {
+	if len(call.Args) != 1 || !c.pkg.TypesInfo.Types[call.Fun].IsType() {
 		return false
 	}
-	result, typed := pkg.TypesInfo.Types[call]
-	if !typed || !types.Identical(result.Type, keyType) {
-		return false
+	result, typed := c.pkg.TypesInfo.Types[call]
+	return typed && types.Identical(result.Type, c.keyType)
+}
+
+func (c *declCheck) conversionViolations(call *ast.CallExpr) []string {
+	arg := call.Args[0]
+	c.skipped[arg] = true
+	c.skipped[unparen(arg)] = true
+	argument := c.pkg.TypesInfo.Types[arg]
+	if argument.Value == nil {
+		if c.boundary || types.Identical(argument.Type, c.keyType) {
+			return nil
+		}
+		return []string{fmt.Sprintf("%s: conversion %s builds a key from a runtime string", c.position(call), types.ExprString(call))}
 	}
-	arg, typed := pkg.TypesInfo.Types[call.Args[0]]
-	return typed && arg.Value == nil && !types.Identical(arg.Type, keyType)
+	if isEmptyKey(argument.Value) || declaredInKeysFile(c.pkg, unparen(arg)) {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s: conversion %s builds a key from a constant that no keys file declares", c.position(call), types.ExprString(call))}
+}
+
+func (c *declCheck) exprViolation(expr ast.Expr) string {
+	value, typed := c.pkg.TypesInfo.Types[expr]
+	if !typed || value.Value == nil || isConversion(c.pkg, expr) || isEmptyKey(value.Value) || declaredInKeysFile(c.pkg, unparen(expr)) {
+		return ""
+	}
+	if types.Identical(value.Type, c.keyType) {
+		return fmt.Sprintf("%s: constant %s is not a declared key", c.position(expr), types.ExprString(expr))
+	}
+	if text, isStr := stringValue(value.Value); isStr && c.declared[text] {
+		return fmt.Sprintf("%s: %s spells a declared key, write its constant", c.position(expr), types.ExprString(expr))
+	}
+	return ""
+}
+
+func (c *declCheck) position(node ast.Node) string {
+	return c.pkg.Fset.Position(node.Pos()).String()
 }
 
 func isEmptyKey(value constant.Value) bool {
-	return value.Kind() == constant.String && constant.StringVal(value) == ""
+	text, isStr := stringValue(value)
+	return isStr && text == ""
 }
 
 func isConversion(pkg *packages.Package, expr ast.Expr) bool {

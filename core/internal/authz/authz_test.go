@@ -1386,8 +1386,18 @@ func TestRoleNoneStillAllowsALinkedCallerOnADeclaredVerb(t *testing.T) {
 	}
 }
 
-func TestRoleNoneLeavesAnUndeclaredCallAsItWas(t *testing.T) {
-	if ok, why := Decide(req(Principal{}, "session", "close"), RoleNone); !ok {
-		t.Fatalf("a call naming no identity on an undeclared verb was refused: %+v", why)
+func TestRoleNoneRefusesAnUnnamedMutationEvenWithoutADeclaration(t *testing.T) {
+	ok, why := Decide(req(Principal{}, "host", "rm"), RoleNone)
+	if ok || why.Kind != RefusalNoPrincipal {
+		t.Fatalf("a call naming no identity ran a mutating verb it did not declare: ok=%v why=%+v", ok, why)
+	}
+}
+
+func TestRoleNoneAllowsAnUnnamedReadOnlyCall(t *testing.T) {
+	request := req(Principal{}, "session", "list")
+	request.Access = &contracts.Access{Level: contracts.LevelRead}
+	request.ReadOnly = true
+	if ok, why := Decide(request, RoleNone); !ok {
+		t.Fatalf("a call naming no identity was refused on a read-only verb: %+v", why)
 	}
 }

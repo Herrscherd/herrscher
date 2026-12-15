@@ -587,3 +587,59 @@ func TestTheLocalOperatorStillRunsDeclaredSessionVerbs(t *testing.T) {
 		}
 	}
 }
+
+func TestAnUnnamedCloseAndArchiveAreRefusedOnTheProductionRegistry(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
+	h := authzHubOver(t, st, operatorRegistryForTest(t))
+	for _, verb := range []string{"close", "archive"} {
+		_, err := h.authorize(context.Background(), []string{nsSession, verb, "--name", "release"})
+		denied, typed := errors.AsType[*accessDeniedError](err)
+		if !typed || denied.Refusal.Kind != authz.RefusalNoPrincipal {
+			t.Fatalf("session %s with no identity: err = %v, want a no-principal refusal", verb, err)
+		}
+	}
+}
+
+func roleLessInstallWithLinkedHuman(t *testing.T) *state.State {
+	t.Helper()
+	st := authzState(t, nil, nil)
+	if err := st.AddPerson(state.Person{ID: "person-chat:1", Identities: []string{"chat:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error) {
+	t.Helper()
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args)
+	if !errors.Is(err, want) {
+		t.Fatalf("%v by a linked human on a role-less install: err = %v, want %v", args, err, want)
+	}
+}
+
+func TestRoleLessInstallRefusesALinkedHumanOnDeviceVerbs(t *testing.T) {
+	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"device", "list"})
+	assertRefusedBeforeRunning(t, h, []string{"device", "list"}, errDeviceNeedsRoles)
+}
+
+func TestRoleLessInstallRefusesALinkedHumanOnRoleVerbs(t *testing.T) {
+	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"role", "list"})
+	assertRefusedBeforeRunning(t, h, []string{"role", "list"}, errRoleNeedsLocal)
+}
+
+func TestRoleLessInstallRefusesALinkedHumanOnPersonVerbs(t *testing.T) {
+	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsPerson, "list"})
+	assertRefusedBeforeRunning(t, h, []string{nsPerson, "list"}, errPersonNeedsOperator)
+}
+
+func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
+	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsConnection, "list"})
+	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
+}
+
+func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
+	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"host", "rm"})
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"host", "rm"}); err != nil {
+		t.Fatalf("a linked human on a role-less install was refused a plain verb: %v", err)
+	}
+}

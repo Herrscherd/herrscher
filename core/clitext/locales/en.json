@@ -9843,8 +9843,8 @@
   },
   {
     "id": "cli.host.fault.refusal_no_principal",
-    "description": "Error of a host command: the call names no identity, so it may not run a verb that declares a resource; names the verb",
-    "other": "herrscher: `{{.Verb}}` needs a caller that names an identity, since a call without one runs no verb that declares a resource."
+    "description": "Error of a host command: the call names no identity, so it may not run a verb that changes something; names the verb",
+    "other": "herrscher: `{{.Verb}}` needs a caller that names an identity, since a call without one runs no verb that changes anything."
   },
   {
     "id": "cli.host.fault.refusal_no_level",

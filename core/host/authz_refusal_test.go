@@ -55,7 +55,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 		{
 			name:    "no principal",
 			refusal: authz.Refusal{Kind: authz.RefusalNoPrincipal, Verb: "session close"},
-			want:    "herrscher : `session close` demande un appelant identifié : un appel sans identité ne lance aucun verbe qui déclare une ressource.",
+			want:    "herrscher : `session close` demande un appelant identifié : un appel sans identité ne lance aucun verbe qui modifie quoi que ce soit.",
 		},
 		{
 			name:    "session alone",

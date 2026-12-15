@@ -232,7 +232,7 @@ func TestStderrKeepsTheTailWhenTheLastLineIsLongOnceEscaped(t *testing.T) {
 
 	got := conn.Stderr()
 
-	if len(got) == 0 || len(got) > proxyStderrLimit || !strings.HasSuffix(got, `\x1b`+"\n") {
+	if got == "" || len(got) > proxyStderrLimit || !strings.HasSuffix(got, `\x1b`+"\n") {
 		t.Fatalf("Stderr() holds %d bytes, want the escaped tail of the last line within %d bytes", len(got), proxyStderrLimit)
 	}
 }

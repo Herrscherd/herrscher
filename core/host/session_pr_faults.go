@@ -68,8 +68,12 @@ func forgeParams(sessionPRs, i18n.Language, error, prFacts) (clitext.Params, err
 	return clitext.Params{clitext.ParamForge: forgeport.Name()}, nil
 }
 
-func errParams(_ sessionPRs, _ i18n.Language, err error, _ prFacts) (clitext.Params, error) {
-	return clitext.Params{clitext.ParamErr: escapeLine(err.Error())}, nil
+func gitRefusalParams(p sessionPRs, language i18n.Language, err error, _ prFacts) (clitext.Params, error) {
+	_, local, found := p.messages.GitRefusal(language, err)
+	if !found {
+		return nil, err
+	}
+	return clitext.Params{clitext.ParamErr: escapeLine(local)}, nil
 }
 
 func numberParams(_ sessionPRs, _ i18n.Language, _ error, facts prFacts) (clitext.Params, error) {
@@ -126,6 +130,10 @@ func isOriginRead(err error, _ prFacts) bool {
 	return ok
 }
 
+func isGitRefusal(err error, _ prFacts) bool {
+	return clitext.IsGitRefusal(err)
+}
+
 func deadlineExceeded(err error, _ prFacts) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
@@ -144,7 +152,7 @@ func sessionPRFaults() []prFault {
 		{matches: whenErr(forge.ErrTooManyPages), key: clitext.SessionPRPagesExceeded, params: pagesParams},
 		{matches: whenErr(errPRNoBase), key: errPRNoBase.key, params: noParams},
 		{matches: isNoOrigin, key: clitext.SessionPRNoOrigin, params: originPathParams},
-		{matches: whenErr(contracts.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid, params: errParams},
+		{matches: whenErr(contracts.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid, params: noParams},
 		{matches: isOriginRead, key: clitext.SessionPROriginRead, params: originReadParams},
 		{matches: whenErr(connectors.ErrRepositoryRefused), key: clitext.SessionPRRepositoryRefused, params: noParams},
 		{matches: whenType[gitenv.RemoteRedirectionError](), key: clitext.SessionPRRedirected, params: noParams},
@@ -158,5 +166,6 @@ func sessionPRFaults() []prFault {
 		{matches: whenNumbered(whenErr(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: numberParams},
 		{matches: whenNumbered(whenType[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: mergeRefusedParams},
 		{matches: whenNumbered(whenErr(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: numberParams},
+		{matches: isGitRefusal, key: clitext.SessionPRFailed, params: gitRefusalParams},
 	}
 }

@@ -6983,27 +6983,27 @@
   },
   {
     "id": "cli.session.pr.forbidden",
-    "description": "Failure: the forge refused the action for lack of rights",
+    "description": "Échec : la forge a refusé l'action faute de droits",
     "other": "la forge a refusé l'accès : ce compte n'a pas les droits pour cette action"
   },
   {
     "id": "cli.session.pr.forge_not_found",
-    "description": "Failure: the forge has no such pull request or resource",
+    "description": "Échec : la forge n'a pas cette pull request ni cette ressource",
     "other": "la forge ne trouve pas cette pull request ni cette ressource"
   },
   {
     "id": "cli.session.pr.repository_refused",
-    "description": "Failure: the repository is closed to herrscher",
+    "description": "Échec : le dépôt est fermé à herrscher",
     "other": "ce dépôt est fermé à herrscher : aucune pull request ne peut s'ouvrir ici"
   },
   {
     "id": "cli.session.pr.origin_invalid",
-    "description": "Failure: the origin remote is not a repository reference",
-    "other": "la référence du remote origin n'est pas un dépôt valide : {{.Err}}"
+    "description": "Échec : le remote origin n'est pas une référence de dépôt",
+    "other": "la référence du remote origin n'est pas un dépôt valide"
   },
   {
     "id": "cli.session.pr.record_mismatch",
-    "description": "Failure: the recorded pull request differs from the forge's",
+    "description": "Échec : la pull request enregistrée diffère de celle de la forge",
     "other": "la pull request enregistrée ne correspond pas à celle que la forge a renvoyée"
   },
   {

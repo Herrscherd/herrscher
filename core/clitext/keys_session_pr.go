@@ -189,7 +189,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRForbidden:         nil,
 		SessionPRForgeNotFound:     nil,
 		SessionPRRepositoryRefused: nil,
-		SessionPROriginInvalid:     {ParamErr},
+		SessionPROriginInvalid:     nil,
 		SessionPRRecordMismatch:    nil,
 		SessionPRUnknownValue:      {ParamValue},
 		SessionPRReviewNudge:       {ParamNumber, ParamCount, ParamData},

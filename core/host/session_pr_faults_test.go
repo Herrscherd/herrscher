@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -90,22 +91,72 @@ func TestSessionPRFaultsFallBackLocalizedForAnUnknownError(t *testing.T) {
 	}
 }
 
-func TestReviewVerbsStayRefusedToAnAgentOnItsOwnSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
-	operatorOnly := [][]string{
-		{"session", "pr", "approve"},
-		{"session", "pr", "request-changes"},
-		{"session", "pr", "merge"},
+func TestSessionPRFaultsRenderEveryGitRefusalInFrench(t *testing.T) {
+	p := sessionPRs{messages: clitext.NewMessages()}
+	refusals := []error{
+		gitenv.UploadPackRefusalError{Key: "remote.origin.uploadpack"},
+		gitenv.ConfigRefusalError{Key: "core.hooksPath"},
+		gitenv.RecursionRefusalError{Option: "--recurse-submodules"},
+		gitenv.CommandConfigRefusalError{Verb: "fetch", Key: "remote.origin.uploadpack"},
+		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
+		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
+		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
+		gitenv.GlobalRedirectRefusalError{Option: "--git-dir"},
+		gitenv.UnknownVerbError{Verb: "future-verb"},
+		gitenv.EnvironmentConfigRefusalError{Key: "GIT_SSH_COMMAND"},
+		gitenv.SettingsError{Err: errors.New("boom")},
 	}
-	h := authzHub(t, st, operatorOnly...)
-	ctx := withSessionPrincipal(t.Context(), "revue")
-	for _, verb := range operatorOnly {
-		own := append(append([]string{}, verb...), "--name", "revue")
-		if _, err := h.authorize(ctx, own); err == nil {
-			t.Fatalf("an agent was admitted to %v on its own session: approve, request-changes and merge belong to the operator", verb)
-		}
-		if _, err := h.authorize(WithLocalOperator(t.Context()), own); err != nil {
-			t.Fatalf("the operator socket was refused %v: %v", verb, err)
-		}
+	for _, refusal := range refusals {
+		t.Run(fmt.Sprintf("%T", refusal), func(t *testing.T) {
+			wrapped := fmt.Errorf("pull request: %w", refusal)
+			got := p.faultError(i18n.French, wrapped, prFacts{})
+			loc, ok := errors.AsType[*localized.Error](got)
+			if !ok || loc.Key() != clitext.SessionPRFailed {
+				t.Fatalf("faultError(%T) = %v, want the localized failure key", refusal, got)
+			}
+			_, local, found := p.messages.GitRefusal(i18n.French, wrapped)
+			if !found {
+				t.Fatalf("GitRefusal(fr, %T) not found", refusal)
+			}
+			french, err := loc.Render(i18n.French)
+			if err != nil {
+				t.Fatalf("Render(fr) error = %v", err)
+			}
+			if !strings.Contains(french, local) {
+				t.Fatalf("Render(fr) = %q, want the French refusal %q inside it", french, local)
+			}
+			if strings.Contains(french, refusal.Error()) {
+				t.Fatalf("Render(fr) = %q carries the English refusal %q", french, refusal.Error())
+			}
+			shown := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, got)
+			if strings.Contains(shown.Error(), refusal.Error()) || !strings.Contains(shown.Error(), local) {
+				t.Fatalf("localizeHostError(fr) = %q, want the French refusal without the English one", shown.Error())
+			}
+		})
+	}
+}
+
+func TestSessionPRFaultsTakeTheFirstTableEntryOfAWrappedChain(t *testing.T) {
+	p := sessionPRs{messages: clitext.NewMessages()}
+	cases := []struct {
+		name string
+		err  error
+	}{
+		{"joined forge and repository refusal", errors.Join(contracts.ErrForgeNotFound, contracts.ErrInvalidRef)},
+		{"joined repository then forge", errors.Join(contracts.ErrInvalidRef, contracts.ErrForgeNotFound)},
+		{"wrapped twice", fmt.Errorf("%w: %w", contracts.ErrInvalidRef, contracts.ErrForgeNotFound)},
+		{"forge with a git refusal", errors.Join(gitenv.UnknownVerbError{Verb: "future-verb"}, contracts.ErrForgeNotFound)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := p.faultError(i18n.French, tc.err, prFacts{})
+			loc, ok := errors.AsType[*localized.Error](got)
+			if !ok {
+				t.Fatalf("faultError = %T, want a localized error", got)
+			}
+			if loc.Key() != clitext.SessionPRForgeNotFound {
+				t.Fatalf("key = %q, want %q: the forge entry comes first in the table", loc.Key(), clitext.SessionPRForgeNotFound)
+			}
+		})
 	}
 }

@@ -1337,3 +1337,26 @@ func TestNoSessionSetsAPluginSettingEvenBySteward(t *testing.T) {
 		t.Error("steward runs settings set")
 	}
 }
+
+func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
+	own := Request{Principal: SessionPrincipal("revue"), Subject: Subject{Session: "revue", InSubtree: true}}
+	operatorOnly := [][]string{
+		{"session", "pr", "approve"},
+		{"session", "pr", "request-changes"},
+		{"session", "pr", "merge"},
+	}
+	for _, path := range operatorOnly {
+		request := own
+		request.Path = path
+		ok, why := Decide(request, RoleAgent)
+		if ok {
+			t.Fatalf("an agent was admitted to %v on its own session: approve, request-changes and merge belong to the operator", path)
+		}
+		if why.Kind != RefusalSessionAlone {
+			t.Fatalf("refusal of %v = %+v, want the session reason RefusalSessionAlone", path, why)
+		}
+		if ok, why := Decide(Request{Path: path}, RoleOwner); !ok {
+			t.Fatalf("the operator socket was refused %v: %+v", path, why)
+		}
+	}
+}

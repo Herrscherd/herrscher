@@ -7014,7 +7014,7 @@
   {
     "id": "cli.session.pr.origin_invalid",
     "description": "Failure: the origin remote is not a repository reference",
-    "other": "the origin remote is not a valid repository reference: {{.Err}}"
+    "other": "the origin remote is not a valid repository reference"
   },
   {
     "id": "cli.session.pr.record_mismatch",

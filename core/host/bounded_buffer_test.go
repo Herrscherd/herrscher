@@ -51,9 +51,17 @@ func TestBoundedBufferCapsAPendingLineOneByteOverItsLimit(t *testing.T) {
 	if !buf.Dropped() {
 		t.Fatal("a pending line one byte over the limit is not reported as dropped")
 	}
-	writeAll(t, buf, "ok\n")
+	writeAll(t, buf, "\n", "ok\n")
 	if got := buf.String(); got != "ok\n" {
-		t.Fatalf("buffer = %q, want the line after the overlong pending one readable", got)
+		t.Fatalf("buffer = %q, want the line after the break of the overlong pending one readable", got)
+	}
+}
+
+func TestBoundedBufferKeepsTextAndPendingTogetherWithinItsLimit(t *testing.T) {
+	buf := newBoundedBuffer(10)
+	writeAll(t, buf, "ab\n", strings.Repeat("p", 8))
+	if got := buf.String(); got != strings.Repeat("p", 8) {
+		t.Fatalf("buffer = %q, want the complete line cut once it and the pending line pass the limit 10", got)
 	}
 }
 

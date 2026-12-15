@@ -164,8 +164,8 @@
   },
   {
     "id": "command.socket_absent",
-    "description": "Aucun démon n'écoute parce que son socket de commandes n'existe pas, Path nomme ce socket",
-    "other": "aucun démon herrscher n'écoute : son socket de commandes {{.Path}} n'existe pas"
+    "description": "Aucun démon n'écoute sur son socket de commandes, Path nomme ce socket",
+    "other": "aucun démon herrscher n'écoute sur son socket de commandes {{.Path}}"
   },
   {
     "id": "command.socket_dial",

@@ -164,8 +164,8 @@
   },
   {
     "id": "command.socket_absent",
-    "description": "No daemon listens because its command socket does not exist, Path names that socket",
-    "other": "no herrscher daemon is listening: its command socket {{.Path}} does not exist"
+    "description": "No daemon listens on its command socket, Path names that socket",
+    "other": "no herrscher daemon is listening on its command socket {{.Path}}"
   },
   {
     "id": "command.socket_dial",

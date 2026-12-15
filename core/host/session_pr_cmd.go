@@ -421,7 +421,7 @@ func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contra
 }
 
 func (p sessionPRs) threadText(language i18n.Language, thread contracts.ReviewThread) (string, error) {
-	resolution := clitext.Key(clitext.SessionPRUnresolved)
+	var resolution clitext.Key = clitext.SessionPRUnresolved
 	if thread.Resolved {
 		resolution = clitext.SessionPRResolved
 	}

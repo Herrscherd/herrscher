@@ -30,7 +30,7 @@ func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessag
 	if err != nil {
 		return hostMessages.Localize(messages, lang, err)
 	}
-	key := clitext.Key(clitext.BareDaemonRunning)
+	var key clitext.Key = clitext.BareDaemonRunning
 	if !running {
 		if !mayStart {
 			return usageExit(messages)
@@ -38,7 +38,7 @@ func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessag
 		if startErr := startDaemon(ctx, messages, hostMessages, lang, statePath); startErr != nil {
 			return startErr
 		}
-		key = clitext.Key(clitext.BareDaemonStarted)
+		key = clitext.BareDaemonStarted
 	}
 	_, err = fmt.Fprintln(os.Stdout, render(messages, lang, key, clitext.Params{clitext.ParamCommand: helpCommand()}))
 	return err

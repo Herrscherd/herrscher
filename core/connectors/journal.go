@@ -132,6 +132,8 @@ const (
 	ReasonPathControl Reason = "path_control"
 	// ReasonPathInvisible is a local file name holding an invisible or format character.
 	ReasonPathInvisible Reason = "path_invisible"
+	// ReasonUnknownOperation is a request for an operation the connector does not declare; its name is not journaled.
+	ReasonUnknownOperation Reason = "unknown_operation"
 )
 
 // Outcome is how a journaled operation ended.

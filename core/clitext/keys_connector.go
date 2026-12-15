@@ -49,11 +49,13 @@ const (
 	HostConnectorReasonPathNotUTF8          = "cli.host.connector.reason.path_not_utf8"
 	HostConnectorReasonPathControl          = "cli.host.connector.reason.path_control"
 	HostConnectorReasonPathInvisible        = "cli.host.connector.reason.path_invisible"
+	HostConnectorReasonUnknownOperation     = "cli.host.connector.reason.unknown_operation"
 	HostConnectorOutcomeDone                = "cli.host.connector.outcome.done"
 	HostConnectorOutcomeRefused             = "cli.host.connector.outcome.refused"
 	HostConnectorOutcomeFailed              = "cli.host.connector.outcome.failed"
 	HostConnectorOutcomeUnsent              = "cli.host.connector.outcome.unsent"
 	HostConnectorOutcomeRequested           = "cli.host.connector.outcome.requested"
+	HostConnectorOutcomeUnknown             = "cli.host.connector.outcome.unknown"
 	HostConnectorUsageTree                  = "cli.host.connector.usage_tree"
 	HostConnectorUsageTotal                 = "cli.host.connector.usage_total"
 	HostConnectorPruned                     = "cli.host.connector.pruned"
@@ -189,11 +191,13 @@ func connectorKeys() map[Key][]string {
 		HostConnectorReasonPathNotUTF8:          nil,
 		HostConnectorReasonPathControl:          nil,
 		HostConnectorReasonPathInvisible:        nil,
+		HostConnectorReasonUnknownOperation:     nil,
 		HostConnectorOutcomeDone:                nil,
 		HostConnectorOutcomeRefused:             nil,
 		HostConnectorOutcomeFailed:              nil,
 		HostConnectorOutcomeUnsent:              nil,
 		HostConnectorOutcomeRequested:           nil,
+		HostConnectorOutcomeUnknown:             nil,
 		HostConnectorUsageTree:                  {ParamName, ParamBytes},
 		HostConnectorUsageTotal:                 {ParamBytes, ParamLimit},
 		HostConnectorPruned:                     {ParamCount, ParamBytes},

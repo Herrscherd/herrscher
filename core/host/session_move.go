@@ -671,9 +671,9 @@ func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, s
 	lang := namedSessionLanguage(d.store, sess.Name, d.lang())
 	text := replyText(d.cliMessages, lang)
 	host := hostLabel(destination)
-	key := clitext.Key(clitext.SessionMoved)
+	var key clitext.Key = clitext.SessionMoved
 	if !outcome.Resumed {
-		key = clitext.Key(clitext.SessionMovedNoResume)
+		key = clitext.SessionMovedNoResume
 	}
 	out := text.Text(key, clitext.Params{clitext.ParamName: name, clitext.ParamHost: host})
 	if outcome.OriginLeft != nil {

@@ -118,6 +118,8 @@ func withReason(entry Entry, err error, fallback Reason) Entry {
 		entry.Reason = ReasonOperatorOnly
 	case errors.Is(err, ErrJournalFull):
 		entry.Reason = ReasonJournalFull
+	case errors.Is(err, contracts.ErrUnknownOperation):
+		entry.Reason = ReasonUnknownOperation
 	case isPathFault:
 		entry.Reason = pathErr.Reason
 	default:
@@ -283,10 +285,18 @@ func (s Service) admitJournaled(ctx context.Context, caller Caller, request Requ
 		return admission{}, err
 	}
 	if err != nil {
-		s.record(ctx, caller, withPaths(withReason(Entry{Instance: request.Target, Op: Op(request.Operation), Outcome: OutcomeRefused}, err, ReasonRefused), s.requestPaths(request)))
+		s.record(ctx, caller, withPaths(withReason(s.refusalEntry(request), err, ReasonRefused), s.requestPaths(request)))
 		return admission{}, err
 	}
 	return admitted, nil
+}
+
+func (s Service) refusalEntry(request Request) Entry {
+	entry := Entry{Instance: request.Target, Outcome: OutcomeRefused}
+	if _, declared := s.connector.Operation(request.Operation); declared {
+		entry.Op = Op(request.Operation)
+	}
+	return entry
 }
 
 func (s Service) requestPaths(request Request) []string {

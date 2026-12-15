@@ -129,7 +129,7 @@ func (model *setupModel) welcomeRows() []setupRow {
 func (model *setupModel) moduleRows() []setupRow {
 	var rows []setupRow
 	for _, group := range moduleGroups() {
-		note := clitext.Key(clitext.SetupModulesOne)
+		var note clitext.Key = clitext.SetupModulesOne
 		if group.multi {
 			note = clitext.SetupModulesMany
 		}
@@ -378,7 +378,7 @@ func (model *setupModel) reviewRows() []setupRow {
 	rows = append(rows, blank(), line(toneGroup, model.text(clitext.SetupEnvFound, clitext.Params{clitext.ParamPath: model.deps.envPath})))
 	rows = append(rows, model.settingRows()...)
 	rows = append(rows, blank(), model.checksLine(), blank())
-	label := clitext.Key(clitext.SetupReviewSave)
+	var label clitext.Key = clitext.SetupReviewSave
 	if model.deps.compose() {
 		label = clitext.SetupReviewInstall
 	}

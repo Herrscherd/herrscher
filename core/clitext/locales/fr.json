@@ -8637,6 +8637,11 @@
     "other": "le nom du fichier contient un caractère invisible ou de format"
   },
   {
+    "id": "cli.host.connector.reason.unknown_operation",
+    "description": "Raison du journal : demande d'une opération que le connecteur ne déclare pas (son nom n'est pas journalisé)",
+    "other": "le connecteur ne déclare pas cette opération"
+  },
+  {
     "id": "cli.host.connector.outcome.done",
     "description": "Résultat du journal d'une opération qui a tourné",
     "other": "fait"
@@ -8660,6 +8665,11 @@
     "id": "cli.host.connector.outcome.requested",
     "description": "Résultat du journal d'une instance que l'opérateur doit connecter depuis un terminal",
     "other": "demandé"
+  },
+  {
+    "id": "cli.host.connector.outcome.unknown",
+    "description": "Résultat du journal d'une entrée dont le code ne reconnaît pas le résultat",
+    "other": "résultat inconnu"
   },
   {
     "id": "cli.host.connector.usage_tree",

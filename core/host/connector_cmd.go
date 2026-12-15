@@ -632,24 +632,26 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 		return clitext.HostConnectorReasonPathControl, true
 	case connectors.ReasonPathInvisible:
 		return clitext.HostConnectorReasonPathInvisible, true
+	case connectors.ReasonUnknownOperation:
+		return clitext.HostConnectorReasonUnknownOperation, true
 	}
 	return "", false
 }
 
-func connectorOutcomeKey(outcome connectors.Outcome) (clitext.Key, bool) {
+func connectorOutcomeKey(outcome connectors.Outcome) clitext.Key {
 	switch outcome {
 	case connectors.OutcomeDone:
-		return clitext.HostConnectorOutcomeDone, true
+		return clitext.HostConnectorOutcomeDone
 	case connectors.OutcomeRefused:
-		return clitext.HostConnectorOutcomeRefused, true
+		return clitext.HostConnectorOutcomeRefused
 	case connectors.OutcomeFailed:
-		return clitext.HostConnectorOutcomeFailed, true
+		return clitext.HostConnectorOutcomeFailed
 	case connectors.OutcomeUnsent:
-		return clitext.HostConnectorOutcomeUnsent, true
+		return clitext.HostConnectorOutcomeUnsent
 	case connectors.OutcomeRequested:
-		return clitext.HostConnectorOutcomeRequested, true
+		return clitext.HostConnectorOutcomeRequested
 	}
-	return "", false
+	return clitext.HostConnectorOutcomeUnknown
 }
 
 func journalReasonParams(entry *connectors.Entry) clitext.Params {
@@ -660,10 +662,7 @@ func journalReasonParams(entry *connectors.Entry) clitext.Params {
 }
 
 func journalOutcome(outcome connectors.Outcome, translator *clitext.Translator) string {
-	if key, known := connectorOutcomeKey(outcome); known {
-		return translator.Text(key, nil)
-	}
-	return string(outcome)
+	return translator.Text(connectorOutcomeKey(outcome), nil)
 }
 
 func journalLine(entry *connectors.Entry, translator *clitext.Translator) string {

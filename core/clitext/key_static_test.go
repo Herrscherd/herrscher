@@ -10,8 +10,13 @@ import (
 	"testing"
 )
 
+const (
+	clitextImportPath   = "/core/clitext"
+	localizedImportPath = "/core/localized"
+)
+
 func TestEveryKeyConversionNamesADeclaredConstant(t *testing.T) {
-	constants := repositoryStringConstants(t)
+	constants := repositoryKeyConstants(t)
 	err := filepath.WalkDir(repositorySources, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -29,7 +34,7 @@ func TestEveryKeyConversionNamesADeclaredConstant(t *testing.T) {
 	}
 }
 
-func repositoryStringConstants(t *testing.T) map[string]bool {
+func repositoryKeyConstants(t *testing.T) map[string]bool {
 	t.Helper()
 	names := make(map[string]bool)
 	err := filepath.WalkDir(repositorySources, func(path string, entry fs.DirEntry, err error) error {
@@ -46,7 +51,7 @@ func repositoryStringConstants(t *testing.T) map[string]bool {
 		if parseErr != nil {
 			return parseErr
 		}
-		collectFileStringConstants(parsed, names)
+		collectFileKeyConstants(parsed, names)
 		return nil
 	})
 	if err != nil {
@@ -55,27 +60,35 @@ func repositoryStringConstants(t *testing.T) map[string]bool {
 	return names
 }
 
-func collectFileStringConstants(parsed *ast.File, names map[string]bool) {
+func collectFileKeyConstants(parsed *ast.File, names map[string]bool) {
+	keyTypes := fileKeyScope(parsed)
 	for _, decl := range parsed.Decls {
 		general, isGen := decl.(*ast.GenDecl)
 		if !isGen || general.Tok != token.CONST {
 			continue
 		}
+		typed := false
 		for _, spec := range general.Specs {
-			collectStringConstantNames(spec, names)
+			value, isValue := spec.(*ast.ValueSpec)
+			if !isValue {
+				continue
+			}
+			if value.Type != nil || len(value.Values) > 0 {
+				typed = value.Type != nil && isKeyType(value.Type, keyTypes)
+			}
+			if typed {
+				collectKeyConstantNames(value, names)
+			}
 		}
 	}
 }
 
-func collectStringConstantNames(spec ast.Spec, names map[string]bool) {
-	value, isValue := spec.(*ast.ValueSpec)
-	if !isValue {
-		return
-	}
+func collectKeyConstantNames(value *ast.ValueSpec, names map[string]bool) {
 	for idx, name := range value.Names {
-		if idx < len(value.Values) && isStringLiteral(value.Values[idx]) {
-			names[name.Name] = true
+		if idx < len(value.Values) && !isStringLiteral(value.Values[idx]) {
+			continue
 		}
+		names[name.Name] = true
 	}
 }
 
@@ -84,19 +97,52 @@ func isStringLiteral(expr ast.Expr) bool {
 	return isLiteral && literal.Kind == token.STRING
 }
 
+type keyFileScope struct {
+	pkg     string
+	imports map[string]bool
+}
+
+func fileKeyScope(parsed *ast.File) keyFileScope {
+	set := keyFileScope{pkg: parsed.Name.Name, imports: make(map[string]bool)}
+	for _, spec := range parsed.Imports {
+		path := strings.Trim(spec.Path.Value, "\"")
+		if !strings.HasSuffix(path, clitextImportPath) && !strings.HasSuffix(path, localizedImportPath) {
+			continue
+		}
+		if spec.Name != nil {
+			set.imports[spec.Name.Name] = true
+			continue
+		}
+		set.imports[filepath.Base(path)] = true
+	}
+	return set
+}
+
+func isKeyType(expr ast.Expr, set keyFileScope) bool {
+	switch typed := expr.(type) {
+	case *ast.Ident:
+		return typed.Name == "Key" && (set.pkg == "clitext" || set.pkg == "localized")
+	case *ast.SelectorExpr:
+		owner, isIdent := typed.X.(*ast.Ident)
+		return isIdent && typed.Sel.Name == "Key" && set.imports[owner.Name]
+	}
+	return false
+}
+
 func checkKeyConversions(t *testing.T, path string, constants map[string]bool) {
 	t.Helper()
 	parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	set := fileKeyScope(parsed)
 	for _, decl := range parsed.Decls {
 		if isExternalKeyBoundary(decl, parsed.Name.Name) {
 			continue
 		}
 		ast.Inspect(decl, func(node ast.Node) bool {
 			call, isCall := node.(*ast.CallExpr)
-			if !isCall || len(call.Args) != 1 || !isKeyConversion(call.Fun, parsed.Name.Name) {
+			if !isCall || len(call.Args) != 1 || !isKeyConversion(call.Fun, set) {
 				return true
 			}
 			if !isDeclaredKey(call.Args[0], constants) {
@@ -112,21 +158,19 @@ func isExternalKeyBoundary(decl ast.Decl, pkg string) bool {
 	return isFunc && pkg == "clitext" && fn.Recv == nil && fn.Name.Name == "ExternalKey"
 }
 
-func isKeyConversion(fun ast.Expr, pkg string) bool {
+func isKeyConversion(fun ast.Expr, set keyFileScope) bool {
 	switch callee := fun.(type) {
 	case *ast.Ident:
-		return callee.Name == "Key" && (pkg == "clitext" || pkg == "localized")
+		return callee.Name == "Key" && (set.pkg == "clitext" || set.pkg == "localized")
 	case *ast.SelectorExpr:
 		owner, isIdent := callee.X.(*ast.Ident)
-		return isIdent && callee.Sel.Name == "Key" && (owner.Name == "clitext" || owner.Name == "localized")
+		return isIdent && callee.Sel.Name == "Key" && set.imports[owner.Name]
 	}
 	return false
 }
 
 func isDeclaredKey(arg ast.Expr, constants map[string]bool) bool {
 	switch value := arg.(type) {
-	case *ast.BasicLit:
-		return value.Kind == token.STRING
 	case *ast.Ident:
 		return constants[value.Name]
 	case *ast.SelectorExpr:

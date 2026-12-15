@@ -2,12 +2,14 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"os"
-	"path"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -24,7 +26,11 @@ const (
 	paramRevertHash   = "hash"
 	fingerprintSHA1   = 40
 	fingerprintSHA256 = 64
-	revertTempPattern = ".herrscher-revert-*"
+	revertTempPrefix  = ".herrscher-revert-"
+	gitModeRegular    = "100644"
+	gitModeExecutable = "100755"
+	gitModeSymlink    = "120000"
+	gitModeSubmodule  = "160000"
 )
 
 var (
@@ -33,20 +39,18 @@ var (
 	errSessionRevertBadHash   = sessionPRError{clitext.SessionRevertBadHash}
 	errSessionRevertAbsent    = sessionPRError{clitext.SessionRevertAbsent}
 	errSessionRevertSymlink   = sessionPRError{clitext.SessionRevertSymlink}
+	errSessionRevertSubmodule = sessionPRError{clitext.SessionRevertSubmodule}
 	errSessionRevertUntracked = sessionPRError{clitext.SessionRevertUntracked}
 	errSessionRevertStale     = sessionPRError{clitext.SessionRevertStale}
 	errSessionRevertFailed    = sessionPRError{clitext.SessionRevertFailed}
-	errRevertUnsupportedMode  = errors.New("the last commit records neither a regular file nor an executable file")
+	errSessionRevertUnstaged  = sessionPRError{clitext.SessionRevertUnstaged}
+	errRevertUnsupportedMode  = errors.New("the last commit records neither a regular file, an executable file nor a symbolic link")
 	errRevertMalformedTree    = errors.New("git printed a tree entry without an object id")
 )
 
-var revertFileModes = map[string]os.FileMode{
-	"100644": 0o644,
-	"100755": 0o755,
-}
-
 type revertSeams struct {
-	beforeRecheck func(file string)
+	afterStage   func(file string)
+	beforeRename func(file string)
 }
 
 type sessionRevertView struct {
@@ -94,9 +98,11 @@ func sessionRevertFailures() []failureCause {
 		{errSessionRevertBadHash, clitext.SessionRevertBadHash},
 		{errSessionRevertAbsent, clitext.SessionRevertAbsent},
 		{errSessionRevertSymlink, clitext.SessionRevertSymlink},
+		{errSessionRevertSubmodule, clitext.SessionRevertSubmodule},
 		{errSessionRevertUntracked, clitext.SessionRevertUntracked},
 		{errSessionRevertStale, clitext.SessionRevertStale},
 		{errSessionRevertFailed, clitext.SessionRevertFailed},
+		{errSessionRevertUnstaged, clitext.SessionRevertUnstaged},
 	}
 }
 
@@ -122,29 +128,20 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	if mode == "" {
 		return sessionRevertView{}, errSessionRevertUntracked
 	}
+	if mode == gitModeSubmodule {
+		return sessionRevertView{}, errSessionRevertSubmodule
+	}
 	if linkErr := refuseLinkedSessionPath(target.dir, clean, revertPathErrors()); linkErr != nil {
 		return sessionRevertView{}, linkErr
 	}
 	if err := requireFingerprint(ctx, target.dir, clean, fingerprint); err != nil {
 		return sessionRevertView{}, err
 	}
-	perm, ok := revertFileModes[mode]
-	if !ok {
-		return sessionRevertView{}, gitFailure(errSessionRevertFailed, errRevertUnsupportedMode)
-	}
-	content, err := headBlob(ctx, target.dir, clean, blob)
-	if err != nil {
-		return sessionRevertView{}, gitFailure(errSessionRevertFailed, err)
-	}
-	staged, err := stageRevertFile(filepath.Join(target.dir, filepath.FromSlash(path.Dir(clean))), content, perm)
-	if err != nil {
-		return sessionRevertView{}, gitFailure(errSessionRevertFailed, err)
-	}
-	if err := replaceIfUnchanged(ctx, target.dir, clean, fingerprint, staged, seams); err != nil {
+	if err := replaceWithStaged(ctx, target.dir, clean, fingerprint, mode, blob, seams); err != nil {
 		return sessionRevertView{}, err
 	}
 	if _, err := prGit(ctx, target.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--", clean); err != nil {
-		return sessionRevertView{}, gitFailure(errSessionRevertFailed, err)
+		return sessionRevertView{}, gitFailure(errSessionRevertUnstaged, err)
 	}
 	return sessionRevertView{Session: target.name, Path: clean}, nil
 }
@@ -160,34 +157,105 @@ func requireFingerprint(ctx context.Context, dir, clean, fingerprint string) err
 	return nil
 }
 
-func replaceIfUnchanged(ctx context.Context, dir, clean, fingerprint, staged string, seams revertSeams) error {
-	file := filepath.Join(dir, filepath.FromSlash(clean))
-	if seams.beforeRecheck != nil {
-		seams.beforeRecheck(file)
+func replaceWithStaged(ctx context.Context, repo, clean, fingerprint, mode, blob string, seams revertSeams) (err error) {
+	file := filepath.Join(repo, filepath.FromSlash(clean))
+	parent, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
+		return gitFailure(errSessionRevertFailed, err)
 	}
-	if err := requireFingerprint(ctx, dir, clean, fingerprint); err != nil {
-		return errors.Join(err, os.Remove(staged))
+	defer func() { _ = parent.Close() }()
+
+	staged := newRevertTemp(parent, file)
+	defer func() {
+		if discardErr := staged.discard(); discardErr != nil {
+			err = errors.Join(err, discardErr)
+		}
+	}()
+	if err := staged.fill(ctx, repo, clean, mode, blob); err != nil {
+		return gitFailure(errSessionRevertFailed, err)
 	}
-	if err := os.Rename(staged, file); err != nil {
-		return errors.Join(gitFailure(errSessionRevertFailed, err), os.Remove(staged))
+	if seams.afterStage != nil {
+		seams.afterStage(file)
+	}
+	if err := requireFingerprint(ctx, repo, clean, fingerprint); err != nil {
+		return err
+	}
+	if seams.beforeRename != nil {
+		seams.beforeRename(file)
+	}
+	if err := staged.place(); err != nil {
+		return gitFailure(errSessionRevertFailed, err)
 	}
 	return nil
 }
 
-func stageRevertFile(dir string, content []byte, perm os.FileMode) (string, error) {
-	file, err := os.CreateTemp(dir, revertTempPattern)
-	if err != nil {
-		return "", err
+type revertTemp struct {
+	root    *os.Root
+	dir     string
+	base    string
+	name    string
+	created bool
+	placed  bool
+}
+
+func newRevertTemp(root *os.Root, file string) *revertTemp {
+	return &revertTemp{
+		root: root,
+		dir:  filepath.Dir(file),
+		base: filepath.Base(file),
+		name: revertTempPrefix + rand.Text(),
 	}
-	staged := file.Name()
-	_, writeErr := file.Write(content)
+}
+
+func (t *revertTemp) fill(ctx context.Context, repo, clean, mode, blob string) error {
+	switch mode {
+	case gitModeSymlink:
+		return t.linkTo(ctx, repo, blob)
+	case gitModeRegular:
+		return t.writeContent(ctx, repo, clean, blob, 0o666)
+	case gitModeExecutable:
+		return t.writeContent(ctx, repo, clean, blob, 0o777)
+	}
+	return errRevertUnsupportedMode
+}
+
+func (t *revertTemp) linkTo(ctx context.Context, repo, blob string) error {
+	target, err := headLinkTarget(ctx, repo, blob)
+	if err != nil {
+		return err
+	}
+	if err := os.Symlink(target, filepath.Join(t.dir, t.name)); err != nil {
+		return err
+	}
+	t.created = true
+	return nil
+}
+
+func (t *revertTemp) writeContent(ctx context.Context, repo, clean, blob string, perm os.FileMode) error {
+	file, err := t.root.OpenFile(t.name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
+	if err != nil {
+		return err
+	}
+	t.created = true
+	streamErr := streamHeadBlob(ctx, repo, clean, blob, file)
 	syncErr := file.Sync()
 	closeErr := file.Close()
-	chmodErr := os.Chmod(staged, perm)
-	if err := errors.Join(writeErr, syncErr, closeErr, chmodErr); err != nil {
-		return "", errors.Join(err, os.Remove(staged))
+	return errors.Join(streamErr, syncErr, closeErr)
+}
+
+func (t *revertTemp) place() error {
+	if err := t.root.Rename(t.name, t.base); err != nil {
+		return err
 	}
-	return staged, nil
+	t.placed = true
+	return nil
+}
+
+func (t *revertTemp) discard() error {
+	if !t.created || t.placed {
+		return nil
+	}
+	return t.root.Remove(t.name)
 }
 
 func headEntry(ctx context.Context, dir, clean string) (string, string, error) {
@@ -202,11 +270,33 @@ func headEntry(ctx context.Context, dir, clean string) (string, string, error) {
 	return fields[0], fields[2], nil
 }
 
-func headBlob(ctx context.Context, dir, clean, blob string) ([]byte, error) {
-	cmd := runner.Local{}.Command(ctx, dir, "git", "cat-file", "--filters", "--path="+clean, blob)
+func streamHeadBlob(ctx context.Context, repo, clean, blob string, out io.Writer) error {
+	stderr := newPRGitStderr()
+	cmd := runner.Local{}.Command(ctx, repo, "git", "cat-file", "--filters", "--path="+clean, blob)
 	gitenv.Extend(cmd, nil)
 	gitenv.Untraced(cmd)
-	return cmd.Output()
+	cmd.Stdout = out
+	cmd.Stderr = stderr
+	err := cmd.Run()
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return prGitInterruptedError{verb: "cat-file", cause: ctx.Err()}
+	}
+	var exited *exec.ExitError
+	if errors.As(err, &exited) {
+		return prGitFailedError{verb: "cat-file", code: exited.ExitCode(), output: prGitOutput(stderr), cause: err}
+	}
+	return err
+}
+
+func headLinkTarget(ctx context.Context, repo, blob string) (string, error) {
+	cmd := runner.Local{}.Command(ctx, repo, "git", "cat-file", "blob", blob)
+	gitenv.Extend(cmd, nil)
+	gitenv.Untraced(cmd)
+	target, err := cmd.Output()
+	return string(target), err
 }
 
 func parseFingerprint(raw string) (string, error) {

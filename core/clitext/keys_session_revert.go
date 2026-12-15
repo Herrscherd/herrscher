@@ -15,6 +15,8 @@ const (
 	SessionRevertUntracked = "cli.session.revert.untracked"
 	SessionRevertStale     = "cli.session.revert.stale"
 	SessionRevertFailed    = "cli.session.revert.failed"
+	SessionRevertSubmodule = "cli.session.revert.submodule"
+	SessionRevertUnstaged  = "cli.session.revert.unstaged"
 )
 
 func sessionRevertKeys() map[Key][]string {
@@ -32,5 +34,7 @@ func sessionRevertKeys() map[Key][]string {
 		SessionRevertUntracked: {ParamName, ParamPath},
 		SessionRevertStale:     {ParamName, ParamPath},
 		SessionRevertFailed:    {ParamName, ParamPath},
+		SessionRevertSubmodule: {ParamName, ParamPath},
+		SessionRevertUnstaged:  {ParamName, ParamPath},
 	}
 }

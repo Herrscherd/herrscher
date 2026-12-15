@@ -6732,6 +6732,16 @@
     "other": "git could not revert {{.Path}} in session {{.Name}}"
   },
   {
+    "id": "cli.session.revert.submodule",
+    "description": "Error: the path is a submodule, which a revert does not restore",
+    "other": "{{.Path}} in session {{.Name}} is a submodule, which a revert does not restore"
+  },
+  {
+    "id": "cli.session.revert.unstaged",
+    "description": "Error: the file was restored but the index was not reset",
+    "other": "{{.Path}} in session {{.Name}} was restored, but the index was not reset: run git restore --staged on it"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Help of the command session push",
     "other": "push the branch of a session to origin, setting its upstream on the first push; never forces"

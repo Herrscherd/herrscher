@@ -6717,6 +6717,16 @@
     "other": "git n'a pas pu annuler {{.Path}} dans la session {{.Name}}"
   },
   {
+    "id": "cli.session.revert.submodule",
+    "description": "Erreur : le chemin est un sous-module, que l'annulation ne restaure pas",
+    "other": "{{.Path}} dans la session {{.Name}} est un sous-module, que l'annulation ne restaure pas"
+  },
+  {
+    "id": "cli.session.revert.unstaged",
+    "description": "Erreur : le fichier a été restauré mais l'index n'a pas été réinitialisé",
+    "other": "{{.Path}} dans la session {{.Name}} a été restauré, mais l'index n'a pas été réinitialisé : lancez git restore --staged dessus"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Aide de la commande session push",
     "other": "pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais"

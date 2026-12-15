@@ -58,12 +58,23 @@ func TestSessionRevertRefusesAFifoSwappedInBeforeTheRead(t *testing.T) {
 			t.Error(err)
 			return
 		}
+		reader, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			t.Error(err)
+			return
+		}
 		written := make(chan error, 1)
 		go func() {
 			written <- writeToFifo(path, "seen\n")
 		}()
 		t.Cleanup(func() {
-			settleFifoWriter(t, path, written)
+			writeErr := <-written
+			if closeErr := reader.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
+			if writeErr != nil {
+				t.Error(writeErr)
+			}
 		})
 	}}
 
@@ -118,22 +129,6 @@ func releaseFifoReader(t *testing.T, path string) {
 	}
 	if err := writer.Close(); err != nil {
 		t.Error(err)
-	}
-}
-
-func settleFifoWriter(t *testing.T, path string, written <-chan error) {
-	t.Helper()
-	reader, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		t.Error(err)
-		return
-	}
-	writeErr := <-written
-	if err := reader.Close(); err != nil {
-		t.Error(err)
-	}
-	if writeErr != nil {
-		t.Error(writeErr)
 	}
 }
 

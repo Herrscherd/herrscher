@@ -9,7 +9,7 @@ import (
 func fingerprintFiles(ctx context.Context, dir string, files []File) error {
 	present := make([]int, 0, len(files))
 	for idx := range files {
-		if files[idx].Status != StatusDeleted {
+		if files[idx].Status != StatusDeleted && !files[idx].Truncated {
 			present = append(present, idx)
 		}
 	}

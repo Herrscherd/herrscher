@@ -47,6 +47,11 @@ const (
 	unassignedTagBlockHigh               = 0xe001f
 	unassignedSpecialsFirst              = 0xfff0
 	unassignedSpecialsLast               = 0xfff8
+	unassignedInvisibleOperator          = 0x2065
+	unassignedTagTailFirst               = 0xe0080
+	unassignedTagTailLast                = 0xe00ff
+	unassignedPlane14TailFirst           = 0xe01f0
+	unassignedPlane14TailLast            = 0xe0fff
 	hangulChoseongFiller                 = 0x115f
 	hangulJungseongFiller                = 0x1160
 	braillePatternBlank                  = 0x2800
@@ -87,6 +92,9 @@ var unassignedIgnorableRanges = []runeRange{
 	{first: unassignedTagBlockStart, last: unassignedTagBlockStart},
 	{first: unassignedTagBlockLow, last: unassignedTagBlockHigh},
 	{first: unassignedSpecialsFirst, last: unassignedSpecialsLast},
+	{first: unassignedInvisibleOperator, last: unassignedInvisibleOperator},
+	{first: unassignedTagTailFirst, last: unassignedTagTailLast},
+	{first: unassignedPlane14TailFirst, last: unassignedPlane14TailLast},
 }
 
 var invisibleFillerRanges = []runeRange{
@@ -102,7 +110,7 @@ type Printed struct {
 	text string
 }
 
-// Escape returns text with every control, bidirectional control, invisible format character, unassigned default-ignorable code point, blank filler and invalid byte written as its Go escape; ZWJ, ZWNJ and the prefixed concatenation marks, which have a visible glyph, are kept.
+// Escape returns text with every control, bidirectional control, invisible format character, unassigned default-ignorable code point, blank filler and invalid byte written as its Go escape; ZWJ and ZWNJ, which shape text, and the prefixed concatenation marks, which have a visible glyph, are kept.
 func Escape(text string) Printed {
 	return Printed{text: escapeControls(text, false)}
 }

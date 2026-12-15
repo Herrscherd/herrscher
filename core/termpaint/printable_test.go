@@ -67,7 +67,6 @@ func TestPrintableLeavesTheNeighboursOfBidiControlsIntact(t *testing.T) {
 		0x061b,
 		0x2027,
 		0x2030,
-		0x2065,
 		0x202f,
 		0x200d,
 		0x200c,
@@ -162,9 +161,7 @@ func TestPrintableLeavesTheNeighboursOfInvisibleFormatsIntact(t *testing.T) {
 	neighbours := []rune{
 		0x200a,
 		0x205f,
-		0x2065,
 		0x1bca4,
-		0xe0080,
 	}
 	for _, char := range neighbours {
 		if got := escapeText(string(char)); got != string(char) {
@@ -184,6 +181,11 @@ func TestPrintableWritesUnassignedDefaultIgnorablesAsVisibleEscapes(t *testing.T
 		{name: "unassigned tag block start", in: "a\U000e0000b", want: `a\U000e0000b`},
 		{name: "unassigned tag block, lower bound of the gap", in: "a\U000e0002b", want: `a\U000e0002b`},
 		{name: "unassigned tag block, upper bound of the gap", in: "a\U000e001fb", want: `a\U000e001fb`},
+		{name: "unassigned invisible operator between U+2064 and U+2066", in: "a\u2065b", want: `a\u2065b`},
+		{name: "unassigned tag block tail, lower bound", in: "a\U000e0080b", want: `a\U000e0080b`},
+		{name: "unassigned tag block tail, upper bound", in: "a\U000e00ffb", want: `a\U000e00ffb`},
+		{name: "unassigned plane 14 tail, lower bound", in: "a\U000e01f0b", want: `a\U000e01f0b`},
+		{name: "unassigned plane 14 tail, upper bound", in: "a\U000e0fffb", want: `a\U000e0fffb`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -199,12 +201,37 @@ func TestPrintableLeavesTheNeighboursOfUnassignedDefaultIgnorablesIntact(t *test
 		0xffee,
 		0xffef,
 		0xfffc,
+		0xe0100,
+		0xe01ef,
 	}
 	for _, char := range neighbours {
 		if got := escapeText(string(char)); got != string(char) {
 			t.Errorf("Escape(U+%04X) = %q, want it unchanged", char, got)
 		}
 	}
+}
+
+func TestPrintableEscapesEveryUnassignedDefaultIgnorable(t *testing.T) {
+	visited := 0
+	for char := rune(0); char <= unicode.MaxRune; char++ {
+		if !unicode.Is(unicode.Other_Default_Ignorable_Code_Point, char) || !isUnassigned(char) {
+			continue
+		}
+		visited++
+		if got := escapeText(string(char)); got == string(char) {
+			t.Errorf("Escape(U+%04X) = %q, want the unassigned default ignorable escaped", char, got)
+		}
+	}
+	if visited == 0 {
+		t.Fatal("no unassigned default ignorable found, the Unicode tables are not read")
+	}
+}
+
+func isUnassigned(char rune) bool {
+	assigned := []*unicode.RangeTable{unicode.L, unicode.M, unicode.N, unicode.P, unicode.S, unicode.Z, unicode.Cc, unicode.Cf, unicode.Co, unicode.Cs}
+	return !slices.ContainsFunc(assigned, func(table *unicode.RangeTable) bool {
+		return unicode.Is(table, char)
+	})
 }
 
 func TestPrintableLeavesThePrefixedConcatenationMarksIntact(t *testing.T) {

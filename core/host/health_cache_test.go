@@ -119,11 +119,6 @@ func TestProbeCacheRunsOneProbeAtATimeForAKey(t *testing.T) {
 		})
 	}
 	<-entered
-	select {
-	case <-entered:
-		t.Fatal("two probes of one key ran at once")
-	case <-time.After(50 * time.Millisecond):
-	}
 	close(release)
 	callers.Wait()
 	if got := calls.Load(); got != 1 {

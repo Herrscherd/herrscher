@@ -93,7 +93,7 @@ func tailWithin(text string, limit int) string {
 	if newline := strings.IndexByte(tail, '\n'); newline >= 0 && newline < len(tail)-1 {
 		return tail[newline+1:]
 	}
-	for start := 0; start < len(tail); start++ {
+	for start := range len(tail) {
 		if utf8.RuneStart(tail[start]) {
 			return tail[start:]
 		}

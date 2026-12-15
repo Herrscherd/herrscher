@@ -36,8 +36,8 @@ func gitGlobalValue(t *testing.T, key string) string {
 }
 
 func configPairsFor(env []string, key string) []string {
-	names := map[string]string{}
-	values := map[string]string{}
+	names := make(map[string]string)
+	values := make(map[string]string)
 	for _, entry := range env {
 		name, value, _ := strings.Cut(entry, "=")
 		if index, found := strings.CutPrefix(name, "GIT_CONFIG_KEY_"); found {

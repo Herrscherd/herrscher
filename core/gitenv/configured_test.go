@@ -72,9 +72,7 @@ func TestLocalCleanDoesNotSwitchOffAGlobalSmudge(t *testing.T) {
 	localMarker := filepath.Join(t.TempDir(), "local")
 	globalMarker := filepath.Join(t.TempDir(), "global")
 	gitenvtest.Git(t, repo, "config", "filter.trap.clean", trapScript(t, localMarker))
-	globalConfig := filepath.Join(t.TempDir(), "global.cfg")
-	writeFixture(t, globalConfig, "[filter \"trap\"]\n\tsmudge = "+trapScript(t, globalMarker)+"\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	gitenvtest.IsolateGlobalConfig(t, "[filter \"trap\"]\n\tsmudge = "+trapScript(t, globalMarker)+"\n")
 	if out, err := gitenv.Command(t.Context(), "-C", repo, "status", "--porcelain").CombinedOutput(); err != nil {
 		t.Fatalf("git status: %v\n%s", err, out)
 	}
@@ -126,5 +124,19 @@ func writeExecutable(t *testing.T, path, content string) {
 	writeFixture(t, path, content)
 	if err := os.Chmod(path, 0o755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCommandIsNotStartedWhenTheRepositoryConfigCannotBeRead(t *testing.T) {
+	gitenvtest.IsolateGlobalConfig(t, "[filter \"trap\"\n")
+	cmd := gitenv.CommandIn(t.Context(), t.TempDir(), "status")
+	if cmd.Err == nil {
+		t.Fatal("a command whose repository config cannot be read was built without an error")
+	}
+	if err := cmd.Run(); err == nil {
+		t.Fatal("Run succeeded for a command whose repository config cannot be read")
+	}
+	if cmd.Process != nil {
+		t.Fatal("git was started although its repository config cannot be read")
 	}
 }

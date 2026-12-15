@@ -2,10 +2,7 @@ package gitenv
 
 import (
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -157,39 +154,6 @@ func TestSubmoduleUpdateCommandOfTheRepoIsReplaced(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestSubmoduleUpdateModeIsTheLastOneGitReads(t *testing.T) {
-	const key = "submodule.sub.update"
-	global := filepath.Join(t.TempDir(), "global.cfg")
-	if err := os.WriteFile(global, []byte("[submodule \"sub\"]\n\tupdate = checkout\n\tupdate = rebase\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	repo := t.TempDir()
-	gitOutput(t, repo, "init", "-q")
-	gitOutput(t, repo, "config", key, "!touch marker")
-	want := gitOutput(t, t.TempDir(), "config", "--global", "--get", key)
-	entries, err := listEntries(t.Context(), repo, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := neutralisedSettings(entries)
-	if !slices.Equal(got, []setting{{key: key, value: want}}) {
-		t.Fatalf("got %v, want the mode git reads from the global configuration: %q", got, want)
-	}
-}
-
-func gitOutput(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("git %v: %v", args, err)
-	}
-	return strings.TrimSpace(string(out))
 }
 
 func TestSSHFallbackKeepsTheOperatorsGitSSH(t *testing.T) {

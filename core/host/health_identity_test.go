@@ -59,8 +59,8 @@ func TestGatewayCheckCarriesTheDeclaredIdentity(t *testing.T) {
 func vendorAndProfileChecks(t *testing.T, probes []health.Probe) map[string]health.Check {
 	t.Helper()
 	checks := make(map[string]health.Check, len(probes))
-	for _, probe := range probes {
-		checks[string(probe.Check.Account)] = probe.Check
+	for index := range probes {
+		checks[string(probes[index].Check.Account)] = probes[index].Check
 	}
 	vendor, hasVendor := checks[""]
 	account, hasAccount := checks["work"]

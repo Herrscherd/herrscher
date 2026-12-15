@@ -73,10 +73,11 @@ func TestSessionRevertRefusesAFileReplacedBeforeTheRead(t *testing.T) {
 	writeFile(t, file, "seen\n")
 	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
 	seams := revertSeams{beforeRootOpen: func(path string) {
-		if err := os.Remove(path); err != nil {
+		replacement := path + ".replacement"
+		writeFile(t, replacement, "seen\n")
+		if err := os.Rename(replacement, path); err != nil {
 			t.Fatal(err)
 		}
-		writeFile(t, path, "seen\n")
 	}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)

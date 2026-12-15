@@ -78,7 +78,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
-	if !answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":allow") {
+	if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":allow"); err != nil || !handled {
 		t.Fatal("the allow button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -212,7 +212,7 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	if strings.Contains(listed, "hunter2") || !strings.Contains(listed, "mail.password") {
 		t.Fatalf("approve list = %s, want the key without its value", listed)
 	}
-	answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
 	awaitAsk(t, out)
 }
 
@@ -245,7 +245,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	approvals.warn = &bytes.Buffer{}
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
 	awaitAsk(t, out)
 
 	replay := journal.catchUp(EventCursor{Session: "s1"}, journal.current())
@@ -279,7 +279,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
 		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
 	}
-	if !answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny") {
+	if handled, err := answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -308,7 +308,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	readStreamedEvents(t, client, 2)
 
 	gate.shut()
-	if !answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny") {
+	if handled, err := answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)

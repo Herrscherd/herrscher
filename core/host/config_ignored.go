@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -9,15 +10,33 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-const fallbackParam = "Fallback"
+const (
+	fallbackParam = "Fallback"
 
-func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key string, ignored []config.IgnoredValue) {
+	fallbackUnsetKey clitext.Key = "config.fallback.unset"
+	fallbackOffKey   clitext.Key = "config.fallback.off"
+	fallbackAskKey   clitext.Key = "config.fallback.ask"
+)
+
+func fallbackKey(fallback config.Fallback) clitext.Key {
+	switch fallback {
+	case config.FallbackUnset:
+		return fallbackUnsetKey
+	case config.FallbackOff:
+		return fallbackOffKey
+	case config.FallbackAsk:
+		return fallbackAskKey
+	}
+	return fallbackUnsetKey
+}
+
+func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key clitext.Key, ignored []config.IgnoredValue) {
 	for _, value := range ignored {
 		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,
 			valueParam:    value.Shown(),
 			detailParam:   value.Reason,
-			fallbackParam: messages.text(lang(), "config.fallback."+value.Fallback.String(), nil),
+			fallbackParam: messages.text(lang(), fallbackKey(value.Fallback), nil),
 		})
 	}
 }

@@ -28,7 +28,7 @@ type prFault struct {
 }
 
 func (p sessionPRs) faultError(language i18n.Language, err error, facts prFacts) error {
-	for _, fault := range sessionPRFaults {
+	for _, fault := range sessionPRFaults() {
 		if !fault.matches(err, facts) {
 			continue
 		}
@@ -47,9 +47,9 @@ func whenErr(target error) func(error, prFacts) bool {
 	}
 }
 
-func whenType[T error]() func(error, prFacts) bool {
+func whenType[kind error]() func(error, prFacts) bool {
 	return func(err error, _ prFacts) bool {
-		_, ok := errors.AsType[T](err)
+		_, ok := errors.AsType[kind](err)
 		return ok
 	}
 }
@@ -61,7 +61,7 @@ func whenNumbered(matches func(error, prFacts) bool) func(error, prFacts) bool {
 }
 
 func noParams(sessionPRs, i18n.Language, error, prFacts) (clitext.Params, error) {
-	return nil, nil
+	return clitext.Params{}, nil
 }
 
 func forgeParams(sessionPRs, i18n.Language, error, prFacts) (clitext.Params, error) {
@@ -84,9 +84,9 @@ func valueParams(_ sessionPRs, _ i18n.Language, _ error, facts prFacts) (clitext
 	return clitext.Params{clitext.ParamValue: escapeLine(facts.value)}, nil
 }
 
-func mergeRefusedParams(p sessionPRs, language i18n.Language, err error, facts prFacts) (clitext.Params, error) {
+func mergeRefusedParams(prs sessionPRs, language i18n.Language, err error, facts prFacts) (clitext.Params, error) {
 	refused, _ := errors.AsType[*contracts.ForgeMergeRefusedError](err)
-	word, wordErr := p.mergeWord(language, refused.State)
+	word, wordErr := prs.mergeWord(language, refused.State)
 	if wordErr != nil {
 		return nil, wordErr
 	}
@@ -130,31 +130,33 @@ func deadlineExceeded(err error, _ prFacts) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
-var sessionPRFaults = []prFault{
-	{matches: whenErr(errPRReplyRefused), key: errPRReplyRefused.key, params: noParams},
-	{matches: deadlineExceeded, key: clitext.SessionPRTimedOut, params: noParams},
-	{matches: whenErr(contracts.ErrForgeNotConnected), key: clitext.SessionPRNotConnected, params: forgeParams},
-	{matches: whenErr(contracts.ErrForgeUnauthorized), key: clitext.SessionPRUnauthorized, params: forgeParams},
-	{matches: whenErr(contracts.ErrForgeForbidden), key: clitext.SessionPRForbidden, params: noParams},
-	{matches: whenErr(contracts.ErrForgeNotFound), key: clitext.SessionPRForgeNotFound, params: noParams},
-	{matches: whenType[*contracts.ForgeRateLimitedError](), key: clitext.SessionPRRateLimited, params: rateLimitedParams},
-	{matches: whenErr(contracts.ErrForgeWrongHost), key: clitext.SessionPRWrongHost, params: wrongHostParams},
-	{matches: whenErr(forgeport.ErrNoPlugin), key: clitext.SessionPRForgeMissing, params: noParams},
-	{matches: whenErr(forge.ErrTooManyPages), key: clitext.SessionPRPagesExceeded, params: pagesParams},
-	{matches: whenErr(errPRNoBase), key: errPRNoBase.key, params: noParams},
-	{matches: isNoOrigin, key: clitext.SessionPRNoOrigin, params: originPathParams},
-	{matches: whenErr(contracts.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid, params: errParams},
-	{matches: isOriginRead, key: clitext.SessionPROriginRead, params: originReadParams},
-	{matches: whenErr(connectors.ErrRepositoryRefused), key: clitext.SessionPRRepositoryRefused, params: noParams},
-	{matches: whenType[gitenv.RemoteRedirectionError](), key: clitext.SessionPRRedirected, params: noParams},
-	{matches: whenErr(state.ErrPullRequestMismatch), key: clitext.SessionPRRecordMismatch, params: noParams},
-	{matches: whenErr(contracts.ErrEmptyComment), key: clitext.SessionPRCommentEmpty, params: noParams},
-	{matches: whenErr(contracts.ErrInvalidRef), key: clitext.SessionPRRefInvalid, params: noParams},
-	{matches: whenErr(contracts.ErrInvalidDiffPath), key: clitext.SessionPRDiffPathInvalid, params: valueParams},
-	{matches: whenErr(contracts.ErrInvalidDiffLine), key: clitext.SessionPRDiffLineInvalid, params: valueParams},
-	{matches: whenErr(contracts.ErrInvalidDiffSide), key: clitext.SessionPRDiffSideInvalid, params: valueParams},
-	{matches: whenNumbered(whenErr(contracts.ErrHeadMoved)), key: clitext.SessionPRHeadMoved, params: headParams},
-	{matches: whenNumbered(whenErr(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: numberParams},
-	{matches: whenNumbered(whenType[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: mergeRefusedParams},
-	{matches: whenNumbered(whenErr(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: numberParams},
+func sessionPRFaults() []prFault {
+	return []prFault{
+		{matches: whenErr(errPRReplyRefused), key: errPRReplyRefused.key, params: noParams},
+		{matches: deadlineExceeded, key: clitext.SessionPRTimedOut, params: noParams},
+		{matches: whenErr(contracts.ErrForgeNotConnected), key: clitext.SessionPRNotConnected, params: forgeParams},
+		{matches: whenErr(contracts.ErrForgeUnauthorized), key: clitext.SessionPRUnauthorized, params: forgeParams},
+		{matches: whenErr(contracts.ErrForgeForbidden), key: clitext.SessionPRForbidden, params: noParams},
+		{matches: whenErr(contracts.ErrForgeNotFound), key: clitext.SessionPRForgeNotFound, params: noParams},
+		{matches: whenType[*contracts.ForgeRateLimitedError](), key: clitext.SessionPRRateLimited, params: rateLimitedParams},
+		{matches: whenErr(contracts.ErrForgeWrongHost), key: clitext.SessionPRWrongHost, params: wrongHostParams},
+		{matches: whenErr(forgeport.ErrNoPlugin), key: clitext.SessionPRForgeMissing, params: noParams},
+		{matches: whenErr(forge.ErrTooManyPages), key: clitext.SessionPRPagesExceeded, params: pagesParams},
+		{matches: whenErr(errPRNoBase), key: errPRNoBase.key, params: noParams},
+		{matches: isNoOrigin, key: clitext.SessionPRNoOrigin, params: originPathParams},
+		{matches: whenErr(contracts.ErrInvalidRepoRef), key: clitext.SessionPROriginInvalid, params: errParams},
+		{matches: isOriginRead, key: clitext.SessionPROriginRead, params: originReadParams},
+		{matches: whenErr(connectors.ErrRepositoryRefused), key: clitext.SessionPRRepositoryRefused, params: noParams},
+		{matches: whenType[gitenv.RemoteRedirectionError](), key: clitext.SessionPRRedirected, params: noParams},
+		{matches: whenErr(state.ErrPullRequestMismatch), key: clitext.SessionPRRecordMismatch, params: noParams},
+		{matches: whenErr(contracts.ErrEmptyComment), key: clitext.SessionPRCommentEmpty, params: noParams},
+		{matches: whenErr(contracts.ErrInvalidRef), key: clitext.SessionPRRefInvalid, params: noParams},
+		{matches: whenErr(contracts.ErrInvalidDiffPath), key: clitext.SessionPRDiffPathInvalid, params: valueParams},
+		{matches: whenErr(contracts.ErrInvalidDiffLine), key: clitext.SessionPRDiffLineInvalid, params: valueParams},
+		{matches: whenErr(contracts.ErrInvalidDiffSide), key: clitext.SessionPRDiffSideInvalid, params: valueParams},
+		{matches: whenNumbered(whenErr(contracts.ErrHeadMoved)), key: clitext.SessionPRHeadMoved, params: headParams},
+		{matches: whenNumbered(whenErr(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: numberParams},
+		{matches: whenNumbered(whenType[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: mergeRefusedParams},
+		{matches: whenNumbered(whenErr(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: numberParams},
+	}
 }

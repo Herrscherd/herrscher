@@ -496,11 +496,11 @@ func homeOfAgent(agents *agent.Store, name string) string {
 	if agents == nil || name == "" {
 		return ""
 	}
-	a, ok := agents.Get(name)
+	found, ok := agents.Get(name)
 	if !ok {
 		return ""
 	}
-	return a.Home
+	return found.Home
 }
 
 func mcpToolPolicy(hostState *state.State) approval.Policy {

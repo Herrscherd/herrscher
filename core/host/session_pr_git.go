@@ -9,17 +9,28 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
 const (
-	originRemote   = "origin"
-	gitMissingKey  = 1
-	gitDetachedKey = 1
-	gitUnbornKey   = 1
+	originRemote     = "origin"
+	gitMissingKey    = 1
+	gitDetachedKey   = 1
+	gitUnbornKey     = 1
+	prGitStderrLimit = 4 << 10
 )
+
+func gitOptionTakesValue(option string) bool {
+	switch option {
+	case "-c", "-C", "--git-dir", "--work-tree", "--namespace":
+		return true
+	}
+	return false
+}
 
 type prOriginError struct {
 	dir   string
@@ -29,6 +40,14 @@ type prOriginError struct {
 func (e prOriginError) Error() string { return e.cause.Error() }
 
 func (e prOriginError) Unwrap() error { return e.cause }
+
+func (e prOriginError) reason() string {
+	var gitFailed prGitFailedError
+	if errors.As(e.cause, &gitFailed) && gitFailed.output != "" {
+		return gitFailed.output
+	}
+	return e.cause.Error()
+}
 
 func prOriginRepo(ctx context.Context, dir string) (contracts.ForgeRepoRef, error) {
 	raw, err := prGit(ctx, dir, nil, "config", "--get", "remote."+originRemote+".url")
@@ -124,20 +143,72 @@ func (p sessionPRs) refusePRRedirection(ctx context.Context, language i18n.Langu
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
+	gitenv.Untraced(cmd)
+	stderr := newPRGitStderr()
+	cmd.Stderr = stderr
 	out, err := cmd.Output()
+	text := strings.TrimSpace(string(out))
+	verb := prGitVerb(args)
 	if err != nil && ctx.Err() != nil {
-		return "", prGitInterruptedError{args: args, cause: ctx.Err()}
+		return "", prGitInterruptedError{verb: verb, cause: ctx.Err()}
 	}
-	return strings.TrimSpace(string(out)), err
+	if clitext.IsGitRefusal(err) {
+		return text, err
+	}
+	var exited *exec.ExitError
+	if errors.As(err, &exited) {
+		return text, prGitFailedError{verb: verb, code: exited.ExitCode(), output: prGitOutput(stderr), cause: err}
+	}
+	return text, err
 }
 
+func prGitVerb(args []string) string {
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		if gitOptionTakesValue(arg) {
+			index++
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		return arg
+	}
+	return ""
+}
+
+func newPRGitStderr() *boundedBuffer {
+	return newBoundedBuffer(prGitStderrLimit)
+}
+
+func prGitOutput(stderr *boundedBuffer) string {
+	output := redact.Output([]byte(stderr.String()))
+	if stderr.Dropped() {
+		return strings.TrimSpace(redact.TruncatedMarker + " " + output)
+	}
+	return output
+}
+
+type prGitFailedError struct {
+	verb   string
+	code   int
+	output string
+	cause  error
+}
+
+func (e prGitFailedError) Error() string {
+	return "git " + e.verb + ": " + e.cause.Error()
+}
+
+func (e prGitFailedError) Unwrap() error { return e.cause }
+
 type prGitInterruptedError struct {
-	args  []string
+	verb  string
 	cause error
 }
 
 func (e prGitInterruptedError) Error() string {
-	return "git " + strings.Join(e.args, " ") + ": " + e.cause.Error()
+	return "git " + e.verb + ": " + e.cause.Error()
 }
 
 func (e prGitInterruptedError) Unwrap() error { return e.cause }

@@ -7057,6 +7057,16 @@
     "other": "the pull request command failed: {{.Err}}"
   },
   {
+    "id": "cli.session.pr.git_failed",
+    "description": "Failure: git refused the command, its error output passed through masked and bounded",
+    "other": "the pull request command failed, git reported: {{.Output}}"
+  },
+  {
+    "id": "cli.session.pr.git_exited",
+    "description": "Failure: git refused the command without any error output, so only its exit status is given",
+    "other": "the pull request command failed, git exited with status {{.Code}}"
+  },
+  {
     "id": "cli.session.pr.forbidden",
     "description": "Failure: the forge refused the action for lack of rights",
     "other": "the forge refused access: this account lacks the rights for this action"

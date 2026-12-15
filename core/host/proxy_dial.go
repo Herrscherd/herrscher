@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"os/exec"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,7 +23,7 @@ type ProxyConn struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
 	stdout io.ReadCloser
-	stderr *syncBuffer
+	stderr *boundedBuffer
 	cancel context.CancelFunc
 	killed *atomic.Bool
 }
@@ -55,7 +54,7 @@ func DialProxy(ctx context.Context, target, bin string, channel ProxyChannel) (*
 		cancel()
 		return nil, err
 	}
-	stderr := &syncBuffer{}
+	stderr := newBoundedBuffer(proxyStderrLimit)
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		cancel()
@@ -108,25 +107,4 @@ func (c *ProxyConn) Close() error {
 		return err
 	}
 	return nil
-}
-
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf []byte
-}
-
-func (b *syncBuffer) Write(data []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.buf = append(b.buf, data...)
-	if excess := len(b.buf) - proxyStderrLimit; excess > 0 {
-		b.buf = b.buf[excess:]
-	}
-	return len(data), nil
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return string(b.buf)
 }

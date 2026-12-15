@@ -8637,6 +8637,46 @@
     "other": "{{.Count}} journal files pruned"
   },
   {
+    "id": "cli.host.connector.reason.path_not_utf8",
+    "description": "Journal reason: the local file name is not valid UTF-8",
+    "other": "the file name is not UTF-8"
+  },
+  {
+    "id": "cli.host.connector.reason.path_control",
+    "description": "Journal reason: the local file name holds a control character",
+    "other": "the file name holds a control character"
+  },
+  {
+    "id": "cli.host.connector.reason.path_invisible",
+    "description": "Journal reason: the local file name holds an invisible or format character",
+    "other": "the file name holds an invisible or format character"
+  },
+  {
+    "id": "cli.host.connector.outcome.done",
+    "description": "Journal outcome of an operation that ran",
+    "other": "done"
+  },
+  {
+    "id": "cli.host.connector.outcome.refused",
+    "description": "Journal outcome of an operation that was refused",
+    "other": "refused"
+  },
+  {
+    "id": "cli.host.connector.outcome.failed",
+    "description": "Journal outcome of an operation the connector could not carry out",
+    "other": "failed"
+  },
+  {
+    "id": "cli.host.connector.outcome.unsent",
+    "description": "Journal outcome of a write that failed before anything reached the service",
+    "other": "not sent"
+  },
+  {
+    "id": "cli.host.connector.outcome.requested",
+    "description": "Journal outcome of an instance the operator was asked to connect from a terminal",
+    "other": "requested"
+  },
+  {
     "id": "cli.host.connector.usage_tree",
     "description": "Line of the usage verb for one delegation tree",
     "other": "tree {{.Name}}: {{.Bytes}} bytes"
@@ -10755,6 +10795,16 @@
     "id": "cli.project.role.admin",
     "description": "Display name of the admin project role",
     "other": "admin"
+  },
+  {
+    "id": "cli.project.role.write",
+    "description": "Display name of the write project role",
+    "other": "write"
+  },
+  {
+    "id": "cli.project.role.read",
+    "description": "Display name of the read project role",
+    "other": "read"
   },
   {
     "id": "cli.project.hint_role",

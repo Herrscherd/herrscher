@@ -112,11 +112,14 @@ func (e *JournalError) Error() string {
 func (e *JournalError) Unwrap() []error { return []error{e.sentinel(), e.Cause} }
 
 func withReason(entry Entry, err error, fallback Reason) Entry {
+	pathErr, isPathFault := errors.AsType[*InvalidLocalPathError](err)
 	switch {
 	case errors.Is(err, ErrOperatorOnly):
 		entry.Reason = ReasonOperatorOnly
 	case errors.Is(err, ErrJournalFull):
 		entry.Reason = ReasonJournalFull
+	case isPathFault:
+		entry.Reason = pathErr.Reason
 	default:
 		entry.Reason, entry.Cause = fallback, err.Error()
 	}

@@ -507,7 +507,7 @@ func (r *Registry) helpText(translator *clitext.Translator, helpKey string) (str
 	if helpKey == "" {
 		return "", nil
 	}
-	return translator.Render(clitext.Key(helpKey), r.helpParams[clitext.Key(helpKey)])
+	return translator.Render(clitext.ExternalKey(helpKey), r.helpParams[clitext.ExternalKey(helpKey)])
 }
 
 func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.Param, error) {

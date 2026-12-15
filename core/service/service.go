@@ -857,7 +857,7 @@ func renderHelp(translator *clitext.Translator, key string) (string, error) {
 	if key == "" {
 		return "", nil
 	}
-	return translator.Render(clitext.Key(key), nil)
+	return translator.Render(clitext.ExternalKey(key), nil)
 }
 
 // Install runs the install plan for the current OS: it writes the unit/launcher

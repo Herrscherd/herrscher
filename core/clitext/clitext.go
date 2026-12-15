@@ -27,6 +27,13 @@ var locales embed.FS
 // Key names one message of the command line.
 type Key = localized.Key
 
+// ExternalKey turns a message key that a plugin or an external contract supplies
+// into a Key. Rendering refuses a key that no keys file declares, with
+// ErrUndeclaredKey.
+func ExternalKey(raw string) Key {
+	return Key(raw)
+}
+
 // Params carries the named arguments of a message. Each entry fills the
 // {{.Name}} field of that name, and a count entry, named Count, selects the
 // plural form. Values are strings, booleans or integers.

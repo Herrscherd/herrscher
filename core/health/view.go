@@ -292,7 +292,7 @@ func connectorFacts(connector *Connector, text *renderer) string {
 	case connector.Command != "":
 		line := text.key(clitext.HealthConnectorNoTool, clitext.Params{clitext.ParamCommand: connector.Command, clitext.ParamName: connector.Name, clitext.ParamCount: connector.Count})
 		if connector.Remedy != "" {
-			line += " " + text.key(clitext.Key(connector.Remedy), nil)
+			line += " " + text.key(clitext.ExternalKey(connector.Remedy), nil)
 		}
 		return line
 	}

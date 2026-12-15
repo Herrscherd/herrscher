@@ -277,7 +277,9 @@ func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.
 	run := contracts.SignInRun{
 		Secrets:  secrets,
 		Terminal: contracts.SignInTerminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Text:     func(key string, params map[string]any) string { return translator.Text(clitext.Key(key), params) },
+		Text: func(key string, params map[string]any) string {
+			return translator.Text(clitext.ExternalKey(key), params)
+		},
 	}
 	return host.ConnectorTerminalSignIn(ctx, service, instance, run, commit)
 }
@@ -328,7 +330,7 @@ func askSecret(messages *clitext.Messages, lang i18n.Language, setting contracts
 		return "", renderError(messages, lang, errConnectorSecret, clitext.ConnectorSecretMissing, clitext.Params{clitext.ParamName: envName})
 	}
 	translator := messages.For(lang)
-	prompt := translator.Text(clitext.ConnectorPrompt, clitext.Params{clitext.ParamHelp: translator.Text(clitext.Key(setting.Help), nil)})
+	prompt := translator.Text(clitext.ConnectorPrompt, clitext.Params{clitext.ParamHelp: translator.Text(clitext.ExternalKey(setting.Help), nil)})
 	secret, typed, err := typedWithoutEcho(prompt)
 	if err != nil {
 		return "", err

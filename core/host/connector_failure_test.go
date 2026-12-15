@@ -13,7 +13,7 @@ import (
 
 type keyedFailureError struct {
 	cause  error
-	key    string
+	key    clitext.Key
 	params map[string]any
 }
 
@@ -21,7 +21,7 @@ func (f keyedFailureError) Error() string { return f.cause.Error() }
 
 func (f keyedFailureError) Unwrap() error { return f.cause }
 
-func (f keyedFailureError) MessageKey() string { return f.key }
+func (f keyedFailureError) MessageKey() clitext.Key { return f.key }
 
 func (f keyedFailureError) MessageParams() map[string]any { return f.params }
 

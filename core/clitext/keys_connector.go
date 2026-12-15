@@ -46,6 +46,14 @@ const (
 	HostConnectorReasonFailed               = "cli.host.connector.reason.failed"
 	HostConnectorReasonCopyNotPlaced        = "cli.host.connector.reason.copy_not_placed"
 	HostConnectorReasonPruned               = "cli.host.connector.reason.pruned"
+	HostConnectorReasonPathNotUTF8          = "cli.host.connector.reason.path_not_utf8"
+	HostConnectorReasonPathControl          = "cli.host.connector.reason.path_control"
+	HostConnectorReasonPathInvisible        = "cli.host.connector.reason.path_invisible"
+	HostConnectorOutcomeDone                = "cli.host.connector.outcome.done"
+	HostConnectorOutcomeRefused             = "cli.host.connector.outcome.refused"
+	HostConnectorOutcomeFailed              = "cli.host.connector.outcome.failed"
+	HostConnectorOutcomeUnsent              = "cli.host.connector.outcome.unsent"
+	HostConnectorOutcomeRequested           = "cli.host.connector.outcome.requested"
 	HostConnectorUsageTree                  = "cli.host.connector.usage_tree"
 	HostConnectorUsageTotal                 = "cli.host.connector.usage_total"
 	HostConnectorPruned                     = "cli.host.connector.pruned"
@@ -178,6 +186,14 @@ func connectorKeys() map[Key][]string {
 		HostConnectorReasonFailed:               nil,
 		HostConnectorReasonCopyNotPlaced:        nil,
 		HostConnectorReasonPruned:               {ParamCount},
+		HostConnectorReasonPathNotUTF8:          nil,
+		HostConnectorReasonPathControl:          nil,
+		HostConnectorReasonPathInvisible:        nil,
+		HostConnectorOutcomeDone:                nil,
+		HostConnectorOutcomeRefused:             nil,
+		HostConnectorOutcomeFailed:              nil,
+		HostConnectorOutcomeUnsent:              nil,
+		HostConnectorOutcomeRequested:           nil,
 		HostConnectorUsageTree:                  {ParamName, ParamBytes},
 		HostConnectorUsageTotal:                 {ParamBytes, ParamLimit},
 		HostConnectorPruned:                     {ParamCount, ParamBytes},

@@ -166,13 +166,13 @@ func (request probeRequest) result(result contracts.SetupResult) probeResult {
 	case contracts.SetupCommandMissing:
 		return failed(clitext.SetupCLIMissing, name)
 	case contracts.SetupPassed:
-		return passed(clitext.Key(result.Message.Key), request.redactedParams(result.Message.Params))
+		return passed(clitext.ExternalKey(result.Message.Key), request.redactedParams(result.Message.Params))
 	case contracts.SetupFailed:
 	}
 	if result.Message.Key == "" {
 		return probeError(errNoProbeMessage)
 	}
-	return failed(clitext.Key(result.Message.Key), request.redactedParams(result.Message.Params))
+	return failed(clitext.ExternalKey(result.Message.Key), request.redactedParams(result.Message.Params))
 }
 
 func (request probeRequest) redactedParams(params map[string]any) clitext.Params {

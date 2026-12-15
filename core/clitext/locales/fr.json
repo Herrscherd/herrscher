@@ -1780,7 +1780,7 @@
   {
     "id": "cli.session.account.vendor_default",
     "description": "Libellé de compte : le compte par défaut du fournisseur, quand aucun profil n'est choisi",
-    "other": "le défaut du vendeur"
+    "other": "le défaut du fournisseur"
   },
   {
     "id": "cli.session.account.native",
@@ -8622,6 +8622,46 @@
     "other": "{{.Count}} fichiers du journal retirés"
   },
   {
+    "id": "cli.host.connector.reason.path_not_utf8",
+    "description": "Raison du journal : le nom de fichier local n'est pas en UTF-8 valide",
+    "other": "le nom du fichier n'est pas en UTF-8"
+  },
+  {
+    "id": "cli.host.connector.reason.path_control",
+    "description": "Raison du journal : le nom de fichier local contient un caractère de contrôle",
+    "other": "le nom du fichier contient un caractère de contrôle"
+  },
+  {
+    "id": "cli.host.connector.reason.path_invisible",
+    "description": "Raison du journal : le nom de fichier local contient un caractère invisible ou de format",
+    "other": "le nom du fichier contient un caractère invisible ou de format"
+  },
+  {
+    "id": "cli.host.connector.outcome.done",
+    "description": "Résultat du journal d'une opération qui a tourné",
+    "other": "fait"
+  },
+  {
+    "id": "cli.host.connector.outcome.refused",
+    "description": "Résultat du journal d'une opération refusée",
+    "other": "refusé"
+  },
+  {
+    "id": "cli.host.connector.outcome.failed",
+    "description": "Résultat du journal d'une opération que le connecteur n'a pas pu mener à bout",
+    "other": "échoué"
+  },
+  {
+    "id": "cli.host.connector.outcome.unsent",
+    "description": "Résultat du journal d'une écriture échouée avant tout envoi au service",
+    "other": "non envoyé"
+  },
+  {
+    "id": "cli.host.connector.outcome.requested",
+    "description": "Résultat du journal d'une instance que l'opérateur doit connecter depuis un terminal",
+    "other": "demandé"
+  },
+  {
     "id": "cli.host.connector.usage_tree",
     "description": "Line of the usage verb for one delegation tree",
     "other": "arbre {{.Name}} : {{.Bytes}} octets"
@@ -10730,6 +10770,16 @@
     "id": "cli.project.role.admin",
     "description": "Nom affiché du rôle admin d'un projet",
     "other": "admin"
+  },
+  {
+    "id": "cli.project.role.write",
+    "description": "Nom affiché du rôle écriture d'un projet",
+    "other": "écriture"
+  },
+  {
+    "id": "cli.project.role.read",
+    "description": "Nom affiché du rôle lecture d'un projet",
+    "other": "lecture"
   },
   {
     "id": "cli.project.hint_role",

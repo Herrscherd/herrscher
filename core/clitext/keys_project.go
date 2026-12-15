@@ -35,6 +35,8 @@ const (
 	CmdParamProjectKind              = "cli.help.param.project.kind"
 	CmdParamProjectRef               = "cli.help.param.project.ref"
 	ProjectRoleLabelAdmin            = "cli.project.role.admin"
+	ProjectRoleLabelWrite            = "cli.project.role.write"
+	ProjectRoleLabelRead             = "cli.project.role.read"
 
 	ProjectRow              = "cli.project.row"
 	ProjectListEmpty        = "cli.project.list_empty"
@@ -103,6 +105,8 @@ func projectKeys() map[Key][]string {
 		ProjectHintMember:                nil,
 		ProjectHintHost:                  nil,
 		ProjectRoleLabelAdmin:            nil,
+		ProjectRoleLabelWrite:            nil,
+		ProjectRoleLabelRead:             nil,
 		ProjectHintRole:                  {ParamAllowed},
 		ProjectHintVisibility:            {ParamAllowed},
 		ProjectHintElementRef:            nil,
@@ -155,9 +159,4 @@ func projectKeys() map[Key][]string {
 		ProjectCallerUnlinked:            nil,
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
-}
-
-// ProjectRoleLabel names the catalog key that renders a project role in the language of the caller.
-func ProjectRoleLabel(role string) Key {
-	return Key("cli.project.role." + role)
 }

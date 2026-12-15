@@ -142,7 +142,7 @@ func (m *hostMessages) causeSeparator(lang i18n.Language) string {
 }
 
 func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {
-	text, err := m.Text(lang, localized.Key(key), params)
+	text, err := m.Text(lang, clitext.ExternalKey(key), params)
 	if err != nil {
 		slog.Error("host message does not render in english", "key", key, "err", err)
 		return err.Error()

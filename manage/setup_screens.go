@@ -214,10 +214,10 @@ func (model *setupModel) headingRows(mod *setupModule) []setupRow {
 	screen := mod.screen()
 	var rows []setupRow
 	if screen.Title != "" {
-		rows = append(rows, line(toneBold, model.text(clitext.Key(screen.Title), nil)))
+		rows = append(rows, line(toneBold, model.text(clitext.ExternalKey(screen.Title), nil)))
 	}
 	if screen.Intro != "" {
-		rows = append(rows, line(toneDim, model.text(clitext.Key(screen.Intro), nil)))
+		rows = append(rows, line(toneDim, model.text(clitext.ExternalKey(screen.Intro), nil)))
 	}
 	if len(screen.Modes) > 1 {
 		for index := range screen.Modes {
@@ -232,7 +232,7 @@ func (model *setupModel) headingRows(mod *setupModule) []setupRow {
 
 func (model *setupModel) modeRow(mod *setupModule, index int) setupRow {
 	mode := &mod.screen().Modes[index]
-	label, hint := clitext.Key(mode.Label), clitext.Key(mode.Hint)
+	label, hint := clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
 	if mode.Form == contracts.LoginKey && label == "" {
 		label, hint = clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
 	}
@@ -243,11 +243,11 @@ func (model *setupModel) optionalText(key string) string {
 	if key == "" {
 		return ""
 	}
-	return model.text(clitext.Key(key), nil)
+	return model.text(clitext.ExternalKey(key), nil)
 }
 
 func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode, field *contracts.SetupField) setupRow {
-	label := clitext.Key(field.Label)
+	label := clitext.ExternalKey(field.Label)
 	if mode.Form == contracts.LoginKey && label == "" {
 		label = clitext.SetupAPIKey
 	}
@@ -257,7 +257,7 @@ func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode
 func (model *setupModel) checkLabel(mode *contracts.SetupMode) string {
 	switch {
 	case mode.Action != "":
-		return model.text(clitext.Key(mode.Action), nil)
+		return model.text(clitext.ExternalKey(mode.Action), nil)
 	case mode.Form == contracts.LoginKey:
 		return model.text(clitext.SetupCheckKey, nil)
 	}
@@ -576,7 +576,7 @@ func (model *setupModel) moduleSection(mod *setupModule) hubSection {
 
 func (model *setupModel) moduleState(mod *setupModule) sectionState {
 	if message := model.refusal(mod); message != nil {
-		return sectionState{tone: toneBad, text: model.text(clitext.Key(message.Key), message.Params)}
+		return sectionState{tone: toneBad, text: model.text(clitext.ExternalKey(message.Key), message.Params)}
 	}
 	if summary := model.summary(mod); summary != "" {
 		return sectionState{tone: toneOK, text: summary}

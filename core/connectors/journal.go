@@ -126,6 +126,12 @@ const (
 	ReasonCopyNotPlaced Reason = "copy_not_placed"
 	// ReasonPruned is a prune of the journal, whose removed files the entry counts.
 	ReasonPruned Reason = "pruned"
+	// ReasonPathNotUTF8 is a local file name that is not valid UTF-8.
+	ReasonPathNotUTF8 Reason = "path_not_utf8"
+	// ReasonPathControl is a local file name holding a control character.
+	ReasonPathControl Reason = "path_control"
+	// ReasonPathInvisible is a local file name holding an invisible or format character.
+	ReasonPathInvisible Reason = "path_invisible"
 )
 
 // Outcome is how a journaled operation ended.

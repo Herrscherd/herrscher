@@ -26,7 +26,8 @@ func notesConnector(store *memoryNotes) *contracts.Connector {
 	target := contracts.OperationParam{Name: "book", Help: "notes.param.book", Role: contracts.ParamTarget, Required: true}
 	key := contracts.OperationParam{Name: "key", Help: "notes.param.key", Role: contracts.ParamScopedPath, Required: true}
 	text := contracts.OperationParam{Name: "text", Help: "notes.param.text", Role: contracts.ParamValue, Required: true}
-	return contracts.NewConnector("notes",
+	return contracts.NewConnector(
+		"notes",
 		[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
 		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryNotes, error) {
 			return store, nil
@@ -134,7 +135,7 @@ func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
 		t.Fatalf("the note changed to %q", saved)
 	}
 	out, err := rig.dispatch(t, "notes", "log")
-	if err != nil || !strings.Contains(out, "put mine:ideas/today  refused") {
+	if err != nil || !strings.Contains(out, "put mine:ideas/today  refusé") {
 		t.Fatalf("notes log = %q, %v, want the refused write journaled", out, err)
 	}
 }

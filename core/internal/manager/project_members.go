@@ -213,7 +213,19 @@ func allowedParams[T ~string](values []T) clitext.Params {
 }
 
 func (h *Handler) roleLabel(role state.ProjectRole) string {
-	return h.text(clitext.ProjectRoleLabel(string(role)), nil)
+	return h.text(projectRoleLabelKey(role), nil)
+}
+
+func projectRoleLabelKey(role state.ProjectRole) clitext.Key {
+	switch role {
+	case state.ProjectRoleAdmin:
+		return clitext.ProjectRoleLabelAdmin
+	case state.ProjectRoleWrite:
+		return clitext.ProjectRoleLabelWrite
+	case state.ProjectRoleRead:
+		return clitext.ProjectRoleLabelRead
+	}
+	return ""
 }
 
 func (h *Handler) requiredInput(input contracts.Input, field string, hint clitext.Key) (string, error) {

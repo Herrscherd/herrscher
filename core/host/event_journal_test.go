@@ -270,7 +270,6 @@ func TestEventSocketMarksDroppedLines(t *testing.T) {
 	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 	defer es.closeAll()
 	reader := subscribeToSocket(t, es, nil)
-	time.Sleep(cursorWait * 2)
 	for idx := range subscriberBuffer * 2 {
 		es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: strconv.Itoa(idx)})
 	}

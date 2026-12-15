@@ -198,8 +198,11 @@ func TestForwardUnknownVerbWithoutDaemon(t *testing.T) {
 	if handled {
 		t.Fatal("handled = true, want false with no daemon listening")
 	}
-	if err != nil || out != "" {
-		t.Fatalf("forwardUnknownVerb = (%q, %v), want empty and no error", out, err)
+	if out != "" {
+		t.Fatalf("forwardUnknownVerb out = %q, want empty", out)
+	}
+	if err == nil {
+		t.Fatal("forwardUnknownVerb err = nil with no daemon listening, want the absent-socket error")
 	}
 }
 

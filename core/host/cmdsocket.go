@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"sync"
@@ -51,7 +52,10 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return "", true, ctxErr
 		}
-		return "", false, nil
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketAbsent, map[string]any{pathParam: path})
+		}
+		return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path})
 	}
 	defer closeRead(conn)
 	stopClose := closeOnDone(ctx, conn)

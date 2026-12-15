@@ -163,6 +163,16 @@
     "other": "socket de commande : décodage de la réponse impossible"
   },
   {
+    "id": "command.socket_absent",
+    "description": "Aucun démon n'écoute parce que son socket de commandes n'existe pas, Path nomme ce socket",
+    "other": "aucun démon herrscher n'écoute : son socket de commandes {{.Path}} n'existe pas"
+  },
+  {
+    "id": "command.socket_dial",
+    "description": "Le socket de commandes existe mais son démon refuse ou coupe la connexion, Path nomme ce socket, Detail porte la cause",
+    "other": "socket de commandes {{.Path}} : le démon a refusé ou coupé la connexion : {{.Detail}}"
+  },
+  {
     "id": "compaction.at",
     "description": "A compaction failure at the threshold, Detail carries the cause",
     "other": "compactAt"
@@ -1072,6 +1082,11 @@
     "id": "approval.session_full",
     "description": "Trop de demandes d'outils d'une même session attendent déjà un opérateur, celle-ci est donc refusée, Request nomme l'outil et son sujet, Session nomme la session, Limit porte le maximum",
     "other": "herrscher : {{.Request}} a été refusé : la session « {{.Session}} » a déjà {{.Limit}} appels d'outils qui sont en attente d'un humain, c'est la limite ; attendez leurs réponses, et demandez moins de choses à la fois"
+  },
+  {
+    "id": "approval.pick_not_owned",
+    "description": "Une session a voulu répondre à une demande d'outil qui appartient à une autre session, Name nomme la session qui a tenté",
+    "other": "herrscher : la session « {{.Name}} » ne peut pas répondre à cette demande d'outil : elle appartient à une autre session"
   },
   {
     "id": "approval.operator_refused",

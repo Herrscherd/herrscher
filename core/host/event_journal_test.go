@@ -313,6 +313,7 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 
 type endedConn struct {
 	net.Conn
+
 	in io.Reader
 }
 

@@ -63,9 +63,7 @@ func TestGlobalFilterStillRuns(t *testing.T) {
 	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=trap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
-	globalConfig := filepath.Join(t.TempDir(), "global.cfg")
-	writeFixture(t, globalConfig, "[filter \"trap\"]\n\tclean = "+trapScript(t, marker)+"\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	gitenvtest.IsolateGlobalConfig(t, "[filter \"trap\"]\n\tclean = "+trapScript(t, marker)+"\n")
 	if out, err := gitenv.Command(t.Context(), "-C", repo, "status", "--porcelain").CombinedOutput(); err != nil {
 		t.Fatalf("git status: %v\n%s", err, out)
 	}

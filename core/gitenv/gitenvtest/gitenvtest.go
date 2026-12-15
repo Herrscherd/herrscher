@@ -31,7 +31,7 @@ func Git(tb testing.TB, dir string, args ...string) string {
 	cmd := exec.CommandContext(context.Background(), "git")
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
-	cmd.Env = IsolatedEnv()
+	cmd.Env = IsolatedEnv(tb)
 	out, err := cmd.Output()
 	if err != nil {
 		tb.Fatalf("git %s in %s: %v", strings.Join(args, " "), dir, err)
@@ -49,10 +49,12 @@ const configFileMode fs.FileMode = 0o600
 
 const globalConfigVariable = "HERRSCHER_GITENVTEST_GLOBAL_CONFIG"
 
-// IsolatedEnv returns the git environment without steering or program variables, with the global configuration set by IsolateGlobalConfig or none by default, and no system configuration.
-func IsolatedEnv() []string {
+// IsolatedEnv returns the inherited environment without steering or program variables, with HOME and XDG_CONFIG_HOME in an empty directory of tb, the global configuration set by IsolateGlobalConfig or none by default, and no system configuration.
+func IsolatedEnv(tb testing.TB) []string {
+	tb.Helper()
+	home := tb.TempDir()
 	inherited := slices.DeleteFunc(gitenv.Environ(), namesProgram)
-	return append(inherited, "GIT_CONFIG_GLOBAL="+isolatedGlobalConfig(), "GIT_CONFIG_NOSYSTEM=1")
+	return append(inherited, "HOME="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_GLOBAL="+isolatedGlobalConfig(), "GIT_CONFIG_NOSYSTEM=1", "GIT_ATTR_NOSYSTEM=1")
 }
 
 func isolatedGlobalConfig() string {
@@ -94,11 +96,12 @@ func IsolateIdentity(tb testing.TB, name, email string) {
 	tb.Setenv("GIT_COMMITTER_EMAIL", email)
 }
 
-func isolate(tb testing.TB, path string) {
+func isolate(tb testing.TB, globalConfig string) {
 	tb.Helper()
 	tb.Setenv("HOME", tb.TempDir())
-	tb.Setenv("GIT_CONFIG_GLOBAL", path)
-	tb.Setenv(globalConfigVariable, path)
+	tb.Setenv("XDG_CONFIG_HOME", tb.TempDir())
+	tb.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	tb.Setenv(globalConfigVariable, globalConfig)
 	tb.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	tb.Setenv("LC_ALL", "C")
 }

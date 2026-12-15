@@ -472,20 +472,22 @@ func pendingApprovals(approvals *approvalTable) []PendingApproval {
 	return out
 }
 
-func answerApprovalPick(approvals *approvalTable, session, value string) bool {
+func answerApprovalPick(approvals *approvalTable, session, value string) (bool, error) {
 	if !strings.HasPrefix(value, approvalPickPrefix) {
-		return false
+		return false, nil
 	}
 	approvalID, answer, ok := parseApprovalPick(value)
 	if !ok {
-		return true
+		return false, errApprovalPickMalformed
 	}
 	answer.reason = strings.TrimSpace(answer.reason)
 	if owner, known := approvalSession(approvals, approvalID); known && owner != session {
-		return false
+		return false, nil
 	}
-	settleApproval(approvals, approvalID, answer)
-	return true
+	if !settleApproval(approvals, approvalID, answer) {
+		return false, &requestNotWaitingError{ID: approvalID}
+	}
+	return true, nil
 }
 
 func approvalPickMalformed(value string) bool {

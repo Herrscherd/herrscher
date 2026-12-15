@@ -29,8 +29,12 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newTestPendingApproval(tc.owner)
 			defer registerTestApproval(t, approvalTab, p)()
-			if got := answerApprovalPick(approvalTab, tc.clicker, approvalPickPrefix+p.id+":allow"); got != tc.swallowd {
-				t.Fatalf("answerApprovalPick = %v, want %v", got, tc.swallowd)
+			handled, err := answerApprovalPick(approvalTab, tc.clicker, approvalPickPrefix+p.id+":allow")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if handled != tc.swallowd {
+				t.Fatalf("answerApprovalPick handled = %v, want %v", handled, tc.swallowd)
 			}
 			assertSettlement(t, p, tc.answered)
 		})

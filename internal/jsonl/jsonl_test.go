@@ -32,23 +32,29 @@ func TestAppendLineStartsALineAfterATornOne(t *testing.T) {
 }
 
 func TestRotationKeepsEachFileWithinItsSize(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "journal.jsonl")
-	journal := New(path, 0o600, Rotation{Bytes: 10, Generations: 2})
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	const name = "journal.jsonl"
+	rotation := Rotation{Bytes: 10, Generations: 2}
 	for index := range 5 {
-		if _, err := journal.AppendLine([]byte(fmt.Sprintf(`{"r":%d}`, index))); err != nil {
+		if _, err := AppendRotatedIn(root, name, []byte(fmt.Sprintf(`{"r":%d}`, index)), 0o600, rotation); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, file := range journal.Files() {
-		info, err := os.Stat(file)
-		if err == nil && info.Size() > 10 {
-			t.Fatalf("%s holds %d bytes, past the rotation size of 10", file, info.Size())
+	for _, file := range []string{name, Generation(name, 1), Generation(name, 2)} {
+		info, err := root.Stat(file)
+		if err == nil && info.Size() > rotation.Bytes {
+			t.Fatalf("%s holds %d bytes, past the rotation size of %d", file, info.Size(), rotation.Bytes)
 		}
 	}
-	if _, err := os.Stat(Generation(path, 3)); err == nil {
+	if _, err := root.Stat(Generation(name, 3)); err == nil {
 		t.Fatal("a third generation exists, past the two kept")
 	}
-	lines, err := Lines(path)
+	lines, err := Lines(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,22 +64,24 @@ func TestRotationKeepsEachFileWithinItsSize(t *testing.T) {
 }
 
 func TestRotationStartsANewFileAtTheThreshold(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "journal.jsonl")
-	journal := New(path, 0o600, Rotation{Bytes: 10, Generations: 1})
-	if _, err := journal.AppendLine([]byte("aaaa")); err != nil {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := journal.AppendLine([]byte("bbbb")); err != nil {
-		t.Fatal(err)
+	defer root.Close()
+	const name = "journal.jsonl"
+	rotation := Rotation{Bytes: 10, Generations: 1}
+	for _, record := range []string{"aaaa", "bbbb", "cccc"} {
+		if _, err := AppendRotatedIn(root, name, []byte(record), 0o600, rotation); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := journal.AppendLine([]byte("cccc")); err != nil {
-		t.Fatal(err)
-	}
-	older, err := os.ReadFile(Generation(path, 1))
+	older, err := os.ReadFile(filepath.Join(dir, Generation(name, 1)))
 	if err != nil || string(older) != "aaaa\nbbbb\n" {
 		t.Fatalf("rotated file = %q, %v; want the two records that fit", older, err)
 	}
-	current, err := os.ReadFile(path)
+	current, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil || string(current) != "cccc\n" {
 		t.Fatalf("current file = %q, %v; want only the record past the threshold", current, err)
 	}

@@ -40,9 +40,6 @@ func (j Journal) AppendLine(line []byte) (int, error) {
 	payload := terminated(line)
 	appendMu.Lock()
 	defer appendMu.Unlock()
-	if err := j.rotateFor(len(payload)); err != nil {
-		return 0, err
-	}
 	file, err := j.open()
 	if err != nil {
 		return 0, err
@@ -173,17 +170,6 @@ func keptGenerations(rotation Rotation) int {
 
 func (j Journal) open() (*os.File, error) {
 	return os.OpenFile(filepath.Clean(j.path), os.O_WRONLY|os.O_APPEND|os.O_CREATE, j.mode)
-}
-
-func (j Journal) rotateFor(size int) error {
-	current, err := j.Size()
-	if err != nil {
-		return err
-	}
-	if !exceeds(j.rotation, current, size) {
-		return nil
-	}
-	return j.rotate()
 }
 
 func exceeds(rotation Rotation, current int64, size int) bool {

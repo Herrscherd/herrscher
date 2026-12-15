@@ -65,7 +65,9 @@ so. A session with no recorded base falls back to the repository's default branc
 `baseSource` is `inferred`. A base starting with a dash is refused, at creation
 and when reading, because git would read it as an option. The comparison starts
 at the merge base of `HEAD` and the base, and
-includes uncommitted and untracked files, ignored files excluded.
+includes uncommitted and untracked files, ignored files excluded. Each file that
+still exists carries its `fingerprint`, the `git hash-object` of its current
+content: the value `session revert` takes as `--hash`.
 
 The verb only reads. It writes nothing to the state file, sends no event and
 notifies nobody. The uncommitted part is computed against a temporary copy of

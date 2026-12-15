@@ -74,14 +74,15 @@ type Changes struct {
 
 // File is one changed path with its line counts and bounded patch.
 type File struct {
-	Path      string `json:"path"`
-	OldPath   string `json:"oldPath,omitempty"`
-	Status    Status `json:"status"`
-	Binary    bool   `json:"binary"`
-	Added     int    `json:"added"`
-	Removed   int    `json:"removed"`
-	Patch     string `json:"patch"`
-	Truncated bool   `json:"truncated"`
+	Path        string `json:"path"`
+	OldPath     string `json:"oldPath,omitempty"`
+	Status      Status `json:"status"`
+	Binary      bool   `json:"binary"`
+	Added       int    `json:"added"`
+	Removed     int    `json:"removed"`
+	Patch       string `json:"patch"`
+	Truncated   bool   `json:"truncated"`
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 // Totals sums the line counts of every file.
@@ -150,6 +151,9 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	}
 	changes := summarize(base, mergeBase, head, append(tracked, untracked...))
 	changes.Truncated = changes.Truncated || trackedCapped || untrackedCapped
+	if err := fingerprintFiles(ctx, dir, changes.Files); err != nil {
+		return Changes{}, err
+	}
 	return changes, nil
 }
 

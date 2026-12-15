@@ -122,6 +122,7 @@ func (w *prWatcher) Run(ctx context.Context) {
 }
 
 func (w *prWatcher) scan(ctx context.Context) {
+	w.prs.retryEnds()
 	wanted := w.wanted()
 	w.mu.Lock()
 	defer w.mu.Unlock()

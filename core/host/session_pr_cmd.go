@@ -70,6 +70,7 @@ type sessionPRs struct {
 	notices    *sessionNotices
 	git        gitRunner
 	sightings  *prSightings
+	ends       *endRetries
 }
 
 type prTarget struct {
@@ -120,7 +121,7 @@ func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang langu
 }
 
 func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
-	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings}
+	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings, ends: newEndRetries()}
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {

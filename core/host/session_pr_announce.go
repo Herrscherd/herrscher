@@ -57,8 +57,10 @@ func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
 	claimed, err := p.store.ClaimPullRequestEnd(name)
 	if err != nil {
 		slog.Warn("session pull request end not recorded", "session", name, "err", err)
+		p.ends.failed(name, record.Number)
 		return
 	}
+	p.ends.settle(name)
 	if !claimed {
 		return
 	}

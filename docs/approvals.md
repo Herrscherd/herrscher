@@ -216,9 +216,14 @@ question: the rules are listed with `approve rules`.
 `approve defaults` is refused to every session, steward and agent alike: the
 defaults it writes decide for every session that comes after, so only the
 operator's socket changes them. The approval wait is bounded to 1 minute at least
-and 13 minutes 30 seconds at most, the longest wait both approval gates honour
-(the hook path is killed by the vendor at 15 minutes). The session cost cap accepts
-0 to 1000, where 0 means no cap. Each change leaves a line in the daemon log.
+and 13 minutes 30 seconds at most. That ceiling, reported as `wait_max` in the JSON
+answer, is the effective common ceiling: the minimum of the bridge path and the hook
+path, each of which leaves room for its own answer before the vendor kills the hook
+at 15 minutes. The session cost cap accepts 0 to 1000, where 0 means no cap. A change
+that alters a value leaves a line in the daemon log; a change that sets the values
+already stored neither saves nor logs. A hand-edited state file that holds a wait or a
+cost outside these bounds is clamped to them when the daemon loads it, with a warning
+in the daemon log.
 
 That is the trust model, and it has a consequence. A shell command the approval
 hook allowed runs with the operator's rights. It can unset

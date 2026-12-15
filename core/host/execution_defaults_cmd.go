@@ -37,7 +37,7 @@ type executionDefaultsJSON struct {
 }
 
 func approvalWaitCeiling() time.Duration {
-	return min(bridgeDeskBound(), hookDeskBound())
+	return state.MaxApprovalWait
 }
 
 func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -57,13 +57,17 @@ func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, sto
 			if !wantsExecutionChange(input) {
 				return cli.Data(renderExecutionDefaults(cliMessages, operator, store.ExecutionDefaults(), input.JSON))
 			}
+			var previous state.ExecutionDefaults
 			next, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
+				previous = current
 				return executionChange(cliMessages, operator, current, input)
 			})
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			logExecutionChange(store, next)
+			if next != previous {
+				logExecutionChange(store, next)
+			}
 			reply, err := renderExecutionDefaults(cliMessages, operator, next, input.JSON)
 			if err == nil && !input.JSON && setsSmartMode(input) && !riskModelConfigured() {
 				reply += "\n" + replyText(cliMessages, operator).Text(clitext.HostExecutionSmartNoBackend, nil)

@@ -1,9 +1,13 @@
 package state
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -75,5 +79,82 @@ func TestAKnownStoredModeIsKept(t *testing.T) {
 	}
 	if got := st.ExecutionDefaults().Mode; got != "accept-edits" {
 		t.Fatalf("mode = %q, want accept-edits", got)
+	}
+}
+
+func TestAnIdenticalChangeNeitherSavesNorChangesTheDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3}
+	if err := st.SetExecutionDefaults(want); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+		return want, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("an identical change rewrote the state file: stat error %v", err)
+	}
+}
+
+func TestConcurrentChangesToDifferentFieldsBothSurvive(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+			current.Mode = "accept-edits"
+			return current, nil
+		})
+	}()
+	go func() {
+		defer wg.Done()
+		_, _ = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+			current.SessionCost = 7
+			return current, nil
+		})
+	}()
+	wg.Wait()
+	reloaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ExecutionDefaults{ApprovalWait: DefaultApprovalWait, Mode: "accept-edits", SessionCost: 7}
+	if got := reloaded.ExecutionDefaults(); got != want {
+		t.Fatalf("after two concurrent changes the file holds %+v, want both %+v", got, want)
+	}
+}
+
+func TestAHandEditedOutOfBoundsWaitAndCostAreClampedWithAWarning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, []byte(`{"approvalTimeout":"45m0s","defaultSessionCost":5000}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	st, err := LoadState(path, Logger(slog.New(slog.NewTextHandler(&logged, nil))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ExecutionDefaults{ApprovalWait: MaxApprovalWait, SessionCost: MaxSessionCost}
+	if got := st.ExecutionDefaults(); got != want {
+		t.Fatalf("defaults = %+v, want the clamped %+v", got, want)
+	}
+	for _, field := range []string{"approval wait", "session cost"} {
+		if !strings.Contains(logged.String(), field) {
+			t.Fatalf("the daemon log does not warn about the %s: %q", field, logged.String())
+		}
 	}
 }

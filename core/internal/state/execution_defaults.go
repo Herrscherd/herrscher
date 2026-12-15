@@ -9,6 +9,8 @@ import (
 const (
 	// MinApprovalWait is the shortest answer wait the daemon defaults accept.
 	MinApprovalWait = time.Minute
+	// MaxApprovalWait is the longest answer wait the daemon defaults accept, the common ceiling of the approval paths.
+	MaxApprovalWait = 13*time.Minute + 30*time.Second
 	// MaxSessionCost is the largest default session cost cap the daemon accepts.
 	MaxSessionCost = 1000.0
 )
@@ -27,13 +29,17 @@ func (s *State) ExecutionDefaults() ExecutionDefaults {
 	return s.executionDefaultsLocked()
 }
 
-// ChangeExecutionDefaults computes the next defaults from the current ones under the state lock and saves them, so no concurrent change is lost between the read and the write; a failed change or save leaves the defaults as they were.
+// ChangeExecutionDefaults computes the next defaults from the current ones under the state lock and saves them only when they differ, so no concurrent change is lost between the read and the write; a failed change or save leaves the defaults as they were.
 func (s *State) ChangeExecutionDefaults(change func(ExecutionDefaults) (ExecutionDefaults, error)) (ExecutionDefaults, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next, err := change(s.executionDefaultsLocked())
+	current := s.executionDefaultsLocked()
+	next, err := change(current)
 	if err != nil {
 		return ExecutionDefaults{}, err
+	}
+	if next == current {
+		return next, nil
 	}
 	previousTimeout, previousMode, previousCost := s.ApprovalTimeout, s.DefaultApprovalMode, s.DefaultSessionCost
 	s.ApprovalTimeout = next.ApprovalWait.String()
@@ -67,6 +73,12 @@ func (s *State) executionDefaultsLocked() ExecutionDefaults {
 }
 
 func (s *State) revalidateExecutionDefaults() {
+	s.revalidateMode()
+	s.revalidateApprovalTimeout()
+	s.revalidateSessionCost()
+}
+
+func (s *State) revalidateMode() {
 	if s.DefaultApprovalMode == "" {
 		return
 	}
@@ -75,4 +87,31 @@ func (s *State) revalidateExecutionDefaults() {
 	}
 	s.logger().Warn("stored default approval mode is unknown, falling back to ask", "mode", s.DefaultApprovalMode)
 	s.DefaultApprovalMode = ""
+}
+
+func (s *State) revalidateApprovalTimeout() {
+	if s.ApprovalTimeout == "" {
+		return
+	}
+	wait, err := time.ParseDuration(s.ApprovalTimeout)
+	if err != nil {
+		s.logger().Warn("stored approval wait is not a duration, falling back to the default", "wait", s.ApprovalTimeout, "err", err)
+		s.ApprovalTimeout = ""
+		return
+	}
+	bounded := min(max(wait, MinApprovalWait), MaxApprovalWait)
+	if bounded == wait {
+		return
+	}
+	s.logger().Warn("stored approval wait is out of bounds, clamped to the accepted range", "wait", s.ApprovalTimeout, "clamped", bounded.String(), "min", MinApprovalWait.String(), "max", MaxApprovalWait.String())
+	s.ApprovalTimeout = bounded.String()
+}
+
+func (s *State) revalidateSessionCost() {
+	bounded := min(max(s.DefaultSessionCost, 0), MaxSessionCost)
+	if bounded == s.DefaultSessionCost {
+		return
+	}
+	s.logger().Warn("stored default session cost is out of bounds, clamped to the accepted range", "cost", s.DefaultSessionCost, "clamped", bounded, "max", MaxSessionCost)
+	s.DefaultSessionCost = bounded
 }

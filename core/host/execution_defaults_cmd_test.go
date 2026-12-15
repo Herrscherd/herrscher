@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -152,5 +153,38 @@ func TestApproveDefaultsLogsEveryChange(t *testing.T) {
 	}
 	if !strings.Contains(logged.String(), "approval defaults changed") || !strings.Contains(logged.String(), "accept-edits") {
 		t.Fatalf("the change left no trace in the daemon log: %q", logged.String())
+	}
+}
+
+func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
+		t.Fatalf("approve defaults: %v", err)
+	}
+	logged.Reset()
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
+		t.Fatalf("approve defaults again: %v", err)
+	}
+	if logged.Len() != 0 {
+		t.Fatalf("an identical change must not be logged, got %q", logged.String())
+	}
+}
+
+func TestTheApprovalWaitCeilingSitsBelowBothHookCuts(t *testing.T) {
+	if got := approvalWaitCeiling(); got != min(bridgeDeskBound(), hookDeskBound()) {
+		t.Fatalf("ceiling = %v, want the minimum of the bridge %v and hook %v desk bounds", got, bridgeDeskBound(), hookDeskBound())
+	}
+	if !(BridgeApprovalWait() < agent.HookWait) {
+		t.Fatalf("the bridge waits %v, which reaches the hook's %v cut", BridgeApprovalWait(), agent.HookWait)
+	}
+	if !(HookAnswerWait() < agent.HookWait) {
+		t.Fatalf("the hook answer waits %v, which reaches the hook's %v cut", HookAnswerWait(), agent.HookWait)
+	}
+	if !(bridgeDeskBound() < BridgeApprovalWait() && hookDeskBound() < HookAnswerWait()) {
+		t.Fatalf("a desk bound must stay below its answer wait: bridge %v of %v, hook %v of %v", bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), HookAnswerWait())
 	}
 }

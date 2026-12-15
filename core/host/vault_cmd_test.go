@@ -492,6 +492,7 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 		"ErrBadName":         vault.ErrBadName,
 		"ErrNothingToRotate": vault.ErrNothingToRotate,
 		"ErrWriteInProgress": vault.ErrWriteInProgress,
+		"ErrReadOnly":        vault.ErrReadOnly,
 		"ErrNotPostQuantum":  vault.ErrNotPostQuantum,
 		"ErrBadRecipient":    vault.ErrBadRecipient,
 		"ErrExportWrite":     vault.ErrExportWrite,

@@ -9950,6 +9950,11 @@
     "other": "a vault write holds the lock, try again once it finishes"
   },
   {
+    "id": "cli.host.fault.vault_read_only",
+    "description": "Vault error: opened for reading",
+    "other": "vault was opened for reading, write it through Edit"
+  },
+  {
     "id": "cli.host.fault.vault_not_post_quantum",
     "description": "Vault error: recipient is not post-quantum",
     "other": "export recipient must be a post-quantum key starting with age1pq1: create one with age-keygen -pq"

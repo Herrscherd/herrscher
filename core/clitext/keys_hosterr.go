@@ -39,6 +39,7 @@ const (
 	HostFaultVaultBadName                 = "cli.host.fault.vault_bad_name"
 	HostFaultVaultNothingToRotate         = "cli.host.fault.vault_nothing_to_rotate"
 	HostFaultVaultWriteInProgress         = "cli.host.fault.vault_write_in_progress"
+	HostFaultVaultReadOnly                = "cli.host.fault.vault_read_only"
 	HostFaultVaultNotPostQuantum          = "cli.host.fault.vault_not_post_quantum"
 	HostFaultVaultBadRecipient            = "cli.host.fault.vault_bad_recipient"
 	HostFaultVaultExportTooLarge          = "cli.host.fault.vault_export_too_large"
@@ -217,6 +218,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultVaultBadName:                 nil,
 		HostFaultVaultNothingToRotate:         nil,
 		HostFaultVaultWriteInProgress:         nil,
+		HostFaultVaultReadOnly:                nil,
 		HostFaultVaultNotPostQuantum:          nil,
 		HostFaultVaultBadRecipient:            nil,
 		HostFaultVaultExportTooLarge:          nil,

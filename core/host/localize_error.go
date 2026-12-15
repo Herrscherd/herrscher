@@ -74,6 +74,7 @@ func externalSentinels() []externalSentinel {
 		{vault.ErrNotPostQuantum, clitext.HostFaultVaultNotPostQuantum},
 		{vault.ErrUnknownVersion, clitext.HostFaultVaultUnknownVersion},
 		{vault.ErrWriteInProgress, clitext.HostFaultVaultWriteInProgress},
+		{vault.ErrReadOnly, clitext.HostFaultVaultReadOnly},
 	}
 }
 

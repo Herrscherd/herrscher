@@ -24,6 +24,7 @@ var (
 type Project struct {
 	ID          string           `json:"id,omitempty"`
 	Name        string           `json:"name"`
+	Abbrev      Abbrev           `json:"abbrev,omitzero"`
 	Repos       []string         `json:"repos"`
 	Members     []ProjectMember  `json:"members,omitempty"`
 	Hosts       []string         `json:"hosts,omitempty"`
@@ -228,6 +229,7 @@ func cloneProject(project Project) Project {
 	return Project{
 		ID:          project.ID,
 		Name:        project.Name,
+		Abbrev:      project.Abbrev,
 		Repos:       append([]string(nil), project.Repos...),
 		Members:     append([]ProjectMember(nil), project.Members...),
 		Hosts:       append([]string(nil), project.Hosts...),

@@ -29,7 +29,7 @@ func TestALateCursorReadAfterRemovalDoesNotPanic(t *testing.T) {
 	es := newEventSocket()
 	es.subs[sub] = struct{}{}
 	hungUp := make(chan struct{})
-	go es.watchInbound(sub, true, func() { close(hungUp) })
+	go es.watchInbound(sub, es.journal.current(), true, func() { close(hungUp) })
 	es.remove(sub)
 	logCleanup(client.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := client.Write([]byte("{\"session\":\"lead\"}\n")); err != nil {

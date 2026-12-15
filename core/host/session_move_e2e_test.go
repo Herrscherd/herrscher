@@ -80,7 +80,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject}, nil); err != nil {
+	if err := w.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject, Repo: moveProject}, nil); err != nil {
 		w.t.Fatal(err)
 	}
 	return path

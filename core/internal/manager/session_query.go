@@ -68,6 +68,10 @@ type usageJSON struct {
 	CohortCostCap  float64 `json:"cohort_cost_cap,omitempty"`
 	CohortTokenCap uint64  `json:"cohort_token_cap,omitempty"`
 	PausedReason   string  `json:"paused_reason,omitempty"`
+	ToolCalls      int     `json:"tool_calls,omitempty"`
+	Messages       int     `json:"messages,omitempty"`
+	LastTurnMs     int     `json:"last_turn_ms,omitempty"`
+	LastReply      string  `json:"last_reply,omitempty"`
 }
 
 func (h *Handler) stampBudget(row *sessionJSON, session state.Session) {

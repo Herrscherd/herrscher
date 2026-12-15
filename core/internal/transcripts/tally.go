@@ -21,6 +21,7 @@ const anchorBytes = 64
 // Usage is the assistant side of a transcript: what the model spent over its turns.
 type Usage struct {
 	Turns       int
+	ToolCalls   int
 	Cost        float64
 	TokensIn    int
 	TokensOut   int
@@ -30,14 +31,18 @@ type Usage struct {
 
 // Tally is the fold of a whole transcript: the spend of every entry, the assistant's usage alone, and the last things said.
 type Tally struct {
-	Entries   int
-	StartedAt string
-	Cost      float64
-	Assistant Usage
-	LastTs    string
-	LastDone  string
-	LastText  string
-	LastUser  string
+	Entries    int
+	StartedAt  string
+	Cost       float64
+	Assistant  Usage
+	Messages   int
+	LastTs     string
+	LastDone   string
+	LastText   string
+	LastUser   string
+	LastReply  string
+	LastTurnMs int
+	lastTurn   string
 }
 
 func (t *Tally) absorb(line []byte) {
@@ -60,13 +65,27 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	}
 	switch entry.Role {
 	case "assistant":
+		t.Messages++
 		if entry.Ts != "" {
 			t.LastDone = entry.Ts
 		}
+		if entry.Text != "" {
+			t.LastReply = clipText(entry.Text)
+		}
+		t.foldTurnDuration(entry)
 		t.Assistant.add(entry)
 	case "user":
+		t.Messages++
 		t.LastUser = clipText(entry.Text)
 	}
+}
+
+func (t *Tally) foldTurnDuration(entry state.TranscriptEntry) {
+	if entry.TurnID != t.lastTurn {
+		t.lastTurn = entry.TurnID
+		t.LastTurnMs = 0
+	}
+	t.LastTurnMs += entry.DurMs
 }
 
 func clipText(text string) string {
@@ -79,6 +98,7 @@ func clipText(text string) string {
 
 func (u *Usage) add(entry state.TranscriptEntry) {
 	u.Turns++
+	u.ToolCalls += len(entry.Tools)
 	u.Cost += entry.Cost
 	u.TokensIn += entry.TokensIn
 	u.TokensOut += entry.TokensOut

@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// FollowSessionGateway binds kind to session at level. With transfer, kind becomes the only bound gateway, and every other one is released. It reports false when the session does not exist, or when kind is already bound at that level and nothing changes.
+// FollowSessionGateway binds kind to session at level. With transfer, kind becomes the only bound gateway, and every other one is released. It reports false when the session does not exist.
 func (s *State) FollowSessionGateway(session, kind, level string, transfer bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -13,28 +13,19 @@ func (s *State) FollowSessionGateway(session, kind, level string, transfer bool)
 	if !ok {
 		return false, nil
 	}
-	sess := &s.Sessions[idx]
-	previousGateways := slices.Clone(sess.Gateways)
-	previousLevels := maps.Clone(sess.NotifyLevels)
-	if transfer {
-		sess.Gateways = []string{kind}
-		sess.NotifyLevels = nil
-	} else if !slices.Contains(sess.Gateways, kind) {
-		sess.Gateways = append(sess.Gateways, kind)
-	}
-	if sess.NotifyLevels == nil {
-		sess.NotifyLevels = map[string]string{}
-	}
-	sess.NotifyLevels[kind] = level
-	if slices.Equal(previousGateways, sess.Gateways) && maps.Equal(previousLevels, sess.NotifyLevels) {
-		return true, nil
-	}
-	return true, s.saveOrRevertLocked(func() {
-		idx, ok := s.sessionIndexLocked(session)
-		if ok {
-			s.Sessions[idx].Gateways = previousGateways
-			s.Sessions[idx].NotifyLevels = previousLevels
+	return true, s.rebindGatewaysLocked(idx, func(sess *Session) {
+		levels := maps.Clone(sess.NotifyLevels)
+		if levels == nil {
+			levels = map[string]string{}
 		}
+		levels[kind] = level
+		if transfer {
+			sess.Gateways = []string{kind}
+			levels = map[string]string{kind: level}
+		} else if !slices.Contains(sess.Gateways, kind) {
+			sess.Gateways = append(slices.Clone(sess.Gateways), kind)
+		}
+		sess.NotifyLevels = levels
 	})
 }
 
@@ -46,13 +37,24 @@ func (s *State) UnfollowSessionGateway(session, kind string) (bool, error) {
 	if !ok || !slices.Contains(s.Sessions[idx].Gateways, kind) {
 		return false, nil
 	}
+	return true, s.rebindGatewaysLocked(idx, func(sess *Session) {
+		sess.Gateways = slices.DeleteFunc(slices.Clone(sess.Gateways), func(bound string) bool { return bound == kind })
+		levels := maps.Clone(sess.NotifyLevels)
+		delete(levels, kind)
+		sess.NotifyLevels = levels
+	})
+}
+
+func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error {
+	session := s.Sessions[idx].Name
 	previousGateways := slices.Clone(s.Sessions[idx].Gateways)
 	previousLevels := maps.Clone(s.Sessions[idx].NotifyLevels)
-	s.Sessions[idx].Gateways = slices.DeleteFunc(s.Sessions[idx].Gateways, func(bound string) bool { return bound == kind })
-	delete(s.Sessions[idx].NotifyLevels, kind)
-	return true, s.saveOrRevertLocked(func() {
-		idx, ok := s.sessionIndexLocked(session)
-		if ok {
+	change(&s.Sessions[idx])
+	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) {
+		return nil
+	}
+	return s.saveOrRevertLocked(func() {
+		if idx, ok := s.sessionIndexLocked(session); ok {
 			s.Sessions[idx].Gateways = previousGateways
 			s.Sessions[idx].NotifyLevels = previousLevels
 		}

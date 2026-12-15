@@ -1,6 +1,7 @@
 package state
 
 import (
+	"maps"
 	"slices"
 	"testing"
 )
@@ -58,3 +59,19 @@ const (
 	followAll        = "all"
 	followAgreements = "agreements"
 )
+
+func TestAReadSessionIsNotChangedByALaterFollow(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"telegram"}, NotifyLevels: map[string]string{"telegram": followAgreements}})
+
+	before, _ := st.FindSession("alpha")
+	if _, err := st.FollowSessionGateway("alpha", "discord", followAll, false); err != nil {
+		t.Fatalf("mirror: %v", err)
+	}
+	if _, err := st.UnfollowSessionGateway("alpha", "telegram"); err != nil {
+		t.Fatalf("unfollow: %v", err)
+	}
+	if !maps.Equal(before.NotifyLevels, map[string]string{"telegram": followAgreements}) || !slices.Equal(before.Gateways, []string{"telegram"}) {
+		t.Fatalf("a session read earlier changed to gateways %v and levels %v", before.Gateways, before.NotifyLevels)
+	}
+}

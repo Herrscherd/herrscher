@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -111,7 +113,6 @@ type Session struct {
 
 	Gateways []string `json:"gateways,omitempty"`
 
-	// NotifyLevels maps a bound gateway kind to the level of news it gets; a kind absent from it gets every notice.
 	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
 
 	Participants []string `json:"participants,omitempty"`
@@ -507,7 +508,7 @@ func (s *State) FindSession(name string) (Session, bool) {
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name == name {
-			return s.Sessions[idx], true
+			return cloneSession(s.Sessions[idx]), true
 		}
 	}
 	return Session{}, false
@@ -696,7 +697,17 @@ func (s *State) SetStatusMessageID(messageID string) error {
 func (s *State) SnapshotSessions() []Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Session(nil), s.Sessions...)
+	snapshot := make([]Session, 0, len(s.Sessions))
+	for _, sess := range s.Sessions {
+		snapshot = append(snapshot, cloneSession(sess))
+	}
+	return snapshot
+}
+
+func cloneSession(sess Session) Session {
+	sess.Gateways = slices.Clone(sess.Gateways)
+	sess.NotifyLevels = maps.Clone(sess.NotifyLevels)
+	return sess
 }
 
 // QualifiedName maps a logical session name to the name used on global resources

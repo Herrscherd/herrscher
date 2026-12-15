@@ -416,10 +416,16 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
+	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(role, verb) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
+}
+
+var followVerbs = []string{"session follow", "session unfollow"}
+
+func ownerOverridesPerson(role Role, verb string) bool {
+	return (role == RoleOwner || role == RoleOperator) && slices.Contains(followVerbs, verb)
 }
 
 func permits(role Role, verb string, contributed bool, class ConnectorClass) bool {

@@ -1368,3 +1368,16 @@ func TestApproveGrantedIsARead(t *testing.T) {
 		t.Fatal("approve granted only reads the count of the day, it must not be a write")
 	}
 }
+
+func TestAnAdminFollowsAnotherPeoplesSessionButSendStaysRefused(t *testing.T) {
+	for _, role := range []Role{RoleOwner, RoleOperator} {
+		follow := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "follow"}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
+		if ok, why := Decide(follow, role); !ok {
+			t.Fatalf("%s refused to follow the session of sam: %+v", role, why)
+		}
+		send := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "send"}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
+		if ok, why := Decide(send, role); ok || why.Kind != RefusalOtherPerson {
+			t.Fatalf("%s sent to the session of sam: ok=%v %+v", role, ok, why)
+		}
+	}
+}

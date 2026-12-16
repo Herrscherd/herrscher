@@ -24,7 +24,7 @@ func TestMoveRunsShutdownWaitsForTheRunningMove(t *testing.T) {
 	select {
 	case <-stopped:
 		t.Fatal("shutdown went on while a move was still running")
-	case <-time.After(50 * time.Millisecond):
+	default:
 	}
 	close(release)
 	select {

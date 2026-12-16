@@ -75,7 +75,10 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	h.contributedKinds = contributedKinds([]contracts.Cmd{slow})
 
 	defer close(release)
-	go func() { _, dispatchErr := h.Dispatch(ctx, []string{"plug", "read"}); logCleanup(dispatchErr) }()
+	go func() {
+		_, dispatchErr := h.Dispatch(WithLocalOperator(ctx), []string{"plug", "read"})
+		logCleanup(dispatchErr)
+	}()
 	select {
 	case <-entered:
 	case <-time.After(30 * time.Second):
@@ -88,7 +91,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	}
 	done := make(chan listing, 1)
 	go func() {
-		out, err := cli.Plain(h.Dispatch(ctx, []string{"session", "list"}))
+		out, err := cli.Plain(h.Dispatch(WithLocalOperator(ctx), []string{"session", "list"}))
 		done <- listing{out: out, err: err}
 	}()
 	select {
@@ -197,7 +200,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab)
 	h.runtime = isolatedRuntimeDir(t)
 
-	if _, err := h.Dispatch(ctx, []string{"set", "source", "--path", "/src/x"}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
 		t.Fatal(err)
 	}
 	if st.SourceDir() != "/src/x" {

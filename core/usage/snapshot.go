@@ -18,6 +18,7 @@ type Snapshot struct {
 	Limits             []AccountLimits `json:"limits"`
 	NextTurn           *NextTurn       `json:"nextTurn,omitempty"`
 	Spend              Spend           `json:"spend"`
+	Foot               contracts.Foot  `json:"foot"`
 	LedgerTruncated    bool            `json:"ledgerTruncated,omitempty"`
 	TranscriptsPending bool            `json:"transcriptsPending,omitempty"`
 	Unreadable         int             `json:"unreadable,omitempty"`
@@ -43,17 +44,18 @@ func Decode(raw []byte) (Snapshot, error) {
 }
 
 type snapshotWire struct {
-	At                 time.Time     `json:"at"`
-	Range              Range         `json:"range"`
-	Account            AccountKey    `json:"account,omitempty"`
-	Vendor             string        `json:"vendor,omitempty"`
-	Limits             []accountWire `json:"limits"`
-	NextTurn           *NextTurn     `json:"nextTurn,omitempty"`
-	Spend              Spend         `json:"spend"`
-	LedgerTruncated    bool          `json:"ledgerTruncated,omitempty"`
-	TranscriptsPending bool          `json:"transcriptsPending,omitempty"`
-	Unreadable         int           `json:"unreadable,omitempty"`
-	PricesMissing      bool          `json:"pricesMissing,omitempty"`
+	At                 time.Time      `json:"at"`
+	Range              Range          `json:"range"`
+	Account            AccountKey     `json:"account,omitempty"`
+	Vendor             string         `json:"vendor,omitempty"`
+	Limits             []accountWire  `json:"limits"`
+	NextTurn           *NextTurn      `json:"nextTurn,omitempty"`
+	Spend              Spend          `json:"spend"`
+	Foot               contracts.Foot `json:"foot"`
+	LedgerTruncated    bool           `json:"ledgerTruncated,omitempty"`
+	TranscriptsPending bool           `json:"transcriptsPending,omitempty"`
+	Unreadable         int            `json:"unreadable,omitempty"`
+	PricesMissing      bool           `json:"pricesMissing,omitempty"`
 }
 
 type accountWire struct {
@@ -77,7 +79,7 @@ type limitWire struct {
 }
 
 func toWire(snapshot Snapshot) snapshotWire {
-	wire := snapshotWire{At: snapshot.At, Range: snapshot.Range, Account: snapshot.Account, Vendor: snapshot.Vendor, NextTurn: snapshot.NextTurn, Spend: snapshot.Spend, LedgerTruncated: snapshot.LedgerTruncated, TranscriptsPending: snapshot.TranscriptsPending, Unreadable: snapshot.Unreadable, PricesMissing: snapshot.PricesMissing}
+	wire := snapshotWire{At: snapshot.At, Range: snapshot.Range, Account: snapshot.Account, Vendor: snapshot.Vendor, NextTurn: snapshot.NextTurn, Spend: snapshot.Spend, Foot: snapshot.Foot, LedgerTruncated: snapshot.LedgerTruncated, TranscriptsPending: snapshot.TranscriptsPending, Unreadable: snapshot.Unreadable, PricesMissing: snapshot.PricesMissing}
 	for index := range snapshot.Limits {
 		account := &snapshot.Limits[index]
 		item := accountWire{Vendor: account.Vendor, Account: account.Account, Default: account.Default, Status: account.Status, ReadAt: account.ReadAt, Plan: account.Plan, Tally: account.Tally, ProjectCount: account.ProjectCount}
@@ -90,7 +92,7 @@ func toWire(snapshot Snapshot) snapshotWire {
 }
 
 func fromWire(wire snapshotWire) Snapshot {
-	snapshot := Snapshot{At: wire.At, Range: wire.Range, Account: wire.Account, Vendor: wire.Vendor, NextTurn: wire.NextTurn, Spend: wire.Spend, LedgerTruncated: wire.LedgerTruncated, TranscriptsPending: wire.TranscriptsPending, Unreadable: wire.Unreadable, PricesMissing: wire.PricesMissing}
+	snapshot := Snapshot{At: wire.At, Range: wire.Range, Account: wire.Account, Vendor: wire.Vendor, NextTurn: wire.NextTurn, Spend: wire.Spend, Foot: wire.Foot, LedgerTruncated: wire.LedgerTruncated, TranscriptsPending: wire.TranscriptsPending, Unreadable: wire.Unreadable, PricesMissing: wire.PricesMissing}
 	for index := range wire.Limits {
 		item := &wire.Limits[index]
 		account := AccountLimits{Vendor: item.Vendor, Account: item.Account, Default: item.Default, Status: item.Status, ReadAt: item.ReadAt, Plan: item.Plan, Tally: item.Tally, ProjectCount: item.ProjectCount}

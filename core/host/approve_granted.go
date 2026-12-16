@@ -17,7 +17,7 @@ type grantedToday struct {
 }
 
 func approveGrantedVerb(hostState *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "granted").
+	return contracts.New(nsApprove, "granted").Reads().
 		Help(clitext.CmdHelpApproveGranted).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(grantedText(hostState, time.Now(), input.JSON))

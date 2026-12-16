@@ -63,6 +63,7 @@ func usageView(tally transcripts.Tally) *usageJSON {
 
 func (h *Handler) attachUsage(row *sessionJSON) {
 	tally := h.folds.Tally(state.TranscriptPath(h.partDir, row.Name))
+	row.LaunchedAt = tally.StartedAt
 	if view := usageView(tally); view != nil {
 		row.Usage = view
 		if tally.LastUser != "" {

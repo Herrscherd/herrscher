@@ -143,7 +143,7 @@ func Open(ctx context.Context, dir string) (*Vault, error) {
 	return opened, err
 }
 
-// Read runs read on the vault in dir while holding a shared lock: readers run together and wait only for a write. It creates the vault directory when it is missing, and it may promote a key that a write staged; it never sweeps leftover files, which only the next writer does. It returns the errors Open does.
+// Read runs read on the vault in dir under a shared lock, without writing a key, promoting a staged one or sweeping leftovers, and returns the errors Open does.
 func Read(ctx context.Context, dir string, read func(*Vault) error) error {
 	return readWith(ctx, dir, osRing(), read)
 }
@@ -158,7 +158,7 @@ func readWith(ctx context.Context, dir string, ring *ringGate, read func(*Vault)
 			return err
 		}
 		defer release()
-		opened, err := openVault(ctx, root, false, ring)
+		opened, err := openVaultFor(ctx, root, false, false, ring)
 		if err != nil {
 			return err
 		}
@@ -244,6 +244,10 @@ func valuesWith(ctx context.Context, dir string, names []string, ring *ringGate)
 }
 
 func openVault(ctx context.Context, root *os.Root, create bool, ring *ringGate) (*Editor, error) {
+	return openVaultFor(ctx, root, create, true, ring)
+}
+
+func openVaultFor(ctx context.Context, root *os.Root, create, writable bool, ring *ringGate) (*Editor, error) {
 	keys, err := newKeyStore(root, ring)
 	if err != nil {
 		return nil, err
@@ -252,7 +256,7 @@ func openVault(ctx context.Context, root *os.Root, create bool, ring *ringGate) 
 	if err != nil {
 		return nil, err
 	}
-	key, home, err := resolveKey(ctx, keys, stored)
+	key, home, err := resolveKey(ctx, keys, stored, writable)
 	if create && len(stored.Entries) == 0 && errors.Is(err, ErrKeyAbsent) {
 		key, home, err = createKey(ctx, keys)
 	}
@@ -280,7 +284,7 @@ func createKey(ctx context.Context, keys keyStore) ([]byte, KeyHome, error) {
 	return key, home, nil
 }
 
-func resolveKey(ctx context.Context, keys keyStore, stored file) ([]byte, KeyHome, error) {
+func resolveKey(ctx context.Context, keys keyStore, stored file, writable bool) ([]byte, KeyHome, error) {
 	current, currentErr := keys.current().candidates(ctx)
 	staged, stagedErr := keys.pending().staged(ctx)
 	if stagedErr != nil {
@@ -300,7 +304,7 @@ func resolveKey(ctx context.Context, keys keyStore, stored file) ([]byte, KeyHom
 	if len(stored.Entries) > 0 && opened == 0 {
 		return nil, KeyHome{}, lockedError(len(stored.Entries), fault)
 	}
-	if best.staged && opened == len(stored.Entries) {
+	if writable && best.staged && opened == len(stored.Entries) {
 		return promote(ctx, keys, best.key)
 	}
 	return best.key, withKeyringFault(best.home, fault), nil

@@ -36,6 +36,7 @@ func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, 
 
 func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "set-account").
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSetAccount).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).

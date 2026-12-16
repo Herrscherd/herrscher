@@ -95,6 +95,7 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 }
 
 type usageSource struct {
+	linkedPerson    func() string
 	ledger          usage.Ledger
 	limits          *usage.LimitsCache
 	accounts        accounts.Store
@@ -252,6 +253,7 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 		Limits:             limits,
 		NextTurn:           s.nextTurn(limits),
 		Spend:              spend,
+		Foot:               s.foot(),
 		LedgerTruncated:    views.rangedErr != nil || (tallied && views.weekErr != nil),
 		TranscriptsPending: notes.pending,
 		Unreadable:         notes.unreadable,
@@ -295,6 +297,28 @@ func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Ti
 	spend.Rows = rows
 	spend.Tools = usage.ToolRows(kept)
 	return spend, notes
+}
+
+func (s *usageSource) todaySpend() (float64, error) {
+	records, err := s.ledger.RecordsFrom(usage.DayStart(s.ledger.LocalNow()))
+	if s.prices != nil {
+		book := s.prices.Book()
+		book.Price(records)
+	}
+	return usage.CountedSpend(usage.ChargesOf(records), true).Cost, err
+}
+
+func (s *usageSource) foot() contracts.Foot {
+	var foot contracts.Foot
+	today, err := s.todaySpend()
+	if err != nil {
+		slog.Warn("usage: today not read whole, its spend is short", "err", err)
+	}
+	foot.SpendToday = today
+	if s.linkedPerson != nil {
+		foot.LinkedPerson = s.linkedPerson()
+	}
+	return foot
 }
 
 func (s *usageSource) daySpend(countSubscriptions bool) (float64, error) {
@@ -422,7 +446,7 @@ func limitReader(settings []contracts.Setting, read contracts.LimitReader, geten
 }
 
 func usageVerb(source *usageSource) contracts.Cmd {
-	return contracts.New(usageVerbName).
+	return contracts.New(usageVerbName).Reads().
 		Help(clitext.CmdHelpUsage).
 		Param(usageParamRange, clitext.CmdHelpUsageRange, false).
 		Param(usageParamAccount, clitext.CmdHelpUsageAccount, false).

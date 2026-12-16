@@ -242,6 +242,17 @@ func (s *State) personIndexLocked(person string) int {
 	return -1
 }
 
+// LinkedPersonName is the name of the person linked to the local principal, empty when no person holds it.
+func (s *State) LinkedPersonName() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	person, linked := s.personOfLocked(authz.LocalPrincipal)
+	if !linked {
+		return ""
+	}
+	return s.People[s.personIndexLocked(person)].Name
+}
+
 func (s *State) localPersonLocked() string {
 	if person, linked := s.personOfLocked(authz.LocalPrincipal); linked {
 		return person

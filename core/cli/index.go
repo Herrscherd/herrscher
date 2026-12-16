@@ -40,6 +40,15 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, e
 	return path, input, ok, nil
 }
 
+// Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.
+func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
+	leaf, rest, ok := x.reg.tree.Lookup(path)
+	if !ok || len(rest) > 0 {
+		return contracts.Facts{}, false
+	}
+	return leaf.Facts(), true
+}
+
 // Check refuses a mounted command whose path starts with a path listed by authz, exact or as a family prefix.
 func (x CommandIndex) Check(legacy [][]string) error {
 	for _, spec := range x.reg.tree.Specs() {

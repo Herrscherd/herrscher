@@ -28,8 +28,8 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 		Help(clitext.CmdHelpSessionChanges).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramSummary, clitext.CmdParamSessionChangesSummary, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			name := in.Get(paramName)
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			name := input.Get(paramName)
 			sess, ok := store.FindSession(name)
 			if !ok {
 				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
@@ -43,7 +43,7 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			if dir == "" {
 				return contracts.Result{}, messages.Failure(language, errSessionChangesNoDir, errSessionChangesNoDir.key, params)
 			}
-			if in.Bool(paramSummary) {
+			if input.Bool(paramSummary) {
 				summary, err := sessiondiff.Summarize(ctx, dir, sess.Base)
 				if err != nil {
 					return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/gitspytest"
 )
 
 func TestSummarizeCountsLikeDiffWithoutAnyPatch(t *testing.T) {
@@ -75,12 +75,12 @@ func TestSummarizeSpawnsNoPatchOrFingerprintCommand(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
-	logPath := gitenvtest.InstallGitSpy(t)
+	logPath := gitspytest.InstallGitSpy(t)
 
 	if _, err := Diff(t.Context(), dir, "", DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
-	if calls := gitenvtest.GitCalls(t, logPath); !gitenvtest.RunsPatchDiff(t, calls) {
+	if calls := gitspytest.GitCalls(t, logPath); !gitspytest.RunsPatchDiff(t, calls) {
 		t.Fatalf("control: Diff ran no patch diff, so the git spy is blind to patches:\n%s", calls)
 	}
 	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
@@ -90,7 +90,7 @@ func TestSummarizeSpawnsNoPatchOrFingerprintCommand(t *testing.T) {
 	if _, err := Summarize(t.Context(), dir, ""); err != nil {
 		t.Fatal(err)
 	}
-	if calls := gitenvtest.GitCalls(t, logPath); gitenvtest.RunsPatchDiff(t, calls) || strings.Contains(calls, "hash-object") {
+	if calls := gitspytest.GitCalls(t, logPath); gitspytest.RunsPatchDiff(t, calls) || strings.Contains(calls, "hash-object") {
 		t.Fatalf("Summarize spawned a patch or fingerprint command:\n%s", calls)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/gitspytest"
 )
 
 func runGit(t *testing.T, dir string, args ...string) string {
@@ -458,7 +459,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
-	logPath := gitenvtest.InstallGitSpy(t)
+	logPath := gitspytest.InstallGitSpy(t)
 
 	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: 1, MaxFiles: 1000})
 	if err != nil {
@@ -468,7 +469,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 	if !added.Truncated || added.Patch != "" {
 		t.Fatalf("new.txt = %+v", added)
 	}
-	if calls := gitenvtest.GitCalls(t, logPath); strings.Contains(calls, "--no-index") {
+	if calls := gitspytest.GitCalls(t, logPath); strings.Contains(calls, "--no-index") {
 		t.Fatalf("git diff --no-index spawned without budget:\n%s", calls)
 	}
 }

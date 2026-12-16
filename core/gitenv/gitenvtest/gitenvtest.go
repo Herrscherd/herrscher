@@ -1,4 +1,4 @@
-// Package gitenvtest builds throwaway repositories and a recording git spy for tests of the code that runs git.
+// Package gitenvtest builds throwaway repositories for tests of the code that runs git.
 package gitenvtest
 
 import (

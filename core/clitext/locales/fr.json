@@ -6236,7 +6236,7 @@
   {
     "id": "cli.worktree.base_stale",
     "description": "Erreur : la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée",
-    "other": "la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée ; réinitialisez-la avec git remote set-head origin -a"
+    "other": "la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée pour {{.Name}} ; réinitialisez-la avec git remote set-head origin -a"
   },
   {
     "id": "cli.worktree.delete_branch.bad_name",

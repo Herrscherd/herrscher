@@ -68,7 +68,7 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 			}
 			view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
 			if errors.Is(err, sessiondiff.ErrStaleBase) {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeBaseStale}, clitext.WorktreeBaseStale, nil)
+				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeBaseStale}, clitext.WorktreeBaseStale, clitext.Params{clitext.ParamName: escapeLine(project)})
 			}
 			if err != nil {
 				return contracts.Result{}, err

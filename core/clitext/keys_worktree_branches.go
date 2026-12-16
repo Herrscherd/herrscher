@@ -23,6 +23,6 @@ func worktreeBranchesKeys() map[Key][]string {
 		WorktreeBranchesNotRepo:     {ParamName},
 		WorktreeBranchesRepoNotRepo: {ParamName},
 		WorktreeBranchesOutside:     {ParamName},
-		WorktreeBaseStale:           nil,
+		WorktreeBaseStale:           {ParamName},
 	}
 }

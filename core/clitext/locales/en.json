@@ -6251,7 +6251,7 @@
   {
     "id": "cli.worktree.base_stale",
     "description": "Error: origin's default branch names no commit, so no base is used",
-    "other": "origin's default branch names no commit, so no base is used; reset it with git remote set-head origin -a"
+    "other": "origin's default branch names no commit, so no base is used for {{.Name}}; reset it with git remote set-head origin -a"
   },
   {
     "id": "cli.worktree.delete_branch.bad_name",

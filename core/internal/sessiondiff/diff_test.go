@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -459,7 +458,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
-	logPath := installGitSpy(t)
+	logPath := gitenvtest.InstallGitSpy(t)
 
 	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: 1, MaxFiles: 1000})
 	if err != nil {
@@ -469,31 +468,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 	if !added.Truncated || added.Patch != "" {
 		t.Fatalf("new.txt = %+v", added)
 	}
-	calls, err := os.ReadFile(logPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(calls), "--no-index") {
+	if calls := gitenvtest.GitCalls(t, logPath); strings.Contains(calls, "--no-index") {
 		t.Fatalf("git diff --no-index spawned without budget:\n%s", calls)
 	}
-}
-
-func installGitSpy(t *testing.T) string {
-	t.Helper()
-	gitPath, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	logPath := filepath.Join(t.TempDir(), "git-calls.log")
-	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	script := "#!/bin/sh\necho \"$*\" >> \"$SESSIONDIFF_GIT_LOG\"\nexec \"" + gitPath + "\" \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("SESSIONDIFF_GIT_LOG", logPath)
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return logPath
 }

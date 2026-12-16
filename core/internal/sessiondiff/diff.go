@@ -68,11 +68,10 @@ func DefaultLimits() Limits {
 
 // Summary is the file list and totals of a diff, without any patch text.
 type Summary struct {
-	Base      string        `json:"base"`
-	Head      string        `json:"head"`
-	Files     []FileSummary `json:"files"`
-	Totals    Totals        `json:"totals"`
-	Truncated bool          `json:"truncated"`
+	Base   string        `json:"base"`
+	Head   string        `json:"head"`
+	Files  []FileSummary `json:"files"`
+	Totals Totals        `json:"totals"`
 }
 
 // FileSummary is one changed path with its status and line counts.
@@ -453,7 +452,7 @@ func summaryOf(changes Changes) Summary {
 	for _, file := range changes.Files {
 		files = append(files, FileSummary{Path: file.Path, Status: file.Status, Added: file.Added, Removed: file.Removed})
 	}
-	return Summary{Base: changes.Base, Head: changes.Head, Files: files, Totals: changes.Totals, Truncated: changes.Truncated}
+	return Summary{Base: changes.Base, Head: changes.Head, Files: files, Totals: changes.Totals}
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {

@@ -3,12 +3,12 @@ package host
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 type changedFile struct {
@@ -25,18 +25,34 @@ type changedTotals struct {
 }
 
 type changesList struct {
-	Files     []changedFile `json:"files"`
-	Totals    changedTotals `json:"totals"`
-	Truncated bool          `json:"truncated"`
+	Files  []changedFile `json:"files"`
+	Totals changedTotals `json:"totals"`
 }
 
-func changesFixtureWithUntracked(t *testing.T) string {
+func changesFixtureMixed(t *testing.T) string {
 	t.Helper()
-	dir := changesFixtureRepo(t)
-	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("one\ntwo\n"), 0o600); err != nil {
+	ctx := t.Context()
+	dir := filepath.Join(t.TempDir(), "work")
+	gitIn(ctx, t, t.TempDir(), "init", "-q", "-b", "main", dir)
+	commitFrame(t, dir, "v1\n")
+	writeNamed(t, dir, "moved.txt", "alpha\nbeta\ngamma\ndelta\n")
+	writeNamed(t, dir, "gone.txt", "bye\n")
+	gitIn(ctx, t, dir, "add", "-A")
+	gitIn(ctx, t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base files")
+	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
+	commitFrame(t, dir, "v2\n")
+	gitIn(ctx, t, dir, "mv", "moved.txt", "renamed.txt")
+	gitIn(ctx, t, dir, "rm", "-q", "gone.txt")
+	writeFrame(t, dir, "v3\n")
+	writeNamed(t, dir, "notes.txt", "one\ntwo\n")
+	return dir
+}
+
+func writeNamed(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return dir
 }
 
 func decodeChanges(t *testing.T, out string) changesList {
@@ -48,8 +64,19 @@ func decodeChanges(t *testing.T, out string) changesList {
 	return list
 }
 
+func changedStatus(t *testing.T, files []changedFile, path string) string {
+	t.Helper()
+	for _, file := range files {
+		if file.Path == path {
+			return file.Status
+		}
+	}
+	t.Fatalf("%s is not listed in %+v", path, files)
+	return ""
+}
+
 func TestSessionChangesSummaryTotalsMatchTheFullDiff(t *testing.T) {
-	reg := changesRegistry(t, prState(t, changesFixtureWithUntracked(t), ""))
+	reg := changesRegistry(t, prState(t, changesFixtureMixed(t), ""))
 
 	fullOut, err := runChanges(t, reg, "--name=alpha", "--json")
 	if err != nil {
@@ -61,19 +88,25 @@ func TestSessionChangesSummaryTotalsMatchTheFullDiff(t *testing.T) {
 	}
 	full, summary := decodeChanges(t, fullOut), decodeChanges(t, summaryOut)
 
-	if len(summary.Files) != 2 {
-		t.Fatalf("summary files = %+v, want frame.go and notes.txt", summary.Files)
+	if len(summary.Files) != 4 {
+		t.Fatalf("summary files = %+v, want frame.go, renamed.txt, gone.txt and notes.txt", summary.Files)
 	}
-	if summary.Totals != full.Totals || summary.Truncated != full.Truncated {
-		t.Fatalf("summary totals = %+v truncated %v, full totals = %+v truncated %v", summary.Totals, summary.Truncated, full.Totals, full.Truncated)
+	if summary.Totals != full.Totals {
+		t.Fatalf("summary totals = %+v, full totals = %+v", summary.Totals, full.Totals)
 	}
 	if !slices.Equal(summary.Files, full.Files) {
 		t.Fatalf("summary files = %+v, full files = %+v", summary.Files, full.Files)
 	}
+	if got := changedStatus(t, summary.Files, "renamed.txt"); got != "renamed" {
+		t.Fatalf("renamed.txt status = %q, want renamed", got)
+	}
+	if got := changedStatus(t, summary.Files, "gone.txt"); got != "deleted" {
+		t.Fatalf("gone.txt status = %q, want deleted", got)
+	}
 }
 
 func TestSessionChangesSummaryHasNoPatchFieldAndTheFullOneDoes(t *testing.T) {
-	reg := changesRegistry(t, prState(t, changesFixtureWithUntracked(t), ""))
+	reg := changesRegistry(t, prState(t, changesFixtureMixed(t), ""))
 
 	fullOut, err := runChanges(t, reg, "--name=alpha", "--json")
 	if err != nil {
@@ -91,7 +124,7 @@ func TestSessionChangesSummaryHasNoPatchFieldAndTheFullOneDoes(t *testing.T) {
 	if err := json.Unmarshal([]byte(summaryOut), &top); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, summaryOut)
 	}
-	if got := sortedKeys(top); !slices.Equal(got, []string{"base", "baseSource", "files", "head", "session", "totals", "truncated"}) {
+	if got := sortedKeys(top); !slices.Equal(got, []string{"base", "baseSource", "files", "head", "session", "totals"}) {
 		t.Fatalf("summary keys = %v", got)
 	}
 	var files []map[string]json.RawMessage
@@ -106,54 +139,25 @@ func TestSessionChangesSummaryHasNoPatchFieldAndTheFullOneDoes(t *testing.T) {
 }
 
 func TestSessionChangesSummaryRunsNoPatchDiff(t *testing.T) {
-	reg := changesRegistry(t, prState(t, changesFixtureWithUntracked(t), ""))
-	calls := spyGitCalls(t)
+	reg := changesRegistry(t, prState(t, changesFixtureMixed(t), ""))
+	logPath := gitenvtest.InstallGitSpy(t)
 
 	if _, err := runChanges(t, reg, "--name=alpha", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if !runsPatchDiff(readFileOrFail(t, calls)) {
-		t.Fatalf("control: the full diff ran no patch diff, so the git spy is blind to patches:\n%s", readFileOrFail(t, calls))
+	if calls := gitenvtest.GitCalls(t, logPath); !gitenvtest.RunsPatchDiff(calls) {
+		t.Fatalf("control: the full diff ran no patch diff, so the git spy is blind to patches:\n%s", calls)
 	}
-	if err := os.WriteFile(calls, nil, 0o600); err != nil {
+	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := runChanges(t, reg, "--name=alpha", "--json", "--summary"); err != nil {
 		t.Fatal(err)
 	}
-	if got := readFileOrFail(t, calls); runsPatchDiff(got) || strings.Contains(got, "hash-object") {
-		t.Fatalf("summary spawned a patch or fingerprint command:\n%s", got)
+	if calls := gitenvtest.GitCalls(t, logPath); gitenvtest.RunsPatchDiff(calls) || strings.Contains(calls, "hash-object") {
+		t.Fatalf("summary spawned a patch or fingerprint command:\n%s", calls)
 	}
-}
-
-func spyGitCalls(t *testing.T) string {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the recording git shim is an extensionless POSIX script, which PATHEXT never runs on Windows")
-	}
-	realGit, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	calls := filepath.Join(t.TempDir(), "calls.log")
-	script := "#!/bin/sh\necho \"$*\" >> '" + calls + "'\nexec '" + realGit + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return calls
-}
-
-func runsPatchDiff(calls string) bool {
-	for _, line := range strings.Split(calls, "\n") {
-		fields := strings.Fields(line)
-		if slices.Contains(fields, "diff") && !slices.Contains(fields, "--numstat") && !slices.Contains(fields, "--name-status") {
-			return true
-		}
-	}
-	return false
 }
 
 func sortedKeys[V any](m map[string]V) []string {

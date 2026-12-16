@@ -3,19 +3,28 @@ package sessiondiff
 import (
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func TestSummarizeCountsLikeDiffWithoutAnyPatch(t *testing.T) {
 	dir := newRepo(t)
+	runGit(t, dir, "checkout", "-q", "main")
+	writeFile(t, filepath.Join(dir, "moved.txt"), "alpha\nbeta\ngamma\ndelta\n")
+	writeFile(t, filepath.Join(dir, "gone.txt"), "bye\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "base files")
+	runGit(t, dir, "checkout", "-q", "session/x")
+	runGit(t, dir, "merge", "-q", "--ff-only", "main")
 	writeFile(t, filepath.Join(dir, "a.txt"), "one\nthree\n")
 	writeFile(t, filepath.Join(dir, "b.txt"), "fresh\n")
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "work")
 	writeFile(t, filepath.Join(dir, "b.txt"), "fresh\nmore\n")
+	runGit(t, dir, "mv", "moved.txt", "renamed.txt")
+	runGit(t, dir, "rm", "-q", "gone.txt")
 	writeFile(t, filepath.Join(dir, "c.txt"), "untracked\n")
 	writeFile(t, filepath.Join(dir, "huge.txt"), strings.Repeat("x", defaultFilePatchBytes+1))
 
@@ -28,10 +37,10 @@ func TestSummarizeCountsLikeDiffWithoutAnyPatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(full.Files) != 4 {
-		t.Fatalf("fixture changed %d files, want 4: %+v", len(full.Files), full.Files)
+	if len(full.Files) != 6 {
+		t.Fatalf("fixture changed %d files, want 6: %+v", len(full.Files), full.Files)
 	}
-	if summary.Totals != full.Totals || summary.Truncated != full.Truncated || summary.Base != full.Base || summary.Head != full.Head {
+	if summary.Totals != full.Totals || summary.Base != full.Base || summary.Head != full.Head {
 		t.Fatalf("summary = %+v, full = %+v", summary, full)
 	}
 	if len(summary.Files) != len(full.Files) {
@@ -43,21 +52,35 @@ func TestSummarizeCountsLikeDiffWithoutAnyPatch(t *testing.T) {
 			t.Fatalf("summary file %d = %+v, full = %+v", idx, file, want)
 		}
 	}
+	if got := summaryStatus(t, summary, "renamed.txt"); got != "renamed" {
+		t.Fatalf("renamed.txt status = %q, want renamed", got)
+	}
+	if got := summaryStatus(t, summary, "gone.txt"); got != "deleted" {
+		t.Fatalf("gone.txt status = %q, want deleted", got)
+	}
+}
+
+func summaryStatus(t *testing.T, summary Summary, path string) string {
+	t.Helper()
+	for _, file := range summary.Files {
+		if file.Path == path {
+			return string(file.Status)
+		}
+	}
+	t.Fatalf("%s is not listed in %+v", path, summary.Files)
+	return ""
 }
 
 func TestSummarizeSpawnsNoPatchOrFingerprintCommand(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the git spy is a POSIX shell script")
-	}
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
-	logPath := installGitSpy(t)
+	logPath := gitenvtest.InstallGitSpy(t)
 
 	if _, err := Diff(t.Context(), dir, "", DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
-	if calls := readSpy(t, logPath); !runsPatchDiff(calls) {
+	if calls := gitenvtest.GitCalls(t, logPath); !gitenvtest.RunsPatchDiff(calls) {
 		t.Fatalf("control: Diff ran no patch diff, so the git spy is blind to patches:\n%s", calls)
 	}
 	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
@@ -67,26 +90,7 @@ func TestSummarizeSpawnsNoPatchOrFingerprintCommand(t *testing.T) {
 	if _, err := Summarize(t.Context(), dir, ""); err != nil {
 		t.Fatal(err)
 	}
-	if calls := readSpy(t, logPath); runsPatchDiff(calls) || strings.Contains(calls, "hash-object") {
+	if calls := gitenvtest.GitCalls(t, logPath); gitenvtest.RunsPatchDiff(calls) || strings.Contains(calls, "hash-object") {
 		t.Fatalf("Summarize spawned a patch or fingerprint command:\n%s", calls)
 	}
-}
-
-func readSpy(t *testing.T, logPath string) string {
-	t.Helper()
-	calls, err := os.ReadFile(logPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(calls)
-}
-
-func runsPatchDiff(calls string) bool {
-	for _, line := range strings.Split(calls, "\n") {
-		fields := strings.Fields(line)
-		if slices.Contains(fields, "diff") && !slices.Contains(fields, "--numstat") && !slices.Contains(fields, "--name-status") {
-			return true
-		}
-	}
-	return false
 }

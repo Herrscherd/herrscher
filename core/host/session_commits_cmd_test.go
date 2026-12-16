@@ -126,3 +126,16 @@ func TestSessionCommitsRefusesAMemberOnAnotherPersonsSession(t *testing.T) {
 		t.Fatalf("err = %v, want a refusal because the session belongs to another person", err)
 	}
 }
+
+func TestSessionCommitsRefusesASessionWithNoDirectory(t *testing.T) {
+	st := prState(t, changesFixtureRepo(t), "")
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "nodir", ChannelID: "chan-nodir"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	reg := commitsRegistry(t, st)
+
+	_, err := runCommits(t, reg, "--name=nodir", "--json")
+	if err == nil || !strings.Contains(err.Error(), "has no directory to list its commits from") {
+		t.Fatalf("err = %v, want the refusal naming the commits for a session with no directory", err)
+	}
+}

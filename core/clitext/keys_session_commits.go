@@ -8,6 +8,7 @@ const (
 	SessionCommitsShape   = "cli.session.commits.shape"
 	SessionCommitsBadBase = "cli.session.commits.bad_base"
 	SessionCommitsRemote  = "cli.session.commits.remote"
+	SessionCommitsNoDir   = "cli.session.commits.no_dir"
 )
 
 func sessionCommitsKeys() map[Key][]string {
@@ -18,5 +19,6 @@ func sessionCommitsKeys() map[Key][]string {
 		SessionCommitsShape:   {ParamName},
 		SessionCommitsBadBase: {ParamName},
 		SessionCommitsRemote:  {ParamName},
+		SessionCommitsNoDir:   {ParamName},
 	}
 }

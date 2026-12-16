@@ -6429,6 +6429,11 @@
     "other": "session {{.Name}} runs on another machine, its commits cannot be listed from here"
   },
   {
+    "id": "cli.session.commits.no_dir",
+    "description": "Error: the session has no directory to list its commits from",
+    "other": "session {{.Name}} has no directory to list its commits from"
+  },
+  {
     "id": "cli.help.cmd.session.git",
     "description": "Help of the command session git",
     "other": "git state of a session's branch: commits ahead and behind its upstream and its base, and the commits not pushed yet"

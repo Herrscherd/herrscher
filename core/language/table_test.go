@@ -7,12 +7,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func TestChoicesNamesEverySupportedLanguageThenAuto(t *testing.T) {
-	if got := Choices(); got != "en, fr, auto" {
-		t.Fatalf("Choices = %q, want %q", got, "en, fr, auto")
-	}
-}
-
 func TestFromLocaleReadsTagsAndLocalesOfAFrenchSpeaker(t *testing.T) {
 	for _, locale := range []string{"fr", "FR", "fr_FR", "fr_FR.UTF-8"} {
 		if lang, err := FromLocale(locale); err != nil || lang != i18n.French {

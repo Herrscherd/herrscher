@@ -274,9 +274,9 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: "cost"}, nil))
+	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: PausedCost}, nil))
 
-	if err := st.SetBudget("alpha", 20, 1000, 30, 2000, ""); err != nil {
+	if err := st.SetBudget("alpha", 20, 1000, 30, 2000, 0); err != nil {
 		t.Fatalf("SetBudget: %v", err)
 	}
 
@@ -287,11 +287,11 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 	if got.CostCap != 20 || got.TokenCap != 1000 || got.CohortCostCap != 30 || got.CohortTokenCap != 2000 {
 		t.Fatalf("caps not written: %+v", got)
 	}
-	if got.PausedReason != "" {
-		t.Fatalf("paused reason = %q, want cleared", got.PausedReason)
+	if got.PausedReason != 0 {
+		t.Fatalf("paused reason = %v, want cleared", got.PausedReason)
 	}
 
-	if err := st.SetBudget("ghost", 1, 1, 1, 1, "cost"); err != nil {
+	if err := st.SetBudget("ghost", 1, 1, 1, 1, PausedCost); err != nil {
 		t.Fatalf("SetBudget on unknown session should be a no-op, got err: %v", err)
 	}
 }

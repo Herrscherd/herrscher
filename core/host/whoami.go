@@ -97,7 +97,7 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if len(orgs) == 0 {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgs, nil)))
 	} else {
-		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgList, clitext.Params{clitext.ParamNames: strings.Join(orgs, ", ")})))
+		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgList, clitext.Params{clitext.ParamNames: clitext.Enumeration(orgs)})))
 	}
 	return builder.String(), nil
 }

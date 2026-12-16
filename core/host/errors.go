@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -180,7 +179,7 @@ func (e lockedRuleError) Error() string {
 type approveModeSyntaxError struct{}
 
 func (approveModeSyntaxError) Error() string {
-	return "usage: approve mode <session> <" + approval.ModeNames("|") + ">"
+	return "usage: approve mode <session> <" + clitext.Pipes(approval.ModeNames()) + ">"
 }
 
 type unknownModeError struct {
@@ -188,7 +187,7 @@ type unknownModeError struct {
 }
 
 func (e *unknownModeError) Error() string {
-	return fmt.Sprintf("unknown mode %q: %s", e.Mode, approval.ModeNames(", "))
+	return fmt.Sprintf("unknown mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
 }
 
 var (
@@ -405,14 +404,14 @@ func (e *unsupportedEffortError) Error() string {
 	if len(e.Offered) == 0 {
 		return fmt.Sprintf("model %q takes no effort level, drop --effort", e.Model)
 	}
-	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, strings.Join(e.Offered, ", "))
+	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, clitext.Choices(e.Offered).Text(i18n.English))
 }
 
 func (e *unsupportedEffortError) render(messages *hostMessages, lang i18n.Language) string {
 	if len(e.Offered) == 0 {
 		return messages.text(lang, msgModelEffortNone, map[string]any{modelParam: e.Model})
 	}
-	return messages.text(lang, msgModelEffortUnsupported, map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": strings.Join(e.Offered, ", ")})
+	return messages.text(lang, msgModelEffortUnsupported, map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": clitext.Choices(e.Offered).Text(lang)})
 }
 
 type effortNeedsModelError struct {
@@ -610,7 +609,7 @@ type roleRequiredError struct {
 }
 
 func (e *roleRequiredError) Error() string {
-	return "name a role: one of " + strings.Join(e.Grantable, ", ")
+	return "name a role: one of " + clitext.Choices(e.Grantable).Text(i18n.English)
 }
 
 type unknownRoleError struct {
@@ -619,7 +618,7 @@ type unknownRoleError struct {
 }
 
 func (e *unknownRoleError) Error() string {
-	return fmt.Sprintf("unknown role %q: grant one of %s", e.Role, strings.Join(e.Grantable, ", "))
+	return fmt.Sprintf("unknown role %q: grant one of %s", e.Role, clitext.Choices(e.Grantable).Text(i18n.English))
 }
 
 type scheduleExistsError struct {

@@ -27,7 +27,11 @@ var (
 const hostModule = "github.com/Herrscherd/herrscher"
 
 func categories() []string {
-	return []string{catGateway, catBackend, catMemory, catOrchestrator, catExtractor, catSkills, catCompactor}
+	var names []string
+	for _, group := range setupCategories() {
+		names = append(names, group.category)
+	}
+	return names
 }
 
 type stackOptions struct {
@@ -171,8 +175,7 @@ func resolveStack(messages *clitext.Messages, available setupModules, choices ma
 func stackFlagsSet(flags *flag.FlagSet) bool {
 	set := false
 	flags.Visit(func(f *flag.Flag) {
-		switch f.Name {
-		case catGateway, catBackend, catMemory, catOrchestrator, catExtractor, catSkills, catCompactor, "with":
+		if f.Name == "with" || slices.Contains(categories(), f.Name) {
 			set = true
 		}
 	})

@@ -134,9 +134,8 @@ type Options struct {
 	ConfigPath string
 }
 
-// HomeRef is the seed home channel from config.json: a channel id and its kind
-// ("category" | "forum"). Kept platform-neutral so the caller need not import the
-// internal state package.
+// HomeRef is the seed home channel from config.json: a channel id and its kind.
+// Kept platform-neutral so the caller need not import the internal state package.
 type HomeRef struct {
 	ID   string
 	Type string
@@ -242,7 +241,6 @@ func applyHubDefaults(store *state.State, opts Options) {
 		home = &state.HomeRef{ID: opts.Home.ID, Type: opts.Home.Type}
 	}
 	store.ApplyDefaults(home, opts.Workspace, opts.Source)
-	seedTerminalHome(store)
 }
 
 func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
@@ -338,13 +336,6 @@ func startHubProbes(ctx context.Context, messages *hostMessages, gws []Deps, opt
 	}
 }
 
-func seedTerminalHome(hostState *state.State) {
-	if hostState.Home.ID != "" {
-		return
-	}
-	logCleanup(hostState.SetHome(state.HomeRef{ID: homeTerminalID, Type: kindTerminal}))
-}
-
 func startRemotePluginHosts(ctx context.Context, self string, remote map[contracts.Category]bool, log *slog.Logger) {
 	base := log.With("component", "plugin-host")
 	for category := range remote {
@@ -403,7 +394,7 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 }
 
 func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
-	if home.Type == kindTerminal {
+	if !state.KindOfHome(home.Type).HasChatGateway() {
 		return terminal
 	}
 	if gateway, ok := gatewayForHome(gws, home); ok {
@@ -413,12 +404,11 @@ func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmi
 }
 
 func gatewayForHome(gws []Deps, home state.HomeRef) (Deps, bool) {
-	wantTerminal := home.Type == kindTerminal
+	if !state.KindOfHome(home.Type).HasChatGateway() {
+		return Deps{}, false
+	}
 	for _, dep := range gws {
-		if dep.Admin == nil || dep.Gateway == nil {
-			continue
-		}
-		if (dep.Gateway.Manifest().Kind == kindTerminal) == wantTerminal {
+		if dep.Admin != nil && dep.Gateway != nil {
 			return dep, true
 		}
 	}
@@ -439,20 +429,6 @@ func kindsOf(all []Deps) []string {
 	for _, dep := range all {
 		if dep.Gateway != nil {
 			out = append(out, dep.Gateway.Manifest().Kind)
-		}
-	}
-	return out
-}
-
-func nonTerminalKinds(all []Deps) []string {
-	return channelKinds(kindsOf(all))
-}
-
-func channelKinds(kinds []string) []string {
-	var out []string
-	for _, kind := range kinds {
-		if kind != kindTerminal {
-			out = append(out, kind)
 		}
 	}
 	return out

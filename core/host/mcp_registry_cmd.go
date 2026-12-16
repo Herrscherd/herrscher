@@ -193,7 +193,7 @@ func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, err
 	raw := strings.TrimSpace(input.Get(paramMCPRule))
 	rule, ok := state.ParseMCPToolRule(raw)
 	if !ok {
-		return "", r.fail(state.ErrInvalidMCPToolRule, clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: raw})
+		return "", r.fail(state.ErrInvalidMCPToolRule, clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: raw, clitext.ParamChoices: clitext.Choices(mcpToolRuleNames())})
 	}
 	server, err := r.store.SetMCPToolRule(name, tool, rule)
 	if err != nil {
@@ -371,7 +371,7 @@ func (r mcpRegistry) duplicate(err error, name string) error {
 func (r mcpRegistry) transportFailure(err error) error {
 	var transportErr *mcpTransportError
 	if errors.As(err, &transportErr) {
-		return r.fail(err, clitext.MCPErrTransport, clitext.Params{clitext.ParamTransport: transportErr.Transport})
+		return r.fail(err, clitext.MCPErrTransport, clitext.Params{clitext.ParamTransport: transportErr.Transport, clitext.ParamChoices: clitext.Choices(mcpTransports())})
 	}
 	return err
 }
@@ -945,11 +945,24 @@ func mcpTransportOf(raw, command, url string) (string, error) {
 	return transportStdio, nil
 }
 
+func mcpTransports() []string {
+	return []string{transportStdio, transportHTTP, transportSSE}
+}
+
+func mcpToolRuleNames() []string {
+	rules := state.MCPToolRules()
+	names := make([]string, 0, len(rules))
+	for _, rule := range rules {
+		names = append(names, string(rule))
+	}
+	return names
+}
+
 func normalizeTransport(raw string) (string, error) {
-	switch raw {
-	case transportStdio, transportHTTP, transportSSE:
+	if slices.Contains(mcpTransports(), raw) {
 		return raw, nil
-	case transportURL:
+	}
+	if raw == transportURL {
 		return transportHTTP, nil
 	}
 	return "", &mcpTransportError{Transport: raw}

@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func (d *sessionDriver) Pick(value string) bool {
@@ -46,8 +47,8 @@ func (d *sessionDriver) Interrupt() {
 	}()
 }
 
-func (d *sessionDriver) emitPaused(ctx context.Context, reason string) {
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason})
+func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason) {
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
 func (d *sessionDriver) Seed(task string) bool {

@@ -46,7 +46,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{msgHandoffBriefFrom, map[string]any{"Source": "alpha", "Detail": "boom"}, `le brief de "alpha" : boom`, `the brief from "alpha": boom`},
 		},
 		"turn": {
-			{msgTurnBudgetRefused, map[string]any{"Detail": "daily"}, "tour refusé, plafond de budget atteint ; augmentez le plafond puis renvoyez le message : daily", "turn refused, budget ceiling reached; raise the ceiling, then resend the message: daily"},
+			{msgTurnBudgetRefused, map[string]any{"Reason": "daily"}, "tour refusé, plafond de budget atteint (daily) ; augmentez le plafond puis renvoyez le message", "turn refused, budget ceiling reached (daily); raise the ceiling, then resend the message"},
 			{msgTurnMemberLeft, map[string]any{"Name": "revue"}, "session revue arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session", "session revue stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"},
 		},
 		"models": {

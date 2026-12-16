@@ -96,19 +96,19 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 	if req.admin == nil {
 		return channelSlot{}, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
-	switch req.home.Type {
-	case categoryKind, terminalPlace:
+	switch {
+	case state.KindOfHome(req.home.Type).OpensChannels():
 		chID, err := req.admin.CreateUnder(ctx, req.home.ID, title)
 		if err != nil {
 			return channelSlot{}, h.causedBy(clitext.HostErrCreateChannel, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
-	case forumKind:
+	case state.KindOfHome(req.home.Type).PostsToForum():
 		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
 			return channelSlot{}, h.causedBy(clitext.HostErrCreateForumPost, clitext.Params{}, err)
 		}
-		return channelSlot{id: chID, owned: true, typ: forumKind}, nil
+		return channelSlot{id: chID, owned: true, typ: req.home.Type}, nil
 	default:
 		return channelSlot{}, &UnsupportedHomeTypeError{Type: req.home.Type}
 	}

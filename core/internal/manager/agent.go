@@ -230,7 +230,7 @@ func (h *Handler) channelsLine(channels []agent.Channel) string {
 	for _, channel := range channels {
 		refs = append(refs, channel.String())
 	}
-	return h.text(clitext.HostAgentShowChannels, clitext.Params{clitext.ParamChannels: strings.Join(refs, ", ")})
+	return h.text(clitext.HostAgentShowChannels, clitext.Params{clitext.ParamChannels: clitext.Enumeration(refs)})
 }
 
 func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

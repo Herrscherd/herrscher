@@ -100,9 +100,8 @@ func (s *State) requireProjectPinLocked(sess Session, project string) error {
 	return s.requireRoleAtLocked(idx, sessionActorLocked(sess), ProjectRoleWrite)
 }
 
-// SetPausedReason records why a session halted on a budget cap ("" clears it,
-// resuming the session). Mirrors SetResumeToken's locking + persistence.
-func (s *State) SetPausedReason(name, reason string) error {
+// SetPausedReason records why a session halted; the zero reason clears it, resuming the session.
+func (s *State) SetPausedReason(name string, reason PauseReason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -117,12 +116,12 @@ func (s *State) SetPausedReason(name, reason string) error {
 }
 
 // HoldPausedReason records reason only when the session has no pause yet, so a budget pause keeps its own reason.
-func (s *State) HoldPausedReason(name, reason string) error {
+func (s *State) HoldPausedReason(name string, reason PauseReason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name == name {
-			if s.Sessions[idx].PausedReason != "" {
+			if s.Sessions[idx].PausedReason != 0 {
 				return nil
 			}
 			return setAndSaveLocked(s, &s.Sessions[idx].PausedReason, reason)
@@ -132,7 +131,7 @@ func (s *State) HoldPausedReason(name, reason string) error {
 }
 
 // LiftPausedReason clears the pause only while it still holds reason, so a budget pause set meanwhile survives.
-func (s *State) LiftPausedReason(name, reason string) error {
+func (s *State) LiftPausedReason(name string, reason PauseReason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -140,7 +139,7 @@ func (s *State) LiftPausedReason(name, reason string) error {
 			if s.Sessions[idx].PausedReason != reason {
 				return nil
 			}
-			return setAndSaveLocked(s, &s.Sessions[idx].PausedReason, "")
+			return setAndSaveLocked(s, &s.Sessions[idx].PausedReason, 0)
 		}
 	}
 	return nil
@@ -150,7 +149,7 @@ func (s *State) LiftPausedReason(name, reason string) error {
 // in one write. Mirrors SetResumeToken/SetPausedReason's locking + persistence.
 // Used by session set-budget so raising a cap (which clears PausedReason)
 // survives restart. A missing session is a no-op.
-func (s *State) SetBudget(name string, costCap float64, tokenCap uint64, cohortCostCap float64, cohortTokenCap uint64, pausedReason string) error {
+func (s *State) SetBudget(name string, costCap float64, tokenCap uint64, cohortCostCap float64, cohortTokenCap uint64, pausedReason PauseReason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {

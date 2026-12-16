@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -40,6 +41,12 @@ type sessionLister interface {
 type sessionCloser interface {
 	Close(ctx context.Context, name string, force bool) (contracts.Result, error)
 }
+
+const (
+	leadParam      = "Lead"
+	workerParam    = "Worker"
+	conflictsParam = "Conflicts"
+)
 
 type coordinator struct {
 	messages *hostMessages
@@ -472,15 +479,15 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
 	}
+	lang := sessionLanguage(lead, i18n.French)
 	var msg string
 	switch outcome {
 	case worktree.MergeApplied:
-		msg = fmt.Sprintf("branche de %s mergée dans %s", req.Worker, req.FromSession)
+		msg = c.messages.text(lang, msgCoordinationMergeApplied, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
 	case worktree.MergeUpToDate:
-		msg = fmt.Sprintf("%s déjà à jour dans %s", req.Worker, req.FromSession)
+		msg = c.messages.text(lang, msgCoordinationMergeUpToDate, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
 	case worktree.MergeConflict:
-		msg = fmt.Sprintf("merge de %s refusé : conflit sur %s, à résoudre manuellement",
-			req.Worker, strings.Join(conflicts, ", "))
+		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, conflictsParam: strings.Join(conflicts, ", ")})
 	}
 	if !c.seedWithRetry(ctx, req.FromSession, msg) {
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)

@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -50,8 +51,6 @@ var (
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
 	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
-	// ErrNoHome is returned when a session is created before a home channel is set.
-	ErrNoHome = &sentinelError{text: "no home set; run `set home` first", code: contracts.CodeNoHome}
 	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
 	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
@@ -64,12 +63,32 @@ var (
 type ChannelKindError struct {
 	Channel string
 	Kind    string
-	Need    string
 	Home    bool
 }
 
 func (e *ChannelKindError) Error() string {
-	return fmt.Sprintf("channel %s is %q: %s", e.Channel, e.Kind, e.Need)
+	text := fmt.Sprintf("channel %s is %q: %s must be %s", e.Channel, e.Kind, e.placement(), homeKindsThatCanBeHome().Text(i18n.English))
+	if e.Home {
+		return text
+	}
+	return text + " (to run in an existing conversation, pass channel-id)"
+}
+
+func (e *ChannelKindError) placement() string {
+	if e.Home {
+		return "home"
+	}
+	return "under"
+}
+
+func homeKindsThatCanBeHome() clitext.Choices {
+	var kinds clitext.Choices
+	for _, kind := range state.HomeKinds() {
+		if state.KindOfHome(kind).CanBeHome() {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds
 }
 
 // Notice returns the notice that renders ChannelKindError in the caller's language.
@@ -151,7 +170,7 @@ type UnknownApprovalModeError struct {
 }
 
 func (e *UnknownApprovalModeError) Error() string {
-	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, approval.ModeNames(", "))
+	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
 }
 
 // Notice returns the notice that renders UnknownApprovalModeError in the caller's language.

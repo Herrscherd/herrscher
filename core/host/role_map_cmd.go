@@ -42,7 +42,7 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapOwnerRefused, nil)}
 	}
 	if !authz.MappableRole(role) {
-		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapUnknownRole, clitext.Params{clitext.ParamRole: role, clitext.ParamRoles: strings.Join(mappableRoles(), ", ")})}
+		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapUnknownRole, clitext.Params{clitext.ParamRole: role, clitext.ParamRoles: clitext.Choices(mappableRoles())})}
 	}
 	if err := store.SetRoleMapping(group, role); err != nil {
 		return "", err

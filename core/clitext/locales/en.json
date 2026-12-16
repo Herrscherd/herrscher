@@ -237,7 +237,7 @@
   {
     "id": "cli.plugin_host.flag.category",
     "description": "Help of the --category flag of plugin-host",
-    "other": "plugin category to host (e.g. memory, orchestrator)"
+    "other": "plugin category to host (e.g. {{.Choices}})"
   },
   {
     "id": "cli.plugin_host.flag.nats",
@@ -552,12 +552,12 @@
   {
     "id": "cli.service.usage",
     "description": "Usage line of herrscher service, with its subcommands and flags",
-    "other": "usage: herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
+    "other": "usage: herrscher service <{{.Subcommands}}> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
     "description": "Error: the first argument of herrscher service names no subcommand",
-    "other": "herrscher service: unknown subcommand {{.Name}} (want install|uninstall|status|restart|update)"
+    "other": "herrscher service: unknown subcommand {{.Name}} (want {{.Subcommands}})"
   },
   {
     "id": "cli.service.unexpected_argument",
@@ -1900,7 +1900,7 @@
   {
     "id": "cli.help.param.session.rewind.what",
     "description": "Help of the --what param of the command session rewind",
-    "other": "code, conversation or both"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.session.fork.name",
@@ -2646,7 +2646,7 @@
   {
     "id": "cli.help.cmd.agent.set_reply",
     "description": "Help of the command agent set-reply",
-    "other": "set when an agent answers: mention, channels or never; channels are gateway:conversation ids given after the rule"
+    "other": "set when an agent answers: {{.Choices}}; channels are gateway:conversation ids given after the rule"
   },
   {
     "id": "cli.help.cmd.set.home",
@@ -2851,7 +2851,7 @@
   {
     "id": "cli.help.param.session.switch.handoff",
     "description": "Help of the --handoff param of the command session switch",
-    "other": "none|full|summary context handoff"
+    "other": "{{.Choices}} context handoff"
   },
   {
     "id": "cli.help.param.session.set_budget.cost-cap",
@@ -2936,7 +2936,7 @@
   {
     "id": "cli.help.param.agent.set_reply.rule",
     "description": "Help of the --rule param of the command agent set-reply",
-    "other": "mention, channels or never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.set.home.channel",
@@ -2951,7 +2951,7 @@
   {
     "id": "cli.help.param.set.lang.lang",
     "description": "Help of the --lang param of the command set lang",
-    "other": "en, fr or auto"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.service.update.no-pull",
@@ -3096,7 +3096,7 @@
   {
     "id": "cli.host.err.unknown_reply_rule",
     "description": "Reply of a host command, err unknown reply rule",
-    "other": "unknown reply rule, use mention, channels or never"
+    "other": "unknown reply rule, use {{.Choices}}"
   },
   {
     "id": "cli.host.err.bad_channel",
@@ -3318,6 +3318,36 @@
     "id": "cli.host.role.holds",
     "description": "Reply of a host command, role holds",
     "other": "{{.Principal}} holds \"{{.Role}}\""
+  },
+  {
+    "id": "cli.host.role.undefined",
+    "description": "Role description, the name is not a role herrscher defines",
+    "other": "no role: herrscher decides nothing, and the gateway's own rules stand alone"
+  },
+  {
+    "id": "cli.host.role.runs_all",
+    "description": "Role description, the role runs every verb",
+    "other": "runs everything"
+  },
+  {
+    "id": "cli.host.role.runs",
+    "description": "Role description, the verbs the role runs; Verbs is the list",
+    "other": "runs {{.Verbs}}"
+  },
+  {
+    "id": "cli.host.role.plugins",
+    "description": "Role description, appended when plugins contribute verbs to the role",
+    "other": ", and the verbs plugins contribute"
+  },
+  {
+    "id": "cli.host.role.connector_reads",
+    "description": "Role description, appended when the role reads every connector",
+    "other": ", and the reads of every connector"
+  },
+  {
+    "id": "cli.host.role.never",
+    "description": "Role description, the verbs the role never runs; Verbs is the list",
+    "other": "never runs {{.Verbs}}"
   },
   {
     "id": "cli.host.models.discovery_static",
@@ -3728,12 +3758,22 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "the model did not answer low, medium or high"
+    "other": "the model did not answer with {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.risk_answer_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (réponse de risque inconnue)",
+    "other": "the model did not answer with a known risk level"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what must be code, conversation or both"
+    "other": "--what must be {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.what_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (valeur de --what inconnue)",
+    "other": "--what takes an unknown value"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -4458,12 +4498,12 @@
   {
     "id": "cli.help.cmd.session.lang",
     "description": "Aide d'une commande de session (session lang)",
-    "other": "set the language of a session's errors and replies: en, fr or auto"
+    "other": "set the language of a session's errors and replies: {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
-    "other": "en, fr or auto (auto follows the operator language)"
+    "other": "{{.Choices}} (auto follows the operator language)"
   },
   {
     "id": "cli.host.session.lang.set",
@@ -5257,7 +5297,7 @@
   {
     "id": "cli.spend.mode_unknown",
     "description": "Error for a usage view that is not limits, cost, tokens or compaction, Name is the word given",
-    "other": "unknown usage view {{.Name}}, use limits, cost, tokens or compaction"
+    "other": "unknown usage view {{.Name}}, use {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -7216,7 +7256,7 @@
   {
     "id": "cli.help.param.session.issue.state",
     "description": "Help of the parameter state of session issue list",
-    "other": "open (default) or closed"
+    "other": "{{.Choices}} (open by default)"
   },
   {
     "id": "cli.help.param.session.issue.labels",
@@ -7241,7 +7281,7 @@
   {
     "id": "cli.session.issue.bad_state",
     "description": "Refusal of an issue state other than open or closed",
-    "other": "{{.State}} is not an issue state: open or closed"
+    "other": "{{.State}} is not an issue state: {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.session.issue.open",
@@ -7281,7 +7321,7 @@
   {
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
-    "other": "report each section of the setup as ok, warning, bad or off, without changing anything"
+    "other": "report each section of the setup as {{.Choices}}, without changing anything"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -8646,7 +8686,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "set the access of an agent on an instance: none, read, write or send"
+    "other": "set the access of an agent on an instance: {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8691,7 +8731,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read, write or send"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8721,7 +8761,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "the access of every agent the instance does not name: none, read, write or send"
+    "other": "the access of every agent the instance does not name: {{.Choices}}"
   },
   {
     "id": "cli.host.connector.none",
@@ -9463,7 +9503,7 @@
   {
     "id": "cli.help.param.mcp.transport",
     "description": "Help of the --transport param of mcp add",
-    "other": "the transport: stdio, http or sse; by default stdio with a command and http with a URL"
+    "other": "the transport: {{.Choices}}; by default stdio with a command and http with a URL"
   },
   {
     "id": "cli.help.param.mcp.env",
@@ -9674,7 +9714,7 @@
   {
     "id": "cli.mcp.error.transport",
     "description": "Refusal of a transport the registry does not support, Transport is the transport given",
-    "other": "transport {{.Transport}} is not supported, use stdio, http or sse"
+    "other": "transport {{.Transport}} is not supported, use {{.Choices}}"
   },
   {
     "id": "cli.mcp.error.args",
@@ -10472,7 +10512,7 @@
   {
     "id": "cli.help.cmd.connection.share",
     "description": "Partage : cli.help.cmd.connection.share",
-    "other": "give a person the use of a connection at a level: only its owner or a holder of Gérer does it"
+    "other": "give a person the use of a connection at a level: only its owner or a holder of the manage right does it"
   },
   {
     "id": "cli.help.cmd.connection.unshare",
@@ -10502,12 +10542,12 @@
   {
     "id": "cli.host.fault.access_not_owner",
     "description": "Partage : cli.host.fault.access_not_owner",
-    "other": "herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question"
+    "other": "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question"
   },
   {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
-    "other": "the level granted: lire, écrire, envoyer or administrer"
+    "other": "the level granted: {{.Choices}}"
   },
   {
     "id": "cli.help.param.connection.shared",
@@ -10538,12 +10578,12 @@
   {
     "id": "cli.host.fault.connection_log_right",
     "description": "Refusal to read a connection log without the Gérer right on the connection",
-    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin"
+    "other": "herrscher: reading this connection's log needs the manage right on the connection: its owner, a holder of the highest shared level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
-    "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
+    "other": "herrscher: this verb needs the manage right on the connection: its owner, a holder of the administrer level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_not_shared",
@@ -10568,7 +10608,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level; the levels are {{.Choices}}"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -10658,7 +10698,7 @@
   {
     "id": "cli.help.param.mcp.rule",
     "description": "Help of the --rule parameter of mcp rule",
-    "other": "auto, ask or never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.mcp.tool_rule.set",
@@ -10707,8 +10747,8 @@
   },
   {
     "id": "cli.mcp.error.tool_rule",
-    "description": "Refusal of mcp rule with a rule other than auto, ask or never",
-    "other": "rule {{.Rule}} is not auto, ask or never"
+    "description": "Refusal of mcp rule with a rule that names no tool rule",
+    "other": "rule {{.Rule}} is not {{.Choices}}"
   },
   {
     "id": "cli.mcp.list.agent_weight",
@@ -11429,7 +11469,7 @@
   {
     "id": "cli.usage.usage",
     "description": "Usage line: usage",
-    "other": "limits, spend, tokens and compaction of a period"
+    "other": "{{.Views}} of a period"
   },
   {
     "id": "cli.usage.group.plugins",
@@ -11454,7 +11494,12 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
-    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level for this connection, the levels are {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.connection_level_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (niveau inconnu, sentinelle)",
+    "other": "unknown level for this connection"
   },
   {
     "id": "cli.help.cmd.agent.rename",
@@ -11674,7 +11719,7 @@
   {
     "id": "cli.help.param.org.role",
     "description": "Aide, paramètre du rôle d'une invitation",
-    "other": "the role of the invitee: admin or membre (membre by default)"
+    "other": "the role of the invitee: {{.Choices}} (membre by default)"
   },
   {
     "id": "cli.help.param.connection.to",
@@ -11758,8 +11803,13 @@
   },
   {
     "id": "cli.host.fault.org_role_word",
-    "description": "Error of an org verb: the role word is neither admin nor membre",
-    "other": "herrscher: the organisation role is neither admin nor membre"
+    "description": "Error of an org verb: the role word is not a known role",
+    "other": "herrscher: the organisation role is not a known role"
+  },
+  {
+    "id": "cli.host.fault.org_role_invalid",
+    "description": "Error of an org verb: the role word is not one of the roles the verb accepts, listed in the text",
+    "other": "herrscher: the organisation role must be {{.Choices}}"
   },
   {
     "id": "cli.host.fault.org_target_wrong",

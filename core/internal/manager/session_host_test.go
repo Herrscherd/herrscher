@@ -257,7 +257,7 @@ func TestSessionCloseRemovesTheWorktreeWhereItIs(t *testing.T) {
 func TestSessionCreateRefusesUnknownApprovalMode(t *testing.T) {
 	h, _, localWT, st := handlerWithHosts(t)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "loose"))
-	if err == nil || !strings.Contains(err.Error(), "ask, accept-edits, plan, auto, bypass, strict, smart") {
+	if err == nil || !strings.Contains(err.Error(), "ask, accept-edits, plan, auto, bypass, strict or smart") {
 		t.Fatalf("got %v, want a refusal naming every mode", err)
 	}
 	if _, ok := st.FindSession("demo"); ok {

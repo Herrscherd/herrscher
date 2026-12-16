@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -21,9 +22,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	vendor := input.Get("vendor")
 	cmd, cmdSupplied := input.Lookup("cmd")
 	cmdSupplied = cmdSupplied && cmd != ""
-	handoff := input.Get("handoff")
-	if handoff == "" {
-		handoff = "none"
+	handoff, err := parseHandoffFlag(input.Get("handoff"))
+	if err != nil {
+		return contracts.Result{}, err
 	}
 	prior, exists := h.st.FindSession(name)
 	if !exists {
@@ -101,8 +102,19 @@ func (h *Handler) revertSwitch(name string, prior state.Session, restartErr erro
 	return h.messages.CausedFailure(h.currentLanguage(), restartErr, clitext.SessionSwitchRestartRestored, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: prior.Vendor})
 }
 
-func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switchNote string) string {
-	if handoff == "none" {
+func parseHandoffFlag(word string) (HandoffMode, error) {
+	if word == "" {
+		return HandoffNone, nil
+	}
+	mode, ok := ParseHandoffMode(word)
+	if !ok {
+		return "", &InvalidValueError{Field: "handoff", Value: word, Hint: "use " + clitext.Choices(HandoffModeNames()).Text(i18n.English)}
+	}
+	return mode, nil
+}
+
+func (h *Handler) switchReply(ctx context.Context, name, vendor string, handoff HandoffMode, switchNote string) string {
+	if handoff == HandoffNone {
 		return h.text(clitext.SessionSwitchedNoResume, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})
 	}
 	seedText := buildHandoffSeed(
@@ -110,9 +122,9 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switch
 		handoff,
 	)
 	if seedText != "" && h.seed != nil && !h.injectSeed(ctx, name, seedText) {
-		return h.text(clitext.SessionSwitchUnconfirmed, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamHandoff: handoff, clitext.ParamNote: switchNote})
+		return h.text(clitext.SessionSwitchUnconfirmed, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamHandoff: string(handoff), clitext.ParamNote: switchNote})
 	}
-	return h.text(clitext.SessionSwitchedResumed, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamHandoff: handoff, clitext.ParamNote: switchNote})
+	return h.text(clitext.SessionSwitchedResumed, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamHandoff: string(handoff), clitext.ParamNote: switchNote})
 }
 
 const seedRetryDelay = 150 * time.Millisecond
@@ -125,7 +137,7 @@ func (h *Handler) injectSeed(ctx context.Context, name, task string) bool {
 // backend that keeps no transcript of its own carries the conversation on. It reports true when there is nothing
 // to send.
 func DeliverHandoff(ctx context.Context, log *slog.Logger, seed func(name, task string) bool, transcript, name string) bool {
-	text := buildHandoffSeed(transcripts.Last(log, transcript, sessionLogTranscriptCap), "full")
+	text := buildHandoffSeed(transcripts.Last(log, transcript, sessionLogTranscriptCap), HandoffFull)
 	if text == "" {
 		return true
 	}

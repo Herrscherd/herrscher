@@ -237,7 +237,7 @@
   {
     "id": "cli.plugin_host.flag.category",
     "description": "Aide de l'option --category de plugin-host",
-    "other": "catégorie de plugin à héberger (par exemple memory, orchestrator)"
+    "other": "catégorie de plugin à héberger (par exemple {{.Choices}})"
   },
   {
     "id": "cli.plugin_host.flag.nats",
@@ -552,12 +552,12 @@
   {
     "id": "cli.service.usage",
     "description": "Ligne d'usage de herrscher service, avec ses sous-commandes et ses options",
-    "other": "usage : herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMANDE …'] [--source DIR] [--no-pull]"
+    "other": "usage : herrscher service <{{.Subcommands}}> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMANDE …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
     "description": "Erreur : le premier argument de herrscher service ne nomme aucune sous-commande",
-    "other": "herrscher service : sous-commande inconnue {{.Name}} (valeurs possibles : install|uninstall|status|restart|update)"
+    "other": "herrscher service : sous-commande inconnue {{.Name}} (valeurs possibles : {{.Subcommands}})"
   },
   {
     "id": "cli.service.unexpected_argument",
@@ -1900,7 +1900,7 @@
   {
     "id": "cli.help.param.session.rewind.what",
     "description": "Help of the --what param of the command session rewind",
-    "other": "code, conversation ou les deux"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.session.fork.name",
@@ -2646,7 +2646,7 @@
   {
     "id": "cli.help.cmd.agent.set_reply",
     "description": "Aide de la commande agent set-reply",
-    "other": "choisit quand un agent répond : mention, channels ou never ; les salons sont des identifiants gateway:conversation donnés après la règle"
+    "other": "choisit quand un agent répond : {{.Choices}} ; les salons sont des identifiants gateway:conversation donnés après la règle"
   },
   {
     "id": "cli.help.cmd.set.home",
@@ -2851,7 +2851,7 @@
   {
     "id": "cli.help.param.session.switch.handoff",
     "description": "Help of the --handoff param of the command session switch",
-    "other": "passation du contexte : none, full ou summary"
+    "other": "passation du contexte : {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.set_budget.cost-cap",
@@ -2936,7 +2936,7 @@
   {
     "id": "cli.help.param.agent.set_reply.rule",
     "description": "Aide du paramètre --rule de la commande agent set-reply",
-    "other": "mention, channels ou never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.set.home.channel",
@@ -2951,7 +2951,7 @@
   {
     "id": "cli.help.param.set.lang.lang",
     "description": "Aide du paramètre --lang de la commande set lang",
-    "other": "en, fr ou auto"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.service.update.no-pull",
@@ -3096,7 +3096,7 @@
   {
     "id": "cli.host.err.unknown_reply_rule",
     "description": "Réponse d'une commande de l'hôte, règle de réponse inconnue",
-    "other": "règle de réponse inconnue, utilisez mention, channels ou never"
+    "other": "règle de réponse inconnue, utilisez {{.Choices}}"
   },
   {
     "id": "cli.host.err.bad_channel",
@@ -3318,6 +3318,36 @@
     "id": "cli.host.role.holds",
     "description": "Reply of a host command, role holds",
     "other": "{{.Principal}} a le rôle \"{{.Role}}\""
+  },
+  {
+    "id": "cli.host.role.undefined",
+    "description": "Description d'un rôle que herrscher ne définit pas",
+    "other": "aucun rôle : herrscher ne décide rien, et les règles propres de la passerelle tiennent seules"
+  },
+  {
+    "id": "cli.host.role.runs_all",
+    "description": "Description d'un rôle qui lance tous les verbes",
+    "other": "lance tout"
+  },
+  {
+    "id": "cli.host.role.runs",
+    "description": "Description d'un rôle : les verbes qu'il lance ; Verbs est la liste",
+    "other": "lance {{.Verbs}}"
+  },
+  {
+    "id": "cli.host.role.plugins",
+    "description": "Description d'un rôle, ajoutée quand les plugins apportent des verbes au rôle",
+    "other": ", et les verbes que les plugins apportent"
+  },
+  {
+    "id": "cli.host.role.connector_reads",
+    "description": "Description d'un rôle, ajoutée quand le rôle lit chaque connecteur",
+    "other": ", et les lectures de chaque connecteur"
+  },
+  {
+    "id": "cli.host.role.never",
+    "description": "Description d'un rôle : les verbes qu'il ne lance jamais ; Verbs est la liste",
+    "other": "ne lance jamais {{.Verbs}}"
   },
   {
     "id": "cli.host.models.discovery_static",
@@ -3728,12 +3758,22 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "le modèle n'a pas répondu low, medium ni high"
+    "other": "le modèle n'a pas répondu par {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.risk_answer_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (réponse de risque inconnue)",
+    "other": "le modèle n'a répondu par aucun niveau de risque connu"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what doit valoir code, conversation ou both"
+    "other": "--what doit valoir {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.what_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (valeur de --what inconnue)",
+    "other": "--what prend une valeur inconnue"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -4458,12 +4498,12 @@
   {
     "id": "cli.help.cmd.session.lang",
     "description": "Aide d'une commande de session (session lang)",
-    "other": "régler la langue des erreurs et réponses d'une session : en, fr ou auto"
+    "other": "régler la langue des erreurs et réponses d'une session : {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
-    "other": "en, fr ou auto (auto suit la langue de l'opérateur)"
+    "other": "{{.Choices}} (auto suit la langue de l'opérateur)"
   },
   {
     "id": "cli.host.session.lang.set",
@@ -5257,7 +5297,7 @@
   {
     "id": "cli.spend.mode_unknown",
     "description": "Erreur pour une vue de usage qui n'est ni limits, ni cost, ni tokens, ni compaction, Name est le mot donné",
-    "other": "vue {{.Name}} inconnue, utilisez limits, cost, tokens ou compaction"
+    "other": "vue {{.Name}} inconnue, utilisez {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -7201,7 +7241,7 @@
   {
     "id": "cli.help.param.session.issue.state",
     "description": "Help of the parameter state of session issue list",
-    "other": "open (par défaut) ou closed"
+    "other": "{{.Choices}} (open par défaut)"
   },
   {
     "id": "cli.help.param.session.issue.labels",
@@ -7226,7 +7266,7 @@
   {
     "id": "cli.session.issue.bad_state",
     "description": "Refusal of an issue state other than open or closed",
-    "other": "{{.State}} n'est pas un état d'issue : open ou closed"
+    "other": "{{.State}} n'est pas un état d'issue : {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.session.issue.open",
@@ -7266,7 +7306,7 @@
   {
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
-    "other": "donner l'état de chaque section de la configuration (ok, warning, bad ou off), sans rien changer"
+    "other": "donner l'état de chaque section de la configuration ({{.Choices}}), sans rien changer"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -8631,7 +8671,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "régler l'accès d'un agent à une instance : none, read, write ou send"
+    "other": "régler l'accès d'un agent à une instance : {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8676,7 +8716,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read, write ou send"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8706,7 +8746,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
+    "other": "l'accès de chaque agent que l'instance ne nomme pas : {{.Choices}}"
   },
   {
     "id": "cli.host.connector.none",
@@ -9448,7 +9488,7 @@
   {
     "id": "cli.help.param.mcp.transport",
     "description": "Help of the --transport param of mcp add",
-    "other": "le transport : stdio, http ou sse ; par défaut stdio avec une commande, http avec une URL"
+    "other": "le transport : {{.Choices}} ; par défaut stdio avec une commande, http avec une URL"
   },
   {
     "id": "cli.help.param.mcp.env",
@@ -9659,7 +9699,7 @@
   {
     "id": "cli.mcp.error.transport",
     "description": "Refusal of a transport the registry does not support, Transport is the transport given",
-    "other": "le transport {{.Transport}} n'est pas pris en charge, utiliser stdio, http ou sse"
+    "other": "le transport {{.Transport}} n'est pas pris en charge, utiliser {{.Choices}}"
   },
   {
     "id": "cli.mcp.error.args",
@@ -10492,7 +10532,7 @@
   {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
-    "other": "le niveau accordé : lire, écrire, envoyer ou administrer"
+    "other": "le niveau accordé : {{.Choices}}"
   },
   {
     "id": "cli.help.param.connection.shared",
@@ -10553,7 +10593,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher : niveau inconnu ; les niveaux possibles sont lire, écrire, envoyer et administrer"
+    "other": "herrscher : niveau inconnu ; les niveaux possibles sont {{.Choices}}"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -10633,7 +10673,7 @@
   {
     "id": "cli.help.param.mcp.rule",
     "description": "Aide du paramètre --rule de mcp rule",
-    "other": "auto, ask ou never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.mcp.tool_rule.set",
@@ -10682,8 +10722,8 @@
   },
   {
     "id": "cli.mcp.error.tool_rule",
-    "description": "Refus de mcp rule avec une règle autre que auto, ask ou never",
-    "other": "la règle {{.Rule}} n'est ni auto, ni ask, ni never"
+    "description": "Refus de mcp rule avec une règle qui ne nomme aucune règle d'outil",
+    "other": "la règle {{.Rule}} n'est pas {{.Choices}}"
   },
   {
     "id": "cli.mcp.list.agent_weight",
@@ -11429,7 +11469,7 @@
   {
     "id": "cli.usage.usage",
     "description": "Ligne d'usage : usage",
-    "other": "limites, dépense, jetons et compactage d'une période"
+    "other": "{{.Views}} d'une période"
   },
   {
     "id": "cli.usage.group.plugins",
@@ -11454,7 +11494,12 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
-    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
+    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.connection_level_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (niveau inconnu, sentinelle)",
+    "other": "niveau inconnu pour cette connexion"
   },
   {
     "id": "cli.help.cmd.agent.rename",
@@ -11674,7 +11719,7 @@
   {
     "id": "cli.help.param.org.role",
     "description": "Aide, paramètre du rôle d'une invitation",
-    "other": "le rôle de l'invité : admin ou membre (membre par défaut)"
+    "other": "le rôle de l'invité : {{.Choices}} (membre par défaut)"
   },
   {
     "id": "cli.help.param.connection.to",
@@ -11758,8 +11803,13 @@
   },
   {
     "id": "cli.host.fault.org_role_word",
-    "description": "Erreur d'un verbe org : le mot de rôle n'est ni admin ni membre",
-    "other": "herrscher : le rôle d'organisation n'est ni admin ni membre"
+    "description": "Erreur d'un verbe org : le mot de rôle n'est pas un rôle connu",
+    "other": "herrscher : le rôle d'organisation n'est pas un rôle connu"
+  },
+  {
+    "id": "cli.host.fault.org_role_invalid",
+    "description": "Erreur d'un verbe org : le mot de rôle n'est pas l'un des rôles acceptés, listés dans le texte",
+    "other": "herrscher : le rôle d'organisation doit être {{.Choices}}"
   },
   {
     "id": "cli.host.fault.org_target_wrong",

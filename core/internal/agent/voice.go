@@ -58,6 +58,16 @@ func envSegment(text string) string {
 	return strings.ToUpper(strings.ReplaceAll(text, "-", "_"))
 }
 
+// ReplyRuleNames lists the reply rules an operator writes, in the order of their values.
+func ReplyRuleNames() []string {
+	rules := contracts.ReplyRules()
+	names := make([]string, 0, len(rules))
+	for _, rule := range rules {
+		names = append(names, rule.String())
+	}
+	return names
+}
+
 // Reply reads the reply rule of an agent. A missing reply file means
 // [contracts.ReplyOnMention]; a file holding no rule is an error.
 func (s *Store) Reply(name string) (contracts.ReplyRule, error) {

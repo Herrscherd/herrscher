@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 	"github.com/zalando/go-keyring"
@@ -259,6 +260,27 @@ func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
 	}
 	if !strings.Contains(listing, "no system keyring answered") {
 		t.Fatalf("list %q does not say why the key file holds the key", listing)
+	}
+}
+
+func TestVaultListLeavesAbandonedStagingInPlace(t *testing.T) {
+	useVaultState(t)
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+		t.Fatal(err)
+	}
+	staged := filepath.Join(vault.DefaultDir(), ".vault.json.4242")
+	if err := os.WriteFile(staged, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	abandoned := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(staged, abandoned, abandoned); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runVaultVerb(t, "", "list", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(staged); err != nil {
+		t.Fatalf("vault list removed the abandoned staging file: %v", err)
 	}
 }
 

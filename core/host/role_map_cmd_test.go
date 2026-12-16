@@ -121,7 +121,7 @@ func TestRoleMapAuthorityIsOwnerAndOperatorOnly(t *testing.T) {
 			authz.RoleViewer:   false,
 			authz.RoleAgent:    false,
 			authz.RoleSteward:  false,
-			authz.RoleNone:     true,
+			authz.RoleNone:     false,
 		} {
 			if got, _ := authz.Decide(req, role); got != want {
 				t.Fatalf("%v: role %s allowed=%v, want %v", path, role, got, want)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/build"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -116,7 +117,9 @@ func RunMain(m *testing.M) int {
 		return 1
 	}
 	code := 1
-	if err := errors.Join(os.Setenv("HOME", home), os.Setenv("XDG_CONFIG_HOME", home)); err != nil {
+	if err := pinGoCaches(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	} else if err := errors.Join(os.Setenv("HOME", home), os.Setenv("XDG_CONFIG_HOME", home)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	} else {
 		code = m.Run()
@@ -126,6 +129,29 @@ func RunMain(m *testing.M) int {
 		return 1
 	}
 	return code
+}
+
+func pinGoCaches() error {
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	return errors.Join(pinUnsetVariable("GOCACHE", filepath.Join(cacheDir, "go-build")), pinUnsetVariable("GOMODCACHE", filepath.Join(firstGOPATH(), "pkg", "mod")))
+}
+
+func pinUnsetVariable(name, value string) error {
+	if os.Getenv(name) != "" {
+		return nil
+	}
+	return os.Setenv(name, value)
+}
+
+func firstGOPATH() string {
+	entries := filepath.SplitList(build.Default.GOPATH)
+	if len(entries) == 0 {
+		return ""
+	}
+	return entries[0]
 }
 
 // HasVariable reports whether env sets the variable name, compared without regard to case.

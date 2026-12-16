@@ -8,20 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
 )
-
-type expiringContext struct {
-	context.Context
-	checks int
-}
-
-func (c *expiringContext) Err() error {
-	if c.checks <= 0 {
-		return context.Canceled
-	}
-	c.checks--
-	return nil
-}
 
 func TestTallyWithinGivesUpTheFoldLockWhenTheContextEnds(t *testing.T) {
 	path := writeFoldTranscript(t, 10)
@@ -72,7 +61,7 @@ func TestTallyWithinStopsMidReadAndResumesWithoutDoubleCount(t *testing.T) {
 	const lines = 5000
 	path := writeFoldTranscript(t, lines)
 	cache := NewCache(quietLog())
-	partial, complete := cache.TallyWithin(&expiringContext{Context: t.Context(), checks: 3}, path)
+	partial, complete := cache.TallyWithin(budgettest.After(3), path)
 	if complete {
 		t.Fatal("complete = true after the context ended mid-read, want false")
 	}

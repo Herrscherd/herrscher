@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -29,6 +30,8 @@ type sessionJSON struct {
 	Worktree       string              `json:"worktree"`
 	Gateways       []string            `json:"gateways"`
 	Parent         string              `json:"parent,omitempty"`
+	LaunchedAt     string              `json:"launchedAt,omitempty"`
+	ToolAccess     string              `json:"toolAccess,omitempty"`
 	Coordination   *coordinationJSON   `json:"coordination,omitempty"`
 	Resumable      bool                `json:"resumable"`
 	Usage          *usageJSON          `json:"usage,omitempty"`
@@ -140,6 +143,9 @@ func sessionJSONRow(session state.Session) sessionJSON {
 	}
 	if session.PullRequest != 0 {
 		row.PullRequest = pullRequestJSONView(session.PullRequestRecord())
+	}
+	if level := approval.ToolAccessOf(session.Approvals); level != 0 {
+		row.ToolAccess = level.String()
 	}
 	return row
 }

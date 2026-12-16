@@ -23,7 +23,7 @@ func (e *roleMapRefusedError) Error() string {
 }
 
 func roleMapAddVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "map", "add").
+	return contracts.New("role", "map", "add").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleMapAdd).
 		ValueParam("group", clitext.CmdParamRoleMapGroup, false).
 		ValueParam("role", clitext.CmdParamRoleMapRole, false).
@@ -51,7 +51,7 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 }
 
 func roleMapRemoveVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "map", "remove").
+	return contracts.New("role", "map", "remove").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleMapRemove).
 		ValueParam("group", clitext.CmdParamRoleMapGroup, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -76,7 +76,7 @@ func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store 
 }
 
 func roleMapListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "map", "list").
+	return contracts.New("role", "map", "list").Reads().
 		Help(clitext.CmdHelpRoleMapList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listRoleMappings(cliMessages, lang(), store, in.JSON))

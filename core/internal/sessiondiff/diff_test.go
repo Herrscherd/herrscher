@@ -21,7 +21,7 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	gitenvtest.IsolateConfig(t)
 	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(
-		gitenvtest.IsolatedEnv(),
+		gitenvtest.IsolatedEnv(t),
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid",
 		"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=gc.auto", "GIT_CONFIG_VALUE_0=0",

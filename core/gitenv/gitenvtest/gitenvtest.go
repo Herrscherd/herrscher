@@ -27,13 +27,13 @@ func NewRepo(tb testing.TB, branch string) string {
 	return dir
 }
 
-// Git runs git in dir with the inherited steering variables removed and no global or system configuration, and returns its trimmed stdout.
+// Git runs git in dir with the inherited steering variables removed, the global configuration set by IsolateGlobalConfig or none by default, and no system configuration, and returns its trimmed stdout.
 func Git(tb testing.TB, dir string, args ...string) string {
 	tb.Helper()
 	cmd := exec.CommandContext(context.Background(), "git")
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
-	cmd.Env = IsolatedEnv()
+	cmd.Env = IsolatedEnv(tb)
 	out, err := cmd.Output()
 	if err != nil {
 		tb.Fatalf("git %s in %s: %v", strings.Join(args, " "), dir, err)
@@ -49,10 +49,21 @@ func PointInheritedGitDirAt(tb testing.TB, repo string) {
 
 const configFileMode fs.FileMode = 0o600
 
-// IsolatedEnv returns the inherited environment without steering or program variables, with no global or system git configuration.
-func IsolatedEnv() []string {
+const globalConfigVariable = "HERRSCHER_GITENVTEST_GLOBAL_CONFIG"
+
+// IsolatedEnv returns the inherited environment without steering or program variables, with HOME and XDG_CONFIG_HOME in an empty directory of tb, the global configuration set by IsolateGlobalConfig or none by default, and no system configuration.
+func IsolatedEnv(tb testing.TB) []string {
+	tb.Helper()
+	home := tb.TempDir()
 	inherited := slices.DeleteFunc(gitenv.Environ(), namesProgram)
-	return append(inherited, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	return append(inherited, "HOME="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_GLOBAL="+isolatedGlobalConfig(), "GIT_CONFIG_NOSYSTEM=1", "GIT_ATTR_NOSYSTEM=1")
+}
+
+func isolatedGlobalConfig() string {
+	if path := os.Getenv(globalConfigVariable); path != "" {
+		return path
+	}
+	return os.DevNull
 }
 
 func namesProgram(entry string) bool {
@@ -90,7 +101,9 @@ func IsolateIdentity(tb testing.TB, name, email string) {
 func isolate(tb testing.TB, globalConfig string) {
 	tb.Helper()
 	tb.Setenv("HOME", tb.TempDir())
+	tb.Setenv("XDG_CONFIG_HOME", tb.TempDir())
 	tb.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	tb.Setenv(globalConfigVariable, globalConfig)
 	tb.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	tb.Setenv("LC_ALL", "C")
 }

@@ -83,7 +83,7 @@ func announceRoutes(listeners []*deviceListener) servedRoutes {
 }
 
 func routesVerb(cliMessages *clitext.Messages, lang languageSource, announced servedRoutes) contracts.Cmd {
-	return contracts.New("routes").
+	return contracts.New("routes").Reads().
 		Help(clitext.CmdHelpRoutes).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(announced.render(cliMessages, lang(), input.JSON))

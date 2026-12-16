@@ -197,12 +197,10 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 		}
 		synctest.Wait()
 
-		compacted := make(chan struct{})
+		compacted := make(chan error, 1)
 		go func() {
-			defer close(compacted)
-			if _, err := d.compactThroughBridge(ctx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {}); err != nil {
-				t.Errorf("compaction error = %v, want its result", err)
-			}
+			_, err := d.compactThroughBridge(ctx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
+			compacted <- err
 		}()
 		var request contracts.Event
 		select {
@@ -212,7 +210,10 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 		}
 		fromBridge <- compactwire.Answer(request, contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true})
 		select {
-		case <-compacted:
+		case err := <-compacted:
+			if err != nil {
+				t.Fatalf("compaction error = %v, want its result", err)
+			}
 		case <-time.After(2 * time.Second):
 			t.Fatal("the compaction result stayed behind the full turn backlog")
 		}

@@ -364,28 +364,6 @@ func TestSessionRevertRefusalLeavesTheEditorsWriteAndTheStagedContentAlone(t *te
 	}
 }
 
-func TestSessionRevertRenameFailureLeavesNoTemporaryFile(t *testing.T) {
-	work := revertFixture(t)
-	file := filepath.Join(work, revertTracked)
-	writeFile(t, file, "edited\n")
-	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
-	seams := revertSeams{beforeRename: func(path string) {
-		if err := os.Remove(path); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Mkdir(path, 0o750); err != nil {
-			t.Fatal(err)
-		}
-		writeFile(t, filepath.Join(path, "inner.txt"), "inner\n")
-	}}
-
-	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
-	requireRevertRefusal(t, err, clitext.SessionRevertFailed, revertTracked)
-	if temps := revertTempsUnder(t, work); len(temps) != 0 {
-		t.Fatalf("temporary files left behind after a failed rename: %v", temps)
-	}
-}
-
 func TestSessionRevertMovedFolderLeavesNoTemporaryFile(t *testing.T) {
 	work := commitFixture(t)
 	ctx := t.Context()
@@ -647,5 +625,61 @@ func TestSessionRevertRestoresTheExecutableBitOfTheLastCommit(t *testing.T) {
 	}
 	if got := readRevertFile(t, script); got != "run\n" {
 		t.Fatalf("content = %q, want the last commit", got)
+	}
+}
+
+func TestSessionRevertKeptFailureKeepsItsOwnKeyAndTempParam(t *testing.T) {
+	messages := clitext.NewMessages()
+	target := sessionGitTarget{name: "alpha", language: i18n.English, params: clitext.Params{clitext.ParamName: "alpha"}}
+	const temp = ".herrscher-revert-example"
+	const path = "sub/" + revertTracked
+	cases := []struct {
+		name string
+		key  clitext.Key
+		err  revertKeptError
+	}{
+		{"kept", clitext.SessionRevertKept, revertKeptError{sentinel: errSessionRevertKept, temp: temp}},
+		{"restore failed", clitext.SessionRevertRestoreFailed, revertKeptError{sentinel: errSessionRevertRestoreFailed, cause: errSessionRevertFailed, temp: temp}},
+		{"late write over a stale folder", clitext.SessionRevertLateWrite, revertKeptError{sentinel: errSessionRevertLateWrite, cause: errSessionRevertStale, temp: temp}},
+		{"late write over a missing file", clitext.SessionRevertLateWrite, revertKeptError{sentinel: errSessionRevertLateWrite, cause: fs.ErrNotExist, temp: temp}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			params := revertFailureParams(target, path, tc.err)
+			got := localizeFailure(messages, target.language, params, tc.err, sessionRevertFailures())
+			want, textErr := messages.Text(target.language, tc.key, clitext.Params{clitext.ParamName: "alpha", clitext.ParamPath: path, clitext.ParamTemp: temp})
+			if textErr != nil {
+				t.Fatal(textErr)
+			}
+			if got == nil || got.Error() != want {
+				t.Fatalf("error = %v, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestRevertTempDiscardKeepsAKeptCopy(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { logCleanup(root.Close()) }()
+	folder, err := root.Stat(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	temp := newRevertTemp(root, root, dir, revertTracked, folder, revertSeams{})
+	writeFile(t, filepath.Join(dir, temp.name), "kept\n")
+	temp.created = true
+
+	if kept := temp.keep(errSessionRevertKept, nil); !errors.Is(kept, errSessionRevertKept) {
+		t.Fatalf("keep = %v, want the kept refusal", kept)
+	}
+	if err := temp.discard(); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRevertFile(t, filepath.Join(dir, temp.name)); got != "kept\n" {
+		t.Fatalf("kept copy = %q, discard must not remove a kept copy", got)
 	}
 }

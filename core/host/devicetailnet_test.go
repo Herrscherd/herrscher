@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -416,15 +417,9 @@ func TestAShutdownStopsBothRoutesWithoutLeakingTheListeners(t *testing.T) {
 	fake := newFakeTailscaled()
 	fixture := newDeviceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
-	port := freeLocalPort(t)
-	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: port}}
-	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, fake.client(t))
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
+	t.Cleanup(cancel)
+	listeners, port := listenOnAFreeTailnetPort(ctx, t, fixture.st, fake.client(t))
 	if len(listeners) != 2 {
-		cancel()
 		t.Fatalf("got %d listeners, want the local and the tailnet route", len(listeners))
 	}
 	released := serveDeviceListeners(ctx, listeners, fixture.hub)
@@ -444,11 +439,7 @@ func TestTheLocalRouteStillAdmitsADeviceThatPairedOutsideTheTailnet(t *testing.T
 	fixture := newDeviceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
-	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, fake.client(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	listeners, _ := listenOnAFreeTailnetPort(ctx, t, fixture.st, fake.client(t))
 	released := serveDeviceListeners(ctx, listeners, fixture.hub)
 	t.Cleanup(func() {
 		cancel()
@@ -468,11 +459,7 @@ func TestTheLocalRouteAdmitsADeviceThatPairedOverTheTailnetOnItsCertificateAlone
 	fixture := newDeviceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
-	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, fake.client(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	listeners, _ := listenOnAFreeTailnetPort(ctx, t, fixture.st, fake.client(t))
 	released := serveDeviceListeners(ctx, listeners, fixture.hub)
 	t.Cleanup(func() {
 		cancel()
@@ -560,9 +547,27 @@ func requireServerClosed(t *testing.T, conn net.Conn) {
 	}
 }
 
-func freeLocalPort(t *testing.T) int {
+func listenOnAFreeTailnetPort(ctx context.Context, t *testing.T, store *state.State, client tailscale.Client) ([]*deviceListener, int) {
 	t.Helper()
-	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	const attempts = 5
+	for range attempts {
+		port := freeLocalPort(ctx, t)
+		cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: port}}
+		listeners, err := listenForDevices(ctx, newHostMessages(), cfg, store, client)
+		if err == nil {
+			return listeners, port
+		}
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Fatal(err)
+		}
+	}
+	t.Fatalf("no free tailnet port after %d attempts", attempts)
+	return nil, 0
+}
+
+func freeLocalPort(ctx context.Context, t *testing.T) int {
+	t.Helper()
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

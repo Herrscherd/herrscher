@@ -9,17 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func TestRequestNotWaitingNoticeCarriesTheRequest(t *testing.T) {
-	err := &requestNotWaitingError{ID: "abc123"}
-	notice := err.Notice()
-	if notice.Code != contracts.CodeRequestNotWaiting {
-		t.Fatalf("code = %s, want %s", notice.Code.Key(), contracts.CodeRequestNotWaiting.Key())
-	}
-	if got, want := fmt.Sprint(describeNoticeArgs(notice.Args)), fmt.Sprint([]string{"Request/1=abc123"}); got != want {
-		t.Fatalf("args = %s, want %s", got, want)
-	}
-}
-
 func TestChoiceRefusedIsATypedNoticeNamingTheSession(t *testing.T) {
 	err := &choiceRefusedError{Name: "revue"}
 	if got, want := err.Error(), `session "revue" did not take this choice`; got != want {

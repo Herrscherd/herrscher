@@ -139,10 +139,6 @@ func requestNotWaitingRefusal(messages *hostMessages, id string) error {
 	return &hostRefusalError{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
 }
 
-func (e *requestNotWaitingError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", e.ID)}}
-}
-
 type choiceRefusedError struct {
 	Name string
 }

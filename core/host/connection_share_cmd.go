@@ -116,8 +116,7 @@ func managesConnection(right state.Right) bool {
 	if !right.Shared {
 		return false
 	}
-	level, err := contracts.ParseLevel(right.Share.Level)
-	return err == nil && level == contracts.LevelAdmin
+	return right.Share.Level == contracts.LevelAdmin
 }
 
 func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
@@ -209,7 +208,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 		Connection: connID,
 		Kind:       state.ShareToPerson,
 		Target:     person,
-		Level:      level.String(),
+		Level:      level,
 		Origin:     state.ShareOriginCommand,
 		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
@@ -289,7 +288,7 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionShareRow, clitext.Params{
 			clitext.ParamID:        share.Connection,
 			clitext.ParamTarget:    share.Kind + ":" + share.Target,
-			clitext.ParamLevel:     share.Level,
+			clitext.ParamLevel:     share.Level.String(),
 			clitext.ParamOrigin:    share.Origin,
 			clitext.ParamGrantedBy: share.GrantedBy,
 			clitext.ParamCreated:   share.CreatedAt.Format(connTimeLayout),

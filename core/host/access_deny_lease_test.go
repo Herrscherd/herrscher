@@ -33,14 +33,14 @@ func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 
 func TestALeaseWhoseShareLevelDroppedBeforeItsGrantIsRefused(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, contracts.LevelSend.String())
+	putShareTest(t, store, shareTestConnection, contracts.LevelSend)
 	proxy := relayTestProxy(t, nil)
 	req := BackendRequest{Connection: shareTestConnection, Session: "s-ana", Person: "ana", Shares: newShareLedger(store), Keys: proxy}
 	held, err := req.shareLease()
 	if err != nil {
 		t.Fatalf("lease: %v", err)
 	}
-	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead)
 
 	upstream := contracts.UpstreamDeclaration{BaseURL: "https://upstream.example.test"}
 	decl := contracts.TokenDeclaration{Env: "TEST_TOKEN"}
@@ -83,7 +83,7 @@ func TestAOnceLeaseDeniedBeforeItsGrantIsNoLongerHeld(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
-	once := state.AccessGrant{Connection: shareTestConnection, Person: "ana", Kind: state.AccessGrantOnce, Level: accessLevel.String(), Expires: clock.Add(time.Hour)}
+	once := state.AccessGrant{Connection: shareTestConnection, Person: "ana", Kind: state.AccessGrantOnce, Level: accessLevel, Expires: clock.Add(time.Hour)}
 	if err := store.PutAccessGrant(once, clock); err != nil {
 		t.Fatal(err)
 	}

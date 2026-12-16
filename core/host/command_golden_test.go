@@ -140,9 +140,10 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDecisionLine(reg, key, paths[key], holders))
 	}
+	fmt.Fprintf(&b, "decide\twatch\tdeclared-owner-unlinked=%t\n", declaredOwnerMayWatch(t))
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role))
-		fmt.Fprintf(&b, "describe\t%s\t%s\n", goldenRoleName(role), strings.ReplaceAll(text, "\n", " | "))
+		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDaemonLine(key, paths[key]))
@@ -234,13 +235,6 @@ func goldenLocalRefusal(key string, ownsState bool) string {
 	return "unexpected"
 }
 
-func goldenRoleName(holder authz.Holder) string {
-	if holder == authz.Human(authz.RoleNone) {
-		return "none"
-	}
-	return holder.String()
-}
-
 func goldenRefusalName(kind authz.RefusalKind) string {
 	names := map[authz.RefusalKind]string{
 		authz.RefusalNone:            "none",
@@ -264,6 +258,12 @@ func goldenRouteTarget(args []string) string {
 
 func goldenIsTerminal(family string) bool {
 	return slices.Contains(goldenTerminalFamilies(), family)
+}
+
+func declaredOwnerMayWatch(t *testing.T) bool {
+	t.Helper()
+	h, _ := ownedHub(t)
+	return h.mayWatchEvents(h.identified(authz.Principal{ID: declaredOwner}))
 }
 
 func goldenRouteInputs() [][]string {

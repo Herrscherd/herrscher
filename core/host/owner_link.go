@@ -9,6 +9,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+func (h *hub) identified(principal authz.Principal) authz.Principal {
+	h.linkDeclaredOwner(principal)
+	return principal
+}
+
 func (h *hub) linkDeclaredOwner(principal authz.Principal) {
 	if h.st == nil || principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal {
 		return

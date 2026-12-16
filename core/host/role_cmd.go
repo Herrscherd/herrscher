@@ -212,13 +212,14 @@ func grantable(principal, role string) error {
 		return errLocalPrincipalRole
 	}
 	if isSessionPrincipal(principal) {
-		switch {
-		case role == authz.Steward().String():
-			return nil
-		case role == "":
+		if role == "" {
 			return &roleRequiredError{Grantable: authz.SessionGrantableRoles()}
 		}
-		return &sessionRoleError{Principal: principal}
+		holder, err := authz.ParseSessionHolder(role)
+		if err != nil || !authz.GrantableToSession(holder) {
+			return &sessionRoleError{Principal: principal}
+		}
+		return nil
 	}
 	if role == "" {
 		return &roleRequiredError{Grantable: authz.GrantableRoles()}

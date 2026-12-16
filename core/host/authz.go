@@ -206,7 +206,7 @@ const (
 )
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
-	principal := principalOf(ctx)
+	principal := h.identified(principalOf(ctx))
 	unlinked, err := h.unlinkedIdentity(principal)
 	if err != nil {
 		return admission{}, err
@@ -591,7 +591,6 @@ func (h *hub) deviceCommands(who deviceIdentity) asDevice {
 }
 
 func (h *hub) mayWatchEvents(principal authz.Principal) bool {
-	h.linkDeclaredOwner(principal)
 	holder, err := h.holderOf(principal)
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
@@ -651,11 +650,10 @@ func (e refusedAccessError) Error() string { return e.notice.Error() }
 func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
 
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
-	principal := principalOf(ctx)
+	principal := h.identified(principalOf(ctx))
 	if principal.ID == "" {
 		return false, nil
 	}
-	h.linkDeclaredOwner(principal)
 	unlinked, err := h.unlinkedIdentity(principal)
 	if err != nil {
 		return false, err

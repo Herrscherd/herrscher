@@ -443,6 +443,7 @@ decide	whoami	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	v
 decide	worktree branches	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	worktree delete-branch	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	worktree list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	watch	declared-owner-unlinked=true
 describe	none	no role: herrscher decides nothing, and the gateway's own rules stand alone
 describe	owner	runs everything
 describe	operator	runs everything | never runs role *, device approve, vault *, settings set, mcp add, mcp remove, mcp restart, mcp import, mcp enable, mcp disable and mcp rule

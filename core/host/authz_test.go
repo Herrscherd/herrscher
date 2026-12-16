@@ -643,3 +643,23 @@ func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
 		t.Fatalf("a linked human on a role-less install was refused a plain verb: %v", err)
 	}
 }
+
+func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
+	cases := []struct {
+		argv []string
+		want error
+	}{
+		{[]string{"role", "list"}, errRoleNeedsLocal},
+		{[]string{"role", "map", "add"}, errRoleNeedsLocal},
+		{[]string{"device", "list"}, errDeviceNeedsRoles},
+		{[]string{nsPerson, "list"}, errPersonNeedsOperator},
+	}
+	for _, tc := range cases {
+		st := authzState(t, nil, nil)
+		h := authzHub(t, st, tc.argv)
+		_, err := h.authorize(context.Background(), tc.argv)
+		if !errors.Is(err, tc.want) {
+			t.Fatalf("%v with no identity: err = %v, want %v", tc.argv, err, tc.want)
+		}
+	}
+}

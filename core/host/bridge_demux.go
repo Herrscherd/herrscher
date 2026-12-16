@@ -64,7 +64,7 @@ func (r *replyRouter) forget(call string) {
 	close(waiter.gone)
 }
 
-func (r *replyRouter) observe(queued int) bool {
+func (r *replyRouter) wantsFrames(queued int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.ceiling = queued >= turnFrameHardLimit
@@ -93,12 +93,6 @@ func (r *replyRouter) stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.stopped = true
-}
-
-func (r *replyRouter) awaiting() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.calls) > 0
 }
 
 func (r *replyRouter) lookup(frame contracts.Event) (replyWaiter, bool) {
@@ -156,7 +150,7 @@ func (d *sessionDriver) demux(ctx context.Context) {
 	var queued []contracts.Event
 	for from != nil || len(queued) > 0 {
 		var incoming <-chan contracts.Event
-		if d.replies.observe(len(queued)) {
+		if d.replies.wantsFrames(len(queued)) {
 			incoming = from
 		}
 		out, next := d.outbound(queued)

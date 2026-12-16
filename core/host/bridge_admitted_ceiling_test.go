@@ -108,6 +108,8 @@ func TestAdmitReportsDemuxStopBeforeCeiling(t *testing.T) {
 func awaitCallOpened(t *testing.T, d *sessionDriver) {
 	t.Helper()
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the call registers its reply waiter", func() bool {
-		return d.replies.awaiting()
+		d.replies.mu.Lock()
+		defer d.replies.mu.Unlock()
+		return len(d.replies.calls) > 0
 	})
 }

@@ -8,14 +8,14 @@ import (
 
 const awaitLimit = 10 * time.Second
 
-func awaitSignal(t *testing.T, changed <-chan struct{}, what string, holds func() bool) {
+func awaitSignal[T any](t *testing.T, changed <-chan T, what string, holds func() bool) {
 	t.Helper()
 	if !holdsWithin(t, changed, awaitLimit, holds) {
 		t.Fatalf("timed out waiting until %s", what)
 	}
 }
 
-func holdsWithin(t *testing.T, changed <-chan struct{}, limit time.Duration, holds func() bool) bool {
+func holdsWithin[T any](t *testing.T, changed <-chan T, limit time.Duration, holds func() bool) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), limit)
 	defer cancel()
@@ -29,27 +29,9 @@ func holdsWithin(t *testing.T, changed <-chan struct{}, limit time.Duration, hol
 	return true
 }
 
-func pollEvery(t *testing.T, every time.Duration) <-chan struct{} {
+func pollEvery(t *testing.T, every time.Duration) <-chan time.Time {
 	t.Helper()
 	ticker := time.NewTicker(every)
-	beats := make(chan struct{}, 1)
-	stop := make(chan struct{})
-	t.Cleanup(func() {
-		close(stop)
-		ticker.Stop()
-	})
-	go func() {
-		for {
-			select {
-			case <-ticker.C:
-				select {
-				case beats <- struct{}{}:
-				default:
-				}
-			case <-stop:
-				return
-			}
-		}
-	}()
-	return beats
+	t.Cleanup(ticker.Stop)
+	return ticker.C
 }

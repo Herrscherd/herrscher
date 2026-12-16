@@ -7733,6 +7733,11 @@
     "other": "seul l'opérateur nomme la passerelle d'où vient un message : une session ou un appareil l'envoie sans origin"
   },
   {
+    "id": "cli.host.fault.session_origin_unknown",
+    "description": "Error of session send or session compact: the operator named an origin that is neither terminal nor a gateway kind of this daemon",
+    "other": "l'origine d'un message est terminal ou le type d'une passerelle que ce démon fait tourner"
+  },
+  {
     "id": "cli.help.cmd.env.request",
     "description": "Help of the command env request",
     "other": "demander à l'opérateur de régler un secret du fichier de réglages du démon ; aucune valeur n'est envoyée"

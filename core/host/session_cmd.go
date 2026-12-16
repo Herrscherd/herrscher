@@ -148,14 +148,34 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 
 var errSessionOriginForged = localized.NewSentinel(clitext.HostFaultSessionOriginForged, "only the operator names the gateway a message comes from: a session or a device sends it without origin")
 
-func messageOrigin(ctx context.Context, requested string) (contracts.Conversation, error) {
+var errSessionOriginUnknown = localized.NewSentinel(clitext.HostFaultSessionOriginUnknown, "the origin of a message is terminal or the kind of a gateway this daemon runs")
+
+func messageOrigin(ctx context.Context, sessions *sessionTable, requested string) (contracts.Conversation, error) {
 	if requested == "" {
 		return contracts.Conversation{}, nil
 	}
 	if principalOf(ctx).ID != authz.LocalPrincipal {
 		return contracts.Conversation{}, errSessionOriginForged
 	}
+	if !sessions.knownOrigin(requested) {
+		return contracts.Conversation{}, errSessionOriginUnknown
+	}
 	return contracts.Conversation{Gateway: requested}, nil
+}
+
+func (t *sessionTable) knownOrigin(name string) bool {
+	if name == state.HomeTerminal {
+		return true
+	}
+	t.mu.Lock()
+	gateways := t.gateways
+	t.mu.Unlock()
+	for _, dep := range gateways {
+		if dep.Gateway != nil && dep.Gateway.Manifest().Kind == name {
+			return true
+		}
+	}
+	return false
 }
 
 func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.Input) error {
@@ -163,7 +183,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	if err != nil {
 		return err
 	}
-	origin, err := messageOrigin(ctx, input.Get("origin"))
+	origin, err := messageOrigin(ctx, sessions, input.Get("origin"))
 	if err != nil {
 		return err
 	}
@@ -295,7 +315,7 @@ func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18
 	if !driver.compactSupported() {
 		return "", unsupportedCompaction(name, driver.modelNow().vendor)
 	}
-	origin, err := messageOrigin(ctx, input.Get("origin"))
+	origin, err := messageOrigin(ctx, sessions, input.Get("origin"))
 	if err != nil {
 		return "", err
 	}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 type expiringContext struct {
@@ -20,6 +21,34 @@ func (c *expiringContext) Err() error {
 	}
 	c.checks--
 	return nil
+}
+
+func TestTallyWithinGivesUpTheFoldLockWhenTheContextEnds(t *testing.T) {
+	path := writeFoldTranscript(t, 10)
+	cache := NewCache(quietLog())
+	cache.Tally(path)
+	fold := cache.files[path]
+	fold.slot <- struct{}{}
+	defer fold.leave()
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	type result struct {
+		tally    Tally
+		complete bool
+	}
+	done := make(chan result, 1)
+	go func() {
+		tally, complete := cache.TallyWithin(ctx, path)
+		done <- result{tally, complete}
+	}()
+	select {
+	case got := <-done:
+		if got.complete || got.tally != (Tally{}) {
+			t.Fatalf("TallyWithin with the lock held = %+v (complete %v), want the zero Tally and false", got.tally, got.complete)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("TallyWithin still waits for the fold lock after its context ended")
+	}
 }
 
 func writeFoldTranscript(t *testing.T, lines int) string {

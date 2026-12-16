@@ -130,7 +130,7 @@ type Cache struct {
 }
 
 type fileFold struct {
-	mu     sync.Mutex
+	slot   chan struct{}
 	info   os.FileInfo
 	offset int64
 	anchor []byte
@@ -156,13 +156,15 @@ func (c *Cache) TallyWithin(ctx context.Context, path string) (Tally, bool) {
 	c.mu.Lock()
 	fold, ok := c.files[path]
 	if !ok {
-		fold = &fileFold{}
+		fold = &fileFold{slot: make(chan struct{}, 1)}
 		c.files[path] = fold
 	}
 	c.mu.Unlock()
-	fold.mu.Lock()
+	if !fold.enter(ctx) {
+		return Tally{}, false
+	}
 	tally, gone, complete := fold.advance(ctx, c.log, path)
-	fold.mu.Unlock()
+	fold.leave()
 	if gone {
 		c.drop(path, fold)
 	}
@@ -183,6 +185,19 @@ func (c *Cache) drop(path string, fold *fileFold) {
 	if c.files[path] == fold {
 		delete(c.files, path)
 	}
+}
+
+func (f *fileFold) enter(ctx context.Context) bool {
+	select {
+	case f.slot <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+func (f *fileFold) leave() {
+	<-f.slot
 }
 
 func (f *fileFold) advance(ctx context.Context, log *slog.Logger, path string) (Tally, bool, bool) {

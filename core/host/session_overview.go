@@ -57,6 +57,14 @@ type overviewSource struct {
 	seen      *seenTable
 }
 
+func transcriptTally(ctx context.Context, folds *transcripts.Cache, path string) transcripts.Tally {
+	tally, complete := folds.TallyWithin(ctx, path)
+	if !complete {
+		return transcripts.Tally{}
+	}
+	return tally
+}
+
 func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 	waiting := make(map[string]bool)
 	for _, pending := range pendingApprovals(src.approvals) {
@@ -66,7 +74,7 @@ func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 	out := make([]SessionOverview, 0, len(sessions))
 	for index := range sessions {
 		live := &sessions[index]
-		tally := src.folds.Tally(state.TranscriptPath(src.partDir, live.Name))
+		tally := transcriptTally(ctx, src.folds, state.TranscriptPath(src.partDir, live.Name))
 		driver := src.sessions.lookup(live.Name)
 		working := driver != nil && driver.inTurn()
 		out = append(out, SessionOverview{

@@ -3,6 +3,7 @@ package transcripts
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -17,6 +18,8 @@ import (
 const textMax = 240
 
 const anchorBytes = 64
+
+const foldCtxEvery = 256
 
 // Usage is the assistant side of a transcript: what the model spent over its turns.
 type Usage struct {
@@ -127,7 +130,7 @@ type Cache struct {
 }
 
 type fileFold struct {
-	mu     sync.Mutex
+	slot   chan struct{}
 	info   os.FileInfo
 	offset int64
 	anchor []byte
@@ -141,23 +144,31 @@ func NewCache(log *slog.Logger) *Cache {
 
 // Tally returns the fold of the transcript at path. Each file has its own lock, so a slow read of one transcript never blocks the others; a missing transcript folds to the zero Tally and is forgotten.
 func (c *Cache) Tally(path string) Tally {
+	tally, _ := c.TallyWithin(context.Background(), path)
+	return tally
+}
+
+// TallyWithin is Tally bounded by ctx: when ctx ends before or during the read it returns a partial or zero fold and false, and the next call resumes from the bytes it did not reach.
+func (c *Cache) TallyWithin(ctx context.Context, path string) (Tally, bool) {
 	if path == "" {
-		return Tally{}
+		return Tally{}, true
 	}
 	c.mu.Lock()
 	fold, ok := c.files[path]
 	if !ok {
-		fold = &fileFold{}
+		fold = &fileFold{slot: make(chan struct{}, 1)}
 		c.files[path] = fold
 	}
 	c.mu.Unlock()
-	fold.mu.Lock()
-	tally, gone := fold.advance(c.log, path)
-	fold.mu.Unlock()
+	if !fold.enter(ctx) {
+		return Tally{}, false
+	}
+	tally, gone, complete := fold.advance(ctx, c.log, path)
+	fold.leave()
 	if gone {
 		c.drop(path, fold)
 	}
-	return tally
+	return tally, complete
 }
 
 // Forget drops everything the cache holds about the transcript at path. The daemon calls it when a session's transcript is removed.
@@ -176,7 +187,20 @@ func (c *Cache) drop(path string, fold *fileFold) {
 	}
 }
 
-func (f *fileFold) advance(log *slog.Logger, path string) (Tally, bool) {
+func (f *fileFold) enter(ctx context.Context) bool {
+	select {
+	case f.slot <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+func (f *fileFold) leave() {
+	<-f.slot
+}
+
+func (f *fileFold) advance(ctx context.Context, log *slog.Logger, path string) (Tally, bool, bool) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return f.fail(err)
@@ -196,13 +220,16 @@ func (f *fileFold) advance(log *slog.Logger, path string) (Tally, bool) {
 	}
 	f.info = info
 	if _, err := file.Seek(f.offset, io.SeekStart); err != nil {
-		return f.tally, false
+		return f.tally, false, false
 	}
 	reader := bufio.NewReader(file)
-	for {
+	for lines := 0; ; lines++ {
+		if lines%foldCtxEvery == 0 && ctx.Err() != nil {
+			return f.tally, false, false
+		}
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
-			return f.withUnterminated(line), false
+			return f.withUnterminated(line), false, true
 		}
 		f.offset += int64(len(line))
 		f.extendAnchor(line)
@@ -244,7 +271,7 @@ func (f *fileFold) reset() {
 	f.tally = Tally{}
 }
 
-func (f *fileFold) fail(err error) (Tally, bool) {
+func (f *fileFold) fail(err error) (Tally, bool, bool) {
 	f.reset()
-	return Tally{}, errors.Is(err, fs.ErrNotExist)
+	return Tally{}, errors.Is(err, fs.ErrNotExist), true
 }

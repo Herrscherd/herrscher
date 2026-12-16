@@ -224,7 +224,8 @@ func processAlive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	return !errors.Is(process.Signal(syscall.Signal(0)), syscall.ESRCH)
+	signalErr := process.Signal(syscall.Signal(0))
+	return !errors.Is(signalErr, syscall.ESRCH) && !errors.Is(signalErr, os.ErrProcessDone)
 }
 
 // HasVariable reports whether env sets the variable name, compared without regard to case.

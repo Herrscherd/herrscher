@@ -2,9 +2,11 @@ package gitenvtest
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -124,5 +126,27 @@ func TestGlobalIgnoreFileHasNoEffect(t *testing.T) {
 	}
 	if got := Git(t, repo, "status", "--porcelain", "--untracked-files=all"); !strings.Contains(got, "?? hidden.txt") {
 		t.Fatalf("the host's global ignore file hid hidden.txt from git status: %q", got)
+	}
+}
+
+func TestRemoveStaleHomesDropsDeadOwnersAndKeepsLiveOnes(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dead := exec.Command(os.Args[0], "-test.run=^$")
+	if err := dead.Run(); err != nil {
+		t.Fatal(err)
+	}
+	deadHome := filepath.Join(os.TempDir(), homeDirPrefix+strconv.Itoa(dead.Process.Pid)+"-x")
+	liveHome := filepath.Join(os.TempDir(), homeDirPrefix+strconv.Itoa(os.Getpid())+"-x")
+	for _, dir := range []string{deadHome, liveHome} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removeStaleHomes()
+	if _, err := os.Stat(deadHome); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stale home of dead pid %d still exists (stat err %v)", dead.Process.Pid, err)
+	}
+	if _, err := os.Stat(liveHome); err != nil {
+		t.Fatalf("home of live pid %d was removed: %v", os.Getpid(), err)
 	}
 }

@@ -593,13 +593,13 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 
 func TestHandoffHandsTheSourceConnectionToTheTargetBeforeTheBriefIsSent(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: "banyan", Connection: "banyan:work"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: "banyan", Connection: "banyan:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
-		if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: in.Get(paramName), Vendor: "banyan"}); err != nil {
+		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: in.Get(paramName), Vendor: "banyan"}, nil); err != nil {
 			return "", err
 		}
 		return "created", nil
@@ -621,13 +621,13 @@ func TestHandoffHandsTheSourceConnectionToTheTargetBeforeTheBriefIsSent(t *testi
 
 func TestHandoffLeavesTheDefaultConnectionWhenTheSourceHasNone(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: "banyan"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: "banyan"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
-		return "created", store.AddSession(state.Session{Person: state.LocalPersonID, Name: in.Get(paramName), Vendor: "banyan"})
+		return "created", store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: in.Get(paramName), Vendor: "banyan"}, nil)
 	}
 	deps.keepConnection = keepSourceConnection(store)
 	if _, err := runHandoff(WithLocalOperator(context.Background()), deps,
@@ -650,13 +650,13 @@ func sessionConnectionOf(t *testing.T, store *state.State, name string) string {
 
 func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "banyan:work"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "banyan:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	create := contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 		name := in.Get(paramName)
-		if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}); err != nil {
+		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
 		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: make(chan queued, 4)})

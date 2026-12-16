@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 // PricesURL is the LiteLLM price list the cost of the transcripts is computed from.
@@ -69,7 +69,6 @@ func (s *PriceSource) Refresh(ctx context.Context) error {
 	s.mu.Lock()
 	s.book, s.fetchedAt = book, s.Now()
 	s.mu.Unlock()
-	atomicfile.SweepLogged(s.Path)
 	return writeAtomic(s.Path, raw)
 }
 

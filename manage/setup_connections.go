@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const forgeEventBuffer = 2
@@ -153,7 +154,7 @@ func (model *setupModel) connectForge() tea.Cmd {
 	events := make(chan tea.Msg, forgeEventBuffer)
 	messages := model.messages
 	text := func(key string, params map[string]any) string {
-		return msg(messages, clitext.Key(key), params)
+		return msg(messages, clitext.ExternalKey(key), params)
 	}
 	go func() {
 		defer close(finished)
@@ -253,7 +254,7 @@ func (model *setupModel) forgeRows() []setupRow {
 		rows = append(rows, line(toneInfo, "  "+model.forge.note))
 	}
 	if model.forge.failure != nil {
-		rows = append(rows, line(toneBad, "  ✗ "+model.text(clitext.SetupForgeFailed, clitext.Params{clitext.ParamErr: model.forge.failure.Error()})))
+		rows = append(rows, line(toneBad, "  ✗ "+msgCaused(model.messages, clitext.SetupForgeFailed, nil, localized.CauseError(model.forge.failure.Error()))))
 	}
 	return append(rows, action(model.text(clitext.SetupForgeConnect, model.forgeName()), model.text(clitext.SetupForgeInstall, clitext.Params{clitext.ParamURL: link.installURL()}), func(target *setupModel) tea.Cmd { return target.connectForge() }))
 }
@@ -268,11 +269,11 @@ func (model *setupModel) forgeSection() sectionState {
 	case model.forge.busy && !model.forge.known:
 		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
 	case model.forge.statusErr != nil:
-		return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeStatusFailed, clitext.Params{clitext.ParamErr: model.forge.statusErr.Error()})}
+		return sectionState{tone: toneBad, text: msgCaused(model.messages, clitext.SetupForgeStatusFailed, nil, localized.CauseError(model.forge.statusErr.Error()))}
 	case !model.forge.known:
 		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
 	case !model.forge.status.connected:
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeNotConnected, nil)}
+		return sectionState{tone: toneWarn, text: model.text(clitext.AccountStateDisconnected, nil)}
 	case model.forge.status.forgeErr != nil:
 		return model.forgeFailure(model.forge.status.forgeErr)
 	}
@@ -291,13 +292,13 @@ func (model *setupModel) forgeFailure(err error) sectionState {
 	var limited *contracts.ForgeRateLimitedError
 	switch {
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeNotConnected, nil)}
+		return sectionState{tone: toneWarn, text: model.text(clitext.AccountStateDisconnected, nil)}
 	case errors.Is(err, contracts.ErrForgeUnauthorized):
 		return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeRefused, model.forgeName())}
 	case errors.As(err, &limited):
 		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeLimited, model.forgeName())}
 	}
-	return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: model.deps.forge.name(), clitext.ParamErr: err.Error()})}
+	return sectionState{tone: toneBad, text: msgCaused(model.messages, clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: model.deps.forge.name()}, err)}
 }
 
 func (model *setupModel) connectionRows() []setupRow {

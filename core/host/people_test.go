@@ -23,7 +23,7 @@ func linkedHub(t *testing.T, sessions []state.Session) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	for idx := range sessions {
-		if err := st.AddSession(sessions[idx]); err != nil {
+		if err := st.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -247,7 +247,7 @@ func TestTheApprovalIsAddressedToTheSessionsPerson(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Person: "sam"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: "sam"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := addressedTo(st, "revue", approval.Request{Tool: "Bash", Subject: "ls"}); got.Person != "sam" || got.Tool != "Bash" {

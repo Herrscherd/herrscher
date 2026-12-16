@@ -18,7 +18,7 @@ func TestAccountChangeNoticeSaysWhenItTakesEffect(t *testing.T) {
 	if !strings.Contains(fresh, "n'est plus reprise") || !strings.Contains(fresh, "nouvelle s'ouvre") {
 		t.Fatalf("fresh notice does not say the conversation is dropped: %q", fresh)
 	}
-	if defaulted := accountChangeNotice(clitext.NewMessages(), i18n.French, "alpha", "", false); !strings.Contains(defaulted, "le défaut du vendeur") {
+	if defaulted := accountChangeNotice(clitext.NewMessages(), i18n.French, "alpha", "", false); !strings.Contains(defaulted, "le défaut du fournisseur") {
 		t.Fatalf("default choice notice = %q, want it named as the vendor default", defaulted)
 	}
 	if native := accountChangeNotice(clitext.NewMessages(), i18n.French, "alpha", contracts.NativeProfile, false); !strings.Contains(native, "le compte natif") {

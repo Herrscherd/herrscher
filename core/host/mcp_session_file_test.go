@@ -35,7 +35,7 @@ func TestLeftoverTempFileIsRemovedAtTheNextProvisioning(t *testing.T) {
 	if err := os.MkdirAll(dir, mcpSessionDirOK); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	leftover := filepath.Join(dir, ".mcp-crashed")
+	leftover := filepath.Join(dir, ".mcp.json.123")
 	if err := os.WriteFile(leftover, []byte("partial"), mcpSessionMode); err != nil {
 		t.Fatalf("leftover: %v", err)
 	}

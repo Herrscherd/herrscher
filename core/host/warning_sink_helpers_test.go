@@ -17,12 +17,12 @@ import (
 
 func englishLostLine(messages *hostMessages) func(lost int) string {
 	return func(lost int) string {
-		return messages.text(i18n.English, "warn.warnings_dropped", map[string]any{countParam: lost})
+		return messages.text(i18n.English, msgWarnWarningsDropped, map[string]any{countParam: lost})
 	}
 }
 
 func englishStillRunningLine(messages *hostMessages) string {
-	return messages.text(i18n.English, "warn.write_still_running", nil)
+	return messages.text(i18n.English, msgWarnWriteStillRunning, nil)
 }
 
 func discardLogger() *slog.Logger {

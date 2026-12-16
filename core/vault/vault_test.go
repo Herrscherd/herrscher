@@ -18,10 +18,28 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const sentinel = "sk-sentinel-7f3a91c2-do-not-print"
+
+func holdVaultLock(ctx context.Context, t *testing.T, dir string, take func(context.Context, *os.Root, string) (func(), error)) func() {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	release, err := take(ctx, root, lockFileName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return release
+}
 
 func keyringUp(t *testing.T) {
 	t.Helper()
@@ -33,27 +51,24 @@ func keyringDown(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 }
 
-func openWritable(t *testing.T) (*Vault, string) {
+func openWritable(t *testing.T) (*Editor, string) {
 	t.Helper()
 	keyringDown(t)
 	dir := t.TempDir()
 	return openWritableAt(t, dir), dir
 }
 
-func openWritableAt(t *testing.T, dir string) *Vault {
+func openWritableAt(t *testing.T, dir string) *Editor {
 	t.Helper()
-	var opened *Vault
-	if err := Edit(t.Context(), dir, true, func(v *Vault) error {
-		opened = v
-		return nil
-	}); err != nil {
+	opened, err := openVault(t.Context(), rootAt(t, dir), true, osRing())
+	if err != nil {
 		t.Fatal(err)
 	}
 	return opened
 }
 
 func createWritable(ctx context.Context, dir string) error {
-	return Edit(ctx, dir, true, func(*Vault) error { return nil })
+	return Edit(ctx, dir, true, func(*Editor) error { return nil })
 }
 
 func TestSetThenValueRoundTrips(t *testing.T) {
@@ -359,7 +374,7 @@ func TestInterruptedRotationStillOpensEveryEntry(t *testing.T) {
 	}
 }
 
-func stageRotationWithoutSwap(t *testing.T, v *Vault) {
+func stageRotationWithoutSwap(t *testing.T, v *Editor) {
 	t.Helper()
 	fresh, err := newKey()
 	if err != nil {
@@ -377,7 +392,7 @@ func stageRotationWithoutSwap(t *testing.T, v *Vault) {
 	}
 }
 
-func checkRotationStillOpens(t *testing.T, dir string, v *Vault) {
+func checkRotationStillOpens(t *testing.T, dir string, v *Editor) {
 	t.Helper()
 	reopened, err := Open(t.Context(), dir)
 	if err != nil {
@@ -387,8 +402,14 @@ func checkRotationStillOpens(t *testing.T, dir string, v *Vault) {
 	if err != nil || got != sentinel {
 		t.Fatalf("Value after interrupted rotation = %q, %v", got, err)
 	}
+	if _, err := v.keys.pending().candidates(context.Background()); err != nil {
+		t.Fatalf("a read dropped the pending key: %v", err)
+	}
+	if err := Edit(t.Context(), dir, false, func(*Editor) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := v.keys.pending().candidates(context.Background()); !errors.Is(err, ErrKeyAbsent) {
-		t.Fatalf("pending key not finalized: %v", err)
+		t.Fatalf("pending key not finalized by a write: %v", err)
 	}
 }
 
@@ -402,7 +423,7 @@ func TestRotateKeepsRecoverableBackups(t *testing.T) {
 	if err := v.Rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	backup, err := readFile(filepath.Join(dir, fileName+backupSuffix))
+	backup, err := readFile(rootAt(t, dir), fileName+backupSuffix)
 	if err != nil {
 		t.Fatalf("vault backup: %v", err)
 	}
@@ -436,7 +457,7 @@ func TestEditSweepsStagingResiduesAndKeepsRotationBackups(t *testing.T) {
 	placeAgedResidues(t, dir, orphans)
 	ageFiles(t, dir, backups)
 	placeFile(t, dir, live, "writer in progress")
-	if err := Edit(t.Context(), dir, true, func(*Vault) error { return nil }); err != nil {
+	if err := Edit(t.Context(), dir, true, func(*Editor) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	assertAbsent(t, dir, orphans)
@@ -571,7 +592,7 @@ func silentRing(t *testing.T, ring *stubbornRing) *ringGate {
 func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 	ring := &stubbornRing{stallGet: true}
 	dir := t.TempDir()
-	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
+	v, err := openVault(context.Background(), rootAt(t, dir), true, silentRing(t, ring))
 	if err != nil {
 		t.Fatalf("Edit with a silent keyring: %v", err)
 	}
@@ -595,7 +616,7 @@ func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
 	ring := &stubbornRing{stallSet: true}
 	dir := t.TempDir()
-	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
+	v, err := openVault(context.Background(), rootAt(t, dir), true, silentRing(t, ring))
 	if err != nil {
 		t.Fatalf("Edit with a Set that never returns: %v", err)
 	}
@@ -691,34 +712,23 @@ func TestSymlinkedStateDirectoryKeepsItsKeyAccount(t *testing.T) {
 		t.Skipf("symbolic links are not available here: %v", err)
 	}
 	ring := osRing()
-	direct, err := newKeyStore(actual, ring)
+	direct, err := newKeyStore(rootAt(t, actual), ring)
 	if err != nil {
 		t.Fatal(err)
 	}
-	through, err := newKeyStore(link, ring)
+	through, err := newKeyStore(rootAt(t, link), ring)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if through.account != direct.account {
 		t.Fatalf("account through a symlink = %s, want %s", through.account, direct.account)
 	}
-	missing, err := newKeyStore(filepath.Join(link, "not-yet"), ring)
-	if err != nil {
-		t.Fatal(err)
-	}
-	later, err := newKeyStore(filepath.Join(actual, "not-yet"), ring)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if missing.account != later.account {
-		t.Fatalf("account of a directory not yet created = %s, want %s", missing.account, later.account)
-	}
 }
 
 func TestParallelSetAndRotateLoseNoEntry(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	if err := Edit(context.Background(), dir, true, func(v *Vault) error {
+	if err := Edit(context.Background(), dir, true, func(v *Editor) error {
 		return v.Set("seed", "token", sentinel)
 	}); err != nil {
 		t.Fatal(err)
@@ -743,7 +753,7 @@ func setEntries(group *sync.WaitGroup, errs chan<- error, dir string, writes int
 	defer group.Done()
 	for index := range writes {
 		name := fmt.Sprintf("entry-%d", index)
-		errs <- Edit(context.Background(), dir, true, func(v *Vault) error {
+		errs <- Edit(context.Background(), dir, true, func(v *Editor) error {
 			return v.Set(name, "token", fmt.Sprintf("value-%d-123456", index))
 		})
 	}
@@ -752,7 +762,7 @@ func setEntries(group *sync.WaitGroup, errs chan<- error, dir string, writes int
 func rotateRepeatedly(group *sync.WaitGroup, errs chan<- error, dir string, writes int) {
 	defer group.Done()
 	for range writes {
-		errs <- Edit(context.Background(), dir, false, func(v *Vault) error {
+		errs <- Edit(context.Background(), dir, false, func(v *Editor) error {
 			return v.Rotate(context.Background())
 		})
 	}
@@ -804,7 +814,7 @@ func TestListOfAFreshVaultIsEmpty(t *testing.T) {
 
 func TestRemoveOnAFreshVaultIsNotFound(t *testing.T) {
 	keyringDown(t)
-	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
+	err := Edit(t.Context(), t.TempDir(), false, func(opened *Editor) error {
 		return opened.Remove("x")
 	})
 	if !errors.Is(err, ErrNotFound) {
@@ -814,7 +824,7 @@ func TestRemoveOnAFreshVaultIsNotFound(t *testing.T) {
 
 func TestRotateOnAFreshVaultRefusesWithoutMentioningTheKey(t *testing.T) {
 	keyringDown(t)
-	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
+	err := Edit(t.Context(), t.TempDir(), false, func(opened *Editor) error {
 		return opened.Rotate(t.Context())
 	})
 	if !errors.Is(err, ErrNothingToRotate) {
@@ -1042,7 +1052,7 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 	defer cancel()
 	created := make(chan error, 1)
 	go func() {
-		v, err := openVault(ctx, dir, true, gate)
+		v, err := openVault(ctx, rootAt(t, dir), true, gate)
 		if err == nil && v.Home().Path == "" {
 			err = errors.New("the new key stayed out of the key file")
 		}
@@ -1061,7 +1071,7 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 func TestAKeyStoredWithAnEndedContextGoesToAFreeKeyring(t *testing.T) {
 	dir := t.TempDir()
 	ring := &countingRing{secrets: make(map[string]string)}
-	slot := keySlot{ring: &ringGate{backend: ring, wait: 5 * time.Second}, account: "vault-test", file: filepath.Join(dir, keyFileName)}
+	slot := keySlot{ring: &ringGate{backend: ring, wait: 5 * time.Second}, account: "vault-test", root: rootAt(t, dir), name: keyFileName, file: filepath.Join(dir, keyFileName)}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	home, err := slot.store(ctx, []byte("0123456789abcdef0123456789abcdef"))
@@ -1102,7 +1112,7 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	wrapped := &hookedRing{countingRing: ring, hooks: map[int32]func(){2: cancel}}
-	v, err := openVault(ctx, dir, false, &ringGate{backend: wrapped, wait: time.Second})
+	v, err := openVault(ctx, rootAt(t, dir), false, &ringGate{backend: wrapped, wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1112,7 +1122,7 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	if !v.Home().Keyring {
 		t.Fatalf("home after the rotation %+v, want the keyring: the rotation fell back to the key file", v.Home())
 	}
-	reopened, err := openVault(context.Background(), dir, false, &ringGate{backend: ring, wait: time.Second})
+	reopened, err := openVault(context.Background(), rootAt(t, dir), false, &ringGate{backend: ring, wait: time.Second})
 	if err != nil {
 		t.Fatalf("reopen after the rotation: %v", err)
 	}
@@ -1141,7 +1151,7 @@ func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *te
 		queued <- awaitSlotWaiter(t.Name())
 	}}}
 	gate = &ringGate{backend: wrapped, wait: 5 * time.Second}
-	v, err := openVault(ctx, dir, false, gate)
+	v, err := openVault(ctx, rootAt(t, dir), false, gate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1154,7 +1164,7 @@ func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *te
 	if err = <-holding; err != nil {
 		t.Fatalf("holder could not take the slot: %v", err)
 	}
-	pending, err := newKeyStore(dir, nil)
+	pending, err := newKeyStore(rootAt(t, dir), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1185,7 +1195,7 @@ func TestARotationKeepsTheKeyringWhenItsContextEndsWhileTheSwapWaitsForTheSlot(t
 		queued <- awaitSlotWaiter(t.Name())
 	}}}
 	gate = &ringGate{backend: wrapped, wait: 5 * time.Second}
-	v, err := openVault(ctx, dir, false, gate)
+	v, err := openVault(ctx, rootAt(t, dir), false, gate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1261,7 +1271,7 @@ func TestLockedVaultNamesAKeyringThatDidNotAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
-	_, err := openVault(context.Background(), dir, false, silentRing(t, &stubbornRing{stallGet: true}))
+	_, err := openVault(context.Background(), rootAt(t, dir), false, silentRing(t, &stubbornRing{stallGet: true}))
 	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("locked vault with a silent keyring: %v, want ErrLocked and ErrKeyringTimeout", err)
 	}
@@ -1276,12 +1286,12 @@ func TestLockedVaultNamesAnUnreadableKeyringKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
-	store, err := newKeyStore(dir, nil)
+	store, err := newKeyStore(rootAt(t, dir), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ring := &ringGate{backend: fixedRing{account: store.current().account, secret: "not base64 !!"}, wait: time.Second}
-	_, err = openVault(context.Background(), dir, false, ring)
+	_, err = openVault(context.Background(), rootAt(t, dir), false, ring)
 	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyEncoding) {
 		t.Fatalf("locked vault with an unreadable keyring key: %v, want ErrLocked and ErrKeyEncoding", err)
 	}
@@ -1327,10 +1337,7 @@ func TestOpenGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	t.Cleanup(cancel)
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	release := holdVaultLock(ctx, t, dir, filelock.AcquireIn)
 	defer release()
 	if got := openWithinDeadline(t, dir); !errors.Is(got.err, ErrWriteInProgress) {
 		t.Fatalf("Open while a write holds the lock: %v, want ErrWriteInProgress", got.err)
@@ -1346,13 +1353,10 @@ func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	t.Cleanup(cancel)
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	release := holdVaultLock(ctx, t, dir, filelock.AcquireIn)
 	defer release()
 	ran := false
-	err = Edit(ctx, dir, false, func(*Vault) error {
+	err := Edit(ctx, dir, false, func(*Editor) error {
 		ran = true
 		return nil
 	})
@@ -1375,7 +1379,7 @@ func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 	go func() {
 		defer group.Done()
 		for range 20 {
-			if err := Edit(t.Context(), dir, false, func(opened *Vault) error { return opened.Rotate(context.Background()) }); err != nil {
+			if err := Edit(t.Context(), dir, false, func(opened *Editor) error { return opened.Rotate(context.Background()) }); err != nil {
 				failures <- err
 				return
 			}

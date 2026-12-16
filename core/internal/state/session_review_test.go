@@ -11,7 +11,7 @@ import (
 
 func TestCompareAndSetReviewPositionClaimsOnlyFromTheHeldPosition(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	held := ReviewPosition{}
 	claimed := ReviewPosition{Number: 7, Marks: map[string]reviewloop.Mark{"t1": {At: time.Unix(10, 0)}}}
 
@@ -20,7 +20,7 @@ func TestCompareAndSetReviewPositionClaimsOnlyFromTheHeldPosition(t *testing.T) 
 	if !ok {
 		t.Fatal("first claim refused, want accepted")
 	}
-	ok, err = s.CompareAndSetReviewPosition("main", held, ReviewPosition{Number: 7, Legacy: map[string]int{"t1": 2}})
+	ok, err = s.CompareAndSetReviewPosition("main", held, ReviewPosition{Number: 7, Marks: map[string]reviewloop.Mark{"t1": {At: time.Unix(20, 0)}}})
 	must(t, err)
 	if ok {
 		t.Fatal("second claim from a stale position accepted, want refused")
@@ -33,7 +33,7 @@ func TestCompareAndSetReviewPositionClaimsOnlyFromTheHeldPosition(t *testing.T) 
 func TestReviewPositionSurvivesReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	at := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 	position := ReviewPosition{
 		Number:  7,
@@ -54,10 +54,10 @@ func TestReviewPositionSurvivesReload(t *testing.T) {
 
 func TestCompareAndSetReviewPositionRollsBackWhenSaveFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	s.write = failEveryWrite
 
-	ok, err := s.CompareAndSetReviewPosition("main", ReviewPosition{}, ReviewPosition{Number: 7, Legacy: map[string]int{"t1": 1}})
+	ok, err := s.CompareAndSetReviewPosition("main", ReviewPosition{}, ReviewPosition{Number: 7, Marks: map[string]reviewloop.Mark{"t1": {At: time.Unix(10, 0)}}})
 	if !errors.Is(err, errInjectedSave) || ok {
 		t.Fatalf("claim = %v, %v, want the save failure and no claim", ok, err)
 	}
@@ -67,10 +67,10 @@ func TestCompareAndSetReviewPositionRollsBackWhenSaveFails(t *testing.T) {
 }
 
 func TestReviewPositionOfAnotherRequestStartsEmpty(t *testing.T) {
-	position := ReviewPosition{Number: 7, Legacy: map[string]int{"t1": 3}, Pending: []reviewloop.Pending{{Thread: "t1"}}}
+	position := ReviewPosition{Number: 7, Marks: map[string]reviewloop.Mark{"t1": {At: time.Unix(30, 0)}}, Pending: []reviewloop.Pending{{Thread: "t1"}}}
 
 	other := position.ForRequest(8)
-	if other.Number != 8 || other.Legacy != nil || other.Pending != nil || other.Marks != nil {
+	if other.Number != 8 || other.Pending != nil || other.Marks != nil {
 		t.Fatalf("ForRequest(8) = %+v, want an empty position of request 8", other)
 	}
 	if got := position.ForRequest(7); !got.Equal(position) {

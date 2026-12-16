@@ -74,7 +74,7 @@ func (c connectionCatalog) connectorEntries(messages *hostMessages) ([]connectio
 	for _, family := range c.families {
 		instances, err := connectors.Open(c.partDir, family).Load()
 		if err != nil {
-			return nil, wrapHost(messages, err, "connection.connectors_unreadable", map[string]any{"Family": family})
+			return nil, wrapHost(messages, err, msgConnectionConnectorsUnreadable, map[string]any{"Family": family})
 		}
 		for _, instance := range instances {
 			entries = append(entries, connectionEntry{ID: connectorConnectionID(family, instance.Name), Type: family, Source: connectionSourceConnector})

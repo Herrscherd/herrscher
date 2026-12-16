@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestSetAccountRollsBackWhenSaveFails(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", Account: "a", ResumeToken: "tok", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", Account: "a", ResumeToken: "tok", InterruptedTurn: "turn-1"}, nil))
 	s.write = failEveryWrite
 
 	ok, err := s.SetAccount("main", "b", true)
@@ -39,7 +39,7 @@ func TestSetAccountRollsBackWhenSaveFails(t *testing.T) {
 func TestSetBackendTargetRollsBackWhenSaveFails(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", Vendor: "v1", Cmd: "c1", ModelID: "m1", ResumeToken: "tok", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", Vendor: "v1", Cmd: "c1", ModelID: "m1", ResumeToken: "tok", InterruptedTurn: "turn-1"}, nil))
 	s.write = failEveryWrite
 
 	ok, err := s.SetBackendTarget("main", "v2", "c2", "m2")

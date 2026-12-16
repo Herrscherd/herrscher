@@ -44,11 +44,17 @@ type Error struct {
 	key      Key
 	params   Params
 	cause    error
+	detail   func(lang i18n.Language) string
 }
 
 // Wrap returns the failure that reads as key rendered in lang with params, and that wraps cause.
 func Wrap(renderer Renderer, lang i18n.Language, cause error, key Key, params Params) *Error {
 	return &Error{renderer: renderer, lang: lang, key: key, params: params, cause: cause}
+}
+
+// WrapDetailed returns the failure that reads as key rendered in lang with params, followed by the detail that lang renders for cause, and that wraps cause.
+func WrapDetailed(renderer Renderer, lang i18n.Language, cause error, key Key, params Params, detail func(lang i18n.Language) string) *Error {
+	return &Error{renderer: renderer, lang: lang, key: key, params: params, cause: cause, detail: detail}
 }
 
 // Error returns the failure rendered in the language it was wrapped in.
@@ -73,7 +79,11 @@ func (e *Error) Unwrap() error {
 
 // Render returns the failure rendered in lang.
 func (e *Error) Render(lang i18n.Language) (string, error) {
-	return e.renderer.Text(lang, e.key, e.params)
+	text, err := e.renderer.Text(lang, e.key, e.params)
+	if err != nil || e.detail == nil {
+		return text, err
+	}
+	return text + e.detail(lang), nil
 }
 
 // Key returns the catalog key of the failure.

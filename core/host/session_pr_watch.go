@@ -112,7 +112,7 @@ func (w *prWatcher) Run(ctx context.Context) {
 	ticker := time.NewTicker(prWatchScan)
 	defer ticker.Stop()
 	for {
-		w.scan(ctx)
+		w.round(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -121,8 +121,36 @@ func (w *prWatcher) Run(ctx context.Context) {
 	}
 }
 
+func (w *prWatcher) round(ctx context.Context) {
+	w.announceHeldEnds(ctx)
+	w.scan(ctx)
+}
+
+func (w *prWatcher) announceHeldEnds(ctx context.Context) {
+	if !w.prs.notices.bound() {
+		return
+	}
+	roundCtx, cancel := context.WithTimeout(ctx, w.prs.forgeLimit)
+	defer cancel()
+	names := w.prs.notices.heldEndNames()
+	for position, name := range names {
+		err := w.prs.announceHeldEnd(roundCtx, name)
+		if err == nil {
+			w.prs.notices.forgetHeldEnd(name)
+			continue
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if roundCtx.Err() != nil {
+			slog.Warn("held session pull request ends deferred to the next round, the round ran out of time", "remaining", len(names)-position, "err", err)
+			return
+		}
+		slog.Warn("held session pull request end not recorded, kept for the next round", "session", name, "err", err)
+	}
+}
+
 func (w *prWatcher) scan(ctx context.Context) {
-	w.prs.retryEnds()
 	wanted := w.wanted()
 	w.mu.Lock()
 	defer w.mu.Unlock()

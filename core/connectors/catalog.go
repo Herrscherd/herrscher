@@ -10,8 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -93,7 +92,9 @@ func (c Catalog) Ensure() error {
 	return ensureDir(c.file())
 }
 
-func (c Catalog) file() string { return filepath.Join(c.dir, c.family+catalogSuffix) }
+func (c Catalog) fileName() string { return c.family + catalogSuffix }
+
+func (c Catalog) file() string { return filepath.Join(c.dir, c.fileName()) }
 
 // Load reads every instance. A catalogue never written holds none.
 func (c Catalog) Load() ([]Instance, error) {
@@ -197,18 +198,22 @@ func ensureDir(path string) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
 	}
-	return os.Chmod(dir, dirMode)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	return errors.Join(root.Chmod(".", dirMode), root.Close())
 }
 
-func (c Catalog) hold(ctx context.Context) (func(), error) {
+func (c Catalog) hold(ctx context.Context) (*os.Root, func(), error) {
 	if err := c.Ensure(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return filelock.Acquire(ctx, filepath.Join(c.dir, c.family+catalogLockSuffix))
+	return lockDirIn(ctx, c.dir, c.family+catalogLockSuffix)
 }
 
 func (c Catalog) edit(ctx context.Context, change func([]Instance) ([]Instance, error), committed ...func() error) error {
-	release, err := c.hold(ctx)
+	root, release, err := c.hold(ctx)
 	if err != nil {
 		return err
 	}
@@ -225,7 +230,7 @@ func (c Catalog) edit(ctx context.Context, change func([]Instance) ([]Instance, 
 	if err != nil {
 		return err
 	}
-	if err := atomicfile.Write(c.file(), raw, fileMode); err != nil {
+	if err := atomicfile.WriteIn(root, c.fileName(), raw, fileMode); err != nil {
 		return err
 	}
 	for _, after := range committed {

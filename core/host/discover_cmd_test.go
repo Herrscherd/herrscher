@@ -44,7 +44,7 @@ func TestTheDiscoveryProposesAnAddCommandForEachCandidate(t *testing.T) {
 func TestAnEmptyDiscoveryReportsNothingFoundAndUnavailableSources(t *testing.T) {
 	report := discovery.Report{Unavailable: []discovery.Unavailable{{Source: "dns-sd", Reason: discovery.ReasonDeadline}}}
 	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.French), report, true)
-	for _, want := range []string{"aucun hôte trouvé", "source dns-sd indisponible (pas de réponse avant le délai)"} {
+	for _, want := range []string{"aucun hôte trouvé", "source dns-sd indisponible, ses hôtes ne sont pas listés : pas de réponse avant le délai"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply lacks %q:\n%s", want, text)
 		}
@@ -129,9 +129,9 @@ func TestAnUnavailableSourceSaysWhy(t *testing.T) {
 	}}
 	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
 	for _, want := range []string{
-		"source ssh-config unavailable (not a regular file)",
-		"source tailscale unavailable (connection refused, the daemon may have stopped)",
-		"source dns-sd unavailable (no answer before the deadline)",
+		"source ssh-config unavailable, its hosts are not listed: not a regular file",
+		"source tailscale unavailable, its hosts are not listed: connection refused, the daemon may have stopped",
+		"source dns-sd unavailable, its hosts are not listed: no answer before the deadline",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply lacks %q:\n%s", want, text)

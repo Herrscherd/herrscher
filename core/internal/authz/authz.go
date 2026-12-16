@@ -56,6 +56,7 @@ const (
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
 	approveDeny       = "approve deny"
+	approveDefaults   = "approve defaults"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -138,6 +139,7 @@ type Request struct {
 	Principal    Principal
 	Path         []string
 	Contributed  bool
+	ReadOnly     bool
 	Access       *contracts.Access
 	Connector    ConnectorClass
 	Subject      Subject
@@ -181,6 +183,8 @@ const (
 	RefusalNoLevel
 	// RefusalSessionUnnamed is a session lifecycle verb that names no session, so its target cannot be placed in the subtree.
 	RefusalSessionUnnamed
+	// RefusalNoPrincipal is a call that names no identity and asks for a verb that changes something.
+	RefusalNoPrincipal
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -240,11 +244,12 @@ func agentVerbs() []string {
 		"session send", "session seed", "session handoff",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
+		"session pr ready", "session pr resolve", "session pr comment-line",
 		"session issue open", "session issue comment",
 		"agent list", "agent show",
 		"models list",
 		"memory search", "memory locate", "memory record", "memory unlink", "memory restore",
-		"approve ask", "approve list", "approve rules",
+		"approve ask", "approve list", "approve granted", "approve rules",
 		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 		"config get", "session issue list", "session issue show",
 		connectionRequest,
@@ -288,7 +293,7 @@ func viewerVerbs() []string {
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
-		"approve list", "approve rules",
+		"approve list", "approve granted", "approve rules",
 		"host list",
 		"schedule list",
 		"memory search", "memory locate",
@@ -301,7 +306,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "settings get", "ui apps set", "ui apps delete", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project element", "project invite", "project invite-revoke"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "settings get", "ui apps set", "ui apps delete", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project abbrev-set", "project abbrev-clear", "project element", "project invite", "project invite-revoke"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -326,7 +331,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (
@@ -386,13 +391,11 @@ func otherPerson(req Request) bool {
 }
 
 // Decide answers whether the request may run, and why not when it may not.
-// RoleNone always allows. Subject is consulted for a session principal alone,
-// since a human operating from a gateway is not confined to a subtree.
 func Decide(req Request, role Role) (bool, Refusal) {
-	if role == RoleNone {
-		return true, Refusal{}
-	}
 	verb := strings.Join(req.Path, " ")
+	if role == RoleNone {
+		return decideWithoutRole(req, verb)
+	}
 	if req.AccessAnswer {
 		if req.Principal.Session == "" {
 			return true, Refusal{}
@@ -416,6 +419,13 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	}
 	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
+	}
+	return true, Refusal{}
+}
+
+func decideWithoutRole(req Request, verb string) (bool, Refusal) {
+	if req.Principal.ID == "" && !req.ReadOnly {
+		return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
 	}
 	return true, Refusal{}
 }

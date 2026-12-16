@@ -286,35 +286,123 @@ func TestEventSocketMarksDroppedLines(t *testing.T) {
 }
 
 func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
-	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
-	defer es.closeAll()
-	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
-	es.add(server)
-	if _, err := client.Write([]byte(`{"session":"a"`)); err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name string
+		line string
+	}{
+		{name: "cut before its line ends", line: `{"session":"a"`},
+		{name: "null", line: "null\n"},
+		{name: "array", line: "[]\n"},
+		{name: "string", line: "\"x\"\n"},
+		{name: "number", line: "1\n"},
 	}
-	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
-	if event := reader.next(); event.T != protocol.EventError || event.Value != string(protocol.ErrorMalformedCursor) {
-		t.Fatalf("a cursor cut by the deadline must be answered by the malformed_cursor error, got %+v", event)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+			defer es.closeAll()
+			server, client := net.Pipe()
+			t.Cleanup(func() { logCleanup(client.Close()) })
+			es.add(server)
+			if _, err := client.Write([]byte(tc.line)); err != nil {
+				t.Fatal(err)
+			}
+			reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
+			if event := reader.next(); event.T != protocol.EventError || event.Value != string(protocol.ErrorMalformedCursor) {
+				t.Fatalf("a cursor it could not read must be answered by the malformed_cursor error, got %+v", event)
+			}
+		})
 	}
 }
 
-func TestEventSocketSignalsACursorThatCameTooLate(t *testing.T) {
+type endedConn struct {
+	net.Conn
+
+	in io.Reader
+}
+
+func (c endedConn) Read(p []byte) (int, error) {
+	return c.in.Read(p)
+}
+
+func TestEventSocketReplaysACursorEndedByTheEndOfTheStream(t *testing.T) {
 	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 	defer es.closeAll()
+	seen := es.journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
 	server, client := net.Pipe()
 	t.Cleanup(func() { logCleanup(client.Close()) })
-	es.add(server)
+	es.add(endedConn{Conn: server, in: strings.NewReader(strings.TrimSuffix(cursorLine(t, EventCursor{Session: "a", Since: since(seen.Seq)}), "\n"))})
+	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
+	if got := reader.read(2); !sameTexts(got, "status:missed", "caught_up:running") {
+		t.Fatalf("a cursor ended by the end of the stream must be replayed, got %v", journalTexts(got))
+	}
+}
+
+func subscribeWithLateCursor(t *testing.T, es *eventSocket, cursor EventCursor) *socketReader {
+	t.Helper()
+	reader := subscribeToSocket(t, es, nil)
 	time.Sleep(cursorWait * 2)
-	logCleanup(client.SetWriteDeadline(time.Now().Add(5 * time.Second)))
-	if _, err := client.Write([]byte(`{"session":"a"}` + "\n")); err != nil {
+	line, err := json.Marshal(cursor)
+	if err != nil {
 		t.Fatal(err)
 	}
-	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
-	if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
-		t.Fatalf("a cursor sent after the deadline must be answered by a dropped gap, got %+v", event)
+	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	if _, err := reader.conn.Write(append(line, '\n')); err != nil {
+		t.Fatal(err)
 	}
+	return reader
+}
+
+func TestEventSocketSendsNoGapToALateCursorThatMissedNothing(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
+	reader := subscribeWithLateCursor(t, es, EventCursor{Session: "a", Since: since(es.journal.current())})
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+	if event := reader.next(); event.T != eventwire.EventStatus || event.Text != "live" {
+		t.Fatalf("a late cursor with nothing to replay must not gap the live stream, got %+v", event)
+	}
+}
+
+func TestEventSocketSignalsADroppedGapToALateCursorThatMissedEvents(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
+	reader := subscribeWithLateCursor(t, es, EventCursor{Session: "a", Since: since(journalTestBase)})
+	if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
+		t.Fatalf("a late cursor whose replay held events must be answered by a dropped gap, got %+v", event)
+	}
+}
+
+func TestEventSocketSendsNoGapToALateCursorThatNamesNoSession(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
+	reader := subscribeToSocket(t, es, nil)
+	sendLateLine(t, reader, "{}\n")
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+	if event := reader.next(); event.T != eventwire.EventStatus || event.Text != "live" {
+		t.Fatalf("a late cursor naming no session asks for nothing and must not gap the live stream, got %+v", event)
+	}
+}
+
+func TestEventSocketSignalsADroppedGapToALateCursorBetweenTheMarksOfAMergedChunk(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	hel := es.journal.record("a", contracts.Event{T: eventwire.EventChunk, Text: "hel"})
+	es.journal.record("a", contracts.Event{T: eventwire.EventChunk, Text: "lo "})
+	reader := subscribeToSocket(t, es, nil)
+	es.Publish("a", contracts.Event{T: eventwire.EventChunk, Text: "world"})
+	sendLateLine(t, reader, cursorLine(t, EventCursor{Session: "a", Since: since(hel.Seq)}))
+	for range 2 {
+		if event := reader.next(); event.T == eventwire.EventGap {
+			if event.Value != eventwire.GapDropped {
+				t.Fatalf("gap value = %q", event.Value)
+			}
+			return
+		}
+	}
+	t.Fatal("a late cursor between the marks of a chunk merged after attach must be answered by a dropped gap")
 }
 
 func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
@@ -330,10 +418,142 @@ func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 	return reg
 }
 
+func cursorLine(t *testing.T, cursor EventCursor) string {
+	t.Helper()
+	line, err := json.Marshal(cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(line) + "\n"
+}
+
+func sendLateLine(t *testing.T, reader *socketReader, line string) {
+	t.Helper()
+	time.Sleep(cursorWait * 2)
+	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	if _, err := reader.conn.Write([]byte(line)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEventSocketSignalsADroppedGapToALateCursorThatIsUnreadable(t *testing.T) {
+	cases := []struct {
+		name string
+		line string
+	}{
+		{name: "not JSON", line: "not json\n"},
+		{name: "null", line: "null\n"},
+		{name: "array", line: "[]\n"},
+		{name: "string", line: "\"x\"\n"},
+		{name: "number", line: "1\n"},
+		{name: "cut by the byte bound", line: `{"session":"` + strings.Repeat("a", cursorBytes) + `"}` + "\n"},
+		{name: "valid object cut by the byte bound", line: `{"session":"a"}` + strings.Repeat(" ", cursorBytes) + "\n"},
+		{name: "since without session", line: `{"since":1}` + "\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+			defer es.closeAll()
+			reader := subscribeToSocket(t, es, nil)
+			sendLateLine(t, reader, tc.line)
+			if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
+				t.Fatalf("a late cursor that cannot be read must be answered by a dropped gap, got %+v", event)
+			}
+		})
+	}
+}
+
+func TestEventSocketSendsNoGapToALateBlankLine(t *testing.T) {
+	cases := []struct {
+		name string
+		line string
+	}{
+		{name: "empty line", line: "\n"},
+		{name: "blanks only", line: " \t \n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+			defer es.closeAll()
+			reader := subscribeToSocket(t, es, nil)
+			sendLateLine(t, reader, tc.line)
+			es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+			if event := reader.next(); event.T != eventwire.EventStatus || event.Text != "live" {
+				t.Fatalf("a late blank line must not gap the live stream, got %+v", event)
+			}
+		})
+	}
+}
+
+func TestEventSocketDeliversAnEventPublishedBeforeTheLateCursorExactlyOnce(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
+	seen := since(es.journal.current())
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "window"})
+	reader := subscribeToSocket(t, es, nil)
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+	sendLateLine(t, reader, cursorLine(t, EventCursor{Session: "a", Since: seen}))
+	if event := reader.next(); event.T != eventwire.EventStatus || event.Text != "live" {
+		t.Fatalf("an event published after attach must arrive live first, got %+v", event)
+	}
+	if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
+		t.Fatalf("a late cursor whose window holds an event from before attach must be answered by a dropped gap, got %+v", event)
+	}
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "after"})
+	if event := reader.next(); event.T != eventwire.EventStatus || event.Text != "after" {
+		t.Fatalf("the late cursor must not replay an event already sent live, got %+v", event)
+	}
+}
+
+func TestEventSocketSignalsDroppedToALateCursorWhoseSessionWasEvicted(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	last := es.journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "last"})
+	for idx := 0; idx <= journalSessions; idx++ {
+		es.Publish("s"+strconv.Itoa(idx), contracts.Event{T: eventwire.EventStatus, Text: "other"})
+	}
+	reader := subscribeToSocket(t, es, nil)
+	sendLateLine(t, reader, cursorLine(t, EventCursor{Session: "a", Since: since(last.Seq)}))
+	if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
+		t.Fatalf("a late cursor whose session was evicted is dropped conservatively, got %+v", event)
+	}
+}
+
+func TestJournalOwesAgreesWithWhatCatchUpReplays(t *testing.T) {
+	journal := newEventJournalFrom(journalTestBase)
+	journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
+	journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "s"})
+	journal.record("a", contracts.Event{T: eventwire.EventChunk, Text: "hel"})
+	journal.record("a", contracts.Event{T: eventwire.EventChunk, Text: "lo"})
+	cursors := []EventCursor{
+		{Session: "a"},
+		{Session: "a", Since: since(journalTestBase)},
+		{Session: "a", Since: since(journalTestBase + 1)},
+		{Session: "a", Since: since(journalTestBase + 2)},
+		{Session: "a", Since: since(journalTestBase + 3)},
+		{Session: "a", Since: since(journalTestBase + 4)},
+		{Session: "a", Since: since(journalTestBase + 9)},
+		{Session: "b"},
+		{Session: "b", Since: since(journalTestBase + 1)},
+	}
+	for upTo := uint64(journalTestBase); upTo <= journal.current(); upTo++ {
+		for _, cursor := range cursors {
+			replays := false
+			for _, frame := range journal.catchUp(cursor, upTo) {
+				replays = replays || frame.T != eventwire.EventCaughtUp
+			}
+			if got := journal.owes(cursor, upTo); got != replays {
+				t.Fatalf("owes(%+v, %d) = %v, catchUp replays something = %v", cursor, upTo, got, replays)
+			}
+		}
+	}
+}
+
 func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"old", "gone"} {
-		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -354,7 +574,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	h.eventPublisher = events.Publish
 	dispatch := func(args ...string) {
 		t.Helper()
-		if _, err := h.Dispatch(t.Context(), args); err != nil {
+		if _, err := h.Dispatch(WithLocalOperator(t.Context()), args); err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
 	}
@@ -379,7 +599,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 
 func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	verb := sessionWatchVerb(newHostMessages(), st, newEventJournalFrom(journalTestBase))
@@ -393,7 +613,7 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 
 func TestSessionWatchVerb(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	journal := newEventJournalFrom(journalTestBase)

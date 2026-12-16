@@ -81,7 +81,7 @@ func openPRSession(t *testing.T, st *state.State, name, dir string) {
 func addPRSession(t *testing.T, st *state.State, name, dir string, number int) {
 	t.Helper()
 	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Dir: dir, PullRequest: number, PullRequestState: contracts.PullRequestOpen}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -129,10 +129,10 @@ func TestScanWatchesOnlyOpenSessionsWithAPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, PullRequest: 43, PullRequestState: contracts.PullRequestMerged}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, PullRequest: 43, PullRequestState: contracts.PullRequestMerged}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, PullRequest: 44, PullRequestState: contracts.PullRequestClosed}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, PullRequest: 44, PullRequestState: contracts.PullRequestClosed}, nil); err != nil {
 		t.Fatal(err)
 	}
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}

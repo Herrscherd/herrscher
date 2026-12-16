@@ -26,28 +26,30 @@ type wireSnapshot struct {
 }
 
 type wireCheck struct {
-	Group      Group                 `json:"group"`
-	Name       string                `json:"name"`
-	Account    string                `json:"account,omitempty"`
-	Default    bool                  `json:"default,omitempty"`
-	State      contracts.HealthState `json:"state"`
-	Latency    int64                 `json:"latency_ns,omitempty"`
-	Detail     string                `json:"detail,omitempty"`
-	Remedy     string                `json:"remedy,omitempty"`
-	Socket     string                `json:"socket,omitempty"`
-	Listen     string                `json:"listen,omitempty"`
-	Providers  int                   `json:"providers,omitempty"`
-	Pool       *wirePool             `json:"pool,omitempty"`
-	TimedOut   int64                 `json:"timed_out_ns,omitempty"`
-	Compaction *wireCompaction       `json:"compaction,omitempty"`
-	Partial    bool                  `json:"compaction_partial,omitempty"`
-	Unknown    bool                  `json:"compaction_unknown,omitempty"`
-	ForgeReset time.Time             `json:"forge_reset,omitzero"`
-	Forge      *wireForge            `json:"forge,omitempty"`
-	SelfTools  *wireSelfTools        `json:"self_tools,omitempty"`
-	RTK        *wireRTK              `json:"rtk,omitempty"`
-	Connector  *wireConnector        `json:"connector,omitempty"`
-	Ignored    []wireConfigValue     `json:"config_ignored,omitempty"`
+	Group       Group                 `json:"group"`
+	Name        string                `json:"name"`
+	Account     string                `json:"account,omitempty"`
+	Default     bool                  `json:"default,omitempty"`
+	DisplayName string                `json:"display_name,omitempty"`
+	Logo        string                `json:"logo,omitempty"`
+	State       contracts.HealthState `json:"state"`
+	Latency     int64                 `json:"latency_ns,omitempty"`
+	Detail      string                `json:"detail,omitempty"`
+	Remedy      string                `json:"remedy,omitempty"`
+	Socket      string                `json:"socket,omitempty"`
+	Listen      string                `json:"listen,omitempty"`
+	Providers   int                   `json:"providers,omitempty"`
+	Pool        *wirePool             `json:"pool,omitempty"`
+	TimedOut    int64                 `json:"timed_out_ns,omitempty"`
+	Compaction  *wireCompaction       `json:"compaction,omitempty"`
+	Partial     bool                  `json:"compaction_partial,omitempty"`
+	Unknown     bool                  `json:"compaction_unknown,omitempty"`
+	ForgeReset  time.Time             `json:"forge_reset,omitzero"`
+	Forge       *wireForge            `json:"forge,omitempty"`
+	SelfTools   *wireSelfTools        `json:"self_tools,omitempty"`
+	RTK         *wireRTK              `json:"rtk,omitempty"`
+	Connector   *wireConnector        `json:"connector,omitempty"`
+	Ignored     []wireConfigValue     `json:"config_ignored,omitempty"`
 }
 
 type wireConfigValue struct {
@@ -147,21 +149,23 @@ func encodeCheck(check Check) (wireCheck, error) {
 		return wireCheck{}, fmt.Errorf("health check %s remedy: %w", check.Service(), err)
 	}
 	wire := wireCheck{
-		Group:      check.Group,
-		Name:       check.Name,
-		Account:    string(check.Account),
-		Default:    check.Default,
-		State:      report.State,
-		Latency:    int64(report.Latency),
-		Detail:     detail,
-		Remedy:     remedy,
-		Socket:     check.Facts.Socket,
-		Listen:     check.Facts.Listen,
-		Providers:  check.Facts.Providers,
-		TimedOut:   int64(check.Facts.TimedOut),
-		Partial:    check.Facts.CompactionPartial,
-		Unknown:    check.Facts.CompactionUnknown,
-		ForgeReset: check.Facts.ForgeReset,
+		Group:       check.Group,
+		Name:        check.Name,
+		Account:     string(check.Account),
+		Default:     check.Default,
+		DisplayName: check.DisplayName,
+		Logo:        check.Logo,
+		State:       report.State,
+		Latency:     int64(report.Latency),
+		Detail:      detail,
+		Remedy:      remedy,
+		Socket:      check.Facts.Socket,
+		Listen:      check.Facts.Listen,
+		Providers:   check.Facts.Providers,
+		TimedOut:    int64(check.Facts.TimedOut),
+		Partial:     check.Facts.CompactionPartial,
+		Unknown:     check.Facts.CompactionUnknown,
+		ForgeReset:  check.Facts.ForgeReset,
 	}
 	if rtk := check.Facts.RTK; rtk != nil {
 		wire.RTK = &wireRTK{Present: rtk.Present, Version: rtk.Version, UserHook: rtk.UserHook}
@@ -219,11 +223,13 @@ func decodeCheck(wire wireCheck) (Check, error) {
 		return Check{}, err
 	}
 	check := Check{
-		Group:   wire.Group,
-		Name:    wire.Name,
-		Account: contracts.ProfileName(wire.Account),
-		Default: wire.Default,
-		Report:  contracts.ProbeReport{State: wire.State, Latency: time.Duration(wire.Latency), Detail: detail, Remedy: remedy},
+		Group:       wire.Group,
+		Name:        wire.Name,
+		Account:     contracts.ProfileName(wire.Account),
+		Default:     wire.Default,
+		DisplayName: wire.DisplayName,
+		Logo:        wire.Logo,
+		Report:      contracts.ProbeReport{State: wire.State, Latency: time.Duration(wire.Latency), Detail: detail, Remedy: remedy},
 		Facts: Facts{
 			Socket:            wire.Socket,
 			Listen:            wire.Listen,

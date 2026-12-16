@@ -14,10 +14,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -51,8 +51,8 @@ type Session struct {
 	Vendor      string `json:"vendor,omitempty"`
 	// ModelID is the catalog identifier of the chosen model. Unlike Cmd, which is
 	// an opaque invocation string, it lets a resume look up the model's ROUTE,
-	// so we know whether gateway credentials need to be re-injected. Empty for
-	// sessions created before the catalog existed.
+	// so we know whether gateway credentials need to be re-injected. Empty when
+	// the session runs a --cmd string instead of a catalog model.
 	ModelID    string `json:"modelId,omitempty"`
 	Worktree   string `json:"worktree,omitempty"`
 	Scratch    bool   `json:"scratch,omitempty"`
@@ -67,15 +67,14 @@ type Session struct {
 	Account    string `json:"account,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	// Host names the place this session's process runs, as registered by
-	// `host add`. Empty means this machine, which is every session written
-	// before remote execution existed.
+	// `host add`. Empty means this machine.
 	Host      string `json:"host,omitempty"`
 	Approvals string `json:"approvals,omitempty"`
 	// MemoryProject and MemoryAgent are the memory roots this session files what
 	// it learns under. They are separate from Project and Agent on purpose: those
 	// two place the session: a workspace sub-directory, a provisioned worktree,
 	// while these only say where knowledge goes. Empty means the session
-	// contributes to no root, which is every session created before this existed.
+	// contributes to no root.
 	MemoryProject   string `json:"memoryProject,omitempty"`
 	MemoryProjectID string `json:"memoryProjectId,omitempty"`
 	MemoryAgent     string `json:"memoryAgent,omitempty"`
@@ -98,9 +97,8 @@ type Session struct {
 	// Owned marks a channel this session created, and may therefore tidy away
 	// when it closes. A session started in a conversation that already existed
 	// binds to it instead, and that channel belongs to the people who were
-	// already talking in it; closing the session must leave it alone. Absent on
-	// a row written before this field existed, which is the safe direction: the
-	// worst outcome is a channel left behind.
+	// already talking in it; closing the session must leave it alone. Absent is the
+	// safe default: the worst outcome is a channel left behind.
 	Owned bool `json:"owned,omitempty"`
 
 	// Learning config (P1 write side, opt-in). Extractor names a registered
@@ -116,6 +114,7 @@ type Session struct {
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
+	ClosedAgents            []ClosedAgent              `json:"closedAgents,omitempty"`
 	PullRequestState        contracts.PullRequestState `json:"pullRequestState,omitempty"`
 	PullRequestDraft        bool                       `json:"pullRequestDraft,omitempty"`
 	PullRequestURL          string                     `json:"pullRequestUrl,omitempty"`
@@ -128,7 +127,6 @@ type Session struct {
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
 	ReviewNumber            int                        `json:"reviewNumber,omitempty"`
-	ReviewSeen              map[string]int             `json:"reviewSeen,omitempty"`
 	ReviewMarks             map[string]reviewloop.Mark `json:"reviewMarks,omitempty"`
 	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
 	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
@@ -178,7 +176,6 @@ type State struct {
 	flushedGen      uint64                                                 `json:"-"`
 	flushedErr      error                                                  `json:"-"`
 	openingPR       map[string]bool                                        `json:"-"`
-	Format          int                                                    `json:"format"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
@@ -191,12 +188,19 @@ type State struct {
 	// back out of the file, and parsing is already the check that runs before a
 	// rule is ever written.
 	Approvals []string `json:"approvals,omitempty"`
+
+	ApprovalRecords map[string]RuleRecord `json:"approvalRecords,omitempty"`
 	// ApprovalTimeout bounds how long a pending request waits for a human.
 	// Empty is five minutes.
-	ApprovalTimeout string    `json:"approvalTimeout,omitempty"`
-	Sessions        []Session `json:"sessions"`
-	StatusMessageID string    `json:"statusMessageID,omitempty"`
-	InstanceID      string    `json:"instanceID,omitempty"`
+	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
+	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
+	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	DefaultDayCost      float64   `json:"defaultDayCost,omitempty"`
+	SubagentsOff        bool      `json:"subagentsOff,omitempty"`
+	SubscriptionsOff    bool      `json:"subscriptionsOff,omitempty"`
+	Sessions            []Session `json:"sessions"`
+	StatusMessageID     string    `json:"statusMessageID,omitempty"`
+	InstanceID          string    `json:"instanceID,omitempty"`
 	// Schedules holds the proactive schedules. They live here rather than in a
 	// store of their own because state.json is already rewritten on every turn
 	// (each reply folds its resume token back in): putting them here does not
@@ -233,6 +237,8 @@ type State struct {
 	SelfRestarts map[string]time.Time `json:"selfRestarts,omitempty"`
 	// RestartResumes are the sessions whose turn asked for the restart, told to carry on once the daemon is back.
 	RestartResumes []string `json:"restartResumes,omitempty"`
+	ApprovalDay    string   `json:"approvalDay,omitempty"`
+	ApprovalCount  int      `json:"approvalCount,omitempty"`
 }
 
 // RoleAssignment is one principal's role, plus a name a human can read.
@@ -262,7 +268,7 @@ func NewState(path string, opts ...Option) *State {
 
 // NewStateWith returns an empty state of the current format bound to path whose file writes go through write.
 func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error, opts ...Option) *State {
-	store := &State{path: path, write: write, Format: CurrentFormat}
+	store := &State{path: path, write: write}
 	for _, opt := range opts {
 		opt(store)
 	}
@@ -303,55 +309,35 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 	}
 }
 
-// LoadState reads state from path; a missing file yields an empty state, and a file of another format is refused.
-// A current file whose sessions lacked an incarnation is saved with the ones it is given, so only the owner of the
-// state, under its lock, loads it this way; a client reads it with [ReadState].
+// LoadState reads state from path; a missing file yields an empty state.
 func LoadState(path string, opts ...Option) (*State, error) {
-	fresh, backfilled, err := readState(path, opts...)
-	if err != nil {
-		return nil, err
-	}
-	if backfilled {
-		if err := fresh.saveLocked(); err != nil {
-			return nil, fmt.Errorf("persist session incarnation backfill: %w", err)
-		}
-	}
-	return fresh, nil
+	return readState(path, opts...)
 }
 
-// ReadState reads state from path as [LoadState] does but never writes the file, for a client that does not own the
-// state: the incarnations it backfills live in memory until a later save writes them.
+// ReadState reads state from path as [LoadState] does, for a client that does not own the state.
 func ReadState(path string, opts ...Option) (*State, error) {
-	fresh, _, err := readState(path, opts...)
-	return fresh, err
+	return readState(path, opts...)
 }
 
-func readState(path string, opts ...Option) (*State, bool, error) {
+func readState(path string, opts ...Option) (*State, error) {
 	fresh := NewState(path, opts...)
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
-		fresh.ensurePeopleLocked()
-		return fresh, false, nil
+		fresh.People = newPeople()
+		return fresh, nil
 	}
 	if err != nil {
-		return nil, false, err
-	}
-	if len(buf) == 0 {
-		return nil, false, &IncompatibleFormatError{Path: path, Found: 0, Supported: CurrentFormat}
+		return nil, err
 	}
 	if err := fresh.decode(buf); err != nil {
-		return nil, false, err
+		return nil, err
 	}
+	fresh.revalidateExecutionDefaults()
 	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	backfilled := fresh.ensureSessionIncarnationsLocked()
-	migrated := fresh.ensurePeopleLocked()
-	projects := fresh.ensureProjectsLocked()
-	origins := fresh.ensureShareOriginsLocked()
-	creators := fresh.ensureScheduleCreatorsLocked()
-	return fresh, backfilled || migrated || projects || origins || creators, nil
+	return fresh, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {
@@ -363,28 +349,17 @@ func newSessionID(name string, existing map[string]bool) string {
 	return baseID
 }
 
-func newSessionIncarnation(existing map[string]bool) string {
+func (s *State) freshSessionIncarnationLocked() string {
+	existing := make(map[string]bool, len(s.Sessions))
+	for idx := range s.Sessions {
+		existing[s.Sessions[idx].Incarnation] = true
+	}
 	for {
 		incarnationID := "inc_" + rand.Text()
 		if !existing[incarnationID] {
 			return incarnationID
 		}
 	}
-}
-
-func (s *State) ensureSessionIncarnationsLocked() bool {
-	incarnations := make(map[string]bool)
-	dirty := false
-	for idx := range s.Sessions {
-		incarnation := s.Sessions[idx].Incarnation
-		if incarnation == "" || incarnations[incarnation] {
-			incarnation = newSessionIncarnation(incarnations)
-			s.Sessions[idx].Incarnation = incarnation
-			dirty = true
-		}
-		incarnations[incarnation] = true
-	}
-	return dirty
 }
 
 // Save atomically writes state to its path.
@@ -467,7 +442,6 @@ func (s *State) revert(undo func()) error {
 }
 
 func (s *State) stageLocked() (uint64, error) {
-	s.ensureSessionIncarnationsLocked()
 	buf, err := s.encodeLocked()
 	if err != nil {
 		return 0, err
@@ -541,13 +515,6 @@ func (s *State) FindSession(name string) (Session, bool) {
 	return Session{}, false
 }
 
-// AddSession adds a session, erroring if the name is taken, and persists.
-func (s *State) AddSession(sess Session) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.addSessionLocked(sess)
-}
-
 func (s *State) addSessionLocked(sess Session) error {
 	for i := range s.Sessions {
 		if s.Sessions[i].Name == sess.Name {
@@ -561,9 +528,13 @@ func (s *State) addSessionLocked(sess Session) error {
 		}
 		sess.ID = newSessionID(sess.Name, seen)
 	}
-	sess.Incarnation = ""
-	if sess.Project != "" && sess.ProjectID == "" {
-		sess.ProjectID = s.projectIDOfLocked(sess.Project)
+	sess.Incarnation = s.freshSessionIncarnationLocked()
+	previousProjects := s.cloneProjectsLocked()
+	if sess.Project != "" {
+		s.ensureMonoProjectLocked(sess.Project)
+		if sess.ProjectID == "" {
+			sess.ProjectID = s.projectIDOfLocked(sess.Project)
+		}
 	}
 	if sess.MemoryProject != "" && sess.MemoryProjectID == "" {
 		sess.MemoryProjectID = s.projectIDOfLocked(sess.MemoryProject)
@@ -572,6 +543,7 @@ func (s *State) addSessionLocked(sess Session) error {
 	s.Sessions = append(s.Sessions, sess)
 	if err := s.saveLocked(); err != nil {
 		s.Sessions = previous
+		s.Projects = previousProjects
 		return err
 	}
 	return nil

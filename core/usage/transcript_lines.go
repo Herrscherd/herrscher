@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/Herrscherd/herrscher/core/internal/boundedlines"
+	"github.com/Herrscherd/herrscher/internal/boundedlines"
 )
 
 const (

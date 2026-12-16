@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -19,8 +20,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // FormatVersion is the vault file format this daemon writes and reads. The other constants name the files of the vault directory and their modes.
@@ -107,13 +108,19 @@ type Info struct {
 	UpdatedAt time.Time
 }
 
-// Vault is the encrypted store of the daemon's secrets, opened from the directory that holds vault.json and the key.
+// Vault is the encrypted store of the daemon's secrets as Open and Read hand it over: its entries can be read, and nothing in it can be written.
 type Vault struct {
-	dir  string
 	key  []byte
 	home KeyHome
-	keys keyStore
 	file file
+}
+
+// Editor is the vault that Edit hands over: it reads like a Vault and also writes. Its directory is closed when Edit returns, so a write made after that fails.
+type Editor struct {
+	Vault
+
+	root *os.Root
+	keys keyStore
 }
 
 // FilePath returns the vault file of the vault directory dir.
@@ -136,7 +143,7 @@ func Open(ctx context.Context, dir string) (*Vault, error) {
 	return opened, err
 }
 
-// Read runs read on the vault in dir while holding a shared lock: readers run together and wait only for a write. It creates the vault directory when it is missing, and it may promote a key that a write staged; it never sweeps leftover files, which only the next writer does. It returns the errors Open does.
+// Read runs read on the vault in dir under a shared lock, without writing a key, promoting a staged one or sweeping leftovers, and returns the errors Open does.
 func Read(ctx context.Context, dir string, read func(*Vault) error) error {
 	return readWith(ctx, dir, osRing(), read)
 }
@@ -145,22 +152,32 @@ func readWith(ctx context.Context, dir string, ring *ringGate, read func(*Vault)
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
-	if err != nil {
-		return err
-	}
-	defer release()
-	opened, err := openVault(ctx, dir, false, ring)
-	if err != nil {
-		return err
-	}
-	return read(opened)
+	return withVaultRoot(dir, func(root *os.Root) error {
+		release, err := lockWithin(ctx, root, filelock.AcquireSharedIn)
+		if err != nil {
+			return err
+		}
+		defer release()
+		opened, err := openVaultFor(ctx, root, false, false, ring)
+		if err != nil {
+			return err
+		}
+		return read(&opened.Vault)
+	})
 }
 
-func lockWithin(ctx context.Context, path string, wait time.Duration, take func(context.Context, string) (func(), error)) (func(), error) {
-	waitCtx, cancel := context.WithTimeout(ctx, wait)
+func withVaultRoot(dir string, use func(*os.Root) error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("open vault directory: %w", err)
+	}
+	return errors.Join(use(root), root.Close())
+}
+
+func lockWithin(ctx context.Context, root *os.Root, take func(context.Context, *os.Root, string) (func(), error)) (func(), error) {
+	waitCtx, cancel := context.WithTimeout(ctx, lockWait)
 	defer cancel()
-	release, err := take(waitCtx, path)
+	release, err := take(waitCtx, root, lockFileName)
 	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 		return nil, fmt.Errorf("lock vault: %w", ErrWriteInProgress)
 	}
@@ -171,26 +188,32 @@ func lockWithin(ctx context.Context, path string, wait time.Duration, take func(
 }
 
 // Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
-func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
+func Edit(ctx context.Context, dir string, create bool, edit func(*Editor) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.Acquire)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sweepStaging(dir)
-	opened, err := openVault(ctx, dir, create, osRing())
-	if err != nil {
-		return err
-	}
-	return edit(opened)
+	return withVaultRoot(dir, func(root *os.Root) error {
+		release, err := lockWithin(ctx, root, filelock.AcquireIn)
+		if err != nil {
+			return err
+		}
+		defer release()
+		sweepStaging(root)
+		opened, err := openVault(ctx, root, create, osRing())
+		if err != nil {
+			return err
+		}
+		return edit(opened)
+	})
 }
 
-func sweepStaging(dir string) {
+func sweepStaging(root *os.Root) {
+	var errs []error
 	for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
-		atomicfile.SweepLogged(filepath.Join(dir, name))
+		errs = append(errs, atomicfile.SweepIn(root, name))
+	}
+	if err := errors.Join(errs...); err != nil {
+		slog.Debug("staging files not swept", "dir", root.Name(), "err", err)
 	}
 }
 
@@ -220,21 +243,25 @@ func valuesWith(ctx context.Context, dir string, names []string, ring *ringGate)
 	return values, err
 }
 
-func openVault(ctx context.Context, dir string, create bool, ring *ringGate) (*Vault, error) {
-	keys, err := newKeyStore(dir, ring)
+func openVault(ctx context.Context, root *os.Root, create bool, ring *ringGate) (*Editor, error) {
+	return openVaultFor(ctx, root, create, true, ring)
+}
+
+func openVaultFor(ctx context.Context, root *os.Root, create, writable bool, ring *ringGate) (*Editor, error) {
+	keys, err := newKeyStore(root, ring)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := readFile(filepath.Join(dir, fileName))
+	stored, err := readFile(root, fileName)
 	if err != nil {
 		return nil, err
 	}
-	key, home, err := resolveKey(ctx, keys, stored)
+	key, home, err := resolveKey(ctx, keys, stored, writable)
 	if create && len(stored.Entries) == 0 && errors.Is(err, ErrKeyAbsent) {
 		key, home, err = createKey(ctx, keys)
 	}
 	if absent, isAbsent := errors.AsType[KeyAbsentError](err); isAbsent && !create && len(stored.Entries) == 0 {
-		return &Vault{dir: dir, home: absent.Home, keys: keys, file: stored}, nil
+		return &Editor{Vault: Vault{home: absent.Home, file: stored}, root: root, keys: keys}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -242,7 +269,7 @@ func openVault(ctx context.Context, dir string, create bool, ring *ringGate) (*V
 	if create && !opensAll(key, stored) {
 		return nil, ErrLocked
 	}
-	return &Vault{dir: dir, key: key, home: home, keys: keys, file: stored}, nil
+	return &Editor{Vault: Vault{key: key, home: home, file: stored}, root: root, keys: keys}, nil
 }
 
 func createKey(ctx context.Context, keys keyStore) ([]byte, KeyHome, error) {
@@ -257,7 +284,7 @@ func createKey(ctx context.Context, keys keyStore) ([]byte, KeyHome, error) {
 	return key, home, nil
 }
 
-func resolveKey(ctx context.Context, keys keyStore, stored file) ([]byte, KeyHome, error) {
+func resolveKey(ctx context.Context, keys keyStore, stored file, writable bool) ([]byte, KeyHome, error) {
 	current, currentErr := keys.current().candidates(ctx)
 	staged, stagedErr := keys.pending().staged(ctx)
 	if stagedErr != nil {
@@ -277,7 +304,7 @@ func resolveKey(ctx context.Context, keys keyStore, stored file) ([]byte, KeyHom
 	if len(stored.Entries) > 0 && opened == 0 {
 		return nil, KeyHome{}, lockedError(len(stored.Entries), fault)
 	}
-	if best.staged && opened == len(stored.Entries) {
+	if writable && best.staged && opened == len(stored.Entries) {
 		return promote(ctx, keys, best.key)
 	}
 	return best.key, withKeyringFault(best.home, fault), nil
@@ -320,7 +347,7 @@ func opensAll(key []byte, stored file) bool {
 }
 
 // Set encrypts value under name, replacing any earlier entry; the name, the kind and the write time are authenticated with the value.
-func (v *Vault) Set(name, kind, value string) error {
+func (v *Editor) Set(name, kind, value string) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
@@ -337,7 +364,7 @@ func (v *Vault) Set(name, kind, value string) error {
 }
 
 // Remove deletes the entry under name.
-func (v *Vault) Remove(name string) error {
+func (v *Editor) Remove(name string) error {
 	if _, ok := v.file.Entries[name]; !ok {
 		return fmt.Errorf("%s: %w", name, ErrNotFound)
 	}
@@ -375,7 +402,7 @@ func (v *Vault) Home() KeyHome {
 }
 
 // Rotate replaces the vault key and re-encrypts every entry under it with fresh nonces. The old vault file and key are kept as .bak copies, and the new key is staged before the vault file is rewritten, so an interrupted rotation still opens.
-func (v *Vault) Rotate(ctx context.Context) error {
+func (v *Editor) Rotate(ctx context.Context) error {
 	if len(v.file.Entries) == 0 {
 		return ErrNothingToRotate
 	}
@@ -390,7 +417,7 @@ func (v *Vault) Rotate(ctx context.Context) error {
 	return v.swapKey(ctx, fresh, next)
 }
 
-func (v *Vault) swapKey(ctx context.Context, fresh []byte, next file) error {
+func (v *Editor) swapKey(ctx context.Context, fresh []byte, next file) error {
 	if err := v.backup(); err != nil {
 		return err
 	}
@@ -412,7 +439,7 @@ func (v *Vault) swapKey(ctx context.Context, fresh []byte, next file) error {
 	return nil
 }
 
-func (v *Vault) resealed(key []byte) (file, error) {
+func (v *Editor) resealed(key []byte) (file, error) {
 	next := file{Version: FormatVersion, Entries: make(map[string]entry, len(v.file.Entries))}
 	for name, stored := range v.file.Entries {
 		plain, err := openEntry(v.key, name, stored)
@@ -428,21 +455,21 @@ func (v *Vault) resealed(key []byte) (file, error) {
 	return next, nil
 }
 
-func (v *Vault) backup() error {
+func (v *Editor) backup() error {
 	data, err := json.MarshalIndent(v.file, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode vault backup: %w", err)
 	}
-	if err := atomicfile.Write(filepath.Join(v.dir, fileName+backupSuffix), data, fileMode); err != nil {
+	if err := atomicfile.WriteIn(v.root, fileName+backupSuffix, data, fileMode); err != nil {
 		return err
 	}
 	if v.home.Keyring {
 		return nil
 	}
-	return atomicfile.Write(filepath.Join(v.dir, keyFileName+backupSuffix), v.key, fileMode)
+	return atomicfile.WriteIn(v.root, keyFileName+backupSuffix, v.key, fileMode)
 }
 
-func (v *Vault) commit(next file) error {
+func (v *Editor) commit(next file) error {
 	if err := v.writeFile(next); err != nil {
 		return err
 	}
@@ -450,12 +477,12 @@ func (v *Vault) commit(next file) error {
 	return nil
 }
 
-func (v *Vault) writeFile(next file) error {
+func (v *Editor) writeFile(next file) error {
 	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode vault: %w", err)
 	}
-	return atomicfile.Write(filepath.Join(v.dir, fileName), data, fileMode)
+	return atomicfile.WriteIn(v.root, fileName, data, fileMode)
 }
 
 func (f file) clone() file {
@@ -469,8 +496,8 @@ func checkName(name string) error {
 	return nil
 }
 
-func readFile(path string) (file, error) {
-	data, err := os.ReadFile(filepath.Clean(path))
+func readFile(root *os.Root, name string) (file, error) {
+	data, err := root.ReadFile(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return file{Version: FormatVersion, Entries: make(map[string]entry)}, nil
 	}

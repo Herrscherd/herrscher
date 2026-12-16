@@ -38,7 +38,7 @@ func TestEveryFailureKeyRendersInEachLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
 	failures := []FailureError{
 		NewFailure(messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: `"-x"`}, nil),
-		NewFailure(messages, clitext.WorktreeOrphanRecovery, clitext.Params{clitext.ParamRemove: NewFailure(messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: "o", clitext.ParamErr: cause}, nil), clitext.ParamRecovery: cause}, nil),
+		NewFailure(messages, clitext.WorktreeOrphanRecovery, nil, errors.Join(NewFailure(messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: "o"}, cause), cause)),
 		NewFailure(messages, clitext.WorktreeOtherBranch, clitext.Params{clitext.ParamPath: `"p"`, clitext.ParamTip: `"t"`, clitext.ParamBranch: `"b"`}, nil),
 	}
 	for _, failure := range failures {
@@ -48,6 +48,19 @@ func TestEveryFailureKeyRendersInEachLanguage(t *testing.T) {
 				t.Fatalf("%s did not render in %v", failure.Key, lang)
 			}
 		}
+	}
+}
+
+func TestOrphanRecoveryReadsItsPhraseThenEveryCause(t *testing.T) {
+	messages := clitext.NewMessages()
+	removeErr := NewFailure(messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: "o"}, nil)
+	failure := NewFailure(messages, clitext.WorktreeOrphanRecovery, nil, errors.Join(removeErr, errors.New("recovery boom")))
+	french := failure.Text(i18n.French)
+	if !strings.HasPrefix(french, "la suppression du worktree a échoué") || !strings.Contains(french, "suppression du worktree : o") || !strings.HasSuffix(french, "recovery boom") {
+		t.Fatalf("french = %q", french)
+	}
+	if english := failure.Error(); !strings.HasPrefix(english, "removing the worktree failed") || !strings.HasSuffix(english, "recovery boom") {
+		t.Fatalf("english = %q", english)
 	}
 }
 

@@ -25,7 +25,7 @@ var errAccountUsage = errors.New("account usage")
 func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return messages.Failure(clitext.ClientLanguage(), err, clitext.AccountResolveHome, clitext.Params{clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(clitext.ClientLanguage(), err, clitext.AccountResolveHome, clitext.Params{})
 	}
 	store := accounts.Store{Root: accounts.DefaultRoot(home)}
 	if len(args) == 0 {
@@ -45,13 +45,13 @@ func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *h
 		if err != nil {
 			return err
 		}
-		return removeAccount(messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
+		return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
 	case "default":
 		vendor, name, err := accountArgs(messages, args)
 		if err != nil {
 			return err
 		}
-		if setErr := store.SetDefault(vendor, name); setErr != nil {
+		if setErr := store.SetDefault(ctx, vendor, name); setErr != nil {
 			return setErr
 		}
 		translator := messages.For(clitext.ClientLanguage())
@@ -113,7 +113,7 @@ func listAccounts(ctx context.Context, messages *clitext.Messages, store account
 		}
 		marker := ""
 		if profile.Default {
-			marker = " " + translator.Text(clitext.AccountDefaultMarker, nil)
+			marker = " " + translator.Text(clitext.DefaultMarker, nil)
 		}
 		if err := emitf(output, "%-8s %-10s %s%s\n", termpaint.Escape(profile.Vendor).String(), termpaint.Escape(profile.Name).String(), loginState(ctx, translator, profile.Vendor, env), marker); err != nil {
 			return err
@@ -151,10 +151,9 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	login.Env = contracts.MergeEnv(os.Environ(), env)
 	login.Stdin, login.Stdout, login.Stderr = input, output, os.Stderr
 	if runErr := login.Run(); runErr != nil {
-		return messages.Failure(lang, runErr, clitext.AccountLoginFailed, clitext.Params{
+		return messages.CausedFailure(lang, runErr, clitext.AccountLoginFailed, clitext.Params{
 			clitext.ParamVendor: vendor,
 			clitext.ParamName:   string(name),
-			clitext.ParamErr:    runErr.Error(),
 		})
 	}
 	return writeText(output, translator, clitext.AccountAdded, clitext.Params{
@@ -164,7 +163,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	})
 }
 
-func removeAccount(messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+func removeAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
 	translator := messages.For(clitext.ClientLanguage())
 	defaultName, err := store.Default(vendor)
 	if err != nil {
@@ -186,12 +185,12 @@ func removeAccount(messages *clitext.Messages, hostMessages *host.Messages, stor
 	}
 	answer, err := bufio.NewReader(input).ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
-		return messages.Failure(clitext.ClientLanguage(), err, clitext.AccountReadConfirmation, clitext.Params{clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(clitext.ClientLanguage(), err, clitext.AccountReadConfirmation, clitext.Params{})
 	}
 	if !confirmed(answer) {
 		return writeText(output, translator, clitext.AccountCancelled, nil)
 	}
-	return store.Remove(vendor, name, false)
+	return store.Remove(ctx, vendor, name, false)
 }
 
 func refuseProfileInUse(messages *clitext.Messages, vendor string, name contracts.ProfileName, users []string) error {

@@ -295,9 +295,9 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 		t.Fatalf("error does not indicate the gateway credential path was reached: %v", err)
 	}
 
-	legacy := state.Session{Vendor: backendfixture.Kind}
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), legacy, nil); err != nil {
-		t.Fatalf("legacy path (no ModelID) failed: %v", err)
+	cmdOnly := state.Session{Vendor: backendfixture.Kind}
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), cmdOnly, nil); err != nil {
+		t.Fatalf("cmd path (no ModelID) failed: %v", err)
 	}
 }
 

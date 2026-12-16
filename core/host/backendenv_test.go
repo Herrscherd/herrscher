@@ -220,7 +220,7 @@ func TestBuildBackendForRefusesAModellessSpawnUnderGatewayOnly(t *testing.T) {
 	}
 }
 
-func TestBuildBackendForWithoutModelIDKeepsLegacyPath(t *testing.T) {
+func TestBuildBackendForWithoutModelIDKeepsCmdPath(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -235,7 +235,7 @@ func TestBuildBackendForWithoutModelIDKeepsLegacyPath(t *testing.T) {
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Kind: "oneshot",
 	}); err != nil {
-		t.Fatalf("legacy path (no ModelID) failed: %v", err)
+		t.Fatalf("cmd path (no ModelID) failed: %v", err)
 	}
 }
 

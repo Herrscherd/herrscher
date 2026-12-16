@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,7 +121,7 @@ func TestRoleMapAuthorityIsOwnerAndOperatorOnly(t *testing.T) {
 			authz.RoleViewer:   false,
 			authz.RoleAgent:    false,
 			authz.RoleSteward:  false,
-			authz.RoleNone:     true,
+			authz.RoleNone:     false,
 		} {
 			if got, _ := authz.Decide(req, role); got != want {
 				t.Fatalf("%v: role %s allowed=%v, want %v", path, role, got, want)
@@ -220,7 +219,7 @@ func TestPrincipalOfCarriesTheGatewayGroups(t *testing.T) {
 
 func TestStateWithoutRoleMappingsLoadsWithNone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	raw := fmt.Sprintf(`{"format":%d,"roles":{"chat:1":{"role":"owner"}}}`, state.CurrentFormat)
+	raw := `{"roles":{"chat:1":{"role":"owner"}}}`
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -229,10 +228,10 @@ func TestStateWithoutRoleMappingsLoadsWithNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(st.RoleMappingTable()) != 0 {
-		t.Fatal("an old state file gained mappings out of nowhere")
+		t.Fatal("a state without mappings gained mappings out of nowhere")
 	}
 	if st.RoleNames()["chat:1"] != "owner" {
-		t.Fatal("an old state file lost its roles")
+		t.Fatal("a state without mappings lost its roles")
 	}
 }
 

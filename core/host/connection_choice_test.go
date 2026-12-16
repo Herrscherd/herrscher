@@ -35,7 +35,7 @@ func choiceFixture(t *testing.T) (connectionCatalog, *state.State) {
 
 func bindChoice(t *testing.T, catalog connectionCatalog, st *state.State, person string) string {
 	t.Helper()
-	if err := st.AddSession(state.Session{Name: choiceSession, Person: person, Vendor: backendfixture.Kind}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: choiceSession, Person: person, Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession(choiceSession)

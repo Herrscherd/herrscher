@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -37,21 +39,21 @@ var (
 // question shows, with the reason.
 type InvalidLocalPathError struct {
 	Path   string
-	Reason string
+	Reason Reason
 }
 
 func (e *InvalidLocalPathError) Error() string {
-	return fmt.Sprintf("local path %q refused: %s", e.Path, e.Reason)
+	return fmt.Sprintf("local path %q: %s", e.Path, e.Reason)
 }
 
-func characterFault(raw string) string {
+func characterFault(raw string) Reason {
 	switch {
 	case !utf8.ValidString(raw):
-		return "not UTF-8"
+		return ReasonPathNotUTF8
 	case strings.ContainsFunc(raw, unicode.IsControl):
-		return "holds a control character"
+		return ReasonPathControl
 	case strings.ContainsFunc(raw, invisible):
-		return "holds an invisible or format character"
+		return ReasonPathInvisible
 	}
 	return ""
 }
@@ -77,8 +79,8 @@ func (s Service) checkLocal(caller Caller, raw string) error {
 	if caller.Worktree == "" {
 		return ErrNoWorktree
 	}
-	if !filepath.IsLocal(raw) {
-		return ErrLocalPathOutside
+	if err := localname.Check(raw); err != nil {
+		return fmt.Errorf("%w: %w", ErrLocalPathOutside, err)
 	}
 	segments := strings.Split(filepath.ToSlash(filepath.Clean(raw)), "/")
 	for index, segment := range segments {

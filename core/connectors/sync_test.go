@@ -333,7 +333,7 @@ func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
 		forgotten <- struct{}{}
 		return nil
 	})
-	unlock, err := catalog.hold(t.Context())
+	_, unlock, err := catalog.hold(t.Context())
 	if err != nil {
 		t.Fatalf("lock the catalogue: %v", err)
 	}

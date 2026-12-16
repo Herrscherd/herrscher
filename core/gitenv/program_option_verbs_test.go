@@ -47,7 +47,7 @@ func requireProgramOptionRefusal(t *testing.T, repo, marker string, sp spelling,
 }
 
 func TestArchiveRefusesTheExecOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	for _, sp := range []spelling{attached("--exec"), separate("--exec")} {
 		t.Run(sp.name, func(t *testing.T) {
@@ -60,7 +60,7 @@ func TestArchiveRefusesTheExecOption(t *testing.T) {
 }
 
 func TestFetchPackRefusesTheUploadPackOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	sp := attached("--upload-pack")
 	t.Run(sp.name, func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestFetchPackRefusesTheUploadPackOption(t *testing.T) {
 }
 
 func TestFetchPackRefusesTheExecOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	sp := attached("--exec")
 	t.Run(sp.name, func(t *testing.T) {
@@ -84,7 +84,7 @@ func TestFetchPackRefusesTheExecOption(t *testing.T) {
 }
 
 func TestSendPackRefusesTheReceivePackOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	for _, sp := range []spelling{attached("--receive-pack"), separate("--receive-pack"), attached("--rec"), separate("--rec")} {
 		t.Run(sp.name, func(t *testing.T) {
@@ -97,7 +97,7 @@ func TestSendPackRefusesTheReceivePackOption(t *testing.T) {
 }
 
 func TestSendPackRefusesTheExecOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	for _, sp := range []spelling{attached("--exec"), separate("--exec")} {
 		t.Run(sp.name, func(t *testing.T) {
@@ -110,7 +110,7 @@ func TestSendPackRefusesTheExecOption(t *testing.T) {
 }
 
 func TestAbbreviatedProgramOptionsAreRefusedByGitenv(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	cases := []struct {
 		verb []string
@@ -136,7 +136,7 @@ func TestAbbreviatedProgramOptionsAreRefusedByGitenv(t *testing.T) {
 }
 
 func TestUploadArchiveConfigOnTheCommandLineIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	script := firingScript(t, marker)
@@ -148,7 +148,7 @@ func TestUploadArchiveConfigOnTheCommandLineIsRefused(t *testing.T) {
 }
 
 func TestUploadArchiveOfTheRepoIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	script := firingScript(t, marker)
@@ -160,19 +160,19 @@ func TestUploadArchiveOfTheRepoIsRefused(t *testing.T) {
 }
 
 func TestArchiveRemoteWithoutProgramOptionStillWorks(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "archive", "--remote=origin", "--format=tar", "HEAD"), "")
 }
 
 func TestSendPackDryRunWithoutProgramOptionStillWorks(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "send-pack", "--dry-run", "--all", origin), "")
 }
 
 func TestExecPathGlobalOptionIsRefusedForEveryVerb(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	sp := spelling{name: "--exec-path=", option: "--exec-path"}
 	cases := []struct {

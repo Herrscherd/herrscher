@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
 const (
@@ -54,7 +53,7 @@ func LoadConfig(messages *Messages, path string) (config.Config, error) {
 func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
 	if err != nil {
-		return config.Config{}, wrapHost(messages, err, "serve.config", nil)
+		return config.Config{}, wrapHost(messages, err, msgServeConfig, nil)
 	}
 	return configured, nil
 }
@@ -67,7 +66,7 @@ func fileVerbs(cliMessages *clitext.Messages, options Options, notices *noticeSl
 
 func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New(nsConfig, "get").
+		contracts.New(nsConfig, "get").Reads().
 			Help(clitext.CmdHelpConfigGet).
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false).
 			Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -77,7 +76,7 @@ func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func()
 				}
 				return cli.Data(doc.Get(firstOf(input.Get(paramKey), input.Rest)))
 			}),
-		contracts.New(nsConfig, "set").
+		contracts.New(nsConfig, "set").Access(nsConfig, contracts.LevelAdmin).
 			Help(clitext.CmdHelpConfigSet).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).
 			Param(paramValue, clitext.CmdParamConfigSetValue, true).
@@ -86,7 +85,7 @@ func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func()
 					return doc.Set(key, input.Get(paramValue))
 				}))
 			}),
-		contracts.New(nsConfig, "unset").
+		contracts.New(nsConfig, "unset").Access(nsConfig, contracts.LevelAdmin).
 			Help(clitext.CmdHelpConfigUnset).
 			Param(paramKey, clitext.CmdParamConfigUnsetKey, true).
 			Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -99,7 +98,6 @@ func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey
 	key := strings.TrimSpace(rawKey)
 	release := edits.hold(path)
 	defer release()
-	logCleanup(atomicfile.Sweep(path))
 	doc, err := config.ReadDocument(path)
 	if err != nil {
 		return "", err

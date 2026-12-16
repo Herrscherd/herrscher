@@ -37,7 +37,7 @@ func endState(t *testing.T, path, dir string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -514,7 +514,7 @@ func TestSessionEndReportsARemoteBranchThatCouldNotBeDeleted(t *testing.T) {
 	if closed != 1 {
 		t.Fatalf("session closed %d times, want 1", closed)
 	}
-	want := endText(t, clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: "feat", clitext.ParamErr: "network down"})
+	want := endText(t, clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: "feat"})
 	if out := endOutput(t, res); !strings.Contains(out, want) {
 		t.Fatalf("end output %q does not report the remote branch left behind", out)
 	}

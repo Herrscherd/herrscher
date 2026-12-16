@@ -3,10 +3,11 @@ package manager
 import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func cohortTotals(target state.Session, all []state.Session,
-	usageFor func(state.Session) sessionUsage,
+	usageFor func(state.Session) sessionUsage, countSubscriptions bool,
 ) sessionUsage {
 	byName := make(map[string]state.Session, len(all))
 	children := make(map[string][]string, len(all))
@@ -17,8 +18,7 @@ func cohortTotals(target state.Session, all []state.Session,
 			children[session.Parent] = append(children[session.Parent], session.Name)
 		}
 	}
-	var totalCost float64
-	var totalTokens uint64
+	var charges []usage.Charge
 	visited := make(map[string]bool)
 	var walk func(name string)
 	walk = func(name string) {
@@ -30,15 +30,15 @@ func cohortTotals(target state.Session, all []state.Session,
 		if !ok {
 			return
 		}
-		usage := usageFor(member)
-		totalCost += usage.cost
-		totalTokens += usage.tokens
+		spent := usageFor(member)
+		charges = append(charges, usage.Charge{Cost: spent.cost, Tokens: spent.tokens, Subscription: spent.subscription})
 		for _, ch := range children[name] {
 			walk(ch)
 		}
 	}
 	walk(state.TreeRoot(all, target.Name))
-	return sessionUsage{cost: totalCost, tokens: totalTokens}
+	counted := usage.CountedSpend(charges, countSubscriptions)
+	return sessionUsage{cost: counted.Cost, tokens: counted.Tokens}
 }
 
 func usageView(tally transcripts.Tally) *usageJSON {
@@ -54,20 +54,28 @@ func usageView(tally transcripts.Tally) *usageJSON {
 		TokensOut:   spent.TokensOut,
 		CacheRead:   spent.CacheRead,
 		CacheCreate: spent.CacheCreate,
+		ToolCalls:   spent.ToolCalls,
+		Messages:    tally.Messages,
+		LastTurnMs:  tally.LastTurnMs,
+		LastReply:   tally.LastReply,
 	}
 }
 
 func (h *Handler) attachUsage(row *sessionJSON) {
 	tally := h.folds.Tally(state.TranscriptPath(h.partDir, row.Name))
-	if usage := usageView(tally); usage != nil {
-		row.Usage = usage
+	row.LaunchedAt = tally.StartedAt
+	if view := usageView(tally); view != nil {
+		row.Usage = view
 		if tally.LastUser != "" {
 			row.Task = tally.LastUser
+		}
+		if tally.FirstUser != "" {
+			row.Brief = tally.FirstUser
 		}
 	}
 }
 
-func (h *Handler) usageOf(s state.Session) sessionUsage {
-	spent := h.folds.Tally(state.TranscriptPath(h.partDir, s.Name)).Assistant
-	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut)}
+func (h *Handler) usageOf(session state.Session) sessionUsage {
+	spent := h.folds.Tally(state.TranscriptPath(h.partDir, session.Name)).Assistant
+	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut), subscription: h.st.ConnectionSubscription(session.Connection)}
 }

@@ -116,8 +116,13 @@
   },
   {
     "id": "membench.error.flag_value",
-    "description": "Message of the memory bench: error.flag_value",
-    "other": "{{.Name}}: {{.Detail}}"
+    "description": "Message of the memory bench: error.flag_value, Name is the flag whose value is refused",
+    "other": "{{.Name}} has an invalid value"
+  },
+  {
+    "id": "membench.detail.cause",
+    "description": "Separator between a phrase of the memory bench and the cause that follows it",
+    "other": ": "
   },
   {
     "id": "membench.error.flag_missing",
@@ -194,7 +199,7 @@
   {
     "id": "membench.status.failed_early",
     "description": "Message of the memory bench: the run stopped on an error before any arm finished",
-    "other": "Run failed: a run stopped on an error before any arm finished, detail: {{.Detail}}"
+    "other": "Run failed: a run stopped on an error before any arm finished"
   },
   {
     "id": "membench.error.run_output",
@@ -334,7 +339,7 @@
   {
     "id": "membench.status.failed",
     "description": "Message of the memory bench: the run stopped on an error",
-    "other": "Run failed: a run stopped on an error, the report keeps the arms finished before it, detail: {{.Detail}}"
+    "other": "Run failed: a run stopped on an error, the report keeps the arms finished before it"
   },
   {
     "id": "membench.error.dataset_large",
@@ -386,16 +391,6 @@
     "id": "membench.error.run_exit",
     "description": "Message of the memory bench: error.run_exit",
     "other": "run {{.Run}} failed: exit code {{.Code}}"
-  },
-  {
-    "id": "membench.error.run_detail",
-    "description": "Message of the memory bench: error.run_detail",
-    "other": "run {{.Run}} failed: {{.Detail}}"
-  },
-  {
-    "id": "membench.error.run_exit_detail",
-    "description": "Message of the memory bench: error.run_exit_detail",
-    "other": "run {{.Run}} failed: exit code {{.Code}}, error output: {{.Detail}}"
   },
   {
     "id": "membench.error.run_signal",

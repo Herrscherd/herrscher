@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -90,7 +91,7 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 	manifest := filepath.Join(dir, manifestFile)
 	src, err := os.ReadFile(manifest)
 	if err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
 	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: *yes, noBuild: *noBuild}
@@ -161,8 +162,8 @@ func pluginAddRemove(ctx context.Context, messages *clitext.Messages, env plugin
 		return 0
 	}
 	if env.noBuild {
-		if writeErr := os.WriteFile(env.manifest, []byte(rendered), modeFile); writeErr != nil {
-			env.errOut.Println(failure(messages, writeErr, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: env.manifest, clitext.ParamErr: writeErr.Error()}))
+		if writeErr := atomicfile.Write(env.manifest, []byte(rendered), modeFile); writeErr != nil {
+			env.errOut.Println(causedFailure(messages, writeErr, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: env.manifest}))
 			return 1
 		}
 		env.out.Println(changeLine(messages, sub, module, env.manifest))
@@ -344,7 +345,7 @@ func cmdStep(errOut *errwriter.Writer, dir, name string, args ...string) step {
 
 func fileStep(path, body string) step {
 	return func(context.Context) (string, error) {
-		return "", os.WriteFile(path, []byte(body), modeFile)
+		return "", atomicfile.Write(path, []byte(body), modeFile)
 	}
 }
 
@@ -483,7 +484,7 @@ func loadPins(messages *clitext.Messages, dir string) (map[string]bool, error) {
 		return make(map[string]bool), nil
 	}
 	if err != nil {
-		return nil, failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: pinFile, clitext.ParamErr: err.Error()})
+		return nil, causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: pinFile})
 	}
 	return readPins(messages, string(src))
 }
@@ -491,7 +492,7 @@ func loadPins(messages *clitext.Messages, dir string) (map[string]bool, error) {
 func compiledIn(messages *clitext.Messages, dir, module string) error {
 	src, err := os.ReadFile(filepath.Join(dir, manifestFile))
 	if err != nil {
-		return failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile, clitext.ParamErr: err.Error()})
+		return causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile})
 	}
 	mods, err := listPlugins(messages, string(src))
 	if err != nil {
@@ -521,7 +522,7 @@ func pinModule(messages *clitext.Messages, dir, module string, pinned bool) erro
 	} else {
 		delete(pins, module)
 	}
-	return os.WriteFile(filepath.Join(dir, pinFile), []byte(writePins(pins)), modeFile)
+	return atomicfile.Write(filepath.Join(dir, pinFile), []byte(writePins(pins)), modeFile)
 }
 
 func run(ctx context.Context, messages *clitext.Messages, errOut *errwriter.Writer, dir, name string, args ...string) int {
@@ -537,7 +538,7 @@ func run(ctx context.Context, messages *clitext.Messages, errOut *errwriter.Writ
 	}
 	errOut.Println(line.String())
 	if err := cmd.Run(); err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageCommandFailed, clitext.Params{clitext.ParamName: name, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageCommandFailed, clitext.Params{clitext.ParamName: name}))
 		return 1
 	}
 	return 0

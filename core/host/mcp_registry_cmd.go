@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -101,7 +102,7 @@ func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store 
 }
 
 func (r mcpRegistry) addVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPAdd).
+	return contracts.New(nsMCP, verbMCPAdd).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPAdd).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramMCPCmd, clitext.CmdParamMCPCommand, false).
@@ -127,7 +128,7 @@ func (r mcpRegistry) listVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) removeVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPRemove).
+	return contracts.New(nsMCP, verbMCPRemove).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRemove).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -136,7 +137,7 @@ func (r mcpRegistry) removeVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) restartVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPRestart).
+	return contracts.New(nsMCP, verbMCPRestart).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRestart).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -145,7 +146,7 @@ func (r mcpRegistry) restartVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) importVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPImport).
+	return contracts.New(nsMCP, verbMCPImport).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPImport).
 		ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
 		Param(paramMCPTrust, clitext.CmdParamMCPTrust, false).
@@ -155,7 +156,7 @@ func (r mcpRegistry) importVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd {
-	return contracts.New(nsMCP, verb).
+	return contracts.New(nsMCP, verb).Access(nsMCP, contracts.LevelAdmin).
 		Help(help).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
@@ -167,7 +168,7 @@ func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd 
 }
 
 func (r mcpRegistry) ruleVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPRule).
+	return contracts.New(nsMCP, verbMCPRule).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRule).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramMCPTool, clitext.CmdParamMCPTool, false).
@@ -432,7 +433,7 @@ func causeText(text *clitext.Translator, server state.MCPServer) string {
 	case server.Status == state.MCPFailed && server.Cause == mcpregistry.CauseOAuthUnavailable:
 		return text.Text(clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: server.Name})
 	case server.Status == state.MCPFailed:
-		return text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)})
+		return text.Text(clitext.MCPListCause, nil) + clitext.DetailOf(text, text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil))
 	}
 	return ""
 }
@@ -547,7 +548,7 @@ func (r mcpRegistry) originLine(text *clitext.Translator, origin string) string 
 func (r mcpRegistry) statusText(status state.MCPStatus) string {
 	keys := map[state.MCPStatus]clitext.Key{
 		state.MCPPending:   clitext.MCPStatusPending,
-		state.MCPConnected: clitext.MCPStatusConnected,
+		state.MCPConnected: clitext.AccountStateConnected,
 		state.MCPFailed:    clitext.MCPStatusFailed,
 		state.MCPDisabled:  clitext.MCPStatusDisabled,
 	}
@@ -705,15 +706,17 @@ func (r mcpRegistry) refreshText(lang i18n.Language, refresh *manager.MCPRefresh
 
 func (r mcpRegistry) rollbackFailure(rollback *manager.MCPRollbackError) error {
 	lang := i18n.Resolve(r.lang())
-	params := clitext.Params{
-		clitext.ParamCause:    r.problemText(lang, rollback.Cause),
-		clitext.ParamRollback: r.problemText(lang, rollback.Rollback),
-	}
-	text, err := r.cliMessages.Text(lang, clitext.MCPErrRollback, params)
+	text, err := r.cliMessages.Text(lang, clitext.MCPErrRollback, nil)
 	if err != nil {
 		return rollback
 	}
-	return localizedHostError{text: text, cause: rollback}
+	also, err := r.cliMessages.Text(lang, clitext.MCPErrRollbackAlso, nil)
+	if err != nil {
+		return rollback
+	}
+	alsoText := also + r.cliMessages.CauseDetail(lang, localized.CauseError(r.problemText(lang, rollback.Rollback)))
+	causes := errors.Join(localized.CauseError(r.problemText(lang, rollback.Cause)), localized.CauseError(alsoText))
+	return localizedHostError{text: text + r.cliMessages.CauseDetail(lang, causes), cause: rollback}
 }
 
 func (r mcpRegistry) problemText(lang i18n.Language, err error) string {

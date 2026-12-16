@@ -6,9 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // LocalPersonID is the person who runs this machine, created on the first start.
@@ -22,7 +20,7 @@ var (
 	// ErrIdentityLinked reports an identity that another person already holds.
 	ErrIdentityLinked = errors.New("the identity is already linked to a person")
 	// ErrCallerUnlinked reports a caller that is linked to no person and holds no project right.
-	ErrCallerUnlinked = localized.NewSentinel(clitext.HostFaultCallerUnlinked, "the caller is linked to no person and holds no project right")
+	ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
 )
 
 // Person is someone the daemon acts for: sessions, approvals and identities belong to a person.
@@ -78,7 +76,7 @@ func (s *State) PersonOf(identity string) (string, bool) {
 }
 
 func sessionActorLocked(sess Session) Actor {
-	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess)}
+	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess), Guest: sess.Guest}
 }
 
 func sessionPersonLocked(sess Session) string {
@@ -88,10 +86,23 @@ func sessionPersonLocked(sess Session) string {
 	return sess.Person
 }
 
-// Actor is the caller of a state operation: its principal and the person it acts for, empty when it is linked to no person.
+// Actor is the caller of a state operation: its principal, the person it acts for (empty when it is linked to no person), and whether it is a guest. A session opened by a session of a guest is a guest too.
 type Actor struct {
 	Principal string
 	Person    string
+	Guest     bool
+}
+
+// SessionOwner is the person a session opened by the actor belongs to: nobody for a guest, the local person when the actor is linked to none, and the actor's person otherwise.
+func (actor Actor) SessionOwner() string {
+	switch {
+	case actor.Guest:
+		return ""
+	case actor.Person == "":
+		return LocalPersonID
+	default:
+		return actor.Person
+	}
 }
 
 // PersonActor is the actor of a person acting under their own name.
@@ -144,10 +155,11 @@ func (s *State) actorOfPrincipalLocked(principal string) Actor {
 		actor.Person = s.localPersonLocked()
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
-			actor.Person = sessionPersonLocked(s.Sessions[idx])
+			return sessionActorLocked(s.Sessions[idx])
 		}
 	default:
 		actor.Person, _ = s.personOfLocked(principal)
+		actor.Guest = actor.Person == "" && !strings.HasPrefix(principal, authz.DevicePrefix)
 	}
 	return actor
 }
@@ -230,6 +242,17 @@ func (s *State) personIndexLocked(person string) int {
 	return -1
 }
 
+// LinkedPersonName is the name of the person linked to the local principal, empty when no person holds it.
+func (s *State) LinkedPersonName() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	person, linked := s.personOfLocked(authz.LocalPrincipal)
+	if !linked {
+		return ""
+	}
+	return s.People[s.personIndexLocked(person)].Name
+}
+
 func (s *State) localPersonLocked() string {
 	if person, linked := s.personOfLocked(authz.LocalPrincipal); linked {
 		return person
@@ -246,17 +269,8 @@ func (s *State) personOfLocked(identity string) (string, bool) {
 	return "", false
 }
 
-func (s *State) ensurePeopleLocked() bool {
-	if len(s.People) > 0 {
-		return false
-	}
-	s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Person == "" && !s.Sessions[idx].Guest {
-			s.Sessions[idx].Person = LocalPersonID
-		}
-	}
-	return true
+func newPeople() []Person {
+	return []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 }
 
 func (s *State) checkRolesLocked(path string) error {

@@ -12,14 +12,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const approvalDeskMargin = 30 * time.Second
-
 func bridgeDeskBound() time.Duration {
-	return BridgeApprovalWait() - approvalDeskMargin
+	return BridgeApprovalWait() - state.DeskAnswerMargin
 }
 
 func hookDeskBound() time.Duration {
-	return HookAnswerWait() - approvalDeskMargin
+	return HookAnswerWait() - state.DeskAnswerMargin
 }
 
 type approvalDesk struct {
@@ -83,8 +81,6 @@ const (
 	tokenConsumer
 )
 
-const approvalUnknownConsumer = "approval.unknown_consumer"
-
 func consumerBound(consumer approvalConsumer) (time.Duration, bool) {
 	switch consumer {
 	case bridgeConsumer:
@@ -114,7 +110,7 @@ func (d *approvalDesk) decideFor(ctx context.Context, consumer approvalConsumer,
 }
 
 func (d *approvalDesk) unknownConsumerReason() string {
-	return d.messages.text(d.lang(), approvalUnknownConsumer, nil)
+	return d.messages.text(d.lang(), msgApprovalUnknownConsumer, nil)
 }
 
 func (d *approvalDesk) askerWithin(session string, bound time.Duration) contracts.ApprovalAsker {

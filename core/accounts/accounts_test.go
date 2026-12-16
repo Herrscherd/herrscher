@@ -52,7 +52,7 @@ func TestResolvePrefersSessionOverDefaultAndFallsBackToNative(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.SetDefault(backendfixture.Kind, mustName(t, "perso")); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, mustName(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,11 +83,25 @@ func TestRemoveRefusesAProfileInUse(t *testing.T) {
 	if _, err := store.Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Remove(backendfixture.Kind, name, true); !errors.Is(err, ErrInUse) {
+	if err := store.Remove(context.Background(), backendfixture.Kind, name, true); !errors.Is(err, ErrInUse) {
 		t.Fatalf("Remove while in use = %v, want ErrInUse", err)
 	}
 	if _, err := os.Stat(dirOf(t, store, backendfixture.Kind, name)); err != nil {
 		t.Fatalf("profile dir should survive a refused remove: %v", err)
+	}
+}
+
+func TestRemoveOfANonDefaultProfileWritesNoDefaults(t *testing.T) {
+	store := newStore(t)
+	name := mustName(t, "perso")
+	if _, err := store.Create(backendfixture.Kind, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Remove(context.Background(), backendfixture.Kind, name, false); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if _, err := os.Stat(store.defaultsPath()); !os.IsNotExist(err) {
+		t.Fatalf("defaults file written although no default changed: %v", err)
 	}
 }
 
@@ -97,10 +111,10 @@ func TestRemoveClearsTheDefaultPointingAtIt(t *testing.T) {
 	if _, err := store.Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendfixture.Kind, name); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Remove(backendfixture.Kind, name, false); err != nil {
+	if err := store.Remove(context.Background(), backendfixture.Kind, name, false); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
 	if def, err := store.Default(backendfixture.Kind); err != nil || def != "" {
@@ -115,7 +129,7 @@ func TestListMarksTheDefault(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.SetDefault(backendfixture.Kind, mustName(t, "boulot")); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, mustName(t, "boulot")); err != nil {
 		t.Fatal(err)
 	}
 	profiles, err := store.List()
@@ -176,7 +190,7 @@ func TestRemoveRefusesAnUnknownVendorAndKeepsItsDirectory(t *testing.T) {
 	if err := os.MkdirAll(victim, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Remove("victim", mustName(t, "perso"), false); !errors.Is(err, contracts.ErrNoProfileHome) {
+	if err := store.Remove(context.Background(), "victim", mustName(t, "perso"), false); !errors.Is(err, contracts.ErrNoProfileHome) {
 		t.Fatalf("Remove of an unknown vendor = %v, want ErrNoProfileHome", err)
 	}
 	if _, err := os.Stat(victim); err != nil {
@@ -189,7 +203,7 @@ func TestResolveMissingProfileNeverFallsBackToTheDefault(t *testing.T) {
 	if _, err := store.Create(backendfixture.Kind, mustName(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendfixture.Kind, mustName(t, "perso")); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, mustName(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(dirOf(t, store, backendfixture.Kind, mustName(t, "perso"))); err != nil {
@@ -263,7 +277,7 @@ func TestSetDefaultWritesPrivatelyPastAStrayStagingName(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(store.Root, defaultsFileName)+".tmp", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendfixture.Kind, name); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, name); err != nil {
 		t.Fatalf("SetDefault blocked by a stray staging name: %v", err)
 	}
 	info, err := os.Stat(filepath.Join(store.Root, defaultsFileName))
@@ -284,7 +298,7 @@ func TestReadsSurviveAReadOnlyAccountsDirectoryWithAStaleStagingFile(t *testing.
 	if _, err := store.Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendfixture.Kind, name); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	stale := filepath.Join(store.Root, "."+defaultsFileName+".4242520")

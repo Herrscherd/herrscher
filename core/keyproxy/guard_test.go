@@ -180,7 +180,7 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	const secret = "sk-vault-sentinel-4c1e9b7d-never-print"
 	keyring.MockInit()
 	state := filepath.Join(t.TempDir(), "state")
-	if err := vault.Edit(t.Context(), state, true, func(opened *vault.Vault) error {
+	if err := vault.Edit(t.Context(), state, true, func(opened *vault.Editor) error {
 		return opened.Set("arbor-main", "api_key", secret)
 	}); err != nil {
 		t.Fatal(err)

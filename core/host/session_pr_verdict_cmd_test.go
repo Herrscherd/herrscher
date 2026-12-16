@@ -28,10 +28,14 @@ type fakeReviewForge struct {
 
 	reviews   []contracts.ReviewSubmission
 	merges    []contracts.PullRequestMerge
+	marked    []contracts.PullRequestRef
+	resolved  []contracts.ThreadRef
+	commented []contracts.LineComment
 	attempts  int
 	reads     int
 	reviewErr error
 	mergeErr  error
+	writeErr  error
 }
 
 var _ contracts.ForgeReviewer = (*fakeReviewForge)(nil)
@@ -41,18 +45,30 @@ func (f *fakeReviewForge) PullRequest(ctx context.Context, ref contracts.PullReq
 	return f.fakePRForge.PullRequest(ctx, ref, revision)
 }
 
-func (f *fakeReviewForge) MarkReadyForReview(context.Context, contracts.PullRequestRef) error {
+func (f *fakeReviewForge) MarkReadyForReview(_ context.Context, ref contracts.PullRequestRef) error {
 	f.attempts++
+	if f.writeErr != nil {
+		return f.writeErr
+	}
+	f.marked = append(f.marked, ref)
 	return nil
 }
 
-func (f *fakeReviewForge) CommentOnLine(context.Context, contracts.LineComment) error {
+func (f *fakeReviewForge) CommentOnLine(_ context.Context, comment contracts.LineComment) error {
 	f.attempts++
+	if f.writeErr != nil {
+		return f.writeErr
+	}
+	f.commented = append(f.commented, comment)
 	return nil
 }
 
-func (f *fakeReviewForge) ResolveThread(context.Context, contracts.ThreadRef) error {
+func (f *fakeReviewForge) ResolveThread(_ context.Context, thread contracts.ThreadRef) error {
 	f.attempts++
+	if f.writeErr != nil {
+		return f.writeErr
+	}
+	f.resolved = append(f.resolved, thread)
 	return nil
 }
 
@@ -394,14 +410,15 @@ func requireVerdictRefusedOnRedirect(t *testing.T, tc redirectCase, name string,
 	requireNoContact(t, trace)
 }
 
-func TestVerdictVerbsAskTheGateForAWriteEffect(t *testing.T) {
+func TestVerdictVerbsAskTheGateForTheEffectOfTheirWeight(t *testing.T) {
 	cases := []struct {
-		name string
-		args []string
+		name   string
+		args   []string
+		effect contracts.Effect
 	}{
-		{verbPRApprove, []string{verbPRApprove}},
-		{verbPRRequestChanges, []string{verbPRRequestChanges, "--body", "Corrige"}},
-		{verbPRMerge, []string{verbPRMerge, "--confirm", verdictRecordedHead}},
+		{verbPRApprove, []string{verbPRApprove}, contracts.EffectSend},
+		{verbPRRequestChanges, []string{verbPRRequestChanges, "--body", "Corrige"}, contracts.EffectSend},
+		{verbPRMerge, []string{verbPRMerge, "--confirm", verdictRecordedHead}, contracts.EffectAdmin},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -411,7 +428,7 @@ func TestVerdictVerbsAskTheGateForAWriteEffect(t *testing.T) {
 			if _, err := runPR(t, reg, append(tc.args, "--name", "alpha")...); err != nil {
 				t.Fatalf("%s through the gate = %v, want an admitted write", tc.name, err)
 			}
-			requireSingleGateCall(t, gate.calls, prFixtureRepository, contracts.EffectWrite)
+			requireSingleGateCall(t, gate.calls, tc.effect)
 		})
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/boundedlines"
+	"github.com/Herrscherd/herrscher/internal/boundedlines"
 )
 
 // DayCache keeps the records of each daily ledger file and decodes only what is appended to it.

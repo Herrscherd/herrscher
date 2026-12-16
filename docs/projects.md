@@ -36,8 +36,7 @@ checked against the schedules already stored, under the write lock. A caller
 refused for rights therefore learns nothing about the names in use. A schedule
 whose project, or whose session's project, does not exist is refused at creation,
 and never fires.
-A schedule created before creators were recorded is attributed to the local
-person when the state loads, so it keeps firing. Project verbs are refused to
+Project verbs are refused to
 sessions: only a person can run them. A guest session carries no person of its
 own, so it cannot pin a governed project.
 
@@ -51,7 +50,7 @@ created by an unlinked caller on an open project records no person, so it acts f
 nobody until a person owns it. Revoking an invitation needs no linked actor on an
 open project, since an open project checks no role. The scheduler creates its
 sessions under the local principal, so they belong to the local person. A request
-with an empty principal is refused everywhere.
+with an empty principal is refused on every verb that is not read-only.
 
 ## Visibility
 
@@ -80,7 +79,7 @@ takes the project's first declared host. A session that asks for a host missing
 from that list is refused before any worktree is created, and that includes the
 local host: a project that lives on another host refuses `local`. A session
 moved to another host must land on a host the project declares. A project with
-no declared host accepts any host, as before.
+no declared host accepts any host.
 
 A session bridged to an orchestrator pins its project explicitly when the project
 is governed, so the scope check applies to it. If the state file cannot be read,
@@ -98,7 +97,11 @@ every project is taken as governed, so the stricter rule applies.
 | `project host-add <project> --host <host>` | Declares a host the project runs on. | Admin of the project |
 | `project visibility <project> --visibility <visibility>` | Sets the visibility of the project. | Admin of the project |
 | `project repo-add`, `project repo-remove` | Add or remove a repository. | Admin of the project, or the local person if the project is open |
+| `project abbrev-set <project> --abbrev <abbrev>` | Sets the short abbreviation of the project, one to three ASCII letters such as `HR`, stored in uppercase. | Admin of the project |
+| `project abbrev-clear <project>` | Removes the abbreviation of the project. | Admin of the project |
 | `session set-project <session> --project <project>` | Moves the session to another project, to the repository the session already works on. | `write` on the session's current project and on the target project when they are governed; a guest session is refused on a governed project |
+
+An abbreviation is chosen by hand and is not derived from the name. Lowercase letters are accepted and stored in uppercase, so `hr` is kept as `HR`. Anything other than one to three ASCII letters is refused. `project list --json` and `project show --json` carry it as `abbrev`, which is absent when the project has none.
 
 An invitation reuses the same add path as `project add`: accepting it records the
 member and the journal entry exactly as a direct add would. An open project has

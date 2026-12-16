@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestTallyFoldsAppendedEntriesIncrementally(t *testing.T) {
@@ -87,7 +87,7 @@ func TestTallyOfAMissingTranscriptIsEmptyAndForgetsARemovedOne(t *testing.T) {
 	}
 }
 
-func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
+func TestTallyClipsTheLastTextsReplyAndUserToTextMax(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	long := strings.Repeat("é", textMax+60)
 	writeFile(t, path, `{"ts":"t1","role":"user","text":"`+long+`"}`+"\n"+
@@ -95,8 +95,17 @@ func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
 	cache := NewCache(quietLog())
 	got := cache.Tally(path)
 	want := strings.Repeat("é", textMax)
-	if got.LastUser != want || got.LastText != want {
-		t.Fatalf("LastUser has %d runes, LastText %d, want %d each", len([]rune(got.LastUser)), len([]rune(got.LastText)), textMax)
+	if got.LastUser != want || got.LastText != want || got.LastReply != want {
+		t.Fatalf("LastUser has %d runes, LastText %d, LastReply %d, want %d each", len([]rune(got.LastUser)), len([]rune(got.LastText)), len([]rune(got.LastReply)), textMax)
+	}
+}
+
+func TestTallyReplyIsTheTextTheUserSaw(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"brut","displayed":"affiché","cost":1}`+"\n")
+	got := NewCache(quietLog()).Tally(path)
+	if got.LastReply != "affiché" || got.LastText != "brut" {
+		t.Fatalf("LastReply = %q, LastText = %q; want the displayed text for the reply", got.LastReply, got.LastText)
 	}
 }
 

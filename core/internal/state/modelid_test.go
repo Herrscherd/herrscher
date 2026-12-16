@@ -32,14 +32,14 @@ func TestSessionModelIDOmittedWhenEmpty(t *testing.T) {
 	}
 }
 
-func TestSessionModelIDAbsentInLegacyStateFile(t *testing.T) {
-	const legacy = `{"name":"s","vendor":"banyan","cmd":"banyan","resumeToken":"tok-1"}`
+func TestSessionModelIDIsEmptyWhenTheRecordHasNone(t *testing.T) {
+	const record = `{"name":"s","vendor":"banyan","cmd":"banyan","resumeToken":"tok-1"}`
 	var sess Session
-	if err := json.Unmarshal([]byte(legacy), &sess); err != nil {
-		t.Fatalf("unmarshal legacy state.json: %v", err)
+	if err := json.Unmarshal([]byte(record), &sess); err != nil {
+		t.Fatalf("unmarshal session record: %v", err)
 	}
 	if sess.ModelID != "" {
-		t.Fatalf("ModelID = %q, want empty for a pre-catalog state.json", sess.ModelID)
+		t.Fatalf("ModelID = %q, want empty when the record has none", sess.ModelID)
 	}
 	if sess.Name != "s" || sess.Vendor != "banyan" || sess.Cmd != "banyan" || sess.ResumeToken != "tok-1" {
 		t.Fatalf("other fields not preserved: %+v", sess)

@@ -8,7 +8,7 @@ import (
 func TestSetInterruptedTurnPersistsAndClears(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.SetInterruptedTurn("main", "turn-7"))
 	reloaded, err := LoadState(path)
 	must(t, err)
@@ -32,7 +32,7 @@ func TestSetInterruptedTurnUnknownSessionIsNoop(t *testing.T) {
 
 func TestSetInterruptedTurnUnchangedIsNoop(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", InterruptedTurn: "turn-1"}, nil))
 	if err := s.SetInterruptedTurn("main", "turn-1"); err != nil {
 		t.Fatalf("unchanged mark must be a no-op, got %v", err)
 	}
@@ -40,7 +40,7 @@ func TestSetInterruptedTurnUnchangedIsNoop(t *testing.T) {
 
 func TestFreshAccountClearsInterruptedTurn(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}, nil))
 	if _, err := s.SetAccount("main", "work", true); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestFreshAccountClearsInterruptedTurn(t *testing.T) {
 
 func TestSameAccountKeepsInterruptedTurn(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}, nil))
 	if _, err := s.SetAccount("main", "work", false); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestSameAccountKeepsInterruptedTurn(t *testing.T) {
 
 func TestBackendTargetChangeClearsInterruptedTurn(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}, nil))
 	if _, err := s.SetBackendTarget("main", "other", "cmd", "model"); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestBackendTargetChangeClearsInterruptedTurn(t *testing.T) {
 
 func TestClearTurnMarkLeavesAnotherTurnsMark(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", InterruptedTurn: "turn-1"}, nil))
 	must(t, s.ClearTurnMark("main", "turn-2"))
 	if got, _ := s.FindSession("main"); got.InterruptedTurn != "turn-1" {
 		t.Fatalf("InterruptedTurn = %q, want the stale turn-1 kept by a settle of turn-2", got.InterruptedTurn)
@@ -82,7 +82,7 @@ func TestClearTurnMarkLeavesAnotherTurnsMark(t *testing.T) {
 
 func TestClearTurnMarkDropsItsOwnMarkAndFinishedRecord(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", InterruptedTurn: "turn-1", FinishedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", InterruptedTurn: "turn-1", FinishedTurn: "turn-1"}, nil))
 	must(t, s.ClearTurnMark("main", "turn-1"))
 	if got, _ := s.FindSession("main"); got.InterruptedTurn != "" || got.FinishedTurn != "" {
 		t.Fatalf("mark = %q, finished = %q, want both cleared", got.InterruptedTurn, got.FinishedTurn)
@@ -91,7 +91,7 @@ func TestClearTurnMarkDropsItsOwnMarkAndFinishedRecord(t *testing.T) {
 
 func TestClearTurnMarkKeepsTheStaleMarkWhenTheFinishedRecordIsSettled(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", InterruptedTurn: "turn-1", FinishedTurn: "turn-2"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", InterruptedTurn: "turn-1", FinishedTurn: "turn-2"}, nil))
 	must(t, s.ClearTurnMark("main", "turn-2"))
 	if got, _ := s.FindSession("main"); got.InterruptedTurn != "turn-1" || got.FinishedTurn != "" {
 		t.Fatalf("mark = %q, finished = %q, want turn-1 kept and turn-2 cleared", got.InterruptedTurn, got.FinishedTurn)

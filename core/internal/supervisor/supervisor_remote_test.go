@@ -23,6 +23,7 @@ func remoteSupervisor(t *testing.T) *Supervisor {
 		return Placement{}, false
 	})
 	s.remoteDirOf = func(context.Context, runner.SSH) (string, error) { return remoteDirForTest, nil }
+	s.verifyBinary = func(context.Context, runner.SSH, string, string) error { return nil }
 	return s
 }
 

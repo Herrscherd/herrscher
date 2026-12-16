@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 type rowKind int
@@ -128,7 +129,7 @@ func (model *setupModel) welcomeRows() []setupRow {
 func (model *setupModel) moduleRows() []setupRow {
 	var rows []setupRow
 	for _, group := range moduleGroups() {
-		note := clitext.Key(clitext.SetupModulesOne)
+		var note clitext.Key = clitext.SetupModulesOne
 		if group.multi {
 			note = clitext.SetupModulesMany
 		}
@@ -186,9 +187,9 @@ func (model *setupModel) probeRows(mod *setupModule, label string) []setupRow {
 	case probeRunning:
 		rows = append(rows, line(toneDim, "  "+model.text(clitext.SetupProbeRunning, nil)))
 	case probePassed:
-		rows = append(rows, line(toneOK, "  ✓ "+model.text(result.key, result.params)))
+		rows = append(rows, line(toneOK, "  ✓ "+msgCaused(model.messages, result.key, result.params, result.cause)))
 	case probeFailed:
-		rows = append(rows, line(toneBad, "  ✗ "+model.text(result.key, result.params)))
+		rows = append(rows, line(toneBad, "  ✗ "+msgCaused(model.messages, result.key, result.params, result.cause)))
 	case probeIdle:
 	}
 	return rows
@@ -213,10 +214,10 @@ func (model *setupModel) headingRows(mod *setupModule) []setupRow {
 	screen := mod.screen()
 	var rows []setupRow
 	if screen.Title != "" {
-		rows = append(rows, line(toneBold, model.text(clitext.Key(screen.Title), nil)))
+		rows = append(rows, line(toneBold, model.text(clitext.ExternalKey(screen.Title), nil)))
 	}
 	if screen.Intro != "" {
-		rows = append(rows, line(toneDim, model.text(clitext.Key(screen.Intro), nil)))
+		rows = append(rows, line(toneDim, model.text(clitext.ExternalKey(screen.Intro), nil)))
 	}
 	if len(screen.Modes) > 1 {
 		for index := range screen.Modes {
@@ -231,7 +232,7 @@ func (model *setupModel) headingRows(mod *setupModule) []setupRow {
 
 func (model *setupModel) modeRow(mod *setupModule, index int) setupRow {
 	mode := &mod.screen().Modes[index]
-	label, hint := clitext.Key(mode.Label), clitext.Key(mode.Hint)
+	label, hint := clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
 	if mode.Form == contracts.LoginKey && label == "" {
 		label, hint = clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
 	}
@@ -242,11 +243,11 @@ func (model *setupModel) optionalText(key string) string {
 	if key == "" {
 		return ""
 	}
-	return model.text(clitext.Key(key), nil)
+	return model.text(clitext.ExternalKey(key), nil)
 }
 
 func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode, field *contracts.SetupField) setupRow {
-	label := clitext.Key(field.Label)
+	label := clitext.ExternalKey(field.Label)
 	if mode.Form == contracts.LoginKey && label == "" {
 		label = clitext.SetupAPIKey
 	}
@@ -256,7 +257,7 @@ func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode
 func (model *setupModel) checkLabel(mode *contracts.SetupMode) string {
 	switch {
 	case mode.Action != "":
-		return model.text(clitext.Key(mode.Action), nil)
+		return model.text(clitext.ExternalKey(mode.Action), nil)
 	case mode.Form == contracts.LoginKey:
 		return model.text(clitext.SetupCheckKey, nil)
 	}
@@ -290,7 +291,8 @@ func (model *setupModel) routeRows() []setupRow {
 		choice(policy == contracts.PolicyGatewayOnly, string(contracts.PolicyGatewayOnly), model.text(clitext.ManagePolicyGatewayHelp, nil), policyChoice(contracts.PolicyGatewayOnly)),
 	}
 	if policy == contracts.PolicyGatewayOnly {
-		rows = append(rows,
+		rows = append(
+			rows,
 			fieldRow(envGatewayURL, envGatewayURL, ""),
 			fieldRow(envGatewayToken, envGatewayToken, model.text(clitext.ManageGatewayPairRequired, nil)),
 		)
@@ -348,7 +350,7 @@ func (model *setupModel) modelRows() []setupRow {
 	current := model.draft.value(envModel)
 	rows := []setupRow{choice(current == "", model.text(clitext.SetupRouteNoModel, nil), "", modelChoice(""))}
 	if model.route.err != nil {
-		rows = append(rows, line(toneWarn, model.text(clitext.SetupRouteCatalogFailed, clitext.Params{clitext.ParamErr: model.route.err.Error()})))
+		rows = append(rows, line(toneWarn, msgCaused(model.messages, clitext.SetupRouteCatalogFailed, nil, localized.CauseError(model.route.err.Error()))))
 	}
 	offered := model.offeredModels()
 	for idx := range offered {
@@ -373,10 +375,10 @@ func (model *setupModel) reviewRows() []setupRow {
 	if !model.deps.compose() {
 		rows = append(rows, line(toneDim, "  "+model.text(clitext.SetupReviewBinary, nil)))
 	}
-	rows = append(rows, blank(), line(toneGroup, model.text(clitext.SetupReviewSettings, clitext.Params{clitext.ParamPath: model.deps.envPath})))
+	rows = append(rows, blank(), line(toneGroup, model.text(clitext.SetupEnvFound, clitext.Params{clitext.ParamPath: model.deps.envPath})))
 	rows = append(rows, model.settingRows()...)
 	rows = append(rows, blank(), model.checksLine(), blank())
-	label := clitext.Key(clitext.SetupReviewSave)
+	var label clitext.Key = clitext.SetupReviewSave
 	if model.deps.compose() {
 		label = clitext.SetupReviewInstall
 	}
@@ -522,7 +524,8 @@ func (model *setupModel) hubRows() []setupRow {
 	for _, section := range model.sections() {
 		rows = append(rows, setupRow{kind: rowAction, dot: true, tone: section.tone, text: section.name, hint: section.state, activate: openSection(section.screen)})
 	}
-	return append(rows,
+	return append(
+		rows,
 		blank(),
 		line(toneDim, model.text(clitext.SetupHubShortcut, clitext.Params{clitext.ParamName: model.sampleSection()})),
 		blank(),
@@ -548,7 +551,7 @@ type hubSection struct {
 func (model *setupModel) sections() []hubSection {
 	sections := []hubSection{model.connectionsSection(), {
 		name:   model.text(clitext.SetupSectionModules, nil),
-		state:  model.text(clitext.SetupHubModules, clitext.Params{clitext.ParamCount: model.modules.count()}),
+		state:  model.text(clitext.SetupModulesCount, clitext.Params{clitext.ParamCount: model.modules.count()}),
 		screen: screenModules,
 		tone:   toneOK,
 	}}
@@ -573,7 +576,7 @@ func (model *setupModel) moduleSection(mod *setupModule) hubSection {
 
 func (model *setupModel) moduleState(mod *setupModule) sectionState {
 	if message := model.refusal(mod); message != nil {
-		return sectionState{tone: toneBad, text: model.text(clitext.Key(message.Key), message.Params)}
+		return sectionState{tone: toneBad, text: model.text(clitext.ExternalKey(message.Key), message.Params)}
 	}
 	if summary := model.summary(mod); summary != "" {
 		return sectionState{tone: toneOK, text: summary}
@@ -626,7 +629,7 @@ func (model *setupModel) resultState(result probeResult) sectionState {
 	if result.state == probeFailed {
 		tone = toneWarn
 	}
-	return sectionState{tone: tone, text: model.text(result.key, result.params)}
+	return sectionState{tone: tone, text: msgCaused(model.messages, result.key, result.params, result.cause)}
 }
 
 func (model *setupModel) routeState() string {

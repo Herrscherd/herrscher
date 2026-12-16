@@ -2,7 +2,6 @@ package manage
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -103,7 +103,7 @@ func (model *setupModel) installSteps() []installStep {
 	written := model.draft.written()
 	envPath := model.deps.envPath
 	steps := []installStep{{
-		label: model.text(clitext.SetupStepEnv, clitext.Params{clitext.ParamPath: envPath}),
+		label: model.text(clitext.SetupStepSecrets, clitext.Params{clitext.ParamPath: envPath}),
 		run: func(context.Context) ([]byte, error) {
 			return nil, writeSecretsTo(envPath, written)
 		},
@@ -133,7 +133,7 @@ func (model *setupModel) buildSteps() []installStep {
 		label:         model.text(clitext.SetupStepPlugins, nil),
 		writesPlugins: true,
 		run: func(context.Context) ([]byte, error) {
-			return nil, os.WriteFile(manifest, []byte(rendered), modeFile)
+			return nil, atomicfile.Write(manifest, []byte(rendered), modeFile)
 		},
 	}}
 	runner := model.deps.run

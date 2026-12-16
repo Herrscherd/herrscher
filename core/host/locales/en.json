@@ -34,7 +34,7 @@
   {
     "id": "warn.coordination_refused",
     "description": "A coordination refused on a session, logged with its technical cause kept out of the public status; Name is the session, Refusal the public status shown, Detail the cause",
-    "other": "session \"{{.Name}}\": {{.Refusal}}: {{.Detail}}"
+    "other": "session \"{{.Name}}\": {{.Refusal}}"
   },
   {
     "id": "compaction.no_effect",
@@ -90,87 +90,107 @@
   {
     "id": "account.home",
     "description": "A failure to resolve the account profiles directory, Detail carries the cause",
-    "other": "resolve home for account profiles: {{.Detail}}"
+    "other": "resolve home for account profiles"
   },
   {
     "id": "account.profile_open",
     "description": "A failure to open an account profile, Detail carries the cause",
-    "other": "open account profile: {{.Detail}}"
+    "other": "open account profile"
   },
   {
     "id": "session.read",
     "description": "A failure to read the persisted sessions, Detail carries the cause",
-    "other": "read sessions: {{.Detail}}"
+    "other": "read sessions"
   },
   {
     "id": "gateway.model",
     "description": "A model needs a gateway, Model names the model and Detail carries the cause",
-    "other": "model \"{{.Model}}\" needs a gateway: {{.Detail}}"
+    "other": "model \"{{.Model}}\" needs a gateway"
   },
   {
     "id": "gateway.base_url",
     "description": "A failure on the gateway base URL, Detail carries the cause",
-    "other": "gateway base URL: {{.Detail}}"
+    "other": "gateway base URL"
   },
   {
     "id": "gateway.key_proxy",
     "description": "A failure to reach the gateway through the key proxy, Detail carries the cause",
-    "other": "gateway through the key proxy: {{.Detail}}"
+    "other": "gateway through the key proxy"
   },
   {
     "id": "checkpoint.rewind_resume",
     "description": "A rewind that leaves the conversation unresumed, Name names the session and Detail carries the cause",
-    "other": "rewind {{.Name}}: conversation not resumed: {{.Detail}}"
+    "other": "rewind {{.Name}}: conversation not resumed"
   },
   {
     "id": "fork.failed",
     "description": "A session fork fails, Name names the session and Detail carries the cause",
-    "other": "fork \"{{.Name}}\": {{.Detail}}"
+    "other": "fork \"{{.Name}}\""
   },
   {
     "id": "fork.checkpoint_not_applied",
     "description": "A checkpoint is not applied to the fork, Name, Position and Detail",
-    "other": "fork \"{{.Name}}\": checkpoint {{.Position}} not applied: {{.Detail}}"
+    "other": "fork \"{{.Name}}\": checkpoint {{.Position}} not applied"
   },
   {
     "id": "fork.not_taken",
     "description": "The conversation does not reach the fork checkpoint, Name, Position and Detail",
-    "other": "fork \"{{.Name}}\": conversation not taken to checkpoint {{.Position}}: {{.Detail}}"
+    "other": "fork \"{{.Name}}\": conversation not taken to checkpoint {{.Position}}"
   },
   {
     "id": "fork.not_resumed",
     "description": "The conversation of a fork is not resumed, Name names the session and Detail carries the cause",
-    "other": "fork \"{{.Name}}\": conversation not resumed: {{.Detail}}"
+    "other": "fork \"{{.Name}}\": conversation not resumed"
   },
   {
-    "id": "session.refused",
-    "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
-    "other": "session \"{{.Name}}\" {{.Detail}}"
+    "id": "session.choice_refused",
+    "description": "A choice made on a session that the session did not take, Name names the session",
+    "other": "the session \"{{.Name}}\" did not take this choice"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "A session that runs in no worktree of its own, is a scratch session, or runs on another host has no checkpoints: Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
+  },
+  {
+    "id": "session.turn_in_flight",
+    "description": "A session whose rewind is refused while one of its turns runs, Name names the session",
+    "other": "the session \"{{.Name}}\" has a turn in progress: interrupt it (esc) before rewinding"
   },
   {
     "id": "checkpoint.index",
     "description": "An invalid checkpoint number, Detail describes the error and Got gives the value received",
-    "other": "{{.Detail}}, got \"{{.Got}}\""
+    "other": "invalid checkpoint number, got \"{{.Got}}\""
   },
   {
     "id": "command.socket_decode",
     "description": "An unreadable response on the command socket, Detail carries the cause",
-    "other": "command socket: decode response: {{.Detail}}"
+    "other": "command socket: decode response"
+  },
+  {
+    "id": "command.socket_absent",
+    "description": "No daemon listens on its command socket, Path names that socket",
+    "other": "no herrscher daemon is listening on its command socket {{.Path}}"
+  },
+  {
+    "id": "command.socket_dial",
+    "description": "The command socket exists but its daemon refuses or drops the connection, Path names that socket, Detail carries the cause",
+    "other": "command socket {{.Path}}: the daemon refused or dropped the connection: {{.Detail}}"
   },
   {
     "id": "compaction.at",
     "description": "A compaction failure at the threshold, Detail carries the cause",
-    "other": "compactAt: {{.Detail}}"
+    "other": "compactAt"
   },
   {
     "id": "compaction.stack",
     "description": "A failure in the compaction stack, Detail carries the cause",
-    "other": "compactStack: {{.Detail}}"
+    "other": "compactStack"
   },
   {
     "id": "compaction.stack_named",
     "description": "A stage of the compaction stack fails, Name names the stage and Detail carries the cause; the daemon does not start while it fails",
-    "other": "compactStack \"{{.Name}}\": {{.Detail}}. The daemon does not start while this stage fails: fix it or remove it from compactStack, then herrscher service restart"
+    "other": "compactStack \"{{.Name}}\" failed: the daemon does not start while this stage fails, so fix it or remove it from compactStack, then herrscher service restart"
   },
   {
     "id": "compaction.stage_trigger",
@@ -180,22 +200,22 @@
   {
     "id": "coordination.wrap",
     "description": "A coordination failure, Detail carries the cause",
-    "other": "coordination: {{.Detail}}"
+    "other": "coordination"
   },
   {
     "id": "coordination.refused",
     "description": "A coordination refused because of an uncommitted state, Detail carries the cause",
-    "other": "coordination refused: {{.Detail}}"
+    "other": "coordination refused"
   },
   {
     "id": "coordination.create",
     "description": "A coordination that could not create its session, Name names the session and Detail carries the cause",
-    "other": "coordination: create \"{{.Name}}\": {{.Detail}}"
+    "other": "coordination: create \"{{.Name}}\""
   },
   {
     "id": "coordination.orphaned",
     "description": "A coordination whose seeding timed out and whose rollback failed, so the session Name is still running; Detail carries the rollback cause",
-    "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed ({{.Detail}}). Close it by hand with herrscher session close {{.Name}}"
+    "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close {{.Name}}"
   },
   {
     "id": "coordination.orphan_notice",
@@ -215,17 +235,17 @@
   {
     "id": "handoff.wrap",
     "description": "A session handoff fails, Detail carries the cause",
-    "other": "handoff: {{.Detail}}"
+    "other": "handoff"
   },
   {
     "id": "delegate.wrap",
     "description": "A delegation fails, Detail carries the cause",
-    "other": "delegate: {{.Detail}}"
+    "other": "delegate"
   },
   {
     "id": "delegate.role",
     "description": "A delegation to a worker role fails, Name is the agent, Role the role, Model the role's model, Detail the cause",
-    "other": "delegate as {{.Name}}/{{.Role}} (model {{.Model}}): {{.Detail}}"
+    "other": "delegate as {{.Name}}/{{.Role}} (model {{.Model}})"
   },
   {
     "id": "delegate.unknown_role",
@@ -325,67 +345,52 @@
   {
     "id": "report.wrap",
     "description": "A report from a sub-session fails, Detail carries the cause",
-    "other": "report: {{.Detail}}"
+    "other": "report"
   },
   {
     "id": "report.refused",
     "description": "A report refused because of an uncommitted state, Detail carries the cause",
-    "other": "report refused: {{.Detail}}"
+    "other": "report refused"
   },
   {
     "id": "merge.wrap",
     "description": "A cohort merge fails, Detail carries the cause",
-    "other": "merge: {{.Detail}}"
+    "other": "merge"
   },
   {
     "id": "merge.refused",
     "description": "A cohort merge refused, Detail carries the cause",
-    "other": "merge refused: {{.Detail}}"
+    "other": "merge refused"
   },
   {
     "id": "seal.wrap",
     "description": "A cohort seal fails, Detail carries the cause",
-    "other": "seal: {{.Detail}}"
+    "other": "seal"
   },
   {
     "id": "seal.refused",
     "description": "A cohort seal refused, Detail carries the cause",
-    "other": "seal refused: {{.Detail}}"
+    "other": "seal refused"
   },
   {
     "id": "fanout.wrap",
     "description": "A fan-out to a cohort fails, Detail carries the cause",
-    "other": "fanout: {{.Detail}}"
+    "other": "fanout"
   },
   {
     "id": "route.wrap",
     "description": "A message routing fails, Detail carries the cause",
-    "other": "route: {{.Detail}}"
-  },
-  {
-    "id": "session.launch_failed",
-    "description": "A session's bridge could not be started on this machine, Name names the session and Detail carries the cause",
-    "other": "session {{.Name}} did not start: its bridge could not be launched. {{.Detail}}"
-  },
-  {
-    "id": "session.prepare_failed",
-    "description": "A session's remote host could not be readied for its bridge, Name names the session and Detail carries the cause",
-    "other": "session {{.Name}} did not start: its remote host could not be prepared. {{.Detail}}"
-  },
-  {
-    "id": "session.workdir_gone",
-    "description": "A session whose folder is gone is paused and its bridge is not started, Name names the session and Detail gives the path that is missing",
-    "other": "session {{.Name}} is paused and its bridge did not start ({{.Detail}}). Close it with force:true to remove it, or restore the folder and resume it."
+    "other": "route"
   },
   {
     "id": "session.go_live",
     "description": "A session cannot go live, Name names the session and Detail carries the cause",
-    "other": "session \"{{.Name}}\" cannot go live: {{.Detail}}"
+    "other": "session \"{{.Name}}\" cannot go live"
   },
   {
     "id": "daemon.events_socket",
     "description": "The daemon events socket is unreachable, Path gives the path and Detail carries the cause",
-    "other": "events socket {{.Path}}: {{.Detail}}"
+    "other": "events socket {{.Path}}"
   },
   {
     "id": "daemon.instance_locked",
@@ -395,27 +400,27 @@
   {
     "id": "daemon.socket_taken",
     "description": "A daemon socket path already answers for another live daemon, Path gives the path and Detail carries the cause",
-    "other": "socket {{.Path}}: {{.Detail}}"
+    "other": "socket {{.Path}}"
   },
   {
     "id": "daemon.attachments",
     "description": "An attachment list that is not a JSON array of paths, Detail carries the cause",
-    "other": "attachments: expected a JSON array of paths: {{.Detail}}"
+    "other": "attachments: expected a JSON array of paths"
   },
   {
     "id": "hosts.clone",
     "description": "A project clone onto a host fails, Project and Host name the project and the host, Detail carries the cause",
-    "other": "cannot clone {{.Project}} onto {{.Host}}: {{.Detail}}"
+    "other": "cannot clone {{.Project}} onto {{.Host}}"
   },
   {
     "id": "lock.dir",
     "description": "The state lock directory is unreachable, Detail carries the cause",
-    "other": "state lock directory: {{.Detail}}"
+    "other": "state lock directory"
   },
   {
     "id": "lock.unsafe",
     "description": "The lock file cannot be used, Path names it and Detail carries the cause",
-    "other": "lock file {{.Path}} cannot be used: {{.Detail}}"
+    "other": "lock file {{.Path}} cannot be used"
   },
   {
     "id": "runtime.unsafe_dir.symlink",
@@ -435,72 +440,52 @@
   {
     "id": "runtime.unsafe_dir",
     "description": "The private runtime directory cannot be used, Path names it and Detail carries the reason",
-    "other": "private runtime directory {{.Path}} cannot be used: {{.Detail}}"
+    "other": "private runtime directory {{.Path}} cannot be used"
   },
   {
     "id": "lock.state",
     "description": "The state lock cannot be taken, Detail carries the cause",
-    "other": "state lock: {{.Detail}}"
+    "other": "state lock"
   },
   {
     "id": "memory.wrap",
     "description": "A memory failure at first start, Detail carries the cause",
-    "other": "memory: {{.Detail}}"
+    "other": "memory"
   },
   {
     "id": "models.cache_read",
     "description": "The model cache cannot be read, Detail carries the cause",
-    "other": "read model cache: {{.Detail}}"
+    "other": "read model cache"
   },
   {
     "id": "models.cache_decode",
     "description": "The model cache cannot be decoded, Detail carries the cause",
-    "other": "decode model cache: {{.Detail}}"
+    "other": "decode model cache"
   },
   {
     "id": "models.cache_encode",
     "description": "The model cache cannot be encoded, Detail carries the cause",
-    "other": "encode model cache: {{.Detail}}"
+    "other": "encode model cache"
   },
   {
     "id": "models.cache_dir",
     "description": "The model cache directory cannot be created, Detail carries the cause",
-    "other": "create model cache dir: {{.Detail}}"
+    "other": "create model cache dir"
   },
   {
     "id": "models.cache_dir_open",
     "description": "The model cache directory cannot be opened, Detail carries the cause",
-    "other": "open model cache dir: {{.Detail}}"
-  },
-  {
-    "id": "models.cache_temp",
-    "description": "The model cache temporary file cannot be created, Detail carries the cause",
-    "other": "create model cache temp file: {{.Detail}}"
-  },
-  {
-    "id": "models.cache_write",
-    "description": "The model cache cannot be written, Detail carries the cause",
-    "other": "write model cache: {{.Detail}}"
+    "other": "open model cache dir"
   },
   {
     "id": "models.cache_replace",
     "description": "The model cache cannot be replaced, Detail carries the cause",
-    "other": "replace model cache: {{.Detail}}"
-  },
-  {
-    "id": "models.cache_lock_open",
-    "description": "The model cache lock cannot be opened, Detail carries the cause",
-    "other": "open model cache lock: {{.Detail}}"
-  },
-  {
-    "id": "models.cache_lock",
-    "description": "The model cache lock cannot be taken, Detail carries the cause",
-    "other": "lock model cache: {{.Detail}}"
+    "other": "replace model cache"
   },
   {
     "id": "provision.smoke",
     "description": "The binary placed on a host fails its smoke test, Host names the host and Detail carries the cause",
-    "other": "the binary put on {{.Host}} fails its smoke test: {{.Detail}}"
+    "other": "the binary put on {{.Host}} fails its smoke test"
   },
   {
     "id": "approval.prompt",
@@ -520,12 +505,12 @@
   {
     "id": "remote.extract_archive",
     "description": "The agent archive cannot be unpacked into the worktree, Path names the directory and Detail carries the cause",
-    "other": "cannot unpack the agent archive into {{.Path}}: {{.Detail}}"
+    "other": "cannot unpack the agent archive into {{.Path}}"
   },
   {
     "id": "remote.extract_member",
     "description": "One member of the agent archive cannot be written, Member names the file and Detail carries the cause",
-    "other": "cannot extract {{.Member}}: {{.Detail}}"
+    "other": "cannot extract {{.Member}}"
   },
   {
     "id": "remote.unsafe_member",
@@ -610,27 +595,27 @@
   {
     "id": "remote.stage_agent",
     "description": "An agent cannot be staged for a remote host, Name names the agent and Detail carries the cause",
-    "other": "stage agent \"{{.Name}}\": {{.Detail}}"
+    "other": "stage agent \"{{.Name}}\""
   },
   {
     "id": "remote.pack_agent",
     "description": "An agent cannot be packed for a remote host, Name names the agent and Detail carries the cause",
-    "other": "pack agent \"{{.Name}}\": {{.Detail}}"
+    "other": "pack agent \"{{.Name}}\""
   },
   {
     "id": "remote.unavailable",
     "description": "A remote category stayed unreachable through the retry budget, Category names it, Attempts and Elapsed report the effort, Detail carries the last cause",
-    "other": "resolver: remote {{.Category}} unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}: {{.Detail}}"
+    "other": "resolver: remote {{.Category}} unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}"
   },
   {
     "id": "remote.no_remote",
     "description": "No remote of this category has announced itself, Category names the category and Detail carries the cause",
-    "other": "resolver: no remote {{.Category}} announced: {{.Detail}}"
+    "other": "resolver: no remote {{.Category}} announced"
   },
   {
     "id": "seed.consolidate",
     "description": "Consolidating a session after its seed fails, Name, Elapsed and Detail",
-    "other": "herrscher: session \"{{.Name}}\": consolidate after {{.Elapsed}}: {{.Detail}}"
+    "other": "herrscher: session \"{{.Name}}\": consolidate after {{.Elapsed}}"
   },
   {
     "id": "seed.late_transcript",
@@ -655,32 +640,27 @@
   {
     "id": "serve.instance_persist",
     "description": "The instance identifier cannot be saved, Detail carries the cause",
-    "other": "persist instanceID: {{.Detail}}"
+    "other": "persist instanceID"
   },
   {
     "id": "serve.load_state",
     "description": "The host state cannot be loaded, Detail carries the cause",
-    "other": "load state: {{.Detail}}"
-  },
-  {
-    "id": "serve.resolve_instance",
-    "description": "The instance identifier cannot be resolved, Detail carries the cause",
-    "other": "resolve instance id: {{.Detail}}"
+    "other": "load state"
   },
   {
     "id": "serve.compaction",
     "description": "Compaction does not start when the host launches, Detail carries the cause",
-    "other": "compaction: {{.Detail}}"
+    "other": "compaction"
   },
   {
     "id": "serve.scheduler_clock",
     "description": "The scheduler clock variable of an e2e build is malformed, Detail carries the cause",
-    "other": "scheduler clock: {{.Detail}}"
+    "other": "scheduler clock"
   },
   {
     "id": "serve.scheduler_tick",
     "description": "The scheduler tick variable of an e2e build is malformed, Detail carries the cause",
-    "other": "scheduler tick: {{.Detail}}"
+    "other": "scheduler tick"
   },
   {
     "id": "plugin.kind_reserved",
@@ -710,27 +690,27 @@
   {
     "id": "serve.registry",
     "description": "The command registry cannot be built, Detail carries the cause",
-    "other": "build command registry: {{.Detail}}"
+    "other": "build command registry"
   },
   {
     "id": "serve.config",
     "description": "The configuration cannot be loaded when the host launches, Detail carries the cause",
-    "other": "load config: {{.Detail}}"
+    "other": "load config"
   },
   {
     "id": "serve.key_proxy",
     "description": "The key proxy does not start, Detail carries the cause",
-    "other": "key proxy: {{.Detail}}"
+    "other": "key proxy"
   },
   {
     "id": "serve.connection_log",
     "description": "The connection journal does not open, Detail carries the cause",
-    "other": "connection journal: {{.Detail}}"
+    "other": "connection journal"
   },
   {
     "id": "serve.device_listen",
     "description": "The device listener does not start, Detail carries the cause",
-    "other": "device listener: {{.Detail}}"
+    "other": "device listener"
   },
   {
     "id": "discover.tailnet_port",
@@ -740,42 +720,42 @@
   {
     "id": "serve.device_tailscale",
     "description": "The tailnet route of the device listener does not start, Detail carries the cause",
-    "other": "tailnet device listener: {{.Detail}}"
+    "other": "tailnet device listener"
   },
   {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
-    "other": "resolve turn outbox: {{.Detail}}"
+    "other": "resolve turn outbox"
   },
   {
     "id": "session.since",
     "description": "An invalid event sequence number given to session events --since, Raw gives the value received and Detail carries the cause",
-    "other": "since \"{{.Raw}}\": {{.Detail}}"
+    "other": "since \"{{.Raw}}\""
   },
   {
     "id": "session.percent",
     "description": "An invalid compaction percentage, Raw gives the value received and Detail carries the cause",
-    "other": "percent \"{{.Raw}}\": {{.Detail}}"
+    "other": "percent \"{{.Raw}}\""
   },
   {
     "id": "handoff.brief_from",
     "description": "The brief of a source session cannot be read, Source names the session and Detail carries the cause",
-    "other": "the brief from \"{{.Source}}\": {{.Detail}}"
+    "other": "the brief from \"{{.Source}}\""
   },
   {
     "id": "handoff.account_inherited",
     "description": "The account inherited from a source session is refused for the new session, with the retry command",
-    "other": "the account \"{{.Account}}\" inherited from session \"{{.Source}}\" is refused for the new session: {{.Detail}}; retry with `{{.Command}}` to start on the vendor default, or replace its --account \"\" with --account <profile>"
+    "other": "the account \"{{.Account}}\" inherited from session \"{{.Source}}\" is refused for the new session, so retry with `{{.Command}}` to start on the vendor default, or replace its --account \"\" with --account <profile>"
   },
   {
     "id": "handoff.not_delivered",
     "description": "A session is created but the brief does not reach it, Name names the session and Detail carries the cause",
-    "other": "session \"{{.Name}}\" was created but the brief did not reach it: {{.Detail}}"
+    "other": "session \"{{.Name}}\" was created but the brief did not reach it"
   },
   {
     "id": "turn.budget_refused",
     "description": "A turn refused because the budget ceiling is reached, Reason gives the reason",
-    "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
+    "other": "turn refused, budget ceiling reached; raise the ceiling, then resend the message"
   },
   {
     "id": "turn.member_left",
@@ -800,7 +780,7 @@
   {
     "id": "warn.session_start",
     "description": "A session fails to come live or to be restored at start; Name is the session, Detail the cause",
-    "other": "herrscher serve: session \"{{.Name}}\": {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\""
   },
   {
     "id": "warn.session_start_recovered",
@@ -810,37 +790,37 @@
   {
     "id": "warn.session_checkpoint",
     "description": "A turn's checkpoint could not be written; /rewind cannot return to that message",
-    "other": "herrscher serve: session \"{{.Name}}\": checkpoint not taken, /rewind cannot return to this message: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": checkpoint not taken, /rewind cannot return to this message"
   },
   {
     "id": "warn.session_resume_token",
     "description": "The resume token of a session could not be saved; a restart loses its conversation",
-    "other": "herrscher serve: session \"{{.Name}}\": resume token not persisted, a restart will lose the conversation: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": resume token not persisted, a restart will lose the conversation"
   },
   {
     "id": "warn.session_turn_mark_set",
     "description": "The interrupted turn mark of a session could not be written; a daemon stop during this turn would go unannounced",
-    "other": "herrscher serve: session \"{{.Name}}\": interrupted turn not marked, a stop during it will go unannounced: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": interrupted turn not marked, a stop during it will go unannounced"
   },
   {
     "id": "warn.session_turn_mark_clear",
     "description": "The interrupted turn mark of a session could not be cleared; the next start would announce a turn that was settled",
-    "other": "herrscher serve: session \"{{.Name}}\": interrupted turn mark not cleared, the next start will announce it again: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": interrupted turn mark not cleared, the next start will announce it again"
   },
   {
     "id": "warn.session_project_pin",
     "description": "The pinned memory project of a session could not be saved",
-    "other": "herrscher serve: session \"{{.Name}}\": memory project not persisted, the next start will guess again: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": memory project not persisted, the next start will guess again"
   },
   {
     "id": "warn.session_transcript",
     "description": "A transcript entry of a session could not be written",
-    "other": "herrscher serve: session \"{{.Name}}\": transcript entry dropped: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": transcript entry dropped"
   },
   {
     "id": "warn.session_accept_failed",
     "description": "A session control socket failed for good; the session is stopped and bridges cannot reach it until it starts again. Name is the session, Detail the cause",
-    "other": "herrscher serve: session \"{{.Name}}\": control socket stopped accepting, the session is stopped until it starts again: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": control socket stopped accepting, the session is stopped until it starts again"
   },
   {
     "id": "warn.session_teardown_overrun",
@@ -881,22 +861,22 @@
   {
     "id": "warn.session_seed_transcript",
     "description": "A transcript entry of a seeded session could not be written",
-    "other": "herrscher serve: session \"{{.Name}}\": seed transcript entry dropped: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": seed transcript entry dropped"
   },
   {
     "id": "warn.session_usage",
     "description": "The usage records of a session turn could not be appended to the ledger",
-    "other": "herrscher serve: session \"{{.Name}}\": usage not recorded: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": usage not recorded"
   },
   {
     "id": "warn.session_compaction_notice",
     "description": "A malformed compaction notice is dropped; its note and figures are kept",
-    "other": "herrscher serve: session \"{{.Name}}\": compaction notice dropped, its note and figures are kept: {{.Detail}}"
+    "other": "herrscher serve: session \"{{.Name}}\": compaction notice dropped, its note and figures are kept"
   },
   {
     "id": "warn.owner_link_failed",
     "description": "The identity a gateway declares as its owner could not be linked to the local person; Name is the identity, Detail the cause",
-    "other": "herrscher serve: {{.Name}} is the owner a gateway declares, but linking it to the local person failed ({{.Detail}}); link it with `herrscher person link local {{.Name}}`"
+    "other": "herrscher serve: {{.Name}} is the owner a gateway declares, but linking it to the local person failed; link it with `herrscher person link local {{.Name}}`"
   },
   {
     "id": "warn.role_undefined",
@@ -906,32 +886,37 @@
   {
     "id": "warn.ssh_multiplexing_disabled",
     "description": "SSH connection multiplexing is disabled for a remote host",
-    "other": "ssh multiplexing disabled for {{.Name}}: {{.Detail}}"
+    "other": "ssh multiplexing disabled for {{.Name}}"
   },
   {
     "id": "warn.health_server",
     "description": "The health endpoint could not serve",
-    "other": "health server: {{.Detail}}"
+    "other": "health server"
   },
   {
     "id": "warn.approvals_unreadable",
     "description": "The approvals file cannot be read, so its rules are ignored",
-    "other": "approvals: {{.Path}}: unreadable, its rules do not apply: {{.Detail}}"
+    "other": "approvals: {{.Path}}: unreadable, its rules do not apply"
   },
   {
     "id": "warn.approvals_file",
     "description": "The approvals file has a malformed line",
-    "other": "approvals: {{.Path}}: {{.Detail}}"
+    "other": "approvals: {{.Path}}"
   },
   {
     "id": "warn.approvals_state_rule",
     "description": "A stored approval rule no longer parses and is dropped",
-    "other": "approvals: state rule \"{{.Rule}}\" dropped, it no longer applies: {{.Detail}}"
+    "other": "approvals: state rule \"{{.Rule}}\" dropped, it no longer applies"
+  },
+  {
+    "id": "warn.approvals_locked_rule",
+    "description": "A rule locked by the configuration no longer parses and is not enforced",
+    "other": "approvals: locked rule \"{{.Rule}}\" ignored, it does not parse"
   },
   {
     "id": "warn.context_limit_env",
     "description": "The context window override in the environment is invalid",
-    "other": "herrscher serve: {{.Name}} ignored, {{.Detail}}: the vendor default window applies"
+    "other": "herrscher serve: {{.Name}} ignored, the vendor default window applies"
   },
   {
     "id": "warn.context_limit_unknown_vendor",
@@ -1066,7 +1051,7 @@
   {
     "id": "approval.request_unreadable",
     "description": "The daemon refuses an approval request from the bridge that it cannot read, Detail carries the cause",
-    "other": "herrscher: the approval request could not be read, so this tool call is refused: {{.Detail}}"
+    "other": "herrscher: the approval request could not be read, so this tool call is refused"
   },
   {
     "id": "approval.no_desk",
@@ -1109,9 +1094,29 @@
     "other": "herrscher: {{.Request}} was denied: session \"{{.Session}}\" already has {{.Limit}} tool calls waiting for a human, which is the limit; wait for those to be answered, and ask about fewer things at once"
   },
   {
+    "id": "approval.pick_not_owned",
+    "description": "A session tried to answer a tool request that belongs to another session, Session names the session that tried",
+    "other": "herrscher: session \"{{.Name}}\" cannot answer this tool request: it belongs to another session"
+  },
+  {
+    "id": "approval.pick_malformed",
+    "description": "A session sent an answer to a tool request that does not read as one, Name names the session that sent it",
+    "other": "herrscher: session \"{{.Name}}\" sent a malformed answer to a tool request"
+  },
+  {
+    "id": "approval.request_not_waiting",
+    "description": "A session or an operator answered a tool request that is no longer waiting, because it was already answered or its deadline passed, Request names it",
+    "other": "herrscher: no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
+  },
+  {
     "id": "approval.operator_refused",
     "description": "The operator refused a tool request and gave a reason, which the agent receives, Reason carries that reason",
-    "other": "herrscher: the operator refused: {{.Reason}}"
+    "other": "herrscher: the operator refused"
+  },
+  {
+    "id": "approval.ledger_failed",
+    "description": "The answer was delivered but the count of the day's approvals could not be saved, Error names the cause",
+    "other": "approvals: the answer was delivered but the count of today's approvals could not be saved: {{.Error}}"
   },
   {
     "id": "approval.session_not_running",
@@ -1131,7 +1136,7 @@
   {
     "id": "approval.rule_not_saved",
     "description": "A request allowed always could not be written to the rule store, Request names the tool and its subject, Rule names the rule, Detail carries the cause",
-    "other": "approvals: {{.Request}} was allowed once: the rule \"{{.Rule}}\" was not saved: {{.Detail}}"
+    "other": "approvals: {{.Request}} was allowed once: the rule \"{{.Rule}}\" was not saved"
   },
   {
     "id": "approval.secret_not_ruled",
@@ -1146,7 +1151,7 @@
   {
     "id": "approval.smart_rate_failed",
     "description": "Smart mode could not rate a tool request, so the request is decided as in ask mode, Request names the tool and its subject, Detail carries the cause",
-    "other": "approvals: smart mode could not rate {{.Request}} ({{.Detail}}), so it is decided as in ask mode"
+    "other": "approvals: smart mode could not rate {{.Request}}, so it is decided as in ask mode"
   },
   {
     "id": "approval.unknown_consumer",
@@ -1234,64 +1239,9 @@
     "other": "turn telemetry is off: the configuration sets telemetry.enabled to false"
   },
   {
-    "id": "selftools.refused",
-    "description": "Notice: a verb a session asked for was refused; Subject names that verb alone, never its arguments, and Detail gives the cause (the operator's typed reason, or a timeout, a policy, plan mode or a full queue) with the verb in place of the request",
-    "other": "herrscher: the session asked for {{.Subject}}, refused: {{.Detail}}"
-  },
-  {
-    "id": "selftools.ran_asked",
-    "description": "Notice: a verb a session asked for ran after the operator allowed it",
-    "other": "herrscher: the session ran {{.Subject}}, allowed by the operator"
-  },
-  {
-    "id": "selftools.ran_steward",
-    "description": "Notice: a steward session ran a configuration verb",
-    "other": "herrscher: the session ran {{.Subject}} as steward"
-  },
-  {
-    "id": "selftools.failed_asked",
-    "description": "Notice: a verb the operator allowed failed",
-    "other": "herrscher: the session ran {{.Subject}}, allowed by the operator, and it failed: {{.Detail}}"
-  },
-  {
-    "id": "selftools.failed_steward",
-    "description": "Notice: a verb a steward session ran failed",
-    "other": "herrscher: the session ran {{.Subject}} as steward, and it failed: {{.Detail}}"
-  },
-  {
-    "id": "daemon.env_requested",
-    "description": "Notice: a session asks the operator to set a secret",
-    "other": "herrscher: the session asks you to set {{.Key}} in the daemon's settings file. Run `herrscher env set --key {{.Key}} --value …` in a terminal, then `herrscher service restart`. {{.Reason}}"
-  },
-  {
-    "id": "connector.link_unrecorded",
-    "description": "Notice: the sign in link was sent to the operator but its ledger entry could not be written",
-    "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails."
-  },
-  {
-    "id": "operator.ledger_unreadable",
-    "description": "Notice: the ledger of posts for the operator of a connector is unreadable",
-    "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token."
-  },
-  {
-    "id": "connector.add_requested",
-    "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
-    "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"
-  },
-  {
     "id": "daemon.restart_resumed",
     "description": "Turn handed to a session after the daemon restart it asked for",
     "other": "herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on."
-  },
-  {
-    "id": "selftools.ran_direct",
-    "description": "Notice: a session ran a verb that changes something, within its own rights",
-    "other": "herrscher: the session ran {{.Subject}}"
-  },
-  {
-    "id": "selftools.failed_direct",
-    "description": "Notice: a verb a session ran within its own rights failed",
-    "other": "herrscher: the session ran {{.Subject}}, and it failed: {{.Detail}}"
   },
   {
     "id": "condense.usage",
@@ -1306,7 +1256,7 @@
   {
     "id": "condense.failed",
     "description": "The condense verb could not run the command or keep its complete output, Detail is the cause",
-    "other": "herrscher condense: {{.Detail}}"
+    "other": "herrscher condense"
   },
   {
     "id": "condense.marker",
@@ -1321,12 +1271,12 @@
   {
     "id": "serve.issue_trigger",
     "description": "The issue trigger settings of the config file cannot be read, Detail carries the cause",
-    "other": "issue triggers: {{.Detail}}"
+    "other": "issue triggers"
   },
   {
     "id": "serve.webhook",
     "description": "The issue webhook cannot start: its settings are invalid or its address cannot be bound, Detail carries the cause",
-    "other": "issue webhook: {{.Detail}}"
+    "other": "issue webhook"
   },
   {
     "id": "serve.issue_task",
@@ -1356,12 +1306,12 @@
   {
     "id": "hosts.alternatives",
     "description": "A session refused by its full or unreachable host: Detail is the cause, Offers lists the other hosts that could take it now, separated by semicolons. Nothing moves on its own and no host was contacted.",
-    "other": "{{.Detail}}. Nothing moves on its own. These hosts had a free place by this machine's count, but none was contacted, so none is guaranteed to answer: {{.Offers}}"
+    "other": "Nothing moves on its own. These hosts had a free place by this machine's count, but none was contacted, so none is guaranteed to answer: {{.Offers}}"
   },
   {
     "id": "hosts.alternatives_none",
     "description": "A session refused by its full or unreachable host with no other host able to take it now: Detail is the cause",
-    "other": "{{.Detail}}. No other host is offered for this session right now."
+    "other": "No other host is offered for this session right now"
   },
   {
     "id": "hosts.offer_command",
@@ -1392,7 +1342,7 @@
   {
     "id": "warn.config_ignored",
     "description": "Warning at startup: a config.json value the daemon does not accept. Name is the key, Value the value quoted, Reason why it is refused and Fallback what the daemon reads instead",
-    "other": "herrscher: config.json {{.Name}} is {{.Value}}, which the daemon does not accept ({{.Reason}}), so it reads it as {{.Fallback}}."
+    "other": "herrscher: config.json {{.Name}} is {{.Value}}, which the daemon does not accept, so it reads it as {{.Fallback}}"
   },
   {
     "id": "config.fallback.unset",
@@ -1412,7 +1362,7 @@
   {
     "id": "warn.env_ignored",
     "description": "Warning at startup: a switch in the daemon's environment holds neither on nor off. Name is the variable, Value the value quoted, Reason the accepted values and Fallback what the daemon reads instead",
-    "other": "herrscher: {{.Name}} is {{.Value}}, which the daemon does not accept ({{.Reason}}), so it reads it as {{.Fallback}}."
+    "other": "herrscher: {{.Name}} is {{.Value}}, which the daemon does not accept, so it reads it as {{.Fallback}}"
   },
   {
     "id": "warn.self_tools_hand_edited",
@@ -1537,7 +1487,7 @@
   {
     "id": "mcp.relay_status",
     "description": "mcp relay tells the provider that the MCP server answered with an HTTP error; Detail is the HTTP status",
-    "other": "the MCP server answered with an HTTP error: {{.Detail}}"
+    "other": "the MCP server answered with an HTTP error"
   },
   {
     "id": "mcp.relay_unauthorized",
@@ -1557,12 +1507,12 @@
   {
     "id": "mcp.relay_unreachable",
     "description": "mcp relay tells the provider that the MCP server could not be reached; Detail is the network error",
-    "other": "the MCP server could not be reached: {{.Detail}}"
+    "other": "the MCP server could not be reached"
   },
   {
     "id": "mcp.relay_unparsable",
     "description": "mcp relay tells the provider that its request is not valid JSON; Detail is the parse error",
-    "other": "the request is not valid JSON: {{.Detail}}"
+    "other": "the request is not valid JSON"
   },
   {
     "id": "mcp.relay_insecure_redirect",

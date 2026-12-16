@@ -1,7 +1,6 @@
 package state
 
 import (
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -39,20 +38,6 @@ func TestKnownHostsFileIsPerHostAndBesideTheState(t *testing.T) {
 	}
 }
 
-func TestAHostRecordWrittenBeforePinningStillLoads(t *testing.T) {
-	var host Host
-	legacy := `{"name":"build1","ssh":"me@build1","workspace":"/srv/work","bin":"/home/me/.herrscher/bin/herrscher","version":"abc1234"}`
-	if err := json.Unmarshal([]byte(legacy), &host); err != nil {
-		t.Fatal(err)
-	}
-	if host.HostKey != "" || host.KnownHosts != "" || host.BinSHA256 != "" || host.KeyChanged != "" {
-		t.Fatalf("a record from before pinning must carry no pin, got %+v", host)
-	}
-	if len(host.Projects) != 0 || host.MaxSessions != 0 || host.WhenFull != "" {
-		t.Fatalf("a record from before the limits must keep the unlimited behaviour, got %+v", host)
-	}
-}
-
 func TestSessionsOnCountsOnlyLiveSessionsOfTheHost(t *testing.T) {
 	st := NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, sess := range []Session{
@@ -61,7 +46,7 @@ func TestSessionsOnCountsOnlyLiveSessionsOfTheHost(t *testing.T) {
 		{Name: "c", Host: "build2"},
 		{Name: "d", Host: ""},
 	} {
-		if err := st.AddSession(sess); err != nil {
+		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -137,7 +137,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 		"  " + hint.Render(translator.Text(clitext.UsageEnvSetupRoute, nil)),
 	}
 	if err := errors.Join(translator.Err(), platform.Err()); err != nil {
-		return messages.Failure(lang, err, clitext.UsageWrap, clitext.Params{clitext.ParamDetail: err.Error()})
+		return messages.CausedFailure(lang, err, clitext.UsageWrap, nil)
 	}
 
 	_, err := fmt.Fprintln(out, strings.Join(slices.Concat(head, tail), "\n"))

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -67,7 +68,7 @@ func checkpointState(t *testing.T, worktree string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -114,6 +115,39 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 	}
 	if len(views[0].Files) != 1 || views[0].Files[0].Path != "frame.go" || views[0].Files[0].Added != 2 {
 		t.Fatalf("files = %+v", views[0].Files)
+	}
+}
+
+func TestCheckpointsRefusesASessionWithNoWorktreeWithItsOwnNotice(t *testing.T) {
+	st := checkpointState(t, "")
+	reg := checkpointRegistry(st, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+
+	_, err := reg.Dispatch(context.Background(), []string{nsSession, verbCheckpoints, "--name", "alpha"})
+	if !errors.Is(err, errNotCheckpointable) {
+		t.Fatalf("err = %v, want the not-checkpointable cause", err)
+	}
+	noticed, ok := errors.AsType[contracts.NoticeError](err)
+	if !ok {
+		t.Fatalf("err = %v carries no typed notice: a generic refusal reached the caller", err)
+	}
+	notice := noticed.Notice()
+	if notice.Code != contracts.CodeSessionNotCheckpointable {
+		t.Fatalf("notice code = %v, want CodeSessionNotCheckpointable", notice.Code)
+	}
+	if len(notice.Args) != 1 || fmt.Sprint(notice.Args[0].Value()) != "alpha" {
+		t.Fatalf("notice args = %v, want the session name alpha", describeNoticeArgs(notice.Args))
+	}
+}
+
+func TestSessionNotCheckpointableRendersInTheCallerLanguage(t *testing.T) {
+	refusal := &sessionNotCheckpointableError{Name: "alpha"}
+	messages := newHostMessages()
+
+	if got, want := refusal.render(messages, i18n.English), `session "alpha" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host`; got != want {
+		t.Errorf("english = %q, want %q", got, want)
+	}
+	if got, want := refusal.render(messages, i18n.French), "la session « alpha » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"; got != want {
+		t.Errorf("french = %q, want %q", got, want)
 	}
 }
 
@@ -168,7 +202,7 @@ func TestRewindRefusedWhileTurnInFlight(t *testing.T) {
 	reg := checkpointRegistry(st, sessions)
 
 	_, err := reg.Dispatch(ctx, []string{nsSession, verbRewind, "--name", "alpha", "--to", "1", "--what", "code"})
-	if err == nil || !strings.Contains(err.Error(), "turn in flight") {
+	if err == nil || !strings.Contains(err.Error(), "has a turn in progress") {
 		t.Fatalf("rewind during a turn must be refused, err = %v", err)
 	}
 }
@@ -201,7 +235,7 @@ func (f *fakeForkHost) RestartWithResume(name, token string) error {
 func (f *fakeForkHost) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, _, _ string) (contracts.Result, error) {
 	dir := filepath.Join(f.t.TempDir(), spec.Name)
 	gitIn(ctx, f.t, f.repo, "worktree", "add", "-q", dir, "-b", spec.Name, spec.Base)
-	if err := f.st.AddSession(state.Session{Person: state.LocalPersonID, Name: spec.Name, ChannelID: "chan-" + spec.Name, Worktree: dir}); err != nil {
+	if err := f.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: spec.Name, ChannelID: "chan-" + spec.Name, Worktree: dir}, nil); err != nil {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(spec.Name), nil

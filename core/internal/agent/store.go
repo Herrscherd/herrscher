@@ -14,6 +14,8 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const defaultUserBudget = 1500
@@ -325,7 +327,7 @@ func (s *Store) Create(spec CreateSpec) (Agent, error) {
 		return Agent{}, err
 	}
 	for _, file := range files {
-		if err := os.WriteFile(filepath.Join(home, file.name), file.data, fileMode); err != nil {
+		if err := atomicfile.Write(filepath.Join(home, file.name), file.data, fileMode); err != nil {
 			return Agent{}, fmt.Errorf("write %s: %w", file.name, err)
 		}
 	}
@@ -378,7 +380,7 @@ func (s *Store) SetSoul(name, soul string) error {
 	if info, err := os.Stat(home); err != nil || !info.IsDir() {
 		return &NotFoundError{Name: name}
 	}
-	return os.WriteFile(filepath.Join(home, soulFile), []byte(soul), fileMode)
+	return atomicfile.Write(filepath.Join(home, soulFile), []byte(soul), fileMode)
 }
 
 // Soul returns the persona text of an existing agent, read from <home>/SOUL.md.
@@ -415,7 +417,7 @@ func (s *Store) SetUser(name, text string) error {
 	if err := contracts.EnforceBudget("user:"+name, text, s.userBudget); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(home, userFile), []byte(text), fileMode)
+	return atomicfile.Write(filepath.Join(home, userFile), []byte(text), fileMode)
 }
 
 // Get returns the agent named name, or false if no such home directory exists.

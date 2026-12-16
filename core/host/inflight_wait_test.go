@@ -59,7 +59,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	t.Helper()
 	layout := isolatedRuntimeDir(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -107,15 +107,15 @@ func runInBackground(run func()) <-chan struct{} {
 }
 
 func hubOverrunText(h *hub, _ string) string {
-	return newHostMessages().text(h.textLanguage()(), "warn.hub_teardown_overrun", map[string]any{graceParam: h.teardownGrace.String()})
+	return newHostMessages().text(h.textLanguage()(), msgWarnHubTeardownOverrun, map[string]any{graceParam: h.teardownGrace.String()})
 }
 
 func commandOverrunText(h *hub, budget time.Duration) string {
-	return newHostMessages().text(h.textLanguage()(), "warn.command_handler_overrun", map[string]any{graceParam: budget.String()})
+	return newHostMessages().text(h.textLanguage()(), msgWarnCommandHandlerOverrun, map[string]any{graceParam: budget.String()})
 }
 
 func sessionOverrunText(h *hub, name string) string {
-	return newHostMessages().text(h.sessionLanguageSource(name)(), "warn.session_teardown_overrun", map[string]any{nameParam: name, graceParam: h.teardownGrace.String()})
+	return newHostMessages().text(h.sessionLanguageSource(name)(), msgWarnSessionTeardownOverrun, map[string]any{nameParam: name, graceParam: h.teardownGrace.String()})
 }
 
 func stuckStartupMarker(string) string {

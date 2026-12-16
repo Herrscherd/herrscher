@@ -317,7 +317,7 @@ func TestPersistRefreshedKeepsVendorsWrittenByOthers(t *testing.T) {
 	next := discoveryCache{Vendors: map[string]vendorDiscovery{
 		"alpha": {FetchedAt: now, Models: []cachedModel{{ID: "a-new", Label: "A new", Arg: "new", Route: "native"}}},
 	}}
-	if err := persistRefreshed(newHostMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
+	if err := persistRefreshed(t.Context(), newHostMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
 		t.Fatalf("persistRefreshed: %v", err)
 	}
 	got, err := loadDiscoveryCache(newHostMessages(), path)
@@ -516,7 +516,7 @@ func TestConcurrentPersistKeepsEveryWriterVendor(t *testing.T) {
 			go func(vendor string) {
 				defer group.Done()
 				<-start
-				errs <- persistRefreshed(newHostMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
+				errs <- persistRefreshed(t.Context(), newHostMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
 			}(vendor)
 		}
 		close(start)
@@ -632,22 +632,6 @@ func TestResolvingAVisibleModelDoesNotWarn(t *testing.T) {
 	}
 }
 
-func TestCacheWrittenBeforeWindowAndHiddenLoads(t *testing.T) {
-	path := discoveryCacheIn(t.TempDir())
-	legacy := `{"vendors":{"alpha":{"fetchedAt":"2026-11-04T09:00:00Z","models":[{"id":"a-live","label":"A live","arg":"live","route":"native"}]}}}`
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := loadDiscoveryCache(newHostMessages(), path)
-	if err != nil {
-		t.Fatalf("loadDiscoveryCache of a cache without window or hidden: %v", err)
-	}
-	models := got.modelsOf("alpha")
-	if len(models) != 1 || models[0].ID != "a-live" || models[0].ContextWindow != 0 || models[0].Hidden {
-		t.Fatalf("legacy cache entry = %+v", models)
-	}
-}
-
 func TestCacheCarriesContextWindowAndHidden(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models-discovered.json")
 	want := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native", ContextWindow: 400_000, Hidden: true})
@@ -678,4 +662,8 @@ func TestModelsListTextFollowsTheLanguage(t *testing.T) {
 	if got := modelsListText(clitext.NewMessages(), i18n.English, nil); got != "no models offered under the current route policy" {
 		t.Fatalf("modelsListText(clitext.NewMessages(), en, none) = %q", got)
 	}
+}
+
+func saveDiscoveryCache(messages *hostMessages, path string, cache discoveryCache) error {
+	return updateDiscoveryCache(context.Background(), messages, path, func(discoveryCache) discoveryCache { return cache })
 }

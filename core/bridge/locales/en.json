@@ -2,7 +2,7 @@
   {
     "id": "approval.unavailable",
     "description": "A tool call is refused because the bridge could not ask the operator for approval, Detail carries the cause",
-    "other": "herrscher: approval could not be asked, so this tool call is refused: {{.Detail}}"
+    "other": "herrscher: approval could not be asked, so this tool call is refused"
   },
   {
     "id": "approval.duplicate",
@@ -22,7 +22,7 @@
   {
     "id": "delegation.roles_unreadable",
     "description": "The worker-models file of an agent cannot be read, so its worker roles are not offered, Name is the agent, Detail the cause",
-    "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused: {{.Detail}}"
+    "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused"
   },
   {
     "id": "skills.config_unreadable",
@@ -43,17 +43,17 @@
   {
     "id": "skills.budget.malformed",
     "description": "Error when the skills-budget file of an agent cannot be read or parsed, Agent is the agent and Detail the cause",
-    "other": "The skills budget of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove its skills-budget file."
+    "other": "The skills budget of agent {{.Agent}} cannot be read; fix or remove its skills-budget file"
   },
   {
     "id": "skills.budget.directory",
     "description": "Error when the skills budget directory of an agent cannot be read: a symbolic link to a missing target, an unreadable directory or a permission error on it, Agent is the agent and Detail the cause",
-    "other": "The skills budget directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix the link that points to it, or the permissions on the directory."
+    "other": "The skills budget directory of agent {{.Agent}} cannot be read; fix the link that points to it, or the permissions on the directory"
   },
   {
     "id": "skills.budget.unreadable",
     "description": "Error when the skills budget of an agent cannot be read for a reason other than its file or directory, Detail is the cause",
-    "other": "The skills budget cannot be read ({{.Detail}}), so the turn is refused. Fix the agent's skills budget setup."
+    "other": "The skills budget cannot be read, so the turn is refused; fix the agent's skills budget setup"
   },
   {
     "id": "skills.budget.floor",
@@ -63,17 +63,17 @@
   {
     "id": "memory.budget.malformed",
     "description": "Error when the memory-budget file of an agent cannot be read or parsed, Agent is the agent and Detail the cause",
-    "other": "The memory budget of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove its memory-budget file."
+    "other": "The memory budget of agent {{.Agent}} cannot be read; fix or remove its memory-budget file"
   },
   {
     "id": "memory.budget.directory",
     "description": "Error when the memory budget directory of an agent cannot be read: a symbolic link to a missing target, an unreadable directory or a permission error on it, Agent is the agent and Detail the cause",
-    "other": "The memory budget directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix the link that points to it, or the permissions on the directory."
+    "other": "The memory budget directory of agent {{.Agent}} cannot be read; fix the link that points to it, or the permissions on the directory"
   },
   {
     "id": "memory.budget.unreadable",
     "description": "Error when the memory budget of an agent cannot be read for a reason other than its file or directory, Detail is the cause",
-    "other": "The memory budget cannot be read ({{.Detail}}), so the turn is refused. Fix the agent's memory budget setup."
+    "other": "The memory budget cannot be read, so the turn is refused; fix the agent's memory budget setup"
   },
   {
     "id": "memory.budget.floor",

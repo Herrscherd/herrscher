@@ -60,7 +60,7 @@ func (s Service) admitRepositoryWhere(ctx context.Context, caller Caller, reposi
 	}
 	instance, err := s.admitRepository(caller, repository, effect, accept)
 	if err != nil {
-		s.record(ctx, caller, withPaths(Entry{Op: opRepository, Outcome: OutcomeRefused, Reason: err.Error()}, []string{repository}))
+		s.record(ctx, caller, withPaths(withReason(Entry{Op: opRepository, Outcome: OutcomeRefused}, err, ReasonRefused), []string{repository}))
 	}
 	return instance, err
 }

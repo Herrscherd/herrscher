@@ -82,7 +82,7 @@ func TestClosingASessionRecordedOutsideTheRootKeepsItsOwnRefusal(t *testing.T) {
 	if err := os.MkdirAll(outside, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: outside, Dir: outside}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: outside, Dir: outside}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCloseRun(context.Background(), args("name", "alpha"))

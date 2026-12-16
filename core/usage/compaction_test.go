@@ -150,7 +150,7 @@ func TestLedgerReadsAnOldLedgerWithoutCompactionEntries(t *testing.T) {
 		wantRuns int
 	}{
 		{
-			name:     "a file written before compaction was recorded",
+			name:     "a turn line without a compaction line",
 			body:     `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opal","in":3,"cost":1.5}` + "\n",
 			wantCost: 1.5,
 		},

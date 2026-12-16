@@ -6,7 +6,6 @@ const (
 	CmdHelpUsageRange           = "cli.help.cmd.usage.range"
 	CmdHelpUsageAccount         = "cli.help.cmd.usage.account"
 	CmdHelpUsageVendor          = "cli.help.cmd.usage.vendor"
-	SpendDaemonDown             = "cli.spend.daemon_down"
 	SpendRangeUnknown           = "cli.spend.range_unknown"
 	SpendModeUnknown            = "cli.spend.mode_unknown"
 	SpendAccountInvalid         = "cli.spend.account_invalid"
@@ -17,16 +16,12 @@ const (
 	QuotaWindowWeekly           = "cli.quota.window.weekly"
 	QuotaWindowMonthly          = "cli.quota.window.monthly"
 	QuotaWindowScoped           = "cli.quota.window.scoped"
-	QuotaAccountNative          = "cli.quota.account.native"
 	QuotaUnavailable            = "cli.quota.unavailable"
-	QuotaFailed                 = "cli.quota.failed"
 	QuotaEmpty                  = "cli.quota.empty"
 	QuotaExhausted              = "cli.quota.exhausted"
 	QuotaResetNow               = "cli.quota.reset.now"
 	QuotaResetUnknown           = "cli.quota.reset.unknown"
-	QuotaResetDays              = "cli.quota.reset.days"
 	QuotaResetHours             = "cli.quota.reset.hours"
-	QuotaResetMinutes           = "cli.quota.reset.minutes"
 	QuotaCardLeft               = "cli.quota.card.left"
 	QuotaCardPace               = "cli.quota.card.pace"
 	QuotaBannerTitle            = "cli.quota.banner.title"
@@ -38,7 +33,6 @@ const (
 	QuotaAgeHours               = "cli.quota.age.hours"
 	QuotaCountVendors           = "cli.quota.count.vendors"
 	QuotaCountAccounts          = "cli.quota.count.accounts"
-	QuotaSummaryOK              = "cli.quota.summary.ok"
 	QuotaSummaryWatch           = "cli.quota.summary.watch"
 	QuotaSummaryExhausted       = "cli.quota.summary.exhausted"
 	QuotaSummaryIdle            = "cli.quota.summary.idle"
@@ -81,6 +75,7 @@ const (
 	SpendRange7d                = "cli.spend.range.7d"
 	SpendRange30d               = "cli.spend.range.30d"
 	SpendRange90d               = "cli.spend.range.90d"
+	SpendRangeMonth             = "cli.spend.range.month"
 	SpendEstimate               = "cli.spend.estimate"
 	SpendLedgerTruncated        = "cli.spend.ledger_truncated"
 	SpendUnreadable             = "cli.spend.unreadable"
@@ -120,8 +115,6 @@ const (
 	SpendColToolOutput          = "cli.spend.col.tool_output"
 	SpendColTool                = "cli.spend.col.tool"
 	SpendColCalls               = "cli.spend.col.calls"
-	SpendColToolSize            = "cli.spend.col.tool_size"
-	SpendToolOutputEstimate     = "cli.spend.tool_output.estimate"
 	SpendToolOutputTitle        = "cli.spend.tool_output.title"
 	SpendMoreTools              = "cli.spend.more_tools"
 	SpendToolCallsUnmeasured    = "cli.spend.tool_output.calls_unmeasured"
@@ -151,7 +144,6 @@ func spendKeys() map[Key][]string {
 		CmdHelpUsageRange:           nil,
 		CmdHelpUsageAccount:         nil,
 		CmdHelpUsageVendor:          nil,
-		SpendDaemonDown:             {ParamSocket},
 		SpendRangeUnknown:           {ParamName},
 		SpendModeUnknown:            {ParamName},
 		SpendAccountInvalid:         {ParamName},
@@ -162,16 +154,12 @@ func spendKeys() map[Key][]string {
 		QuotaWindowWeekly:           nil,
 		QuotaWindowMonthly:          nil,
 		QuotaWindowScoped:           {ParamWindow, ParamScope},
-		QuotaAccountNative:          nil,
 		QuotaUnavailable:            nil,
-		QuotaFailed:                 nil,
 		QuotaEmpty:                  nil,
 		QuotaExhausted:              nil,
 		QuotaResetNow:               nil,
 		QuotaResetUnknown:           nil,
-		QuotaResetDays:              {ParamDays, ParamHours},
 		QuotaResetHours:             {ParamHours, ParamMinutes},
-		QuotaResetMinutes:           {ParamMinutes},
 		QuotaCardLeft:               {ParamRatio},
 		QuotaCardPace:               {ParamDelta},
 		QuotaBannerTitle:            nil,
@@ -183,7 +171,6 @@ func spendKeys() map[Key][]string {
 		QuotaAgeHours:               {ParamCount},
 		QuotaCountVendors:           {ParamCount},
 		QuotaCountAccounts:          {ParamCount},
-		QuotaSummaryOK:              {ParamCount},
 		QuotaSummaryWatch:           {ParamCount},
 		QuotaSummaryExhausted:       {ParamCount},
 		QuotaSummaryIdle:            {ParamCount},
@@ -226,6 +213,7 @@ func spendKeys() map[Key][]string {
 		SpendRange7d:                nil,
 		SpendRange30d:               nil,
 		SpendRange90d:               nil,
+		SpendRangeMonth:             nil,
 		SpendEstimate:               nil,
 		SpendLedgerTruncated:        nil,
 		SpendUnreadable:             nil,
@@ -265,8 +253,6 @@ func spendKeys() map[Key][]string {
 		SpendColToolOutput:          nil,
 		SpendColTool:                nil,
 		SpendColCalls:               nil,
-		SpendColToolSize:            nil,
-		SpendToolOutputEstimate:     {ParamTokens},
 		SpendToolOutputTitle:        nil,
 		SpendMoreTools:              {ParamCount},
 		SpendToolCallsUnmeasured:    {ParamCalls, ParamUnmeasured},

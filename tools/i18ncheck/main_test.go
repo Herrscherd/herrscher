@@ -76,9 +76,9 @@ func TestNewSentenceInEachScopePackageFails(t *testing.T) {
 func TestUsageErrors(t *testing.T) {
 	t.Parallel()
 	for name, args := range map[string][]string{
-		"no root":         {},
-		"two roots":       {dirtyRoot, cleanRoot},
-		"legacy baseline": {"-baseline", "baseline.txt", cleanRoot},
+		"no root":       {},
+		"two roots":     {dirtyRoot, cleanRoot},
+		"baseline flag": {"-baseline", "baseline.txt", cleanRoot},
 	} {
 		code, _, stderr := runWith(t, args...)
 		if code != exitUsage || !strings.Contains(stderr, "usage") {

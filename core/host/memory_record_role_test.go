@@ -34,7 +34,7 @@ func governedMemoryState(t *testing.T) *state.State {
 	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api", Person: "lea"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "lead", Project: "shop", Repo: "api", Person: "lea"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -70,7 +70,7 @@ func TestAReadOnlyMemberCannotRecordIntoAGovernedMemoryProjectWhateverTheSession
 	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "placed", Project: "open", Person: "lea", MemoryProject: "shop"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "placed", Project: "open", Person: "lea", MemoryProject: "shop"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err := recordAs(st, authz.Principal{ID: "chat:2", Session: "placed"})
@@ -84,7 +84,7 @@ func TestAReadOnlyMemberRecordsIntoAnOpenMemoryProjectEvenInAGovernedProject(t *
 	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := recordAs(st, authz.Principal{ID: "chat:2", Session: "learns"}); errors.Is(err, errProjectRoleTooLow) {

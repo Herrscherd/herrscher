@@ -132,7 +132,7 @@ func (r *Remote) BranchAt(ctx context.Context, path string) (string, error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		cause := reason(stderr.String(), err)
-		return "", NewFailure(r.messages, clitext.WorktreeBranchUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: cause}, cause)
+		return "", NewFailure(r.messages, clitext.WorktreeBranchUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, cause)
 	}
 	return strings.TrimSpace(stdout.String()), nil
 }
@@ -158,7 +158,7 @@ func (r *Remote) materialize(ctx context.Context, flags []string, payload io.Rea
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		cause := reason(stderr.String(), err)
-		return NewFailure(r.messages, clitext.WorktreeRemoteMaterialize, clitext.Params{clitext.ParamWhere: r.run.Describe(), clitext.ParamErr: cause}, cause)
+		return NewFailure(r.messages, clitext.WorktreeRemoteMaterialize, clitext.Params{clitext.ParamWhere: r.run.Describe()}, cause)
 	}
 	return nil
 }
@@ -170,10 +170,10 @@ func (r *Remote) call(ctx context.Context, argv []string, into any) error {
 	what := strings.Join(argv[:2], " ")
 	if err := cmd.Run(); err != nil {
 		cause := reason(stderr.String(), err)
-		return NewFailure(r.messages, clitext.WorktreeRemoteCall, clitext.Params{clitext.ParamCommand: what, clitext.ParamWhere: r.run.Describe(), clitext.ParamErr: cause}, cause)
+		return NewFailure(r.messages, clitext.WorktreeRemoteCall, clitext.Params{clitext.ParamCommand: what, clitext.ParamWhere: r.run.Describe()}, cause)
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), into); err != nil {
-		return NewFailure(r.messages, clitext.WorktreeRemoteUnreadable, clitext.Params{clitext.ParamCommand: what, clitext.ParamWhere: r.run.Describe(), clitext.ParamOutput: strconv.Quote(stdout.String()), clitext.ParamErr: err}, err)
+		return NewFailure(r.messages, clitext.WorktreeRemoteUnreadable, clitext.Params{clitext.ParamCommand: what, clitext.ParamWhere: r.run.Describe(), clitext.ParamOutput: strconv.Quote(stdout.String())}, err)
 	}
 	return nil
 }

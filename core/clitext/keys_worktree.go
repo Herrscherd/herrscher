@@ -2,11 +2,9 @@ package clitext
 
 // Names of the params of the worktree messages.
 const (
-	ParamRef      = "Ref"
-	ParamTip      = "Tip"
-	ParamRemove   = "Remove"
-	ParamRecovery = "Recovery"
-	ParamRoot     = "Root"
+	ParamRef  = "Ref"
+	ParamTip  = "Tip"
+	ParamRoot = "Root"
 )
 
 // Keys of the worktree package, rendered through worktree.FailureError.
@@ -50,37 +48,37 @@ const (
 func worktreeKeys() map[Key][]string {
 	return map[Key][]string{
 		WorktreeRemoteScratch:            {ParamWhere},
-		WorktreeRemoteMaterialize:        {ParamWhere, ParamErr},
-		WorktreeRemoteCall:               {ParamCommand, ParamWhere, ParamErr},
-		WorktreeRemoteUnreadable:         {ParamCommand, ParamWhere, ParamOutput, ParamErr},
+		WorktreeRemoteMaterialize:        {ParamWhere},
+		WorktreeRemoteCall:               {ParamCommand, ParamWhere},
+		WorktreeRemoteUnreadable:         {ParamCommand, ParamWhere, ParamOutput},
 		WorktreeScratchNoRoot:            {ParamName},
 		WorktreeScratchBadName:           {ParamName},
 		WorktreeScratchRemoveRefused:     {ParamName, ParamRoot},
 		WorktreeOutsideRoot:              {ParamPath, ParamRoot},
 		WorktreeOutsideRootGone:          {ParamPath, ParamRoot},
-		WorktreeScratchCreate:            {ParamPath, ParamErr},
-		WorktreeScratchRemove:            {ParamPath, ParamErr},
+		WorktreeScratchCreate:            {ParamPath},
+		WorktreeScratchRemove:            {ParamPath},
 		WorktreeFlagBase:                 {ParamRef},
 		WorktreeFlagBranch:               {ParamBranch},
 		WorktreeNotAWorktree:             {ParamPath},
 		WorktreeOtherBranch:              {ParamPath, ParamTip, ParamBranch},
 		WorktreeUncommitted:              {ParamName},
-		WorktreeUncommittedRemove:        {ParamName, ParamErr},
-		WorktreeAddFailed:                {ParamOutput, ParamErr},
-		WorktreePruneFailed:              {ParamOutput, ParamErr},
-		WorktreeRemoveFailed:             {ParamOutput, ParamErr},
-		WorktreeOrphanRecovery:           {ParamRemove, ParamRecovery},
-		WorktreeOrphanRemove:             {ParamPath, ParamErr},
-		WorktreeInspect:                  {ParamPath, ParamErr},
-		WorktreeBranchUnreadable:         {ParamPath, ParamErr},
-		WorktreeCleanUnverified:          {ParamPath, ParamErr},
-		WorktreeBranchUnverified:         {ParamBranch, ParamPath, ParamErr},
-		WorktreeHeadUnreadable:           {ParamPath, ParamErr},
-		WorktreeHeadUnreadableAfterMerge: {ParamPath, ParamErr},
-		WorktreeMergeFailed:              {ParamBranch, ParamPath, ParamOutput, ParamErr},
-		WorktreeListFailed:               {ParamOutput, ParamErr},
-		WorktreeResolveTarget:            {ParamPath, ParamErr},
-		WorktreeResolveRegistered:        {ParamErr},
+		WorktreeUncommittedRemove:        {ParamName},
+		WorktreeAddFailed:                {ParamOutput},
+		WorktreePruneFailed:              {ParamOutput},
+		WorktreeRemoveFailed:             {ParamOutput},
+		WorktreeOrphanRecovery:           nil,
+		WorktreeOrphanRemove:             {ParamPath},
+		WorktreeInspect:                  {ParamPath},
+		WorktreeBranchUnreadable:         {ParamPath},
+		WorktreeCleanUnverified:          {ParamPath},
+		WorktreeBranchUnverified:         {ParamBranch, ParamPath},
+		WorktreeHeadUnreadable:           {ParamPath},
+		WorktreeHeadUnreadableAfterMerge: {ParamPath},
+		WorktreeMergeFailed:              {ParamBranch, ParamPath, ParamOutput},
+		WorktreeListFailed:               {ParamOutput},
+		WorktreeResolveTarget:            {ParamPath},
+		WorktreeResolveRegistered:        nil,
 
 		WorktreeInstanceInvalid: {ParamValue},
 	}

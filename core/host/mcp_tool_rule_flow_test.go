@@ -12,7 +12,7 @@ import (
 
 func addSessionInMode(t *testing.T, store *state.State, name string, mode approval.Mode) {
 	t.Helper()
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: name + "-channel", Approvals: mode.String()}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: name + "-channel", Approvals: mode.String()}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

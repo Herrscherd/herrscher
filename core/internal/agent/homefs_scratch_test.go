@@ -5,43 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 )
-
-func TestTemporaryFilesLiveUnderTheHerrscherDir(t *testing.T) {
-	err := withHome(t.TempDir(), func(home homeFS) error {
-		name, err := home.writeTemp([]byte("secret"))
-		if err != nil {
-			return err
-		}
-		if !strings.HasPrefix(name, herrscherDir+string(filepath.Separator)) {
-			t.Fatalf("temporary file %s is created outside %s", name, herrscherDir)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestGenerationSweepsTemporaryLeftovers(t *testing.T) {
-	a := profiledAgent(t, "")
-	wt := t.TempDir()
-	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
-		t.Fatal(err)
-	}
-	leftover := filepath.Join(wt, scratchDir, "0123456789abcdef"+tempExt)
-	if err := os.WriteFile(leftover, []byte("TOKEN"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("the temporary file a cut left behind survived the next generation: %v", err)
-	}
-}
 
 func TestGenerationRemovesAProviderFileWhoseFootprintCannotBeWritten(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
@@ -50,7 +15,7 @@ func TestGenerationRemovesAProviderFileWhoseFootprintCannotBeWritten(t *testing.
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
 	herrscher := filepath.Join(wt, herrscherDir)
-	if err := os.MkdirAll(filepath.Join(herrscher, "tmp"), 0o755); err != nil {
+	if err := os.MkdirAll(herrscher, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(herrscher, 0o500); err != nil {

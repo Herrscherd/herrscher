@@ -345,7 +345,7 @@ func TestRunFailureKeepsRedactedStderr(t *testing.T) {
 	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv, apiKeyEnv: testKeyEnv, apiKey: "placeholder-key"}
 	_, invokeErr := r.invoke(context.Background(), box, step{agent: agentAlpha, prompt: "x"}, nil)
 	got := failureText(loadCatalogue(), i18n.French, runFailure("arm", invokeErr))
-	want := "échec de l'exécution arm : code de sortie 3, sortie d'erreur : boom: quota detail [redacted]"
+	want := "échec de l'exécution arm : code de sortie 3 : boom: quota detail [redacted]"
 	if got != want {
 		t.Errorf("french text %q, want %q", got, want)
 	}

@@ -7,11 +7,11 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -89,7 +89,7 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 
 func sentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
-	for _, sentinel := range localized.Sentinels(err) {
+	for _, sentinel := range slices.Concat(localized.Sentinels(err), stateFaultSentinels(err)) {
 		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error()})
 	}
 	return append(phrases, externalSentinelPhrases(err)...)
@@ -129,7 +129,7 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
-	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
+	if stateText, ok := storedInstanceText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: stateText, cause: err}
 	}
 	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
@@ -152,7 +152,7 @@ func contributedClashText(messages *hostMessages, lang i18n.Language, err error)
 	if !found {
 		return "", false
 	}
-	return messages.text(lang, "registry.clash", map[string]any{pathParam: strings.Join(clash.Path, " "), "Existing": strings.Join(clash.Existing, " ")}), true
+	return messages.text(lang, msgRegistryClash, map[string]any{pathParam: strings.Join(clash.Path, " "), "Existing": strings.Join(clash.Existing, " ")}), true
 }
 
 func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Messages, resolved i18n.Language, err error) error {

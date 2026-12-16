@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -165,11 +166,11 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 }
 
 func (h *hub) lostWarningLine(lost int) string {
-	return h.messages.text(h.textLanguage()(), "warn.warnings_dropped", map[string]any{countParam: lost})
+	return h.messages.text(h.textLanguage()(), msgWarnWarningsDropped, map[string]any{countParam: lost})
 }
 
 func (h *hub) writeStillRunningLine() string {
-	return h.messages.text(h.textLanguage()(), "warn.write_still_running", nil)
+	return h.messages.text(h.textLanguage()(), msgWarnWriteStillRunning, nil)
 }
 
 func (h *hub) operatorCommands() asOperator {
@@ -307,7 +308,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		record: func(session string, entry state.TranscriptEntry) error {
 			err := h.appendTranscriptWith(oneShot, session, entry)
 			if err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), "warn.session_seed_transcript", map[string]any{nameParam: session, detailParam: err})
+				warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionSeedTranscript, map[string]any{nameParam: session, detailParam: err})
 			}
 			return err
 		},
@@ -361,7 +362,7 @@ func (h *hub) refusedTakenName(ctx context.Context, err error) error {
 	if owner != "" && owner == personOf(h.st, principalOf(ctx)) {
 		return err
 	}
-	return h.chatRefusal(ctx, taken.Name, accessRefusedNameTakenKey, err)
+	return h.chatRefusal(ctx, taken.Name, msgAccessRefusalNameTaken, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
@@ -448,7 +449,9 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	for idx := range sessions {
 		live := sessions[idx]
-		sum := folds.Summary(state.TranscriptPath(partDir, live.Name))
+		path := state.TranscriptPath(partDir, live.Name)
+		sum := folds.Summary(path)
+		launched := folds.Tally(path)
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
@@ -463,6 +466,8 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			Archived:           live.Archived,
 			Resumable:          live.ResumeToken != "",
 			LastTs:             sum.LastTs,
+			LaunchedAt:         launched.StartedAt,
+			ToolAccess:         approval.ToolAccessOf(live.Approvals),
 			ContextTokens:      sum.ContextTokens,
 			Dir:                sessionDir(live),
 			AutoCompactPercent: policy.percentFor(live),
@@ -534,7 +539,7 @@ func (h *hub) keepResumeTokenWith(persists *persistWrites, session, token string
 	end := persists.begin()
 	defer end()
 	if err := h.st.SetResumeToken(session, token); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), "warn.session_resume_token", map[string]any{nameParam: session, detailParam: err})
+		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionResumeToken, map[string]any{nameParam: session, detailParam: err})
 	}
 }
 
@@ -620,8 +625,16 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	if answerApprovalPick(h.approvals, name, value) {
+	handled, err := answerApprovalPick(h.approvals, name, value)
+	if err != nil {
+		slog.Debug("approval pick refused", "session", name, "err", err)
+		return false
+	}
+	if handled {
 		return true
+	}
+	if approvalPickNotOwned(h.approvals, name, value) {
+		return false
 	}
 	return h.sessions.pick(name, value)
 }

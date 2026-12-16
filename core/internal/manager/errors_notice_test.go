@@ -171,27 +171,28 @@ func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	if !errors.Is(err, ErrNoHome) || !errors.Is(err, ErrSessionLimit) {
 		t.Fatal("a localized failure must expose every cause to errors.Is")
 	}
-	params := clitext.Params{clitext.ParamName: "alpha", clitext.ParamErr: ErrNoHome.Error(), clitext.ParamRollbackErr: ErrSessionLimit.Error()}
+	params := clitext.Params{clitext.ParamName: "alpha"}
 	english, textErr := messages.Text(i18n.English, clitext.SessionSwitchRestartLost, params)
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	if got := err.Error(); got != english {
-		t.Fatalf("Error() = %q, want the English text %q", got, english)
+	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrNoHome, ErrSessionLimit))
+	if got := err.Error(); got != wantEnglish {
+		t.Fatalf("Error() = %q, want the English text %q", got, wantEnglish)
 	}
 	french, textErr := messages.Text(i18n.French, clitext.SessionSwitchRestartLost, params)
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	if got := renderNotice(t, i18n.French, err); !strings.HasSuffix(got, french) {
-		t.Fatalf("fr = %q, want it to end with %q", got, french)
+	if got := renderNotice(t, i18n.French, err); !strings.Contains(got, french) {
+		t.Fatalf("fr = %q, want it to contain %q", got, french)
 	}
 }
 
 func TestLocalizedManagerErrorRendersInTheOperatorLanguage(t *testing.T) {
 	cause := errors.New("disk full")
 	h := &Handler{lang: i18n.French, messages: clitext.NewMessages()}
-	err := h.failure(clitext.HostErrWorktree, clitext.Params{clitext.ParamErr: cause.Error()}, cause)
+	err := h.causedBy(clitext.HostErrWorktree, nil, cause)
 	if err.Error() != "worktree: disk full" {
 		t.Fatalf("Error() = %q, want the English text", err.Error())
 	}
@@ -203,7 +204,7 @@ func TestLocalizedManagerErrorRendersInTheOperatorLanguage(t *testing.T) {
 		t.Fatalf("the error is %T, want a failureError", err)
 	}
 	notice := failure.Notice()
-	want := clitext.For(i18n.French).Text(clitext.HostErrWorktree, clitext.Params{clitext.ParamErr: "disk full"})
+	want := clitext.For(i18n.French).Text(clitext.HostErrWorktree, nil) + clitext.NewMessages().CauseDetail(i18n.French, cause)
 	if len(notice.Args) != 1 || fmt.Sprint(notice.Args[0].Value()) != want {
 		t.Fatalf("notice detail = %v, want %q", notice.Args, want)
 	}

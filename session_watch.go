@@ -29,7 +29,6 @@ var (
 	errWatchMissingName = errors.New("session watch needs --name")
 	errWatchBadSince    = errors.New("session watch --since needs a seq number")
 	errWatchDaemonLost  = errors.New("the daemon stopped answering")
-	errWatchOldDaemon   = errors.New("the daemon sends events without a seq")
 )
 
 type watchOptions struct {
@@ -252,9 +251,6 @@ func (f *sessionFollow) take(event *host.DaemonEvent) (followStep, error) {
 	if event.T == eventwire.EventGap || event.T == eventwire.EventCaughtUp {
 		return stepContinue, f.view.show(event)
 	}
-	if event.Seq == 0 {
-		return stepClosed, f.view.refuse(errWatchOldDaemon, clitext.SessionWatchOldDaemon)
-	}
 	if event.Coordination != nil {
 		if f.hides(event) {
 			return stepContinue, nil
@@ -358,8 +354,11 @@ func (p *watchView) settleCalls(event *host.DaemonEvent) error {
 
 func (p *watchView) printCalls(calls []timeline.Call) error {
 	for index := range calls {
-		key, params := clitext.ToolCallLine(p.lang, calls[index])
-		if err := p.line(key, params); err != nil {
+		text, err := clitext.ToolCallText(p.messageText, p.lang, calls[index])
+		if err != nil {
+			return err
+		}
+		if err := p.write(text); err != nil {
 			return err
 		}
 	}
@@ -401,10 +400,18 @@ func (p *watchView) reply(event *host.DaemonEvent) error {
 }
 
 func (p *watchView) line(key clitext.Key, params clitext.Params) error {
-	text, err := p.messages.Text(p.lang, key, params)
+	text, err := p.messageText(key, params)
 	if err != nil {
 		return err
 	}
+	return p.write(text)
+}
+
+func (p *watchView) messageText(key clitext.Key, params clitext.Params) (string, error) {
+	return p.messages.Text(p.lang, key, params)
+}
+
+func (p *watchView) write(text string) error {
 	if p.midLine {
 		text = "\n" + text
 	}
@@ -429,11 +436,4 @@ func (p *watchView) lost(seen uint64) error {
 		return err
 	}
 	return renderError(p.messages, p.lang, errWatchDaemonLost, clitext.SessionWatchDaemonLost, clitext.Params{clitext.ParamSeq: strconv.FormatUint(seen, 10)})
-}
-
-func (p *watchView) refuse(cause error, key clitext.Key) error {
-	if err := p.finish(); err != nil {
-		return err
-	}
-	return renderError(p.messages, p.lang, cause, key, nil)
 }

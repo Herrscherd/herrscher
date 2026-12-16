@@ -179,7 +179,7 @@ func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := fx.store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Connection: "testbackend:work"}); err != nil {
+	if err := fx.store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Connection: "testbackend:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})

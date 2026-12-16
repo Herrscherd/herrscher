@@ -97,6 +97,8 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 		{[]string{"project", "host-add"}, false, true},
 		{[]string{"project", "visibility"}, false, true},
 		{[]string{"project", "element"}, false, true},
+		{[]string{"project", "abbrev-set"}, false, true},
+		{[]string{"project", "abbrev-clear"}, false, true},
 	}
 	for _, tc := range cases {
 		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
@@ -587,7 +589,7 @@ func TestAgentIsNotGrantable(t *testing.T) {
 func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 	writes := []string{
 		"session send", "session seed", "session handoff",
-		"session pr open", "session pr reply", "session issue open", "session issue comment",
+		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
 		"memory record", "memory unlink", "memory restore",
 		"session close", "session archive", "session interrupt",
 		"connection request",
@@ -1335,5 +1337,67 @@ func TestNoSessionSetsAPluginSettingEvenBySteward(t *testing.T) {
 	session := SessionPrincipal("revue")
 	if ok, _ := Decide(req(session, "settings", "set"), RoleSteward); ok {
 		t.Error("steward runs settings set")
+	}
+}
+
+func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
+	own := Request{Principal: SessionPrincipal("revue"), Subject: Subject{Session: "revue", InSubtree: true}}
+	operatorOnly := [][]string{
+		{"session", "pr", "approve"},
+		{"session", "pr", "request-changes"},
+		{"session", "pr", "merge"},
+	}
+	for _, path := range operatorOnly {
+		request := own
+		request.Path = path
+		ok, why := Decide(request, RoleAgent)
+		if ok {
+			t.Fatalf("an agent was admitted to %v on its own session: approve, request-changes and merge belong to the operator", path)
+		}
+		if why.Kind != RefusalSessionAlone {
+			t.Fatalf("refusal of %v = %+v, want the session reason RefusalSessionAlone", path, why)
+		}
+		if ok, why := Decide(Request{Path: path}, RoleOwner); !ok {
+			t.Fatalf("the operator socket was refused %v: %+v", path, why)
+		}
+	}
+}
+
+func TestApproveGrantedIsARead(t *testing.T) {
+	if Writes([]string{"approve", "granted"}, false, false) {
+		t.Fatal("approve granted only reads the count of the day, it must not be a write")
+	}
+}
+
+func TestRoleNoneRefusesAnUnnamedCallOnADeclaredVerb(t *testing.T) {
+	request := req(Principal{}, "session", "close")
+	request.Access = &contracts.Access{Level: contracts.LevelAdmin}
+	ok, why := Decide(request, RoleNone)
+	if ok || why.Kind != RefusalNoPrincipal {
+		t.Fatalf("a call naming no identity ran a declared verb: ok=%v why=%+v", ok, why)
+	}
+}
+
+func TestRoleNoneStillAllowsALinkedCallerOnADeclaredVerb(t *testing.T) {
+	request := req(Principal{ID: "chat:1"}, "session", "close")
+	request.Access = &contracts.Access{Level: contracts.LevelAdmin}
+	if ok, why := Decide(request, RoleNone); !ok {
+		t.Fatalf("a linked caller with no role table was refused: %+v", why)
+	}
+}
+
+func TestRoleNoneRefusesAnUnnamedMutationEvenWithoutADeclaration(t *testing.T) {
+	ok, why := Decide(req(Principal{}, "host", "rm"), RoleNone)
+	if ok || why.Kind != RefusalNoPrincipal {
+		t.Fatalf("a call naming no identity ran a mutating verb it did not declare: ok=%v why=%+v", ok, why)
+	}
+}
+
+func TestRoleNoneAllowsAnUnnamedReadOnlyCall(t *testing.T) {
+	request := req(Principal{}, "session", "list")
+	request.Access = &contracts.Access{Level: contracts.LevelRead}
+	request.ReadOnly = true
+	if ok, why := Decide(request, RoleNone); !ok {
+		t.Fatalf("a call naming no identity was refused on a read-only verb: %+v", why)
 	}
 }

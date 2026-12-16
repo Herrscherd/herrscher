@@ -23,6 +23,8 @@ type refuseWithdrawalsUntilAllowed struct {
 
 	mu        sync.Mutex
 	allowed   bool
+	refusals  int
+	changed   chan struct{}
 	withdrawn chan contracts.MessageID
 }
 
@@ -38,6 +40,11 @@ func (g *refuseWithdrawalsUntilAllowed) WithdrawForOperator(_ context.Context, _
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.allowed {
+		g.refusals++
+		select {
+		case g.changed <- struct{}{}:
+		default:
+		}
 		return errors.New("the gateway refused the withdrawal")
 	}
 	select {
@@ -53,15 +60,10 @@ func (g *refuseWithdrawalsUntilAllowed) allow() {
 	g.allowed = true
 }
 
-func eventuallyHolds(t *testing.T, what string, holds func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !holds() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting until %s", what)
-		}
-		time.Sleep(time.Millisecond)
-	}
+func (g *refuseWithdrawalsUntilAllowed) refusedAtLeastOnce() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.refusals > 0
 }
 
 func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorPostLedger, notify func() []contracts.OperatorNotice) *connectorVerbs {
@@ -97,18 +99,16 @@ func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorPostLedg
 }
 
 func TestAWithdrawalRefusedOnceIsRetriedByThePeriodicLoopOfTheStart(t *testing.T) {
-	gateway := &refuseWithdrawalsUntilAllowed{withdrawn: make(chan contracts.MessageID, 1)}
+	gateway := &refuseWithdrawalsUntilAllowed{changed: make(chan struct{}, 1), withdrawn: make(chan contracts.MessageID, 1)}
 	notified := false
-	verbs := startNotifyLoop(t, operatorThrough(sessionOwning(gateway)), newOperatorPostLedger(t.TempDir()), func() []contracts.OperatorNotice {
+	startNotifyLoop(t, operatorThrough(sessionOwning(gateway)), newOperatorPostLedger(t.TempDir()), func() []contracts.OperatorNotice {
 		if notified {
 			return nil
 		}
 		notified = true
 		return []contracts.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}
 	})
-	eventuallyHolds(t, "the refused withdrawal is kept as pending", func() bool {
-		return verbs.retained.pending(noticeKey{instance: "bravo", id: "notice-1"})
-	})
+	awaitSignal(t, gateway.changed, "the gateway refuses the withdrawal before it is allowed", gateway.refusedAtLeastOnce)
 	gateway.allow()
 	select {
 	case msg := <-gateway.withdrawn:

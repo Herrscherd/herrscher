@@ -55,7 +55,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
 	st := state.NewState(statePath)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
@@ -85,7 +85,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 		seen <- ok
 		return nil, failure
 	}
-	if _, err := h.Dispatch(context.Background(), daemonHandoffArgs()); err == nil {
+	if _, err := h.Dispatch(WithLocalOperator(context.Background()), daemonHandoffArgs()); err == nil {
 		t.Fatal("the daemon's handoff succeeded although its brief backend always fails")
 	}
 	select {
@@ -105,7 +105,7 @@ func TestDaemonHandoffWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 		built = true
 		return nil, errors.New("stop")
 	}
-	_, err := h.Dispatch(context.Background(), daemonHandoffArgs())
+	_, err := h.Dispatch(WithLocalOperator(context.Background()), daemonHandoffArgs())
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("error %v, want the daemon handoff refused for its missing approval desk", err)
 	}

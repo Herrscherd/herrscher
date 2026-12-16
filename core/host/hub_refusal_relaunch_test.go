@@ -18,7 +18,7 @@ import (
 
 func addRefusalSession(t *testing.T, h *hub, name string) {
 	t.Helper()
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

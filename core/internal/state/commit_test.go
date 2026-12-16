@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestSaveSkipsWriteWhenTheEncodedBytesAreUnchanged(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	var writes int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		writes++
@@ -34,7 +34,7 @@ func TestSaveSkipsWriteWhenTheEncodedBytesAreUnchanged(t *testing.T) {
 func TestWritesNeverRegressToAnOlderSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	var written int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		var doc struct {
@@ -85,7 +85,7 @@ func TestWritesNeverRegressToAnOlderSnapshot(t *testing.T) {
 
 func TestFlushReturnsTheErrorOfTheWriteThatCoversItsGeneration(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	var calls int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		calls++
@@ -118,7 +118,7 @@ func TestFlushReturnsTheErrorOfTheWriteThatCoversItsGeneration(t *testing.T) {
 func TestFinishedTurnAndResumeTokenAreStoredInOneSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}, nil))
 	var writes int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		writes++
@@ -140,7 +140,7 @@ func TestFinishedTurnAndResumeTokenAreStoredInOneSave(t *testing.T) {
 func TestSaveWritesTheBytesAgainAfterAFailedWrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old"}, nil))
 	var calls int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		calls++
@@ -161,7 +161,7 @@ func TestSaveWritesTheBytesAgainAfterAFailedWrite(t *testing.T) {
 func TestSaveRewritesAFileRemovedOutsideTheProcess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, os.Remove(path))
 
 	must(t, s.Save())
@@ -174,7 +174,7 @@ func TestSaveRewritesAFileRemovedOutsideTheProcess(t *testing.T) {
 func TestFailedWriteDoesNotOverwriteAConcurrentNewerValue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old"}, nil))
 	var calls int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		calls++
@@ -203,7 +203,7 @@ func TestFailedWriteDoesNotOverwriteAConcurrentNewerValue(t *testing.T) {
 func TestAFailedRevertIsReportedWithTheWriteError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old"}, nil))
 	errRevert := errors.New("injected revert failure")
 	var calls int
 	s.write = func(name string, data []byte, perm os.FileMode) error {

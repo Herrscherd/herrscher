@@ -13,7 +13,7 @@ func (h *Handler) serviceRestartRun(ctx context.Context, _ contracts.Input) (con
 		return contracts.Result{}, ErrServiceControlUnavailable
 	}
 	if err := h.up.Restart(ctx); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostServiceRestartFailed, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostServiceRestartFailed, clitext.Params{}, err)
 	}
 	return contracts.DataResult(h.text(clitext.HostServiceRestarting, nil)), nil
 }
@@ -25,10 +25,10 @@ func (h *Handler) serviceUpdateRun(ctx context.Context, input contracts.Input) (
 	pull := !input.Bool("no-pull")
 	version, err := h.up.Build(ctx, pull)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostServiceUpdateFailed, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostServiceUpdateFailed, clitext.Params{}, err)
 	}
 	if err := h.up.Restart(ctx); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostServiceRebuildFailed, clitext.Params{clitext.ParamVersion: version, clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostServiceRebuildFailed, clitext.Params{clitext.ParamVersion: version}, err)
 	}
 	reported := version
 	if reported == "" {

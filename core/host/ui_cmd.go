@@ -19,10 +19,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -73,12 +73,12 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnect
 		uiContributionsVerb(served, userServed),
 		uiCatalogVerb(served, userServed, operator, log),
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Param(uiRevisionParam, clitext.CmdParamUIRevision, false).Reads().Do(profiles.get),
-		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set),
-		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset),
+		contracts.New(uiFamily, uiPrefsGroup, "set").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set),
+		contracts.New(uiFamily, uiPrefsGroup, "reset").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset),
 		contracts.New(uiFamily, uiAppsGroup, "list").Help(clitext.CmdHelpUIAppsList).Reads().Do(apps.list(log)),
 		contracts.New(uiFamily, uiAppsGroup, "get").Help(clitext.CmdHelpUIAppsGet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).Reads().Do(apps.get),
-		contracts.New(uiFamily, uiAppsGroup, "set").Help(clitext.CmdHelpUIAppsSet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.set),
-		contracts.New(uiFamily, uiAppsGroup, "delete").Help(clitext.CmdHelpUIAppsDelete).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.delete),
+		contracts.New(uiFamily, uiAppsGroup, "set").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIAppsSet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.set),
+		contracts.New(uiFamily, uiAppsGroup, "delete").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIAppsDelete).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.delete),
 	}
 	rejected := func() []uiRejection {
 		_, left := checked()
@@ -337,7 +337,7 @@ type uiProfileRead struct {
 }
 
 func newUIProfiles(dir string, store *state.State) *uiProfiles {
-	logCleanup(atomicfile.SweepDir(dir, uiProfileSuffix))
+	logCleanup(sweepDirStaging(dir, uiProfileSuffix))
 	return &uiProfiles{dir: dir, store: store}
 }
 

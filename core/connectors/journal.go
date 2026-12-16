@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 const (
@@ -110,6 +110,40 @@ const (
 	OpAdd Op = "add"
 )
 
+// Reason is the closed code of why a journaled operation was refused, failed or pruned; the operator's language renders it.
+type Reason string
+
+const (
+	// ReasonRefused is an operation the access of the agent or the operator refused, for a cause the code does not name.
+	ReasonRefused Reason = "refused"
+	// ReasonOperatorOnly is an operation only the operator runs.
+	ReasonOperatorOnly Reason = "operator_only"
+	// ReasonJournalFull is an operation the full journal could not record.
+	ReasonJournalFull Reason = "journal_full"
+	// ReasonFailed is an operation the connector could not carry out, for a cause the code does not name.
+	ReasonFailed Reason = "failed"
+	// ReasonCopyNotPlaced is a copy whose staged file could not take the place of its target.
+	ReasonCopyNotPlaced Reason = "copy_not_placed"
+	// ReasonPruned is a prune of the journal, whose removed files the entry counts.
+	ReasonPruned Reason = "pruned"
+	// ReasonPathNotUTF8 is a local file name that is not valid UTF-8.
+	ReasonPathNotUTF8 Reason = "path_not_utf8"
+	// ReasonPathControl is a local file name holding a control character.
+	ReasonPathControl Reason = "path_control"
+	// ReasonPathInvisible is a local file name holding an invisible or format character.
+	ReasonPathInvisible Reason = "path_invisible"
+	// ReasonLocalSymlink is a session path that goes through a symbolic link.
+	ReasonLocalSymlink Reason = "local_symlink"
+	// ReasonLocalShortName is a session path with a segment shaped like a Windows short name.
+	ReasonLocalShortName Reason = "local_short_name"
+	// ReasonLocalPathProtected is a session path under .git or a file herrscher writes for the agent.
+	ReasonLocalPathProtected Reason = "local_path_protected"
+	// ReasonLocalPathOutside is a path that leaves the worktree of its session, or an operator path that is not absolute.
+	ReasonLocalPathOutside Reason = "local_path_outside"
+	// ReasonUnknownOperation is a request for an operation the connector does not declare; its name is not journaled.
+	ReasonUnknownOperation Reason = "unknown_operation"
+)
+
 // Outcome is how a journaled operation ended.
 type Outcome string
 
@@ -132,8 +166,7 @@ const (
 // same session left out just before it, past RefusalsPerWindow. Path is the
 // first path of the call; Paths holds every path of a call that names more
 // than one, each whole, so a path holding a space stays one path. Instance
-// keeps the key drive, which every journal written before the connectors
-// already used.
+// is the drive instance the call went through.
 type Entry struct {
 	Time        time.Time `json:"time"`
 	Incarnation string    `json:"incarnation,omitempty"`
@@ -145,7 +178,9 @@ type Entry struct {
 	Op          Op        `json:"op"`
 	Bytes       int64     `json:"bytes,omitempty"`
 	Outcome     Outcome   `json:"outcome"`
-	Reason      string    `json:"reason,omitempty"`
+	Reason      Reason    `json:"reason,omitempty"`
+	Cause       string    `json:"cause,omitempty"`
+	Count       int       `json:"count,omitempty"`
 	Suppressed  int       `json:"suppressed,omitempty"`
 	changes     bool
 }
@@ -216,12 +251,12 @@ func (j Journal) Reserve(ctx context.Context, incarnation string, now time.Time)
 	if incarnation == "" {
 		return nil
 	}
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	rates, err := j.loadRates()
+	rates, err := j.loadRates(root)
 	if err != nil {
 		return err
 	}
@@ -231,7 +266,7 @@ func (j Journal) Reserve(ctx context.Context, incarnation string, now time.Time)
 	}
 	rate.Operations++
 	rates[incarnation] = rate
-	return j.saveRates(prune(rates, incarnation, now))
+	return j.saveRates(root, prune(rates, incarnation, now))
 }
 
 // Append records one entry. It fails when the entry could not be written, and
@@ -242,45 +277,45 @@ func (j Journal) Append(ctx context.Context, entry Entry) error {
 }
 
 func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer release()
 	if entry.carriesNoData() && entry.Incarnation != "" {
-		keep, admitErr := j.admitRefusal(&entry)
+		keep, admitErr := j.admitRefusal(root, &entry)
 		if admitErr != nil || !keep {
 			return 0, admitErr
 		}
 	}
-	target := filepath.Join(j.dir, fileKey(entry.Incarnation)+activitySuffix)
+	name := fileKey(entry.Incarnation) + activitySuffix
 	if entry.reachedTheServiceAsWrite() {
-		target = filepath.Join(j.dir, fileKey(entry.Incarnation)+writesSuffix)
+		name = fileKey(entry.Incarnation) + writesSuffix
 	}
 	line, err := json.Marshal(entry)
 	if err != nil {
 		return 0, err
 	}
-	if rotateErr := rotateWhenFull(target); rotateErr != nil {
-		return 0, rotateErr
+	appended, err := jsonl.AppendRotatedIn(root, name, line, fileMode, entryRotation())
+	if appended.RotationDeferred != nil {
+		slog.Warn("connector journal rotation deferred", "family", j.family, "err", appended.RotationDeferred)
 	}
-	file, err := os.OpenFile(filepath.Clean(target), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
-	if err != nil {
-		return 0, err
-	}
-	written, writeErr := file.Write(append(line, '\n'))
-	return int64(written), errors.Join(writeErr, file.Close())
+	return int64(appended.Written), err
 }
 
-func (j Journal) lock(ctx context.Context) (func(), error) {
+func entryRotation() jsonl.Rotation {
+	return jsonl.Rotation{Bytes: journalRotateBytes, Generations: JournalGenerations}
+}
+
+func (j Journal) lock(ctx context.Context) (*os.Root, func(), error) {
 	if err := os.MkdirAll(j.dir, dirMode); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return filelock.Acquire(ctx, filepath.Join(j.dir, lockFile))
+	return lockDirIn(ctx, j.dir, lockFile)
 }
 
-func (j Journal) admitRefusal(entry *Entry) (bool, error) {
-	rates, err := j.loadRates()
+func (j Journal) admitRefusal(root *os.Root, entry *Entry) (bool, error) {
+	rates, err := j.loadRates(root)
 	if err != nil {
 		return false, err
 	}
@@ -293,7 +328,7 @@ func (j Journal) admitRefusal(entry *Entry) (bool, error) {
 		rate.Suppressed++
 	}
 	rates[entry.Incarnation] = rate
-	return keep, j.saveRates(prune(rates, entry.Incarnation, entry.Time))
+	return keep, j.saveRates(root, prune(rates, entry.Incarnation, entry.Time))
 }
 
 func current(rate sessionRate, now time.Time) sessionRate {
@@ -316,13 +351,9 @@ func windowEnded(rate sessionRate, now time.Time) bool {
 	return now.Sub(rate.Start) >= Window || now.Before(rate.Start)
 }
 
-func (j Journal) ratesPath() string {
-	return filepath.Join(j.dir, ratesFile)
-}
-
-func (j Journal) loadRates() (map[string]sessionRate, error) {
+func (j Journal) loadRates(root *os.Root) (map[string]sessionRate, error) {
 	rates := make(map[string]sessionRate)
-	raw, err := os.ReadFile(filepath.Clean(j.ratesPath()))
+	raw, err := root.ReadFile(ratesFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return rates, nil
 	}
@@ -336,38 +367,12 @@ func (j Journal) loadRates() (map[string]sessionRate, error) {
 	return rates, nil
 }
 
-func (j Journal) saveRates(rates map[string]sessionRate) error {
+func (j Journal) saveRates(root *os.Root, rates map[string]sessionRate) error {
 	raw, err := json.Marshal(rates)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(j.ratesPath(), raw, fileMode)
-}
-
-func generation(path string, index int) string {
-	if index == 0 {
-		return path
-	}
-	return path + "." + strconv.Itoa(index)
-}
-
-func rotateWhenFull(path string) error {
-	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if info.Size() < journalRotateBytes {
-		return nil
-	}
-	for index := JournalGenerations; index > 0; index-- {
-		if err := os.Rename(generation(path, index-1), generation(path, index)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
+	return atomicfile.WriteIn(root, ratesFile, raw, fileMode)
 }
 
 // Read returns the last entries that match filter, oldest first, at most
@@ -513,7 +518,7 @@ func (j Journal) RemoveGone(ctx context.Context, live []string) (Removal, error)
 }
 
 func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, error) {
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return Removal{}, err
 	}
@@ -528,7 +533,7 @@ func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, e
 		if key == operatorFile || !drop(key) {
 			continue
 		}
-		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Remove(filepath.Base(file.path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return removal, err
 		}
 		if !slices.Contains(removal.Keys, key) {
@@ -544,25 +549,24 @@ func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, e
 // sessions the daemon still holds, whose files are never removed whatever the
 // clock says; nil means the caller does not know them.
 func (j Journal) PruneWhenDue(ctx context.Context, now time.Time, live []string) error {
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	marker := filepath.Join(j.dir, pruneMarker)
-	if info, statErr := os.Stat(marker); statErr == nil && now.Sub(info.ModTime()) < pruneEvery && !now.Before(info.ModTime()) {
+	if info, statErr := root.Stat(pruneMarker); statErr == nil && now.Sub(info.ModTime()) < pruneEvery && !now.Before(info.ModTime()) {
 		return nil
 	}
-	if pruneErr := j.pruneFiles(now, live); pruneErr != nil {
+	if pruneErr := j.pruneFiles(root, now, live); pruneErr != nil {
 		return pruneErr
 	}
-	if writeErr := os.WriteFile(marker, nil, fileMode); writeErr != nil {
+	if writeErr := atomicfile.WriteIn(root, pruneMarker, nil, fileMode); writeErr != nil {
 		return writeErr
 	}
-	return os.Chtimes(marker, now, now)
+	return root.Chtimes(pruneMarker, now, now)
 }
 
-func (j Journal) pruneFiles(now time.Time, live []string) error {
+func (j Journal) pruneFiles(root *os.Root, now time.Time, live []string) error {
 	files, err := j.journalFiles()
 	if err != nil {
 		return err
@@ -583,20 +587,20 @@ func (j Journal) pruneFiles(now time.Time, live []string) error {
 		if key == operatorFile || kept[key] || now.Sub(newest[key]) <= JournalRetention {
 			continue
 		}
-		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Remove(filepath.Base(file.path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		removed[key] = true
 	}
-	return j.forgetLineage(func(incarnation string) bool {
+	return j.forgetLineage(root, func(incarnation string) bool {
 		key := fileKey(incarnation)
 		_, hadFiles := newest[key]
 		return !kept[key] && (removed[key] || !hadFiles)
 	})
 }
 
-func (j Journal) forgetLineage(gone func(string) bool) error {
-	records, err := j.loadLineage()
+func (j Journal) forgetLineage(root *os.Root, gone func(string) bool) error {
+	records, err := j.loadLineage(root)
 	if err != nil {
 		return err
 	}
@@ -610,20 +614,17 @@ func (j Journal) forgetLineage(gone func(string) bool) error {
 	if !changed {
 		return nil
 	}
-	return j.saveLineage(records)
+	return j.saveLineage(root, records)
 }
 
 func newestEntries(path string, filter Filter, limit int, log *Log) ([]Entry, error) {
 	var found []Entry
-	for index := 0; index <= JournalGenerations; index++ {
-		raw, err := os.ReadFile(filepath.Clean(generation(path, index)))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+	files := jsonl.New(path, fileMode, entryRotation()).Files()
+	for index := len(files) - 1; index >= 0; index-- {
+		lines, err := jsonl.Lines(files[index])
 		if err != nil {
 			return nil, err
 		}
-		lines := bytes.Split(bytes.TrimRight(raw, "\n"), []byte("\n"))
 		for line := len(lines) - 1; line >= 0; line-- {
 			if limit > 0 && len(found) == limit {
 				return found, nil

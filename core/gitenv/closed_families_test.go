@@ -20,7 +20,7 @@ type refusedCommand struct {
 }
 
 func TestAliasKeysAndUnknownVerbsAreRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	gitenvtest.Git(t, repo, "config", "alias.repofx", "fetch")
 	cases := []refusedCommand{
@@ -90,7 +90,7 @@ func requireRefusedCommand(t *testing.T, err error, tc refusedCommand) {
 }
 
 func TestGrepRefusesEveryOpenFilesInPagerForm(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	trap := trapScript(t, marker)
@@ -114,7 +114,7 @@ func TestGrepRefusesEveryOpenFilesInPagerForm(t *testing.T) {
 }
 
 func TestRawGitRunsTheOpenFilesPagerOnGrep(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	rawGit(t, repo, "grep", "-O"+trapScript(t, marker), "tre")
@@ -124,7 +124,7 @@ func TestRawGitRunsTheOpenFilesPagerOnGrep(t *testing.T) {
 }
 
 func TestCommandsDoNotRunTheDefaultHooksDirectory(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	hook := filepath.Join(repo, ".git", "hooks", "pre-commit")
@@ -141,7 +141,7 @@ func TestCommandsDoNotRunTheDefaultHooksDirectory(t *testing.T) {
 }
 
 func TestExtendRefusesEnvironmentConfigThatRunsAProgram(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	for _, key := range programKeys() {
 		probe := newProgramProbe(t, key)
@@ -159,7 +159,7 @@ func TestExtendRefusesEnvironmentConfigThatRunsAProgram(t *testing.T) {
 }
 
 func TestExtendRefusesAConfigParametersVariable(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	cmd := gitenv.Command(t.Context(), "-C", repo, "status", "--porcelain")
 	gitenv.Extend(cmd, []string{"GIT_CONFIG_PARAMETERS='core.pager=/bin/false'"})
@@ -170,7 +170,7 @@ func TestExtendRefusesAConfigParametersVariable(t *testing.T) {
 }
 
 func TestExtendKeepsAnOrdinaryEnvironmentKey(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	cmd := gitenv.Command(t.Context(), "-C", repo, "status", "--porcelain")
 	gitenv.Extend(cmd, []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=user.name", "GIT_CONFIG_VALUE_0=fixture"})
@@ -178,7 +178,7 @@ func TestExtendKeepsAnOrdinaryEnvironmentKey(t *testing.T) {
 }
 
 func TestCloneRefusesTheUploadPackKeyOnTheCommandLine(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	dest := filepath.Join(t.TempDir(), "dst")

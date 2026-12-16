@@ -28,19 +28,20 @@ const (
 )
 
 type hostPlacer struct {
-	messages      *hostMessages
-	lang          languageSource
-	warn          io.Writer
-	st            *state.State
-	layout        RuntimeLayout
-	local         *worktree.Worktreer
-	sourceVersion func() string
-	newRemote     func(runner.SSH, string) *worktree.Remote
-	cli           *clitext.Messages
-	waitLimit     time.Duration
-	pollInterval  time.Duration
-	queue         *admissionQueue
-	workspaces    agent.Workspaces
+	messages       *hostMessages
+	lang           languageSource
+	warn           io.Writer
+	st             *state.State
+	layout         RuntimeLayout
+	local          *worktree.Worktreer
+	sourceVersion  func() string
+	newRemote      func(runner.SSH, string) *worktree.Remote
+	binaryVerifier binaryVerifier
+	cli            *clitext.Messages
+	waitLimit      time.Duration
+	pollInterval   time.Duration
+	queue          *admissionQueue
+	workspaces     agent.Workspaces
 }
 
 type admissionQueue struct {
@@ -79,6 +80,8 @@ func (q *admissionQueue) leave(name string, ticket uint64) {
 	q.waiting[name] = line
 }
 
+type binaryVerifier func(ctx context.Context, transport runner.SSH, bin, digest string) error
+
 func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
 		cli:           cliMessages,
@@ -92,10 +95,11 @@ func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
 			return worktree.NewRemote(cliMessages, r, bin, instanceID)
 		},
-		waitLimit:    defaultHostWaitLimit,
-		pollInterval: defaultHostPollInterval,
-		queue:        newAdmissionQueue(),
-		workspaces:   workspaces,
+		binaryVerifier: runner.VerifyBinaryOver,
+		waitLimit:      defaultHostWaitLimit,
+		pollInterval:   defaultHostPollInterval,
+		queue:          newAdmissionQueue(),
+		workspaces:     workspaces,
 	}
 }
 
@@ -174,9 +178,6 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 	if host.KeyChanged != "" {
 		return nil, withDetail(errHostKeyChanged, fmt.Sprintf("host %q, pinned %s, now %s", name, host.HostKey, host.KeyChanged))
 	}
-	if host.HostKey == "" {
-		warnCatalog(p.warn, p.cli, p.lang, clitext.HostWarnUnpinned, clitext.Params{clitext.ParamHost: name})
-	}
 	if verifyErr := p.verifyBinary(ctx, host, transport); verifyErr != nil {
 		return nil, verifyErr
 	}
@@ -193,11 +194,7 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 }
 
 func (p hostPlacer) verifyBinary(ctx context.Context, host state.Host, transport runner.SSH) error {
-	if host.BinSHA256 == "" {
-		warnCatalog(p.warn, p.cli, p.lang, clitext.HostBinaryUnrecorded, clitext.Params{clitext.ParamHost: host.Name})
-		return nil
-	}
-	err := transport.VerifyBinary(ctx, host.Bin, host.BinSHA256)
+	err := p.binaryVerifier(ctx, transport, host.Bin, host.BinSHA256)
 	if err == nil || !runner.IsTransportFailure(err) {
 		return err
 	}
@@ -304,10 +301,10 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	}
 	origin, err := originOf(ctx, filepath.Join(p.st.WorkspaceRoot(), filepath.Base(repo)))
 	if err != nil {
-		return wrapHost(p.messages, err, "hosts.clone", map[string]any{"Project": project, "Host": name})
+		return wrapHost(p.messages, err, msgHostsClone, map[string]any{"Project": project, "Host": name})
 	}
 	if refuseErr := gitenv.RefuseCloneOrigin(origin); refuseErr != nil {
-		return wrapHost(p.messages, refuseErr, "hosts.clone", map[string]any{"Project": project, offerHostParam: name})
+		return wrapHost(p.messages, refuseErr, msgHostsClone, map[string]any{"Project": project, offerHostParam: name})
 	}
 	if _, cloneErr := capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
 		return cloneErr
@@ -334,22 +331,14 @@ func originOf(ctx context.Context, dir string) (string, error) {
 }
 
 func checkProject(host state.Host, project string) error {
-	if project == "" {
-		if restrictsProjects(host) {
-			return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
-		}
+	if host.AllProjects {
 		return nil
 	}
-	if !projectAllowed(host, project) {
+	if project == "" {
+		return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
+	}
+	if !slices.Contains(host.Projects, project) {
 		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, host.Name))
 	}
 	return nil
-}
-
-func restrictsProjects(host state.Host) bool {
-	return len(host.Projects) > 0 && !host.AllProjects
-}
-
-func projectAllowed(host state.Host, project string) bool {
-	return len(host.Projects) == 0 || slices.Contains(host.Projects, project)
 }

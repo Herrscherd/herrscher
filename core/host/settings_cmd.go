@@ -115,7 +115,7 @@ func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) cont
 }
 
 func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) contracts.Cmd {
-	return contracts.New(nsSettings, verbSettingsSet).
+	return contracts.New(nsSettings, verbSettingsSet).Access(nsSettings, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSettingsSet).
 		Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
 		Param(paramKey, clitext.CmdParamSettingsKey, true).
@@ -157,14 +157,14 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 		return "", err
 	}
 	if storedInVault(setting) {
-		return editVault(ctx, cliMessages, lang(), value != "", func(opened *vault.Vault) (string, error) {
+		return editVault(ctx, cliMessages, lang(), value != "", func(opened *vault.Editor) (string, error) {
 			if err := writeVaultSetting(opened, setting.Env, value); err != nil {
 				return "", err
 			}
 			return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: setting.Env}, opened.Home())
 		})
 	}
-	return editEnv(cliMessages, lang, file, setting.Env, clitext.HostEnvSet, edits, func(doc *envDocument) error {
+	return editEnv(cliMessages, lang, file, setting.Env, clitext.HostConfigSet, edits, func(doc *envDocument) error {
 		if value == "" {
 			doc.unset(setting.Env)
 			return nil
@@ -173,7 +173,7 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 	})
 }
 
-func writeVaultSetting(opened *vault.Vault, env, value string) error {
+func writeVaultSetting(opened *vault.Editor, env, value string) error {
 	name := vault.EnvName(env)
 	if value == "" {
 		err := opened.Remove(name)

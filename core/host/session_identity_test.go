@@ -17,7 +17,7 @@ func TestSessionInfoCarriesTheHostBranchAndAccountOfEachSession(t *testing.T) {
 		{Name: "alpha", Worktree: "/wt/alpha", Account: "work"},
 		{Name: "beta", Worktree: "/remote/beta", Host: "box", Account: "home"},
 	} {
-		if err := st.AddSession(sess); err != nil {
+		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -44,7 +44,7 @@ func TestSessionOverviewCarriesTheHostBranchAndAccountOfEachSession(t *testing.T
 		{Name: "alpha", Worktree: "/wt/alpha", Account: "work"},
 		{Name: "beta", Worktree: "/remote/beta", Host: "box", Account: "home"},
 	} {
-		if err := st.AddSession(sess); err != nil {
+		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

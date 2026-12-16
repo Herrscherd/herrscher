@@ -15,7 +15,7 @@ import (
 )
 
 func TestFetchRefusesTheUploadPackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", firingScript(t, marker))
@@ -24,16 +24,16 @@ func TestFetchRefusesTheUploadPackOfTheRepo(t *testing.T) {
 }
 
 func TestFetchUsesTheUploadPackOfTheGlobalConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"origin\"]\n\tuploadpack = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[remote \"origin\"]\n\tuploadpack = "+firingScript(t, marker)+"\n")
 	advanceOrigin(t, origin, "two")
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
 
 func TestFetchIgnoresTheReceivePackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "remote.origin.receivepack", firingScript(t, marker))
@@ -43,7 +43,7 @@ func TestFetchIgnoresTheReceivePackOfTheRepo(t *testing.T) {
 }
 
 func TestPushRefusesTheReceivePackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "remote.origin.receivepack", firingScript(t, marker))
@@ -52,16 +52,16 @@ func TestPushRefusesTheReceivePackOfTheRepo(t *testing.T) {
 }
 
 func TestPushUsesTheReceivePackOfTheGlobalConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"origin\"]\n\treceivepack = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[remote \"origin\"]\n\treceivepack = "+firingScript(t, marker)+"\n")
 	commitInClone(t, clone)
 	requireRunsThroughGitenv(t, clone, marker, "push", "origin", "HEAD:refs/heads/topic")
 }
 
 func TestLsRemoteRefusesTheUploadPackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", firingScript(t, marker))
@@ -69,7 +69,7 @@ func TestLsRemoteRefusesTheUploadPackOfTheRepo(t *testing.T) {
 }
 
 func TestTransportVerbsResetTheVcsOfTheRepoWithoutTheAllowList(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	gitenvtest.Git(t, clone, "config", "remote.origin.vcs", "trap")
 	for _, args := range [][]string{{"fetch", "origin"}, {"push", "origin", "HEAD:refs/heads/topic"}, {"ls-remote", "origin"}} {
@@ -87,7 +87,7 @@ func TestTransportVerbsResetTheVcsOfTheRepoWithoutTheAllowList(t *testing.T) {
 }
 
 func TestFetchCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	prependPath(t, helperNamed(t, "git-remote-trap", marker))
@@ -97,7 +97,7 @@ func TestFetchCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
 }
 
 func TestFetchCannotRunTheSSHCommandOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	prependPath(t, helperNamed(t, "ssh", ""))
@@ -107,17 +107,17 @@ func TestFetchCannotRunTheSSHCommandOfTheRepo(t *testing.T) {
 }
 
 func TestFetchUsesTheSSHCommandOfTheGlobalConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	prependPath(t, helperNamed(t, "ssh", ""))
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tsshCommand = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tsshCommand = "+firingScript(t, marker)+"\n")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", "127.0.0.1:"+origin)
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
 
 func TestFetchRefusesTheGitProxyOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", "git://127.0.0.1"+origin)
@@ -126,16 +126,16 @@ func TestFetchRefusesTheGitProxyOfTheRepo(t *testing.T) {
 }
 
 func TestFetchUsesTheGitProxyOfTheGlobalConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", "git://127.0.0.1"+origin)
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tgitProxy = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tgitProxy = "+firingScript(t, marker)+"\n")
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
 
 func TestStatusOfAPartialCloneDoesNotLazyFetchThroughTheUploadPackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	content := strings.Repeat("shared line of text\n", 40)
 	writeFixture(t, filepath.Join(origin, "a.txt"), content)
@@ -170,7 +170,7 @@ func TestStatusOfAPartialCloneDoesNotLazyFetchThroughTheUploadPackOfTheRepo(t *t
 }
 
 func TestFetchCannotRunTheCredentialHelperOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	marker := filepath.Join(t.TempDir(), "fired")
 	_, clone := originAndClone(t)
@@ -180,17 +180,17 @@ func TestFetchCannotRunTheCredentialHelperOfTheRepo(t *testing.T) {
 }
 
 func TestFetchUsesTheCredentialHelperOfTheGlobalConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	marker := filepath.Join(t.TempDir(), "fired")
 	_, clone := originAndClone(t)
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[credential]\n\thelper = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[credential]\n\thelper = "+firingScript(t, marker)+"\n")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", unauthorisedServer(t).URL+"/repo.git")
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
 
 func TestFetchCannotRunTheAskPassOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	marker := filepath.Join(t.TempDir(), "fired")
 	_, clone := originAndClone(t)
@@ -200,7 +200,7 @@ func TestFetchCannotRunTheAskPassOfTheRepo(t *testing.T) {
 }
 
 func TestFetchCannotOpenTheExtTransportOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "protocol.ext.allow", "always")
@@ -209,7 +209,7 @@ func TestFetchCannotOpenTheExtTransportOfTheRepo(t *testing.T) {
 }
 
 func TestFetchCannotOpenTheExtTransportThroughInsteadOf(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "protocol.ext.allow", "always")
@@ -219,7 +219,7 @@ func TestFetchCannotOpenTheExtTransportThroughInsteadOf(t *testing.T) {
 }
 
 func TestPushCannotOpenTheExtTransportThroughPushInsteadOf(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "config", "protocol.ext.allow", "always")
@@ -229,7 +229,7 @@ func TestPushCannotOpenTheExtTransportThroughPushInsteadOf(t *testing.T) {
 }
 
 func TestPushCannotRunThePrePushHookOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	_, control := originAndClone(t)
 	gitenvtest.Git(t, control, "config", "core.hooksPath", hooksWithPrePush(t, marker))
@@ -244,28 +244,28 @@ func TestPushCannotRunThePrePushHookOfTheRepo(t *testing.T) {
 }
 
 func TestPushUsesTheHooksPathOfTheGlobalConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\thooksPath = "+hooksWithPrePush(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\thooksPath = "+hooksWithPrePush(t, marker)+"\n")
 	commitInClone(t, clone)
 	requireRunsThroughGitenv(t, clone, marker, "push", "origin", "HEAD:refs/heads/topic")
 }
 
 func TestPushRefusesTheRecurseSubmodulesOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	requireRefusal(t, gitenv.Command(t.Context(), "-C", clone, "push", "--recurse-submodules=on-demand", "origin", "HEAD:refs/heads/topic"), "recurse-submodules")
 }
 
 func TestFetchRefusesTheRecurseSubmodulesOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	requireRefusal(t, gitenv.Command(t.Context(), "-C", clone, "fetch", "--recurse-submodules", "origin"), "recurse-submodules")
 }
 
 func TestPushDisablesRecursionIntoSubmodulesOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	controlBare, controlInner, control := pushRecursionFixture(t)
 	gitenvtest.Git(t, control, "config", "push.recurseSubmodules", "on-demand")
 	rawGit(t, control, "push", "origin", "HEAD:refs/heads/topic")
@@ -291,7 +291,7 @@ func hasObject(t *testing.T, repo, sha string) bool {
 func TestFetchDisablesRecursionIntoSubmodulesOfTheRepo(t *testing.T) {
 	for _, key := range []string{"submodule.recurse", "fetch.recurseSubmodules"} {
 		t.Run(key, func(t *testing.T) {
-			isolateGitConfig(t)
+			gitenvtest.IsolateConfig(t)
 			fixture := newSubmoduleFixture(t, 2)
 			fixture.bumpSubmodule(t)
 			for _, clone := range fixture.clones {
@@ -308,7 +308,7 @@ func TestFetchDisablesRecursionIntoSubmodulesOfTheRepo(t *testing.T) {
 }
 
 func TestRevParseOfAPartialCloneDoesNotLazyFetchThroughTheUploadPackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	advanceOrigin(t, origin, "one")
 	gitenvtest.Git(t, origin, "config", "uploadpack.allowFilter", "true")
@@ -320,7 +320,7 @@ func TestRevParseOfAPartialCloneDoesNotLazyFetchThroughTheUploadPackOfTheRepo(t 
 }
 
 func TestPairsAppendedToAHardenedCommandKeepItsHardening(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	cmd := gitenv.CommandIn(t.Context(), clone, "config", "--get", "x.probe")
 	gitenv.Extend(cmd, []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=x.probe", "GIT_CONFIG_VALUE_0=hello"})

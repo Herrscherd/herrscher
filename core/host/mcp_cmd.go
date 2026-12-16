@@ -39,7 +39,7 @@ type mcpWeightRequest struct {
 }
 
 func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) contracts.Cmd {
-	return contracts.New(nsMCP, verbWeight).
+	return contracts.New(nsMCP, verbWeight).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpToolWeight).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
 		Param(paramMCPDeep, clitext.CmdParamToolWeightDeep, false).
@@ -159,8 +159,7 @@ func mcpWeightLine(text *clitext.Translator, result mcpweight.Result) string {
 	line := text.Text(clitext.ToolWeightFailed, clitext.Params{
 		clitext.ParamName:      result.Name,
 		clitext.ParamTransport: result.Transport,
-		clitext.ParamReason:    text.Text(mcpWeightCauseKey(result.Cause), nil),
-	})
+	}) + clitext.DetailOf(text, text.Text(mcpWeightCauseKey(result.Cause), nil))
 	return withServerStderr(text, line, result.Stderr)
 }
 
@@ -176,9 +175,8 @@ func mcpMeasuredLine(text *clitext.Translator, result mcpweight.Result) string {
 		return line
 	}
 	stopped := text.Text(clitext.ToolWeightStopped, clitext.Params{
-		clitext.ParamName:   result.Name,
-		clitext.ParamReason: text.Text(mcpWeightCauseKey(result.Cause), nil),
-	})
+		clitext.ParamName: result.Name,
+	}) + clitext.DetailOf(text, text.Text(mcpWeightCauseKey(result.Cause), nil))
 	return withServerStderr(text, line+"\n"+stopped, result.Stderr)
 }
 

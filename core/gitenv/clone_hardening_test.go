@@ -10,7 +10,7 @@ import (
 )
 
 func TestCloneRefusesTheRecurseSubmodulesOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	for _, option := range []string{"--recurse-submodules", "--recurse-submodules=on-demand", "--recursive"} {
 		t.Run(option, func(t *testing.T) {
@@ -20,7 +20,7 @@ func TestCloneRefusesTheRecurseSubmodulesOption(t *testing.T) {
 }
 
 func TestCloneRefusesAConfigOptionThatSetsAHookPath(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	marker := filepath.Join(t.TempDir(), "fired")
 	hooks := hooksWithHook(t, "post-checkout", marker)
@@ -64,7 +64,7 @@ func TestCloneRefusesAConfigOptionThatSetsAHookPath(t *testing.T) {
 }
 
 func TestCloneRefusesAConfigKeyThatSteersTheTransport(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	cases := []struct {
 		name, key, value string
@@ -87,7 +87,7 @@ func TestCloneRefusesAConfigKeyThatSteersTheTransport(t *testing.T) {
 }
 
 func TestCloneRefusesATemplateDirThatWouldRunAHook(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	marker := filepath.Join(t.TempDir(), "fired")
 	template := t.TempDir()
@@ -107,7 +107,7 @@ func TestCloneRefusesATemplateDirThatWouldRunAHook(t *testing.T) {
 }
 
 func TestCloneKeepsAConfigOptionThatSetsNoTransportKey(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	clone := filepath.Join(t.TempDir(), "clone")
 	if out, err := gitenv.Command(t.Context(), "clone", "-q", "-c", "user.name=fixture", origin, clone).CombinedOutput(); err != nil {

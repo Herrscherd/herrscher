@@ -93,7 +93,7 @@ func (v *connectorVerbs) addCommand() contracts.Cmd {
 		ValueParam(paramConnectorKind, clitext.CmdParamConnectorKind, false).
 		ValueParam(paramConnectorFolders, clitext.CmdParamConnectorFolders, false).
 		ValueParam(paramConnectorAgents, clitext.CmdParamConnectorAgents, false).
-		Param(connDefaultParam, clitext.CmdParamConnectorDefault, false)
+		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false)
 	for _, key := range v.settingKeys() {
 		builder = builder.ValueParam(key, v.settingHelp(key), false)
 	}

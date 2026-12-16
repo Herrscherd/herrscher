@@ -45,8 +45,8 @@ func (d *sessionDriver) setVerdict(req approval.Request, risk approval.Risk) {
 
 func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req approval.Request, deadline time.Time) {
 	opts := approvalChoices(approvalID, req)
-	prompt := d.hostText("approval.prompt", requestParams(req))
-	hint := d.hostText("approval.hint", map[string]any{commandParam: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
+	prompt := d.hostText(msgApprovalPrompt, requestParams(req))
+	hint := d.hostText(msgApprovalHint, map[string]any{commandParam: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
 	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
 	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
 	for _, gateway := range d.gateways {

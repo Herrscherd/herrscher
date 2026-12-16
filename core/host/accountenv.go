@@ -32,7 +32,7 @@ func accountRoot(messages *hostMessages, req BackendRequest) (string, error) {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", wrapHost(messages, err, "account.home", nil)
+		return "", wrapHost(messages, err, msgAccountHome, nil)
 	}
 	return accounts.DefaultRoot(home), nil
 }
@@ -111,11 +111,11 @@ func gatewayProfileEnv(ctx context.Context, messages *hostMessages, preparer con
 	}
 	preparation, err := preparer.PrepareGateway(ctx, contracts.GatewayRoute{BaseURL: grant.BaseURL + gateway.BaseURLSuffix, Token: grant.Token, SessionDir: sessionDir})
 	if err != nil {
-		return nil, wrapHost(messages, err, "account.gateway_prepare", nil)
+		return nil, wrapHost(messages, err, msgAccountGatewayPrepare, nil)
 	}
 	env, err := contracts.ApplyGatewayPreparation(sessionDir, preparation, nil)
 	if err != nil {
-		return nil, wrapHost(messages, err, "account.gateway_apply", nil)
+		return nil, wrapHost(messages, err, msgAccountGatewayApply, nil)
 	}
 	return env, nil
 }
@@ -123,18 +123,18 @@ func gatewayProfileEnv(ctx context.Context, messages *hostMessages, preparer con
 func makeProxyHome(messages *hostMessages, profileDir string) error {
 	root, err := os.OpenRoot(profileDir)
 	if err != nil {
-		return wrapHost(messages, err, "account.profile_open", nil)
+		return wrapHost(messages, err, msgAccountProfileOpen, nil)
 	}
 	defer closeRead(root)
 	if mkErr := root.Mkdir(proxyHomeDir, proxyDirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
-		return wrapHost(messages, mkErr, "account.proxy_home_create", nil)
+		return wrapHost(messages, mkErr, msgAccountProxyHomeCreate, nil)
 	}
 	info, err := root.Lstat(proxyHomeDir)
 	if err != nil {
-		return wrapHost(messages, err, "account.proxy_home_create", nil)
+		return wrapHost(messages, err, msgAccountProxyHomeCreate, nil)
 	}
 	if !info.IsDir() {
-		return wrapHost(messages, contracts.ErrGatewayPreparationPath, "account.proxy_home_create", nil)
+		return wrapHost(messages, contracts.ErrGatewayPreparationPath, msgAccountProxyHomeCreate, nil)
 	}
 	return nil
 }
@@ -147,11 +147,8 @@ func mergeInto(dst, src map[string]string) {
 
 func persistedSessions(messages *hostMessages) ([]state.Session, error) {
 	persisted, err := state.ReadState(DefaultStatePath())
-	if _, refused := errors.AsType[*state.IncompatibleFormatError](err); refused {
-		return nil, err
-	}
 	if err != nil {
-		return nil, wrapHost(messages, err, "session.read", nil)
+		return nil, wrapHost(messages, err, msgSessionRead, nil)
 	}
 	return persisted.SnapshotSessions(), nil
 }
@@ -207,7 +204,7 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 	}
 	creds, err := loadGatewayCreds(getenv)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.model", map[string]any{modelParam: entry.ID})
+		return nil, noRelease, wrapHost(messages, err, msgGatewayModel, map[string]any{modelParam: entry.ID})
 	}
 	env := gatewayEnvFor(entry.Vendor, creds, entry.Arg)
 	if len(env) == 0 {
@@ -215,12 +212,12 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 	}
 	upstream, err := url.Parse(creds.BaseURL())
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
 	grant, err := keys.Grant(route, daemonLease(connectionGatewayPrefix+entry.Vendor, owner))
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayKeyProxy, nil)
 	}
 	return gatewayEnvThroughProxy(entry.Vendor, env, grant), grant.Release, nil
 }

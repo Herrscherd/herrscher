@@ -28,7 +28,7 @@ func addPersonCommands(reg *cli.Registry, messages *hostMessages, cliMessages *c
 }
 
 func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("person", "add").
+	return contracts.New("person", "add").Access("person", contracts.LevelAdmin).
 		Help(clitext.CmdHelpPersonAdd).
 		ValueParam("id", clitext.CmdParamPersonID, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -48,7 +48,7 @@ func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 }
 
 func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("person", "link").
+	return contracts.New("person", "link").Access("person", contracts.LevelAdmin).
 		Help(clitext.CmdHelpPersonLink).
 		ValueParam("id", clitext.CmdParamPersonID, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -72,7 +72,7 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	}
 	for _, identity := range identities {
 		if owner, linked := store.PersonOf(identity); linked && owner != personID {
-			return "", wrapHost(messages, state.ErrIdentityLinked, "person.identity_linked", map[string]any{nameParam: identity})
+			return "", wrapHost(messages, state.ErrIdentityLinked, msgPersonIdentityLinked, map[string]any{nameParam: identity})
 		}
 	}
 	person, err := store.LinkIdentities(personID, identities)
@@ -83,7 +83,7 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 }
 
 func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("person", "list").
+	return contracts.New("person", "list").Reads().
 		Help(clitext.CmdHelpPersonList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listPeople(cliMessages, lang(), store, in.JSON))
@@ -140,9 +140,9 @@ func validIdentity(identity string) bool {
 func personStoreError(messages *hostMessages, err error, personID string) error {
 	switch {
 	case errors.Is(err, state.ErrPersonExists):
-		return wrapHost(messages, err, "person.exists", map[string]any{nameParam: personID})
+		return wrapHost(messages, err, msgPersonExists, map[string]any{nameParam: personID})
 	case errors.Is(err, state.ErrUnknownPerson):
-		return wrapHost(messages, err, "person.unknown", map[string]any{nameParam: personID})
+		return wrapHost(messages, err, msgPersonUnknown, map[string]any{nameParam: personID})
 	}
 	return err
 }

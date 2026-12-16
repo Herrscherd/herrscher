@@ -60,7 +60,7 @@ func TestAReadOnlyMemberForgetsInAnOpenMemoryProjectEvenInAGovernedProject(t *te
 	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := forgetAs(st, authz.Principal{ID: "chat:2", Session: "learns"}); errors.Is(err, errProjectRoleTooLow) {

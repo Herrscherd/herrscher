@@ -97,7 +97,7 @@ func spawnEnvFor(messages *hostMessages, entry CatalogEntry, getenv func(string)
 	}
 	creds, err := loadGatewayCreds(getenv)
 	if err != nil {
-		return nil, wrapHost(messages, err, "gateway.model", map[string]any{modelParam: entry.ID})
+		return nil, wrapHost(messages, err, msgGatewayModel, map[string]any{modelParam: entry.ID})
 	}
 	env := gatewayEnvFor(entry.Vendor, creds, entry.Arg)
 	if len(env) == 0 {

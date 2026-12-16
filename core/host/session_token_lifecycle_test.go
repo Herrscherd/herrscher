@@ -60,7 +60,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	if !sessionTab.tokenMatches("doomed", doomedSeedToken) {
 		t.Fatal("the seed token is refused before the session is removed, the check below would prove nothing")
 	}
-	if _, err := h.Dispatch(t.Context(), []string{"session", verb}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(t.Context()), []string{"session", verb}); err != nil {
 		t.Fatalf("session %s: %v", verb, err)
 	}
 

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -114,6 +115,39 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 	}
 	if len(views[0].Files) != 1 || views[0].Files[0].Path != "frame.go" || views[0].Files[0].Added != 2 {
 		t.Fatalf("files = %+v", views[0].Files)
+	}
+}
+
+func TestCheckpointsRefusesASessionWithNoWorktreeWithItsOwnNotice(t *testing.T) {
+	st := checkpointState(t, "")
+	reg := checkpointRegistry(st, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+
+	_, err := reg.Dispatch(context.Background(), []string{nsSession, verbCheckpoints, "--name", "alpha"})
+	if !errors.Is(err, errNotCheckpointable) {
+		t.Fatalf("err = %v, want the not-checkpointable cause", err)
+	}
+	noticed, ok := errors.AsType[contracts.NoticeError](err)
+	if !ok {
+		t.Fatalf("err = %v carries no typed notice: a generic refusal reached the caller", err)
+	}
+	notice := noticed.Notice()
+	if notice.Code != contracts.CodeSessionNotCheckpointable {
+		t.Fatalf("notice code = %v, want CodeSessionNotCheckpointable", notice.Code)
+	}
+	if len(notice.Args) != 1 || fmt.Sprint(notice.Args[0].Value()) != "alpha" {
+		t.Fatalf("notice args = %v, want the session name alpha", describeNoticeArgs(notice.Args))
+	}
+}
+
+func TestSessionNotCheckpointableRendersInTheCallerLanguage(t *testing.T) {
+	refusal := &sessionNotCheckpointableError{Name: "alpha"}
+	messages := newHostMessages()
+
+	if got, want := refusal.render(messages, i18n.English), `session "alpha" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host`; got != want {
+		t.Errorf("english = %q, want %q", got, want)
+	}
+	if got, want := refusal.render(messages, i18n.French), "la session « alpha » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"; got != want {
+		t.Errorf("french = %q, want %q", got, want)
 	}
 }
 

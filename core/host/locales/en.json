@@ -153,6 +153,11 @@
     "other": "session \"{{.Name}}\""
   },
   {
+    "id": "session.not_checkpointable",
+    "description": "A session that runs in no worktree of its own, is a scratch session, or runs on another host has no checkpoints: Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
+  },
+  {
     "id": "session.turn_in_flight",
     "description": "A session whose rewind is refused while one of its turns runs, Name names the session",
     "other": "the session \"{{.Name}}\" has a turn in progress: interrupt it (esc) before rewinding"
@@ -907,6 +912,11 @@
     "id": "warn.approvals_state_rule",
     "description": "A stored approval rule no longer parses and is dropped",
     "other": "approvals: state rule \"{{.Rule}}\" dropped, it no longer applies"
+  },
+  {
+    "id": "warn.approvals_locked_rule",
+    "description": "A rule locked by the configuration no longer parses and is not enforced",
+    "other": "approvals: locked rule \"{{.Rule}}\" ignored, it does not parse"
   },
   {
     "id": "warn.context_limit_env",

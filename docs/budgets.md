@@ -17,6 +17,8 @@ There are four caps. Every one of them is **`0` = uncapped**.
 | `cohort_cost_cap` | USD | The whole cohort. |
 | `cohort_token_cap` | Total tokens | The whole cohort. |
 
+The subscription switch (`approve defaults --subscriptions`) applies to all four caps. A session whose connection is a subscription login counts toward them only when the switch is on: with it off, its cost and its tokens are left out of the session and cohort caps alike, and the day cost cap (`day_cost`, dollars only) leaves its cost out too.
+
 A **cohort** is the session's whole parent forest: the gate climbs `Parent` up to the root
 ancestor, then walks the entire subtree from there, summing usage over every member. So a
 lead session and everything it delegated share one cohort budget. The climb and the walk

@@ -114,6 +114,7 @@ type Session struct {
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
+	ClosedAgents            []ClosedAgent              `json:"closedAgents,omitempty"`
 	PullRequestState        contracts.PullRequestState `json:"pullRequestState,omitempty"`
 	PullRequestDraft        bool                       `json:"pullRequestDraft,omitempty"`
 	PullRequestURL          string                     `json:"pullRequestUrl,omitempty"`
@@ -189,10 +190,12 @@ type State struct {
 	Approvals []string `json:"approvals,omitempty"`
 	// ApprovalTimeout bounds how long a pending request waits for a human.
 	// Empty is five minutes.
-	ApprovalTimeout string    `json:"approvalTimeout,omitempty"`
-	Sessions        []Session `json:"sessions"`
-	StatusMessageID string    `json:"statusMessageID,omitempty"`
-	InstanceID      string    `json:"instanceID,omitempty"`
+	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
+	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
+	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	Sessions            []Session `json:"sessions"`
+	StatusMessageID     string    `json:"statusMessageID,omitempty"`
+	InstanceID          string    `json:"instanceID,omitempty"`
 	// Schedules holds the proactive schedules. They live here rather than in a
 	// store of their own because state.json is already rewritten on every turn
 	// (each reply folds its resume token back in): putting them here does not
@@ -229,6 +232,8 @@ type State struct {
 	SelfRestarts map[string]time.Time `json:"selfRestarts,omitempty"`
 	// RestartResumes are the sessions whose turn asked for the restart, told to carry on once the daemon is back.
 	RestartResumes []string `json:"restartResumes,omitempty"`
+	ApprovalDay    string   `json:"approvalDay,omitempty"`
+	ApprovalCount  int      `json:"approvalCount,omitempty"`
 }
 
 // RoleAssignment is one principal's role, plus a name a human can read.
@@ -322,6 +327,7 @@ func readState(path string, opts ...Option) (*State, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, err
 	}
+	fresh.revalidateExecutionDefaults()
 	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
 		return nil, err

@@ -48,10 +48,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	defer cancel()
 	conn, err := dialCommandSocket(dialCtx, messages, layout, path)
 	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return "", true, ctxErr
-		}
-		return "", false, nil
+		return dialFailure(ctx, messages, err, path)
 	}
 	defer closeRead(conn)
 	stopClose := closeOnDone(ctx, conn)
@@ -84,6 +81,16 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 		return "", true, errCommandSocketEmpty
 	}
 	return *resp.Ok, true, nil
+}
+
+func dialFailure(ctx context.Context, messages *hostMessages, err error, path string) (string, bool, error) {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return "", true, ctxErr
+	}
+	if socketAbsent(err) {
+		return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketAbsent, map[string]any{pathParam: path})
+	}
+	return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path, detailParam: err})
 }
 
 func commandFailure(resp cmdResponse) error {

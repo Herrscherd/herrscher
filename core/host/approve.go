@@ -85,6 +85,10 @@ type approvalRules interface {
 	AddApprovalRule(rendered string) error
 }
 
+type approvalLedger interface {
+	RecordApproval(now time.Time) error
+}
+
 type riskJudge func(ctx context.Context, req approval.Request) (approval.Risk, error)
 
 // PendingApproval is one waiting request, as an operator sees it.
@@ -101,6 +105,7 @@ type approvalTable struct {
 	m        map[string]*pendingApproval
 	judge    riskJudge
 	rules    approvalRules
+	ledger   approvalLedger
 	warn     io.Writer
 	messages *hostMessages
 	lang     languageSource
@@ -119,6 +124,20 @@ func newApprovalTable(warn io.Writer) *approvalTable {
 func (t *approvalTable) withRules(rules approvalRules) *approvalTable {
 	t.rules = rules
 	return t
+}
+
+func (t *approvalTable) withLedger(ledger approvalLedger) *approvalTable {
+	t.ledger = ledger
+	return t
+}
+
+func (t *approvalTable) countGrant(answer approvalAnswer) {
+	if t.ledger == nil || answer.decision() != approval.Allow {
+		return
+	}
+	if err := t.ledger.RecordApproval(time.Now()); err != nil {
+		warnTo(t.messages, t.warn, t.lang(), msgApprovalLedgerFailed, map[string]any{"Error": err.Error()})
+	}
 }
 
 func (t *approvalTable) withMessages(messages *hostMessages, lang languageSource) *approvalTable {
@@ -348,6 +367,14 @@ func (t *approvalTable) requestOf(approvalID string) (approval.Request, bool) {
 }
 
 func settleApproval(approvals *approvalTable, approvalID string, answer approvalAnswer) bool {
+	if !deliverApproval(approvals, approvalID, answer) {
+		return false
+	}
+	approvals.countGrant(answer)
+	return true
+}
+
+func deliverApproval(approvals *approvalTable, approvalID string, answer approvalAnswer) bool {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	pending := approvals.m[approvalID]
@@ -445,20 +472,39 @@ func pendingApprovals(approvals *approvalTable) []PendingApproval {
 	return out
 }
 
-func answerApprovalPick(approvals *approvalTable, session, value string) bool {
+func answerApprovalPick(approvals *approvalTable, session, value string) (bool, error) {
 	if !strings.HasPrefix(value, approvalPickPrefix) {
-		return false
+		return false, nil
 	}
 	approvalID, answer, ok := parseApprovalPick(value)
 	if !ok {
-		return true
+		return false, errApprovalPickMalformed
 	}
 	answer.reason = strings.TrimSpace(answer.reason)
 	if owner, known := approvalSession(approvals, approvalID); known && owner != session {
-		return true
+		return false, nil
 	}
-	settleApproval(approvals, approvalID, answer)
-	return true
+	if !settleApproval(approvals, approvalID, answer) {
+		return false, &requestNotWaitingError{ID: approvalID}
+	}
+	return true, nil
+}
+
+func approvalPickMalformed(value string) bool {
+	if !strings.HasPrefix(value, approvalPickPrefix) {
+		return false
+	}
+	_, _, ok := parseApprovalPick(value)
+	return !ok
+}
+
+func approvalPickNotOwned(approvals *approvalTable, session, value string) bool {
+	approvalID, _, ok := parseApprovalPick(value)
+	if !ok {
+		return false
+	}
+	owner, known := approvalSession(approvals, approvalID)
+	return known && owner != session
 }
 
 func parseApprovalPick(value string) (string, approvalAnswer, bool) {

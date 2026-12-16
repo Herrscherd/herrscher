@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -37,19 +38,14 @@ const (
 	boundParam    = "Bound"
 )
 
-const (
-	hookAnswerMargin   = 30 * time.Second
-	bridgeAnswerMargin = 60 * time.Second
-)
-
 // HookAnswerWait is the longest an approval hook waits for its answer, so a CLI must let the hook run longer.
 func HookAnswerWait() time.Duration {
-	return agent.HookWait - hookAnswerMargin
+	return agent.HookWait - state.HookAnswerMargin
 }
 
 // BridgeApprovalWait is how long the bridge waits for an approval answer: below the hook's own bound, so the refusal the operator sees is the bridge's.
 func BridgeApprovalWait() time.Duration {
-	return agent.HookWait - bridgeAnswerMargin
+	return agent.HookWait - state.BridgeAnswerMargin
 }
 
 const modelParam = "Model"

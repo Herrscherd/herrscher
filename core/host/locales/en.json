@@ -163,6 +163,16 @@
     "other": "command socket: decode response"
   },
   {
+    "id": "command.socket_absent",
+    "description": "No daemon listens on its command socket, Path names that socket",
+    "other": "no herrscher daemon is listening on its command socket {{.Path}}"
+  },
+  {
+    "id": "command.socket_dial",
+    "description": "The command socket exists but its daemon refuses or drops the connection, Path names that socket, Detail carries the cause",
+    "other": "command socket {{.Path}}: the daemon refused or dropped the connection: {{.Detail}}"
+  },
+  {
     "id": "compaction.at",
     "description": "A compaction failure at the threshold, Detail carries the cause",
     "other": "compactAt"
@@ -1074,9 +1084,29 @@
     "other": "herrscher: {{.Request}} was denied: session \"{{.Session}}\" already has {{.Limit}} tool calls waiting for a human, which is the limit; wait for those to be answered, and ask about fewer things at once"
   },
   {
+    "id": "approval.pick_not_owned",
+    "description": "A session tried to answer a tool request that belongs to another session, Session names the session that tried",
+    "other": "herrscher: session \"{{.Name}}\" cannot answer this tool request: it belongs to another session"
+  },
+  {
+    "id": "approval.pick_malformed",
+    "description": "A session sent an answer to a tool request that does not read as one, Name names the session that sent it",
+    "other": "herrscher: session \"{{.Name}}\" sent a malformed answer to a tool request"
+  },
+  {
+    "id": "approval.request_not_waiting",
+    "description": "A session or an operator answered a tool request that is no longer waiting, because it was already answered or its deadline passed, Request names it",
+    "other": "herrscher: no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
+  },
+  {
     "id": "approval.operator_refused",
     "description": "The operator refused a tool request and gave a reason, which the agent receives, Reason carries that reason",
     "other": "herrscher: the operator refused"
+  },
+  {
+    "id": "approval.ledger_failed",
+    "description": "The answer was delivered but the count of the day's approvals could not be saved, Error names the cause",
+    "other": "approvals: the answer was delivered but the count of today's approvals could not be saved: {{.Error}}"
   },
   {
     "id": "approval.session_not_running",

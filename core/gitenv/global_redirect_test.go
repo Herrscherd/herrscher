@@ -10,7 +10,7 @@ import (
 )
 
 func TestCommandRefusesAGlobalOptionThatRedirectsGit(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	elsewhere := t.TempDir()
 	spellings := [][]string{
@@ -36,7 +36,7 @@ func TestCommandRefusesAGlobalOptionThatRedirectsGit(t *testing.T) {
 }
 
 func TestCommandStillRunsANormalCommandInTheProtectedRepository(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	out, err := gitenv.Command(t.Context(), "-C", repo, "rev-parse", "--is-inside-work-tree").Output()
 	if err != nil {

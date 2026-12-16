@@ -11,7 +11,7 @@ import (
 )
 
 func TestASymbolicGitDirWhoseWorktreeLeavesTheWorktreeIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	elsewhere := gitenvtest.NewRepo(t, "main")
 	gitenvtest.Git(t, elsewhere, "config", "core.worktree", "../")
 	work := t.TempDir()
@@ -26,7 +26,7 @@ func TestASymbolicGitDirWhoseWorktreeLeavesTheWorktreeIsRefused(t *testing.T) {
 }
 
 func TestAGitFileWhoseGitDirPassesThroughASymlinkOutOfTheWorktreeIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	elsewhere := gitenvtest.NewRepo(t, "main")
 	gitenvtest.Git(t, elsewhere, "config", "core.worktree", "../")
 	work := t.TempDir()

@@ -23,14 +23,18 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 		answered bool
 	}{
 		{name: "own session answers", owner: "alpha", clicker: "alpha", swallowd: true, answered: true},
-		{name: "other session cannot answer", owner: "alpha", clicker: "beta", swallowd: true, answered: false},
+		{name: "other session cannot answer", owner: "alpha", clicker: "beta", swallowd: false, answered: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newTestPendingApproval(tc.owner)
 			defer registerTestApproval(t, approvalTab, p)()
-			if got := answerApprovalPick(approvalTab, tc.clicker, approvalPickPrefix+p.id+":allow"); got != tc.swallowd {
-				t.Fatalf("answerApprovalPick = %v, want %v", got, tc.swallowd)
+			handled, err := answerApprovalPick(approvalTab, tc.clicker, approvalPickPrefix+p.id+":allow")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if handled != tc.swallowd {
+				t.Fatalf("answerApprovalPick handled = %v, want %v", handled, tc.swallowd)
 			}
 			assertSettlement(t, p, tc.answered)
 		})

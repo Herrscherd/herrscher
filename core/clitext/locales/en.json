@@ -2454,6 +2454,11 @@
     "other": "add a rule or remove one with --rm; list them with `approve rules`; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights"
   },
   {
+    "id": "cli.help.cmd.approve.granted",
+    "description": "Help of the command approve granted",
+    "other": "list the approvals granted today"
+  },
+  {
     "id": "cli.help.cmd.approve.rules",
     "description": "Help of the command approve rules",
     "other": "list the rules: the session's own with no argument, the session's with --session, the global ones for the operator"
@@ -3889,6 +3894,21 @@
     "id": "cli.host.fault.command_socket_empty",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket empty)",
     "other": "command socket: empty response"
+  },
+  {
+    "id": "cli.host.fault.command_socket_absent",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket absent)",
+    "other": "no daemon listens on the command socket"
+  },
+  {
+    "id": "cli.host.fault.approval_not_owned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval not owned)",
+    "other": "approval belongs to another session"
+  },
+  {
+    "id": "cli.host.fault.approval_pick_malformed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval pick malformed)",
+    "other": "the answer to a tool request is malformed: copy the value of an approval choice as it is shown"
   },
   {
     "id": "cli.host.fault.no_gateway_plugin",
@@ -6382,6 +6402,26 @@
     "id": "cli.session.revert.failed",
     "description": "Error: git could not restore the file",
     "other": "git could not revert {{.Path}} in session {{.Name}}"
+  },
+  {
+    "id": "cli.session.revert.submodule",
+    "description": "Error: the path is a submodule, which a revert does not restore",
+    "other": "{{.Path}} in session {{.Name}} is a submodule, which a revert does not restore"
+  },
+  {
+    "id": "cli.session.revert.unstaged",
+    "description": "Error: the file was restored but the index was not reset",
+    "other": "{{.Path}} in session {{.Name}} was restored, but the index was not reset: run git restore --staged on it"
+  },
+  {
+    "id": "cli.session.revert.unsupported_mode",
+    "description": "Error: the last commit records an entry that is neither a regular file, an executable file nor a symbolic link",
+    "other": "{{.Path}} in session {{.Name}} has a last commit entry that is neither a regular file, an executable file nor a symbolic link"
+  },
+  {
+    "id": "cli.session.revert.malformed_tree",
+    "description": "Error: git printed a tree entry without an object id",
+    "other": "{{.Path}} in session {{.Name}}: git printed a tree entry without an object id"
   },
   {
     "id": "cli.help.cmd.session.push",
@@ -11765,5 +11805,50 @@
     "id": "cli.detail.causes",
     "description": "Separator between the causes that follow a phrase",
     "other": "; "
+  },
+  {
+    "id": "cli.help.cmd.approve.defaults",
+    "description": "Help of the command approve defaults",
+    "other": "show or set the daemon's execution defaults: approval wait, default approval mode and default session cost cap"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.wait",
+    "description": "Help of the parameter approve defaults --wait",
+    "other": "approval wait, between 1m and 1h (for example 5m)"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.mode",
+    "description": "Help of the parameter approve defaults --mode",
+    "other": "default approval mode of new sessions"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.session_cost",
+    "description": "Help of the parameter approve defaults --session-cost",
+    "other": "default session cost cap of new sessions, 0 for none"
+  },
+  {
+    "id": "cli.host.execution.smart_no_backend",
+    "description": "Reply of a host command, approve defaults, appended when the default mode is smart and no risk model is configured",
+    "other": "the default mode is smart, but no LLM backend is configured to rate calls: until one exists, smart decides like ask, so a call that no rule names runs without asking"
+  },
+  {
+    "id": "cli.host.execution.defaults",
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap)"
+  },
+  {
+    "id": "cli.host.fault.execution_wait",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, délai hors bornes), Value est la valeur donnée, Min et Max les bornes",
+    "other": "invalid approval wait \"{{.Value}}\": it must be between {{.Min}} and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_cost",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "invalid session cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_session",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
+    "other": "approve defaults is reserved to the operator: a session cannot change the daemon's defaults"
   }
 ]

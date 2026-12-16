@@ -195,6 +195,7 @@ type hostReport struct {
 	Load        *float64 `json:"load,omitempty"`
 	Cores       int      `json:"cores,omitempty"`
 	MemoryBytes uint64   `json:"memoryBytes,omitempty"`
+	MemoryUsed  *uint64  `json:"memoryUsedBytes,omitempty"`
 	KeyChanged  string   `json:"keyChanged,omitempty"`
 	Notes       []string `json:"notes,omitempty"`
 }

@@ -56,6 +56,7 @@ const (
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
 	approveDeny       = "approve deny"
+	approveDefaults   = "approve defaults"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -245,7 +246,7 @@ func agentVerbs() []string {
 		"agent list", "agent show",
 		"models list",
 		"memory search", "memory locate", "memory record", "memory unlink", "memory restore",
-		"approve ask", "approve list", "approve rules",
+		"approve ask", "approve list", "approve granted", "approve rules",
 		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 		"config get", "session issue list", "session issue show",
 		connectionRequest,
@@ -289,7 +290,7 @@ func viewerVerbs() []string {
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
-		"approve list", "approve rules",
+		"approve list", "approve granted", "approve rules",
 		"host list",
 		"schedule list",
 		"memory search", "memory locate",
@@ -327,7 +328,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

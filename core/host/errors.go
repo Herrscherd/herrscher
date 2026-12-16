@@ -26,6 +26,9 @@ var (
 	errMemoryLocateUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryLocateUnsupported, "memory backend does not support locate")
 	errMemoryForgetUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryForgetUnsupported, "memory backend does not support forget")
 	errCommandSocketEmpty          = localized.NewSentinel(clitext.HostFaultCommandSocketEmpty, "command socket: empty response")
+	errCommandSocketAbsent         = localized.NewSentinel(clitext.HostFaultCommandSocketAbsent, "no daemon listens on the command socket")
+	errApprovalNotOwned            = localized.NewSentinel(clitext.HostFaultApprovalNotOwned, "approval belongs to another session")
+	errApprovalPickMalformed       = localized.NewSentinel(clitext.HostFaultApprovalPickMalformed, "approval pick is malformed")
 	errProtocolMismatch            = localized.NewSentinel(clitext.HostFaultProtocolMismatch, "command socket: daemon speaks another protocol version")
 	errEventProtocolMismatch       = localized.NewSentinel(clitext.HostFaultEventProtocolMismatch, "events socket: daemon speaks another protocol version")
 	errDaemonRequired              = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
@@ -104,6 +107,10 @@ type requestNotWaitingError struct {
 
 func (e *requestNotWaitingError) Error() string {
 	return fmt.Sprintf("no request %q is waiting: it may have been answered, or timed out", e.ID)
+}
+
+func (e *requestNotWaitingError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgApprovalRequestNotWaiting, map[string]any{"Request": e.ID})
 }
 
 type noSuchRuleError struct {

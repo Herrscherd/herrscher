@@ -107,11 +107,12 @@ cannot reach a daemon, it denies the tool call and says why
 `approve rule --session <name>` binds a rule to one session alone, beside the
 daemon's rules, and a session asking for a rule always gets one of that kind.
 
-`approve list`, `approve allow <id> [--session | --always]`,
+`approve list`, `approve granted` (the number of approvals granted today), `approve allow <id> [--session | --always]`,
 `approve deny <id> [--reason '…']`, `approve rule`, `approve rules` (which
 lists the rules: the session's own, the one named with `--session`, or the
 global ones for the operator), `approve ask` and `approve mode` (`ask`,
-`accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) are the verbs
+`accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) and `approve defaults`
+(the default mode, the approval wait and the session cost cap) are the verbs
 this section covers.
 Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked.
@@ -198,8 +199,8 @@ behalf: only you run it.
 
 ## Who may change the approvals
 
-`approve allow`, `approve deny`, `approve rule` and `approve mode` go to the
-command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
+`approve allow`, `approve deny`, `approve rule`, `approve mode` and `approve defaults`
+go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
 (`core/host/cmdsocket_remote.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
@@ -211,6 +212,18 @@ daemon's user account is the operator, as far as the daemon can tell.
 
 An `approve rule` that names no rule writes nothing and is refused before any
 question: the rules are listed with `approve rules`.
+
+`approve defaults` is refused to every session, steward and agent alike: the
+defaults it writes decide for every session that comes after, so only the
+operator's socket changes them. The approval wait is bounded to 1 minute at least
+and 13 minutes 30 seconds at most. That ceiling, reported as `wait_max` in the JSON
+answer, is the effective common ceiling: the minimum of the bridge path and the hook
+path, each of which leaves room for its own answer before the vendor kills the hook
+at 15 minutes. The session cost cap accepts 0 to 1000, where 0 means no cap. A change
+that alters a value leaves a line in the daemon log; a change that sets the values
+already stored neither saves nor logs. A hand-edited state file that holds a wait or a
+cost outside these bounds is clamped to them when the daemon loads it, with a warning
+in the daemon log.
 
 That is the trust model, and it has a consequence. A shell command the approval
 hook allowed runs with the operator's rights. It can unset

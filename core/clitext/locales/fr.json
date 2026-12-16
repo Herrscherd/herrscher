@@ -2454,6 +2454,11 @@
     "other": "ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session"
   },
   {
+    "id": "cli.help.cmd.approve.granted",
+    "description": "Help of the command approve granted",
+    "other": "compter les accords accordés aujourd'hui"
+  },
+  {
     "id": "cli.help.cmd.approve.rules",
     "description": "Help of the command approve rules",
     "other": "lister les règles : celles de la session sans argument, celles de la session nommée avec --session, les globales pour l'opérateur"
@@ -3889,6 +3894,21 @@
     "id": "cli.host.fault.command_socket_empty",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket empty)",
     "other": "socket de commande : réponse vide"
+  },
+  {
+    "id": "cli.host.fault.command_socket_absent",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket absent)",
+    "other": "aucun démon n'écoute la socket de commande"
+  },
+  {
+    "id": "cli.host.fault.approval_not_owned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval not owned)",
+    "other": "l'approbation appartient à une autre session"
+  },
+  {
+    "id": "cli.host.fault.approval_pick_malformed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval pick malformed)",
+    "other": "la réponse à une demande d'outil est mal formée : recopiez la valeur d'un choix d'approbation telle qu'elle est affichée"
   },
   {
     "id": "cli.host.fault.no_gateway_plugin",
@@ -6367,6 +6387,26 @@
     "id": "cli.session.revert.failed",
     "description": "Erreur : git n'a pas pu restaurer le fichier",
     "other": "git n'a pas pu annuler {{.Path}} dans la session {{.Name}}"
+  },
+  {
+    "id": "cli.session.revert.submodule",
+    "description": "Erreur : le chemin est un sous-module, que l'annulation ne restaure pas",
+    "other": "{{.Path}} dans la session {{.Name}} est un sous-module, que l'annulation ne restaure pas"
+  },
+  {
+    "id": "cli.session.revert.unstaged",
+    "description": "Erreur : le fichier a été restauré mais l'index n'a pas été réinitialisé",
+    "other": "{{.Path}} dans la session {{.Name}} a été restauré, mais l'index n'a pas été réinitialisé : lancez git restore --staged dessus"
+  },
+  {
+    "id": "cli.session.revert.unsupported_mode",
+    "description": "Erreur : le dernier commit enregistre une entrée qui n'est ni un fichier régulier, ni un fichier exécutable, ni un lien symbolique",
+    "other": "{{.Path}} dans la session {{.Name}} a une entrée du dernier commit qui n'est ni un fichier régulier, ni un fichier exécutable, ni un lien symbolique"
+  },
+  {
+    "id": "cli.session.revert.malformed_tree",
+    "description": "Erreur : git a renvoyé une entrée d'arbre sans identifiant d'objet",
+    "other": "{{.Path}} dans la session {{.Name}} : git a renvoyé une entrée d'arbre sans identifiant d'objet"
   },
   {
     "id": "cli.help.cmd.session.push",
@@ -11765,5 +11805,50 @@
     "id": "cli.detail.causes",
     "description": "Separator between the causes that follow a phrase",
     "other": " ; "
+  },
+  {
+    "id": "cli.help.cmd.approve.defaults",
+    "description": "Aide de la commande approve defaults",
+    "other": "affiche ou règle les réglages d'exécution du démon : délai d'approbation, mode d'approbation par défaut et plafond de dépense par session par défaut"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.wait",
+    "description": "Aide du paramètre approve defaults --wait",
+    "other": "délai d'approbation, entre 1m et 1h (par exemple 5m)"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.mode",
+    "description": "Aide du paramètre approve defaults --mode",
+    "other": "mode d'approbation par défaut des nouvelles sessions"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.session_cost",
+    "description": "Aide du paramètre approve defaults --session-cost",
+    "other": "plafond de dépense par session par défaut des nouvelles sessions, 0 pour aucun"
+  },
+  {
+    "id": "cli.host.execution.smart_no_backend",
+    "description": "Reply of a host command, approve defaults, appended when the default mode is smart and no risk model is configured",
+    "other": "le mode par défaut est smart, mais aucun backend LLM n'est configuré pour évaluer les appels : tant qu'il n'en existe pas, smart décide comme ask, donc un appel qu'aucune règle ne nomme s'exécute sans demander"
+  },
+  {
+    "id": "cli.host.execution.defaults",
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond)"
+  },
+  {
+    "id": "cli.host.fault.execution_wait",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, délai hors bornes), Value est la valeur donnée, Min et Max les bornes",
+    "other": "délai d'approbation « {{.Value}} » invalide : il doit être compris entre {{.Min}} et {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_cost",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "plafond de dépense « {{.Value}} » invalide : il doit être compris entre 0 et {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_session",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
+    "other": "approve defaults est réservé à l'opérateur : une session ne modifie pas les réglages du démon"
   }
 ]

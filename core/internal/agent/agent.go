@@ -17,11 +17,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -60,13 +60,8 @@ func jsonStringInner(value string) string {
 	return string(data[1 : len(data)-1])
 }
 
-const hookWaitSeconds = 900
-
-// HookWait is hookWaitSeconds as a duration, exported for the one caller that
-// has to compare a configured wait against it: a wait longer than this outlives
-// the hook itself, and what the vendor does when the hook is gone is run the
-// tool call.
-const HookWait = hookWaitSeconds * time.Second
+// HookWait is how long an approval hook waits for an answer before it gives up.
+const HookWait = state.HookWaitCut
 
 // SelfBin is the herrscher binary running this process, which is what a hook
 // materialized for THIS machine must invoke. Empty when it cannot be named, and

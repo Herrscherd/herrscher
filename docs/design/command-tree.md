@@ -294,6 +294,7 @@ Ces verbes sont dans `agentVerbs` (`core/internal/authz/authz.go:236`) ou dans `
 | Nœud | Rôle minimum | Sessions | Steward | Effet | Routage | Pourquoi |
 |---|---|---|---|---|---|---|
 | `approve ask` | `Member` | `SessionAll` | `SessionAll` | `Write` | `DaemonRequired` (`daemonOnly`, sous `approve`) | crée une approbation en attente (état) ; l'opérateur répond ensuite. Aujourd'hui `Writes` le rend faux par une exception nommée (l.649), qui disparaît ; `Announced` faux |
+| `approve granted` | `Viewer` | `SessionAll` | `SessionAll` | `Read` | `DaemonNone` (hors `daemonOwned`) | compte les accords accordés le jour (état, lecture seule) ; ajouté à `viewerVerbs` et `agentVerbs`, `Writes` le rend faux |
 | `env request` | `Member` | `SessionAll` | `SessionAll` | `Write` | `DaemonNone` (hors `daemonOwned`) | crée une demande en attente (état) ; non listé dans `stewardAsks` ; exception nommée de `Writes` (l.649), qui disparaît ; `Announced` faux |
 | `connection request` | `Member` | `SessionAll` | `SessionNever` | `Write` | `DaemonNone` (hors `daemonOwned`) | agent exempté de `agentDenies` ; steward refusé, car `neverForSessions` porte `connection *` sans exemption |
 | `session close` | `Operator` | `SessionAll` | `SessionAll` | `Write` | `DaemonIfRunning` (sous `session`, `daemonOwned`) | `sessionLifecycleVerbs` : l'agent et le steward les lancent, `Member` et `Viewer` non ; `Operator` les lance par `allowAll` |
@@ -432,7 +433,7 @@ Règle de priorité : un verbe présent dans plusieurs listes (36 verbes dans `v
 
 Ce que la table des listes devient, pour les exceptions d'un rôle :
 
-- `ui prefs *`, `ui apps *`, `settings get`, `settings set`, `role *`, `device *`, `person *`, `connection *`, `org *`, `approve allow`, `approve deny`, `vault *` et les écritures MCP (`neverForSessions`) : `Sessions` et `Stewards` à `SessionNever`, sauf les exemptions déclarées sur le nœud. `mcp header` est dans la même liste : il est refusé aux sessions, et reste permis à `RoleOperator`.
+- `ui prefs *`, `ui apps *`, `settings get`, `settings set`, `role *`, `device *`, `person *`, `connection *`, `org *`, `approve allow`, `approve deny`, `approve defaults`, `vault *` et les écritures MCP (`neverForSessions`) : `Sessions` et `Stewards` à `SessionNever`, sauf les exemptions déclarées sur le nœud. `mcp header` est dans la même liste : il est refusé aux sessions, et reste permis à `RoleOperator`.
 - `approve rule`, `approve mode`, `session create`, `config set`, `config unset`, `env set`, `env unset` (`stewardAsks`) : `Stewards` à `SessionAsks`.
 - `session close`, `session archive`, `session interrupt` (`sessionLifecycleVerbs`, `authz.go:266`) : rôle minimum `RoleOperator`, `Sessions` et `Stewards` à `SessionAll` (§2, « Verbes que les sessions lancent aujourd'hui »).
 

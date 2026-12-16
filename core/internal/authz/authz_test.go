@@ -1362,3 +1362,9 @@ func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
 		}
 	}
 }
+
+func TestApproveGrantedIsARead(t *testing.T) {
+	if Writes([]string{"approve", "granted"}, false, false) {
+		t.Fatal("approve granted only reads the count of the day, it must not be a write")
+	}
+}

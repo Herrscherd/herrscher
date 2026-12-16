@@ -11,11 +11,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
 )
 
+const firstReplyTs = "2026-12-16T09:00:00Z"
+
 func writeUsageReplies(t *testing.T, path string, lines int) {
 	t.Helper()
 	var body strings.Builder
 	for i := range lines {
-		fmt.Fprintf(&body, "{\"ts\":\"2026-12-16T09:00:00Z\",\"role\":\"assistant\",\"text\":\"réponse %d\",\"cost\":0.01}\n", i)
+		fmt.Fprintf(&body, "{\"ts\":\""+firstReplyTs+"\",\"role\":\"assistant\",\"text\":\"réponse %d\",\"cost\":0.01}\n", i)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -39,11 +41,17 @@ func TestSessionUsageIsFlaggedIncompleteWhenItsBudgetEndsMidRead(t *testing.T) {
 	if live.Usage == nil || live.UsageIncomplete {
 		t.Fatalf("attachUsage with a live context = usage %v, incomplete %t, want usage and complete", live.Usage, live.UsageIncomplete)
 	}
+	if live.LaunchedAt != firstReplyTs {
+		t.Fatalf("attachUsage with a live context launchedAt = %q, want %q", live.LaunchedAt, firstReplyTs)
+	}
 
 	h.folds.Forget(path)
 	cold := sessionJSON{Name: "lead"}
 	h.attachUsage(budgettest.After(2), &cold)
 	if cold.Usage != nil || !cold.UsageIncomplete {
 		t.Fatalf("attachUsage with the budget ending mid-read = usage %+v, incomplete %t, want no usage and incomplete", cold.Usage, cold.UsageIncomplete)
+	}
+	if cold.LaunchedAt != "" && cold.LaunchedAt != firstReplyTs {
+		t.Fatalf("attachUsage with the budget ending mid-read launchedAt = %q, want empty or %q", cold.LaunchedAt, firstReplyTs)
 	}
 }

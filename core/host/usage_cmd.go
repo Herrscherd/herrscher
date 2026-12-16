@@ -95,15 +95,15 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 }
 
 type usageSource struct {
-	ledger        usage.Ledger
-	limits        *usage.LimitsCache
-	accounts      accounts.Store
-	transcripts   *usage.TranscriptIndex
-	prices        *usage.PriceSource
-	mu            sync.Mutex
-	reported      map[string]bool
-	defaultVendor func() string
-	projectCounts func() []contracts.AccountProjects
+	ledger          usage.Ledger
+	limits          *usage.LimitsCache
+	accounts        accounts.Store
+	transcripts     *usage.TranscriptIndex
+	prices          *usage.PriceSource
+	mu              sync.Mutex
+	reported        map[string]bool
+	defaultVendor   func() string
+	projectSessions func() []state.Session
 }
 
 func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
@@ -338,13 +338,14 @@ func (s *usageSource) withTranscripts(kept []usage.Record, query usageQuery, sin
 }
 
 func (s *usageSource) countProjects(limits []usage.AccountLimits) {
-	if s.projectCounts == nil {
+	if s.projectSessions == nil {
 		return
 	}
-	counts := make(map[usage.AccountKey]int)
-	for _, count := range s.projectCounts() {
-		counts[usage.AccountKey{Vendor: count.Vendor, Account: count.Account}] = count.ProjectCount
+	profiles, err := s.accounts.List()
+	if err != nil {
+		slog.Warn("usage: account profiles unreadable, project counts may read zero", "err", err)
 	}
+	counts := projectCountsByAccount(s.projectSessions(), profiles)
 	for index := range limits {
 		limits[index].ProjectCount = counts[usage.AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}]
 	}

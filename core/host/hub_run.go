@@ -238,6 +238,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options.health = &healthSource{}
 	options.usage = newUsageSource(messages, partDir, log)
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.modelDiscovery(messages))
+	options.usage.linkedPerson = store.LinkedPersonName
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
 	policy := settings.compaction

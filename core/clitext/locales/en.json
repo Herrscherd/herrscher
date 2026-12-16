@@ -3733,7 +3733,7 @@
   {
     "id": "cli.host.fault.not_checkpointable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
-    "other": "has no checkpoints: it runs in no worktree of its own"
+    "other": "has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",
@@ -9905,6 +9905,11 @@
     "id": "cli.host.fault.refusal_no_role",
     "description": "Error of a host command: no role at all may run the verb; names the verb",
     "other": "herrscher: `{{.Verb}}` is not something any role may run."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_principal",
+    "description": "Error of a host command: the call names no identity, so it may not run a verb that changes something; names the verb",
+    "other": "herrscher: `{{.Verb}}` needs a caller that names an identity, since a call without one runs no verb that changes anything."
   },
   {
     "id": "cli.host.fault.refusal_no_level",

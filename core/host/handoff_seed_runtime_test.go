@@ -85,7 +85,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 		seen <- ok
 		return nil, failure
 	}
-	if _, err := h.Dispatch(context.Background(), daemonHandoffArgs()); err == nil {
+	if _, err := h.Dispatch(WithLocalOperator(context.Background()), daemonHandoffArgs()); err == nil {
 		t.Fatal("the daemon's handoff succeeded although its brief backend always fails")
 	}
 	select {
@@ -105,7 +105,7 @@ func TestDaemonHandoffWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 		built = true
 		return nil, errors.New("stop")
 	}
-	_, err := h.Dispatch(context.Background(), daemonHandoffArgs())
+	_, err := h.Dispatch(WithLocalOperator(context.Background()), daemonHandoffArgs())
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("error %v, want the daemon handoff refused for its missing approval desk", err)
 	}

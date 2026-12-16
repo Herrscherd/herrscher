@@ -102,7 +102,7 @@ func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store 
 }
 
 func (r mcpRegistry) addVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPAdd).
+	return contracts.New(nsMCP, verbMCPAdd).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPAdd).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramMCPCmd, clitext.CmdParamMCPCommand, false).
@@ -128,7 +128,7 @@ func (r mcpRegistry) listVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) removeVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPRemove).
+	return contracts.New(nsMCP, verbMCPRemove).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRemove).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -137,7 +137,7 @@ func (r mcpRegistry) removeVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) restartVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPRestart).
+	return contracts.New(nsMCP, verbMCPRestart).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRestart).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -146,7 +146,7 @@ func (r mcpRegistry) restartVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) importVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPImport).
+	return contracts.New(nsMCP, verbMCPImport).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPImport).
 		ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
 		Param(paramMCPTrust, clitext.CmdParamMCPTrust, false).
@@ -156,7 +156,7 @@ func (r mcpRegistry) importVerb() contracts.Cmd {
 }
 
 func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd {
-	return contracts.New(nsMCP, verb).
+	return contracts.New(nsMCP, verb).Access(nsMCP, contracts.LevelAdmin).
 		Help(help).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
@@ -168,7 +168,7 @@ func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd 
 }
 
 func (r mcpRegistry) ruleVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPRule).
+	return contracts.New(nsMCP, verbMCPRule).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRule).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramMCPTool, clitext.CmdParamMCPTool, false).

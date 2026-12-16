@@ -3733,7 +3733,7 @@
   {
     "id": "cli.host.fault.not_checkpointable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
-    "other": "n'a aucun point de contrôle : elle ne tourne dans aucun worktree propre"
+    "other": "n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",
@@ -9890,6 +9890,11 @@
     "id": "cli.host.fault.refusal_no_role",
     "description": "Erreur d'une commande de l'hôte : aucun rôle ne peut lancer le verbe ; nomme le verbe",
     "other": "herrscher : aucun rôle ne peut lancer `{{.Verb}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_principal",
+    "description": "Erreur d'une commande de l'hôte : l'appel ne nomme aucune identité, il ne peut donc pas lancer un verbe qui modifie quelque chose ; nomme le verbe",
+    "other": "herrscher : `{{.Verb}}` demande un appelant identifié : un appel sans identité ne lance aucun verbe qui modifie quoi que ce soit."
   },
   {
     "id": "cli.host.fault.refusal_no_level",

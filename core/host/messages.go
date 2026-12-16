@@ -243,6 +243,8 @@ func isNilLocalizable(localizable localizableError) bool {
 		return typed == nil
 	case *hostRefusalError:
 		return typed == nil
+	case *sessionNotCheckpointableError:
+		return typed == nil
 	case *hostNameRequiredError:
 		return typed == nil
 	case *hostNotFoundError:

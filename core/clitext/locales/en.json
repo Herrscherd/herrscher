@@ -6440,13 +6440,18 @@
   },
   {
     "id": "cli.session.revert.kept",
-    "description": "Error: the revert could not confirm the file after replacing it, so a copy is kept",
-    "other": "session {{.Name}}: {{.Path}} could not be confirmed after the revert, a copy that may hold a concurrent write is kept in {{.Temp}}: compare it with {{.Path}} before removing it"
+    "description": "Error: the revert could not confirm the file after replacing it, and the copy it kept received a write",
+    "other": "session {{.Name}}: {{.Path}} could not be confirmed after the revert: the copy kept in {{.Temp}} received a write during the revert, compare it with {{.Path}} before removing it"
   },
   {
     "id": "cli.session.revert.restore_failed",
     "description": "Error: the revert could not put back the concurrent write, so both copies are kept",
     "other": "session {{.Name}}: {{.Path}} now holds the version of the last commit, and the concurrent write is kept in {{.Temp}}: compare them, then remove {{.Temp}}"
+  },
+  {
+    "id": "cli.session.revert.late_write",
+    "description": "Error: the file could not be verified after the swap, so the content read before the revert is kept",
+    "other": "session {{.Name}}: {{.Path}} could not be verified after the revert: the content read before the revert is kept in {{.Temp}}, and any change made during the revert is at {{.Path}}"
   },
   {
     "id": "cli.help.cmd.session.push",

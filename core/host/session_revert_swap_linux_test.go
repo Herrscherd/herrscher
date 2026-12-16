@@ -81,7 +81,7 @@ func TestSessionRevertKeepsAWriteMadeAfterTheSettle(t *testing.T) {
 	seams := revertSeams{beforeSettle: func(path string) { writeFile(t, path, "late\n") }}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
-	temp := requireKeptRevert(t, err, clitext.SessionRevertKept, work)
+	temp := requireKeptRevert(t, err, clitext.SessionRevertLateWrite, work)
 	if got := readRevertFile(t, file); got != "late\n" {
 		t.Fatalf("worktree = %q, the write made after the swap must not be overwritten", got)
 	}

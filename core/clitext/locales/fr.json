@@ -6425,13 +6425,18 @@
   },
   {
     "id": "cli.session.revert.kept",
-    "description": "Erreur : l'annulation n'a pas pu confirmer le fichier après son remplacement, une copie est conservée",
-    "other": "session {{.Name}} : {{.Path}} n'a pas pu être confirmé après l'annulation, une copie qui peut contenir une écriture concurrente est conservée dans {{.Temp}} : comparez-la avec {{.Path}} avant de la supprimer"
+    "description": "Erreur : l'annulation n'a pas pu confirmer le fichier après son remplacement, et la copie conservée a reçu une écriture",
+    "other": "session {{.Name}} : {{.Path}} n'a pas pu être confirmé après l'annulation : la copie conservée dans {{.Temp}} a reçu une écriture pendant l'annulation, comparez-la avec {{.Path}} avant de la supprimer"
   },
   {
     "id": "cli.session.revert.restore_failed",
     "description": "Erreur : l'annulation n'a pas pu remettre l'écriture concurrente, les deux copies sont conservées",
     "other": "session {{.Name}} : {{.Path}} contient maintenant la version du dernier commit, et l'écriture concurrente est conservée dans {{.Temp}} : comparez-les, puis supprimez {{.Temp}}"
+  },
+  {
+    "id": "cli.session.revert.late_write",
+    "description": "Erreur : le fichier n'a pas pu être vérifié après l'échange, le contenu lu avant l'annulation est donc conservé",
+    "other": "session {{.Name}} : {{.Path}} n'a pas pu être vérifié après l'annulation : le contenu lu avant l'annulation est conservé dans {{.Temp}}, et toute modification faite pendant l'annulation se trouve à {{.Path}}"
   },
   {
     "id": "cli.help.cmd.session.push",

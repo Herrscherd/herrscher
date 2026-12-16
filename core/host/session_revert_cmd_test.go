@@ -627,3 +627,25 @@ func TestSessionRevertRestoresTheExecutableBitOfTheLastCommit(t *testing.T) {
 		t.Fatalf("content = %q, want the last commit", got)
 	}
 }
+
+func TestRevertTempDiscardKeepsAKeptCopy(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { logCleanup(root.Close()) }()
+	temp := newRevertTemp(root, filepath.Join(dir, revertTracked), revertSeams{})
+	writeFile(t, filepath.Join(dir, temp.name), "kept\n")
+	temp.created = true
+
+	if kept := temp.keep(errSessionRevertKept, revertTracked, nil); !errors.Is(kept, errSessionRevertKept) {
+		t.Fatalf("keep = %v, want the kept refusal", kept)
+	}
+	if err := temp.discard(); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRevertFile(t, filepath.Join(dir, temp.name)); got != "kept\n" {
+		t.Fatalf("kept copy = %q, discard must not remove a kept copy", got)
+	}
+}

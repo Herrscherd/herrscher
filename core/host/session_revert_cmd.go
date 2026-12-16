@@ -54,6 +54,7 @@ var (
 	errRevertMalformedTree        = sessionPRError{clitext.SessionRevertMalformedTree}
 	errSessionRevertKept          = sessionPRError{clitext.SessionRevertKept}
 	errSessionRevertRestoreFailed = sessionPRError{clitext.SessionRevertRestoreFailed}
+	errSessionRevertLateWrite     = sessionPRError{clitext.SessionRevertLateWrite}
 )
 
 type revertSeams struct {
@@ -120,6 +121,7 @@ func sessionRevertFailures() []failureCause {
 		{errRevertMalformedTree, clitext.SessionRevertMalformedTree},
 		{errSessionRevertKept, clitext.SessionRevertKept},
 		{errSessionRevertRestoreFailed, clitext.SessionRevertRestoreFailed},
+		{errSessionRevertLateWrite, clitext.SessionRevertLateWrite},
 		{errSessionRevertFailed, clitext.SessionRevertFailed},
 		{errSessionRevertUnstaged, clitext.SessionRevertUnstaged},
 	}

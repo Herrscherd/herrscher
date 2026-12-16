@@ -47,10 +47,10 @@ func (t *revertTemp) settle(ctx context.Context, repo, clean, staged string) err
 	}
 	current, err := hashRegularEntry(ctx, repo, clean, t.root, t.base, nil)
 	if err != nil {
-		return t.keep(errSessionRevertKept, clean, err)
+		return t.keep(errSessionRevertLateWrite, clean, err)
 	}
 	if current != staged {
-		return t.keep(errSessionRevertKept, clean, nil)
+		return t.keep(errSessionRevertLateWrite, clean, nil)
 	}
 	return nil
 }

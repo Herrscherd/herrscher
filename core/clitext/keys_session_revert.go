@@ -20,6 +20,7 @@ const (
 	SessionRevertMalformedTree   = "cli.session.revert.malformed_tree"
 	SessionRevertKept            = "cli.session.revert.kept"
 	SessionRevertRestoreFailed   = "cli.session.revert.restore_failed"
+	SessionRevertLateWrite       = "cli.session.revert.late_write"
 )
 
 func sessionRevertKeys() map[Key][]string {
@@ -43,5 +44,6 @@ func sessionRevertKeys() map[Key][]string {
 		SessionRevertMalformedTree:   {ParamName, ParamPath},
 		SessionRevertKept:            {ParamName, ParamPath, ParamTemp},
 		SessionRevertRestoreFailed:   {ParamName, ParamPath, ParamTemp},
+		SessionRevertLateWrite:       {ParamName, ParamPath, ParamTemp},
 	}
 }

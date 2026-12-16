@@ -1,4 +1,4 @@
-total	204
+total	207
 node	account	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	agent create	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*,soul,mcp,backend,cmd,host,tags
 node	agent delete	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*
@@ -28,6 +28,7 @@ node	approve list	read_only=true	access=-	reach=all=false own=true other=false	p
 node	approve mode	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=session,mode
 node	approve rule	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=rule,rm,session
 node	approve rules	read_only=true	access=-	reach=all=false own=true other=false	params=session
+node	attach	read_only=false	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
 node	commands	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	condense	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	config get	read_only=true	access=-	reach=all=false own=true other=false	params=key
@@ -49,7 +50,7 @@ node	connection unshare	read_only=false	access=connection/écrire	reach=all=fals
 node	device approve	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=code,fingerprint
 node	device deny	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=code
 node	device list	read_only=true	access=-	reach=all=false own=true other=false	params=
-node	device pair	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=name,role
+node	device pair	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=name,role,platform
 node	device revoke	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=id
 node	env get	read_only=true	access=-	reach=all=false own=true other=false	params=key
 node	env request	read_only=false	access=env/envoyer	reach=all=false own=true other=false	params=key*,reason
@@ -139,6 +140,7 @@ node	session compact	read_only=false	access=session/écrire	reach=all=false own=
 node	session context	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	session create	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,channel-id,under,project,clone,cmd,backend,vendor,model,effort,gateways,terminal-only,shared,agent,account,host,approvals,memory-project,memory-agent,project-pinned,extractor,journal,consolidate-every,lang,base,repo,parent,cost-cap,token-cap,cohort-cost-cap,cohort-token-cap
 node	session end	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*
+node	session follow	read_only=false	access=session/écrire	reach=all=true own=true other=true	params=name*,gateway*,mode,level
 node	session fork	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,to*,as
 node	session get-mode	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	session git	read_only=true	access=-	reach=all=true own=true other=true	params=name*
@@ -185,6 +187,7 @@ node	session set-project	read_only=false	access=session/écrire	reach=all=false 
 node	session shell	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*,cmd*
 node	session switch	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*,vendor*,cmd*,model,handoff
 node	session undo	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*
+node	session unfollow	read_only=false	access=session/écrire	reach=all=true own=true other=true	params=name*,gateway*
 node	session watch	read_only=false	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
 node	session who	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	set home	read_only=false	access=set/administrer	reach=all=false own=true other=false	params=channel*
@@ -245,6 +248,7 @@ decide	approve list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	membe
 decide	approve mode	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	approve rule	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	approve rules	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	attach	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	commands	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	condense	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	config get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -356,6 +360,7 @@ decide	session compact	writes=true	anonymous=refuse:no-principal	none=ok	owner=o
 decide	session context	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session create	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-create+escalable	agent-other=refuse:session-create	agent-unnamed=refuse:session-create+escalable	steward-own=refuse:session-create+escalable	steward-other=refuse:session-create	steward-unnamed=refuse:session-create+escalable
 decide	session end	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-unnamed	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=refuse:session-unnamed
+decide	session follow	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=ok	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session fork	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session get-mode	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session git	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -402,6 +407,7 @@ decide	session set-project	writes=true	anonymous=refuse:no-principal	none=ok	own
 decide	session shell	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session switch	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session undo	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	session unfollow	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=ok	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session watch	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session who	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	set home	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -469,6 +475,7 @@ daemon	approve list	seed_local=false	daemon_only=false	state_locked=false	owned=
 daemon	approve mode	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=session	not_session_arg=false
 daemon	approve rule	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
 daemon	approve rules	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=session	not_session_arg=false
+daemon	attach	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=name	not_session_arg=false
 daemon	commands	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
 daemon	condense	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
 daemon	config get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
@@ -580,6 +587,7 @@ daemon	session compact	seed_local=false	daemon_only=false	state_locked=false	own
 daemon	session context	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session create	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false
 daemon	session end	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
+daemon	session follow	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session fork	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session get-mode	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session git	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
@@ -626,6 +634,7 @@ daemon	session set-project	seed_local=false	daemon_only=false	state_locked=false
 daemon	session shell	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session switch	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session undo	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
+daemon	session unfollow	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session watch	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	session who	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
 daemon	set home	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false

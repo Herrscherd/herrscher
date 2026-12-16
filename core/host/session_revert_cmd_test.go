@@ -364,28 +364,6 @@ func TestSessionRevertRefusalLeavesTheEditorsWriteAndTheStagedContentAlone(t *te
 	}
 }
 
-func TestSessionRevertFolderSwappedInLeavesNoTemporaryFile(t *testing.T) {
-	work := revertFixture(t)
-	file := filepath.Join(work, revertTracked)
-	writeFile(t, file, "edited\n")
-	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
-	seams := revertSeams{beforeRename: func(path string) {
-		if err := os.Remove(path); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Mkdir(path, 0o750); err != nil {
-			t.Fatal(err)
-		}
-		writeFile(t, filepath.Join(path, "inner.txt"), "inner\n")
-	}}
-
-	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
-	requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
-	if temps := revertTempsUnder(t, work); len(temps) != 0 {
-		t.Fatalf("temporary files left behind after a folder was swapped in: %v", temps)
-	}
-}
-
 func TestSessionRevertMovedFolderLeavesNoTemporaryFile(t *testing.T) {
 	work := commitFixture(t)
 	ctx := t.Context()

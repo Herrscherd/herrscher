@@ -6439,9 +6439,14 @@
     "other": "{{.Path}} in session {{.Name}}: git printed a tree entry without an object id"
   },
   {
-    "id": "cli.session.revert.unsupported_platform",
-    "description": "Error: this platform has no atomic exchange of two files, so a revert cannot detect a write made while it runs",
-    "other": "{{.Path}} in session {{.Name}} cannot be reverted on this platform: it has no atomic file exchange, so a write made during the revert could be lost"
+    "id": "cli.session.revert.kept",
+    "description": "Error: the revert could not confirm the file after replacing it, so a copy is kept",
+    "other": "session {{.Name}}: {{.Path}} could not be confirmed after the revert, a copy that may hold a concurrent write is kept in {{.Temp}}: compare it with {{.Path}} before removing it"
+  },
+  {
+    "id": "cli.session.revert.restore_failed",
+    "description": "Error: the revert could not put back the concurrent write, so both copies are kept",
+    "other": "session {{.Name}}: {{.Path}} now holds the version of the last commit, and the concurrent write is kept in {{.Temp}}: compare them, then remove {{.Temp}}"
   },
   {
     "id": "cli.help.cmd.session.push",

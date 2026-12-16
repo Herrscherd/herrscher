@@ -40,19 +40,20 @@ const (
 )
 
 var (
-	errSessionRevertPath         = sessionPRError{clitext.SessionRevertBadPath}
-	errSessionRevertGitDir       = sessionPRError{clitext.SessionRevertGitDir}
-	errSessionRevertBadHash      = sessionPRError{clitext.SessionRevertBadHash}
-	errSessionRevertAbsent       = sessionPRError{clitext.SessionRevertAbsent}
-	errSessionRevertSymlink      = sessionPRError{clitext.SessionRevertSymlink}
-	errSessionRevertSubmodule    = sessionPRError{clitext.SessionRevertSubmodule}
-	errSessionRevertUntracked    = sessionPRError{clitext.SessionRevertUntracked}
-	errSessionRevertStale        = sessionPRError{clitext.SessionRevertStale}
-	errSessionRevertFailed       = sessionPRError{clitext.SessionRevertFailed}
-	errSessionRevertUnstaged     = sessionPRError{clitext.SessionRevertUnstaged}
-	errRevertUnsupportedMode     = sessionPRError{clitext.SessionRevertUnsupportedMode}
-	errRevertMalformedTree       = sessionPRError{clitext.SessionRevertMalformedTree}
-	errRevertUnsupportedPlatform = sessionPRError{clitext.SessionRevertUnsupportedPlatform}
+	errSessionRevertPath          = sessionPRError{clitext.SessionRevertBadPath}
+	errSessionRevertGitDir        = sessionPRError{clitext.SessionRevertGitDir}
+	errSessionRevertBadHash       = sessionPRError{clitext.SessionRevertBadHash}
+	errSessionRevertAbsent        = sessionPRError{clitext.SessionRevertAbsent}
+	errSessionRevertSymlink       = sessionPRError{clitext.SessionRevertSymlink}
+	errSessionRevertSubmodule     = sessionPRError{clitext.SessionRevertSubmodule}
+	errSessionRevertUntracked     = sessionPRError{clitext.SessionRevertUntracked}
+	errSessionRevertStale         = sessionPRError{clitext.SessionRevertStale}
+	errSessionRevertFailed        = sessionPRError{clitext.SessionRevertFailed}
+	errSessionRevertUnstaged      = sessionPRError{clitext.SessionRevertUnstaged}
+	errRevertUnsupportedMode      = sessionPRError{clitext.SessionRevertUnsupportedMode}
+	errRevertMalformedTree        = sessionPRError{clitext.SessionRevertMalformedTree}
+	errSessionRevertKept          = sessionPRError{clitext.SessionRevertKept}
+	errSessionRevertRestoreFailed = sessionPRError{clitext.SessionRevertRestoreFailed}
 )
 
 type revertSeams struct {
@@ -62,6 +63,9 @@ type revertSeams struct {
 	beforeRename      func(file string)
 	beforeRootHash    func(file string)
 	beforeRootOpen    func(file string)
+	afterSwap         func(file string)
+	beforeSettle      func(file string)
+	beforeRestore     func(file string)
 }
 
 type sessionRevertView struct {
@@ -95,7 +99,7 @@ func revertVerb(messages *clitext.Messages, lang languageSource, store *state.St
 			}
 			view, err := revertSessionFile(ctx, target, input.Get(paramRevertPath), input.Get(paramRevertHash), seams)
 			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, target.language, revertFailureParams(target, input.Get(paramRevertPath)), err, sessionRevertFailures())
+				return contracts.Result{}, localizeFailure(messages, target.language, revertFailureParams(target, input.Get(paramRevertPath), err), err, sessionRevertFailures())
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
@@ -114,15 +118,20 @@ func sessionRevertFailures() []failureCause {
 		{errSessionRevertStale, clitext.SessionRevertStale},
 		{errRevertUnsupportedMode, clitext.SessionRevertUnsupportedMode},
 		{errRevertMalformedTree, clitext.SessionRevertMalformedTree},
-		{errRevertUnsupportedPlatform, clitext.SessionRevertUnsupportedPlatform},
+		{errSessionRevertKept, clitext.SessionRevertKept},
+		{errSessionRevertRestoreFailed, clitext.SessionRevertRestoreFailed},
 		{errSessionRevertFailed, clitext.SessionRevertFailed},
 		{errSessionRevertUnstaged, clitext.SessionRevertUnstaged},
 	}
 }
 
-func revertFailureParams(target sessionGitTarget, rawPath string) clitext.Params {
+func revertFailureParams(target sessionGitTarget, rawPath string, err error) clitext.Params {
 	params := maps.Clone(target.params)
 	params[clitext.ParamPath] = escapeLine(rawPath)
+	var kept revertKeptError
+	if errors.As(err, &kept) {
+		params[clitext.ParamTemp] = escapeLine(kept.temp)
+	}
 	return params
 }
 
@@ -231,6 +240,7 @@ type revertTemp struct {
 	seams   revertSeams
 	created bool
 	kept    bool
+	placed  bool
 }
 
 func newRevertTemp(root *os.Root, file string, seams revertSeams) *revertTemp {
@@ -374,34 +384,23 @@ func hashStdin(ctx context.Context, repo, clean string, content io.Reader) (stri
 	return strings.TrimSpace(out.String()), nil
 }
 
-func (t *revertTemp) place(ctx context.Context, repo, clean, fingerprint string) error {
-	if err := exchangeEntries(t.root, t.name, t.base); err != nil {
-		if errors.Is(err, errRevertUnsupportedPlatform) {
-			return err
-		}
-		return gitFailure(errSessionRevertFailed, err)
-	}
-	current, err := hashRegularEntry(ctx, repo, clean, t.root, t.name, nil)
-	switch {
-	case err == nil && current == fingerprint:
-		return nil
-	case err == nil, errors.Is(err, fs.ErrNotExist), errors.Is(err, errSessionRevertStale):
-		return t.restore(errSessionRevertStale)
-	default:
-		return t.restore(gitFailure(errSessionRevertFailed, err))
-	}
+type revertKeptError struct {
+	sentinel error
+	cause    error
+	temp     string
 }
 
-func (t *revertTemp) restore(cause error) error {
-	if err := exchangeEntries(t.root, t.name, t.base); err != nil {
-		t.kept = true
-		return gitFailure(errSessionRevertFailed, err)
-	}
-	return cause
+func (e revertKeptError) Error() string { return e.sentinel.Error() }
+
+func (e revertKeptError) Unwrap() []error { return []error{e.sentinel, e.cause} }
+
+func (t *revertTemp) keep(sentinel error, clean string, cause error) error {
+	t.kept = true
+	return revertKeptError{sentinel: sentinel, cause: cause, temp: filepath.ToSlash(filepath.Join(filepath.Dir(clean), t.name))}
 }
 
 func (t *revertTemp) discard() error {
-	if !t.created || t.kept {
+	if !t.created || t.kept || t.placed {
 		return nil
 	}
 	return t.root.Remove(t.name)

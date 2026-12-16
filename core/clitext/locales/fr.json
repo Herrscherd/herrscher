@@ -6424,9 +6424,14 @@
     "other": "{{.Path}} dans la session {{.Name}} : git a renvoyé une entrée d'arbre sans identifiant d'objet"
   },
   {
-    "id": "cli.session.revert.unsupported_platform",
-    "description": "Erreur : cette plateforme n'a pas d'échange atomique de deux fichiers, donc une annulation ne peut pas détecter une écriture faite pendant son exécution",
-    "other": "{{.Path}} dans la session {{.Name}} ne peut pas être annulé sur cette plateforme : elle n'a pas d'échange atomique de fichiers, une écriture faite pendant l'annulation pourrait être perdue"
+    "id": "cli.session.revert.kept",
+    "description": "Erreur : l'annulation n'a pas pu confirmer le fichier après son remplacement, une copie est conservée",
+    "other": "session {{.Name}} : {{.Path}} n'a pas pu être confirmé après l'annulation, une copie qui peut contenir une écriture concurrente est conservée dans {{.Temp}} : comparez-la avec {{.Path}} avant de la supprimer"
+  },
+  {
+    "id": "cli.session.revert.restore_failed",
+    "description": "Erreur : l'annulation n'a pas pu remettre l'écriture concurrente, les deux copies sont conservées",
+    "other": "session {{.Name}} : {{.Path}} contient maintenant la version du dernier commit, et l'écriture concurrente est conservée dans {{.Temp}} : comparez-les, puis supprimez {{.Temp}}"
   },
   {
     "id": "cli.help.cmd.session.push",

@@ -2,8 +2,12 @@
 
 package host
 
-import "os"
+import "context"
 
-func exchangeEntries(*os.Root, string, string) error {
-	return errRevertUnsupportedPlatform
+func (t *revertTemp) place(_ context.Context, _, _, _ string) error {
+	if err := t.root.Rename(t.name, t.base); err != nil {
+		return gitFailure(errSessionRevertFailed, err)
+	}
+	t.placed = true
+	return nil
 }

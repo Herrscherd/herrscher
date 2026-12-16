@@ -54,6 +54,6 @@ func checkHostVerbAdmin(t *testing.T, path string, cmd contracts.Cmd) {
 		t.Errorf("%q: a write must not declare Reads()", path)
 	}
 	if cmd.Access.Resource != "plugin" || cmd.Access.Level != contracts.LevelAdmin {
-		t.Errorf("%q: access = %+v, want plugin administrer", path, cmd.Access)
+		t.Errorf("%q: access = %+v, want plugin admin", path, cmd.Access)
 	}
 }

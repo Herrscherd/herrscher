@@ -48,6 +48,11 @@ type issueView struct {
 	Body   string   `json:"body,omitempty"`
 }
 
+type openedIssueView struct {
+	issueView
+	Linked bool `json:"linked"`
+}
+
 type issueTarget struct {
 	language i18n.Language
 	forge    contracts.Forge
@@ -274,7 +279,7 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 		slog.Warn("session issue opened but not linked", "session", input.Get(paramName), "issue", opened.Ref.Number(), "err", claimErr)
 	}
 	if input.JSON {
-		return cli.Data(marshalJSON(viewOfIssue(opened)))
+		return cli.Data(marshalJSON(openedIssueView{issueView: viewOfIssue(opened), Linked: linked}))
 	}
 	params := clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: escapeLine(opened.URL)}
 	if !linked {

@@ -11,6 +11,7 @@ import (
 
 type revertSeams struct {
 	swapSeams
+
 	beforeFingerprint func(file string)
 	beforeFolder      func(file string)
 	afterStage        func(file string)

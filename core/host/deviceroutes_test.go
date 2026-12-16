@@ -108,7 +108,7 @@ func TestEveryRouteIsAnnouncedInPreferenceOrder(t *testing.T) {
 func TestARouteThatDidNotStartIsNotAnnounced(t *testing.T) {
 	fixture := newDeviceFixture(t)
 	absent := tailscale.Client{Socket: testSocketPath(t, "absent.sock")}
-	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
+	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t.Context(), t)}}
 	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
 	if err == nil {
 		t.Fatalf("a tailnet route without tailscaled must not start, got listeners %v", listeners)
@@ -122,7 +122,7 @@ func TestARouteThatDidNotStartIsNotAnnounced(t *testing.T) {
 
 func TestATailnetRouteThatCannotBindIsNotAnnounced(t *testing.T) {
 	fixture := newDeviceFixture(t)
-	port := freeLocalPort(t)
+	port := freeLocalPort(t.Context(), t)
 	var listenConfig net.ListenConfig
 	busy, err := listenConfig.Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {

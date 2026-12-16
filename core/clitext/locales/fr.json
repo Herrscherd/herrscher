@@ -6304,6 +6304,11 @@
     "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
   },
   {
+    "id": "cli.help.param.session.changes.summary",
+    "description": "Aide du paramètre --summary de la commande session changes",
+    "other": "ne renvoyer que la liste des fichiers et les totaux, sans aucun texte de patch"
+  },
+  {
     "id": "cli.session.create.base_ignored_shared",
     "description": "Avis : la base demandée pour une session partagée est ignorée",
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"

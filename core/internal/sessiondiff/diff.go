@@ -66,6 +66,23 @@ func DefaultLimits() Limits {
 	return Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles}
 }
 
+// Summary is the file list and totals of a diff, without any patch text.
+type Summary struct {
+	Base      string        `json:"base"`
+	Head      string        `json:"head"`
+	Files     []FileSummary `json:"files"`
+	Totals    Totals        `json:"totals"`
+	Truncated bool          `json:"truncated"`
+}
+
+// FileSummary is one changed path with its status and line counts.
+type FileSummary struct {
+	Path    string `json:"path"`
+	Status  Status `json:"status"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+}
+
 // Changes is the diff of a worktree against the merge base with its base branch.
 type Changes struct {
 	Base      string `json:"base"`
@@ -112,6 +129,19 @@ type statusRecord struct {
 
 // Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and base, or with the repository's base branch when base is empty. It writes nothing into the repository.
 func Diff(ctx context.Context, dir, base string, limits Limits) (Changes, error) {
+	return compare(ctx, dir, base, limits, true)
+}
+
+// Summarize is Diff without any patch text: the same files, line counts and totals, built without running a patch diff or fingerprinting a file.
+func Summarize(ctx context.Context, dir, base string) (Summary, error) {
+	changes, err := compare(ctx, dir, base, DefaultLimits(), false)
+	if err != nil {
+		return Summary{}, err
+	}
+	return summaryOf(changes), nil
+}
+
+func compare(ctx context.Context, dir, base string, limits Limits, withPatches bool) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
@@ -119,11 +149,11 @@ func Diff(ctx context.Context, dir, base string, limits Limits) (Changes, error)
 	if err != nil {
 		return Changes{}, err
 	}
-	changes, err := diffFromIsolatedIndex(ctx, dir, base, limits, indexEnv)
+	changes, err := diffFromIsolatedIndex(ctx, dir, base, limits, indexEnv, withPatches)
 	return changes, errors.Join(err, releaseIndex())
 }
 
-func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Limits, indexEnv []string) (Changes, error) {
+func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Limits, indexEnv []string, withPatches bool) (Changes, error) {
 	base, err := resolveBase(ctx, dir, requested)
 	if err != nil {
 		return Changes{}, err
@@ -144,7 +174,7 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	if err != nil {
 		return Changes{}, err
 	}
-	budget := newPatchBudget(limits)
+	budget := newPatchBudget(limits, withPatches)
 	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget, indexEnv)
 	if err != nil {
 		return Changes{}, err
@@ -377,6 +407,9 @@ func untrackedFile(ctx context.Context, dir, path string, budget *patchBudget) (
 		return file, nil
 	}
 	file.Added = countLines(content)
+	if !budget.withPatches {
+		return file, nil
+	}
 	if budget.allowance(0) == 0 {
 		file.Truncated = hasContent(file)
 		return file, nil
@@ -413,6 +446,14 @@ func countLines(content []byte) int {
 
 func untrackedPatch(ctx context.Context, dir, path string) (string, error) {
 	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--full-index", "--", os.DevNull, path)
+}
+
+func summaryOf(changes Changes) Summary {
+	files := make([]FileSummary, 0, len(changes.Files))
+	for _, file := range changes.Files {
+		files = append(files, FileSummary{Path: file.Path, Status: file.Status, Added: file.Added, Removed: file.Removed})
+	}
+	return Summary{Base: changes.Base, Head: changes.Head, Files: files, Totals: changes.Totals, Truncated: changes.Truncated}
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {

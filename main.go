@@ -227,9 +227,7 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 }
 
 func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) (int, bool) {
-	switch cmd {
-	case "setup", "plugin", "update", "install":
-	default:
+	if route.Resolve(cmd, args, isTerminalFamily, host.IsWorktreeFacadeSub) != route.TargetManage {
 		return 0, false
 	}
 	mctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

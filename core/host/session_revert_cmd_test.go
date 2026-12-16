@@ -111,6 +111,23 @@ func readRevertFile(t *testing.T, path string) string {
 	return string(content)
 }
 
+func TestSessionRevertRefusesAFileRemovedBeforeTheFingerprint(t *testing.T) {
+	work := revertFixture(t)
+	file := filepath.Join(work, revertTracked)
+	writeFile(t, file, "staged\n")
+	gitIn(t.Context(), t, work, "add", revertTracked)
+	writeFile(t, file, "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	seams := revertSeams{beforeFingerprint: func(path string) {
+		if err := os.Remove(path); err != nil {
+			t.Error(err)
+		}
+	}}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
+}
+
 func revertDirNames(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)

@@ -700,9 +700,9 @@ route	worktree pre-existing	worktree-facade
 route	worktree remove	worktree-facade
 route	worktree move	worktree-facade
 route	worktree materialize	worktree-facade
-route	claude	terminal
-route	codex	terminal
+route	fixture-one	terminal
+route	fixture-two	terminal
 route	worktree list	verb
-route	codex list	terminal
+route	fixture-two list	terminal
 route	unknown-verb	forwarded
 route		forwarded

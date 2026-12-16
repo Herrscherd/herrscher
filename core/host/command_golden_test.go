@@ -196,7 +196,9 @@ func goldenVerdict(reg *cli.Registry, path []string, holder goldenHolder) string
 	return verdict
 }
 
-var goldenTerminalFamilies = []string{"claude", "codex"}
+func goldenTerminalFamilies() []string {
+	return []string{"fixture-one", "fixture-two"}
+}
 
 func goldenDaemonLine(key string, path []string) string {
 	seedLocal := len(path) > 1 && forwardedLocally()[path[1]]
@@ -258,7 +260,7 @@ func goldenRouteTarget(args []string) string {
 }
 
 func goldenIsTerminal(family string) bool {
-	return slices.Contains(goldenTerminalFamilies, family)
+	return slices.Contains(goldenTerminalFamilies(), family)
 }
 
 func goldenRouteInputs() [][]string {
@@ -269,12 +271,13 @@ func goldenRouteInputs() [][]string {
 	for _, sub := range route.WorktreeFacades() {
 		inputs = append(inputs, []string{"worktree", sub})
 	}
-	for _, family := range goldenTerminalFamilies {
+	for _, family := range goldenTerminalFamilies() {
 		inputs = append(inputs, []string{family})
 	}
-	return append(inputs,
+	return append(
+		inputs,
 		[]string{"worktree", "list"},
-		[]string{"codex", "list"},
+		[]string{"fixture-two", "list"},
 		[]string{"unknown-verb"},
 		[]string{""},
 	)

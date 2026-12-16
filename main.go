@@ -90,7 +90,7 @@ func runWith(layout host.RuntimeLayout) int {
 	}
 
 	if route.Resolve(cmd, args, isTerminalFamily) == route.TargetManage {
-		return runManageCmd(messages, hostMessages, cmd, args)
+		return runManageCmd(ctx, messages, hostMessages, cmd, args)
 	}
 
 	switch cmd {
@@ -230,10 +230,16 @@ type manageHandler func(ctx context.Context, messages *clitext.Messages, hostMes
 
 func manageHandlers() map[string]manageHandler {
 	return map[string]manageHandler{
-		"setup":   manage.SetupCmd,
-		"plugin":  func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int { return manage.PluginCmd(ctx, messages, args) },
-		"update":  func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int { return manage.UpdateCmd(ctx, messages, args) },
-		"install": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int { return manage.InstallCmd(ctx, messages, args) },
+		"setup": manage.SetupCmd,
+		"plugin": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
+			return manage.PluginCmd(ctx, messages, args)
+		},
+		"update": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
+			return manage.UpdateCmd(ctx, messages, args)
+		},
+		"install": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
+			return manage.InstallCmd(ctx, messages, args)
+		},
 	}
 }
 
@@ -250,82 +256,58 @@ func verbHandlers() map[string]verbHandler {
 		"plugin-host": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runPluginHost(ctx, messages, hostMessages, args)
 		},
-		"session": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runSession(ctx, layout, messages, hostMessages, args)
-		},
-		attachVerbName: func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runSessionWatch(ctx, layout, messages, hostMessages, args)
-		},
-		"agent": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runAgent(ctx, layout, messages, hostMessages, args)
-		},
+		"session":      runSession,
+		attachVerbName: runSessionWatch,
+		"agent":        runAgent,
 		"account": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runAccount(ctx, messages, hostMessages, args)
 		},
-		"host": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runHost(ctx, layout, messages, hostMessages, args)
-		},
-		"approve": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runApprove(ctx, layout, messages, hostMessages, args)
-		},
+		"host":    runHost,
+		"approve": runApprove,
 		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, _ *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runCondense(ctx, hostMessages, args)
 		},
-		"role": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runRole(ctx, layout, messages, hostMessages, args)
-		},
-		"memory": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runMemory(ctx, layout, messages, hostMessages, args)
-		},
-		"models": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runModels(ctx, layout, messages, hostMessages, args)
-		},
+		"role":   runRole,
+		"memory": runMemory,
+		"models": runModels,
 		"service": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
 			return runService(ctx, messages, args)
 		},
 		"worktree": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
 		},
-		healthVerb: func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runHealth(ctx, layout, messages, hostMessages, args)
-		},
-		usageVerb: func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runUsage(ctx, layout, messages, hostMessages, args)
-		},
-		"vault": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runVault(ctx, layout, messages, hostMessages, args)
-		},
+		healthVerb: runHealth,
+		usageVerb:  runUsage,
+		"vault":    runVault,
 		"whoami": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
 			return runWhoami(ctx, messages, args)
 		},
 		connectVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
 			return runConnect(ctx, messages, args)
 		},
-		mcpVerb: func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runMCP(ctx, layout, messages, hostMessages, args)
-		},
-		host.ProxyVerb: func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runProxy(ctx, layout, messages, hostMessages, args)
-		},
+		mcpVerb:        runMCP,
+		host.ProxyVerb: runProxy,
 	}
 }
 
-func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) int {
-	mctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+func runManageCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) int {
+	mctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	return manageHandlers()[cmd](mctx, messages, hostMessages, args)
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
 	switch route.Resolve(cmd, args, isTerminalFamily) {
+	case route.TargetManage:
+		return exitCodeError(runManageCmd(ctx, messages, hostMessages, cmd, args))
 	case route.TargetWorktreeFacade:
 		return host.RunWorktree(ctx, messages, hostMessages, args)
 	case route.TargetTerminal:
-		if connector, ok := terminalConnector(cmd); ok {
-			return runConnector(ctx, layout, messages, hostMessages, connector, args)
-		}
+		connector, _ := terminalConnector(cmd)
+		return runConnector(ctx, layout, messages, hostMessages, connector, args)
 	case route.TargetStart, route.TargetVerb:
 		return verbHandlers()[cmd](ctx, layout, messages, hostMessages, args)
+	case route.TargetForwarded:
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }

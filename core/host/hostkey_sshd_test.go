@@ -133,14 +133,12 @@ func startTestSSHD(t *testing.T) *testSSHD {
 
 func waitForAgentSocket(t *testing.T, path string) {
 	t.Helper()
-	deadline := time.Now().Add(sshdReadyWait)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 20*time.Millisecond), sshdReadyWait, func() bool {
+		_, err := os.Stat(path)
+		return err == nil
+	}) {
+		t.Fatalf("ssh-agent did not create %s", path)
 	}
-	t.Fatalf("ssh-agent did not create %s", path)
 }
 
 func (s *testSSHD) writeConfig(t *testing.T) {
@@ -171,19 +169,20 @@ func (s *testSSHD) start(t *testing.T) {
 	cmd.Stderr = &logs
 	startDaemon(t, cmd)
 	s.cmd = cmd
-	deadline := time.Now().Add(sshdReadyWait)
 	var dialer net.Dialer
-	for time.Now().Before(deadline) {
+	listening := holdsWithin(t, pollEvery(t, 20*time.Millisecond), sshdReadyWait, func() bool {
 		conn, err := dialer.DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.port)))
-		if err == nil {
-			if closeErr := conn.Close(); closeErr != nil {
-				t.Log(closeErr)
-			}
-			return
+		if err != nil {
+			return false
 		}
-		time.Sleep(20 * time.Millisecond)
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Log(closeErr)
+		}
+		return true
+	})
+	if !listening {
+		t.Fatalf("sshd did not listen on %d: %s", s.port, logs.String())
 	}
-	t.Fatalf("sshd did not listen on %d: %s", s.port, logs.String())
 }
 
 func (s *testSSHD) restartWithNewHostKey(t *testing.T) {

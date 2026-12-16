@@ -406,7 +406,7 @@ func TestSummaryFailingAfterCloseIsAnnouncedOnceAsADelta(t *testing.T) {
 
 func TestRefusedSummaryBeforeCloseIsNotLoggedUntilClose(t *testing.T) {
 	logs := captureDefaultLog(t)
-	writer := &summaryRefusingWriter{}
+	writer := newSummaryRefusingWriter(false)
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(asyncWaitGuard))
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
@@ -427,19 +427,14 @@ func TestRefusedSummaryBeforeCloseIsNotLoggedUntilClose(t *testing.T) {
 
 func awaitWriterEnds(t *testing.T, writer *summaryRefusingWriter, suffix string) {
 	t.Helper()
-	expired := expiresAfter(asyncWaitGuard)
-	for !strings.HasSuffix(writer.out.String(), suffix) {
-		select {
-		case <-expired:
-			t.Fatalf("the lost summary was not written within %s: output %q, want it to end with %q", asyncWaitGuard, writer.out.String(), suffix)
-		case <-time.After(time.Millisecond):
-		}
-	}
+	awaitSignal(t, writer.written, "the writer ends with "+suffix, func() bool {
+		return strings.HasSuffix(writer.out.String(), suffix)
+	})
 }
 
 func TestSummaryRefusedAtCloseIsAnnouncedOnceByTheBilan(t *testing.T) {
 	logs := captureDefaultLog(t)
-	writer := &summaryRefusingWriter{always: true}
+	writer := newSummaryRefusingWriter(true)
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {

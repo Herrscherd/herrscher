@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"path/filepath"
 	"sync"
@@ -109,19 +110,9 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 
 func awaitRegisteredIncarnation(t *testing.T, sessionTab *sessionTable, name, incarnation string) {
 	t.Helper()
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
-	deadline := time.After(5 * time.Second)
-	for {
-		if registeredIncarnation(sessionTab, name) == incarnation {
-			return
-		}
-		select {
-		case <-ticker.C:
-		case <-deadline:
-			t.Fatalf("session %s never registered incarnation %s", name, incarnation)
-		}
-	}
+	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("session %s registers incarnation %s", name, incarnation), func() bool {
+		return registeredIncarnation(sessionTab, name) == incarnation
+	})
 }
 
 func registeredIncarnation(sessionTab *sessionTable, name string) string {

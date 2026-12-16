@@ -110,10 +110,11 @@ func TestBudgetedTurnUnderHeadroomRunsOn(t *testing.T) {
 		b.fromBridge <- contracts.Event{T: eventwire.EventStatus, Text: "no usage reported"}
 		b.fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true, Tokens: 10, TokensIn: 5}
 
+		synctest.Wait()
 		select {
 		case ev := <-b.toBridge:
 			t.Fatalf("turn under headroom must not be interrupted, got %+v", ev)
-		case <-time.After(200 * time.Millisecond):
+		default:
 		}
 	})
 }

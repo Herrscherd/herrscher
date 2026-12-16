@@ -1,8 +1,8 @@
 package host
 
 import (
+	"sync"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -26,26 +26,30 @@ func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
 	if abandoned := waitEmitted(t, f, eventwire.EventAbandoned); abandoned.Who != "alice" || abandoned.Text != "vas-y" {
 		t.Fatalf("event = %+v, want the queued turn abandoned with its author and text", abandoned)
 	}
-	drainWithoutInput(t, f)
-
-	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "encore"}}) {
-		t.Fatal("the next turn was not queued")
-	}
-	if next := nextFrame(t, f); next.T != eventwire.EventInput || next.Text != "encore" {
-		t.Fatalf("frame = %+v, want the turn submitted after the interrupt to run", next)
-	}
+	drainUntilInterruptThen(t, f, "encore")
 }
 
-func drainWithoutInput(t *testing.T, f *compactFixture) {
+func drainUntilInterruptThen(t *testing.T, f *compactFixture, next string) {
 	t.Helper()
 	for {
-		select {
-		case event := <-f.toBridge:
-			if event.T == eventwire.EventInput {
-				t.Fatalf("the abandoned turn reached the bridge: %+v", event)
-			}
-		case <-time.After(quietWindow):
+		event := nextFrame(t, f)
+		if event.T == eventwire.EventInterrupt {
+			break
+		}
+		if event.T == eventwire.EventInput {
+			t.Fatalf("the abandoned turn reached the bridge: %+v", event)
+		}
+	}
+	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: next}}) {
+		t.Fatalf("the turn %q was not queued after the interrupt", next)
+	}
+	for {
+		event := nextFrame(t, f)
+		if event.T == eventwire.EventInput && event.Text == next {
 			return
+		}
+		if event.T == eventwire.EventInput {
+			t.Fatalf("the abandoned turn reached the bridge before %q: %+v", next, event)
 		}
 	}
 }
@@ -64,7 +68,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 	f.from <- measuredAnswer(t, 170_000)
 
 	waitEmitted(t, f, eventwire.EventAbandoned)
-	drainWithoutInput(t, f)
+	drainUntilInterruptThen(t, f, "encore")
 }
 
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
@@ -92,7 +96,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 	f.driver.Interrupt()
 	f.from <- measuredAnswer(t, 4_000)
 
-	drainWithoutInput(t, f)
+	drainUntilInterruptThen(t, f, "encore")
 	if abandoned := f.emittedOf(eventwire.EventAbandoned); len(abandoned) != 0 {
 		t.Fatalf("abandoned events = %+v, want none: the message had already run", abandoned)
 	}
@@ -107,7 +111,7 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	f.from <- measuredAnswer(t, 4_000)
-	waitCompactingCleared(t, f)
+	awaitCompactionDone(t, f)
 
 	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) {
 		t.Fatal("the turn was not queued after the compaction")
@@ -123,6 +127,43 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 	}
 }
 
+func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T) {
+	var f *compactFixture
+	release := make(chan struct{})
+	releaseAnnouncement := sync.OnceFunc(func() { close(release) })
+	f = newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
+		d.emitTap = func(event contracts.Event) {
+			f.tap(event)
+			if event.T == eventwire.EventCompactionDone {
+				<-release
+			}
+		}
+	})
+	t.Cleanup(releaseAnnouncement)
+	if _, queuedOK := f.driver.requestCompaction("", contracts.Conversation{}); !queuedOK {
+		t.Fatal("the compaction was not queued")
+	}
+	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+		t.Fatalf("frame = %+v, want the compaction request", req)
+	}
+	f.from <- measuredAnswer(t, 4_000)
+	awaitCompactionDone(t, f)
+
+	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) {
+		t.Fatal("the turn was not queued during the announcement")
+	}
+	f.driver.Interrupt()
+	releaseAnnouncement()
+
+	if in := nextInputFrame(t, f); in.Text != "apres" {
+		t.Fatalf("frame = %+v, want the turn queued during the announcement to run", in)
+	}
+	f.from <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
+	if abandoned := f.emittedOf(eventwire.EventAbandoned); len(abandoned) != 0 {
+		t.Fatalf("abandoned events = %+v, want none: the interrupt came after the compaction ended", abandoned)
+	}
+}
+
 func nextInputFrame(t *testing.T, f *compactFixture) contracts.Event {
 	t.Helper()
 	for {
@@ -132,13 +173,9 @@ func nextInputFrame(t *testing.T, f *compactFixture) contracts.Event {
 	}
 }
 
-func waitCompactingCleared(t *testing.T, f *compactFixture) {
+func awaitCompactionDone(t *testing.T, f *compactFixture) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for f.driver.compacting.Load() {
-		if time.Now().After(deadline) {
-			t.Fatal("the compaction flag stayed set after the compaction ended")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	awaitSignal(t, f.seen, "the compaction announced its end", func() bool {
+		return len(f.emittedOf(eventwire.EventCompactionDone)) > 0
+	})
 }

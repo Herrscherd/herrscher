@@ -100,7 +100,7 @@ func TestConnectionTokenReachesTheUpstreamThroughTheProxyAndNeverTheSession(t *t
 	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	journal := &journalSpy{}
+	journal := newJournalSpy()
 	proxy := relayTestProxy(t, journal)
 	env, release := relaySession(t, fx, proxy)
 	defer release()
@@ -120,7 +120,7 @@ func TestConnectionTokenReachesTheUpstreamThroughTheProxyAndNeverTheSession(t *t
 	if got := upstream.received(); len(got) != 1 || got[0] != "Bearer "+tokenSentinel {
 		t.Fatalf("upstream Authorization = %q, want the connection token as Bearer", got)
 	}
-	calls := journal.awaitCalls(1)
+	calls := journal.awaitCalls(t, 1)
 	if len(calls) != 1 || calls[0].Connection != relayConnection {
 		t.Fatalf("journal = %+v, want one call under %s", calls, relayConnection)
 	}

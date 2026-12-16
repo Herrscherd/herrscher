@@ -35,14 +35,28 @@ func (s *lockedScheduleStore) StampScheduleRun(name, at string) error {
 }
 
 type movingClock struct {
-	mu  sync.Mutex
-	now time.Time
+	mu     sync.Mutex
+	now    time.Time
+	reads  int
+	ticked chan struct{}
 }
 
 func (c *movingClock) Now() time.Time {
 	c.mu.Lock()
+	c.reads++
+	now := c.now
+	c.mu.Unlock()
+	select {
+	case c.ticked <- struct{}{}:
+	default:
+	}
+	return now
+}
+
+func (c *movingClock) readCount() int {
+	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.now
+	return c.reads
 }
 
 func (c *movingClock) Set(at time.Time) {
@@ -75,7 +89,7 @@ func TestRunFiresOnceWhenTheInjectedClockPassesTheWindow(t *testing.T) {
 		LastRun: mustStamp(t, "2026-08-24 09:00"),
 	}}}
 	sessions := &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}
-	clock := &movingClock{now: mkHostTime(t, "2026-08-25 08:59")}
+	clock := &movingClock{now: mkHostTime(t, "2026-08-25 08:59"), ticked: make(chan struct{}, 1)}
 	var fired lockedSeedLog
 	sch := newScheduler(store, sessions, &fakeScheduleCreator{}, fired.seed, clock.Now, time.Millisecond)
 
@@ -88,19 +102,14 @@ func TestRunFiresOnceWhenTheInjectedClockPassesTheWindow(t *testing.T) {
 		sch.wait()
 	})
 
-	time.Sleep(20 * time.Millisecond)
+	awaitSignal(t, clock.ticked, "the scheduler read the clock before the window", func() bool { return clock.readCount() >= 3 })
 	if fired.count() != 0 {
 		t.Fatal("the schedule fired before its window")
 	}
 	clock.Set(mkHostTime(t, "2026-08-25 09:00"))
-	deadline := time.Now().Add(5 * time.Second)
-	for fired.count() == 0 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
-	if fired.count() == 0 {
-		t.Fatal("the schedule did not fire once the injected clock passed its window")
-	}
-	time.Sleep(50 * time.Millisecond)
+	awaitSignal(t, clock.ticked, "the schedule fired once the injected clock passed its window", func() bool { return fired.count() > 0 })
+	afterFiring := clock.readCount()
+	awaitSignal(t, clock.ticked, "the scheduler ran ticks after the firing", func() bool { return clock.readCount() >= afterFiring+3 })
 	cancel()
 	<-done
 	sch.wait()

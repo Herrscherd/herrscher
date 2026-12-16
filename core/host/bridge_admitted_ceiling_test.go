@@ -26,7 +26,6 @@ func TestAdmittedCallAtCeilingEndsAtOnce(t *testing.T) {
 		done <- err
 	}()
 	awaitCallOpened(t, d)
-	time.Sleep(50 * time.Millisecond)
 
 	for i := range turnFrameHardLimit {
 		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
@@ -108,11 +107,9 @@ func TestAdmitReportsDemuxStopBeforeCeiling(t *testing.T) {
 
 func awaitCallOpened(t *testing.T, d *sessionDriver) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for !d.replies.awaiting() {
-		if time.Now().After(deadline) {
-			t.Fatal("the call never registered its reply waiter")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the call registers its reply waiter", func() bool {
+		d.replies.mu.Lock()
+		defer d.replies.mu.Unlock()
+		return len(d.replies.calls) > 0
+	})
 }

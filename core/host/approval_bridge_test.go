@@ -80,15 +80,12 @@ func awaitBridgeAnswer(t *testing.T, answers <-chan contracts.ApprovalAnswer) co
 
 func awaitPendingLive(t *testing.T, tab *approvalTable, want int) []PendingApproval {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if pending := pendingApprovals(tab); len(pending) == want {
-			return pending
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("want %d pending approvals, have %+v", want, pendingApprovals(tab))
-	return nil
+	var pending []PendingApproval
+	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("%d approvals are pending", want), func() bool {
+		pending = pendingApprovals(tab)
+		return len(pending) == want
+	})
+	return pending
 }
 
 func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.T) {

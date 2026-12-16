@@ -203,7 +203,11 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), connectorstest.Link) {
 		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
 	}
-	for _, line := range followedLines(t, received) {
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the add reaches the events socket", func() bool {
+		return len(received) > 0
+	})
+	logCleanup(daemonSide.Close())
+	for _, line := range followedLines(received) {
 		var event wireEvent
 		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, connectorstest.Link) {
 			t.Fatalf("the events socket sent %q: every event a follower reads carries its seq and never the link", line)
@@ -211,23 +215,12 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	}
 }
 
-func followedLines(t *testing.T, received <-chan string) []string {
-	t.Helper()
+func followedLines(received <-chan string) []string {
 	var lines []string
-	for {
-		select {
-		case line, open := <-received:
-			if !open {
-				return lines
-			}
-			lines = append(lines, line)
-		case <-time.After(500 * time.Millisecond):
-			if len(lines) == 0 {
-				t.Fatal("the follower read nothing: the add was never announced on the events socket")
-			}
-			return lines
-		}
+	for line := range received {
+		lines = append(lines, line)
 	}
+	return lines
 }
 
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {

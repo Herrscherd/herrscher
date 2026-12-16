@@ -75,16 +75,18 @@ func TestASingleMessageTurnRecordsItsOwnPrompt(t *testing.T) {
 	}
 }
 
-func startDriver(parent context.Context, t *testing.T, d *sessionDriver) {
+func startDriver(parent context.Context, t *testing.T, d *sessionDriver) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(parent)
 	stopped := make(chan struct{})
-	t.Cleanup(func() {
+	stop := func() {
 		cancel()
 		<-stopped
-	})
+	}
+	t.Cleanup(stop)
 	go func() {
 		defer close(stopped)
 		d.run(ctx)
 	}()
+	return stop
 }

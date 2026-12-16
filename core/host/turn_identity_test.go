@@ -27,11 +27,12 @@ func receiveTurnEvent(t *testing.T, ch <-chan contracts.Event) contracts.Event {
 }
 
 func relayTurnFrames(cancel context.CancelFunc, toBridge <-chan contracts.Event, frames, fromBridge chan<- contracts.Event, count int) {
+	deadline := time.After(time.Second)
 	for range count {
 		select {
 		case event := <-toBridge:
 			frames <- event
-		case <-time.After(time.Second):
+		case <-deadline:
 			cancel()
 			return
 		}

@@ -52,19 +52,15 @@ func requireHookedWithoutSelfTools(t *testing.T, worktree string) {
 
 func awaitSocket(t *testing.T, path string, ended <-chan error) {
 	t.Helper()
-	limit := time.After(30 * time.Second)
-	for {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
+	awaitSignal(t, pollEvery(t, 20*time.Millisecond), "the hub serves its command socket", func() bool {
 		select {
 		case err := <-ended:
 			t.Fatalf("the hub stopped before it served: %v", err)
-		case <-limit:
-			t.Fatal("the hub never served its command socket")
-		case <-time.After(20 * time.Millisecond):
+		default:
 		}
-	}
+		_, err := os.Stat(path)
+		return err == nil
+	})
 }
 
 func TestTheHubPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testing.T) {

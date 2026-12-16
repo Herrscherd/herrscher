@@ -137,13 +137,9 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 
 func waitForReads(t *testing.T, reader *countingReader) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for reader.reads.Load() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("no poller read the gateway")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	awaitSignal(t, pollEvery(t, time.Millisecond), "a poller reads the gateway", func() bool {
+		return reader.reads.Load() > 0
+	})
 }
 
 type scriptedStore struct {

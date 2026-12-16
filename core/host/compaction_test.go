@@ -26,13 +26,14 @@ import (
 const quietWindow = 150 * time.Millisecond
 
 type compactFixture struct {
-	driver   *sessionDriver
-	toBridge chan contracts.Event
-	from     chan contracts.Event
-	mu       sync.Mutex
-	emitted  []contracts.Event
-	seen     chan struct{}
-	callID   string
+	driver            *sessionDriver
+	toBridge          chan contracts.Event
+	from              chan contracts.Event
+	mu                sync.Mutex
+	emitted           []contracts.Event
+	seen              chan struct{}
+	callID            string
+	endedWhileRunning bool
 }
 
 func (f *compactFixture) relayRequests(ctx context.Context, raw <-chan contracts.Event) {
@@ -78,11 +79,20 @@ func (f *compactFixture) relayAnswers(ctx context.Context, bridge chan<- contrac
 func (f *compactFixture) tap(event contracts.Event) {
 	f.mu.Lock()
 	f.emitted = append(f.emitted, event)
+	if event.T == eventwire.EventCompactionDone {
+		f.endedWhileRunning = f.driver.compacting.Load()
+	}
 	f.mu.Unlock()
 	select {
 	case f.seen <- struct{}{}:
 	default:
 	}
+}
+
+func (f *compactFixture) compactionRunningAtEnd() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.endedWhileRunning
 }
 
 func (f *compactFixture) emittedOf(kind string) []contracts.Event {
@@ -190,18 +200,11 @@ func compactFrameOrQuiet(t *testing.T, f *compactFixture, answer contracts.Event
 
 func waitEmitted(t *testing.T, f *compactFixture, kind string) contracts.Event {
 	t.Helper()
-	deadline := time.After(2 * time.Second)
-	for {
-		if events := f.emittedOf(kind); len(events) > 0 {
-			return events[len(events)-1]
-		}
-		select {
-		case <-f.seen:
-		case <-deadline:
-			t.Fatalf("no %s event was emitted", kind)
-			return contracts.Event{}
-		}
-	}
+	awaitSignal(t, f.seen, fmt.Sprintf("a %s event is emitted", kind), func() bool {
+		return len(f.emittedOf(kind)) > 0
+	})
+	events := f.emittedOf(kind)
+	return events[len(events)-1]
 }
 
 func measuredAnswer(t *testing.T, after int) contracts.Event {
@@ -221,6 +224,21 @@ func mustAnswer(t *testing.T, result contracts.CompactResult) contracts.Event {
 		t.Fatalf("compactwire.Result: %v", err)
 	}
 	return frame
+}
+
+func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
+	if _, queuedOK := f.driver.requestCompaction("", contracts.Conversation{}); !queuedOK {
+		t.Fatal("the compaction was not queued")
+	}
+	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+		t.Fatalf("frame = %+v, want the compaction request", req)
+	}
+	f.from <- measuredAnswer(t, 4_000)
+	awaitCompactionDone(t, f)
+	if f.compactionRunningAtEnd() {
+		t.Fatal("the compaction still counted as running when its end was announced")
+	}
 }
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {

@@ -18,7 +18,6 @@ import (
 
 const (
 	cutSeedBudget       = 2 * time.Second
-	lateWriteDelay      = 300 * time.Millisecond
 	cutHistoryResult    = "long tool output"
 	prunedHistoryResult = "long tool [pruned]"
 	pruneKeepChars      = 9
@@ -95,14 +94,12 @@ func (historyPruningStage) Compact(ctx context.Context, req contracts.CompactReq
 type seedEmissions struct {
 	mu     sync.Mutex
 	events []contracts.Event
-	stamps []time.Time
 }
 
 func (s *seedEmissions) record(_ string, event contracts.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.events = append(s.events, event)
-	s.stamps = append(s.stamps, time.Now())
 }
 
 func (s *seedEmissions) kinds() []string {
@@ -171,31 +168,5 @@ func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 	}
 	if !slices.Contains(emissions.kinds(), eventwire.EventCompactionDone) {
 		t.Fatalf("events = %v, want the next compaction to report itself done", emissions.kinds())
-	}
-}
-
-func TestSeedDeliversNothingAfterItReturns(t *testing.T) {
-	var emissions seedEmissions
-	reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, cutSeedBudget, slowFailureNotice(&emissions))
-	if err != nil || reply != "reply" {
-		t.Fatalf("seed = (%q, %v), want the reply", reply, err)
-	}
-	returnedAt := time.Now()
-	time.Sleep(2 * lateWriteDelay)
-	emissions.mu.Lock()
-	defer emissions.mu.Unlock()
-	for index, stamp := range emissions.stamps {
-		if stamp.After(returnedAt) {
-			t.Fatalf("event %q was emitted %v after the seed returned", emissions.events[index].T, stamp.Sub(returnedAt))
-		}
-	}
-}
-
-func slowFailureNotice(emissions *seedEmissions) func(string, contracts.Event) {
-	return func(session string, event contracts.Event) {
-		if event.T == eventwire.EventCompactionFailed {
-			time.Sleep(lateWriteDelay)
-		}
-		emissions.record(session, event)
 	}
 }

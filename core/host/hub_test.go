@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -41,7 +40,7 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd := declare.Cmd(contracts.New(path...).Param("name", "", true).Do(run))
+	cmd := mustCmd(contracts.New(path...).Param("name", "", true).Do(run))
 	if err := r.Add(cmd); err != nil {
 		t.Fatal(err)
 	}
@@ -57,12 +56,12 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
 	r := cli.NewRegistry(clitext.NewMessages())
-	slow := declare.Cmd(contracts.New("plug", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	slow := mustCmd(contracts.New("plug", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		close(entered)
 		<-release
 		return contracts.DataResult("slow"), nil
 	}))
-	quick := declare.Cmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	quick := mustCmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("quick"), nil
 	}))
 	for _, c := range []contracts.Cmd{slow, quick} {

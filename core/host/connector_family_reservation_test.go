@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/declare"
 )
 
 func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing.T) {
@@ -39,7 +38,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 
 func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	gateway := declare.Cmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
+	gateway := mustCmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
 	var warnings bytes.Buffer
 	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, []contracts.Cmd{gateway})
 	if err != nil {
@@ -58,8 +57,8 @@ func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t
 
 func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	keyed := declare.Cmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
-	other := declare.Cmd(contracts.New("alpha", "other").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
+	keyed := mustCmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
+	other := mustCmd(contracts.New("alpha", "other").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
 	var warnings bytes.Buffer
 	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, []contracts.Cmd{keyed, other})
 	if err != nil {

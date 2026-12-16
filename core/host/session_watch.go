@@ -8,7 +8,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -22,16 +21,16 @@ const (
 
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
-func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
+func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) (contracts.Cmd, error) {
 	return watchVerb(contracts.New(nsSession, "watch"), clitext.CmdHelpSessionWatch, messages, store, journal)
 }
 
-func attachVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
+func attachVerb(messages *hostMessages, store *state.State, journal *eventJournal) (contracts.Cmd, error) {
 	return watchVerb(contracts.New("attach"), clitext.CmdHelpAttach, messages, store, journal)
 }
 
-func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
-	return declare.Cmd(builder.
+func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, store *state.State, journal *eventJournal) (contracts.Cmd, error) {
+	return builder.
 		Access(nsSession, contracts.LevelRead).
 		Help(help).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -48,7 +47,7 @@ func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, 
 			}
 			b, err := json.Marshal(events)
 			return contracts.DataResult(string(b)), err
-		}))
+		})
 }
 
 func replayRequested(input contracts.Input) bool {

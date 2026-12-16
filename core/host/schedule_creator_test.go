@@ -46,7 +46,7 @@ func TestAScheduleRecordsItsCreator(t *testing.T) {
 func TestAReadOnlyMemberCannotRemoveASchedule(t *testing.T) {
 	st := governedMemoryState(t)
 	nightlyBy(t, st)
-	verb := scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st)
+	verb := mustCmd(scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st))
 	_, err := verb.Run(withPrincipal(authz.Principal{ID: "chat:2"}), contracts.Input{Args: map[string]string{paramName: "nightly"}})
 	if !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a lire member removed a schedule: err = %v, want errProjectRoleTooLow", err)
@@ -61,11 +61,11 @@ func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 	nightlyBy(t, st)
 	ctx := withPrincipal(authz.Principal{ID: "chat:2"})
 	input := contracts.Input{Args: map[string]string{paramName: "nightly"}}
-	pause := schedulePauseVerb(newHostMessages(), clitext.NewMessages(), englishLanguage(), st, "pause", true, clitext.CmdHelpSchedulePause)
+	pause := mustCmd(schedulePauseVerb(newHostMessages(), clitext.NewMessages(), englishLanguage(), st, "pause", true, clitext.CmdHelpSchedulePause))
 	if _, err := pause.Run(ctx, input); !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a lire member paused a schedule: err = %v, want errProjectRoleTooLow", err)
 	}
-	run := scheduleRunVerb(clitext.NewMessages(), englishLanguage(), st, nil)
+	run := mustCmd(scheduleRunVerb(clitext.NewMessages(), englishLanguage(), st, nil))
 	if _, err := run.Run(ctx, input); !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a lire member fired a schedule: err = %v, want errProjectRoleTooLow", err)
 	}
@@ -77,7 +77,7 @@ func TestAWriterCanRemoveASchedule(t *testing.T) {
 	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	verb := scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st)
+	verb := mustCmd(scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st))
 	if _, err := verb.Run(withPrincipal(authz.Principal{ID: "chat:2"}), contracts.Input{Args: map[string]string{paramName: "nightly"}}); err != nil {
 		t.Fatalf("an write member could not remove the schedule: %v", err)
 	}

@@ -10,8 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -67,7 +67,7 @@ type selfExec struct {
 	level         contracts.Level
 }
 
-func (verb selfExec) declare(params ...contracts.Param) contracts.Cmd {
+func (verb selfExec) declare(params ...contracts.Param) (contracts.Cmd, error) {
 	builder := contracts.New(verb.path...).Help(verb.help)
 	if verb.reads {
 		builder = builder.Reads()
@@ -82,7 +82,7 @@ func (verb selfExec) declare(params ...contracts.Param) contracts.Cmd {
 		}
 		builder = builder.Param(declared.Name, declared.Help, declared.Required)
 	}
-	return declare.Cmd(builder.Do(verb.run))
+	return builder.Do(verb.run)
 }
 
 func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -162,24 +162,24 @@ func noBuildFlag(input contracts.Input) []string {
 	return nil
 }
 
-func hostVerbs() []contracts.Cmd {
-	return []contracts.Cmd{
-		selfExec{path: []string{familySetup, verbCheck}, help: clitext.CmdHelpSetupCheck, wait: hostVerbReadWait, exitIsVerdict: true, reads: true, argv: func(input contracts.Input) ([]string, error) {
-			return append(append([]string{familySetup, verbCheck}, flagIf(input, paramProbe, "--probe")...), jsonIf(input)...), nil
-		}}.declare(contracts.Param{Name: paramProbe, Help: clitext.ManageFlagSetupProbe}),
-		selfExec{path: []string{familyConnect, verbStatus}, help: clitext.CmdHelpConnectStatus, wait: hostVerbReadWait, reads: true, argv: func(contracts.Input) ([]string, error) {
-			return []string{familyConnect, verbStatus}, nil
-		}}.declare(),
-		selfExec{path: []string{familyPlugin, verbList}, help: clitext.CmdHelpPluginList, wait: hostVerbReadWait, reads: true, argv: func(contracts.Input) ([]string, error) {
-			return []string{familyPlugin, verbList}, nil
-		}}.declare(),
-		selfExec{path: []string{familyPlugin, verbAdd}, help: clitext.CmdHelpPluginAdd, wait: hostVerbBuildWait, resource: familyPlugin, level: contracts.LevelAdmin, argv: func(input contracts.Input) ([]string, error) {
-			return pluginArgv(input, verbAdd)
-		}}.declare(pluginParams()...),
-		selfExec{path: []string{familyPlugin, verbRm}, help: clitext.CmdHelpPluginRemove, wait: hostVerbBuildWait, resource: familyPlugin, level: contracts.LevelAdmin, argv: func(input contracts.Input) ([]string, error) {
-			return pluginArgv(input, verbRemove)
-		}}.declare(pluginParams()...),
-	}
+func hostVerbs() ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(selfExec{path: []string{familySetup, verbCheck}, help: clitext.CmdHelpSetupCheck, wait: hostVerbReadWait, exitIsVerdict: true, reads: true, argv: func(input contracts.Input) ([]string, error) {
+		return append(append([]string{familySetup, verbCheck}, flagIf(input, paramProbe, "--probe")...), jsonIf(input)...), nil
+	}}.declare(contracts.Param{Name: paramProbe, Help: clitext.ManageFlagSetupProbe}))
+	decls.Add(selfExec{path: []string{familyConnect, verbStatus}, help: clitext.CmdHelpConnectStatus, wait: hostVerbReadWait, reads: true, argv: func(contracts.Input) ([]string, error) {
+		return []string{familyConnect, verbStatus}, nil
+	}}.declare())
+	decls.Add(selfExec{path: []string{familyPlugin, verbList}, help: clitext.CmdHelpPluginList, wait: hostVerbReadWait, reads: true, argv: func(contracts.Input) ([]string, error) {
+		return []string{familyPlugin, verbList}, nil
+	}}.declare())
+	decls.Add(selfExec{path: []string{familyPlugin, verbAdd}, help: clitext.CmdHelpPluginAdd, wait: hostVerbBuildWait, resource: familyPlugin, level: contracts.LevelAdmin, argv: func(input contracts.Input) ([]string, error) {
+		return pluginArgv(input, verbAdd)
+	}}.declare(pluginParams()...))
+	decls.Add(selfExec{path: []string{familyPlugin, verbRm}, help: clitext.CmdHelpPluginRemove, wait: hostVerbBuildWait, resource: familyPlugin, level: contracts.LevelAdmin, argv: func(input contracts.Input) ([]string, error) {
+		return pluginArgv(input, verbRemove)
+	}}.declare(pluginParams()...))
+	return decls.Result()
 }
 
 func pluginParams() []contracts.Param {

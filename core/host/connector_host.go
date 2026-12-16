@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -35,19 +36,26 @@ func newConnectorHost(hosts *hostMessages, cliMessages *clitext.Messages, lang l
 	return host
 }
 
-func (c *connectorHost) register(reg *cli.Registry) {
+func (c *connectorHost) register(reg *cli.Registry) error {
 	if c == nil {
-		return
+		return nil
 	}
+	var failures []error
 	for _, family := range slices.Sorted(maps.Keys(c.families)) {
 		verbs := c.families[family]
-		commands := verbs.commands()
+		commands, err := verbs.commands()
+		if err != nil {
+			failures = append(failures, fmt.Errorf("famille %s: %w", family, err))
+			continue
+		}
 		if err := freeVerbs(reg, commands); err != nil {
 			slog.Warn("a connector plugin was refused", "family", family, "err", err)
 			delete(c.families, family)
 			continue
 		}
-		if err := addVerbs(reg, commands...); err != nil {
+		var declared cli.Declared
+		declared.Extend(commands)
+		if err := declared.AddTo(reg); err != nil {
 			slog.Warn("a connector plugin was refused", "family", family, "err", err)
 			delete(c.families, family)
 			continue
@@ -58,6 +66,7 @@ func (c *connectorHost) register(reg *cli.Registry) {
 			}
 		}
 	}
+	return errors.Join(failures...)
 }
 
 func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {

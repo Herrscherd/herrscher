@@ -18,7 +18,6 @@ import (
 	"syscall"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -80,12 +79,12 @@ func revertPathErrors() sessionPathErrors {
 	}
 }
 
-func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return revertVerb(messages, lang, store, revertSeams{})
 }
 
-func revertVerb(messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
+func revertVerb(messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) (contracts.Cmd, error) {
+	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionRevert).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).
@@ -101,7 +100,7 @@ func revertVerb(messages *clitext.Messages, lang languageSource, store *state.St
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
-		}))
+		})
 }
 
 func sessionRevertFailures() []failureCause {

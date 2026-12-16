@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -32,19 +31,20 @@ type hookWriter func(ctx context.Context, session string) string
 
 func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
-	return addVerbs(
-		reg,
-		approveListVerb(cliMessages, lang, hostState, approvals, sessions),
-		approveGrantedVerb(hostState),
-		approveAllowVerb(cliMessages, lang, approvals, hostState, sessions),
-		approveDenyVerb(cliMessages, lang, approvals, hostState, sessions),
-		approveRuleVerb(cliMessages, lang, hostState),
-		approveRulesVerb(cliMessages, lang, hostState),
-		approveDefaultsVerb(cliMessages, lang, hostState),
-		approveAskVerb(desk),
-		approveModeVerb(cliMessages, hostState, lang, hook),
-		sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(approveListVerb(cliMessages, lang, hostState, approvals, sessions))
+		verbs.Add(approveGrantedVerb(hostState))
+		verbs.Add(approveAllowVerb(cliMessages, lang, approvals, hostState, sessions))
+		verbs.Add(approveDenyVerb(cliMessages, lang, approvals, hostState, sessions))
+		verbs.Add(approveRuleVerb(cliMessages, lang, hostState))
+		verbs.Add(approveRulesVerb(cliMessages, lang, hostState))
+		verbs.Add(approveDefaultsVerb(cliMessages, lang, hostState))
+		verbs.Add(approveAskVerb(desk))
+		verbs.Add(approveModeVerb(cliMessages, hostState, lang, hook))
+		verbs.Add(sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions))
+		return verbs.AddTo(reg)
+	}
 }
 
 func allowOperands(input contracts.Input) (string, approvalScope, error) {
@@ -79,8 +79,8 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 	return operands[0], scope, nil
 }
 
-func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsApprove, "rules").Reads().
+func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsApprove, "rules").Reads().
 		Help(clitext.CmdHelpApproveRules).
 		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -92,11 +92,11 @@ func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store 
 				return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
 			}
 			return cli.Data(listSessionRules(cliMessages, lang(), store, session, input.JSON))
-		}))
+		})
 }
 
-func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsApprove, "rule").Access(nsApprove, contracts.LevelAdmin).
+func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsApprove, "rule").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveRule).
 		ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 		ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
@@ -122,7 +122,7 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 				return cli.Data(removeApprovalRule(cliMessages, lang(), store, removal))
 			}
 			return cli.Data(addApprovalRule(cliMessages, lang(), store, raw))
-		}))
+		})
 }
 
 func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session, removal, raw string) (string, error) {
@@ -307,8 +307,8 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func approveAskVerb(desk *approvalDesk) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsApprove, "ask").Access(nsApprove, contracts.LevelSend).
+func approveAskVerb(desk *approvalDesk) (contracts.Cmd, error) {
+	return contracts.New(nsApprove, "ask").Access(nsApprove, contracts.LevelSend).
 		Help(clitext.CmdHelpApproveAsk).
 		ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 		ValueParam("tool", clitext.CmdParamApproveAskTool, true).
@@ -328,11 +328,11 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 				Reason   string `json:"reason,omitempty"`
 			}{Decision: decision.String(), Reason: reason})
 			return contracts.DataResult(string(payload)), err
-		}))
+		})
 }
 
-func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsApprove, "mode").Access(nsApprove, contracts.LevelAdmin).
+func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) (contracts.Cmd, error) {
+	return contracts.New(nsApprove, "mode").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveMode).
 		ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 		ValueParam("mode", clitext.CmdParamApproveModeMode, false).
@@ -342,7 +342,7 @@ func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang lan
 				reply += hook(ctx, parseModeOperands(input).session)
 			}
 			return cli.Data(reply, err)
-		}))
+		})
 }
 
 func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, in contracts.Input) (string, error) {

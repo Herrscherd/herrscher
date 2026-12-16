@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -29,7 +28,7 @@ func buildRegistryWithPluginCommands(t *testing.T, warnings io.Writer, extra ...
 }
 
 func TestPluginKindReusingACoreFamilyIsSetAsideWithANotice(t *testing.T) {
-	plugin := declare.Cmd(contracts.New("session", "channel", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	plugin := mustCmd(contracts.New("session", "channel", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
 	}))
 	var warnings bytes.Buffer
@@ -47,7 +46,7 @@ func TestPluginKindReusingACoreFamilyIsSetAsideWithANotice(t *testing.T) {
 }
 
 func TestPluginKindWithAFreshFamilyIsAccepted(t *testing.T) {
-	plugin := declare.Cmd(contracts.New("acmeplug", "channel", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	plugin := mustCmd(contracts.New("acmeplug", "channel", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
 	}))
 	reg, err := buildRegistryWithPluginCommands(t, io.Discard, plugin)

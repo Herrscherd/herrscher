@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
@@ -25,8 +24,8 @@ type worktreeDeleteBranchView struct {
 	Deleted bool   `json:"deleted"`
 }
 
-func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsWorktree, verbWorktreeDeleteBranch).Access(contracts.ResourceFolder, contracts.LevelWrite).
+func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsWorktree, verbWorktreeDeleteBranch).Access(contracts.ResourceFolder, contracts.LevelWrite).
 		Help(clitext.CmdWorktreeDeleteBranchHelp).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
 		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
@@ -52,7 +51,7 @@ func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, s
 			}
 			b, err := json.Marshal(worktreeDeleteBranchView{Branch: branch, Deleted: true})
 			return contracts.DataResult(string(b)), err
-		}))
+		})
 }
 
 func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, error) {

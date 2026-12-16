@@ -13,20 +13,20 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	return addVerbs(
-		reg,
-		memoryLocateVerb(messages),
-		memoryForgetVerb(messages, cliMessages, lang, store),
-		memoryRecordVerb(messages, cliMessages, lang, store),
-		memoryUnlinkVerb(messages, cliMessages, lang, store),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(memoryLocateVerb(messages))
+		verbs.Add(memoryForgetVerb(messages, cliMessages, lang, store))
+		verbs.Add(memoryRecordVerb(messages, cliMessages, lang, store))
+		verbs.Add(memoryUnlinkVerb(messages, cliMessages, lang, store))
+		return verbs.AddTo(reg)
+	}
 }
 
 func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
@@ -59,7 +59,11 @@ func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.
 }
 
 func addSkillVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
-	return addVerbs(reg, skillListVerb(messages, cliMessages, lang))
+	{
+		var verbs cli.Declared
+		verbs.Add(skillListVerb(messages, cliMessages, lang))
+		return verbs.AddTo(reg)
+	}
 }
 
 func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
@@ -71,15 +75,15 @@ func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contr
 	return run(mem)
 }
 
-func memoryLocateVerb(messages *hostMessages) contracts.Cmd {
-	return declare.Cmd(contracts.New("memory", "locate").Reads().
+func memoryLocateVerb(messages *hostMessages) (contracts.Cmd, error) {
+	return contracts.New("memory", "locate").Reads().
 		Help(clitext.CmdHelpMemoryLocate).
 		Param("key", clitext.CmdParamMemoryLocateKey, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(locateMemoryNode(cmdCtx, mem, input))
 			})
-		}))
+		})
 }
 
 func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts.Input) (string, error) {
@@ -101,8 +105,8 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 	return line.File, nil
 }
 
-func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("memory", "forget").Access("memory", contracts.LevelWrite).
+func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("memory", "forget").Access("memory", contracts.LevelWrite).
 		Help(clitext.CmdHelpMemoryForget).
 		Param("key", clitext.CmdParamMemoryLocateKey, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -112,7 +116,7 @@ func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(forgetMemoryNode(cmdCtx, cliMessages, lang(), mem, input))
 			})
-		}))
+		})
 }
 
 func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
@@ -126,8 +130,8 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
 }
 
-func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("memory", "record").Access("memory", contracts.LevelWrite).
+func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("memory", "record").Access("memory", contracts.LevelWrite).
 		Help(clitext.CmdHelpMemoryRecord).
 		Param("key", clitext.CmdParamMemoryLocateKey, true).
 		Param("kind", clitext.CmdParamMemoryRecordKind, true).
@@ -140,7 +144,7 @@ func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(recordMemoryNode(cmdCtx, cliMessages, lang(), mem, input))
 			})
-		}))
+		})
 }
 
 func requireSessionMemoryWriter(store *state.State, principal authz.Principal) error {
@@ -174,8 +178,8 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
-func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("memory", "unlink").Access("memory", contracts.LevelWrite).
+func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("memory", "unlink").Access("memory", contracts.LevelWrite).
 		Help(clitext.CmdHelpMemoryUnlink).
 		Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
 		Param("to", clitext.CmdParamMemoryUnlinkTo, true).
@@ -189,11 +193,11 @@ func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 				}
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostMemoryUnlinked, clitext.Params{clitext.ParamFrom: input.Get("from"), clitext.ParamTo: input.Get("to")})), nil
 			})
-		}))
+		})
 }
 
-func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return declare.Cmd(contracts.New("skill", "list").Reads().Reach(contracts.UIReachAll()).
+func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
+	return contracts.New("skill", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSkillList).
 		Param("limit", clitext.CmdParamSkillListLimit, false).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -203,7 +207,7 @@ func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 				}
 				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
 			})
-		}))
+		})
 }
 
 const (
@@ -296,8 +300,8 @@ func lastSeenOf(n contracts.Node) string {
 	return "never"
 }
 
-func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return declare.Cmd(contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).
+func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
+	return contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpMemorySearch).
 		Param("text", clitext.CmdParamMemorySearchText, true).
 		Param("raw", clitext.CmdParamMemorySearchRaw, false).
@@ -306,7 +310,7 @@ func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(searchMemory(cmdCtx, cliMessages, lang(), mem, input))
 			})
-		}))
+		})
 }
 
 func searchMemory(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
@@ -336,16 +340,16 @@ func limitOf(raw string, fallback int) int {
 	return fallback
 }
 
-func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("whoami").Reads().
+func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("whoami").Reads().
 		Help(clitext.CmdHelpIdentity).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(whoamiDaemonOut(ctx, cliMessages, lang(), in.JSON, store))
-		}))
+		})
 }
 
-func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry) contracts.Cmd {
-	return declare.Cmd(contracts.New("commands").Reads().
+func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry) (contracts.Cmd, error) {
+	return contracts.New("commands").Reads().
 		Help(clitext.CmdHelpCommands).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			if input.JSON {
@@ -365,7 +369,7 @@ func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.R
 				return contracts.Result{}, renderErr
 			}
 			return contracts.DataResult(help + "\n" + warning + cliMessages.CauseDetail(lang(), helpErr)), nil
-		}))
+		})
 }
 
 type paramJSON struct {

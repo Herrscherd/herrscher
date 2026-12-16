@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -27,7 +26,7 @@ func neutralMemoryVerbAt(path []string, access *contracts.Access) contracts.Memo
 		cmd = cmd.Access(access.Resource, access.Level)
 	}
 	return contracts.MemoryVerb{
-		Cmd: declare.Cmd(cmd.Do(nil)),
+		Cmd: mustCmd(cmd.Do(nil)),
 		Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		},
@@ -84,7 +83,7 @@ func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
 	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	var received contracts.Memory
 	verb := contracts.MemoryVerb{
-		Cmd: declare.Cmd(contracts.New("memory", "probe").Do(nil)),
+		Cmd: mustCmd(contracts.New("memory", "probe").Do(nil)),
 		Run: func(_ context.Context, m contracts.Memory, _ contracts.Input) (contracts.Result, error) {
 			received = m
 			return contracts.Result{}, nil
@@ -109,7 +108,7 @@ func TestBuildRegistryOffersAPluginMemoryVerb(t *testing.T) {
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake-verbs", Category: contracts.CategoryOrchestrator},
 		MemoryVerbs: []contracts.MemoryVerb{{
-			Cmd: declare.Cmd(contracts.New("memory", "restore").Do(nil)),
+			Cmd: mustCmd(contracts.New("memory", "restore").Do(nil)),
 			Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
 				return contracts.Result{}, nil
 			},
@@ -150,7 +149,7 @@ func (e neutralUnexpectedError) Notice() contracts.Notice {
 func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	verb := contracts.MemoryVerb{
-		Cmd: declare.Cmd(contracts.New("memory", "probe").Do(nil)),
+		Cmd: mustCmd(contracts.New("memory", "probe").Do(nil)),
 		Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, neutralUnexpectedError{cause: errors.New("store locked")}
 		},

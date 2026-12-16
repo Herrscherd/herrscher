@@ -166,7 +166,10 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 
 func registeredCommand(t *testing.T, h *Handler, path ...string) func(context.Context, contracts.Input) (contracts.Result, error) {
 	t.Helper()
-	commands := h.Commands()
+	commands, err := h.Commands()
+	if err != nil {
+		t.Fatalf("commands: %v", err)
+	}
 	for i := range commands {
 		if slices.Equal(commands[i].Path, path) {
 			return commands[i].Run

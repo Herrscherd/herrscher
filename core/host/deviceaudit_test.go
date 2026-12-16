@@ -15,7 +15,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -200,11 +199,11 @@ func TestTheAuditedDurationIsTheTimeTheCommandTook(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1000, 0)}
 	rig := auditedRigAt(t, spans, nil, clock.Now)
 	const took = 2 * time.Second
-	timed := declare.Cmd(contracts.New("timed", "run").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	timed := mustCmd(contracts.New("timed", "run").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		clock.advance(took)
 		return contracts.Result{}, nil
 	}))
-	if err := addVerbs(rig.reg, timed); err != nil {
+	if err := registerVerbs(rig.reg, timed); err != nil {
 		t.Fatal(err)
 	}
 	creds, _ := rig.pairAndApprove("owner")
@@ -406,7 +405,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	rig := auditedRig(t, spans, nil)
 	creds, _ := rig.pairAndApprove("owner")
 	outcome := make(chan error, 1)
-	slow := declare.Cmd(contracts.New("slow", "wait").Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	slow := mustCmd(contracts.New("slow", "wait").Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		select {
 		case <-ctx.Done():
 			outcome <- ctx.Err()
@@ -416,7 +415,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 			return contracts.Result{}, errNeverCancelled
 		}
 	}))
-	if err := addVerbs(rig.reg, slow); err != nil {
+	if err := registerVerbs(rig.reg, slow); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
@@ -442,7 +441,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	if err := addVerbs(rig.reg, approveAllowVerb(clitext.NewMessages(), fixedLanguage(i18n.English), rig.hub.approvals, nil, nil)); err != nil {
+	if err := registerVerbs(rig.reg, mustCmd(approveAllowVerb(clitext.NewMessages(), fixedLanguage(i18n.English), rig.hub.approvals, nil, nil))); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")

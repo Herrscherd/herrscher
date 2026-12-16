@@ -14,7 +14,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -97,17 +96,17 @@ type checkpointView struct {
 	Files        []checkpointFile `json:"files"`
 }
 
-func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) []contracts.Cmd {
-	return []contracts.Cmd{
-		checkpointsVerb(cliMessages, lang, sessionStore, &sessions.checkpoints),
-		rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions, models),
-		undoVerb(sessions.messages, cliMessages, lang, sessionStore, sessions),
-		forkVerb(),
-	}
+func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(checkpointsVerb(cliMessages, lang, sessionStore, &sessions.checkpoints))
+	decls.Add(rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions, models))
+	decls.Add(undoVerb(sessions.messages, cliMessages, lang, sessionStore, sessions))
+	decls.Add(forkVerb())
+	return decls.Result()
 }
 
-func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbCheckpoints).Reads().
+func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbCheckpoints).Reads().
 		Help(clitext.CmdHelpSessionCheckpoints).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -123,7 +122,7 @@ func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, session
 				return cli.Data(marshalJSON(views))
 			}
 			return contracts.DataResult(formatCheckpoints(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang()), views)), nil
-		}))
+		})
 }
 
 func marshalJSON[T any](value T) (string, error) {
@@ -131,8 +130,8 @@ func marshalJSON[T any](value T) (string, error) {
 	return string(payload), err
 }
 
-func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbRewind).
+func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbRewind).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionRewind).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -140,7 +139,7 @@ func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang lang
 		ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, models, input))
-		}))
+		})
 }
 
 func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery, input contracts.Input) (string, error) {
@@ -204,8 +203,8 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 	return nil
 }
 
-func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbUndo).
+func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbUndo).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionUndo).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -223,11 +222,11 @@ func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang langua
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
-		}))
+		})
 }
 
-func forkVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbFork).
+func forkVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbFork).
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionFork).
 		Param(paramName, clitext.CmdParamSessionForkName, true).
@@ -239,7 +238,7 @@ func forkVerb() contracts.Cmd {
 				return contracts.Result{}, errForkNeedsDaemon
 			}
 			return cli.Data(fork(ctx, input))
-		}))
+		})
 }
 
 type forkHost interface {

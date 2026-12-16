@@ -42,7 +42,7 @@ func governedMemoryState(t *testing.T) *state.State {
 
 func recordAs(st *state.State, principal authz.Principal) error {
 	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
-	verb := memoryRecordVerb(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st)
+	verb := mustCmd(memoryRecordVerb(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st))
 	_, err := verb.Run(ctx, contracts.Input{Args: map[string]string{"key": "k", "kind": "note"}})
 	return err
 }

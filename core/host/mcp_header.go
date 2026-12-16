@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -32,8 +31,8 @@ var (
 	errMCPHeaderNoDaemon        = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
 )
 
-func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsMCP, verbMCPHeader).Access(nsMCP, contracts.LevelAdmin).
+func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) (contracts.Cmd, error) {
+	return contracts.New(nsMCP, verbMCPHeader).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPHeader).
 		ValueParam(paramSession, clitext.CmdParamMCPHeaderSession, true).
 		ValueParam(paramName, clitext.CmdParamMCPName, true).
@@ -50,7 +49,7 @@ func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregist
 			}
 			payload, err := json.Marshal(headers)
 			return contracts.DataResult(string(payload)), err
-		}))
+		})
 }
 
 func sessionMCPHeaders(ctx context.Context, messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, session, name string, renew bool) (map[string]string, error) {

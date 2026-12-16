@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -172,7 +171,7 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.Cmd {
+func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) (contracts.Cmd, error) {
 	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, runs, moveServices{
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
@@ -192,14 +191,14 @@ type supervisorRestarter interface {
 	RestartWithin(sess state.Session, grace time.Duration) error
 }
 
-func sessionMoveVerb(deps moveDeps) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbMove).
+func sessionMoveVerb(deps moveDeps) (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbMove).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionMove).
 		Param(paramName, clitext.CmdParamSessionMoveName, true).
 		Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).
 		Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).
-		Do(cli.Handler(deps.run)))
+		Do(cli.Handler(deps.run))
 }
 
 func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {

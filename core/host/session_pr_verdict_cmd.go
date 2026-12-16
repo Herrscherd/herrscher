@@ -6,7 +6,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -33,35 +32,35 @@ type reviewTarget struct {
 	recordedHead string
 }
 
-func (p sessionPRs) approveVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbPR, verbPRApprove).
+func (p sessionPRs) approveVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbPR, verbPRApprove).
 		Help(clitext.CmdHelpSessionPRApprove).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return p.submitVerdict(ctx, input, contracts.ReviewVerdictApprove, clitext.SessionPRApproved)
-		}))
+		})
 }
 
-func (p sessionPRs) requestChangesVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbPR, verbPRRequestChanges).
+func (p sessionPRs) requestChangesVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbPR, verbPRRequestChanges).
 		Help(clitext.CmdHelpSessionPRRequestChanges).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return p.submitVerdict(ctx, input, contracts.ReviewVerdictRequestChanges, clitext.SessionPRChangesRequested)
-		}))
+		})
 }
 
-func (p sessionPRs) mergeVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbPR, verbPRMerge).
+func (p sessionPRs) mergeVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbPR, verbPRMerge).
 		Help(clitext.CmdHelpSessionPRMerge).
 		Access(nsSession, contracts.LevelAdmin).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true).
-		Do(p.merge))
+		Do(p.merge)
 }
 
 func (p sessionPRs) submitVerdict(ctx context.Context, input contracts.Input, verdict contracts.ReviewVerdict, done clitext.Key) (contracts.Result, error) {

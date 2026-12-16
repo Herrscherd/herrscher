@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -21,7 +20,7 @@ func TestProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
 	var ran []string
 	var sent []string
 	reg := operatorReg(t, &ran)
-	if err := reg.Add(declare.Cmd(contracts.New("project", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	if err := reg.Add(mustCmd(contracts.New("project", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		ran = append(ran, "project list")
 		return contracts.DataResult("local"), nil
 	}))); err != nil {

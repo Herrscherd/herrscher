@@ -80,7 +80,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: live}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
+	setLang := mustCommand(t, mustCmds(hdl.Commands()), "set", "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
@@ -113,10 +113,10 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	options := Options{DefaultCmd: "banyan", live: live}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(commandsVerb(clitext.NewMessages(), live.Get, reg)); err != nil {
+	if err := reg.Add(mustCmd(commandsVerb(clitext.NewMessages(), live.Get, reg))); err != nil {
 		t.Fatal(err)
 	}
-	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
+	setLang := mustCommand(t, mustCmds(hdl.Commands()), "set", "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}

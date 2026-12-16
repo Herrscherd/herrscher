@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -34,15 +33,15 @@ func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs)
 	t.Helper()
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
 	verbs := &chatVerbs{}
-	post := declare.Cmd(contracts.New("chat", "channel", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := mustCmd(contracts.New("chat", "channel", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
 	}))
-	read := declare.Cmd(contracts.New("chat", "channel", "read").Access(contracts.ResourceConnection, contracts.LevelRead).Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	read := mustCmd(contracts.New("chat", "channel", "read").Access(contracts.ResourceConnection, contracts.LevelRead).Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
 	}))
-	if err := addVerbs(rig.hub.reg, post, read); err != nil {
+	if err := registerVerbs(rig.hub.reg, post, read); err != nil {
 		t.Fatal(err)
 	}
 	rig.hub.contributedKinds = map[string]bool{"chat": true}
@@ -88,11 +87,11 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 
 func TestAnUndeclaredPluginVerbIsRefusedToEveryRoleButTheOwner(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
-	comment := declare.Cmd(contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	comment := mustCmd(contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("commented"), nil
 	}))
-	if err := addVerbs(rig.hub.reg, comment); err != nil {
+	if err := registerVerbs(rig.hub.reg, comment); err != nil {
 		t.Fatal(err)
 	}
 	if err := rig.store.AddPerson(state.Person{ID: "alex", Identities: []string{"chat:1"}}); err != nil {

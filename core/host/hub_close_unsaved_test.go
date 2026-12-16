@@ -11,7 +11,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -22,7 +21,7 @@ import (
 func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closeCmd := declare.Cmd(contracts.New(nsSession, "close").Help(clitext.CmdHelpSessionClose).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+	closeCmd := mustCmd(contracts.New(nsSession, "close").Help(clitext.CmdHelpSessionClose).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
 		return contracts.Result{}, manager.GuardClose(ctx, name, func() error { return closeFn(name) })
 	}))

@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -72,16 +71,16 @@ type settingsValues struct {
 	Settings []settingValueView `json:"settings"`
 }
 
-func settingsVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) []contracts.Cmd {
-	return []contracts.Cmd{
-		settingsDescribeVerb(plugins),
-		settingsGetVerb(plugins, path),
-		settingsSetVerb(cliMessages, lang, path, edits, plugins),
-	}
+func settingsVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(settingsDescribeVerb(plugins))
+	decls.Add(settingsGetVerb(plugins, path))
+	decls.Add(settingsSetVerb(cliMessages, lang, path, edits, plugins))
+	return decls.Result()
 }
 
-func settingsDescribeVerb(plugins func() []contracts.Plugin) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSettings, verbSettingsDescribe).
+func settingsDescribeVerb(plugins func() []contracts.Plugin) (contracts.Cmd, error) {
+	return contracts.New(nsSettings, verbSettingsDescribe).
 		Help(clitext.CmdHelpSettingsDescribe).
 		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
 		Reads().
@@ -91,11 +90,11 @@ func settingsDescribeVerb(plugins func() []contracts.Plugin) contracts.Cmd {
 				return contracts.Result{}, err
 			}
 			return cli.Data(encodeSettingsJSON(describeSettings(plugin)))
-		}))
+		})
 }
 
-func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSettings, verbSettingsGet).
+func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) (contracts.Cmd, error) {
+	return contracts.New(nsSettings, verbSettingsGet).
 		Help(clitext.CmdHelpSettingsGet).
 		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
 		Reads().
@@ -112,11 +111,11 @@ func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) cont
 				return contracts.Result{}, err
 			}
 			return cli.Data(encodeSettingsJSON(values))
-		}))
+		})
 }
 
-func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSettings, verbSettingsSet).Access(nsSettings, contracts.LevelAdmin).
+func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) (contracts.Cmd, error) {
+	return contracts.New(nsSettings, verbSettingsSet).Access(nsSettings, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSettingsSet).
 		Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
 		Param(paramKey, clitext.CmdParamSettingsKey, true).
@@ -138,7 +137,7 @@ func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path fu
 				return contracts.Result{}, errSettingNoValue
 			}
 			return cli.Data(storeSetting(ctx, cliMessages, lang, path(), edits, setting, value))
-		}))
+		})
 }
 
 func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, file string, edits *editLock, setting *contracts.Setting, value string) (string, error) {

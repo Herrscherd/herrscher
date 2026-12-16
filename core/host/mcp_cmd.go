@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -39,8 +38,8 @@ type mcpWeightRequest struct {
 	asJSON bool
 }
 
-func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsMCP, verbWeight).Access(nsMCP, contracts.LevelAdmin).
+func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) (contracts.Cmd, error) {
+	return contracts.New(nsMCP, verbWeight).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpToolWeight).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
 		Param(paramMCPDeep, clitext.CmdParamToolWeightDeep, false).
@@ -48,7 +47,7 @@ func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents ag
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep), asJSON: in.JSON}
 			return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req))
-		}))
+		})
 }
 
 func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (string, error) {

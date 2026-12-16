@@ -19,7 +19,7 @@ func TestSessionPickRefusesAMalformedApprovalAnswer(t *testing.T) {
 	defer release()
 
 	for _, value := range []string{approvalPickPrefix + p.id, approvalPickPrefix + p.id + ":bogus", approvalPickPrefix} {
-		cmd := sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)
+		cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 		_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 		if !errors.Is(err, errApprovalPickMalformed) {
 			t.Fatalf("value %q: err = %v, want errApprovalPickMalformed", value, err)

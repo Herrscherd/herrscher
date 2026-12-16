@@ -80,40 +80,82 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	reg := newRegistry(sessions.cliMessages)
-	if err := addVerbs(reg, hdl.Commands()...); err != nil {
+	managerCmds, err := hdl.Commands()
+	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, ModelsCommands(sessions.messages, sessions.cliMessages, options.live.Get)...); err != nil {
-		return nil, hostDeps{}, err
+	reg := newRegistry(sessions.cliMessages)
+	{
+		var verbs cli.Declared
+		verbs.Extend(managerCmds)
+		if err := verbs.AddTo(reg); err != nil {
+			return nil, hostDeps{}, err
+		}
+	}
+	{
+		var verbs cli.Declared
+		verbs.All(ModelsCommands(sessions.messages, sessions.cliMessages, options.live.Get))
+		if err := verbs.AddTo(reg); err != nil {
+			return nil, hostDeps{}, err
+		}
 	}
 	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings)); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeDeleteBranchVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeListVerb(hostState, worktrees, instID, operatorLogger(options.Warnings))); err != nil {
-		return nil, hostDeps{}, err
+	{
+		var verbs cli.Declared
+		verbs.Add(worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState))
+		verbs.Add(worktreeDeleteBranchVerb(sessions.cliMessages, options.languageSource(), hostState))
+		verbs.Add(worktreeListVerb(hostState, worktrees, instID, operatorLogger(options.Warnings)))
+		if err := verbs.AddTo(reg); err != nil {
+			return nil, hostDeps{}, err
+		}
 	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
-	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, hdl.Commands(), hostState, sessions, brief, hdl.PreflightAccount)
+	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, managerCmds, hostState, sessions, brief, hdl.PreflightAccount)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
 	moves := newMoveRuns(ctx)
-	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir, moves), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)...)
-	if err := addVerbs(reg, moveVerbs...); err != nil {
-		return nil, hostDeps{}, err
+	{
+		var verbs cli.Declared
+		verbs.Add(sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir, moves))
+		verbs.Add(handoff, nil)
+		verbs.Add(mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()))
+		verbs.Add(mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
+		verbs.All(mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns))
+		if err := verbs.AddTo(reg); err != nil {
+			return nil, hostDeps{}, err
+		}
 	}
 	if err := addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
-		return nil, hostDeps{}, err
+	{
+		var verbs cli.Declared
+		verbs.All(fileVerbs(sessions.cliMessages, options, notices))
+		verbs.Extend(options.HostCommands)
+		verbs.Add(memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get))
+		verbs.Add(whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState))
+		verbs.Add(commandsVerb(sessions.cliMessages, options.live.Get, reg))
+		verbs.Add(healthVerb(options.health))
+		verbs.Add(usageVerb(options.usage))
+		if err := verbs.AddTo(reg); err != nil {
+			return nil, hostDeps{}, err
+		}
 	}
 	var hosted *connectorHost
-	uiCmds, uiRejected := uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
-	if err := addVerbs(reg, uiCmds...); err != nil {
+	uiCmds, uiRejected, err := uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
+	if err != nil {
 		return nil, hostDeps{}, err
+	}
+	{
+		var verbs cli.Declared
+		verbs.Extend(uiCmds)
+		if err := verbs.AddTo(reg); err != nil {
+			return nil, hostDeps{}, err
+		}
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
 	hosted, hostErr := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
@@ -226,15 +268,6 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
 	addProjectHelp(reg)
 	return reg
-}
-
-func addVerbs(reg *cli.Registry, cmds ...contracts.Cmd) error {
-	for index := range cmds {
-		if err := reg.Add(cmds[index]); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func newManagerHandler(messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
@@ -459,12 +492,18 @@ func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, option
 	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer); err != nil {
 		return err
 	}
-	return addVerbs(reg, routesVerb(cliMessages, options.live.Get, options.announced))
+	{
+		var verbs cli.Declared
+		verbs.Add(routesVerb(cliMessages, options.live.Get, options.announced))
+		return verbs.AddTo(reg)
+	}
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
 	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.cliMessages))
-	hosted.register(reg)
+	if err := hosted.register(reg); err != nil {
+		return nil, err
+	}
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
 	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog, &sessions.relay, sessions); err != nil {
 		return nil, err

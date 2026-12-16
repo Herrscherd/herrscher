@@ -59,7 +59,7 @@ func worktreeRegistryLogging(t *testing.T, st *state.State, log *slog.Logger) *c
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	worktrees := worktree.NewWorktreer(clitext.NewMessages(), worktreeListInstance)
-	if err := addVerbs(reg, worktreeListVerb(st, worktrees, worktreeListInstance, log)); err != nil {
+	if err := registerVerbs(reg, mustCmd(worktreeListVerb(st, worktrees, worktreeListInstance, log))); err != nil {
 		t.Fatal(err)
 	}
 	return reg

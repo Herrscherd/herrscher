@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -37,25 +36,25 @@ type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, ta
 
 type reviewCheck func(ref contracts.PullRequestRef) error
 
-func (p sessionPRs) readyVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbPR, verbPRReady).
+func (p sessionPRs) readyVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbPR, verbPRReady).
 		Help(clitext.CmdHelpSessionPRReady).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(p.ready))
+		Do(p.ready)
 }
 
-func (p sessionPRs) resolveVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbPR, verbPRResolve).
+func (p sessionPRs) resolveVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbPR, verbPRResolve).
 		Help(clitext.CmdHelpSessionPRResolve).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
-		Do(p.resolve))
+		Do(p.resolve)
 }
 
-func (p sessionPRs) commentLineVerb() contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, verbPR, verbPRCommentLine).
+func (p sessionPRs) commentLineVerb() (contracts.Cmd, error) {
+	return contracts.New(nsSession, verbPR, verbPRCommentLine).
 		Help(clitext.CmdHelpSessionPRLine).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -63,7 +62,7 @@ func (p sessionPRs) commentLineVerb() contracts.Cmd {
 		ValueParam(paramLine, clitext.CmdParamSessionPRLine, true).
 		ValueParam(paramSide, clitext.CmdParamSessionPRSide, false).
 		ValueParam(paramBody, clitext.CmdParamSessionPRLineBody, true).
-		Do(p.commentLine))
+		Do(p.commentLine)
 }
 
 func (p sessionPRs) ready(ctx context.Context, input contracts.Input) (contracts.Result, error) {

@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -61,8 +60,8 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 
 func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	taken := declare.Cmd(contracts.New("alpha", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
-	if err := addVerbs(reg, taken); err != nil {
+	taken := mustCmd(contracts.New("alpha", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
+	if err := registerVerbs(reg, taken); err != nil {
 		t.Fatal(err)
 	}
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})

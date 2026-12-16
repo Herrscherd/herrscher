@@ -6,12 +6,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 )
 
 func TestAHostCommandOverlappingAContributedOneIsRefusedWhateverTheOrder(t *testing.T) {
-	plugin := declare.Cmd(contracts.New("alpha", "keyed", "--key").Do(nil))
-	host := declare.Cmd(contracts.New("alpha", "keyed").Do(nil))
+	plugin := mustCmd(contracts.New("alpha", "keyed", "--key").Do(nil))
+	host := mustCmd(contracts.New("alpha", "keyed").Do(nil))
 	reg := NewRegistry(clitext.NewMessages())
 	if err := reg.Add(plugin); err != nil {
 		t.Fatalf("Add(plugin): %v", err)

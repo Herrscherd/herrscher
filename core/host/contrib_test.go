@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -33,8 +32,8 @@ func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
 		return contracts.DataResult("ran"), nil
 	}
 	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Cmd{
-		declare.Cmd(contracts.New("channel", "read").Help("fake").Do(handler)),
-		declare.Cmd(contracts.New("channel", "post").Help("fake").Access(contracts.ResourceFolder, contracts.LevelRead).Do(handler)),
+		mustCmd(contracts.New("channel", "read").Help("fake").Do(handler)),
+		mustCmd(contracts.New("channel", "post").Help("fake").Access(contracts.ResourceFolder, contracts.LevelRead).Do(handler)),
 	}}
 	cmds, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
 	if err != nil {
@@ -74,7 +73,7 @@ func (f fakeContributor) Manifest() contracts.Manifest {
 func (f fakeContributor) Commands() []contracts.Cmd {
 	out := make([]contracts.Cmd, 0, len(f.paths))
 	for _, p := range f.paths {
-		out = append(out, declare.Cmd(contracts.New(p...).Help("fake").Do(
+		out = append(out, mustCmd(contracts.New(p...).Help("fake").Do(
 			func(context.Context, contracts.Input) (contracts.Result, error) {
 				return contracts.DataResult(f.kind), nil
 			},

@@ -15,9 +15,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -181,22 +181,22 @@ func (v *connectorVerbs) proposedOperation(path []string) (contracts.OperationSp
 	return spec, ok && spec.Proposable
 }
 
-func (v *connectorVerbs) proposeCommand(spec contracts.OperationSpec) contracts.Cmd {
-	return declare.Cmd(v.paramsBuilder(proposeVerbPrefix+spec.Name, clitext.CmdHelpConnectorPropose, spec).Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) proposeCommand(spec contracts.OperationSpec) (contracts.Cmd, error) {
+	return v.paramsBuilder(proposeVerbPrefix+spec.Name, clitext.CmdHelpConnectorPropose, spec).Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.propose(ctx, spec, input)
-	}))
+	})
 }
 
-func (v *connectorVerbs) proposalCommands() []contracts.Cmd {
-	return []contracts.Cmd{
-		declare.Cmd(contracts.New(v.family, verbProposals).Help(clitext.CmdHelpConnectorProposals).Reads().Do(v.listProposals)),
-		declare.Cmd(contracts.New(v.family, verbKeep).Help(clitext.CmdHelpConnectorKeep).
-			ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
-			Do(v.keep)),
-		declare.Cmd(contracts.New(v.family, verbIgnore).Help(clitext.CmdHelpConnectorIgnore).
-			ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
-			Do(v.ignore)),
-	}
+func (v *connectorVerbs) proposalCommands() ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(contracts.New(v.family, verbProposals).Help(clitext.CmdHelpConnectorProposals).Reads().Do(v.listProposals))
+	decls.Add(contracts.New(v.family, verbKeep).Help(clitext.CmdHelpConnectorKeep).
+		ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
+		Do(v.keep))
+	decls.Add(contracts.New(v.family, verbIgnore).Help(clitext.CmdHelpConnectorIgnore).
+		ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
+		Do(v.ignore))
+	return decls.Result()
 }
 
 func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {

@@ -11,9 +11,9 @@ func TestSessionWriteVerbsAreOpenedToTheInterface(t *testing.T) {
 		cmd   contracts.Cmd
 		words []string
 	}{
-		"commit": {sessionCommitVerb(nil, nil, nil), []string{"session", "commit"}},
-		"push":   {sessionPushVerb(nil, nil, nil), []string{"session", "push"}},
-		"revert": {sessionRevertVerb(nil, nil, nil), []string{"session", "revert"}},
+		"commit": {mustCmd(sessionCommitVerb(nil, nil, nil)), []string{"session", "commit"}},
+		"push":   {mustCmd(sessionPushVerb(nil, nil, nil)), []string{"session", "push"}},
+		"revert": {mustCmd(sessionRevertVerb(nil, nil, nil)), []string{"session", "revert"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

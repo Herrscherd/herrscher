@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -42,8 +41,8 @@ func approvalWaitCeiling() time.Duration {
 	return state.MaxApprovalWait
 }
 
-func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsApprove, "defaults").Access(nsApprove, contracts.LevelAdmin).
+func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsApprove, "defaults").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveDefaults).
 		ValueParam("wait", clitext.CmdParamApproveDefaultsWait, false).
 		ValueParam("mode", clitext.CmdParamApproveDefaultsMode, false).
@@ -75,7 +74,7 @@ func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, sto
 				reply += "\n" + replyText(cliMessages, operator).Text(clitext.HostExecutionSmartNoBackend, nil)
 			}
 			return cli.Data(reply, err)
-		}))
+		})
 }
 
 func logExecutionChange(store *state.State, next state.ExecutionDefaults) {

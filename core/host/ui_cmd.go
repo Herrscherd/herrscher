@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -48,7 +47,7 @@ var (
 	errUICatalog              = localized.NewSentinel(clitext.HostFaultUICatalog, "the plugin catalog is unreadable or larger than 256 KiB")
 )
 
-func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection) {
+func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection, error) {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
 	owners := func() verbOwners {
 		return verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
@@ -70,29 +69,32 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnect
 		}
 		return apps.served(ctx, log)
 	}
-	cmds := []contracts.Cmd{
-		uiContributionsVerb(served, userServed),
-		uiCatalogVerb(served, userServed, operator, log),
-		declare.Cmd(contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Param(uiRevisionParam, clitext.CmdParamUIRevision, false).Reads().Do(profiles.get)),
-		declare.Cmd(contracts.New(uiFamily, uiPrefsGroup, "set").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set)),
-		declare.Cmd(contracts.New(uiFamily, uiPrefsGroup, "reset").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset)),
-		declare.Cmd(contracts.New(uiFamily, uiAppsGroup, "list").Help(clitext.CmdHelpUIAppsList).Reads().Do(apps.list(log))),
-		declare.Cmd(contracts.New(uiFamily, uiAppsGroup, "get").Help(clitext.CmdHelpUIAppsGet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).Reads().Do(apps.get)),
-		declare.Cmd(contracts.New(uiFamily, uiAppsGroup, "set").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIAppsSet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.set)),
-		declare.Cmd(contracts.New(uiFamily, uiAppsGroup, "delete").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIAppsDelete).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.delete)),
+	var decls cli.Declared
+	decls.Add(uiContributionsVerb(served, userServed))
+	decls.Add(uiCatalogVerb(served, userServed, operator, log))
+	decls.Add(contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Param(uiRevisionParam, clitext.CmdParamUIRevision, false).Reads().Do(profiles.get))
+	decls.Add(contracts.New(uiFamily, uiPrefsGroup, "set").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set))
+	decls.Add(contracts.New(uiFamily, uiPrefsGroup, "reset").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset))
+	decls.Add(contracts.New(uiFamily, uiAppsGroup, "list").Help(clitext.CmdHelpUIAppsList).Reads().Do(apps.list(log)))
+	decls.Add(contracts.New(uiFamily, uiAppsGroup, "get").Help(clitext.CmdHelpUIAppsGet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).Reads().Do(apps.get))
+	decls.Add(contracts.New(uiFamily, uiAppsGroup, "set").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIAppsSet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.set))
+	decls.Add(contracts.New(uiFamily, uiAppsGroup, "delete").Access(uiFamily, contracts.LevelWrite).Help(clitext.CmdHelpUIAppsDelete).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.delete))
+	cmds, err := decls.Result()
+	if err != nil {
+		return nil, nil, err
 	}
 	rejected := func() []uiRejection {
 		_, left := checked()
 		return left
 	}
-	return cmds, rejected
+	return cmds, rejected, nil
 }
 
-func uiContributionsVerb(served func() []uiServed, userApps func(context.Context) []uiServed) contracts.Cmd {
+func uiContributionsVerb(served func() []uiServed, userApps func(context.Context) []uiServed) (contracts.Cmd, error) {
 	pluginBundles := sync.OnceValue(func() protocol.UIContributions {
 		return uiBundlesOf(served())
 	})
-	return declare.Cmd(contracts.New(uiFamily, "contributions").
+	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
 		Reads().
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -101,14 +103,14 @@ func uiContributionsVerb(served func() []uiServed, userApps func(context.Context
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(string(raw)), nil
-		}))
+		})
 }
 
-func uiCatalogVerb(served func() []uiServed, userApps func(context.Context) []uiServed, operator func() i18n.Language, log *slog.Logger) contracts.Cmd {
+func uiCatalogVerb(served func() []uiServed, userApps func(context.Context) []uiServed, operator func() i18n.Language, log *slog.Logger) (contracts.Cmd, error) {
 	catalogs := newUICatalogs(func(lang i18n.Language) protocol.UICatalog {
 		return uiCatalogOf(served(), lang, log)
 	})
-	return declare.Cmd(contracts.New(uiFamily, "catalog").
+	return contracts.New(uiFamily, "catalog").
 		Help(clitext.CmdHelpUICatalog).
 		Reads().
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -118,7 +120,7 @@ func uiCatalogVerb(served func() []uiServed, userApps func(context.Context) []ui
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(string(raw)), nil
-		}))
+		})
 }
 
 type verbOwners struct {

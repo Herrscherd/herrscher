@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -43,8 +42,8 @@ type followResult struct {
 	AppliesAt string            `json:"appliesAt"`
 }
 
-func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, "follow").
+func sessionFollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
+	return contracts.New(nsSession, "follow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionFollow).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -73,11 +72,11 @@ func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd
 			}
 			live := sessions.Rebind(store, name)
 			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level}, live)
-		}))
+		})
 }
 
-func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSession, "unfollow").
+func sessionUnfollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
+	return contracts.New(nsSession, "unfollow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionUnfollow).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -100,7 +99,7 @@ func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.C
 			}
 			live := sessions.Rebind(store, name)
 			return followReply(store, name, followResult{Session: name, Gateway: kind}, live)
-		}))
+		})
 }
 
 func requireLinkedSession(store *state.State, name string) error {

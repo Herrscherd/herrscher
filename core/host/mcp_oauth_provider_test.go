@@ -89,7 +89,7 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 		return mcpweight.Result{Measured: true}
 	}
 	cmds := make(map[string]contracts.Cmd)
-	verbs := mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, providerClient(provider)), newSignInWaits())
+	verbs := mustCmds(mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, providerClient(provider)), newSignInWaits()))
 	for index := range verbs {
 		cmd := &verbs[index]
 		cmds[cmd.Path[1]] = *cmd

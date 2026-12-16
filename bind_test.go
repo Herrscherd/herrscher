@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -35,7 +34,7 @@ func (talker) Menu(context.Context, contracts.Conversation, contracts.MessageID,
 }
 
 func (talker) Commands() []contracts.Cmd {
-	return []contracts.Cmd{declare.Cmd(contracts.New("channel", "read").Help("fake").Do(
+	return []contracts.Cmd{mustCmd(contracts.New("channel", "read").Help("fake").Do(
 		func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ok"), nil
 		},
@@ -91,4 +90,18 @@ func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 			t.Fatalf("gateway %d: OperatorPosterOf after binding = %v, want %v", index, got, want)
 		}
 	}
+}
+
+func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
+	if err != nil {
+		panic(err)
+	}
+	return cmd
+}
+
+func mustCmds(cmds []contracts.Cmd, err error) []contracts.Cmd {
+	if err != nil {
+		panic(err)
+	}
+	return cmds
 }

@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -43,18 +42,18 @@ func consoleSecrets() secretSource {
 	return secretSource{in: os.Stdin, prompt: os.Stderr}
 }
 
-func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) []contracts.Cmd {
-	return []contracts.Cmd{
-		vaultSetVerb(cliMessages, lang, secrets),
-		vaultRemoveVerb(cliMessages, lang),
-		vaultRotateVerb(cliMessages, lang),
-		vaultListVerb(cliMessages, lang),
-		vaultExportVerb(cliMessages, lang),
-	}
+func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(vaultSetVerb(cliMessages, lang, secrets))
+	decls.Add(vaultRemoveVerb(cliMessages, lang))
+	decls.Add(vaultRotateVerb(cliMessages, lang))
+	decls.Add(vaultListVerb(cliMessages, lang))
+	decls.Add(vaultExportVerb(cliMessages, lang))
+	return decls.Result()
 }
 
-func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsVault, "set").Access(nsVault, contracts.LevelAdmin).
+func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) (contracts.Cmd, error) {
+	return contracts.New(nsVault, "set").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultSet).
 		Param(paramName, clitext.CmdParamVaultName, true).
 		ValueParam(paramVaultType, clitext.CmdParamVaultType, false).
@@ -74,11 +73,11 @@ func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets se
 				}
 				return vaultReply(cliMessages, lang(), clitext.HostVaultSet, clitext.Params{clitext.ParamName: name}, opened.Home())
 			}))
-		}))
+		})
 }
 
-func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsVault, "rm").Access(nsVault, contracts.LevelAdmin).
+func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
+	return contracts.New(nsVault, "rm").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultRemove).
 		Param(paramName, clitext.CmdParamVaultName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -89,11 +88,11 @@ func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 				}
 				return vaultReply(cliMessages, lang(), clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name}, opened.Home())
 			}))
-		}))
+		})
 }
 
-func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsVault, "rotate").Access(nsVault, contracts.LevelAdmin).
+func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
+	return contracts.New(nsVault, "rotate").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultRotate).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
@@ -102,21 +101,21 @@ func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 				}
 				return vaultReply(cliMessages, lang(), clitext.HostVaultRotate, nil, opened.Home())
 			}))
-		}))
+		})
 }
 
-func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsVault, "list").Reads().
+func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
+	return contracts.New(nsVault, "list").Reads().
 		Help(clitext.CmdHelpVaultList).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			return cli.Data(readVault(ctx, cliMessages, lang(), func(opened *vault.Vault) (string, error) {
 				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
 			}))
-		}))
+		})
 }
 
-func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsVault, "export").Access(nsVault, contracts.LevelAdmin).
+func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
+	return contracts.New(nsVault, "export").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultExport).
 		Param(paramVaultTo, clitext.CmdParamVaultTo, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -127,7 +126,7 @@ func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
 				return exportArmored(&opened.Vault, recipient, maxExportBytes)
 			}))
-		}))
+		})
 }
 
 type exportBuffer struct {

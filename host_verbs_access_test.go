@@ -17,7 +17,10 @@ func hostVerbAdminPaths() []string {
 }
 
 func TestHostVerbsDeclareReadsOrAccess(t *testing.T) {
-	verbs := hostVerbs()
+	verbs, err := hostVerbs()
+	if err != nil {
+		t.Fatalf("hostVerbs: %v", err)
+	}
 	mounted := make(map[string]bool, len(verbs))
 	for _, cmd := range verbs {
 		path := strings.Join(cmd.Path, " ")

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -53,8 +52,8 @@ type worktreeRefusal struct {
 	name string
 }
 
-func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsWorktree, verbWorktreeBranches).Reads().
+func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsWorktree, verbWorktreeBranches).Reads().
 		Help(clitext.CmdWorktreeBranchesHelp).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
 		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
@@ -76,7 +75,7 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
-		}))
+		})
 }
 
 func repoOfProject(store *state.State, project, repo string) error {

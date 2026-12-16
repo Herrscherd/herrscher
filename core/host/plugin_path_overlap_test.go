@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -61,7 +60,7 @@ func TestAPluginKeyedMemoryVerbCannotCaptureTheAdminVerbFromASteward(t *testing.
 
 func TestAPluginGatewayVerbIsMarkedContributedInTheRegistry(t *testing.T) {
 	path := []string{"alpha", "channel", "read"}
-	cmd := declare.Cmd(contracts.New(path...).Do(nil))
+	cmd := mustCmd(contracts.New(path...).Do(nil))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addContributedVerbs(newHostMessages(), reg, []contracts.Cmd{cmd}, nil); err != nil {
 		t.Fatalf("addContributedVerbs: %v", err)

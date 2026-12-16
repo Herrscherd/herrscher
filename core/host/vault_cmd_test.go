@@ -31,7 +31,7 @@ const verbSentinel = "sk-verb-sentinel-9d2b6f11-never-print"
 
 func vaultVerbsFor(stdin string) []contracts.Cmd {
 	english := func() i18n.Language { return i18n.English }
-	return vaultVerbs(clitext.NewMessages(), english, secretSource{in: strings.NewReader(stdin), prompt: io.Discard})
+	return mustCmds(vaultVerbs(clitext.NewMessages(), english, secretSource{in: strings.NewReader(stdin), prompt: io.Discard}))
 }
 
 func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (string, error) {
@@ -108,7 +108,7 @@ func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
 	t.Helper()
 	h := newTestHub(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, vaultVerbsFor(stdin)...); err != nil {
+	if err := registerVerbs(reg, vaultVerbsFor(stdin)...); err != nil {
 		t.Fatal(err)
 	}
 	h.reg = reg

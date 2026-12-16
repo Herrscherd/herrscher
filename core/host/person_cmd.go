@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -25,16 +24,22 @@ var (
 )
 
 func addPersonCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	return addVerbs(reg, personAddVerb(messages, cliMessages, lang, store), personLinkVerb(messages, cliMessages, lang, store), personListVerb(cliMessages, lang, store))
+	{
+		var verbs cli.Declared
+		verbs.Add(personAddVerb(messages, cliMessages, lang, store))
+		verbs.Add(personLinkVerb(messages, cliMessages, lang, store))
+		verbs.Add(personListVerb(cliMessages, lang, store))
+		return verbs.AddTo(reg)
+	}
 }
 
-func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("person", "add").Access("person", contracts.LevelAdmin).
+func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("person", "add").Access("person", contracts.LevelAdmin).
 		Help(clitext.CmdHelpPersonAdd).
 		ValueParam("id", clitext.CmdParamPersonID, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addPerson(cliMessages, lang(), store, messages, in))
-		}))
+		})
 }
 
 func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
@@ -48,13 +53,13 @@ func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
 }
 
-func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("person", "link").Access("person", contracts.LevelAdmin).
+func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("person", "link").Access("person", contracts.LevelAdmin).
 		Help(clitext.CmdHelpPersonLink).
 		ValueParam("id", clitext.CmdParamPersonID, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(linkPerson(cliMessages, lang(), store, messages, in))
-		}))
+		})
 }
 
 func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
@@ -83,12 +88,12 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
 }
 
-func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New("person", "list").Reads().
+func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New("person", "list").Reads().
 		Help(clitext.CmdHelpPersonList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listPeople(cliMessages, lang(), store, in.JSON))
-		}))
+		})
 }
 
 func listPeople(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {

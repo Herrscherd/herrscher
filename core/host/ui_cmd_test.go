@@ -23,7 +23,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -165,9 +164,9 @@ func uiNoop(context.Context, contracts.Input) (contracts.Result, error) {
 
 func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *testing.T) {
 	cmds := []contracts.Cmd{
-		declare.Cmd(contracts.New("album", "count").Reads().Do(uiNoop)),
-		declare.Cmd(contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop)),
-		declare.Cmd(contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).Do(uiNoop)),
+		mustCmd(contracts.New("album", "count").Reads().Do(uiNoop)),
+		mustCmd(contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop)),
+		mustCmd(contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).Do(uiNoop)),
 	}
 	plugins := []contracts.Plugin{
 		uiBinding(t, "album", "album", "count"),
@@ -181,7 +180,7 @@ func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *tes
 }
 
 func TestUIContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.T) {
-	cmds := []contracts.Cmd{declare.Cmd(contracts.New("album", "count").Reads().Do(uiNoop))}
+	cmds := []contracts.Cmd{mustCmd(contracts.New("album", "count").Reads().Do(uiNoop))}
 	plugins := []contracts.Plugin{
 		{Manifest: contracts.Manifest{Kind: "album"}},
 		uiBinding(t, "thief", "album", "count"),
@@ -192,7 +191,7 @@ func TestUIContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.
 }
 
 func TestUIContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing.T) {
-	cmds := []contracts.Cmd{declare.Cmd(contracts.New("session", "new").Do(uiNoop))}
+	cmds := []contracts.Cmd{mustCmd(contracts.New("session", "new").Do(uiNoop))}
 	plugins := []contracts.Plugin{uiAction(t, "session", "session", "new")}
 	if got := uiContributionKinds(cmds, nil, nil, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none: a native verb belongs to no plugin", got)
@@ -205,14 +204,14 @@ func TestUIContributionsFollowTheReachOfANativeVerb(t *testing.T) {
 		plugin contracts.Plugin
 		want   string
 	}{
-		"read opened to all":                     {declare.Cmd(contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop)), uiBinding(t, "native", "health"), "native"},
-		"read not opened":                        {declare.Cmd(contracts.New("health").Reads().Do(uiNoop)), uiBinding(t, "native", "health"), ""},
-		"read opened to another plugin":          {declare.Cmd(contracts.New("health").Reads().Reach(contracts.UIReachPlugins("other")).Do(uiNoop)), uiBinding(t, "native", "health"), ""},
-		"read opened to the plugin by name":      {declare.Cmd(contracts.New("health").Reads().Reach(contracts.UIReachPlugins("native")).Do(uiNoop)), uiBinding(t, "native", "health"), "native"},
-		"read opened to nobody":                  {declare.Cmd(contracts.New("health").Reads().Reach(contracts.UIReachNone()).Do(uiNoop)), uiBinding(t, "native", "health"), ""},
-		"write opened to all, read by a binding": {declare.Cmd(contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop)), uiBinding(t, "native", "health"), ""},
-		"write opened to all, run by an action":  {declare.Cmd(contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop)), uiAction(t, "native", "health"), "native"},
-		"write not opened, run by an action":     {declare.Cmd(contracts.New("health").Do(uiNoop)), uiAction(t, "native", "health"), ""},
+		"read opened to all":                     {mustCmd(contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop)), uiBinding(t, "native", "health"), "native"},
+		"read not opened":                        {mustCmd(contracts.New("health").Reads().Do(uiNoop)), uiBinding(t, "native", "health"), ""},
+		"read opened to another plugin":          {mustCmd(contracts.New("health").Reads().Reach(contracts.UIReachPlugins("other")).Do(uiNoop)), uiBinding(t, "native", "health"), ""},
+		"read opened to the plugin by name":      {mustCmd(contracts.New("health").Reads().Reach(contracts.UIReachPlugins("native")).Do(uiNoop)), uiBinding(t, "native", "health"), "native"},
+		"read opened to nobody":                  {mustCmd(contracts.New("health").Reads().Reach(contracts.UIReachNone()).Do(uiNoop)), uiBinding(t, "native", "health"), ""},
+		"write opened to all, read by a binding": {mustCmd(contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop)), uiBinding(t, "native", "health"), ""},
+		"write opened to all, run by an action":  {mustCmd(contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop)), uiAction(t, "native", "health"), "native"},
+		"write not opened, run by an action":     {mustCmd(contracts.New("health").Do(uiNoop)), uiAction(t, "native", "health"), ""},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -224,7 +223,7 @@ func TestUIContributionsFollowTheReachOfANativeVerb(t *testing.T) {
 }
 
 func TestUIContributionsKeepAnActionOnTheConnectorOfThePlugin(t *testing.T) {
-	cmds := []contracts.Cmd{declare.Cmd(contracts.New("gdrive", "connect").Do(uiNoop))}
+	cmds := []contracts.Cmd{mustCmd(contracts.New("gdrive", "connect").Do(uiNoop))}
 	plugin := uiAction(t, "drive", "gdrive", "connect")
 	plugin.Connector = contracts.NewConnector[struct{}]("gdrive", nil, nil)
 	if got := uiContributionKinds(cmds, nil, []string{"gdrive"}, []contracts.Plugin{plugin}); got != "drive" {
@@ -233,7 +232,7 @@ func TestUIContributionsKeepAnActionOnTheConnectorOfThePlugin(t *testing.T) {
 }
 
 func TestUIContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(t *testing.T) {
-	cmds := []contracts.Cmd{declare.Cmd(contracts.New("session", "new").Do(uiNoop))}
+	cmds := []contracts.Cmd{mustCmd(contracts.New("session", "new").Do(uiNoop))}
 	plugin := uiAction(t, "drive", "session", "new")
 	plugin.Connector = contracts.NewConnector[struct{}]("session", nil, nil)
 	if got := uiContributionKinds(cmds, nil, nil, []contracts.Plugin{plugin}); got != "" {
@@ -446,7 +445,7 @@ func TestUICatalogLeavesOutAPluginWhoseEnglishFileIsBroken(t *testing.T) {
 }
 
 func TestUICatalogLeavesOutAnInterfaceTheHostRefused(t *testing.T) {
-	cmds := []contracts.Cmd{declare.Cmd(contracts.New("album", "count").Reads().Do(uiNoop))}
+	cmds := []contracts.Cmd{mustCmd(contracts.New("album", "count").Reads().Do(uiNoop))}
 	plugins := []contracts.Plugin{
 		uiCatalogPlugin(t, "album", fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}}),
 		uiBinding(t, "thief", "album", "count"),

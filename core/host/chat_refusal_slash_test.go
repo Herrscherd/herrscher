@@ -20,7 +20,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil)
-	if err := addVerbs(reg, handler.Commands()...); err != nil {
+	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
 		t.Fatal(err)
 	}
 	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})

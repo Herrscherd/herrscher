@@ -18,7 +18,7 @@ const envSecretValue = "sk-env-secret-sentinel-5e1d"
 
 func runEnvVerb(t *testing.T, path, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	cmds := envVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, func() string { return path }, newEditLock(), nil)
+	cmds := mustCmds(envVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, func() string { return path }, newEditLock(), nil))
 	for index := range cmds {
 		cmd := &cmds[index]
 		if cmd.Path[1] != verb {

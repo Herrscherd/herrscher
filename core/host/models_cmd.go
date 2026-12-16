@@ -12,7 +12,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/envx"
 )
 
@@ -124,27 +123,27 @@ func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 }
 
 // ModelsCommands returns the model catalog verbs.
-func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) []contracts.Cmd {
-	return []contracts.Cmd{
-		declare.Cmd(contracts.New("models", "list").Reads().
-			ValueParam("state", clitext.CmdParamModelsListState, false).
-			Param("all", clitext.CmdParamModelsListAll, false).
-			Help(clitext.CmdHelpModelsList).
-			Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-				entries, err := listCatalog(input.Bool("all"), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
-				if err != nil {
-					return contracts.Result{}, err
-				}
-				if input.JSON {
-					return cli.Data(modelsListJSON(entries))
-				}
-				return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
-			})),
-		declare.Cmd(contracts.New("models", "refresh").Access("models", contracts.LevelWrite).
-			ValueParam("state", clitext.CmdParamModelsRefreshState, false).
-			Help(clitext.CmdHelpModelsRefresh).
-			Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-				return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
-			})),
-	}
+func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(contracts.New("models", "list").Reads().
+		ValueParam("state", clitext.CmdParamModelsListState, false).
+		Param("all", clitext.CmdParamModelsListAll, false).
+		Help(clitext.CmdHelpModelsList).
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			entries, err := listCatalog(input.Bool("all"), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			if input.JSON {
+				return cli.Data(modelsListJSON(entries))
+			}
+			return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
+		}))
+	decls.Add(contracts.New("models", "refresh").Access("models", contracts.LevelWrite).
+		ValueParam("state", clitext.CmdParamModelsRefreshState, false).
+		Help(clitext.CmdHelpModelsRefresh).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
+		}))
+	return decls.Result()
 }

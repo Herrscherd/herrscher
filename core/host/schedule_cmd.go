@@ -11,26 +11,26 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func addScheduleCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, hostState *state.State, agents agentLookup, slot *schedulerSlot) error {
-	return addVerbs(
-		reg,
-		scheduleAddVerb(messages, cliMessages, lang, hostState, agents),
-		scheduleListVerb(messages, cliMessages, lang, hostState),
-		scheduleRmVerb(cliMessages, lang, hostState),
-		schedulePauseVerb(messages, cliMessages, lang, hostState, "pause", true, clitext.CmdHelpSchedulePause),
-		schedulePauseVerb(messages, cliMessages, lang, hostState, "resume", false, clitext.CmdHelpScheduleResume),
-		scheduleRunVerb(cliMessages, lang, hostState, slot),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(scheduleAddVerb(messages, cliMessages, lang, hostState, agents))
+		verbs.Add(scheduleListVerb(messages, cliMessages, lang, hostState))
+		verbs.Add(scheduleRmVerb(cliMessages, lang, hostState))
+		verbs.Add(schedulePauseVerb(messages, cliMessages, lang, hostState, "pause", true, clitext.CmdHelpSchedulePause))
+		verbs.Add(schedulePauseVerb(messages, cliMessages, lang, hostState, "resume", false, clitext.CmdHelpScheduleResume))
+		verbs.Add(scheduleRunVerb(cliMessages, lang, hostState, slot))
+		return verbs.AddTo(reg)
+	}
 }
 
-func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSchedule, "add").Access(nsSchedule, contracts.LevelWrite).
+func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) (contracts.Cmd, error) {
+	return contracts.New(nsSchedule, "add").Access(nsSchedule, contracts.LevelWrite).
 		Help(clitext.CmdHelpScheduleAdd).
 		Param(paramName, clitext.CmdParamScheduleAddName, true).
 		Param(paramSession, clitext.CmdParamScheduleAddSession, false).
@@ -46,7 +46,7 @@ func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang
 				return contracts.Result{}, err
 			}
 			return cli.Data(addSchedule(cmdCtx, cliMessages, lang(), store, agents, input, now))
-		}))
+		})
 }
 
 func currentScheduleTime(messages *hostMessages) (time.Time, error) {
@@ -159,8 +159,8 @@ func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time
 	return nil
 }
 
-func scheduleListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSchedule, "list").Reads().
+func scheduleListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsSchedule, "list").Reads().
 		Help(clitext.CmdHelpScheduleList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			now, err := currentScheduleTime(messages)
@@ -171,7 +171,7 @@ func scheduleListVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 				return jsonDataResult(store.SnapshotSchedules())
 			}
 			return contracts.DataResult(listSchedules(cliMessages, lang(), store, now)), nil
-		}))
+		})
 }
 
 func listSchedules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, now time.Time) string {
@@ -219,8 +219,8 @@ func nextWindowOf(cliMessages *clitext.Messages, lang i18n.Language, sched sched
 	return text.Text(clitext.HostScheduleNextRun, clitext.Params{clitext.ParamWhen: when.Format(time.RFC3339)})
 }
 
-func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSchedule, "rm").Access(nsSchedule, contracts.LevelWrite).
+func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsSchedule, "rm").Access(nsSchedule, contracts.LevelWrite).
 		Help(clitext.CmdHelpScheduleRm).
 		Param(paramName, clitext.CmdParamScheduleName, true).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -237,11 +237,11 @@ func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *s
 				return contracts.Result{}, &NotFoundError{Kind: kindSchedule, Name: name}
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostScheduleRemoved, clitext.Params{clitext.ParamName: name})), nil
-		}))
+		})
 }
 
-func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, verb string, paused bool, helpKey string) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSchedule, verb).Access(nsSchedule, contracts.LevelWrite).
+func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, verb string, paused bool, helpKey string) (contracts.Cmd, error) {
+	return contracts.New(nsSchedule, verb).Access(nsSchedule, contracts.LevelWrite).
 		Help(helpKey).
 		Param(paramName, clitext.CmdParamScheduleName, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -255,7 +255,7 @@ func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 				return contracts.Result{}, err
 			}
 			return cli.Data(setSchedulePaused(cliMessages, lang(), store, paused, name, actor, now))
-		}))
+		})
 }
 
 func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, actor state.Actor, now time.Time) (string, error) {
@@ -278,8 +278,8 @@ func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store 
 	return replyText(cliMessages, lang).Text(key, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func scheduleRunVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) contracts.Cmd {
-	return declare.Cmd(contracts.New(nsSchedule, "run").Access(nsSchedule, contracts.LevelSend).
+func scheduleRunVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) (contracts.Cmd, error) {
+	return contracts.New(nsSchedule, "run").Access(nsSchedule, contracts.LevelSend).
 		Help(clitext.CmdHelpScheduleRun).
 		Param(paramName, clitext.CmdParamScheduleName, true).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -294,7 +294,7 @@ func scheduleRunVerb(cliMessages *clitext.Messages, lang languageSource, store *
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostScheduleFired, clitext.Params{clitext.ParamName: name})), nil
-		}))
+		})
 }
 
 func sessionKnown(st *state.State, name string) bool {

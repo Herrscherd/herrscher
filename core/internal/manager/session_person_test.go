@@ -46,7 +46,7 @@ func TestASessionStartedByAnUnlinkedDeviceBelongsToTheLocalPersonAndAnotherPerso
 	if owner != state.LocalPersonID {
 		t.Fatalf("alpha belongs to %q, want local", owner)
 	}
-	ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: []string{"session", "close"}, Person: "sam", Subject: authz.Subject{Person: owner}}, authz.RoleOwner)
+	ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: []string{"session", "close"}, Person: "sam", Subject: authz.Subject{Person: owner}}, authz.Human(authz.RoleOwner))
 	if ok || why.Kind != authz.RefusalOtherPerson {
 		t.Fatalf("sam closes the device's session: Decide = %v, %+v; want refused as another person", ok, why)
 	}

@@ -18,7 +18,7 @@ func TestASessionAgentRunsTheGatewayVerbsItDeclares(t *testing.T) {
 	}
 	for _, verb := range verbs {
 		request := Request{Principal: session, Path: verb.path, Contributed: true, Access: &verb.access}
-		if ok, _ := Decide(request, RoleAgent); !ok {
+		if ok, _ := Decide(request, Agent()); !ok {
 			t.Fatalf("a session agent may not run %v", verb.path)
 		}
 	}

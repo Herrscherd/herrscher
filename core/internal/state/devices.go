@@ -76,7 +76,7 @@ func (s *State) EnrollDevice(now time.Time, enroll func(*devices.Registry) (devi
 	if label == "" {
 		label = enrolment.Device.ID.String()
 	}
-	s.Roles[enrolment.Device.ID.Principal().ID] = RoleAssignment{Role: string(enrolment.Role), Label: label}
+	s.Roles[enrolment.Device.ID.Principal().ID] = RoleAssignment{Role: enrolment.Role.String(), Label: label}
 	if err := s.saveLocked(); err != nil {
 		*s.Devices, s.Roles = before, rolesBefore
 		return devices.Enrolment{}, false, err

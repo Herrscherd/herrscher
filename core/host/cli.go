@@ -88,18 +88,21 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	{
 		var verbs cli.Declared
 		verbs.Extend(managerCmds)
-		if err := verbs.AddTo(reg); err != nil {
+		err = verbs.AddTo(reg)
+		if err != nil {
 			return nil, hostDeps{}, err
 		}
 	}
 	{
 		var verbs cli.Declared
 		verbs.All(ModelsCommands(sessions.messages, sessions.cliMessages, options.live.Get))
-		if err := verbs.AddTo(reg); err != nil {
+		err = verbs.AddTo(reg)
+		if err != nil {
 			return nil, hostDeps{}, err
 		}
 	}
-	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings)); err != nil {
+	err = addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
+	if err != nil {
 		return nil, hostDeps{}, err
 	}
 	{
@@ -107,7 +110,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		verbs.Add(worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState))
 		verbs.Add(worktreeDeleteBranchVerb(sessions.cliMessages, options.languageSource(), hostState))
 		verbs.Add(worktreeListVerb(hostState, worktrees, instID, operatorLogger(options.Warnings)))
-		if err := verbs.AddTo(reg); err != nil {
+		err = verbs.AddTo(reg)
+		if err != nil {
 			return nil, hostDeps{}, err
 		}
 	}
@@ -125,11 +129,13 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		verbs.Add(mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()))
 		verbs.Add(mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
 		verbs.All(mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns))
-		if err := verbs.AddTo(reg); err != nil {
+		err = verbs.AddTo(reg)
+		if err != nil {
 			return nil, hostDeps{}, err
 		}
 	}
-	if err := addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals); err != nil {
+	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals)
+	if err != nil {
 		return nil, hostDeps{}, err
 	}
 	{
@@ -141,7 +147,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		verbs.Add(commandsVerb(sessions.cliMessages, options.live.Get, reg))
 		verbs.Add(healthVerb(options.health))
 		verbs.Add(usageVerb(options.usage))
-		if err := verbs.AddTo(reg); err != nil {
+		err = verbs.AddTo(reg)
+		if err != nil {
 			return nil, hostDeps{}, err
 		}
 	}
@@ -153,7 +160,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	{
 		var verbs cli.Declared
 		verbs.Extend(uiCmds)
-		if err := verbs.AddTo(reg); err != nil {
+		err = verbs.AddTo(reg)
+		if err != nil {
 			return nil, hostDeps{}, err
 		}
 	}
@@ -162,14 +170,17 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if hostErr != nil {
 		return nil, hostDeps{}, hostErr
 	}
-	if err := admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions); err != nil {
+	err = admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions)
+	if err != nil {
 		return nil, hostDeps{}, err
 	}
 	contributed, claimedErr := setAsideConnectorKinds(sessions.messages, extra, hosted.familyNames())
-	if err := admitPluginVerbs(claimedErr, options, sessions); err != nil {
+	err = admitPluginVerbs(claimedErr, options, sessions)
+	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := admitPluginVerbs(addContributedVerbs(sessions.messages, reg, contributed, nil), options, sessions); err != nil {
+	err = admitPluginVerbs(addContributedVerbs(sessions.messages, reg, contributed, nil), options, sessions)
+	if err != nil {
 		return nil, hostDeps{}, err
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})

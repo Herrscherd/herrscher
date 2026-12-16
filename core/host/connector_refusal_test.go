@@ -65,7 +65,9 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
-	hosted.register(reg)
+	if err := hosted.register(reg); err != nil {
+		t.Fatal(err)
+	}
 	if len(hosted.families) != 0 {
 		t.Fatalf("families = %v, want the clashing connector dropped", hosted.families)
 	}

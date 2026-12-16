@@ -82,13 +82,13 @@ func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang la
 }
 
 func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
-	dv := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
+	deviceDeps := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
 	var verbs cli.Declared
-	verbs.Add(devicePairVerb(dv))
-	verbs.Add(deviceApproveVerb(dv))
-	verbs.Add(deviceDenyVerb(dv))
-	verbs.Add(deviceListVerb(dv))
-	verbs.Add(deviceRevokeVerb(dv))
+	verbs.Add(devicePairVerb(deviceDeps))
+	verbs.Add(deviceApproveVerb(deviceDeps))
+	verbs.Add(deviceDenyVerb(deviceDeps))
+	verbs.Add(deviceListVerb(deviceDeps))
+	verbs.Add(deviceRevokeVerb(deviceDeps))
 	return verbs.AddTo(reg)
 }
 

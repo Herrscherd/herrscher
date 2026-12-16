@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -45,7 +44,8 @@ func (c *connectorHost) register(reg *cli.Registry) error {
 		verbs := c.families[family]
 		commands, err := verbs.commands()
 		if err != nil {
-			failures = append(failures, fmt.Errorf("famille %s: %w", family, err))
+			slog.Warn("a connector plugin was refused", "family", family, "err", err)
+			failures = append(failures, err)
 			continue
 		}
 		if err := freeVerbs(reg, commands); err != nil {

@@ -56,12 +56,6 @@ func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
 	return event
 }
 
-func (d *sessionDriver) eachGateway(visit func(index int, gateway contracts.GatewaySet)) {
-	for index, gateway := range d.gateways {
-		visit(index, gateway)
-	}
-}
-
 func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) {
 	if rs, ok := gateway.Gateway.(contracts.RoutedEventSink); ok {
 		rs.EmitTo(contracts.Conversation{
@@ -92,7 +86,7 @@ type operatorPost struct {
 }
 
 func (d *sessionDriver) postsForOperator() bool {
-	return slices.ContainsFunc(d.gateways, func(gateway contracts.GatewaySet) bool {
+	return slices.ContainsFunc(d.noticeGateways(), func(gateway contracts.GatewaySet) bool {
 		_, private := contracts.OperatorPosterOf(gateway.Gateway)
 		return gateway.Gateway != nil && private
 	})
@@ -105,7 +99,7 @@ type operatorTarget struct {
 
 func (d *sessionDriver) operatorTargets() []operatorTarget {
 	var targets []operatorTarget
-	for _, gateway := range d.gateways {
+	for _, gateway := range d.noticeGateways() {
 		if gateway.Gateway == nil {
 			continue
 		}
@@ -152,9 +146,9 @@ func (d *sessionDriver) gatewayConversation(gateway contracts.GatewaySet) contra
 	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
 }
 
-func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostRecord {
+func (d *sessionDriver) gatewayRecords(gateways []contracts.GatewaySet, abandon abandonedWait) []operatorPostRecord {
 	var records []operatorPostRecord
-	for _, gateway := range d.gateways {
+	for _, gateway := range gateways {
 		if gateway.Gateway == nil {
 			continue
 		}
@@ -164,9 +158,9 @@ func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostReco
 	return records
 }
 
-func (d *sessionDriver) postRecordedToGateways(ctx context.Context, notice contracts.Notice, abandon abandonedWait) []operatorPost {
+func (d *sessionDriver) postRecordedToGateways(ctx context.Context, gateways []contracts.GatewaySet, notice contracts.Notice, abandon abandonedWait) []operatorPost {
 	var posts []operatorPost
-	for _, gateway := range d.gateways {
+	for _, gateway := range gateways {
 		if gateway.Gateway == nil {
 			continue
 		}

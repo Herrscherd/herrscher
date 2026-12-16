@@ -2,18 +2,21 @@ package host
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -315,4 +318,63 @@ func readFileOrFail(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestProtectedBranchesIgnoresAStaleOriginHeadButKeepsTheDefaults(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
+
+	names, stale, err := protectedBranches(t.Context(), repo, "origin/develop")
+	if err != nil {
+		t.Fatalf("protectedBranches = %v, want no error", err)
+	}
+	if !stale {
+		t.Fatal("stale = false, want true so the push can warn")
+	}
+	for _, want := range []string{defaultBranchMain, defaultBranchMaster, "develop"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("protectedBranches = %v, want %s protected", names, want)
+		}
+	}
+	if slices.Contains(names, "gone") {
+		t.Errorf("protectedBranches = %v, want the stale name ignored", names)
+	}
+}
+
+func TestProtectedBranchesPropagatesAGitFailure(t *testing.T) {
+	_, _, err := protectedBranches(t.Context(), t.TempDir(), "")
+	if !errors.Is(err, sessiondiff.ErrGit) {
+		t.Fatalf("protectedBranches outside a repository = %v, want ErrGit", err)
+	}
+}
+
+func TestSessionPushWarnsOnAStaleOriginHeadAndStillPushes(t *testing.T) {
+	work, bare := gitFixture(t)
+	newWipBranch(t, work)
+	gitIn(t.Context(), t, work, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
+	st := alphaGitState(t, state.Session{Dir: work, Base: "main"})
+
+	view, err := runSessionPush(t, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branchOnBare(t, bare, "wip") == "" {
+		t.Fatal("wip was not pushed although only origin/HEAD is stale")
+	}
+	if len(view.Warnings) != 1 || !strings.Contains(view.Warnings[0], "git remote set-head origin -a") {
+		t.Fatalf("warnings = %v, want one warning naming the repair command", view.Warnings)
+	}
+}
+
+func TestProtectedBranchesKeepsTheNameOfAValidOriginHead(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "update-ref", "refs/remotes/origin/trunk", "main")
+	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+
+	names, _, err := protectedBranches(t.Context(), repo, "")
+	if err != nil || !slices.Contains(names, "trunk") {
+		t.Fatalf("protectedBranches = %v, %v, want trunk protected", names, err)
+	}
 }

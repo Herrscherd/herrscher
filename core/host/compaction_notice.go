@@ -22,7 +22,7 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 		return
 	}
 	notice, queueable := d.renderableNotice(err)
-	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
+	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
 		if queueable && d.queueNotice(index, gateway, notice, d.failedFallback(trigger, notice)) {
 			d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
 			return
@@ -163,7 +163,7 @@ type relayedEvent struct {
 }
 
 func (d *sessionDriver) notifyGateways(notice contracts.Notice, fallback func() contracts.Event) {
-	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
+	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
 		d.queueNotice(index, gateway, notice, fallback)
 	})
 }
@@ -179,7 +179,7 @@ func (d *sessionDriver) notifyBackendNotice(event contracts.Event) {
 }
 
 func (d *sessionDriver) tellAllGateways(notice contracts.Notice) {
-	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
+	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
 		if gateway.Gateway == nil {
 			return
 		}

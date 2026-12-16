@@ -42,6 +42,7 @@ const (
 	UsageBridge           = "cli.usage.bridge"
 	UsageService          = "cli.usage.service"
 	UsageProxy            = "cli.usage.proxy"
+	UsageAttach           = "cli.usage.attach"
 	UsageCommands         = "cli.usage.commands"
 	UsageHealth           = "cli.usage.health"
 	UsageRoutes           = "cli.usage.routes"
@@ -101,11 +102,12 @@ func usageKeys() map[Key][]string {
 		UsageBridge:           nil,
 		UsageService:          nil,
 		UsageProxy:            nil,
+		UsageAttach:           nil,
 		UsageCommands:         nil,
 		UsageHealth:           nil,
 		UsageRoutes:           nil,
 		UsageWhoami:           nil,
-		UsageUsage:            nil,
+		UsageUsage:            {ParamViews},
 		UsagePluginVerbs:      nil,
 		UsageUpdate:           nil,
 		UsageInstall:          nil,

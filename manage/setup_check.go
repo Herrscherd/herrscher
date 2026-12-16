@@ -17,20 +17,11 @@ import (
 
 const setupCheckVerb = "check"
 
-type checkTone string
-
-const (
-	checkOK      checkTone = "ok"
-	checkWarning checkTone = "warning"
-	checkBad     checkTone = "bad"
-	checkOff     checkTone = "off"
-)
-
 // SectionCheck is the state of one section of the setup, as the hub screen shows it.
 type SectionCheck struct {
-	Section string    `json:"section"`
-	Tone    checkTone `json:"tone"`
-	State   string    `json:"state"`
+	Section string         `json:"section"`
+	Tone    host.SetupTone `json:"tone"`
+	State   string         `json:"state"`
 }
 
 // SetupReport is every section of the setup and whether one of them needs fixing.
@@ -41,7 +32,7 @@ type SetupReport struct {
 // Broken reports whether a section is red, the state that stops the daemon from serving it.
 func (r SetupReport) Broken() bool {
 	for _, section := range r.Sections {
-		if section.Tone == checkBad {
+		if section.Tone == host.SetupToneBad {
 			return true
 		}
 	}
@@ -87,7 +78,7 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 	section := SectionCheck{Section: msg(messages, clitext.SetupSectionConfig, nil)}
 	cfg, err := config.Load(path)
 	if err != nil {
-		section.Tone, section.State = checkBad, msgCaused(messages, clitext.SetupConfigUnreadable, nil, err)
+		section.Tone, section.State = host.SetupToneBad, msgCaused(messages, clitext.SetupConfigUnreadable, nil, err)
 		return section, true
 	}
 	if len(cfg.Ignored) == 0 {
@@ -101,21 +92,21 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 			clitext.ParamMode:  msg(messages, clitext.ConfigFallbackKey(ignored.Fallback.String()), nil),
 		}, ignored.Reason))
 	}
-	section.Tone, section.State = checkWarning, strings.Join(values, "; ")
+	section.Tone, section.State = host.SetupToneWarning, strings.Join(values, "; ")
 	return section, true
 }
 
-func toneWord(tone lineTone) checkTone {
+func toneWord(tone lineTone) host.SetupTone {
 	switch tone {
 	case toneOK:
-		return checkOK
+		return host.SetupToneOK
 	case toneWarn:
-		return checkWarning
+		return host.SetupToneWarning
 	case toneBad:
-		return checkBad
+		return host.SetupToneBad
 	case toneText, toneDim, toneBold, toneGroup, toneInfo:
 	}
-	return checkOff
+	return host.SetupToneOff
 }
 
 func (model *setupModel) readForgeStatus(ctx context.Context) {

@@ -1,0 +1,294 @@
+package host
+
+import (
+	"context"
+	"io"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+)
+
+func realRegistry(t *testing.T) *cli.Registry {
+	t.Helper()
+	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
+	t.Cleanup(cancel)
+	dir := t.TempDir()
+	st := state.NewState(filepath.Join(dir, "s.json"))
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func governedReads() []string {
+	return []string{
+		"agent list",
+		"agent show",
+		"approve granted",
+		"approve list",
+		"approve rules",
+		"commands",
+		"config get",
+		"connection list",
+		"connection log",
+		"device list",
+		"env get",
+		"health",
+		"host check",
+		"host discover",
+		"host list",
+		"mcp list",
+		"memory locate",
+		"memory search",
+		"models list",
+		"org members",
+		"org usage",
+		"person list",
+		"project list",
+		"project show",
+		"role list",
+		"role map list",
+		"role show",
+		"routes",
+		"schedule list",
+		"settings describe",
+		"settings get",
+		"skill list",
+		"ui apps get",
+		"ui apps list",
+		"ui catalog",
+		"ui contributions",
+		"ui prefs get",
+		"usage",
+		"vault list",
+		"whoami",
+		"worktree branches",
+		"worktree list",
+	}
+}
+
+func governedSelf() []string {
+	return []string{
+		"org join",
+		"org leave",
+		"project join",
+	}
+}
+
+func governedLevels() map[string]contracts.Level {
+	m := make(map[string]contracts.Level, 100)
+	m["agent create"] = contracts.LevelWrite
+	m["agent delete"] = contracts.LevelWrite
+	m["agent rename"] = contracts.LevelWrite
+	m["agent set-account"] = contracts.LevelWrite
+	m["agent set-avatar"] = contracts.LevelWrite
+	m["agent set-budget"] = contracts.LevelWrite
+	m["agent set-color"] = contracts.LevelWrite
+	m["agent set-default"] = contracts.LevelWrite
+	m["agent set-description"] = contracts.LevelWrite
+	m["agent set-fallback"] = contracts.LevelWrite
+	m["agent set-host"] = contracts.LevelWrite
+	m["agent set-language"] = contracts.LevelWrite
+	m["agent set-memory-budget"] = contracts.LevelWrite
+	m["agent set-model"] = contracts.LevelWrite
+	m["agent set-reply"] = contracts.LevelWrite
+	m["agent set-soul"] = contracts.LevelWrite
+	m["agent set-tags"] = contracts.LevelWrite
+	m["attach"] = contracts.LevelRead
+	m["approve allow"] = contracts.LevelAdmin
+	m["approve ask"] = contracts.LevelSend
+	m["approve defaults"] = contracts.LevelAdmin
+	m["approve deny"] = contracts.LevelAdmin
+	m["approve mode"] = contracts.LevelAdmin
+	m["approve rule"] = contracts.LevelAdmin
+	m["config set"] = contracts.LevelAdmin
+	m["config unset"] = contracts.LevelAdmin
+	m["connection add"] = contracts.LevelWrite
+	m["connection default"] = contracts.LevelWrite
+	m["connection move"] = contracts.LevelWrite
+	m["connection remove"] = contracts.LevelWrite
+	m["connection request"] = contracts.LevelSend
+	m["connection revoke"] = contracts.LevelWrite
+	m["connection share"] = contracts.LevelWrite
+	m["connection unshare"] = contracts.LevelWrite
+	m["device approve"] = contracts.LevelAdmin
+	m["device deny"] = contracts.LevelAdmin
+	m["device pair"] = contracts.LevelAdmin
+	m["device revoke"] = contracts.LevelAdmin
+	m["env request"] = contracts.LevelSend
+	m["env set"] = contracts.LevelAdmin
+	m["env unset"] = contracts.LevelAdmin
+	m["host add"] = contracts.LevelAdmin
+	m["host provision"] = contracts.LevelAdmin
+	m["host rm"] = contracts.LevelAdmin
+	m["host set"] = contracts.LevelAdmin
+	m["host trust"] = contracts.LevelAdmin
+	m["mcp add"] = contracts.LevelAdmin
+	m["mcp connect"] = contracts.LevelWrite
+	m["mcp disable"] = contracts.LevelAdmin
+	m["mcp enable"] = contracts.LevelAdmin
+	m["mcp header"] = contracts.LevelAdmin
+	m["mcp import"] = contracts.LevelAdmin
+	m["mcp remove"] = contracts.LevelAdmin
+	m["mcp restart"] = contracts.LevelAdmin
+	m["mcp rule"] = contracts.LevelAdmin
+	m["mcp weight"] = contracts.LevelAdmin
+	m["memory forget"] = contracts.LevelWrite
+	m["memory record"] = contracts.LevelWrite
+	m["memory unlink"] = contracts.LevelWrite
+	m["models refresh"] = contracts.LevelWrite
+	m["org create"] = contracts.LevelWrite
+	m["org invite"] = contracts.LevelWrite
+	m["org remove"] = contracts.LevelWrite
+	m["person add"] = contracts.LevelAdmin
+	m["person link"] = contracts.LevelAdmin
+	m["project abbrev-clear"] = contracts.LevelWrite
+	m["project abbrev-set"] = contracts.LevelWrite
+	m["project add"] = contracts.LevelWrite
+	m["project create"] = contracts.LevelWrite
+	m["project element"] = contracts.LevelWrite
+	m["project host-add"] = contracts.LevelWrite
+	m["project invite"] = contracts.LevelWrite
+	m["project invite-revoke"] = contracts.LevelWrite
+	m["project remove"] = contracts.LevelWrite
+	m["project repo-add"] = contracts.LevelWrite
+	m["project repo-remove"] = contracts.LevelWrite
+	m["project role"] = contracts.LevelWrite
+	m["project visibility"] = contracts.LevelWrite
+	m["role grant"] = contracts.LevelAdmin
+	m["role map add"] = contracts.LevelAdmin
+	m["role map remove"] = contracts.LevelAdmin
+	m["role revoke"] = contracts.LevelAdmin
+	m["schedule add"] = contracts.LevelWrite
+	m["schedule pause"] = contracts.LevelWrite
+	m["schedule resume"] = contracts.LevelWrite
+	m["schedule rm"] = contracts.LevelWrite
+	m["schedule run"] = contracts.LevelSend
+	m["service restart"] = contracts.LevelAdmin
+	m["service update"] = contracts.LevelAdmin
+	m["set home"] = contracts.LevelAdmin
+	m["set lang"] = contracts.LevelAdmin
+	m["set source"] = contracts.LevelAdmin
+	m["settings set"] = contracts.LevelAdmin
+	m["ui apps delete"] = contracts.LevelWrite
+	m["ui apps set"] = contracts.LevelWrite
+	m["ui prefs reset"] = contracts.LevelWrite
+	m["ui prefs set"] = contracts.LevelWrite
+	m["vault export"] = contracts.LevelAdmin
+	m["vault rm"] = contracts.LevelAdmin
+	m["vault rotate"] = contracts.LevelAdmin
+	m["vault set"] = contracts.LevelAdmin
+	m["worktree delete-branch"] = contracts.LevelWrite
+	return m
+}
+
+func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
+	reg := realRegistry(t)
+	reads, self, levels := governedReads(), governedSelf(), governedLevels()
+	seen := make(map[string]bool)
+	for _, cmd := range reg.Commands() {
+		if len(cmd.Path) == 0 || cmd.Path[0] == "session" {
+			continue
+		}
+		verb := strings.Join(cmd.Path, " ")
+		seen[verb] = true
+		checkGovernedVerb(t, verb, cmd, reads, self, levels)
+	}
+	checkGovernedTableMounted(t, seen, reads, self, levels)
+}
+
+func checkGovernedVerb(t *testing.T, verb string, cmd contracts.Cmd, reads, self []string, levels map[string]contracts.Level) {
+	t.Helper()
+	switch {
+	case slices.Contains(reads, verb):
+		checkGovernedRead(t, verb, cmd)
+	case slices.Contains(self, verb):
+		checkGovernedSelf(t, verb, cmd)
+	default:
+		want, known := levels[verb]
+		if !known {
+			t.Errorf("%q: not classified in the governed table, declare Reads() or its Access level", verb)
+			return
+		}
+		checkGovernedWrite(t, verb, cmd, want)
+	}
+}
+
+func checkGovernedRead(t *testing.T, verb string, cmd contracts.Cmd) {
+	t.Helper()
+	if !cmd.ReadOnly {
+		t.Errorf("%q: a read must declare Reads()", verb)
+	}
+}
+
+func checkGovernedSelf(t *testing.T, verb string, cmd contracts.Cmd) {
+	t.Helper()
+	if cmd.ReadOnly || cmd.Access != (contracts.Access{}) {
+		t.Errorf("%q: an own-membership verb declares no level, got read-only=%v access=%+v", verb, cmd.ReadOnly, cmd.Access)
+	}
+}
+
+func checkGovernedWrite(t *testing.T, verb string, cmd contracts.Cmd, want contracts.Level) {
+	t.Helper()
+	if cmd.ReadOnly {
+		t.Errorf("%q: a write must not declare Reads()", verb)
+	}
+	if cmd.Access.Resource == "" || cmd.Access.Level != want {
+		t.Errorf("%q: access = %+v, want level %q", verb, cmd.Access, want)
+	}
+}
+
+func checkGovernedTableMounted(t *testing.T, seen map[string]bool, reads, self []string, levels map[string]contracts.Level) {
+	t.Helper()
+	for _, verb := range slices.Concat(reads, self) {
+		if !seen[verb] {
+			t.Errorf("%q is listed in the governed table but the registry does not mount it", verb)
+		}
+	}
+	for verb := range levels {
+		if !seen[verb] {
+			t.Errorf("%q is listed in the governed table but the registry does not mount it", verb)
+		}
+	}
+}
+
+func TestGovernedDecisionsOnTheRealRegistry(t *testing.T) {
+	reg := realRegistry(t)
+	cases := []struct {
+		verb string
+		role authz.Role
+		want bool
+	}{
+		{"agent set-soul", authz.RoleOwner, true},
+		{"agent set-soul", authz.RoleMember, false},
+		{"vault export", authz.RoleOwner, true},
+		{"vault export", authz.RoleOperator, false},
+		{"set home", authz.RoleOperator, true},
+		{"service restart", authz.RoleOperator, true},
+		{"service restart", authz.RoleMember, false},
+		{"project remove", authz.RoleMember, true},
+		{"connection share", authz.RoleMember, true},
+		{"project list", authz.RoleViewer, true},
+		{"project join", authz.RoleViewer, true},
+		{"org join", authz.RoleViewer, true},
+		{"device list", authz.RoleViewer, false},
+	}
+	for _, tc := range cases {
+		path := strings.Fields(tc.verb)
+		req := authz.Request{Principal: authz.Principal{ID: "matrix"}, Path: path, Access: reg.AccessOf(path), Connector: authz.NotConnector}
+		got, why := authz.Decide(req, tc.role)
+		if got != tc.want {
+			t.Errorf("%q as %q: allowed = %v (%+v), want %v", tc.verb, tc.role, got, why, tc.want)
+		}
+	}
+}

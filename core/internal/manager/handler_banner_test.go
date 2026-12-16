@@ -99,23 +99,23 @@ func TestSessionBannerNamesTheRequestedModel(t *testing.T) {
 }
 
 type createBannerCase struct {
-	name      string
-	homeType  string
-	homeRef   state.HomeRef
-	wtPath    string
-	shared    bool
-	wantReply []string
-	wantSend  []string
+	name        string
+	channelKind string
+	homeRef     state.HomeRef
+	wtPath      string
+	shared      bool
+	wantReply   []string
+	wantSend    []string
 }
 
 func TestSessionCreateBanner(t *testing.T) {
 	cases := []createBannerCase{
 		{
-			name:     "category isolated",
-			homeType: "",
-			homeRef:  state.HomeRef{ID: "cat1", Type: "category"},
-			wtPath:   "/wt/x",
-			shared:   false,
+			name:        "category isolated",
+			channelKind: "",
+			homeRef:     state.HomeRef{ID: "cat1", Type: "category"},
+			wtPath:      "/wt/x",
+			shared:      false,
 			wantReply: []string{
 				"✅ Running on REF(new-inst__demo).",
 				"Mode: isolated worktree",
@@ -126,11 +126,11 @@ func TestSessionCreateBanner(t *testing.T) {
 			wantSend: []string{"Mode: isolated worktree", "Worktree: `/wt/x`"},
 		},
 		{
-			name:     "category non-git shared",
-			homeType: "",
-			homeRef:  state.HomeRef{ID: "cat1", Type: "category"},
-			wtPath:   "",
-			shared:   false,
+			name:        "category non-git shared",
+			channelKind: "",
+			homeRef:     state.HomeRef{ID: "cat1", Type: "category"},
+			wtPath:      "",
+			shared:      false,
 			wantReply: []string{
 				"✅ Running on REF(new-inst__demo).",
 				"Mode: shared (not a git repo)",
@@ -138,11 +138,11 @@ func TestSessionCreateBanner(t *testing.T) {
 			wantSend: []string{"Mode: shared (not a git repo)"},
 		},
 		{
-			name:     "category shared:true",
-			homeType: "",
-			homeRef:  state.HomeRef{ID: "cat1", Type: "category"},
-			wtPath:   "/wt/x",
-			shared:   true,
+			name:        "category shared:true",
+			channelKind: "",
+			homeRef:     state.HomeRef{ID: "cat1", Type: "category"},
+			wtPath:      "/wt/x",
+			shared:      true,
 			wantReply: []string{
 				"Mode: shared (main checkout)",
 				"Branch: none (runs on current branch)",
@@ -150,11 +150,11 @@ func TestSessionCreateBanner(t *testing.T) {
 			wantSend: []string{"Mode: shared (main checkout)"},
 		},
 		{
-			name:     "forum isolated",
-			homeType: "forum",
-			homeRef:  state.HomeRef{ID: "forum1", Type: "forum"},
-			wtPath:   "/wt/x",
-			shared:   false,
+			name:        "forum isolated",
+			channelKind: "forum",
+			homeRef:     state.HomeRef{ID: "forum1", Type: "forum"},
+			wtPath:      "/wt/x",
+			shared:      false,
 			wantReply: []string{
 				"✅ Running on REF(post-inst__demo).",
 				"Mode: isolated worktree",
@@ -190,7 +190,7 @@ func (r *recordingNoticeRouter) Notify(_ context.Context, session string, _ stat
 
 func assertCreateBanner(t *testing.T, tc createBannerCase) {
 	t.Helper()
-	h, _, _, wt, _, st := newTestHandler(t, tc.homeType)
+	h, _, _, wt, _, st := newTestHandler(t, tc.channelKind)
 	router := &recordingNoticeRouter{}
 	h.SetNoticeRouter(router)
 	wt.path = tc.wtPath

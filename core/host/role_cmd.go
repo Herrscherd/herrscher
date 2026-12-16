@@ -15,8 +15,8 @@ import (
 )
 
 func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, hostState *state.State) error {
-	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": strings.Join(authz.GrantableRoles(), ", ")})
-	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": strings.Join(mappableRoles(), ", ")})
+	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(authz.GrantableRoles())})
+	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(mappableRoles())})
 	return addVerbs(
 		reg,
 		roleListVerb(cliMessages, lang, hostState),
@@ -30,7 +30,7 @@ func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 }
 
 func roleListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "list").
+	return contracts.New("role", "list").Reads().
 		Help(clitext.CmdHelpRoleList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listRoles(cliMessages, lang(), store, in.JSON))
@@ -45,7 +45,7 @@ func listRoles(cliMessages *clitext.Messages, lang i18n.Language, st *state.Stat
 	}
 	var body strings.Builder
 	writeRoleAssignments(cliMessages, lang, &body, assignments)
-	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: strings.Join(authz.GrantableRoles(), ", ")}) + "\n")
+	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(authz.GrantableRoles())}) + "\n")
 	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleAgentNote, nil))
 	return body.String(), nil
 }
@@ -68,7 +68,7 @@ func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, bod
 }
 
 func roleGrantVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "grant").
+	return contracts.New("role", "grant").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleGrant).
 		ValueParam("principal", clitext.CmdParamRoleGrantPrincipal, false).
 		ValueParam("role", clitext.CmdParamRoleGrantRole, false).
@@ -114,7 +114,7 @@ func parseGrantOperands(input contracts.Input) grantOperands {
 }
 
 func roleRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "revoke").
+	return contracts.New("role", "revoke").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleRevoke).
 		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -141,7 +141,7 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 }
 
 func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "show").
+	return contracts.New("role", "show").Reads().
 		Help(clitext.CmdHelpRoleShow).
 		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -155,7 +155,30 @@ func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.St
 		return "", errPrincipalMissing
 	}
 	role := authz.RoleOf(principalNamed(principal), store.RoleNames())
-	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: string(role)}) + "\n" + authz.Describe(role), nil
+	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: string(role)}) + "\n" + describeScope(cliMessages, lang, authz.Describe(role)), nil
+}
+
+func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {
+	translator := replyText(cliMessages, lang)
+	if !scope.Defined {
+		return translator.Text(clitext.HostRoleUndefined, nil)
+	}
+	var out strings.Builder
+	if scope.AllowAll {
+		out.WriteString(translator.Text(clitext.HostRoleRunsAll, nil))
+	} else {
+		out.WriteString(translator.Text(clitext.HostRoleRuns, clitext.Params{clitext.ParamVerbs: clitext.Enumeration(scope.Allow)}))
+	}
+	if scope.Plugins {
+		out.WriteString(translator.Text(clitext.HostRolePlugins, nil))
+	}
+	if scope.ConnectorReads {
+		out.WriteString(translator.Text(clitext.HostRoleConnectorReads, nil))
+	}
+	if len(scope.Deny) > 0 {
+		out.WriteString("\n" + translator.Text(clitext.HostRoleNever, clitext.Params{clitext.ParamVerbs: clitext.Enumeration(scope.Deny)}))
+	}
+	return out.String()
 }
 
 func isSessionPrincipal(principal string) bool {

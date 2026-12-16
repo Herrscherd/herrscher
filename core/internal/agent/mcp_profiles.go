@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const mcpProfilesFile = "mcp-profiles.json"
@@ -60,9 +63,9 @@ type UnassignableRoleError struct {
 
 func (e *UnassignableRoleError) Error() string {
 	if e.InProfile {
-		return fmt.Sprintf("%s: role %q is not assignable, accepted roles: %s", mcpProfilesFile, e.Role, strings.Join(AssignableRoles(), ", "))
+		return fmt.Sprintf("%s: role %q is not assignable, accepted roles: %s", mcpProfilesFile, e.Role, clitext.Choices(AssignableRoles()).Text(i18n.English))
 	}
-	return fmt.Sprintf("role %q is not assignable, accepted roles: %s", e.Role, strings.Join(AssignableRoles(), ", "))
+	return fmt.Sprintf("role %q is not assignable, accepted roles: %s", e.Role, clitext.Choices(AssignableRoles()).Text(i18n.English))
 }
 
 // NullProfileEntryError reports a role whose entry in mcp-profiles.json is null instead of a list of server names.

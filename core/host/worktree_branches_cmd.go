@@ -29,11 +29,22 @@ type worktreeBranchesError struct {
 func (r worktreeBranchesError) Error() string { return string(r.key) }
 
 type worktreeBranchesView struct {
-	Project    string   `json:"project"`
-	Repo       string   `json:"repo"`
-	Current    string   `json:"current"`
-	Default    string   `json:"default"`
-	CheckedOut []string `json:"checkedOut"`
+	Project        string            `json:"project"`
+	Repo           string            `json:"repo"`
+	Current        string            `json:"current"`
+	Default        string            `json:"default"`
+	CheckedOut     []string          `json:"checkedOut"`
+	Local          []localBranchView `json:"local"`
+	LocalTruncated bool              `json:"localTruncated"`
+}
+
+type localBranchView struct {
+	Name       string `json:"name"`
+	LastCommit int64  `json:"lastCommit"`
+	CheckedOut bool   `json:"checkedOut"`
+	Ahead      *int   `json:"ahead"`
+	Behind     *int   `json:"behind"`
+	Merged     *bool  `json:"merged"`
 }
 
 type worktreeRefusal struct {
@@ -56,6 +67,9 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
 			}
 			view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
+			if errors.Is(err, sessiondiff.ErrStaleBase) {
+				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeBaseStale}, clitext.WorktreeBaseStale, clitext.Params{clitext.ParamName: escapeLine(project)})
+			}
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -159,5 +173,28 @@ func readWorktreeBranches(ctx context.Context, project, name, repo string) (work
 		return view, err
 	}
 	view.CheckedOut = checkedOut
+	branches, truncated, err := sessiondiff.LocalBranches(ctx, repo, base)
+	if err != nil {
+		return view, err
+	}
+	view.Local = localBranchViews(branches, checkedOut)
+	view.LocalTruncated = truncated
 	return view, nil
+}
+
+func localBranchViews(branches []sessiondiff.LocalBranch, checkedOut []string) []localBranchView {
+	views := make([]localBranchView, 0, len(branches))
+	for _, branch := range branches {
+		view := localBranchView{
+			Name:       branch.Name,
+			LastCommit: branch.LastCommit,
+			CheckedOut: slices.Contains(checkedOut, branch.Name),
+		}
+		if branch.Compared {
+			ahead, behind, merged := branch.Ahead, branch.Behind, branch.IsMerged()
+			view.Ahead, view.Behind, view.Merged = &ahead, &behind, &merged
+		}
+		views = append(views, view)
+	}
+	return views
 }

@@ -10,9 +10,12 @@ const (
 	argJSON            = "--json"
 	argName            = "--name"
 	verbSession        = "session"
+	attachVerbName     = "attach"
 	cmdInstall         = "install"
 	cmdStatus          = "status"
 	cmdUpdate          = "update"
+	cmdUninstall       = "uninstall"
+	cmdRestart         = "restart"
 	exitUsage          = 2
 	minArgsWithCommand = 2
 	quotedMinLen       = 2

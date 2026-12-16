@@ -71,6 +71,12 @@ const (
 	HostRoleMapOwnerRefused         = "cli.host.role.map_owner_refused"
 	HostRoleMapUnknownRole          = "cli.host.role.map_unknown_role"
 	HostRoleHolds                   = "cli.host.role.holds"
+	HostRoleUndefined               = "cli.host.role.undefined"
+	HostRoleRunsAll                 = "cli.host.role.runs_all"
+	HostRoleRuns                    = "cli.host.role.runs"
+	HostRolePlugins                 = "cli.host.role.plugins"
+	HostRoleConnectorReads          = "cli.host.role.connector_reads"
+	HostRoleNever                   = "cli.host.role.never"
 	HostModelsDiscoveryStatic       = "cli.host.models.discovery_static"
 	HostMemoryForgotten             = "cli.host.memory.forgotten"
 	HostMemoryRecorded              = "cli.host.memory.recorded"
@@ -178,6 +184,7 @@ const (
 	HostFaultRefusalSessionCreate   = "cli.host.fault.refusal_session_create"
 	HostFaultRefusalSessionAlone    = "cli.host.fault.refusal_session_alone"
 	HostFaultRefusalSessionUnnamed  = "cli.host.fault.refusal_session_unnamed"
+	HostFaultRefusalNoPrincipal     = "cli.host.fault.refusal_no_principal"
 	HostFaultPersonIDInvalid        = "cli.host.fault.person_id_invalid"
 	HostFaultPersonIdentityBad      = "cli.host.fault.person_identity_invalid"
 	HostPersonLinked                = "cli.host.person.linked"
@@ -219,7 +226,7 @@ func hostKeys() map[Key][]string {
 		HostAgentSwitchInvalid:          {ParamValue},
 		HostAgentSwitchOn:               nil,
 		HostAgentSwitchOff:              nil,
-		HostErrUnknownReplyRule:         nil,
+		HostErrUnknownReplyRule:         {ParamChoices},
 		HostErrBadChannel:               {ParamChannel},
 		HostErrReadVoice:                nil,
 		HostErrSetVoice:                 nil,
@@ -260,6 +267,7 @@ func hostKeys() map[Key][]string {
 		HostFaultRefusalSessionCreate:   {ParamVerb},
 		HostFaultRefusalSessionAlone:    {ParamVerb},
 		HostFaultRefusalSessionUnnamed:  {ParamVerb},
+		HostFaultRefusalNoPrincipal:     {ParamVerb},
 		HostFaultPersonIDInvalid:        nil,
 		HostFaultPersonIdentityBad:      nil,
 		HostPersonLinked:                {ParamID, ParamIdentities},
@@ -277,6 +285,12 @@ func hostKeys() map[Key][]string {
 		HostRoleMapOwnerRefused:         nil,
 		HostRoleMapUnknownRole:          {ParamRole, ParamRoles},
 		HostRoleHolds:                   {ParamPrincipal, ParamRole},
+		HostRoleUndefined:               nil,
+		HostRoleRunsAll:                 nil,
+		HostRoleRuns:                    {ParamVerbs},
+		HostRolePlugins:                 nil,
+		HostRoleConnectorReads:          nil,
+		HostRoleNever:                   {ParamVerbs},
 		HostModelsDiscoveryStatic:       nil,
 		HostMemoryForgotten:             {ParamKey},
 		HostMemoryRecorded:              {ParamKey},

@@ -78,7 +78,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 }
 
 func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "rules").
+	return contracts.New(nsApprove, "rules").Reads().
 		Help(clitext.CmdHelpApproveRules).
 		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -94,7 +94,7 @@ func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store 
 }
 
 func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "rule").
+	return contracts.New(nsApprove, "rule").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveRule).
 		ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 		ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
@@ -306,7 +306,7 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 }
 
 func approveAskVerb(desk *approvalDesk) contracts.Cmd {
-	return contracts.New(nsApprove, "ask").
+	return contracts.New(nsApprove, "ask").Access(nsApprove, contracts.LevelSend).
 		Help(clitext.CmdHelpApproveAsk).
 		ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 		ValueParam("tool", clitext.CmdParamApproveAskTool, true).
@@ -330,7 +330,7 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 }
 
 func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) contracts.Cmd {
-	return contracts.New(nsApprove, "mode").
+	return contracts.New(nsApprove, "mode").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveMode).
 		ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 		ValueParam("mode", clitext.CmdParamApproveModeMode, false).
@@ -368,23 +368,11 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 }
 
 func approveModeUsageError(cliMessages *clitext.Messages, lang i18n.Language) error {
-	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: approval.ModeNames("|")}), cause: approveModeSyntaxError{}}
-}
-
-func addApprovalModeHelp(reg *cli.Registry) {
-	reg.SetHelpParams(clitext.CmdHelpApproveMode, approvalModeHelpParams(", "))
-	reg.SetHelpParams(clitext.CmdHelpSessionSetMode, approvalModeHelpParams(", "))
-	reg.SetHelpParams(clitext.CmdParamSessionCreateApprovals, approvalModeHelpParams(", "))
-	reg.SetHelpParams(clitext.CmdParamApproveModeMode, approvalModeHelpParams(" | "))
-	reg.SetHelpParams(clitext.CmdParamSessionSetModeMode, approvalModeHelpParams(" | "))
-}
-
-func approvalModeHelpParams(sep string) clitext.Params {
-	return clitext.Params{clitext.ParamModes: approval.ModeNames(sep)}
+	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: clitext.Pipes(approval.ModeNames())}), cause: approveModeSyntaxError{}}
 }
 
 func unknownApproveModeError(cliMessages *clitext.Messages, lang i18n.Language, mode string) error {
-	params := clitext.Params{clitext.ParamMode: mode, clitext.ParamModes: approval.ModeNames(", ")}
+	params := clitext.Params{clitext.ParamMode: mode, clitext.ParamModes: clitext.Choices(approval.ModeNames())}
 	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUnknown, params), cause: &unknownModeError{Mode: mode}}
 }
 

@@ -38,6 +38,7 @@ func (localizedHostError) Phrased() {}
 type sentinelPhrase struct {
 	key      clitext.Key
 	original string
+	params   clitext.Params
 }
 
 type externalSentinel struct {
@@ -81,7 +82,7 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
 	for _, external := range externalSentinels() {
 		if errors.Is(err, external.sentinel) {
-			phrases = append(phrases, sentinelPhrase{external.key, external.sentinel.Error()})
+			phrases = append(phrases, sentinelPhrase{external.key, external.sentinel.Error(), nil})
 		}
 	}
 	return phrases
@@ -90,7 +91,7 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 func sentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
 	for _, sentinel := range slices.Concat(localized.Sentinels(err), stateFaultSentinels(err)) {
-		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error()})
+		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error(), nil})
 	}
 	return append(phrases, externalSentinelPhrases(err)...)
 }
@@ -166,7 +167,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 		}
 	}
 	for _, known := range sentinelPhrases(err) {
-		phrase, textErr := cliMessages.Text(resolved, known.key, nil)
+		phrase, textErr := cliMessages.Text(resolved, known.key, known.params)
 		if textErr != nil {
 			continue
 		}

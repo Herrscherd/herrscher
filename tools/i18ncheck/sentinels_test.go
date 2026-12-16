@@ -23,6 +23,26 @@ func TestKeyedSentinelAcceptsOnlyCatalogReferences(t *testing.T) {
 	}
 }
 
+func TestKeyedSentinelThirdElementIsNilOrParams(t *testing.T) {
+	t.Parallel()
+	source := "package manage\n\nvar errNil = keyed{errNil, clitext.CommandUnknown, nil}\nvar errParams = keyed{errParams, clitext.CommandUnknown, clitext.Params{\"n\": 1}}\nvar errOther = keyed{errOther, clitext.CommandUnknown, extra}\nvar errCall = keyed{errCall, clitext.CommandUnknown, build()}\n"
+	file, err := parser.ParseFile(token.NewFileSet(), "sentinels.go", source, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	translated := keyedSentinelNames([]*ast.File{file})
+	for _, name := range []string{"errNil", "errParams"} {
+		if !translated[name] {
+			t.Fatalf("a sentinel %s with a nil or clitext.Params third element is not treated as translated", name)
+		}
+	}
+	for _, name := range []string{"errOther", "errCall"} {
+		if translated[name] {
+			t.Fatalf("a sentinel %s with a foreign third element is treated as translated", name)
+		}
+	}
+}
+
 func TestMissingScopeDirectoryIsAnError(t *testing.T) {
 	t.Parallel()
 	if _, err := collect(t.TempDir(), []string{"manage"}); err == nil {

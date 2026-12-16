@@ -96,6 +96,9 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgCoordinationRouted):                 {"Agent", "Session"},
 		string(msgCoordinationSealed):                 {"Node"},
 		string(msgCoordinationMerged):                 {"Lead"},
+		string(msgCoordinationMergeApplied):           {"Worker", "Lead"},
+		string(msgCoordinationMergeUpToDate):          {"Worker", "Lead"},
+		string(msgCoordinationMergeConflict):          {"Worker", "Conflicts"},
 		string(msgCoordinationLaunched):               {"Count", "Workers"},
 		string(msgCoordinationOrphaned):               {"Name"},
 		string(msgCoordinationSeedTimedOut):           {"Name"},
@@ -118,7 +121,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgForkNotTaken):                    {"Name", "Position"},
 		string(msgForkNotResumed):                  {"Name"},
 		string(msgSessionNotCheckpointable):        {"Name"},
-		string(msgSessionRefused):                  {"Name"},
 		string(msgSessionTurnInFlight):             {"Name"},
 		string(msgCheckpointIndex):                 {"Got"},
 		string(msgCommandSocketDecode):             nil,
@@ -212,8 +214,14 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgHandoffBriefFrom):                {"Source"},
 		string(msgHandoffAccountInherited):         {"Account", "Command", "Source"},
 		string(msgHandoffNotDelivered):             {"Name"},
-		string(msgTurnBudgetRefused):               nil,
+		string(msgTurnBudgetRefused):               {"Reason"},
 		string(msgTurnMemberLeft):                  {"Name"},
+		string(msgPauseReasonCost):                 nil,
+		string(msgPauseTokens):                     nil,
+		string(msgPauseCohortCost):                 nil,
+		string(msgPauseCohortTokens):               nil,
+		string(msgPauseWorkdirGone):                nil,
+		string(msgPauseDayCost):                    nil,
 		string(msgCoordinationReportRefused):       nil,
 		string(msgCoordinationReportDelivered):     {"Parent"},
 		string(msgCoordinationDelegateRefused):     nil,
@@ -382,7 +390,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgOrgInviteExpired):                nil,
 		string(msgOrgNameInvalid):                  nil,
 		string(msgOrgNameMissing):                  nil,
-		string(msgOrgRoleInvalid):                  nil,
 		string(msgOrgNoPerson):                     nil,
 		string(msgOrgTargetInvalid):                nil,
 		string(msgOrgTokenMissing):                 nil,
@@ -393,6 +400,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgAccessRefusalIdentityUnlinked):   nil,
 		string(msgAccessRefusalGeneric):            nil,
 		string(msgAccessRefusalNameTaken):          nil,
+		string(msgSessionChoiceRefused):            {"Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }
@@ -524,7 +532,7 @@ func TestHostTextFallsBackToEnglishWhenFrenchDoesNotRender(t *testing.T) {
 	}
 	messages := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return i18n.NewCatalog(slog.Default(), source)
-	}, gitRefusal: clitext.NewMessages()}
+	}, cliMessages: clitext.NewMessages()}
 	params := map[string]any{detailParam: "disk full"}
 	if got := messages.text(i18n.French, "probe", params); got != "english: disk full" {
 		t.Fatalf("text in french = %q, want the english text", got)
@@ -540,7 +548,7 @@ func countingOwner() (*hostMessages, *int) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		catalogueLookups++
 		return built()
-	}, gitRefusal: clitext.NewMessages()}
+	}, cliMessages: clitext.NewMessages()}
 	return owner, &catalogueLookups
 }
 
@@ -786,7 +794,7 @@ func TestLocalizeHostErrorSurvivesATypedNilInTheChain(t *testing.T) {
 func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return nil, errors.New("catalogue indisponible")
-	}, gitRefusal: clitext.NewMessages()}
+	}, cliMessages: clitext.NewMessages()}
 	err := wrapHost(owner, errors.New("boom"), msgServeLoadState, nil)
 	if got := err.Error(); got != "catalogue indisponible" {
 		t.Fatalf("Error() = %q, want the text of its own owner's catalog", got)

@@ -1,6 +1,8 @@
 package manager
 
 import (
+	"context"
+
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -61,8 +63,13 @@ func usageView(tally transcripts.Tally) *usageJSON {
 	}
 }
 
-func (h *Handler) attachUsage(row *sessionJSON) {
-	tally := h.folds.Tally(state.TranscriptPath(h.partDir, row.Name))
+func (h *Handler) attachUsage(ctx context.Context, row *sessionJSON) {
+	tally, complete := h.folds.TallyWithin(ctx, state.TranscriptPath(h.partDir, row.Name))
+	row.LaunchedAt = tally.StartedAt
+	if !complete {
+		row.UsageIncomplete = true
+		return
+	}
 	if view := usageView(tally); view != nil {
 		row.Usage = view
 		if tally.LastUser != "" {

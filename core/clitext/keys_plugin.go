@@ -16,7 +16,7 @@ const (
 
 func pluginKeys() map[Key][]string {
 	return map[Key][]string{
-		PluginHostFlagCategory:   nil,
+		PluginHostFlagCategory:   {ParamChoices},
 		PluginHostFlagNATS:       nil,
 		PluginHostFlagInstance:   nil,
 		PluginHostUnsupported:    {ParamCategory},

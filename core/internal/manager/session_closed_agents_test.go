@@ -39,7 +39,8 @@ func appendTurns(t *testing.T, h *Handler, name string, entries ...state.Transcr
 func TestClosingASubagentLetsTheParentListIt(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "inventaire-tui")
-	appendTurns(t, h, "inventaire-tui",
+	appendTurns(
+		t, h, "inventaire-tui",
 		state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages", Cost: 0.05},
 		state.TranscriptEntry{Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "fait", DurMs: 4000, Cost: 0.31},
 	)

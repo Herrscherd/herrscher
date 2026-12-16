@@ -40,7 +40,7 @@ var (
 	errConnectionLimit         = localized.NewSentinel(clitext.HostFaultConnectionLimit, "herrscher: the connection log limit must be a positive whole number")
 	errConnectionLimitMaximum  = localized.NewSentinel(clitext.HostFaultConnectionLimitMaximum, "herrscher: the connection log limit is capped: ask for a smaller number of calls")
 	errConnectionLogNone       = localized.NewSentinel(clitext.HostConnectionLogNone, "herrscher: no connection you can manage")
-	errConnectionLogRight      = localized.NewSentinel(clitext.HostFaultConnectionLogRight, "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin")
+	errConnectionLogRight      = localized.NewSentinel(clitext.HostFaultConnectionLogRight, "herrscher: reading this connection's log needs the manage right on the connection: its owner, a holder of the highest shared level, or the super admin")
 	errConnectionRefMissing    = localized.NewSentinel(clitext.HostFaultConnectionRefMissing, "herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
 	errConnectionManaged       = localized.NewSentinel(clitext.HostFaultConnectionManaged, "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = localized.NewSentinel(clitext.HostFaultConnectionOperator, "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
@@ -79,7 +79,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 }
 
 func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
-	return contracts.New("connection", "revoke").
+	return contracts.New("connection", "revoke").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRevoke).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connSessionParam, clitext.CmdParamConnectionSession, false).
@@ -318,10 +318,10 @@ func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: value})
+		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: escapeLine(value)})
 	}
 	if limit > connectionLogMaximum {
-		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: value, "Max": connectionLogMaximum})
+		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: escapeLine(value), "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }
@@ -394,7 +394,7 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 }
 
 func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens) contracts.Cmd {
-	return contracts.New("connection", "add").
+	return contracts.New("connection", "add").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionAdd).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
@@ -526,7 +526,7 @@ func declarableType(connType string, families []string) bool {
 }
 
 func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "remove").
+	return contracts.New("connection", "remove").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -580,7 +580,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
-	return contracts.New("connection", "default").
+	return contracts.New("connection", "default").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {

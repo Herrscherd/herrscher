@@ -39,7 +39,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	}
 	d.deliverPendingReply(event.Text)
 	d.metrics.TurnCompleted()
-	if verdict := d.gate.Check(d.name); verdict.Reason != "" {
+	if verdict := d.gate.Check(d.name); verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
 	}
 }
@@ -99,7 +99,7 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	}
 	shown := d.withUnsentFiles(event, files, d.carriesFiles())
 	d.tapEvent(d.stamp(shown))
-	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
+	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
 		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
 		d.emitToGateway(ctx, index, gateway, d.stamp(d.withUnsentFiles(event, files, canSend)))
 		if canSend {
@@ -123,7 +123,7 @@ func (d *sessionDriver) observeCalls(event contracts.Event) {
 }
 
 func (d *sessionDriver) carriesFiles() bool {
-	for _, gateway := range d.gateways {
+	for _, gateway := range d.boundGateways() {
 		if _, ok := d.fileSenders[gateway.Gateway.Manifest().Kind]; ok {
 			return true
 		}

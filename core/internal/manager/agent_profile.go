@@ -66,7 +66,7 @@ func (h *Handler) agentDeleteRun(_ context.Context, input contracts.Input) (cont
 	}
 	text := h.text(clitext.HostAgentDeleted, clitext.Params{clitext.ParamName: agentName})
 	if len(linked) > 0 {
-		text += "\n" + h.text(clitext.HostAgentDeletedSessions, clitext.Params{clitext.ParamName: agentName, clitext.ParamSessions: strings.Join(linked, ", ")})
+		text += "\n" + h.text(clitext.HostAgentDeletedSessions, clitext.Params{clitext.ParamName: agentName, clitext.ParamSessions: clitext.Enumeration(linked)})
 	}
 	return contracts.DataResult(text), nil
 }

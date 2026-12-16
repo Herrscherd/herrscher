@@ -32,7 +32,7 @@ func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
 
 func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
-	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", "auto")
+	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", language.Auto)
 	if err != nil {
 		t.Fatalf("setSessionLang: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if !errors.Is(err, language.ErrUnsupportedLang) {
 		t.Fatalf("setSessionLang(klingon) = %v, want language.ErrUnsupportedLang", err)
 	}
-	phrase, textErr := clitext.Text(i18n.French, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: "klingon", clitext.ParamChoices: language.Choices()})
+	phrase, textErr := clitext.Text(i18n.French, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: "klingon", clitext.ParamChoices: clitext.Choices(language.Settings())})
 	if textErr != nil {
 		t.Fatal(textErr)
 	}

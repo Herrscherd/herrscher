@@ -11,7 +11,7 @@ import (
 )
 
 type reasonGate struct {
-	reason string
+	reason state.PauseReason
 }
 
 func (g reasonGate) Check(string) manager.BudgetCheck {
@@ -44,20 +44,20 @@ func dayGateWith(t *testing.T, defaults state.ExecutionDefaults, inner budgetGat
 func TestDayCapTripsAtTheCapNotBelow(t *testing.T) {
 	defaults := state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}
 	at := &spendRecorder{spent: 10}
-	if got := dayGateWith(t, defaults, reasonGate{}, at).Check("s").Reason; got != dayCostReason {
-		t.Fatalf("spend at the cap: reason %q, want %q", got, dayCostReason)
+	if got := dayGateWith(t, defaults, reasonGate{}, at).Check("s").Reason; got != state.PausedDayCost {
+		t.Fatalf("spend at the cap: reason %v, want %v", got, state.PausedDayCost)
 	}
 	below := &spendRecorder{spent: 9.99}
-	if got := dayGateWith(t, defaults, reasonGate{}, below).Check("s").Reason; got != "" {
-		t.Fatalf("spend below the cap: reason %q, want none", got)
+	if got := dayGateWith(t, defaults, reasonGate{}, below).Check("s").Reason; got != 0 {
+		t.Fatalf("spend below the cap: reason %v, want none", got)
 	}
 }
 
 func TestZeroDayCapNeverTrips(t *testing.T) {
 	spend := &spendRecorder{spent: 1e9}
 	gate := dayGateWith(t, state.ExecutionDefaults{Subagents: true, Subscriptions: true}, reasonGate{}, spend)
-	if got := gate.Check("s").Reason; got != "" {
-		t.Fatalf("no day cap: reason %q, want none", got)
+	if got := gate.Check("s").Reason; got != 0 {
+		t.Fatalf("no day cap: reason %v, want none", got)
 	}
 	if len(spend.asked) != 0 {
 		t.Fatalf("no day cap still read the ledger %d times", len(spend.asked))
@@ -66,9 +66,9 @@ func TestZeroDayCapNeverTrips(t *testing.T) {
 
 func TestInnerReasonWinsOverTheDayCap(t *testing.T) {
 	spend := &spendRecorder{spent: 100}
-	gate := dayGateWith(t, state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{reason: "cost"}, spend)
-	if got := gate.Check("s").Reason; got != "cost" {
-		t.Fatalf("inner reason: got %q, want cost", got)
+	gate := dayGateWith(t, state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{reason: state.PausedCost}, spend)
+	if got := gate.Check("s").Reason; got != state.PausedCost {
+		t.Fatalf("inner reason: got %v, want cost", got)
 	}
 	if len(spend.asked) != 0 {
 		t.Fatal("a session already capped still read the ledger")
@@ -85,7 +85,7 @@ func TestDayCapPassesTheSubscriptionSwitch(t *testing.T) {
 
 func TestDayCapStillEnforcesOnAPartialLedger(t *testing.T) {
 	spend := &spendRecorder{spent: 12, err: errors.New("partial")}
-	if got := dayGateWith(t, state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{}, spend).Check("s").Reason; got != dayCostReason {
-		t.Fatalf("partial ledger: reason %q, want %q", got, dayCostReason)
+	if got := dayGateWith(t, state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{}, spend).Check("s").Reason; got != state.PausedDayCost {
+		t.Fatalf("partial ledger: reason %v, want %v", got, state.PausedDayCost)
 	}
 }

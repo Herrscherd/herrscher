@@ -22,8 +22,8 @@ func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contra
 	if err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
 	}
-	if kind != categoryKind && kind != forumKind {
-		return contracts.Result{}, &ChannelKindError{Channel: channelID, Kind: kind, Need: "home must be a category or forum", Home: true}
+	if !state.KindOfHome(kind).CanBeHome() {
+		return contracts.Result{}, &ChannelKindError{Channel: channelID, Kind: kind, Home: true}
 	}
 	if err := h.persisted(func() error { return h.st.SetHome(state.HomeRef{ID: channelID, Type: kind}) }); err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
@@ -44,12 +44,12 @@ func (h *Handler) setSourceRun(_ context.Context, input contracts.Input) (contra
 
 func (h *Handler) setLangRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	raw, _ := input.Lookup("lang")
-	if raw == "" || raw == "auto" {
+	if raw == "" || raw == language.Auto {
 		return h.resetLang()
 	}
 	lang, err := language.FromLocale(raw)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: language.Choices()})
+		return contracts.Result{}, h.causedBy(clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())}, err)
 	}
 	if err := h.persisted(func() error { return h.st.SetOperatorLang(lang.String()) }); err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)

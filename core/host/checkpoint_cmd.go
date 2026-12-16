@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -40,7 +41,7 @@ var (
 		"its backend keeps no message position to return to; nothing was changed")
 	errConversationFork = localized.NewSentinel(clitext.HostFaultConversationFork, "fork refused: the conversation cannot be taken to this checkpoint "+
 		"(its backend keeps no message position); nothing was created")
-	errWhatInvalid       = localized.NewSentinel(clitext.HostFaultWhatInvalid, "--what must be code, conversation or both")
+	errWhatInvalid       = localized.NewSentinel(clitext.HostFaultWhatUnknown, "--what takes an unknown value")
 	errRewindNeedsDaemon = localized.NewSentinel(clitext.HostFaultRewindNeedsDaemon, "session rewind is only available from the running daemon")
 	errForkNeedsDaemon   = localized.NewSentinel(clitext.HostFaultForkNeedsDaemon, "session fork is only available from the running daemon")
 	errCheckpointNumber  = localized.NewSentinel(clitext.HostFaultCheckpointNumber, "checkpoint number must be a positive integer")
@@ -105,7 +106,7 @@ func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sess
 }
 
 func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
-	return contracts.New(nsSession, verbCheckpoints).
+	return contracts.New(nsSession, verbCheckpoints).Reads().
 		Help(clitext.CmdHelpSessionCheckpoints).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -131,6 +132,7 @@ func marshalJSON[T any](value T) (string, error) {
 
 func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
 	return contracts.New(nsSession, verbRewind).
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionRewind).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
@@ -145,7 +147,7 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if err != nil {
 		return "", err
 	}
-	what, err := rewindWhat(input)
+	what, err := rewindWhat(cliMessages, input)
 	if err != nil {
 		return "", err
 	}
@@ -178,10 +180,14 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	return replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
 }
 
-func rewindWhat(input contracts.Input) (string, error) {
+func whatValues() []string {
+	return []string{whatCode, whatConversation, whatBoth}
+}
+
+func rewindWhat(cliMessages *clitext.Messages, input contracts.Input) (string, error) {
 	what := input.Get(paramWhat)
-	if what != whatCode && what != whatConversation && what != whatBoth {
-		return "", errWhatInvalid
+	if !slices.Contains(whatValues(), what) {
+		return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultWhatInvalid, params: clitext.Params{clitext.ParamChoices: clitext.Choices(whatValues())}, cause: errWhatInvalid}
 	}
 	return what, nil
 }
@@ -199,6 +205,7 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 
 func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, verbUndo).
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionUndo).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -220,6 +227,7 @@ func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang langua
 
 func forkVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbFork).
+		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionFork).
 		Param(paramName, clitext.CmdParamSessionForkName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).

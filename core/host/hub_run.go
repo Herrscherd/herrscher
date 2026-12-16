@@ -102,7 +102,7 @@ func (options Options) gatewayResolver(gws []Deps) func() []Deps {
 
 func (options Options) withDefaultGateways(gws []Deps) Options {
 	if options.DefaultGateways == nil {
-		options.DefaultGateways = nonTerminalKinds(gws)
+		options.DefaultGateways = kindsOf(gws)
 	}
 	return options
 }
@@ -237,7 +237,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
 	options.usage = newUsageSource(messages, partDir, log)
+	options.usage.projectSessions = store.SnapshotSessions
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.modelDiscovery(messages))
+	options.usage.linkedPerson = store.LinkedPersonName
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
 	policy := settings.compaction
@@ -271,6 +273,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	wireGatewayHandler(deps.handler, gws, terminal)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
+	sessions.gateways = gws
 	notices := newGatewayNotices(gws, sessions.notices)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)

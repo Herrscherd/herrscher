@@ -139,6 +139,7 @@ type Request struct {
 	Principal    Principal
 	Path         []string
 	Contributed  bool
+	ReadOnly     bool
 	Access       *contracts.Access
 	Connector    ConnectorClass
 	Subject      Subject
@@ -182,6 +183,8 @@ const (
 	RefusalNoLevel
 	// RefusalSessionUnnamed is a session lifecycle verb that names no session, so its target cannot be placed in the subtree.
 	RefusalSessionUnnamed
+	// RefusalNoPrincipal is a call that names no identity and asks for a verb that changes something.
+	RefusalNoPrincipal
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -388,13 +391,11 @@ func otherPerson(req Request) bool {
 }
 
 // Decide answers whether the request may run, and why not when it may not.
-// RoleNone always allows. Subject is consulted for a session principal alone,
-// since a human operating from a gateway is not confined to a subtree.
 func Decide(req Request, role Role) (bool, Refusal) {
-	if role == RoleNone {
-		return true, Refusal{}
-	}
 	verb := strings.Join(req.Path, " ")
+	if role == RoleNone {
+		return decideWithoutRole(req, verb)
+	}
 	if req.AccessAnswer {
 		if req.Principal.Session == "" {
 			return true, Refusal{}
@@ -416,8 +417,23 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
+	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(role, verb) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
+	}
+	return true, Refusal{}
+}
+
+func ownerOverridesPerson(role Role, verb string) bool {
+	return role == RoleOwner && isFollowVerb(verb)
+}
+
+func isFollowVerb(verb string) bool {
+	return verb == "session follow" || verb == "session unfollow"
+}
+
+func decideWithoutRole(req Request, verb string) (bool, Refusal) {
+	if req.Principal.ID == "" && !req.ReadOnly {
+		return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
 	}
 	return true, Refusal{}
 }
@@ -616,28 +632,30 @@ func Known(name string) bool {
 	return ok
 }
 
-// Describe renders what a role runs, for `role show` and `role list`.
-func Describe(role Role) string {
+// Scope is what a role runs, as data: the verbs it allows and refuses, and what it adds beyond them.
+type Scope struct {
+	Defined        bool
+	AllowAll       bool
+	Allow          []string
+	Deny           []string
+	Plugins        bool
+	ConnectorReads bool
+}
+
+// Describe returns what a role runs, for `role show` and `role list`; the caller puts it in words.
+func Describe(role Role) Scope {
 	def, ok := definitionOf(role)
 	if !ok {
-		return "no role: herrscher decides nothing, and the gateway's own rules stand alone"
+		return Scope{}
 	}
-	var buf strings.Builder
-	if def.allowAll {
-		buf.WriteString("runs everything")
-	} else {
-		buf.WriteString("runs " + strings.Join(def.allow, ", "))
+	return Scope{
+		Defined:        true,
+		AllowAll:       def.allowAll,
+		Allow:          def.allow,
+		Deny:           def.deny,
+		Plugins:        def.plugins && !def.allowAll,
+		ConnectorReads: !def.allowAll,
 	}
-	if def.plugins && !def.allowAll {
-		buf.WriteString(", and the verbs plugins contribute")
-	}
-	if !def.allowAll {
-		buf.WriteString(", and the reads of every connector")
-	}
-	if len(def.deny) > 0 {
-		buf.WriteString("\nnever runs " + strings.Join(def.deny, ", "))
-	}
-	return buf.String()
 }
 
 func readWords() []string {

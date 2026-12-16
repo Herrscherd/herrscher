@@ -114,6 +114,12 @@ const (
 	CmdHelpSessionRewind                  = "cli.help.cmd.session.rewind"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
 	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
+	CmdHelpAttach                         = "cli.help.cmd.attach"
+	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
+	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
+	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
+	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
+	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
 	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
 	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"
 	CmdHelpSessionSeen                    = "cli.help.cmd.session.seen"
@@ -271,7 +277,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpAgentCreate:                    nil,
 		CmdHelpAgentList:                      nil,
 		CmdHelpAgentSetSoul:                   nil,
-		CmdHelpAgentSetReply:                  nil,
+		CmdHelpAgentSetReply:                  {ParamChoices},
 		CmdHelpAgentRename:                    nil,
 		CmdHelpAgentDelete:                    nil,
 		CmdHelpAgentSetDescription:            nil,
@@ -373,6 +379,12 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionRewind:                  nil,
 		CmdHelpSessionScrollback:              nil,
 		CmdHelpSessionWatch:                   nil,
+		CmdHelpAttach:                         nil,
+		CmdHelpSessionFollow:                  nil,
+		CmdHelpSessionUnfollow:                nil,
+		CmdParamSessionFollowGateway:          nil,
+		CmdParamSessionFollowMode:             nil,
+		CmdParamSessionFollowLevel:            nil,
 		CmdHelpSessionHistory:                 nil,
 		CmdHelpSessionSeed:                    nil,
 		CmdHelpSessionSeen:                    nil,
@@ -388,7 +400,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpSetHome:                        nil,
 		CmdHelpSetSource:                      nil,
 		CmdHelpSetLang:                        nil,
-		CmdHelpSessionLang:                    nil,
+		CmdHelpSessionLang:                    {ParamChoices},
 		CmdHelpSkillList:                      nil,
 		CmdHelpIdentity:                       nil,
 		CmdParamAgentCreateBackend:            nil,
@@ -407,7 +419,7 @@ func helpKeys() map[Key][]string {
 		CmdParamAgentSkillsExpansion:          nil,
 		CmdParamAgentSessionCost:              nil,
 		CmdParamAgentSetReplyName:             nil,
-		CmdParamAgentSetReplyRule:             nil,
+		CmdParamAgentSetReplyRule:             {ParamChoices},
 		CmdParamAgentShowName:                 nil,
 		CmdParamApproveAllowAlways:            nil,
 		CmdParamApproveAllowID:                nil,
@@ -499,7 +511,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionPickValue:              nil,
 		CmdParamSessionRenameTo:               nil,
 		CmdParamSessionRewindTo:               nil,
-		CmdParamSessionRewindWhat:             nil,
+		CmdParamSessionRewindWhat:             {ParamChoices},
 		CmdParamSessionWatchSince:             nil,
 		CmdParamSessionWatchHistory:           nil,
 		CmdParamSessionWatchSinceTurn:         nil,
@@ -522,13 +534,13 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionSetModeMode:            {ParamModes},
 		CmdParamSessionShellCmd:               nil,
 		CmdParamSessionSwitchCmd:              nil,
-		CmdParamSessionSwitchHandoff:          nil,
+		CmdParamSessionSwitchHandoff:          {ParamChoices},
 		CmdParamSessionSwitchModel:            nil,
 		CmdParamSessionSwitchVendor:           nil,
 		CmdParamSetHomeChannel:                nil,
 		CmdParamSetSourcePath:                 nil,
-		CmdParamSetLangLang:                   nil,
-		CmdParamSessionLangLang:               nil,
+		CmdParamSetLangLang:                   {ParamChoices},
+		CmdParamSessionLangLang:               {ParamChoices},
 		CmdParamSkillListLimit:                nil,
 	}
 }

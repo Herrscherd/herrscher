@@ -12,10 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fixedGate struct {
-	reason   string
+	reason   state.PauseReason
 	headroom uint64
 	capped   bool
 }
@@ -32,7 +33,7 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: "cost"}
+	d.gate = fixedGate{reason: state.PausedCost}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -60,7 +61,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: "cost"}
+	d.gate = fixedGate{reason: state.PausedCost}
 	var tapped []contracts.Event
 	var mu sync.Mutex
 	d.emitTap = func(e contracts.Event) {
@@ -99,7 +100,7 @@ func TestRefusedInputAcknowledgedNotSilentlyDropped(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: "cost"}
+	d.gate = fixedGate{reason: state.PausedCost}
 	tap := &refusalTap{}
 	d.emitTap = tap.record
 
@@ -166,7 +167,7 @@ func TestDispatchProceedsWhenNotPaused(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: ""}
+	d.gate = fixedGate{reason: 0}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

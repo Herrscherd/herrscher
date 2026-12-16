@@ -26,6 +26,7 @@ const (
 	HostConnectionMoved       = "cli.host.connection.moved"
 	HostFaultOrgOperand       = "cli.host.fault.org_operand"
 	HostFaultOrgRoleWord      = "cli.host.fault.org_role_word"
+	HostFaultOrgRoleInvalid   = "cli.host.fault.org_role_invalid"
 	HostFaultOrgTargetWrong   = "cli.host.fault.org_target_wrong"
 	HostFaultOrgMemberOperand = "cli.host.fault.org_member_operand"
 	HostFaultConnectionMove   = "cli.host.fault.connection_move"
@@ -46,7 +47,7 @@ func orgKeys() map[Key][]string {
 		CmdHelpOrgUsage:           nil,
 		CmdHelpConnectionMove:     nil,
 		CmdParamOrgName:           nil,
-		CmdParamOrgRole:           nil,
+		CmdParamOrgRole:           {ParamChoices},
 		CmdParamOrgMember:         nil,
 		CmdParamConnectionTo:      nil,
 		HostOrgCreated:            {ParamName},
@@ -62,6 +63,7 @@ func orgKeys() map[Key][]string {
 		WhoamiOrgList:             {ParamNames},
 		HostFaultOrgOperand:       nil,
 		HostFaultOrgRoleWord:      nil,
+		HostFaultOrgRoleInvalid:   {ParamChoices},
 		HostFaultOrgTargetWrong:   nil,
 		HostFaultOrgMemberOperand: nil,
 		HostFaultConnectionMove:   nil,

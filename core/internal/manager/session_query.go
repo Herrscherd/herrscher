@@ -10,32 +10,36 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 type sessionJSON struct {
-	ID             string              `json:"id"`
-	Incarnation    string              `json:"incarnation"`
-	Name           string              `json:"name"`
-	Agent          string              `json:"agent"`
-	Host           string              `json:"host"`
-	Branch         string              `json:"branch"`
-	Account        string              `json:"account"`
-	Project        string              `json:"project"`
-	Repo           string              `json:"repo"`
-	Status         string              `json:"status"`
-	Worktree       string              `json:"worktree"`
-	Gateways       []string            `json:"gateways"`
-	Parent         string              `json:"parent,omitempty"`
-	Coordination   *coordinationJSON   `json:"coordination,omitempty"`
-	Resumable      bool                `json:"resumable"`
-	Usage          *usageJSON          `json:"usage,omitempty"`
-	Task           string              `json:"task,omitempty"`
-	Brief          string              `json:"brief,omitempty"`
-	PreviousAgents []previousAgentJSON `json:"previousAgents,omitempty"`
-	PullRequest    *pullRequestJSON    `json:"pullRequest,omitempty"`
+	ID              string              `json:"id"`
+	Incarnation     string              `json:"incarnation"`
+	Name            string              `json:"name"`
+	Agent           string              `json:"agent"`
+	Host            string              `json:"host"`
+	Branch          string              `json:"branch"`
+	Account         string              `json:"account"`
+	Project         string              `json:"project"`
+	Repo            string              `json:"repo"`
+	Status          string              `json:"status"`
+	Worktree        string              `json:"worktree"`
+	Gateways        []string            `json:"gateways"`
+	Parent          string              `json:"parent,omitempty"`
+	LaunchedAt      string              `json:"launchedAt,omitempty"`
+	ToolAccess      string              `json:"toolAccess,omitempty"`
+	Coordination    *coordinationJSON   `json:"coordination,omitempty"`
+	Resumable       bool                `json:"resumable"`
+	Usage           *usageJSON          `json:"usage,omitempty"`
+	UsageIncomplete bool                `json:"usage_incomplete,omitempty"`
+	Task            string              `json:"task,omitempty"`
+	Brief           string              `json:"brief,omitempty"`
+	PreviousAgents  []previousAgentJSON `json:"previousAgents,omitempty"`
+	PullRequest     *pullRequestJSON    `json:"pullRequest,omitempty"`
 }
 
 type previousAgentJSON struct {
@@ -76,27 +80,27 @@ func (h *Handler) sessionPullRequestText(session state.Session) string {
 }
 
 type usageJSON struct {
-	Cost           float64 `json:"cost,omitempty"`
-	TokensIn       int     `json:"tokens_in,omitempty"`
-	TokensOut      int     `json:"tokens_out,omitempty"`
-	CacheRead      int     `json:"cache_read,omitempty"`
-	CacheCreate    int     `json:"cache_create,omitempty"`
-	Turns          int     `json:"turns,omitempty"`
-	StartedAt      string  `json:"started_at,omitempty"`
-	CostCap        float64 `json:"cost_cap,omitempty"`
-	TokenCap       uint64  `json:"token_cap,omitempty"`
-	CohortCostCap  float64 `json:"cohort_cost_cap,omitempty"`
-	CohortTokenCap uint64  `json:"cohort_token_cap,omitempty"`
-	PausedReason   string  `json:"paused_reason,omitempty"`
-	ToolCalls      int     `json:"tool_calls,omitempty"`
-	Messages       int     `json:"messages,omitempty"`
-	LastTurnMs     int     `json:"last_turn_ms,omitempty"`
-	LastReply      string  `json:"last_reply,omitempty"`
+	Cost           float64           `json:"cost,omitempty"`
+	TokensIn       int               `json:"tokens_in,omitempty"`
+	TokensOut      int               `json:"tokens_out,omitempty"`
+	CacheRead      int               `json:"cache_read,omitempty"`
+	CacheCreate    int               `json:"cache_create,omitempty"`
+	Turns          int               `json:"turns,omitempty"`
+	StartedAt      string            `json:"started_at,omitempty"`
+	CostCap        float64           `json:"cost_cap,omitempty"`
+	TokenCap       uint64            `json:"token_cap,omitempty"`
+	CohortCostCap  float64           `json:"cohort_cost_cap,omitempty"`
+	CohortTokenCap uint64            `json:"cohort_token_cap,omitempty"`
+	PausedReason   state.PauseReason `json:"paused_reason,omitempty"`
+	ToolCalls      int               `json:"tool_calls,omitempty"`
+	Messages       int               `json:"messages,omitempty"`
+	LastTurnMs     int               `json:"last_turn_ms,omitempty"`
+	LastReply      string            `json:"last_reply,omitempty"`
 }
 
 func (h *Handler) stampBudget(row *sessionJSON, session state.Session) {
 	if session.CostCap == 0 && session.TokenCap == 0 && session.CohortCostCap == 0 &&
-		session.CohortTokenCap == 0 && session.PausedReason == "" {
+		session.CohortTokenCap == 0 && session.PausedReason == 0 {
 		return
 	}
 	if row.Usage == nil {
@@ -123,7 +127,7 @@ func sessionJSONRow(session state.Session) sessionJSON {
 		gateways = []string{}
 	}
 	status := "running"
-	if session.PausedReason != "" {
+	if session.PausedReason != 0 {
 		status = "paused"
 	}
 	if session.Archived {
@@ -141,6 +145,9 @@ func sessionJSONRow(session state.Session) sessionJSON {
 	if session.PullRequest != 0 {
 		row.PullRequest = pullRequestJSONView(session.PullRequestRecord())
 	}
+	if level := approval.ToolAccessOf(session.Approvals); level != 0 {
+		row.ToolAccess = level.String()
+	}
 	return row
 }
 
@@ -149,11 +156,13 @@ func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (co
 	if input.JSON {
 		branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 		defer cancel()
+		usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+		defer cancelUsage()
 		rows := make([]sessionJSON, 0, len(sessions))
 		for i := range sessions {
 			session := sessions[i]
 			row := sessionJSONRow(session)
-			h.attachUsage(&row)
+			h.attachUsage(usageCtx, &row)
 			h.stampBudget(&row, session)
 			h.stampBranch(branchCtx, &row, session)
 			if h.coord != nil {
@@ -195,7 +204,7 @@ func (h *Handler) writeSessionLine(out *strings.Builder, session state.Session) 
 	out.WriteString("\n")
 }
 
-func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
@@ -206,7 +215,7 @@ func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contr
 	}
 	if input.JSON {
 		row := sessionJSONRow(sess)
-		h.attachUsage(&row)
+		h.attachUsage(ctx, &row)
 		b, err := json.Marshal(row)
 		return contracts.DataResult(string(b)), err
 	}

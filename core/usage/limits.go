@@ -65,16 +65,17 @@ type Target struct {
 
 // AccountLimits is the limits of one account as they were read.
 type AccountLimits struct {
-	Vendor     string            `json:"vendor"`
-	Account    string            `json:"account,omitempty"`
-	Default    bool              `json:"default,omitempty"`
-	Status     LimitsStatus      `json:"status"`
-	ReadAt     time.Time         `json:"readAt"`
-	Plan       string            `json:"plan,omitempty"`
-	Limits     []contracts.Limit `json:"limits,omitempty"`
-	Tally      *LocalTally       `json:"tally,omitempty"`
-	refused    bool
-	credential string
+	Vendor       string            `json:"vendor"`
+	Account      string            `json:"account,omitempty"`
+	Default      bool              `json:"default,omitempty"`
+	Status       LimitsStatus      `json:"status"`
+	ReadAt       time.Time         `json:"readAt"`
+	Plan         string            `json:"plan,omitempty"`
+	Limits       []contracts.Limit `json:"limits,omitempty"`
+	Tally        *LocalTally       `json:"tally,omitempty"`
+	ProjectCount int               `json:"projectCount,omitempty"`
+	refused      bool
+	credential   string
 }
 
 // Refused tells whether the vendor refused the credential of the account, which has expired or was revoked.

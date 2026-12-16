@@ -21,14 +21,16 @@ import (
 )
 
 var (
-	errDeviceIDMissing   = localized.NewSentinel(clitext.HostDeviceIDMissing, "name a device (see `device list`)")
-	errDeviceCodeMissing = localized.NewSentinel(clitext.HostDeviceCodeMissing, "name the pairing code that `device pair` printed")
-	errDeviceNeedsRoles  = localized.NewSentinel(clitext.DeviceFaultNeedsRoles, "the device verbs need a role table: grant a role with `role grant` first, until then only the local operator runs them")
+	errDeviceIDMissing       = localized.NewSentinel(clitext.HostDeviceIDMissing, "name a device (see `device list`)")
+	errDeviceCodeMissing     = localized.NewSentinel(clitext.HostDeviceCodeMissing, "name the pairing code that `device pair` printed")
+	errDevicePlatformUnknown = localized.NewSentinel(clitext.HostFaultDevicePlatformUnknown, "the platform of a device is computer or phone")
+	errDeviceNeedsRoles      = localized.NewSentinel(clitext.DeviceFaultNeedsRoles, "the device verbs need a role table: grant a role with `role grant` first, until then only the local operator runs them")
 )
 
 type deviceView struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name,omitempty"`
+	Platform    string    `json:"platform"`
 	Role        string    `json:"role"`
 	Status      string    `json:"status"`
 	Fingerprint string    `json:"fingerprint"`
@@ -92,10 +94,11 @@ func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang la
 }
 
 func devicePairVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "pair").
+	return contracts.New("device", "pair").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDevicePair).
 		ValueParam("name", clitext.CmdParamDevicePairName, false).
 		ValueParam("role", clitext.CmdParamDevicePairRole, false).
+		ValueParam("platform", clitext.CmdParamDevicePairPlatform, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.pair(ctx, verbs.lang(), input))
 		})
@@ -106,6 +109,10 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	role := strings.TrimSpace(input.Get("role"))
 	if role == "" {
 		role = string(authz.RoleViewer)
+	}
+	platform, err := devices.ParsePlatform(strings.TrimSpace(input.Get("platform")))
+	if err != nil {
+		return "", errDevicePlatformUnknown
 	}
 	listening, err := v.listening()
 	if err != nil {
@@ -118,14 +125,14 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	}
 	var code devices.PairingCode
 	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
-		opened, openErr := registry.OpenWindow(now, name, authz.Role(role), rand.Reader)
+		opened, openErr := registry.OpenWindowOn(now, name, authz.Role(role), platform, rand.Reader)
 		code = opened
 		return openErr
 	})
 	if err != nil {
 		return "", err
 	}
-	slog.Info("device pairing window opened", "name", name, "role", role)
+	slog.Info("device pairing window opened", "name", name, "role", role, "platform", string(platform))
 	pin := devices.PinOf(authority.AuthorityCertificate())
 	text := replyText(v.cliMessages, lang)
 	out := text.Text(clitext.HostDevicePaired, clitext.Params{
@@ -155,7 +162,7 @@ func (v deviceVerbs) announcement(text *clitext.Translator, now time.Time) strin
 }
 
 func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "approve").
+	return contracts.New("device", "approve").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceApprove).
 		ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
 		ValueParam("fingerprint", clitext.CmdParamDeviceApproveFingerprint, false).
@@ -238,7 +245,7 @@ func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.
 }
 
 func deviceDenyVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", verbDeny).
+	return contracts.New("device", verbDeny).Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceDeny).
 		ValueParam("code", clitext.CmdParamDeviceDenyCode, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -267,7 +274,7 @@ func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, er
 }
 
 func deviceListVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "list").
+	return contracts.New("device", "list").Reads().
 		Help(clitext.CmdHelpDeviceList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.list(verbs.lang(), input.JSON))
@@ -295,6 +302,7 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 		view := deviceView{
 			ID:          device.ID.String(),
 			Name:        device.Name,
+			Platform:    string(device.Kind()),
 			Role:        string(authz.RoleOf(device.ID.Principal(), names)),
 			Status:      device.StatusAt(now).String(),
 			Fingerprint: device.Fingerprint,
@@ -404,7 +412,7 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 }
 
 func deviceRevokeVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "revoke").
+	return contracts.New("device", "revoke").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceRevoke).
 		ValueParam("id", clitext.CmdParamDeviceRevokeID, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {

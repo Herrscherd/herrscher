@@ -76,6 +76,7 @@ func sessionGitFailures() []failureCause {
 	return []failureCause{
 		{errSessionGitDetached, clitext.SessionGitDetached},
 		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{sessiondiff.ErrStaleBase, clitext.WorktreeBaseStale},
 		{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
 		{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
 		{errSessionGitRead, clitext.SessionGitRead},
@@ -120,9 +121,15 @@ func readSessionGit(ctx context.Context, name, dir string, sess state.Session) (
 }
 
 func sessionGitBase(ctx context.Context, dir string, sess state.Session) (string, error) {
+	return sessionBaseWith(sess, func() (string, error) {
+		return sessiondiff.ResolveBase(ctx, dir)
+	})
+}
+
+func sessionBaseWith(sess state.Session, resolve func() (string, error)) (string, error) {
 	base := sess.Base
 	if base == "" {
-		resolved, err := sessiondiff.ResolveBase(ctx, dir)
+		resolved, err := resolve()
 		if err != nil {
 			return "", err
 		}

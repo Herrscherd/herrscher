@@ -34,7 +34,7 @@ const (
 
 var (
 	errOrgOperand          = localized.NewSentinel(clitext.HostFaultOrgOperand, "herrscher: an organisation operand is missing or malformed")
-	errOrgRoleWord         = localized.NewSentinel(clitext.HostFaultOrgRoleWord, "herrscher: the organisation role is neither admin nor membre")
+	errOrgRoleWord         = localized.NewSentinel(clitext.HostFaultOrgRoleWord, "herrscher: the organisation role is not a known role")
 	errOrgTargetWrong      = localized.NewSentinel(clitext.HostFaultOrgTargetWrong, "herrscher: the move target is an organisation written org:<name>")
 	errOrgMemberOperand    = localized.NewSentinel(clitext.HostFaultOrgMemberOperand, "herrscher: name the member to remove, by identifier, after the organisation")
 	errConnectionMoveRight = localized.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
@@ -55,7 +55,7 @@ func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 }
 
 func orgCreateVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbCreate).
+	return contracts.New(nsOrg, verbCreate).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgCreate).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(createOrg(ctx, messages, cliMessages, lang(), store, in))
@@ -78,7 +78,7 @@ func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext
 }
 
 func orgInviteVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgInvite).
+	return contracts.New(nsOrg, verbOrgInvite).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgInvite).
 		ValueParam(orgRoleParam, clitext.CmdParamOrgRole, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -91,7 +91,7 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err != nil {
 		return "", err
 	}
-	role, err := orgRoleOf(messages, input.Get(orgRoleParam))
+	role, err := orgRoleOf(cliMessages, input.Get(orgRoleParam))
 	if err != nil {
 		return "", err
 	}
@@ -201,7 +201,7 @@ func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 }
 
 func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgRemove).
+	return contracts.New(nsOrg, verbOrgRemove).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgRemove).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(removeOrgMember(ctx, messages, cliMessages, lang(), store, relay, in))
@@ -256,7 +256,7 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 }
 
 func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsConnection, verbConnMove).
+	return contracts.New(nsConnection, verbConnMove).Access(nsConnection, contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionMove).
 		ValueParam(orgToParam, clitext.CmdParamConnectionTo, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -327,14 +327,39 @@ func orgNameOf(messages *hostMessages, in contracts.Input) (string, error) {
 	return name, nil
 }
 
-func orgRoleOf(messages *hostMessages, raw string) (state.OrgRole, error) {
-	switch strings.TrimSpace(raw) {
-	case "", orgRoleMemberFR, orgRoleMemberEN:
-		return state.OrgRoleMember, nil
-	case orgRoleAdminArg:
-		return state.OrgRoleAdmin, nil
+type orgRoleWord struct {
+	word string
+	role state.OrgRole
+}
+
+func orgRoleWords() []orgRoleWord {
+	return []orgRoleWord{
+		{word: orgRoleAdminArg, role: state.OrgRoleAdmin},
+		{word: orgRoleMemberFR, role: state.OrgRoleMember},
+		{word: orgRoleMemberEN, role: state.OrgRoleMember},
 	}
-	return "", wrapHost(messages, errOrgRoleWord, msgOrgRoleInvalid, nil)
+}
+
+func orgRoleNames() []string {
+	words := orgRoleWords()
+	names := make([]string, 0, len(words))
+	for _, entry := range words {
+		names = append(names, entry.word)
+	}
+	return names
+}
+
+func orgRoleOf(cliMessages *clitext.Messages, raw string) (state.OrgRole, error) {
+	word := strings.TrimSpace(raw)
+	if word == "" {
+		return state.OrgRoleMember, nil
+	}
+	for _, entry := range orgRoleWords() {
+		if entry.word == word {
+			return entry.role, nil
+		}
+	}
+	return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultOrgRoleInvalid, params: clitext.Params{clitext.ParamChoices: clitext.Choices(orgRoleNames())}, cause: errOrgRoleWord}
 }
 
 func orgStoreError(messages *hostMessages, err error, org, person string) error {

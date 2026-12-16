@@ -1,10 +1,11 @@
-// Package route decides which handler serves a command line at start.
+// Package route holds the command names that serve a command line at start, and decides which of them serves it.
 package route
 
-// Target is a handler a command line can reach at start.
+import "slices"
+
+// Target is the handler that serves a command line at start. Resolve returns exactly one.
 type Target uint8
 
-// Targets lists the handlers a command line can reach at start, in the order they are tried.
 const (
 	TargetManage Target = iota + 1
 	TargetStart
@@ -14,22 +15,37 @@ const (
 	TargetForwarded
 )
 
-// Resolve returns the handler for cmd. terminal reports whether a family is a terminal connector, and facade whether a worktree subcommand is served by the facade.
-func Resolve(cmd string, args []string, terminal func(family string) bool, facade func(sub string) bool) Target {
-	switch cmd {
-	case "setup", "plugin", "update", "install":
+var (
+	manageNames     = []string{"setup", "plugin", "update", "install"}
+	startNames      = []string{"bridge", "serve", "plugin-host"}
+	verbNames       = []string{"worktree", "attach", "session", "agent", "account", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "connect", "mcp", "proxy"}
+	worktreeFacades = []string{"create", "pre-existing", "remove", "move", "materialize"}
+)
+
+// ManageNames lists the command names served by the manage handlers.
+func ManageNames() []string { return slices.Clone(manageNames) }
+
+// StartNames lists the command names that start a long-running process.
+func StartNames() []string { return slices.Clone(startNames) }
+
+// VerbNames lists the command names served by a registry verb handler, worktree included.
+func VerbNames() []string { return slices.Clone(verbNames) }
+
+// WorktreeFacades lists the worktree subcommands served by the facade rather than the registry.
+func WorktreeFacades() []string { return slices.Clone(worktreeFacades) }
+
+// Resolve returns the handler for cmd. terminal reports whether a family is a terminal connector.
+func Resolve(cmd string, args []string, terminal func(family string) bool) Target {
+	switch {
+	case slices.Contains(manageNames, cmd):
 		return TargetManage
-	case "bridge", "serve", "plugin-host":
+	case slices.Contains(startNames, cmd):
 		return TargetStart
-	case "worktree":
-		if len(args) > 0 && facade(args[0]) {
-			return TargetWorktreeFacade
-		}
+	case cmd == "worktree" && len(args) > 0 && slices.Contains(worktreeFacades, args[0]):
+		return TargetWorktreeFacade
+	case slices.Contains(verbNames, cmd):
 		return TargetVerb
-	case "session", "agent", "account", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "connect", "mcp", "proxy":
-		return TargetVerb
-	}
-	if terminal(cmd) {
+	case terminal(cmd):
 		return TargetTerminal
 	}
 	return TargetForwarded

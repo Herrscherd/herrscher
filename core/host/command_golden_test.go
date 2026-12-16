@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -13,10 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/route"
 )
 
-const (
-	commandGoldenFile      = "testdata/command_golden.txt"
-	commandRouteInputsFile = "testdata/command_route_inputs.txt"
-)
+const commandGoldenFile = "testdata/command_golden.txt"
 
 const commandGoldenUpdateVar = "HERRSCHER_UPDATE_COMMAND_GOLDEN"
 
@@ -31,7 +29,7 @@ func goldenExtraPaths() []string {
 	return []string{
 		"setup", "setup check", "update", "install", "account", "condense", "routes",
 		"connect status", "connect login", "connect logout", "proxy",
-		"plugin list", "plugin add", "plugin rm",
+		"plugin list", "plugin add", "plugin rm", "session gateways",
 	}
 }
 
@@ -146,7 +144,7 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDaemonLine(key, paths[key]))
 	}
-	for _, args := range goldenRouteInputs(t) {
+	for _, args := range goldenRouteInputs() {
 		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), goldenRouteTarget(args))
 	}
 	return b.String()
@@ -198,6 +196,8 @@ func goldenVerdict(reg *cli.Registry, path []string, holder goldenHolder) string
 	return verdict
 }
 
+var goldenTerminalFamilies = []string{"claude", "codex"}
+
 func goldenDaemonLine(key string, path []string) string {
 	seedLocal := len(path) > 1 && forwardedLocally()[path[1]]
 	owned := "-"
@@ -211,8 +211,22 @@ func goldenDaemonLine(key string, path []string) string {
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon_only=%t\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t",
-		key, seedLocal, daemonOnly()[key], stateLockedLocally()[key], owned, sessionArg, notASessionArgs()[key])
+	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon_only=%t\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, seedLocal, daemonOnly()[key], stateLockedLocally()[key], owned, sessionArg, notASessionArgs()[key],
+		goldenLocalRefusal(key, true), goldenLocalRefusal(key, false), memoryOpenFamilies()[strings.Fields(key)[0]])
+}
+
+func goldenLocalRefusal(key string, ownsState bool) string {
+	err := localRunRefusal(key, ownsState)
+	switch {
+	case err == nil:
+		return "-"
+	case errors.Is(err, errDaemonRequired):
+		return "daemon-required"
+	case errors.Is(err, ErrStateLockBusy):
+		return "state-lock-busy"
+	}
+	return "unexpected"
 }
 
 func goldenRoleName(role authz.Role) string {
@@ -240,30 +254,28 @@ func goldenRefusalName(kind authz.RefusalKind) string {
 }
 
 func goldenRouteTarget(args []string) string {
-	return route.Resolve(args[0], args[1:], goldenIsTerminal, IsWorktreeFacadeSub).String()
+	return route.Resolve(args[0], args[1:], goldenIsTerminal).String()
 }
 
 func goldenIsTerminal(family string) bool {
-	return slices.Contains(terminalFamilies(), family)
+	return slices.Contains(goldenTerminalFamilies, family)
 }
 
-func goldenRouteInputs(t *testing.T) [][]string {
-	t.Helper()
-	raw, err := os.ReadFile(commandRouteInputsFile)
-	if err != nil {
-		t.Fatal(err)
-	}
+func goldenRouteInputs() [][]string {
 	var inputs [][]string
-	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
-		inputs = append(inputs, strings.Fields(line))
+	for _, name := range slices.Concat(route.ManageNames(), route.StartNames(), route.VerbNames()) {
+		inputs = append(inputs, []string{name})
 	}
-	return inputs
-}
-
-func terminalFamilies() []string {
-	var families []string
-	for _, connector := range TerminalConnectors() {
-		families = append(families, connector.Family())
+	for _, sub := range route.WorktreeFacades() {
+		inputs = append(inputs, []string{"worktree", sub})
 	}
-	return families
+	for _, family := range goldenTerminalFamilies {
+		inputs = append(inputs, []string{family})
+	}
+	return append(inputs,
+		[]string{"worktree", "list"},
+		[]string{"codex", "list"},
+		[]string{"unknown-verb"},
+		[]string{""},
+	)
 }

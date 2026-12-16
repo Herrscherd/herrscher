@@ -15,15 +15,19 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/route"
 )
 
 func expectedLocalVerbs() []string {
 	return []string{
 		"setup", "plugin", "update", "install",
 		"bridge", "serve", "session", "agent", "memory", "models", "service", "plugin-host",
-		"-h", "--help", "help",
 		"approve",
 	}
+}
+
+func helpFlags() []string {
+	return []string{"-h", "--help", "help"}
 }
 
 func mainSwitches(t *testing.T) ([]string, bool) {
@@ -87,14 +91,49 @@ func stringLabels(exprs []ast.Expr) []string {
 }
 
 func TestKnownVerbsKeepTheirLocalPath(t *testing.T) {
+	none := func(string) bool { return false }
+	for _, v := range expectedLocalVerbs() {
+		if route.Resolve(v, nil, none) == route.TargetForwarded {
+			t.Errorf("verb %q is not in core/route: it would forward to the daemon", v)
+		}
+	}
+}
+
+func TestHelpFlagsKeepTheirCase(t *testing.T) {
 	cases, _ := mainSwitches(t)
 	seen := make(map[string]bool)
 	for _, c := range cases {
 		seen[c] = true
 	}
-	for _, v := range expectedLocalVerbs() {
+	for _, v := range helpFlags() {
 		if !seen[v] {
-			t.Errorf("verb %q lost its own case in main(): it would now forward to the daemon", v)
+			t.Errorf("help flag %q lost its case in main()", v)
+		}
+	}
+}
+
+func TestRouteNamesAndHandlersMatchBothWays(t *testing.T) {
+	verbs := append(route.VerbNames(), route.StartNames()...)
+	handlers := verbHandlers()
+	for _, name := range verbs {
+		if _, ok := handlers[name]; !ok {
+			t.Errorf("core/route names %q but no handler serves it", name)
+		}
+	}
+	for name := range handlers {
+		if !slices.Contains(verbs, name) {
+			t.Errorf("handler for %q has no name in core/route", name)
+		}
+	}
+	manages := manageHandlers()
+	for _, name := range route.ManageNames() {
+		if _, ok := manages[name]; !ok {
+			t.Errorf("core/route manages %q but no manage handler serves it", name)
+		}
+	}
+	for name := range manages {
+		if !slices.Contains(route.ManageNames(), name) {
+			t.Errorf("manage handler for %q has no name in core/route", name)
 		}
 	}
 }

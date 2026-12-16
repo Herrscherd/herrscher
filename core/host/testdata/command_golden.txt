@@ -142,6 +142,7 @@ node	session create	read_only=false	access=session/écrire	reach=all=false own=t
 node	session end	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*
 node	session follow	read_only=false	access=session/écrire	reach=all=true own=true other=true	params=name*,gateway*,mode,level
 node	session fork	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,to*,as
+node	session gateways	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	session get-mode	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	session git	read_only=true	access=-	reach=all=true own=true other=true	params=name*
 node	session handoff	read_only=false	access=session/envoyer	reach=all=false own=true other=false	params=name,to,project,model,vendor,host,account,under,channel-id
@@ -362,6 +363,7 @@ decide	session create	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok
 decide	session end	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-unnamed	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=refuse:session-unnamed
 decide	session follow	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=ok	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session fork	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	session gateways	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session get-mode	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session git	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session handoff	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -446,226 +448,227 @@ describe	member	runs commands, whoami, routes, ui contributions, ui catalog, ui 
 describe	viewer	runs commands, whoami, routes, ui contributions, ui catalog, ui prefs get, settings describe, ui apps list, ui apps get, session list, session info, session log, session history, session context, session watch, session who, session scrollback, session checkpoints, agent list, agent show, models list, approve list, approve granted, approve rules, host list, schedule list, memory search, memory locate, session issue list, session issue show, health, usage, skill list, config get, env get, plugin list, connect status, setup check, session pr status, session pr show, session pr checks, session pr comments, worktree list, worktree branches, session get-mode, org join, org leave, org members, org usage, project list, project show, project join, and the reads of every connector
 describe	agent	runs commands, whoami, ui contributions, ui catalog, settings describe, session send, session seed, session handoff, session list, session info, session log, session history, session context, session watch, session who, session scrollback, session checkpoints, session pr open, session pr status, session pr checks, session pr comments, session pr reply, session pr ready, session pr resolve, session pr comment-line, session issue open, session issue comment, agent list, agent show, models list, memory search, memory locate, memory record, memory unlink, memory restore, approve ask, approve list, approve granted, approve rules, health, usage, skill list, schedule list, host list, plugin list, connect status, setup check, env get, env request, config get, session issue list, session issue show, connection request, session close, session archive, session interrupt, and the verbs plugins contribute, and the reads of every connector | never runs approve allow, approve deny, approve rule, approve mode, host add, host check, host provision, host rm, role *, device *, person *, connection *, vault *, schedule add, schedule rm, schedule run, schedule pause, schedule resume, service *, set *, plugin add, plugin rm, memory forget, session create, session resume, session switch, session set-budget, mcp add, mcp remove, mcp restart, mcp import, mcp enable, mcp disable, mcp rule, mcp header
 describe	steward	runs everything | never runs role *, device *, person *, connection *, org *, project *, approve allow, approve deny, approve defaults, vault *, ui prefs *, ui apps *, settings get, settings set, mcp add, mcp remove, mcp restart, mcp import, mcp enable, mcp disable, mcp rule, mcp header, approve rule, approve mode, session create, config set, config unset, env set, env unset, mcp add, mcp remove, mcp restart, mcp import, mcp enable, mcp disable, mcp rule
-daemon	account	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent create	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent delete	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent rename	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-account	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-avatar	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-budget	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-color	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-default	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-description	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-fallback	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-host	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-language	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-memory-budget	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-model	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-reply	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-soul	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent set-tags	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	agent show	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	approve allow	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
-daemon	approve ask	seed_local=false	daemon_only=true	state_locked=false	owned=approve	session_arg=session	not_session_arg=false
-daemon	approve defaults	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
-daemon	approve deny	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
-daemon	approve granted	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
-daemon	approve list	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
-daemon	approve mode	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=session	not_session_arg=false
-daemon	approve rule	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false
-daemon	approve rules	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=session	not_session_arg=false
-daemon	attach	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=name	not_session_arg=false
-daemon	commands	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	condense	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	config get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	config set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	config unset	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connect login	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connect logout	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connect status	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection default	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection log	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection move	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection remove	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection request	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection revoke	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=session	not_session_arg=false
-daemon	connection share	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	connection unshare	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	device approve	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	device deny	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	device list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	device pair	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	device revoke	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	env get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	env request	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	env set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	env unset	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	health	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	host add	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host check	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host discover	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host list	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host provision	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host rm	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host set	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	host trust	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false
-daemon	install	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	mcp add	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp connect	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp disable	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp enable	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp header	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=session	not_session_arg=false
-daemon	mcp import	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp list	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp remove	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp restart	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp rule	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	mcp weight	seed_local=false	daemon_only=true	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false
-daemon	memory forget	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	memory locate	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	memory record	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	memory search	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	memory unlink	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	models list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	models refresh	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org create	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org invite	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org join	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org leave	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org members	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org remove	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	org usage	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	person add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	person link	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	person list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	plugin add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	plugin list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	plugin rm	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	project abbrev-clear	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project abbrev-set	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project add	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project create	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project element	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project host-add	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project invite	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project invite-revoke	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project join	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project list	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project remove	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project repo-add	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project repo-remove	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project role	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project show	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	project visibility	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false
-daemon	proxy	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	role grant	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	role list	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	role map add	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	role map list	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	role map remove	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	role revoke	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	role show	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false
-daemon	routes	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	schedule add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=session	not_session_arg=false
-daemon	schedule list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	schedule pause	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	schedule resume	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	schedule rm	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	schedule run	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	service restart	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	service update	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	session accounts	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session archive	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session changes	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session checkpoints	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session close	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session commit	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session compact	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session context	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session create	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false
-daemon	session end	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session follow	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session fork	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session get-mode	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session git	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session handoff	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session history	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session info	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false
-daemon	session interrupt	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session issue comment	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session issue list	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session issue open	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session issue show	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session lang	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session list	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false
-daemon	session log	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session move	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session overview	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false
-daemon	session pick	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr approve	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr checks	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr comment-line	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr comments	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr merge	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr open	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr ready	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr reply	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr request-changes	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr resolve	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr show	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session pr status	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session push	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session rename	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session resume	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session revert	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session rewind	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session scrollback	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session seed	seed_local=true	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session seen	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session send	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session set-account	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session set-budget	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session set-compact	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session set-mode	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session set-project	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session shell	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session switch	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session undo	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session unfollow	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session watch	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	session who	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false
-daemon	set home	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	set lang	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	set source	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	settings describe	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	settings get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	settings set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	setup	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	setup check	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	skill list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui apps delete	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui apps get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui apps list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui apps set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui catalog	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui contributions	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui prefs get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui prefs reset	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	ui prefs set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	update	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	usage	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	vault export	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	vault list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	vault rm	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	vault rotate	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	vault set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	whoami	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	worktree branches	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	worktree delete-branch	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
-daemon	worktree list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false
+daemon	account	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent create	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent delete	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent rename	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-account	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-avatar	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-budget	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-color	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-default	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-description	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-fallback	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-host	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-language	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-memory-budget	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-model	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-reply	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-soul	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-tags	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent show	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve allow	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve ask	seed_local=false	daemon_only=true	state_locked=false	owned=approve	session_arg=session	not_session_arg=false	local_refusal_owned=daemon-required	local_refusal_unowned=daemon-required	memory_open=false
+daemon	approve defaults	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve deny	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve granted	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve list	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve mode	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=session	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve rule	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve rules	seed_local=false	daemon_only=false	state_locked=false	owned=approve	session_arg=session	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	attach	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	commands	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	condense	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	config get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	config set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	config unset	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connect login	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connect logout	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connect status	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection default	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection log	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection move	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection remove	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection request	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection revoke	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=session	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection share	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection unshare	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device approve	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device deny	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device pair	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device revoke	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env request	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env unset	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	health	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host add	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host check	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host discover	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host list	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host provision	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host rm	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host set	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host trust	seed_local=false	daemon_only=false	state_locked=false	owned=host	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	install	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp add	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp connect	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp disable	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp enable	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp header	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=session	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp import	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp list	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp remove	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp restart	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp rule	seed_local=false	daemon_only=false	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp weight	seed_local=false	daemon_only=true	state_locked=false	owned=mcp	session_arg=-	not_session_arg=false	local_refusal_owned=daemon-required	local_refusal_unowned=daemon-required	memory_open=false
+daemon	memory forget	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory locate	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory record	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory search	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory unlink	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	models list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	models refresh	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org create	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org invite	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org join	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org leave	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org members	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org remove	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org usage	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	person add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	person link	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	person list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin rm	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project abbrev-clear	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project abbrev-set	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project add	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project create	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project element	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project host-add	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project invite	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project invite-revoke	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project join	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project list	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project remove	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project repo-add	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project repo-remove	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project role	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project show	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project visibility	seed_local=false	daemon_only=false	state_locked=false	owned=project	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	proxy	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role grant	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role list	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role map add	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role map list	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role map remove	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role revoke	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role show	seed_local=false	daemon_only=false	state_locked=false	owned=role	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	routes	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule add	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=session	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule pause	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule resume	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule rm	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule run	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	service restart	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	service update	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session accounts	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session archive	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session changes	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session checkpoints	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session close	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session commit	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session compact	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session context	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session create	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session end	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session follow	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session fork	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session gateways	seed_local=false	daemon_only=false	state_locked=true	owned=session	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=state-lock-busy	memory_open=false
+daemon	session get-mode	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session git	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session handoff	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session history	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session info	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session interrupt	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue comment	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue list	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue open	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue show	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session lang	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session list	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session log	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session move	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session overview	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pick	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr approve	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr checks	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr comment-line	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr comments	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr merge	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr open	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr ready	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr reply	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr request-changes	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr resolve	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr show	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr status	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session push	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session rename	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session resume	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session revert	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session rewind	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session scrollback	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session seed	seed_local=true	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session seen	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session send	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-account	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-budget	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-compact	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-mode	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-project	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session shell	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session switch	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session undo	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session unfollow	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session watch	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session who	seed_local=false	daemon_only=false	state_locked=false	owned=session	session_arg=name	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	set home	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	set lang	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	set source	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	settings describe	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	settings get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	settings set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	setup	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	setup check	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	skill list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	ui apps delete	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui apps get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui apps list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui apps set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui catalog	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui contributions	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui prefs get	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui prefs reset	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui prefs set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	update	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	usage	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault export	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault rm	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault rotate	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault set	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	whoami	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree branches	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree delete-branch	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree list	seed_local=false	daemon_only=false	state_locked=false	owned=-	session_arg=-	not_session_arg=false	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 route	setup	manage
 route	plugin	manage
 route	update	manage
@@ -673,6 +676,8 @@ route	install	manage
 route	bridge	start
 route	serve	start
 route	plugin-host	start
+route	worktree	verb
+route	attach	verb
 route	session	verb
 route	agent	verb
 route	account	verb
@@ -690,14 +695,14 @@ route	whoami	verb
 route	connect	verb
 route	mcp	verb
 route	proxy	verb
-route	worktree	verb
 route	worktree create	worktree-facade
 route	worktree pre-existing	worktree-facade
 route	worktree remove	worktree-facade
 route	worktree move	worktree-facade
 route	worktree materialize	worktree-facade
+route	claude	terminal
+route	codex	terminal
 route	worktree list	verb
-route	worktree branches	verb
-route	claude	forwarded
-route	codex	forwarded
+route	codex list	terminal
 route	unknown-verb	forwarded
+route		forwarded

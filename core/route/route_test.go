@@ -1,10 +1,12 @@
 package route
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestResolve(t *testing.T) {
 	terminal := func(family string) bool { return family == "family-one" || family == "family-two" }
-	facade := func(sub string) bool { return sub == "create" || sub == "remove" }
 	cases := []struct {
 		cmd  string
 		args []string
@@ -12,20 +14,56 @@ func TestResolve(t *testing.T) {
 	}{
 		{"setup", nil, TargetManage},
 		{"plugin", []string{"list"}, TargetManage},
+		{"install", nil, TargetManage},
 		{"bridge", nil, TargetStart},
 		{"plugin-host", nil, TargetStart},
 		{"worktree", []string{"create"}, TargetWorktreeFacade},
+		{"worktree", []string{"pre-existing"}, TargetWorktreeFacade},
 		{"worktree", []string{"list"}, TargetVerb},
 		{"worktree", nil, TargetVerb},
+		{"attach", nil, TargetVerb},
 		{"session", nil, TargetVerb},
 		{"proxy", nil, TargetVerb},
 		{"family-one", nil, TargetTerminal},
 		{"unknown-verb", nil, TargetForwarded},
+		{"", nil, TargetForwarded},
 	}
 	for _, tc := range cases {
-		if got := Resolve(tc.cmd, tc.args, terminal, facade); got != tc.want {
+		if got := Resolve(tc.cmd, tc.args, terminal); got != tc.want {
 			t.Errorf("Resolve(%q, %q) = %s, want %s", tc.cmd, tc.args, got, tc.want)
 		}
+	}
+}
+
+func TestEveryNameIsRoutedToItsOwnTarget(t *testing.T) {
+	none := func(string) bool { return false }
+	for _, name := range ManageNames() {
+		if got := Resolve(name, nil, none); got != TargetManage {
+			t.Errorf("manage name %q resolves to %s", name, got)
+		}
+	}
+	for _, name := range StartNames() {
+		if got := Resolve(name, nil, none); got != TargetStart {
+			t.Errorf("start name %q resolves to %s", name, got)
+		}
+	}
+	for _, name := range VerbNames() {
+		if got := Resolve(name, nil, none); got != TargetVerb && got != TargetWorktreeFacade {
+			t.Errorf("verb name %q resolves to %s", name, got)
+		}
+	}
+	for _, sub := range WorktreeFacades() {
+		if got := Resolve("worktree", []string{sub}, none); got != TargetWorktreeFacade {
+			t.Errorf("worktree %q resolves to %s, want the facade", sub, got)
+		}
+	}
+}
+
+func TestNameListsAreCopies(t *testing.T) {
+	names := ManageNames()
+	names[0] = "changed"
+	if !slices.Contains(ManageNames(), "setup") {
+		t.Fatal("ManageNames returned the package list, not a copy")
 	}
 }
 

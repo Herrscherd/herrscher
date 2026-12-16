@@ -92,7 +92,7 @@ func TestOverviewIsUnknownAndFlaggedWhenAReviewCannotBeReadWithinItsBudget(t *te
 	}
 
 	live := newSource().overviews(t.Context())
-	if len(live) != 1 || live[0].State != overviewReview || live[0].Incomplete {
+	if len(live) != 1 || live[0].State != overviewReview || live[0].Incomplete || live[0].Cost == nil {
 		t.Fatalf("overview with a live context = %+v, want one review row, complete", live)
 	}
 
@@ -100,7 +100,7 @@ func TestOverviewIsUnknownAndFlaggedWhenAReviewCannotBeReadWithinItsBudget(t *te
 	if len(cold) != 1 || cold[0].State != overviewUnknown || !cold[0].Incomplete {
 		t.Fatalf("overview with the budget ending mid-read = %+v, want one unknown row flagged incomplete", cold)
 	}
-	if cold[0].Cost != 0 || cold[0].LastTs != "" || cold[0].LastDoneTs != "" {
+	if cold[0].Cost != nil || cold[0].LastTs != "" || cold[0].LastDoneTs != "" {
 		t.Fatalf("incomplete overview row carries transcript fields: %+v", cold[0])
 	}
 }

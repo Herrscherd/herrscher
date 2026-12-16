@@ -28,10 +28,10 @@ type SessionOverview struct {
 	Account    string   `json:"account"`
 	Gateways   []string `json:"gateways"`
 	State      string   `json:"state"`
-	Cost       float64  `json:"cost"`
-	LastTs     string   `json:"last_ts"`
-	LastDoneTs string   `json:"last_done_ts"`
-	LastText   string   `json:"last_text"`
+	Cost       *float64 `json:"cost,omitempty"`
+	LastTs     string   `json:"last_ts,omitempty"`
+	LastDoneTs string   `json:"last_done_ts,omitempty"`
+	LastText   string   `json:"last_text,omitempty"`
 	Incomplete bool     `json:"incomplete,omitempty"`
 }
 
@@ -70,6 +70,13 @@ func transcriptTally(ctx context.Context, folds *transcripts.Cache, path string)
 	return tally, true
 }
 
+func knownCost(cost float64, complete bool) *float64 {
+	if !complete {
+		return nil
+	}
+	return &cost
+}
+
 func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 	waiting := make(map[string]bool)
 	for _, pending := range pendingApprovals(src.approvals) {
@@ -90,7 +97,7 @@ func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 			Account:    live.Account,
 			Gateways:   live.BoundGateways(),
 			State:      classifySession(waiting[live.Name], working, live.Archived, complete, needsReview(tally.LastDone, src.seen.since(live.Name))),
-			Cost:       tally.Cost,
+			Cost:       knownCost(tally.Cost, complete),
 			LastTs:     tally.LastTs,
 			LastDoneTs: tally.LastDone,
 			LastText:   tally.LastText,

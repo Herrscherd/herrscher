@@ -222,12 +222,25 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	target.Credential = tokenFingerprint(token)
 	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
 	if entry.Refused() {
-		return wrapHost(messages, errTokenRefused, msgAccountTokenRefused, map[string]any{nameParam: req.Connection, commandParam: strings.Join(decl.SetupCommand, " ")})
+		return accountTokenRefusal(messages, req.Connection, strings.Join(decl.SetupCommand, " "))
 	}
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return wrapHost(messages, errTokenExhausted, msgAccountTokenExhausted, map[string]any{nameParam: req.Connection})
+	return nameRefusal(messages, errTokenExhausted, msgAccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
+}
+
+func accountTokenRefusal(messages *hostMessages, connection, command string) error {
+	return &hostRefusalError{
+		messages: messages,
+		key:      msgAccountTokenRefused,
+		params:   map[string]any{nameParam: connection, commandParam: command},
+		notice: contracts.Notice{Code: contracts.CodeAccountTokenRefused, Args: []contracts.Arg{
+			contracts.Text(nameParam, connection),
+			contracts.Text(commandParam, command),
+		}},
+		cause: errTokenRefused,
+	}
 }
 
 func tokenFingerprint(token string) string {

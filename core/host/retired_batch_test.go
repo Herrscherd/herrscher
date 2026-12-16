@@ -13,7 +13,7 @@ func TestRetireesGetAFreshWindowAfterTheInFlightWait(t *testing.T) {
 
 	<-batch.window.ends
 	done := make(chan struct{})
-	close(done)
+	time.AfterFunc(50*time.Millisecond, func() { close(done) })
 	batch.retired = []retirement{{name: "retiree", live: liveSession{done: done}}}
 	batch.await(h)
 

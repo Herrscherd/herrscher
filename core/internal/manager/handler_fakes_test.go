@@ -230,6 +230,7 @@ func newTestHandlerWithUpdater(t *testing.T, homeType string) (*Handler, *fakeUp
 	fg := &fakeForge{}
 	up := &fakeUpdater{version: "abc1234"}
 	st := state.NewState(t.TempDir() + "/s.json")
+	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
 	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil), up, d, sup, wt, fg, st

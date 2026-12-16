@@ -156,19 +156,10 @@ func TestChannelKindCodeFollowsThePlacement(t *testing.T) {
 	}
 }
 
-func TestSentinelsKeepTheirIdentityAndRenderInFrench(t *testing.T) {
-	if ErrNoHome.Error() != "no home set; run `set home` first" {
-		t.Fatalf("ErrNoHome text changed: %q", ErrNoHome.Error())
-	}
-	if got, want := renderNotice(t, i18n.French, ErrNoHome), "aucun accueil défini ; lancez d'abord `set home`"; got != want {
-		t.Fatalf("fr = %q, want %q", got, want)
-	}
-}
-
 func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	messages := clitext.NewMessages()
-	err := restartLostError(messages, i18n.French, "alpha", ErrNoHome, ErrSessionLimit)
-	if !errors.Is(err, ErrNoHome) || !errors.Is(err, ErrSessionLimit) {
+	err := restartLostError(messages, i18n.French, "alpha", ErrNoHostRegistered, ErrSessionLimit)
+	if !errors.Is(err, ErrNoHostRegistered) || !errors.Is(err, ErrSessionLimit) {
 		t.Fatal("a localized failure must expose every cause to errors.Is")
 	}
 	params := clitext.Params{clitext.ParamName: "alpha"}
@@ -176,7 +167,7 @@ func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrNoHome, ErrSessionLimit))
+	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrNoHostRegistered, ErrSessionLimit))
 	if got := err.Error(); got != wantEnglish {
 		t.Fatalf("Error() = %q, want the English text %q", got, wantEnglish)
 	}

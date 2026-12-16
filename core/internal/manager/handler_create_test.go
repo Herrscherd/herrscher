@@ -223,13 +223,6 @@ func TestSessionCreateAcceptsSafeName(t *testing.T) {
 	}
 }
 
-func TestSessionCreateRequiresHome(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err == nil {
-		t.Fatal("expected error when home unset")
-	}
-}
-
 func TestSessionCreateForum(t *testing.T) {
 	h, d, sup, _, _, st := newTestHandler(t, "forum")
 	if err := st.SetHome(state.HomeRef{ID: "forum1", Type: "forum"}); err != nil {

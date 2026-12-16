@@ -51,8 +51,6 @@ var (
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
 	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
-	// ErrNoHome is returned when a session is created before a home channel is set.
-	ErrNoHome = &sentinelError{text: "no home set; run `set home` first", code: contracts.CodeNoHome}
 	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
 	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.

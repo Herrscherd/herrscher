@@ -258,9 +258,6 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 		if terminalOnly && admin == nil {
 			return state.HomeRef{}, nil, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 		}
-		if home.ID == "" && adopted == "" {
-			return state.HomeRef{}, nil, ErrNoHome
-		}
 		return home, admin, nil
 	}
 	if adopted != "" {

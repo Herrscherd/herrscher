@@ -23,11 +23,12 @@ func TestSetHomeCategory(t *testing.T) {
 
 func TestSetHomeRejectsPlainChannel(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "text")
+	before := st.Home
 	if _, err := h.setHomeRun(context.Background(), args("channel", "c9")); err == nil {
 		t.Fatal("expected a plain text channel to be rejected as home")
 	}
-	if st.Home.ID != "" {
-		t.Fatalf("rejected home must not persist: %+v", st.Home)
+	if st.Home != before {
+		t.Fatalf("rejected home must not persist: %+v, want %+v", st.Home, before)
 	}
 }
 

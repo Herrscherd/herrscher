@@ -229,14 +229,6 @@ func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	}
 }
 
-func TestSessionCreateWithoutChannelIDStillNeedsAHome(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	_, err := h.sessionCreateRun(localCtx(), args("name", "plain", "shared", "true"))
-	if err == nil || !strings.Contains(err.Error(), "no home set") {
-		t.Fatalf("err = %v, want the existing no-home error", err)
-	}
-}
-
 func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T) {
 	h, home, _, _, _, st := newTestHandler(t, "")
 	router := &recordingNoticeRouter{}

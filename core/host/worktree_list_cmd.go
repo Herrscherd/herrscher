@@ -35,6 +35,12 @@ type worktreeEntry struct {
 	Head    string  `json:"head"`
 	Dirty   bool    `json:"dirty"`
 	Merged  *bool   `json:"merged"`
+
+	Ahead        *int   `json:"ahead"`
+	Behind       *int   `json:"behind"`
+	Size         *int64 `json:"size"`
+	SizeComplete *bool  `json:"sizeComplete"`
+	FreeSince    *int64 `json:"freeSince"`
 }
 
 type worktreeListView struct {
@@ -244,6 +250,18 @@ func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *bas
 		return entry, err
 	}
 	entry.Branch, entry.Head, entry.Dirty = branch, head, !clean
+	usage, err := worktree.DiskUsage(candidate.path, worktree.DefaultUsageEntries)
+	if err != nil {
+		return entry, err
+	}
+	entry.Size, entry.SizeComplete = &usage.Bytes, &usage.Complete
+	if candidate.session == nil {
+		freeSince, err := sessiondiff.HeadTime(ctx, candidate.path)
+		if err != nil {
+			return entry, err
+		}
+		entry.FreeSince = &freeSince
+	}
 	base, err := bases.resolve(ctx, candidate.repo, candidate.path)
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return entry, nil
@@ -255,6 +273,11 @@ func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *bas
 	if err != nil {
 		return entry, err
 	}
+	ahead, behind, err := sessiondiff.Distance(ctx, candidate.path, base)
+	if err != nil {
+		return entry, err
+	}
 	entry.Base, entry.Merged = base, &merged
+	entry.Ahead, entry.Behind = &ahead, &behind
 	return entry, nil
 }

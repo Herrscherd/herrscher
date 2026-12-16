@@ -30,6 +30,7 @@ var (
 // Registry holds the commands a process can run, keyed by their verb path.
 type Registry struct {
 	cmds        []contracts.Cmd
+	tree        contracts.Tree
 	helpParams  map[clitext.Key]clitext.Params
 	messages    *clitext.Messages
 	secrets     map[string]map[string]bool

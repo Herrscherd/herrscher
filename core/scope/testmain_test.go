@@ -1,4 +1,4 @@
-package clitext
+package scope
 
 import (
 	"os"

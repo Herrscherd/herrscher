@@ -9,14 +9,29 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func exchangeEntries(root *os.Root, first, second string) error {
-	dir, err := root.Open(".")
+func exchangeEntries(root, parent *os.Root, first, second string) error {
+	rootDir, err := root.Open(".")
 	if err != nil {
 		return err
 	}
-	defer func() { logCleanup(dir.Close()) }()
-	fd := int(dir.Fd())
-	return unix.Renameat2(fd, first, fd, second, unix.RENAME_EXCHANGE)
+	defer func() { logCleanup(rootDir.Close()) }()
+	parentDir, err := parent.Open(".")
+	if err != nil {
+		return err
+	}
+	defer func() { logCleanup(parentDir.Close()) }()
+	return unix.Renameat2(int(rootDir.Fd()), first, int(parentDir.Fd()), second, unix.RENAME_EXCHANGE)
+}
+
+func (t *revertTemp) requireHeldFolder() error {
+	current, err := t.parent.Stat(".")
+	if err != nil {
+		return gitFailure(errSessionRevertFailed, err)
+	}
+	if !os.SameFile(t.folder, current) {
+		return errSessionRevertStale
+	}
+	return t.requireSameFolder()
 }
 
 func (t *revertTemp) place(ctx context.Context, fingerprint string) error {
@@ -24,7 +39,13 @@ func (t *revertTemp) place(ctx context.Context, fingerprint string) error {
 	if err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
-	if err := exchangeEntries(t.root, t.name, t.clean); err != nil {
+	if err := t.requireHeldFolder(); err != nil {
+		return err
+	}
+	if t.seams.beforeExchange != nil {
+		t.seams.beforeExchange(t.file)
+	}
+	if err := exchangeEntries(t.root, t.parent, t.name, t.base); err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
 	if t.seams.afterSwap != nil {
@@ -45,7 +66,10 @@ func (t *revertTemp) settle(ctx context.Context, staged string) error {
 	if t.seams.beforeSettle != nil {
 		t.seams.beforeSettle(t.file)
 	}
-	current, err := hashRootEntry(ctx, t.repo, t.root, t.clean, t.clean, nil)
+	if err := t.requireSameFolder(); err != nil {
+		return t.keep(errSessionRevertLateWrite, err)
+	}
+	current, err := hashRootEntry(ctx, t.repo, t.parent, t.base, t.clean, nil)
 	if err != nil {
 		return t.keep(errSessionRevertLateWrite, err)
 	}
@@ -59,7 +83,7 @@ func (t *revertTemp) restore(ctx context.Context, staged string, cause error) er
 	if t.seams.beforeRestore != nil {
 		t.seams.beforeRestore(t.file)
 	}
-	if err := exchangeEntries(t.root, t.name, t.clean); err != nil {
+	if err := exchangeEntries(t.root, t.parent, t.name, t.base); err != nil {
 		return t.keep(errSessionRevertRestoreFailed, err)
 	}
 	current, err := hashRootEntry(ctx, t.repo, t.root, t.name, t.clean, nil)

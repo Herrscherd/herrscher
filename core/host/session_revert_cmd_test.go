@@ -639,7 +639,7 @@ func TestRevertTempDiscardKeepsAKeptCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	temp := newRevertTemp(root, dir, revertTracked, folder, revertSeams{})
+	temp := newRevertTemp(root, root, dir, revertTracked, folder, revertSeams{})
 	writeFile(t, filepath.Join(dir, temp.name), "kept\n")
 	temp.created = true
 

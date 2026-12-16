@@ -68,6 +68,7 @@ type revertSeams struct {
 	beforeRootOpen    func(file string)
 	afterSwap         func(file string)
 	beforeSettle      func(file string)
+	beforeExchange    func(file string)
 	beforeRestore     func(file string)
 }
 
@@ -196,11 +197,17 @@ func replaceWithStaged(ctx context.Context, repo string, root *os.Root, clean, f
 	if seams.beforeFolder != nil {
 		seams.beforeFolder(filepath.Join(repo, filepath.FromSlash(clean)))
 	}
-	folder, err := root.Stat(path.Dir(clean))
+	dir := path.Dir(clean)
+	parent, err := root.OpenRoot(dir)
 	if err != nil {
 		return revertEntryError(repo, clean, err)
 	}
-	staged := newRevertTemp(root, repo, clean, folder, seams)
+	defer func() { logCleanup(parent.Close()) }()
+	folder, err := root.Stat(dir)
+	if err != nil {
+		return revertEntryError(repo, clean, err)
+	}
+	staged := newRevertTemp(root, parent, repo, clean, folder, seams)
 	defer func() {
 		if discardErr := staged.discard(); discardErr != nil {
 			err = errors.Join(err, discardErr)
@@ -236,10 +243,12 @@ func revertEntryError(dir, clean string, err error) error {
 
 type revertTemp struct {
 	root    *os.Root
+	parent  *os.Root
 	repo    string
 	clean   string
 	file    string
 	dir     string
+	base    string
 	folder  os.FileInfo
 	name    string
 	seams   revertSeams
@@ -248,14 +257,15 @@ type revertTemp struct {
 	placed  bool
 }
 
-func newRevertTemp(root *os.Root, repo, clean string, folder os.FileInfo, seams revertSeams) *revertTemp {
-	dir := path.Dir(clean)
+func newRevertTemp(root, parent *os.Root, repo, clean string, folder os.FileInfo, seams revertSeams) *revertTemp {
 	return &revertTemp{
 		root:   root,
+		parent: parent,
 		repo:   repo,
 		clean:  clean,
 		file:   filepath.Join(repo, filepath.FromSlash(clean)),
-		dir:    dir,
+		dir:    path.Dir(clean),
+		base:   path.Base(clean),
 		folder: folder,
 		name:   revertTempPrefix + rand.Text(),
 		seams:  seams,
@@ -334,7 +344,7 @@ func (t *revertTemp) requireRootFingerprint(ctx context.Context, fingerprint str
 }
 
 func (t *revertTemp) hashTarget(ctx context.Context) (string, error) {
-	return hashRootEntry(ctx, t.repo, t.root, t.clean, t.clean, func() {
+	return hashRootEntry(ctx, t.repo, t.parent, t.base, t.clean, func() {
 		if t.seams.beforeRootOpen != nil {
 			t.seams.beforeRootOpen(t.file)
 		}

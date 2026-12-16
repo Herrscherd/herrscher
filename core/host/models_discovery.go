@@ -279,7 +279,7 @@ func (d *ModelDiscovery) cachePath() string {
 }
 
 func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, error) {
-	data, err := os.ReadFile(filepath.Clean(path))
+	data, err := readFileIn(filepath.Dir(path), filepath.Base(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return emptyDiscoveryCache(), nil
 	}

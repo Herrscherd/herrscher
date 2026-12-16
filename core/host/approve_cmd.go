@@ -3,9 +3,10 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"time"
@@ -409,9 +410,9 @@ func readAgentPolicy(messages *hostMessages, lang languageSource, warn io.Writer
 		return nil
 	}
 	path := filepath.Join(home, approvalsFile)
-	buf, err := os.ReadFile(path)
+	buf, err := readFileIn(home, approvalsFile)
 	if err != nil {
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			warnLive(messages, warn, lang, msgWarnApprovalsUnreadable, map[string]any{pathParam: path, detailParam: err})
 		}
 		return nil

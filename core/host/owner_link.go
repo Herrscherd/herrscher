@@ -108,8 +108,8 @@ func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool 
 	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) || strings.HasPrefix(principal.ID, unverifiedPrefix) {
 		return false
 	}
-	path, input, ok := h.reg.Index().Resolve(args)
-	return ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName))
+	path, input, ok, err := h.reg.Index().Resolve(args)
+	return err == nil && ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName))
 }
 
 func isPlainChoice(path []string, input contracts.Input) bool {

@@ -229,7 +229,10 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if err := h.refuseHolderless(principal, holder, args); err != nil {
 		return admission{}, err
 	}
-	path, input, ok := h.reg.Index().Resolve(args)
+	path, input, ok, err := h.reg.Index().Resolve(args)
+	if err != nil {
+		return admission{}, err
+	}
 	if !ok {
 		return admission{}, nil
 	}
@@ -501,7 +504,10 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 	if principal.ID == authz.LocalPrincipal {
 		return nil
 	}
-	path, input, ok := h.reg.Index().Resolve(args)
+	path, input, ok, err := h.reg.Index().Resolve(args)
+	if err != nil {
+		return err
+	}
 	if !ok || len(path) == 0 {
 		return nil
 	}
@@ -630,15 +636,22 @@ func isChatPrincipal(ctx context.Context) bool {
 }
 
 func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) error {
-	return h.accessRefused(ctx, h.targetSessionOf(args), err)
+	session, resolveErr := h.targetSessionOf(args)
+	if resolveErr != nil {
+		return errors.Join(err, resolveErr)
+	}
+	return h.accessRefused(ctx, session, err)
 }
 
-func (h *hub) targetSessionOf(args []string) string {
-	path, input, ok := h.reg.Index().Resolve(args)
-	if !ok {
-		return ""
+func (h *hub) targetSessionOf(args []string) (string, error) {
+	path, input, ok, err := h.reg.Index().Resolve(args)
+	if err != nil {
+		return "", err
 	}
-	return namedSession(path, input)
+	if !ok {
+		return "", nil
+	}
+	return namedSession(path, input), nil
 }
 
 type refusedAccessError struct {

@@ -324,8 +324,8 @@ func TestResolveReadsThePathAndTheFlagsWithoutRunning(t *testing.T) {
 		}))); err != nil {
 		t.Fatal(err)
 	}
-	path, in, ok := reg.Resolve([]string{"session", "send", "--name", "revue", "hello"})
-	if !ok {
+	path, in, ok, err := reg.Index().Resolve([]string{"session", "send", "--name", "revue", "hello"})
+	if err != nil || !ok {
 		t.Fatal("Resolve must find a registered command")
 	}
 	if strings.Join(path, " ") != "session send" {
@@ -344,7 +344,7 @@ func TestResolveReadsThePathAndTheFlagsWithoutRunning(t *testing.T) {
 
 func TestResolveReportsAnUnknownCommand(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if _, _, ok := reg.Resolve([]string{"quantum", "entangle"}); ok {
+	if _, _, ok, _ := reg.Index().Resolve([]string{"quantum", "entangle"}); ok {
 		t.Fatal("Resolve must not claim to have found an unregistered command")
 	}
 }
@@ -356,8 +356,8 @@ func TestResolveNamesThePathEvenWhenTheFlagsDoNotParse(t *testing.T) {
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))); err != nil {
 		t.Fatal(err)
 	}
-	path, _, ok := reg.Resolve([]string{"host", "add"})
-	if !ok {
+	path, _, ok, err := reg.Index().Resolve([]string{"host", "add"})
+	if err != nil || !ok {
 		t.Fatal("Resolve must find the command")
 	}
 	if strings.Join(path, " ") != "host add" {

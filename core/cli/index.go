@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -22,23 +23,30 @@ func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
 	return r.tree.Insert(root, node)
 }
 
-// Resolve reports the command path args address and the Input parsed for it, as Registry.Resolve does.
-func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool) {
-	if leaf, _, ok := x.reg.tree.Lookup(args); ok {
-		return leaf.Facts().Path, contracts.Input{}, true
+// Resolve reports the command path args address, the Input parsed for it and whether a command
+// matched. A mounted command whose arguments follow its path yields errTreeArguments with the path
+// and an empty Input: the tree cannot parse them yet, so no decision reads an empty Input for them.
+// A mounted command given no arguments yields an empty Input, which is its parse. A registry command
+// keeps Registry's rule: a parse failure yields the path and an empty Input, and no error.
+func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, error) {
+	if leaf, rest, ok := x.reg.tree.Lookup(args); ok {
+		path := leaf.Facts().Path
+		if len(rest) > 0 {
+			return path, contracts.Input{}, true, fmt.Errorf("%w %q", errTreeArguments, strings.Join(path, " "))
+		}
+		return path, contracts.Input{}, true, nil
 	}
-	return x.reg.Resolve(args)
+	path, input, ok := x.reg.resolve(args)
+	return path, input, ok, nil
 }
 
-// Check refuses a path that is both mounted in the tree and listed by authz.
+// Check refuses a mounted command whose path starts with a path listed by authz, exact or as a family prefix.
 func (x CommandIndex) Check(legacy [][]string) error {
-	listed := make(map[string]bool, len(legacy))
-	for _, path := range legacy {
-		listed[strings.Join(path, " ")] = true
-	}
 	for _, spec := range x.reg.tree.Specs() {
-		if verb := strings.Join(spec.Path, " "); listed[verb] {
-			return fmt.Errorf("%w %q", errDuplicateCommand, verb)
+		for _, listed := range legacy {
+			if len(listed) <= len(spec.Path) && slices.Equal(spec.Path[:len(listed)], listed) {
+				return fmt.Errorf("%w %q", errDuplicateCommand, strings.Join(spec.Path, " "))
+			}
 		}
 	}
 	return nil

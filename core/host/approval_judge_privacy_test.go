@@ -13,7 +13,7 @@ import (
 func secretVerbRequest(t *testing.T, args ...string) approval.Request {
 	t.Helper()
 	h := redactionHub(t)
-	path, input, ok := h.reg.Resolve(args)
+	path, input, ok, _ := h.reg.Index().Resolve(args)
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}

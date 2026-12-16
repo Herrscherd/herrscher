@@ -25,6 +25,7 @@ var (
 	errMissingRequired  = errors.New("missing required")
 	errUnknownFlag      = errors.New("unknown flag")
 	errFlagNeedsValue   = errors.New("needs a value")
+	errTreeArguments    = errors.New("cli: arguments of a mounted command cannot be parsed yet")
 )
 
 // Registry holds the commands a process can run, keyed by their verb path.
@@ -261,17 +262,7 @@ func Render(messages *clitext.Messages, res contracts.Result, err error, lang i1
 	return Text(res, lang)
 }
 
-// Resolve reports the command args address and the Input parsed for it, without
-// running anything. It exists so a caller that must decide something ABOUT an
-// invocation, rather than perform it, reads the same command path and the same
-// parsed flags Dispatch would. The alternative is re-reading argv beside
-// Dispatch, which is how a check ends up disagreeing with what actually runs.
-//
-// A parse failure still yields the path and ok: what the caller asked for is
-// already known, and the error itself is Dispatch's to report a moment later.
-// The Input is empty there, so a decision that reads a flag sees no flag rather
-// than a stale one.
-func (r *Registry) Resolve(args []string) ([]string, contracts.Input, bool) {
+func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 	cmd, rest := r.match(args)
 	if cmd == nil {
 		return nil, contracts.Input{}, false

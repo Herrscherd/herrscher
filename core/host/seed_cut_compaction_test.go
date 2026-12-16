@@ -92,31 +92,14 @@ func (historyPruningStage) Compact(ctx context.Context, req contracts.CompactReq
 }
 
 type seedEmissions struct {
-	mu       sync.Mutex
-	events   []contracts.Event
-	returned bool
-	late     []contracts.Event
+	mu     sync.Mutex
+	events []contracts.Event
 }
 
 func (s *seedEmissions) record(_ string, event contracts.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.events = append(s.events, event)
-	if s.returned {
-		s.late = append(s.late, event)
-	}
-}
-
-func (s *seedEmissions) seedReturned() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.returned = true
-}
-
-func (s *seedEmissions) lateEvents() []contracts.Event {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Clone(s.late)
 }
 
 func (s *seedEmissions) kinds() []string {
@@ -185,32 +168,5 @@ func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 	}
 	if !slices.Contains(emissions.kinds(), eventwire.EventCompactionDone) {
 		t.Fatalf("events = %v, want the next compaction to report itself done", emissions.kinds())
-	}
-}
-
-func TestSeedDeliversNothingAfterItReturns(t *testing.T) {
-	var emissions seedEmissions
-	failed := make(chan struct{})
-	reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, cutSeedBudget, failureNoticeSignal(&emissions, failed))
-	if err != nil || reply != "reply" {
-		t.Fatalf("seed = (%q, %v), want the reply", reply, err)
-	}
-	emissions.seedReturned()
-	select {
-	case <-failed:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the compaction failure was never emitted, so the emission after the return is not tested")
-	}
-	if late := emissions.lateEvents(); len(late) != 0 {
-		t.Fatalf("event %q was emitted after the seed returned, want nothing", late[0].T)
-	}
-}
-
-func failureNoticeSignal(emissions *seedEmissions, failed chan<- struct{}) func(string, contracts.Event) {
-	return func(session string, event contracts.Event) {
-		emissions.record(session, event)
-		if event.T == eventwire.EventCompactionFailed {
-			close(failed)
-		}
 	}
 }

@@ -773,6 +773,36 @@
     "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
   },
   {
+    "id": "pause.reason.cost",
+    "description": "Libellé d'une session arrêtée par son plafond de coût, placé dans turn.budget_refused",
+    "other": "le plafond de coût de la session"
+  },
+  {
+    "id": "pause.reason.tokens",
+    "description": "Libellé d'une session arrêtée par son plafond de jetons, placé dans turn.budget_refused",
+    "other": "le plafond de jetons de la session"
+  },
+  {
+    "id": "pause.reason.cohort_cost",
+    "description": "Libellé d'une session arrêtée par le plafond de coût de la cohorte, placé dans turn.budget_refused",
+    "other": "le plafond de coût de la cohorte"
+  },
+  {
+    "id": "pause.reason.cohort_tokens",
+    "description": "Libellé d'une session arrêtée par le plafond de jetons de la cohorte, placé dans turn.budget_refused",
+    "other": "le plafond de jetons de la cohorte"
+  },
+  {
+    "id": "pause.reason.workdir_missing",
+    "description": "Libellé d'une session arrêtée parce que son dossier est absent, placé dans turn.budget_refused",
+    "other": "le dossier de la session est absent"
+  },
+  {
+    "id": "pause.reason.day_cost",
+    "description": "Libellé d'une session arrêtée par le plafond de coût du jour, placé dans turn.budget_refused",
+    "other": "le plafond de coût du jour"
+  },
+  {
     "id": "turn.member_left",
     "description": "un tour refusé parce que la connexion de la session appartient à une organisation que sa personne a quittée, Name est la session",
     "other": "session {{.Name}} arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session"

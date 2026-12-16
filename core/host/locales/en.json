@@ -773,6 +773,36 @@
     "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
   },
   {
+    "id": "pause.reason.cost",
+    "description": "Label of a session stopped by its cost cap, placed in turn.budget_refused",
+    "other": "the session cost cap"
+  },
+  {
+    "id": "pause.reason.tokens",
+    "description": "Label of a session stopped by its token cap, placed in turn.budget_refused",
+    "other": "the session token cap"
+  },
+  {
+    "id": "pause.reason.cohort_cost",
+    "description": "Label of a session stopped by the cohort cost cap, placed in turn.budget_refused",
+    "other": "the cohort cost cap"
+  },
+  {
+    "id": "pause.reason.cohort_tokens",
+    "description": "Label of a session stopped by the cohort token cap, placed in turn.budget_refused",
+    "other": "the cohort token cap"
+  },
+  {
+    "id": "pause.reason.workdir_missing",
+    "description": "Label of a session stopped because its folder is missing, placed in turn.budget_refused",
+    "other": "the session folder is missing"
+  },
+  {
+    "id": "pause.reason.day_cost",
+    "description": "Label of a session stopped by the daily cost cap, placed in turn.budget_refused",
+    "other": "the daily cost cap"
+  },
+  {
     "id": "turn.member_left",
     "description": "A turn refused because the session's connection belongs to an organisation its person has left, Name is the session",
     "other": "session {{.Name}} stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"

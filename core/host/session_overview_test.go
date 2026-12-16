@@ -7,19 +7,23 @@ import (
 
 func TestClassifySessionPrefersWaitingThenWorkingThenArchived(t *testing.T) {
 	cases := []struct {
-		name                               string
-		waiting, working, archived, review bool
-		want                               string
+		name                                         string
+		waiting, working, archived, complete, review bool
+		want                                         string
 	}{
-		{"waiting beats everything", true, true, true, true, overviewWaiting},
-		{"working beats archived", false, true, true, true, overviewWorking},
-		{"archived when quiet", false, false, true, true, overviewArchived},
-		{"unread finished answer is review", false, false, false, true, overviewReview},
-		{"idle otherwise", false, false, false, false, overviewIdle},
+		{"waiting beats everything", true, true, true, true, true, overviewWaiting},
+		{"working beats archived", false, true, true, true, true, overviewWorking},
+		{"archived when quiet", false, false, true, true, true, overviewArchived},
+		{"unread finished answer is review", false, false, false, true, true, overviewReview},
+		{"idle otherwise", false, false, false, true, false, overviewIdle},
+		{"unreadable transcript is unknown, not idle", false, false, false, false, false, overviewUnknown},
+		{"unreadable transcript never reads as review", false, false, false, false, true, overviewUnknown},
+		{"waiting still beats an unreadable transcript", true, false, false, false, false, overviewWaiting},
+		{"working still beats an unreadable transcript", false, true, false, false, false, overviewWorking},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := classifySession(tc.waiting, tc.working, tc.archived, tc.review); got != tc.want {
+			if got := classifySession(tc.waiting, tc.working, tc.archived, tc.complete, tc.review); got != tc.want {
 				t.Fatalf("classifySession = %q, want %q", got, tc.want)
 			}
 		})

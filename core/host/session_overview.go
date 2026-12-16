@@ -14,10 +14,12 @@ const (
 	overviewArchived = "archived"
 	overviewIdle     = "idle"
 	overviewReview   = "review"
+	overviewUnknown  = "unknown"
 )
 
 // SessionOverview is one row of the sessions board: a session's state, what it
-// has cost, and the last thing it said.
+// has cost, and the last thing it said. Incomplete marks a row whose transcript
+// could not be read within its budget, so its cost and last activity are absent.
 type SessionOverview struct {
 	Name       string   `json:"name"`
 	Vendor     string   `json:"vendor"`
@@ -30,9 +32,10 @@ type SessionOverview struct {
 	LastTs     string   `json:"last_ts"`
 	LastDoneTs string   `json:"last_done_ts"`
 	LastText   string   `json:"last_text"`
+	Incomplete bool     `json:"incomplete,omitempty"`
 }
 
-func classifySession(waiting, working, archived, review bool) string {
+func classifySession(waiting, working, archived, complete, review bool) string {
 	switch {
 	case waiting:
 		return overviewWaiting
@@ -40,6 +43,8 @@ func classifySession(waiting, working, archived, review bool) string {
 		return overviewWorking
 	case archived:
 		return overviewArchived
+	case !complete:
+		return overviewUnknown
 	case review:
 		return overviewReview
 	default:
@@ -57,12 +62,12 @@ type overviewSource struct {
 	seen      *seenTable
 }
 
-func transcriptTally(ctx context.Context, folds *transcripts.Cache, path string) transcripts.Tally {
+func transcriptTally(ctx context.Context, folds *transcripts.Cache, path string) (transcripts.Tally, bool) {
 	tally, complete := folds.TallyWithin(ctx, path)
 	if !complete {
-		return transcripts.Tally{}
+		return transcripts.Tally{}, false
 	}
-	return tally
+	return tally, true
 }
 
 func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
@@ -74,7 +79,7 @@ func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 	out := make([]SessionOverview, 0, len(sessions))
 	for index := range sessions {
 		live := &sessions[index]
-		tally := transcriptTally(ctx, src.folds, state.TranscriptPath(src.partDir, live.Name))
+		tally, complete := transcriptTally(ctx, src.folds, state.TranscriptPath(src.partDir, live.Name))
 		driver := src.sessions.lookup(live.Name)
 		working := driver != nil && driver.inTurn()
 		out = append(out, SessionOverview{
@@ -84,11 +89,12 @@ func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 			Branch:     localBranch(ctx, src.branches, *live),
 			Account:    live.Account,
 			Gateways:   live.BoundGateways(),
-			State:      classifySession(waiting[live.Name], working, live.Archived, needsReview(tally.LastDone, src.seen.since(live.Name))),
+			State:      classifySession(waiting[live.Name], working, live.Archived, complete, needsReview(tally.LastDone, src.seen.since(live.Name))),
 			Cost:       tally.Cost,
 			LastTs:     tally.LastTs,
 			LastDoneTs: tally.LastDone,
 			LastText:   tally.LastText,
+			Incomplete: !complete,
 		})
 	}
 	return out

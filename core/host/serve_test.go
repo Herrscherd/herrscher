@@ -73,6 +73,9 @@ func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
 	if _, ok := admin.(terminalChannelAdmin); !ok {
 		t.Fatalf("terminal home routed to %T, want terminalChannelAdmin", admin)
 	}
+	if gateway, ok := gatewayForHome(gws, state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}); ok {
+		t.Fatalf("terminal home served by %+v, want no gateway", gateway)
+	}
 }
 
 func TestAdminForAbsentHomeIsHeadless(t *testing.T) {

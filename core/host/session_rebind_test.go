@@ -146,11 +146,38 @@ func waitForReads(t *testing.T, reader *countingReader) {
 	}
 }
 
-func TestConcurrentRebindsLeaveTheGatewaysOfTheStore(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
-		t.Fatal(err)
+type scriptedStore struct {
+	mu      sync.Mutex
+	current state.Session
+	reads   int
+	stalled chan struct{}
+	release chan struct{}
+	late    chan struct{}
+}
+
+func (s *scriptedStore) set(session state.Session) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current = session
+}
+
+func (s *scriptedStore) FindSession(string) (state.Session, bool) {
+	s.mu.Lock()
+	s.reads++
+	read := s.reads
+	session := s.current
+	s.mu.Unlock()
+	switch read {
+	case 1:
+		s.stalled <- struct{}{}
+		<-s.release
+	case 2:
+		s.late <- struct{}{}
 	}
+	return session, true
+}
+
+func TestRebindsAreSerializedSoTheLastStoreReadWins(t *testing.T) {
 	table := newSessionTable(newHostMessages(), nil, nil, nil)
 	table.gateways = []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}
 	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
@@ -161,35 +188,36 @@ func TestConcurrentRebindsLeaveTheGatewaysOfTheStore(t *testing.T) {
 	defer stop()
 	go driver.run(ctx)
 
-	var rebinders sync.WaitGroup
-	var done atomic.Bool
-	for range 8 {
-		rebinders.Add(1)
-		go func() {
-			defer rebinders.Done()
-			for !done.Load() {
-				table.Rebind(st, "alpha")
-			}
-		}()
+	store := &scriptedStore{
+		current: state.Session{Name: "alpha", Gateways: []string{"chat"}},
+		stalled: make(chan struct{}, 1),
+		release: make(chan struct{}),
+		late:    make(chan struct{}, 1),
 	}
-	for round := range 1000 {
-		if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, round%2 == 1); err != nil {
-			t.Fatalf("follow round %d: %v", round, err)
-		}
-		table.Rebind(st, "alpha")
-	}
-	done.Store(true)
-	rebinders.Wait()
+	var first, second sync.WaitGroup
+	first.Add(1)
+	go func() {
+		defer first.Done()
+		table.Rebind(store, "alpha")
+	}()
+	<-store.stalled
 
-	sess, ok := st.FindSession("alpha")
-	if !ok {
-		t.Fatal("the session vanished from the store")
+	store.set(state.Session{Name: "alpha", Gateways: []string{"relay"}})
+	second.Add(1)
+	go func() {
+		defer second.Done()
+		table.Rebind(store, "alpha")
+	}()
+	select {
+	case <-store.late:
+		second.Wait()
+	case <-time.After(time.Second):
 	}
-	want := slices.Clone(sess.BoundGateways())
-	got := boundKinds(driver)
-	slices.Sort(want)
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Fatalf("the driver is bound to %v after concurrent rebinds, the store says %v", got, want)
+	close(store.release)
+	first.Wait()
+	second.Wait()
+
+	if got := boundKinds(driver); !slices.Equal(got, []string{"relay"}) {
+		t.Fatalf("the driver is bound to %v, want the store's latest read [relay]: the earlier rebind bound its stale read after the later one", got)
 	}
 }

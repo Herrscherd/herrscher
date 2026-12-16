@@ -364,7 +364,7 @@ func TestSessionRevertRefusalLeavesTheEditorsWriteAndTheStagedContentAlone(t *te
 	}
 }
 
-func TestSessionRevertRenameFailureLeavesNoTemporaryFile(t *testing.T) {
+func TestSessionRevertFolderSwappedInLeavesNoTemporaryFile(t *testing.T) {
 	work := revertFixture(t)
 	file := filepath.Join(work, revertTracked)
 	writeFile(t, file, "edited\n")
@@ -380,9 +380,9 @@ func TestSessionRevertRenameFailureLeavesNoTemporaryFile(t *testing.T) {
 	}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
-	requireRevertRefusal(t, err, clitext.SessionRevertFailed, revertTracked)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
 	if temps := revertTempsUnder(t, work); len(temps) != 0 {
-		t.Fatalf("temporary files left behind after a failed rename: %v", temps)
+		t.Fatalf("temporary files left behind after a folder was swapped in: %v", temps)
 	}
 }
 

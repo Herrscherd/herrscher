@@ -40,18 +40,19 @@ const (
 )
 
 var (
-	errSessionRevertPath      = sessionPRError{clitext.SessionRevertBadPath}
-	errSessionRevertGitDir    = sessionPRError{clitext.SessionRevertGitDir}
-	errSessionRevertBadHash   = sessionPRError{clitext.SessionRevertBadHash}
-	errSessionRevertAbsent    = sessionPRError{clitext.SessionRevertAbsent}
-	errSessionRevertSymlink   = sessionPRError{clitext.SessionRevertSymlink}
-	errSessionRevertSubmodule = sessionPRError{clitext.SessionRevertSubmodule}
-	errSessionRevertUntracked = sessionPRError{clitext.SessionRevertUntracked}
-	errSessionRevertStale     = sessionPRError{clitext.SessionRevertStale}
-	errSessionRevertFailed    = sessionPRError{clitext.SessionRevertFailed}
-	errSessionRevertUnstaged  = sessionPRError{clitext.SessionRevertUnstaged}
-	errRevertUnsupportedMode  = sessionPRError{clitext.SessionRevertUnsupportedMode}
-	errRevertMalformedTree    = sessionPRError{clitext.SessionRevertMalformedTree}
+	errSessionRevertPath         = sessionPRError{clitext.SessionRevertBadPath}
+	errSessionRevertGitDir       = sessionPRError{clitext.SessionRevertGitDir}
+	errSessionRevertBadHash      = sessionPRError{clitext.SessionRevertBadHash}
+	errSessionRevertAbsent       = sessionPRError{clitext.SessionRevertAbsent}
+	errSessionRevertSymlink      = sessionPRError{clitext.SessionRevertSymlink}
+	errSessionRevertSubmodule    = sessionPRError{clitext.SessionRevertSubmodule}
+	errSessionRevertUntracked    = sessionPRError{clitext.SessionRevertUntracked}
+	errSessionRevertStale        = sessionPRError{clitext.SessionRevertStale}
+	errSessionRevertFailed       = sessionPRError{clitext.SessionRevertFailed}
+	errSessionRevertUnstaged     = sessionPRError{clitext.SessionRevertUnstaged}
+	errRevertUnsupportedMode     = sessionPRError{clitext.SessionRevertUnsupportedMode}
+	errRevertMalformedTree       = sessionPRError{clitext.SessionRevertMalformedTree}
+	errRevertUnsupportedPlatform = sessionPRError{clitext.SessionRevertUnsupportedPlatform}
 )
 
 type revertSeams struct {
@@ -113,6 +114,7 @@ func sessionRevertFailures() []failureCause {
 		{errSessionRevertStale, clitext.SessionRevertStale},
 		{errRevertUnsupportedMode, clitext.SessionRevertUnsupportedMode},
 		{errRevertMalformedTree, clitext.SessionRevertMalformedTree},
+		{errRevertUnsupportedPlatform, clitext.SessionRevertUnsupportedPlatform},
 		{errSessionRevertFailed, clitext.SessionRevertFailed},
 		{errSessionRevertUnstaged, clitext.SessionRevertUnstaged},
 	}
@@ -218,10 +220,7 @@ func replaceWithStaged(ctx context.Context, repo, clean, fingerprint, mode, blob
 	if seams.beforeRename != nil {
 		seams.beforeRename(file)
 	}
-	if err := staged.place(); err != nil {
-		return gitFailure(errSessionRevertFailed, err)
-	}
-	return nil
+	return staged.place(ctx, repo, clean, fingerprint)
 }
 
 type revertTemp struct {
@@ -231,7 +230,7 @@ type revertTemp struct {
 	name    string
 	seams   revertSeams
 	created bool
-	placed  bool
+	kept    bool
 }
 
 func newRevertTemp(root *os.Root, file string, seams revertSeams) *revertTemp {
@@ -375,16 +374,34 @@ func hashStdin(ctx context.Context, repo, clean string, content io.Reader) (stri
 	return strings.TrimSpace(out.String()), nil
 }
 
-func (t *revertTemp) place() error {
-	if err := t.root.Rename(t.name, t.base); err != nil {
-		return err
+func (t *revertTemp) place(ctx context.Context, repo, clean, fingerprint string) error {
+	if err := exchangeEntries(t.root, t.name, t.base); err != nil {
+		if errors.Is(err, errRevertUnsupportedPlatform) {
+			return err
+		}
+		return gitFailure(errSessionRevertFailed, err)
 	}
-	t.placed = true
-	return nil
+	current, err := hashRegularEntry(ctx, repo, clean, t.root, t.name, nil)
+	switch {
+	case err == nil && current == fingerprint:
+		return nil
+	case err == nil, errors.Is(err, fs.ErrNotExist), errors.Is(err, errSessionRevertStale):
+		return t.restore(errSessionRevertStale)
+	default:
+		return t.restore(gitFailure(errSessionRevertFailed, err))
+	}
+}
+
+func (t *revertTemp) restore(cause error) error {
+	if err := exchangeEntries(t.root, t.name, t.base); err != nil {
+		t.kept = true
+		return gitFailure(errSessionRevertFailed, err)
+	}
+	return cause
 }
 
 func (t *revertTemp) discard() error {
-	if !t.created || t.placed {
+	if !t.created || t.kept {
 		return nil
 	}
 	return t.root.Remove(t.name)

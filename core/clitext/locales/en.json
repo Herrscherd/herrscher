@@ -6439,6 +6439,11 @@
     "other": "{{.Path}} in session {{.Name}}: git printed a tree entry without an object id"
   },
   {
+    "id": "cli.session.revert.unsupported_platform",
+    "description": "Error: this platform has no atomic exchange of two files, so a revert cannot detect a write made while it runs",
+    "other": "{{.Path}} in session {{.Name}} cannot be reverted on this platform: it has no atomic file exchange, so a write made during the revert could be lost"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Help of the command session push",
     "other": "push the branch of a session to origin, setting its upstream on the first push; never forces"

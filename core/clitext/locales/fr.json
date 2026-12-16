@@ -6424,6 +6424,11 @@
     "other": "{{.Path}} dans la session {{.Name}} : git a renvoyé une entrée d'arbre sans identifiant d'objet"
   },
   {
+    "id": "cli.session.revert.unsupported_platform",
+    "description": "Erreur : cette plateforme n'a pas d'échange atomique de deux fichiers, donc une annulation ne peut pas détecter une écriture faite pendant son exécution",
+    "other": "{{.Path}} dans la session {{.Name}} ne peut pas être annulé sur cette plateforme : elle n'a pas d'échange atomique de fichiers, une écriture faite pendant l'annulation pourrait être perdue"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Aide de la commande session push",
     "other": "pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais"

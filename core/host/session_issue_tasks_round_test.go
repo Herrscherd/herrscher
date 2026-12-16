@@ -2,11 +2,12 @@ package host
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestWatcherReadsAtMostFiveIssuesPerRound(t *testing.T) {
@@ -24,8 +25,8 @@ func TestWatcherReadsAtMostFiveIssuesPerRound(t *testing.T) {
 	ctx := WithLocalOperator(t.Context())
 
 	w.readIssueTasks(ctx)
-	if len(forge.asked) != maxIssueTaskReadsPerRound {
-		t.Fatalf("forge reads = %d in the first round, want %d", len(forge.asked), maxIssueTaskReadsPerRound)
+	if len(forge.asked) != 5 {
+		t.Fatalf("forge reads = %d in the first round, want 5", len(forge.asked))
 	}
 	w.readIssueTasks(ctx)
 	if len(forge.asked) != 7 {
@@ -140,8 +141,20 @@ func TestOpenedIssueSaysSoWhenItCannotBeLinkedToTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open of a created issue failed: %v", err)
 	}
-	if !strings.Contains(out, "9") {
-		t.Fatalf("output = %q, want the number of the created issue", out)
+	const url = "https://forge.example.test/acme/widget/issues/9"
+	want, err := clitext.NewMessages().Text(i18n.English, clitext.SessionIssueOpenedUnlinked, clitext.Params{clitext.ParamNumber: 9, clitext.ParamURL: url})
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkedForm, err := clitext.NewMessages().Text(i18n.English, clitext.SessionIssueOpened, clitext.Params{clitext.ParamNumber: 9, clitext.ParamURL: url})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != want {
+		t.Fatalf("output = %q, want the unlinked form %q", out, want)
+	}
+	if out == linkedForm {
+		t.Fatalf("output = %q, the linked form must not be shown for an issue the session could not take", out)
 	}
 	if _, linked := st.IssueClaimOf("alpha"); linked {
 		t.Fatal("alpha is linked to an issue it could not take")

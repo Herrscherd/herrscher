@@ -85,12 +85,10 @@ type issueJSON struct {
 }
 
 func issueJSONView(claim state.IssueClaim) *issueJSON {
-	view := &issueJSON{Number: claim.Number}
-	if claim.Read {
-		view.Checked = &claim.Checked
-		view.Total = &claim.Total
+	if !claim.Read {
+		return nil
 	}
-	return view
+	return &issueJSON{Number: claim.Number, Checked: &claim.Checked, Total: &claim.Total}
 }
 
 func (h *Handler) sessionPullRequestText(session state.Session) string {

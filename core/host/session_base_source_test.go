@@ -88,3 +88,18 @@ func TestSessionInfosExposeRecordedBase(t *testing.T) {
 		t.Fatalf("bases = %v, want gamma develop and alpha empty", bases)
 	}
 }
+
+func TestSessionInfosCarryTheTitle(t *testing.T) {
+	st := prState(t, t.TempDir(), "")
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Title: "Inventaire du protocole"}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	titles := make(map[string]string)
+	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil)) {
+		titles[info.Name] = info.Title
+	}
+	if titles["gamma"] != "Inventaire du protocole" || titles["alpha"] != "" {
+		t.Fatalf("titles = %v, want gamma titled and alpha untitled", titles)
+	}
+}

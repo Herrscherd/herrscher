@@ -471,8 +471,9 @@ func loadOperatorState(options Options) (*state.State, error) {
 }
 
 func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
+	index := reg.Index()
 	reg.Intercept([]string{nsSession}, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
-		if !authz.Writes(cmd.Path, false, cmd.ReadOnly) {
+		if !commandRouteOf(index, cmd).writes {
 			return next
 		}
 		return func(context.Context, contracts.Input) (contracts.Result, error) {

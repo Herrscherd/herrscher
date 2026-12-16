@@ -551,7 +551,7 @@ func listenOnAFreeTailnetPort(ctx context.Context, t *testing.T, store *state.St
 	t.Helper()
 	const attempts = 5
 	for range attempts {
-		port := freeLocalPort(t)
+		port := freeLocalPort(ctx, t)
 		cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: port}}
 		listeners, err := listenForDevices(ctx, newHostMessages(), cfg, store, client)
 		if err == nil {
@@ -565,9 +565,9 @@ func listenOnAFreeTailnetPort(ctx context.Context, t *testing.T, store *state.St
 	return nil, 0
 }
 
-func freeLocalPort(t *testing.T) int {
+func freeLocalPort(ctx context.Context, t *testing.T) int {
 	t.Helper()
-	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

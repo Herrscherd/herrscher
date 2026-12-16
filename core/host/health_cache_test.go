@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -102,28 +103,30 @@ func TestProbeCacheNonDeepCallGivesUpWhenItsContextEndsBehindADeepRun(t *testing
 }
 
 func TestProbeCacheRunsOneProbeAtATimeForAKey(t *testing.T) {
-	now := time.Unix(0, 0)
-	cache := newProbeCache(func() time.Time { return now })
-	entered, release := make(chan struct{}, 2), make(chan struct{})
-	var calls atomic.Int32
-	run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
-		calls.Add(1)
-		entered <- struct{}{}
-		<-release
-		return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
-	})
-	var callers sync.WaitGroup
-	for range 2 {
-		callers.Go(func() {
-			run(context.Background(), false)
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Unix(0, 0)
+		cache := newProbeCache(func() time.Time { return now })
+		release := make(chan struct{})
+		var calls atomic.Int32
+		run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
+			calls.Add(1)
+			<-release
+			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
 		})
-	}
-	<-entered
-	close(release)
-	callers.Wait()
-	if got := calls.Load(); got != 1 {
-		t.Fatalf("probe runs = %d for two concurrent callers of one key, want 1", got)
-	}
+		var callers sync.WaitGroup
+		for range 2 {
+			callers.Go(func() {
+				run(context.Background(), false)
+			})
+		}
+		synctest.Wait()
+		during := calls.Load()
+		close(release)
+		callers.Wait()
+		if during != 1 {
+			t.Fatalf("probe runs = %d for two concurrent callers of one key, want 1", during)
+		}
+	})
 }
 
 func TestReusedForMeasuresOncePerWindow(t *testing.T) {

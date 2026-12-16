@@ -66,7 +66,11 @@ func TestTheDeclaredOwnerMayWatchEventsWhenAHumanIsAssigned(t *testing.T) {
 	if _, err := h.st.SetRole("chat:9", "member", ""); err != nil {
 		t.Fatal(err)
 	}
-	if !h.mayWatchEvents(h.identified(authz.Principal{ID: declaredOwner})) {
+	owner := h.identified(authz.Principal{ID: declaredOwner})
+	if holder, err := h.holderOf(owner); err != nil || holder != authz.Human(authz.RoleOwner) {
+		t.Fatalf("the identified owner holds %v (%v), want owner", holder, err)
+	}
+	if !h.mayWatchEvents(owner) {
 		t.Fatal("the declared owner could not watch events beside a human assignment")
 	}
 }

@@ -577,11 +577,11 @@ type asDevice struct {
 func (asDevice) cancelsOnHangUp() bool { return true }
 
 func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
+	var res contracts.Result
 	call, err := a.hub.beginDeviceCall(a.who, args)
-	if err != nil {
-		return "", err
+	if err == nil {
+		res, err = a.hub.Dispatch(withDevicePrincipal(ctx, a.who.principal), args)
 	}
-	res, err := a.hub.Dispatch(withDevicePrincipal(ctx, a.who.principal), args)
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.lang())
 }

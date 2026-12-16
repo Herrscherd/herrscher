@@ -46,13 +46,14 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 		InstanceID: "memory-0",
 	}
 	stop := make(chan struct{})
+	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
 			logCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
-			case <-time.After(100 * time.Millisecond):
+			case <-tick:
 			}
 		}
 	}()
@@ -113,13 +114,14 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 		InstanceID: "orchestrator-0",
 	}
 	stop := make(chan struct{})
+	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
 			logCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
-			case <-time.After(100 * time.Millisecond):
+			case <-tick:
 			}
 		}
 	}()
@@ -184,13 +186,14 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 		InstanceID: "backend-0",
 	}
 	stop := make(chan struct{})
+	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
 			logCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
-			case <-time.After(100 * time.Millisecond):
+			case <-tick:
 			}
 		}
 	}()

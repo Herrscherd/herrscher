@@ -176,13 +176,14 @@ func TestOneShotSeedConsolidatesOnlyAfterTheBridgeReturns(t *testing.T) {
 	close(orch.release)
 
 	want := []string{"observed", "consolidated", "closed"}
+	deadline := time.After(oneShotHandoffWait)
 	for _, event := range want {
 		select {
 		case got := <-orch.events:
 			if got != event {
 				t.Fatalf("event = %q, want %q", got, event)
 			}
-		case <-time.After(oneShotHandoffWait):
+		case <-deadline:
 			t.Fatalf("no %q event", event)
 		}
 	}

@@ -719,11 +719,12 @@ func TestKeyedLocksHeldPairDoesNotBlockOtherPairs(t *testing.T) {
 	go func() {
 		acquired <- locks.lock(observationKey("other", 1))
 	}()
+	deadline := time.After(2 * time.Second)
 	for range 2 {
 		select {
 		case unlock := <-acquired:
 			unlock()
-		case <-time.After(2 * time.Second):
+		case <-deadline:
 			t.Fatal("a held pair blocks another pair")
 		}
 	}

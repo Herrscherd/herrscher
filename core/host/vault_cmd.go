@@ -108,7 +108,7 @@ func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts
 	return contracts.New(nsVault, "list").Reads().
 		Help(clitext.CmdHelpVaultList).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
+			return cli.Data(readVault(ctx, cliMessages, lang(), func(opened *vault.Vault) (string, error) {
 				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
 			}))
 		})
@@ -155,6 +155,19 @@ func exportArmored(opened *vault.Vault, recipient age.Recipient, limit int) (str
 func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Editor) (string, error)) (string, error) {
 	var reply string
 	err := vault.Edit(ctx, vault.DefaultDir(), create, func(opened *vault.Editor) error {
+		text, runErr := run(opened)
+		reply = text
+		return runErr
+	})
+	if err != nil {
+		return "", vaultFailure(cliMessages, lang, err)
+	}
+	return reply, nil
+}
+
+func readVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, run func(*vault.Vault) (string, error)) (string, error) {
+	var reply string
+	err := vault.Read(ctx, vault.DefaultDir(), func(opened *vault.Vault) error {
 		text, runErr := run(opened)
 		reply = text
 		return runErr

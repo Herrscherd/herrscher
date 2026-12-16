@@ -112,7 +112,7 @@ func isolate(tb testing.TB, globalConfig string) {
 
 const homeDirPrefix = "gitenvtest-home-"
 
-var goCacheVariables = []string{"GOMODCACHE", "GOCACHE"}
+var errGoEnvOutput = errors.New("go env printed an unexpected number of lines")
 
 // RunMain runs the tests of a package with HOME and XDG_CONFIG_HOME pointing at a fresh directory removed afterwards, and returns the exit code.
 func RunMain(m *testing.M) int {
@@ -163,21 +163,22 @@ func IsolateGoCaches(tb testing.TB) {
 }
 
 func unsetGoCaches() (map[string]string, error) {
-	unset := slices.DeleteFunc(slices.Clone(goCacheVariables), isSet)
-	if len(unset) == 0 {
-		return nil, nil
+	dirs := map[string]string{}
+	if isSet("GOMODCACHE") && isSet("GOCACHE") {
+		return dirs, nil
 	}
-	out, err := exec.CommandContext(context.Background(), "go", append([]string{"env"}, unset...)...).Output()
+	out, err := exec.CommandContext(context.Background(), "go", "env", "GOMODCACHE", "GOCACHE").Output()
 	if err != nil {
-		return nil, fmt.Errorf("go env %s: %w", strings.Join(unset, " "), err)
+		return nil, fmt.Errorf("go env: %w", err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) != len(unset) {
-		return nil, fmt.Errorf("go env %s printed %q", strings.Join(unset, " "), out)
+	if len(lines) != 2 {
+		return nil, fmt.Errorf("go env: %w", errGoEnvOutput)
 	}
-	dirs := make(map[string]string, len(unset))
-	for i, name := range unset {
-		dirs[name] = strings.TrimSpace(lines[i])
+	for i, name := range []string{"GOMODCACHE", "GOCACHE"} {
+		if !isSet(name) {
+			dirs[name] = strings.TrimSpace(lines[i])
+		}
 	}
 	return dirs, nil
 }

@@ -239,9 +239,10 @@ func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd s
 		return manage.PluginCmd(mctx, messages, args), true
 	case "update":
 		return manage.UpdateCmd(mctx, messages, args), true
-	default:
+	case "install":
 		return manage.InstallCmd(mctx, messages, args), true
 	}
+	return 0, false
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

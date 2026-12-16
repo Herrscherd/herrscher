@@ -109,6 +109,7 @@ func goldenLine(lines []string, i int) string {
 
 func commandGolden(t *testing.T) string {
 	t.Helper()
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	reg := operatorRegistryForTest(t)
 	cmds := reg.Commands()
 	byKey := make(map[string]contracts.Cmd, len(cmds))

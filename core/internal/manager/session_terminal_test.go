@@ -12,7 +12,7 @@ func TestSessionCreateTerminalOnlyIgnoresWorkspaceProject(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "terminal", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
-	h.SetTerminalAdmin(&fakeChannelAdmin{homeType: "terminal", idPrefix: "terminal/"})
+	h.SetTerminalAdmin(&fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"})
 	if err := st.SetWorkspace("/workspaces/demo"); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestSessionCreateTerminalOnlyRoutesToTerminalAdmin(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	term := &fakeChannelAdmin{homeType: "terminal", idPrefix: "terminal/"}
+	term := &fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}
 	h.SetTerminalAdmin(term)
 
 	if _, err := h.sessionCreateRun(localCtx(),

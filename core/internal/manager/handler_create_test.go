@@ -244,7 +244,7 @@ func TestSessionCreateTerminalHome(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "term-home", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
-	term := &fakeChannelAdmin{homeType: "terminal", idPrefix: "terminal/"}
+	term := &fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}
 	h.SetTerminalAdmin(term)
 
 	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "alpha", "terminal-only", "true", "shared", "true")))

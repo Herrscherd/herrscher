@@ -42,8 +42,8 @@ func TestOrgRoleErrorNamesEveryWordTheVerbAccepts(t *testing.T) {
 		t.Fatal("an unknown role word must be refused")
 	}
 	for _, entry := range orgRoleWords() {
-		if _, accepted := orgRoleOf(clitext.NewMessages(), entry.word); accepted != nil {
-			t.Fatalf("the verb refuses %q, which it should accept: %v", entry.word, accepted)
+		if _, parseErr := orgRoleOf(clitext.NewMessages(), entry.word); parseErr != nil {
+			t.Fatalf("the verb refuses %q, which it should accept: %v", entry.word, parseErr)
 		}
 		if !strings.Contains(err.Error(), entry.word) {
 			t.Fatalf("refusal %q does not name the accepted word %q", err.Error(), entry.word)

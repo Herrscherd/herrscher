@@ -19,33 +19,33 @@ import (
 
 func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
 	tests := []struct {
-		name       string
-		instanceID string
-		homeType   string
-		setHome    state.HomeRef
-		logical    string
-		wantTitle  string
+		name        string
+		instanceID  string
+		channelKind string
+		setHome     state.HomeRef
+		logical     string
+		wantTitle   string
 	}{
 		{
-			name:       "category-namespaced",
-			instanceID: "alice",
-			homeType:   "",
-			setHome:    state.HomeRef{ID: "cat1", Type: "category"},
-			logical:    "foo",
-			wantTitle:  "alice__foo",
+			name:        "category-namespaced",
+			instanceID:  "alice",
+			channelKind: "",
+			setHome:     state.HomeRef{ID: "cat1", Type: "category"},
+			logical:     "foo",
+			wantTitle:   "alice__foo",
 		},
 		{
-			name:       "forum-namespaced",
-			instanceID: "bob",
-			homeType:   "forum",
-			setHome:    state.HomeRef{ID: "f1", Type: "forum"},
-			logical:    "foo",
-			wantTitle:  "forum:bob__foo",
+			name:        "forum-namespaced",
+			instanceID:  "bob",
+			channelKind: "forum",
+			setHome:     state.HomeRef{ID: "f1", Type: "forum"},
+			logical:     "foo",
+			wantTitle:   "forum:bob__foo",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h, d, _, _, _, st := newTestHandler(t, tt.homeType)
+			h, d, _, _, _, st := newTestHandler(t, tt.channelKind)
 			st.InstanceID = tt.instanceID
 			if err := st.SetHome(tt.setHome); err != nil {
 				t.Fatal(err)

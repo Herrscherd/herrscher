@@ -172,6 +172,15 @@ The rules, in order:
 - A reserved identity claimed by a gateway, such as `local`, carries no groups.
 - An identity that no person holds and carries no mapped group keeps what it had.
 
+## Following a session
+
+`session follow` and `session unfollow` act on the session they name. Inside
+the person rule, only the owner may follow or stop following the session of
+another person. An operator follows only the sessions of the person it is
+linked to, as it answers only that person's approvals: the session of another
+person refuses it with `RefusalOtherPerson`. Sending into the session of another
+person stays refused for every role.
+
 ## Approvals
 
 An approval request records the person of the session that asks for it. The

@@ -57,6 +57,7 @@ var (
 
 type revertSeams struct {
 	beforeFingerprint func(file string)
+	beforeFolder      func(file string)
 	afterStage        func(file string)
 	beforeFill        func(file string)
 	beforeRename      func(file string)
@@ -179,9 +180,12 @@ func requireFingerprint(ctx context.Context, dir string, root *os.Root, clean, f
 }
 
 func replaceWithStaged(ctx context.Context, repo string, root *os.Root, clean, fingerprint, mode, blob string, seams revertSeams) (err error) {
+	if seams.beforeFolder != nil {
+		seams.beforeFolder(filepath.Join(repo, filepath.FromSlash(clean)))
+	}
 	folder, err := root.Stat(path.Dir(clean))
 	if err != nil {
-		return err
+		return revertEntryError(repo, clean, err)
 	}
 	staged := newRevertTemp(root, repo, clean, folder, seams)
 	defer func() {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -12,14 +13,14 @@ import (
 
 func writeUsageReplies(t *testing.T, path string, lines int) {
 	t.Helper()
-	var body string
+	var body strings.Builder
 	for i := range lines {
-		body += fmt.Sprintf("{\"ts\":\"2026-12-16T09:00:00Z\",\"role\":\"assistant\",\"text\":\"réponse %d\",\"cost\":0.01}\n", i)
+		fmt.Fprintf(&body, "{\"ts\":\"2026-12-16T09:00:00Z\",\"role\":\"assistant\",\"text\":\"réponse %d\",\"cost\":0.01}\n", i)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(body.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

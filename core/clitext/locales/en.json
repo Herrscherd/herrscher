@@ -75,6 +75,11 @@
     "other": "list the models the compiled backends offer"
   },
   {
+    "id": "cli.usage.attach",
+    "description": "Usage line: attach",
+    "other": "follow a session live in the terminal, the same events as session watch"
+  },
+  {
     "id": "cli.usage.serve",
     "description": "Usage line: serve",
     "other": "always-on gateway daemon (24/7)"
@@ -2121,6 +2126,36 @@
     "id": "cli.help.cmd.session.watch",
     "description": "Help of the command session watch",
     "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. --history N first replays the last N finished turns from the transcript, --since-turn ID the finished turns after that turn, then the live follow goes on without gap or duplicate. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since; the daemon refuses --history and --since-turn, which only the local CLI replays"
+  },
+  {
+    "id": "cli.help.cmd.attach",
+    "description": "Help of the command attach",
+    "other": "follow a session live in the terminal, the same events as session watch; herrscher attach NAME"
+  },
+  {
+    "id": "cli.help.cmd.session.follow",
+    "description": "Help of the command session follow",
+    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. The binding applies at the next start of the session"
+  },
+  {
+    "id": "cli.help.cmd.session.unfollow",
+    "description": "Help of the command session unfollow",
+    "other": "release a gateway from a session; the binding stops at the next start of the session"
+  },
+  {
+    "id": "cli.help.param.session.follow.gateway",
+    "description": "Help or reply text of a session command, follow gateway",
+    "other": "the gateway kind to bind or release, such as chat"
+  },
+  {
+    "id": "cli.help.param.session.follow.mode",
+    "description": "Help or reply text of a session command, follow mode",
+    "other": "mirror (default) keeps the other gateways, transfer releases them"
+  },
+  {
+    "id": "cli.help.param.session.follow.level",
+    "description": "Help or reply text of a session command, follow level",
+    "other": "all (default) or agreements, for agreements and end of turn only"
   },
   {
     "id": "cli.help.cmd.session.history",
@@ -8143,6 +8178,36 @@
     "other": "the device listener needs a host that devices reach, such as 192.0.2.10 in deviceListen, not an empty or unspecified address"
   },
   {
+    "id": "cli.host.fault.follow_mode",
+    "description": "Error of a host command, follow mode unknown",
+    "other": "the follow mode is mirror or transfer"
+  },
+  {
+    "id": "cli.host.fault.follow_level",
+    "description": "Error of a host command, follow level unknown",
+    "other": "the notification level is all or agreements"
+  },
+  {
+    "id": "cli.host.fault.follow_gateway",
+    "description": "Error of a host command, gateway unknown",
+    "other": "no gateway of this kind is installed"
+  },
+  {
+    "id": "cli.host.fault.follow_unbound",
+    "description": "Error of a host command, gateway not bound",
+    "other": "this gateway does not follow the session"
+  },
+  {
+    "id": "cli.host.fault.follow_unlinked",
+    "description": "Error of a host command, session linked to no person",
+    "other": "this session is linked to no person, so it cannot be followed"
+  },
+  {
+    "id": "cli.host.fault.device_platform_unknown",
+    "description": "Error of a host command, device platform unknown",
+    "other": "the platform of a device is computer or phone"
+  },
+  {
     "id": "cli.host.device.approved",
     "description": "Reply of a host command, approved",
     "other": "{{.Name}} ({{.ID}}) is approved as `{{.Role}}`. Key fingerprint {{.Fingerprint}}."
@@ -8336,6 +8401,11 @@
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
     "other": "the role the device is granted once approved, one of the grantable roles; viewer by default"
+  },
+  {
+    "id": "cli.help.param.device.pair.platform",
+    "description": "Help or reply text of a device command, pair platform",
+    "other": "the platform of the device, computer or phone; computer by default"
   },
   {
     "id": "cli.help.param.device.approve.code",

@@ -417,10 +417,18 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
+	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(role, verb) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
+}
+
+func ownerOverridesPerson(role Role, verb string) bool {
+	return role == RoleOwner && isFollowVerb(verb)
+}
+
+func isFollowVerb(verb string) bool {
+	return verb == "session follow" || verb == "session unfollow"
 }
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {

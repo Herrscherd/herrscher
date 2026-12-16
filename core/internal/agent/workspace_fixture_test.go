@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 const (
@@ -25,7 +26,7 @@ func fixtureAgent(a Agent) Agent {
 
 func TestMain(m *testing.M) {
 	ensureFixtureDeclared()
-	os.Exit(m.Run())
+	os.Exit(gitenvtest.RunMain(m))
 }
 
 func ensureFixtureDeclared() {

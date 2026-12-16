@@ -1369,6 +1369,22 @@ func TestApproveGrantedIsARead(t *testing.T) {
 	}
 }
 
+func TestOwnerFollowsAnotherPeoplesSessionOperatorIsRefused(t *testing.T) {
+	follow := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "follow"}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
+	if ok, why := Decide(follow, RoleOwner); !ok {
+		t.Fatalf("owner refused to follow the session of sam: %+v", why)
+	}
+	if ok, why := Decide(follow, RoleOperator); ok || why.Kind != RefusalOtherPerson {
+		t.Fatalf("operator followed the session of sam: ok=%v %+v, want refused as another person's session", ok, why)
+	}
+	send := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "send"}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
+	for _, role := range []Role{RoleOwner, RoleOperator} {
+		if ok, why := Decide(send, role); ok || why.Kind != RefusalOtherPerson {
+			t.Fatalf("%s sent to the session of sam: ok=%v %+v", role, ok, why)
+		}
+	}
+}
+
 func TestRoleNoneRefusesAnUnnamedCallOnADeclaredVerb(t *testing.T) {
 	request := req(Principal{}, "session", "close")
 	request.Access = &contracts.Access{Level: contracts.LevelAdmin}

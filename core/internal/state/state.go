@@ -42,6 +42,7 @@ type HomeRef struct {
 type Session struct {
 	ID       string `json:"id,omitempty"`
 	Language string `json:"language,omitempty"`
+	Title    string `json:"title,omitempty"`
 	// Incarnation is an opaque identity for this specific persisted session
 	// object. Closing and recreating the same Name generates a different value.
 	Incarnation string `json:"incarnation,omitempty"`

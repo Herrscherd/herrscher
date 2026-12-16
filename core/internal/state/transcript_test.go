@@ -110,3 +110,42 @@ func TestTranscriptReadMissingAndRemove(t *testing.T) {
 		t.Fatalf("remove missing should be nil, got %v", err)
 	}
 }
+
+func TestTranscriptEntryPersistsOrigin(t *testing.T) {
+	dir := t.TempDir()
+	p := TranscriptPath(dir, "s1")
+	if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "2026-07-26T00:00:00Z", Role: "user", Text: "salut", Origin: "passerelle"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "2026-07-26T00:00:01Z", Role: "user", Text: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	got := ReadTranscript(quietLog(), p, -1)
+	if len(got) != 2 || got[0].Origin != "passerelle" || got[1].Origin != "" {
+		t.Fatalf("origin not kept per entry: %+v", got)
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], `"origin":"passerelle"`) || strings.Contains(lines[1], "origin") {
+		t.Fatalf("origin must be written only when known: %q", raw)
+	}
+}
+
+func TestReadTranscriptKeepsLegacyEntriesWithoutOrigin(t *testing.T) {
+	dir := t.TempDir()
+	p := TranscriptPath(dir, "s1")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"ts":"2026-07-26T00:00:00Z","role":"user","text":"ancien"}` + "\n"
+	if err := os.WriteFile(p, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := ReadTranscript(quietLog(), p, -1)
+	if len(got) != 1 || got[0].Text != "ancien" || got[0].Ts != "2026-07-26T00:00:00Z" || got[0].Origin != "" {
+		t.Fatalf("legacy entry not read as before: %+v", got)
+	}
+}

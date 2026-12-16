@@ -1,0 +1,55 @@
+package host
+
+import (
+	"context"
+	"io"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
+	var entries []state.TranscriptEntry
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d.emitTap = eventTap(es.Publish, "s1")
+	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
+
+	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}}); !ok {
+		t.Fatal("prepareTurn refused the turn")
+	}
+
+	if len(entries) != 1 || entries[0].Role != "user" || entries[0].Origin != "passerelle" {
+		t.Fatalf("user entry = %+v, want role user with origin passerelle", entries)
+	}
+	var human []wireEvent
+	for _, e := range catchUpNow(es.journal, EventCursor{Session: "s1", Since: since(journalTestBase)}) {
+		if e.T == eventwire.EventHuman {
+			human = append(human, e)
+		}
+	}
+	if len(human) != 1 || human[0].Origin != "passerelle" || human[0].Text != "bonjour" {
+		t.Fatalf("human event on the bus = %+v, want origin passerelle and text bonjour", human)
+	}
+}
+
+func TestAssistantTraceRecordsNoOrigin(t *testing.T) {
+	var entries []state.TranscriptEntry
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
+	reply := contracts.Event{T: eventwire.EventReply, Text: "salut", Origin: "passerelle", Done: true}
+
+	d.recordTurnTrace(reply, reply, time.Now(), 0)
+
+	if len(entries) != 1 || entries[0].Role != "assistant" {
+		t.Fatalf("entries = %+v, want one assistant entry", entries)
+	}
+	if entries[0].Origin != "" {
+		t.Fatalf("assistant entry carries origin %q, want none", entries[0].Origin)
+	}
+}

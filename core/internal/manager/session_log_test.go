@@ -148,3 +148,27 @@ func TestSessionLogRun_TraversalNameIsEmpty(t *testing.T) {
 		t.Fatalf("want [] for traversal name, got %q", out)
 	}
 }
+
+func TestSessionLogRun_JSONExposesTsAndOrigin(t *testing.T) {
+	dir := t.TempDir()
+	h := &Handler{partDir: dir}
+	seedTranscript(t, dir, []state.TranscriptEntry{
+		{Ts: "2026-07-26T14:02:00Z", Role: "user", Text: "salut", Origin: "passerelle"},
+		{Ts: "2026-07-26T14:02:05Z", Role: "assistant", Text: "bonjour"},
+	})
+
+	out, err := cli.Plain(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("output is not a JSON array: %v (%q)", err, out)
+	}
+	if len(rows) != 2 || rows[0]["ts"] != "2026-07-26T14:02:00Z" || rows[0]["origin"] != "passerelle" {
+		t.Fatalf("user row must expose ts and origin: %v", rows)
+	}
+	if _, ok := rows[1]["origin"]; ok {
+		t.Fatalf("assistant row must not expose an origin key: %v", rows[1])
+	}
+}

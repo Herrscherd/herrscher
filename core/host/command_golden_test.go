@@ -3,6 +3,8 @@ package host
 import (
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +21,11 @@ const (
 )
 
 const commandGoldenUpdateVar = "HERRSCHER_UPDATE_COMMAND_GOLDEN"
+
+const (
+	commandGoldenChildEnv = "HERRSCHER_COMMAND_GOLDEN_CHILD"
+	commandGoldenChildOut = "HERRSCHER_COMMAND_GOLDEN_OUT"
+)
 
 const (
 	goldenPerson      = "golden-person"
@@ -68,7 +75,7 @@ func goldenHolders() []goldenHolder {
 }
 
 func TestCommandGolden(t *testing.T) {
-	got := commandGolden(t)
+	got := commandGoldenFromFreshProcess(t)
 	if os.Getenv(commandGoldenUpdateVar) != "" {
 		if err := os.WriteFile(commandGoldenFile, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
@@ -107,12 +114,33 @@ func goldenLine(lines []string, i int) string {
 	return "<missing>"
 }
 
+func commandGoldenFromFreshProcess(t *testing.T) string {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "golden.txt")
+	child := exec.Command(os.Args[0], "-test.run=^TestCommandGoldenChild$")
+	child.Env = append(os.Environ(), commandGoldenChildEnv+"=1", commandGoldenChildOut+"="+out)
+	if output, err := child.CombinedOutput(); err != nil {
+		t.Fatalf("golden child process: %v\n%s", err, output)
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestCommandGoldenChild(t *testing.T) {
+	if os.Getenv(commandGoldenChildEnv) == "" {
+		t.Skip("run by TestCommandGolden in a fresh process")
+	}
+	if err := os.WriteFile(os.Getenv(commandGoldenChildOut), []byte(commandGolden(t)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func commandGolden(t *testing.T) string {
 	t.Helper()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	saved := contracts.Default
-	contracts.Default = contracts.Registry{}
-	t.Cleanup(func() { contracts.Default = saved })
 	reg := operatorRegistryForTest(t)
 	cmds := reg.Commands()
 	byKey := make(map[string]contracts.Cmd, len(cmds))

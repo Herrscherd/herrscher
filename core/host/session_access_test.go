@@ -23,6 +23,7 @@ const sessionDecisionBaseline = "testdata/session_access_matrix.tsv"
 func sessionLevels() map[string]contracts.Level {
 	return map[string]contracts.Level{
 		"session create":             contracts.LevelWrite,
+		"session watch":              contracts.LevelRead,
 		"session set-project":        contracts.LevelWrite,
 		"session close":              contracts.LevelWrite,
 		"session archive":            contracts.LevelWrite,
@@ -75,7 +76,6 @@ func sessionReads() []string {
 		"session git",
 		"session overview",
 		"session scrollback",
-		"session watch",
 		"session context",
 		"session accounts",
 		"session checkpoints",

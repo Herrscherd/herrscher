@@ -188,11 +188,16 @@ type State struct {
 	// back out of the file, and parsing is already the check that runs before a
 	// rule is ever written.
 	Approvals []string `json:"approvals,omitempty"`
+
+	ApprovalRecords map[string]RuleRecord `json:"approvalRecords,omitempty"`
 	// ApprovalTimeout bounds how long a pending request waits for a human.
 	// Empty is five minutes.
 	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
 	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
 	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	DefaultDayCost      float64   `json:"defaultDayCost,omitempty"`
+	SubagentsOff        bool      `json:"subagentsOff,omitempty"`
+	SubscriptionsOff    bool      `json:"subscriptionsOff,omitempty"`
 	Sessions            []Session `json:"sessions"`
 	StatusMessageID     string    `json:"statusMessageID,omitempty"`
 	InstanceID          string    `json:"instanceID,omitempty"`

@@ -23,6 +23,31 @@ func TestIsolatedEnvDropsTheProgramsGitWouldRun(t *testing.T) {
 	}
 }
 
+func TestGitReadsTheGlobalConfigIsolateGlobalConfigWrote(t *testing.T) {
+	IsolateGlobalConfig(t, "[user]\n\tname = Fixture Global\n")
+	if got := Git(t, t.TempDir(), "config", "--global", "user.name"); got != "Fixture Global" {
+		t.Fatalf("Git read user.name = %q, want the global configuration IsolateGlobalConfig wrote", got)
+	}
+}
+
+func TestIsolatedEnvWithoutIsolationHasNoGlobalConfig(t *testing.T) {
+	env := IsolatedEnv(t)
+	if got := lastValue(env, "GIT_CONFIG_GLOBAL"); got != os.DevNull {
+		t.Fatalf("IsolatedEnv sets GIT_CONFIG_GLOBAL = %q, want %s", got, os.DevNull)
+	}
+}
+
+func lastValue(env []string, name string) string {
+	value := ""
+	for _, entry := range env {
+		key, val, _ := strings.Cut(entry, "=")
+		if key == name {
+			value = val
+		}
+	}
+	return value
+}
+
 func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -45,17 +70,6 @@ func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
 	if got := strings.TrimSpace(string(out)); got != "" {
 		t.Fatalf("git read the original home's configuration: user.name = %q", got)
 	}
-}
-
-func lastValue(env []string, name string) string {
-	value := ""
-	for _, entry := range env {
-		key, val, _ := strings.Cut(entry, "=")
-		if key == name {
-			value = val
-		}
-	}
-	return value
 }
 
 func TestIsolatedEnvDisablesTheSystemAttributes(t *testing.T) {

@@ -101,16 +101,42 @@ func namedNotice(code contracts.Code, name string) contracts.Notice {
 	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Text("Name", name)}}
 }
 
-type requestNotWaitingError struct {
-	ID string
+type hostRefusalError struct {
+	messages *hostMessages
+	key      messageKey
+	params   map[string]any
+	notice   contracts.Notice
+	cause    error
 }
 
-func (e *requestNotWaitingError) Error() string {
-	return fmt.Sprintf("no request %q is waiting: it may have been answered, or timed out", e.ID)
+func (e *hostRefusalError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
 }
 
-func (e *requestNotWaitingError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgApprovalRequestNotWaiting, map[string]any{"Request": e.ID})
+func (e *hostRefusalError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+func (e *hostRefusalError) Notice() contracts.Notice {
+	return e.notice
+}
+
+func (e *hostRefusalError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, e.key, e.params)
+}
+
+func nameRefusal(messages *hostMessages, cause error, key messageKey, code contracts.Code, name string) error {
+	return &hostRefusalError{messages: messages, key: key, params: map[string]any{nameParam: name}, notice: namedNotice(code, name), cause: cause}
+}
+
+func requestNotWaitingRefusal(messages *hostMessages, id string) error {
+	return &hostRefusalError{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
 }
 
 type noSuchRuleError struct {
@@ -119,6 +145,16 @@ type noSuchRuleError struct {
 
 func (e *noSuchRuleError) Error() string {
 	return "no such rule: " + e.Rule
+}
+
+var errConnectionAuthConflict = localized.NewSentinel(clitext.HostFaultConnectionAuthConflict, "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription")
+
+type lockedRuleError struct {
+	Rule string
+}
+
+func (e lockedRuleError) Error() string {
+	return "locked rule: " + e.Rule
 }
 
 type approveModeSyntaxError struct{}

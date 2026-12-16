@@ -41,10 +41,11 @@ func windowKeys() map[contracts.LimitWindow]clitext.Key {
 
 func rangeKeys() map[Range]clitext.Key {
 	return map[Range]clitext.Key{
-		Range24h: clitext.SpendRange24h,
-		Range7d:  clitext.SpendRange7d,
-		Range30d: clitext.SpendRange30d,
-		Range90d: clitext.SpendRange90d,
+		Range24h:   clitext.SpendRange24h,
+		Range7d:    clitext.SpendRange7d,
+		Range30d:   clitext.SpendRange30d,
+		Range90d:   clitext.SpendRange90d,
+		RangeMonth: clitext.SpendRangeMonth,
 	}
 }
 

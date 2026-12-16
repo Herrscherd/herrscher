@@ -289,7 +289,7 @@ Cinq verbes d'hôte sont au contraire déjà dans le registre du démon : `conne
 
 ### Verbes que les sessions lancent aujourd'hui
 
-Ces verbes sont dans `agentVerbs` (`core/internal/authz/authz.go:236`) ou dans `sessionLifecycleVerbs` (`authz.go:266`) : une session les lance sans demander. La table reproduit cette décision, avec le routage de chaque nœud.
+Ces verbes sont dans `agentVerbs()` (`core/internal/authz/authz.go`) ou dans `sessionLifecycleVerbs()` (même fichier) : une session les lance sans demander. La table reproduit cette décision, avec le routage de chaque nœud.
 
 | Nœud | Rôle minimum | Sessions | Steward | Effet | Routage | Pourquoi |
 |---|---|---|---|---|---|---|
@@ -435,8 +435,8 @@ Ce que la table des listes devient, pour les exceptions d'un rôle :
 
 - `ui prefs *`, `ui apps *`, `settings get`, `settings set`, `role *`, `device *`, `person *`, `connection *`, `org *`, `approve allow`, `approve deny`, `approve defaults`, `vault *` et les écritures MCP (`neverForSessions`) : `Sessions` et `Stewards` à `SessionNever`, sauf les exemptions déclarées sur le nœud. `mcp header` est dans la même liste : il est refusé aux sessions, et reste permis à `RoleOperator`.
 - `approve rule`, `approve mode`, `session create`, `config set`, `config unset`, `env set`, `env unset` (`stewardAsks`) : `Stewards` à `SessionAsks`.
-- `session close`, `session archive`, `session interrupt` (`sessionLifecycleVerbs`, `authz.go:266`) : rôle minimum `RoleOperator`, `Sessions` et `Stewards` à `SessionAll` (§2, « Verbes que les sessions lancent aujourd'hui »).
-- Niveaux `Access` des verbes `session` (table `sessionLevels`, `core/host/session_access_test.go`) : `session close`, `session archive` et `session interrupt` sont en `LevelWrite`, comme le tableau ci-dessus. L'agent garde ce niveau (`levelsOf`, `core/internal/authz/authz.go:313`) : aucun rôle ne perd le verbe. `session end` est en `LevelAdmin` : il appelle `close` par `reg.Run` (`core/host/session_pr_end.go:42`), que `Decide` ne voit pas ; son niveau est donc la seule garde. À `LevelSend`, l'agent, qui a `Send`, pourrait terminer n'importe quelle session. Le test `TestSessionDecisionsMatchTheBaseline` rejoue la matrice rôles × verbes contre `core/host/testdata/session_access_matrix.tsv`.
+- `session close`, `session archive`, `session interrupt` (`sessionLifecycleVerbs()`) : rôle minimum `RoleOperator`, `Sessions` et `Stewards` à `SessionAll` (§2, « Verbes que les sessions lancent aujourd'hui »).
+- Niveaux `Access` des verbes `session` (table `sessionLevels`, `core/host/session_access_test.go`) : `session close`, `session archive` et `session interrupt` sont en `LevelWrite`, comme le tableau ci-dessus. L'agent garde ce niveau (`levelsOf`, `core/internal/authz/authz.go:313`) : aucun rôle ne perd le verbe. `session end` est en `LevelAdmin`, intention défendable : il appelle `close` par `reg.Run` (`core/host/session_pr_end.go:42`), sans passer par `Decide`. Aujourd'hui, la garde tient à la combinaison de trois éléments : `end` n'est dans aucune liste de l'agent, donc `permits` le refuse à l'agent nommé (`agentVerbs()`, `sessionLifecycleVerbs()`) ; l'agent sans nom de session est refusé par `RefusalSessionUnnamed` (`core/internal/authz/authz.go:407`) avant tout contrôle de niveau ; `LevelAdmin` prend le relais si `end` entre un jour dans une liste de l'agent. Le niveau est une intention, pas la seule garde. Le test `TestSessionDecisionsMatchTheBaseline` rejoue la matrice rôles × verbes contre `core/host/testdata/session_access_matrix.tsv`.
 
 Fonctions qui dérivent du même nœud :
 

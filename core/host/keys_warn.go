@@ -3,6 +3,7 @@ package host
 const (
 	msgWarnApprovalsFile             messageKey = "warn.approvals_file"
 	msgWarnApprovalsStateRule        messageKey = "warn.approvals_state_rule"
+	msgWarnApprovalsLockedRule       messageKey = "warn.approvals_locked_rule"
 	msgWarnApprovalsUnreadable       messageKey = "warn.approvals_unreadable"
 	msgWarnCommandHandlerOverrun     messageKey = "warn.command_handler_overrun"
 	msgWarnCompactorPortMissing      messageKey = "warn.compactor_port_missing"

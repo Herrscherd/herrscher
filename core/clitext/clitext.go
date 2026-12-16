@@ -205,6 +205,7 @@ const (
 	ParamPrefix      = "Prefix"
 	ParamOffset      = "Offset"
 	ParamPath        = "Path"
+	ParamTemp        = "Temp"
 	ParamLang        = "Lang"
 	ParamMessage     = "Message"
 	ParamVerb        = "Verb"

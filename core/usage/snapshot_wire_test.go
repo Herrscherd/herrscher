@@ -7,8 +7,8 @@ import (
 
 func TestSnapshotWireCarriesProjectCountOnlyWhenPositive(t *testing.T) {
 	snapshot := Snapshot{Range: Range24h, Limits: []AccountLimits{
-		{Vendor: "claude", Account: "work", Status: LimitsReady, ProjectCount: 3},
-		{Vendor: "claude", Account: "home", Status: LimitsReady},
+		{Vendor: "banyan", Account: "work", Status: LimitsReady, ProjectCount: 3},
+		{Vendor: "banyan", Account: "home", Status: LimitsReady},
 	}}
 	raw, err := json.Marshal(toWire(snapshot))
 	if err != nil {
@@ -33,8 +33,8 @@ func TestSnapshotWireCarriesProjectCountOnlyWhenPositive(t *testing.T) {
 
 func TestSnapshotWireRoundTripKeepsProjectCount(t *testing.T) {
 	snapshot := Snapshot{Range: Range24h, Limits: []AccountLimits{
-		{Vendor: "claude", Account: "work", Status: LimitsReady, ProjectCount: 3},
-		{Vendor: "claude", Account: "home", Status: LimitsReady},
+		{Vendor: "banyan", Account: "work", Status: LimitsReady, ProjectCount: 3},
+		{Vendor: "banyan", Account: "home", Status: LimitsReady},
 	}}
 	raw, err := json.Marshal(toWire(snapshot))
 	if err != nil {

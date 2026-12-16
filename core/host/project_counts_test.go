@@ -13,16 +13,16 @@ import (
 
 func TestProjectCountsByAccountCountsDistinctProjects(t *testing.T) {
 	sessions := []state.Session{
-		{Name: "a", Vendor: "claude", Account: "work", MemoryProject: "alpha"},
-		{Name: "b", Vendor: "claude", Account: "work", MemoryProject: "alpha"},
-		{Name: "c", Vendor: "claude", Account: "work", MemoryProject: "beta"},
-		{Name: "d", Vendor: "claude", Account: "home", MemoryProject: "alpha"},
-		{Name: "e", Vendor: "claude", Account: "work"},
+		{Name: "a", Vendor: "banyan", Account: "work", MemoryProject: "alpha"},
+		{Name: "b", Vendor: "banyan", Account: "work", MemoryProject: "alpha"},
+		{Name: "c", Vendor: "banyan", Account: "work", MemoryProject: "beta"},
+		{Name: "d", Vendor: "banyan", Account: "home", MemoryProject: "alpha"},
+		{Name: "e", Vendor: "banyan", Account: "work"},
 	}
 	counts := projectCountsByAccount(sessions, nil)
 	want := map[usage.AccountKey]int{
-		{Vendor: "claude", Account: "work"}: 2,
-		{Vendor: "claude", Account: "home"}: 1,
+		{Vendor: "banyan", Account: "work"}: 2,
+		{Vendor: "banyan", Account: "home"}: 1,
 	}
 	if len(counts) != len(want) {
 		t.Fatalf("counts = %+v, want %d accounts", counts, len(want))
@@ -36,13 +36,13 @@ func TestProjectCountsByAccountCountsDistinctProjects(t *testing.T) {
 
 func TestProjectCountsByAccountDeduplicatesOnProjectIDThenName(t *testing.T) {
 	sessions := []state.Session{
-		{Name: "a", Vendor: "claude", Account: "work", MemoryProject: "alpha", MemoryProjectID: "p-1"},
-		{Name: "b", Vendor: "claude", Account: "work", MemoryProject: "renamed", MemoryProjectID: "p-1"},
-		{Name: "c", Vendor: "claude", Account: "work", MemoryProject: "gamma"},
-		{Name: "d", Vendor: "claude", Account: "work", MemoryProject: "gamma"},
+		{Name: "a", Vendor: "banyan", Account: "work", MemoryProject: "alpha", MemoryProjectID: "p-1"},
+		{Name: "b", Vendor: "banyan", Account: "work", MemoryProject: "renamed", MemoryProjectID: "p-1"},
+		{Name: "c", Vendor: "banyan", Account: "work", MemoryProject: "gamma"},
+		{Name: "d", Vendor: "banyan", Account: "work", MemoryProject: "gamma"},
 	}
 	counts := projectCountsByAccount(sessions, nil)
-	key := usage.AccountKey{Vendor: "claude", Account: "work"}
+	key := usage.AccountKey{Vendor: "banyan", Account: "work"}
 	if len(counts) != 1 || counts[key] != 2 {
 		t.Fatalf("counts = %+v, want 2 projects (one by id, one by name) on one account", counts)
 	}
@@ -50,29 +50,29 @@ func TestProjectCountsByAccountDeduplicatesOnProjectIDThenName(t *testing.T) {
 
 func TestProjectCountsByAccountSkipsArchivedAndProjectlessSessions(t *testing.T) {
 	sessions := []state.Session{
-		{Name: "live", Vendor: "claude", Account: "work", MemoryProject: "alpha"},
-		{Name: "old", Vendor: "claude", Account: "work", MemoryProject: "beta", Archived: true},
-		{Name: "none", Vendor: "claude", Account: "work"},
+		{Name: "live", Vendor: "banyan", Account: "work", MemoryProject: "alpha"},
+		{Name: "old", Vendor: "banyan", Account: "work", MemoryProject: "beta", Archived: true},
+		{Name: "none", Vendor: "banyan", Account: "work"},
 	}
 	counts := projectCountsByAccount(sessions, nil)
-	key := usage.AccountKey{Vendor: "claude", Account: "work"}
+	key := usage.AccountKey{Vendor: "banyan", Account: "work"}
 	if len(counts) != 1 || counts[key] != 1 {
 		t.Fatalf("counts = %+v, want one project for the live session only", counts)
 	}
 }
 
 func TestProjectCountsByAccountKeysSessionsLikeUsageKeysAccounts(t *testing.T) {
-	profiles := []accounts.Profile{{Vendor: "claude", Name: "work", Default: true}}
+	profiles := []accounts.Profile{{Vendor: "banyan", Name: "work", Default: true}}
 	sessions := []state.Session{
-		{Name: "default", Vendor: "claude", MemoryProject: "alpha"},
-		{Name: "native", Vendor: "claude", Account: "native", MemoryProject: "beta"},
-		{Name: "bare", Vendor: "codex", MemoryProject: "gamma"},
+		{Name: "default", Vendor: "banyan", MemoryProject: "alpha"},
+		{Name: "native", Vendor: "banyan", Account: "native", MemoryProject: "beta"},
+		{Name: "bare", Vendor: "cedar", MemoryProject: "gamma"},
 	}
 	counts := projectCountsByAccount(sessions, profiles)
 	want := map[usage.AccountKey]int{
-		{Vendor: "claude", Account: "work"}: 1,
-		{Vendor: "claude"}:                  1,
-		{Vendor: "codex"}:                   1,
+		{Vendor: "banyan", Account: "work"}: 1,
+		{Vendor: "banyan"}:                  1,
+		{Vendor: "cedar"}:                   1,
 	}
 	if len(counts) != len(want) {
 		t.Fatalf("counts = %+v, want %d accounts", counts, len(want))

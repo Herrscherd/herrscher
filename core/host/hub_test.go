@@ -197,7 +197,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab)
 	h.runtime = isolatedRuntimeDir(t)
 
-	if _, err := h.Dispatch(ctx, []string{"set", "source", "--path", "/src/x"}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
 		t.Fatal(err)
 	}
 	if st.SourceDir() != "/src/x" {

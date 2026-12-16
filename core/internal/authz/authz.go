@@ -394,10 +394,7 @@ func otherPerson(req Request) bool {
 func Decide(req Request, role Role) (bool, Refusal) {
 	verb := strings.Join(req.Path, " ")
 	if role == RoleNone {
-		if req.Principal.ID == "" && !req.ReadOnly {
-			return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
-		}
-		return true, Refusal{}
+		return decideWithoutRole(req, verb)
 	}
 	if req.AccessAnswer {
 		if req.Principal.Session == "" {
@@ -422,6 +419,13 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	}
 	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
+	}
+	return true, Refusal{}
+}
+
+func decideWithoutRole(req Request, verb string) (bool, Refusal) {
+	if req.Principal.ID == "" && !req.ReadOnly {
+		return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
 	}
 	return true, Refusal{}
 }

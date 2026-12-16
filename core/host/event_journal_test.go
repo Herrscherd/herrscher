@@ -574,7 +574,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	h.eventPublisher = events.Publish
 	dispatch := func(args ...string) {
 		t.Helper()
-		if _, err := h.Dispatch(t.Context(), args); err != nil {
+		if _, err := h.Dispatch(WithLocalOperator(t.Context()), args); err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
 	}

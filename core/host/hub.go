@@ -447,11 +447,13 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
 	sessions := st.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
+	bases := newRepoBases()
 	for idx := range sessions {
 		live := sessions[idx]
 		path := state.TranscriptPath(partDir, live.Name)
 		sum := folds.Summary(path)
 		launched := folds.Tally(path)
+		branch := localBranch(ctx, branches, live)
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
@@ -476,8 +478,10 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			PullRequest:        sessionPullRequest(live),
 			Base:               live.Base,
 			Host:               live.Host,
-			Branch:             localBranch(ctx, branches, live),
+			Branch:             branch,
 			Account:            live.Account,
+			BranchCommits:      branchCommits(ctx, live, branch, bases),
+			MessageCount:       messageCount(ctx, folds, state.TranscriptPath(partDir, live.Name)),
 		})
 	}
 	return out

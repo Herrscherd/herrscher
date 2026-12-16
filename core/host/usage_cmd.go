@@ -310,7 +310,7 @@ func (s *usageSource) foot() contracts.Foot {
 	var foot contracts.Foot
 	today, err := s.todaySpend()
 	if err != nil {
-		slog.Warn("usage: calendar day not read whole, its spend is short", "err", err)
+		slog.Warn("usage: today not read whole, its spend is short", "err", err)
 	}
 	foot.SpendToday = today
 	if s.linkedPerson != nil {

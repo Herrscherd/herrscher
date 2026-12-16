@@ -77,7 +77,7 @@ func (r Range) Since(now time.Time) time.Time {
 	return now.Add(-r.Span())
 }
 
-// DayStart is the instant the calendar day of now begins: midnight in the location of now.
+// DayStart is the instant the local day of now begins: midnight in the location of now.
 func DayStart(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 }

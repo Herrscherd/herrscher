@@ -35,40 +35,40 @@ func boundKinds(driver *sessionDriver) []string {
 
 func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"telegram"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways([]Deps{kindedDep("telegram"), kindedDep("discord")}, []string{"telegram"}), nil, nil, nil)
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"}), nil, nil, nil)
 	table := newSessionTable(newHostMessages(), nil, nil, nil)
-	table.gateways = []Deps{kindedDep("telegram"), kindedDep("discord")}
+	table.gateways = []Deps{kindedDep("chat"), kindedDep("relay")}
 	table.register("alpha", driver)
 
-	if _, err := st.FollowSessionGateway("alpha", "discord", followLevelAll, false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	if !table.Rebind(st, "alpha") {
 		t.Fatal("Rebind reported no live session for alpha")
 	}
-	if got := boundKinds(driver); !slices.Equal(got, []string{"telegram", "discord"}) {
-		t.Fatalf("after mirror the driver is bound to %v, want telegram and discord", got)
+	if got := boundKinds(driver); !slices.Equal(got, []string{"chat", "relay"}) {
+		t.Fatalf("after mirror the driver is bound to %v, want chat and relay", got)
 	}
 
-	if _, err := st.FollowSessionGateway("alpha", "discord", followAgreement, true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAgreement, true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	table.Rebind(st, "alpha")
-	if got := boundKinds(driver); !slices.Equal(got, []string{"discord"}) {
-		t.Fatalf("after transfer the driver is bound to %v, want only discord", got)
+	if got := boundKinds(driver); !slices.Equal(got, []string{"relay"}) {
+		t.Fatalf("after transfer the driver is bound to %v, want only relay", got)
 	}
 }
 
 func TestRebindReportsNoLiveSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"telegram"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	table := newSessionTable(newHostMessages(), nil, nil, nil)
-	table.gateways = []Deps{kindedDep("telegram")}
+	table.gateways = []Deps{kindedDep("chat")}
 
 	if table.Rebind(st, "alpha") {
 		t.Fatal("Rebind reported a live session for a session that is not running")
@@ -102,34 +102,34 @@ func readingDep(kind string, reader *countingReader) Deps {
 
 func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"telegram"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	telegram, discord := &countingReader{}, &countingReader{}
+	chat, relay := &countingReader{}, &countingReader{}
 	table := newSessionTable(newHostMessages(), nil, nil, nil)
-	table.gateways = []Deps{readingDep("telegram", telegram), readingDep("discord", discord)}
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways(table.gateways, []string{"telegram"}), nil, nil, nil)
+	table.gateways = []Deps{readingDep("chat", chat), readingDep("relay", relay)}
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
 	driver.channel = "chan"
 	table.register("alpha", driver)
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	go driver.run(ctx)
-	waitForReads(t, telegram)
+	waitForReads(t, chat)
 
-	if _, err := st.FollowSessionGateway("alpha", "discord", followLevelAll, false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	table.Rebind(st, "alpha")
-	waitForReads(t, discord)
+	waitForReads(t, relay)
 
-	if _, err := st.FollowSessionGateway("alpha", "discord", followLevelAll, true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	table.Rebind(st, "alpha")
-	stalled := telegram.reads.Load()
+	stalled := chat.reads.Load()
 	time.Sleep(3 * pollInterval)
-	if telegram.reads.Load() != stalled {
+	if chat.reads.Load() != stalled {
 		t.Fatal("the poller of a gateway released by the transfer kept reading")
 	}
 }

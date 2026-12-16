@@ -14,10 +14,10 @@ import (
 
 func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
-	quiet := &namedGateway{kind: "telegram"}
+	quiet := &namedGateway{kind: "chat"}
 	loud := &namedGateway{kind: "lobby"}
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: quiet}, {Gateway: loud}}, nil, nil, io.Discard)
-	driver.levels = map[string]string{"telegram": followAgreement}
+	driver.levels = map[string]string{"chat": followAgreement}
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 
 	forget := table.tellGatewaysRecorded(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("wait-level"), ledger)

@@ -8,38 +8,38 @@ import (
 
 func TestFollowSessionGatewayMirrorsThenTransfers(t *testing.T) {
 	st := newTestState(t)
-	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"telegram"}})
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}})
 
-	if _, err := st.FollowSessionGateway("alpha", "discord", followAll, false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	sess, _ := st.FindSession("alpha")
-	if !slices.Equal(sess.Gateways, []string{"telegram", "discord"}) {
-		t.Fatalf("mirror kept %v, want telegram and discord", sess.Gateways)
+	if !slices.Equal(sess.Gateways, []string{"chat", "relay"}) {
+		t.Fatalf("mirror kept %v, want chat and relay", sess.Gateways)
 	}
 
-	if _, err := st.FollowSessionGateway("alpha", "discord", followAgreements, true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAgreements, true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	sess, _ = st.FindSession("alpha")
-	if !slices.Equal(sess.Gateways, []string{"discord"}) || sess.NotifyLevels["discord"] != followAgreements {
+	if !slices.Equal(sess.Gateways, []string{"relay"}) || sess.NotifyLevels["relay"] != followAgreements {
 		t.Fatalf("transfer left gateways %v and levels %v", sess.Gateways, sess.NotifyLevels)
 	}
 }
 
 func TestUnfollowSessionGatewayReleasesOnlyThatKind(t *testing.T) {
 	st := newTestState(t)
-	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"telegram", "discord"}, NotifyLevels: map[string]string{"telegram": followAgreements}})
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat", "relay"}, NotifyLevels: map[string]string{"chat": followAgreements}})
 
-	released, err := st.UnfollowSessionGateway("alpha", "telegram")
+	released, err := st.UnfollowSessionGateway("alpha", "chat")
 	if err != nil || !released {
-		t.Fatalf("unfollow telegram: released=%v err=%v", released, err)
+		t.Fatalf("unfollow chat: released=%v err=%v", released, err)
 	}
 	sess, _ := st.FindSession("alpha")
-	if !slices.Equal(sess.Gateways, []string{"discord"}) || len(sess.NotifyLevels) != 0 {
+	if !slices.Equal(sess.Gateways, []string{"relay"}) || len(sess.NotifyLevels) != 0 {
 		t.Fatalf("unfollow left gateways %v and levels %v", sess.Gateways, sess.NotifyLevels)
 	}
-	again, err := st.UnfollowSessionGateway("alpha", "telegram")
+	again, err := st.UnfollowSessionGateway("alpha", "chat")
 	if err != nil || again {
 		t.Fatalf("unfollow of an unbound gateway: released=%v err=%v", again, err)
 	}
@@ -47,7 +47,7 @@ func TestUnfollowSessionGatewayReleasesOnlyThatKind(t *testing.T) {
 
 func TestFollowSessionGatewayMissingSessionChangesNothing(t *testing.T) {
 	st := newTestState(t)
-	found, err := st.FollowSessionGateway("ghost", "telegram", followAll, false)
+	found, err := st.FollowSessionGateway("ghost", "chat", followAll, false)
 	if err != nil || found {
 		t.Fatalf("follow of a missing session: found=%v err=%v", found, err)
 	}
@@ -63,16 +63,16 @@ const (
 
 func TestAReadSessionIsNotChangedByALaterFollow(t *testing.T) {
 	st := newTestState(t)
-	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"telegram"}, NotifyLevels: map[string]string{"telegram": followAgreements}})
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}, NotifyLevels: map[string]string{"chat": followAgreements}})
 
 	before, _ := st.FindSession("alpha")
-	if _, err := st.FollowSessionGateway("alpha", "discord", followAll, false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
-	if _, err := st.UnfollowSessionGateway("alpha", "telegram"); err != nil {
+	if _, err := st.UnfollowSessionGateway("alpha", "chat"); err != nil {
 		t.Fatalf("unfollow: %v", err)
 	}
-	if !maps.Equal(before.NotifyLevels, map[string]string{"telegram": followAgreements}) || !slices.Equal(before.Gateways, []string{"telegram"}) {
+	if !maps.Equal(before.NotifyLevels, map[string]string{"chat": followAgreements}) || !slices.Equal(before.Gateways, []string{"chat"}) {
 		t.Fatalf("a session read earlier changed to gateways %v and levels %v", before.Gateways, before.NotifyLevels)
 	}
 }

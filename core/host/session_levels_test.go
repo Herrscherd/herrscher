@@ -39,8 +39,8 @@ func levelEventTypes(events []contracts.Event) []string {
 
 func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
 	var quiet, loud []contracts.Event
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("telegram", &quiet), levelRecordingDep("discord", &loud)}, nil, nil, io.Discard)
-	d.levels = map[string]string{"telegram": followAgreement}
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
+	d.levels = map[string]string{"chat": followAgreement}
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventThinking, Text: "hmm"})
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "par"})
@@ -56,8 +56,8 @@ func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
 
 func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	var quiet, loud []contracts.Event
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("telegram", &quiet), levelRecordingDep("discord", &loud)}, nil, nil, io.Discard)
-	d.levels = map[string]string{"telegram": followAgreement}
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
+	d.levels = map[string]string{"chat": followAgreement}
 
 	d.askApproval(context.Background(), "ap-level", approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, time.Now().Add(time.Minute))
 
@@ -71,8 +71,8 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 
 func TestAgreementsLevelHoldsPartialReplies(t *testing.T) {
 	var quiet []contracts.Event
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("telegram", &quiet)}, nil, nil, io.Discard)
-	d.levels = map[string]string{"telegram": followAgreement}
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet)}, nil, nil, io.Discard)
+	d.levels = map[string]string{"chat": followAgreement}
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "half"})
 

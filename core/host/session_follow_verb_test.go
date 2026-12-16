@@ -24,7 +24,7 @@ func followVerbFixture(t *testing.T, live bool, bound []string) (*state.State, *
 		t.Fatal(err)
 	}
 	table := newSessionTable(newHostMessages(), nil, nil, nil)
-	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("telegram")}
+	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	if live {
 		table.register("alpha", newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil))
 	}
@@ -129,7 +129,7 @@ func TestFollowReportsWhenItAppliesLiveOrAtTheNextStart(t *testing.T) {
 }
 
 func TestUnfollowRefusesAGatewayThatDoesNotFollowTheSession(t *testing.T) {
-	st, table := followVerbFixture(t, false, []string{"telegram"})
+	st, table := followVerbFixture(t, false, []string{"chat"})
 	cmd := sessionUnfollowVerb(st, table)
 	if _, err := cmd.Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowUnbound) {
 		t.Fatalf("unfollow of an unbound gateway = %v, want %v", err, errFollowUnbound)

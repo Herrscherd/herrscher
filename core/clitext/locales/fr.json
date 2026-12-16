@@ -75,6 +75,11 @@
     "other": "liste les modèles proposés par les backends compilés"
   },
   {
+    "id": "cli.usage.attach",
+    "description": "Ligne d'aide : attach",
+    "other": "suit une session en direct dans le terminal, les mêmes événements que session watch"
+  },
+  {
     "id": "cli.usage.serve",
     "description": "Ligne d'aide : serve",
     "other": "démon passerelle permanent (24/7)"
@@ -2140,7 +2145,7 @@
   {
     "id": "cli.help.param.session.follow.gateway",
     "description": "Aide ou réponse d une commande de session, passerelle suivie",
-    "other": "le type de passerelle à lier ou délier, par exemple telegram"
+    "other": "le type de passerelle à lier ou délier, par exemple chat"
   },
   {
     "id": "cli.help.param.session.follow.mode",

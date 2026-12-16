@@ -75,6 +75,11 @@
     "other": "list the models the compiled backends offer"
   },
   {
+    "id": "cli.usage.attach",
+    "description": "Usage line: attach",
+    "other": "follow a session live in the terminal, the same events as session watch"
+  },
+  {
     "id": "cli.usage.serve",
     "description": "Usage line: serve",
     "other": "always-on gateway daemon (24/7)"
@@ -2140,7 +2145,7 @@
   {
     "id": "cli.help.param.session.follow.gateway",
     "description": "Help or reply text of a session command, follow gateway",
-    "other": "the gateway kind to bind or release, such as telegram"
+    "other": "the gateway kind to bind or release, such as chat"
   },
   {
     "id": "cli.help.param.session.follow.mode",

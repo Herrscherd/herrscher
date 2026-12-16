@@ -70,7 +70,7 @@ func approveAllowVerb(cliMessages *clitext.Messages, lang languageSource, approv
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
 			}
 			if !settleApproval(approvals, approvalID, approvalAnswer{scope: scope}) {
-				return contracts.Result{}, &requestNotWaitingError{ID: approvalID}
+				return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
 		})
@@ -94,7 +94,7 @@ func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approva
 			}
 			answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
 			if !settleApproval(approvals, approvalID, answer) {
-				return contracts.Result{}, &requestNotWaitingError{ID: approvalID}
+				return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
 		})

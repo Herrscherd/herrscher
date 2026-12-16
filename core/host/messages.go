@@ -241,7 +241,7 @@ func isNilLocalizable(localizable localizableError) bool {
 	switch typed := localizable.(type) {
 	case *hostWrapError:
 		return typed == nil
-	case *requestNotWaitingError:
+	case *hostRefusalError:
 		return typed == nil
 	case *sessionNotCheckpointableError:
 		return typed == nil

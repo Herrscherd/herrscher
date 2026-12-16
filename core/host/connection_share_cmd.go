@@ -26,7 +26,7 @@ const (
 var (
 	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the manage right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
 	errConnectionShareTarget = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are lire, écrire, envoyer and "+string(contracts.LevelAdmin))
+	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionLevelUnknown, "herrscher: unknown level")
 )
 
 type connectionRightError struct {
@@ -139,14 +139,14 @@ func sharePersonOf(input contracts.Input) (string, error) {
 	return person, nil
 }
 
-func shareLevelOf(input contracts.Input) (contracts.Level, error) {
+func shareLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contracts.Level, error) {
 	raw := strings.TrimSpace(input.Get(connAccessParam))
 	if raw == "" {
 		return contracts.LevelRead, nil
 	}
 	level := contracts.Level(raw)
 	if !slices.Contains(connectionLevels(), level) {
-		return "", errConnectionShareLevel
+		return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionShareLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionShareLevel}
 	}
 	return level, nil
 }
@@ -177,7 +177,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
-	level, err := shareLevelOf(input)
+	level, err := shareLevelOf(cliMessages, input)
 	if err != nil {
 		return "", err
 	}

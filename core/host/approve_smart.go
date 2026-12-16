@@ -24,7 +24,7 @@ func riskNames() []string {
 
 var (
 	errNoRiskModel    = localized.NewSentinel(clitext.HostFaultNoRiskModel, "no LLM backend is configured")
-	errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskUnreadable, "the model did not answer low, medium or high")
+	errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskAnswerUnknown, "the model did not answer with a known risk level")
 )
 
 const (
@@ -68,7 +68,7 @@ func registryRiskJudge(ctx context.Context, req approval.Request) (approval.Risk
 	}
 	risk, ok := approval.ParseRisk(answer)
 	if !ok {
-		return 0, errRiskUnreadable
+		return 0, &cliKeyError{messages: clitext.NewMessages(), key: clitext.HostFaultRiskUnreadable, params: clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())}, cause: errRiskUnreadable}
 	}
 	return risk, nil
 }

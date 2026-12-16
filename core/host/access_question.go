@@ -38,7 +38,7 @@ var (
 	errAccessDenied           = localized.NewSentinel(clitext.HostFaultAccessDenied, "herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
 	errAccessNotOwner         = localized.NewSentinel(clitext.HostFaultAccessNotOwner, "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question")
 	errAccessSessionScope     = localized.NewSentinel(clitext.HostFaultAccessSession, "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = localized.NewSentinel(clitext.HostFaultConnectionRequestLevel, "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
+	errConnectionRequestLevel = localized.NewSentinel(clitext.HostFaultConnectionLevelUnknown, "herrscher: unknown level for this connection")
 )
 
 type accessScope uint8
@@ -444,7 +444,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	if _, known := findConnection(entries, connID); !known {
 		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
-	level, err := requestLevelOf(messages, input)
+	level, err := requestLevelOf(cliMessages, input)
 	if err != nil {
 		return "", err
 	}
@@ -469,7 +469,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessAsked, params), nil
 }
 
-func requestLevelOf(messages *hostMessages, input contracts.Input) (contracts.Level, error) {
+func requestLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contracts.Level, error) {
 	raw := strings.TrimSpace(input.Get(connAccessParam))
 	if raw == "" {
 		return accessLevel, nil
@@ -477,7 +477,7 @@ func requestLevelOf(messages *hostMessages, input contracts.Input) (contracts.Le
 	if level := contracts.Level(raw); slices.Contains(connectionLevels(), level) {
 		return level, nil
 	}
-	return "", wrapHost(messages, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, nil)
+	return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionRequestLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionRequestLevel}
 }
 
 func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {

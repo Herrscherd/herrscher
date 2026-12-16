@@ -130,7 +130,7 @@ func applyUsageArg(messages *clitext.Messages, lang i18n.Language, opts *usageOp
 		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: strconv.Quote(name)})
 	}
 	if !isUsageView(name) {
-		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: clitext.Enumeration(usageViews())})
+		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: clitext.Choices(usageViews())})
 	}
 	opts.view = name
 	return nil

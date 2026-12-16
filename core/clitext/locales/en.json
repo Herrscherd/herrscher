@@ -3723,12 +3723,22 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "the model did not answer low, medium or high"
+    "other": "the model did not answer with {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.risk_answer_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (réponse de risque inconnue)",
+    "other": "the model did not answer with a known risk level"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what must be code, conversation or both"
+    "other": "--what must be {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.what_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (valeur de --what inconnue)",
+    "other": "--what takes an unknown value"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -5252,7 +5262,7 @@
   {
     "id": "cli.spend.mode_unknown",
     "description": "Error for a usage view that is not limits, cost, tokens or compaction, Name is the word given",
-    "other": "unknown usage view {{.Name}}, use limits, cost, tokens or compaction"
+    "other": "unknown usage view {{.Name}}, use {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -10473,7 +10483,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level; the levels are {{.Choices}}"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -11359,7 +11369,12 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
-    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level for this connection, the levels are {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.connection_level_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (niveau inconnu, sentinelle)",
+    "other": "unknown level for this connection"
   },
   {
     "id": "cli.help.cmd.agent.rename",

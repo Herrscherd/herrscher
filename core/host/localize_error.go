@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
-	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/internal/filelock"
@@ -92,16 +91,9 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 func sentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
 	for _, sentinel := range slices.Concat(localized.Sentinels(err), stateFaultSentinels(err)) {
-		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error(), sentinelParams(sentinel.Key())})
+		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error(), nil})
 	}
 	return append(phrases, externalSentinelPhrases(err)...)
-}
-
-func sentinelParams(key clitext.Key) clitext.Params {
-	if key == clitext.HostErrUnsupportedLang {
-		return clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())}
-	}
-	return nil
 }
 
 func oauthSignInKeys() []clitext.Key {

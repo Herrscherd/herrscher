@@ -3723,12 +3723,22 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "le modèle n'a pas répondu low, medium ni high"
+    "other": "le modèle n'a pas répondu par {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.risk_answer_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (réponse de risque inconnue)",
+    "other": "le modèle n'a répondu par aucun niveau de risque connu"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what doit valoir code, conversation ou both"
+    "other": "--what doit valoir {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.what_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (valeur de --what inconnue)",
+    "other": "--what prend une valeur inconnue"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -5252,7 +5262,7 @@
   {
     "id": "cli.spend.mode_unknown",
     "description": "Erreur pour une vue de usage qui n'est ni limits, ni cost, ni tokens, ni compaction, Name est le mot donné",
-    "other": "vue {{.Name}} inconnue, utilisez limits, cost, tokens ou compaction"
+    "other": "vue {{.Name}} inconnue, utilisez {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -10458,7 +10468,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher : niveau inconnu ; les niveaux possibles sont lire, écrire, envoyer et administrer"
+    "other": "herrscher : niveau inconnu ; les niveaux possibles sont {{.Choices}}"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -11359,7 +11369,12 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
-    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
+    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.connection_level_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (niveau inconnu, sentinelle)",
+    "other": "niveau inconnu pour cette connexion"
   },
   {
     "id": "cli.help.cmd.agent.rename",

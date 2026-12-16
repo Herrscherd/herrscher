@@ -183,9 +183,10 @@ that the file in that folder hashes to the fingerprint. The file is never
 truncated or rewritten in place: a reader that already holds the old file keeps
 its content. A write that lands before this check is detected, the revert is
 refused with the stale error, and the file keeps what was written: no restore
-and no rollback happens in silence. A temporary file never outlives the call: it
-is removed whenever it is not put in place, when the revert is refused, when the
-rename fails, and even when the folder was moved in the meantime. The index is
+and no rollback happens in silence. A temporary file is removed when the revert
+is refused before the swap, or when it is put in place. When the swap cannot be
+settled the file is kept and the error names it: the kept copy holds the content
+read before the revert. The index is
 reset to the last commit only after the file has been replaced, so a refused
 revert leaves the index and the worktree alone. A path whose last commit records
 a submodule is refused with its own error, since a submodule is not restored.
@@ -193,16 +194,18 @@ a submodule is refused with its own error, since a submodule is not restored.
 On Windows, a rename cannot replace a file that another process holds open. The
 revert then fails with the failed error and overwrites nothing.
 
-What is not bounded is the time between that check and the rename, which runs
-one `git hash-object` process and then the rename. The verb does not hold a lock
-on the file or the folder, so a change made in that time is not detected. A
-write to the file is overwritten without a trace. A move of the folder is not
-detected either: the rename then lands in the moved folder, while the index
-reset still targets the path, so the reset may apply to another file. A write
-made after the rename goes to the old file, which is no longer at the path, so
-it is lost to whoever holds it open. If the index reset fails after the file was
-replaced, the verb reports that the file was restored but the index was not, and
-the worktree already holds the last commit.
+What is not bounded is the time after the last check of the revert, since the
+verb holds no lock on the file or the folder. A write by path that lands before
+that check is detected: the revert is refused and the file keeps what was
+written. A write by path after the check stays in the file, and the revert does
+not undo it. The guarantee therefore covers the writes made by path, which is
+what editors that save do. It does not cover a writer that holds a descriptor
+opened on the old file before the exchange: a write through that descriptor
+after the final check goes to the old file, which the revert then removes, so
+the write is lost. Any replacement by rename has this limit, and the verb cannot
+bound it. If the index reset fails after the file was replaced, the verb reports
+that the file was restored but the index was not, and the worktree already holds
+the last commit.
 
 A repository whose local or worktree configuration sets `core.worktree`
 to a directory other than its own is refused by every session git command, so

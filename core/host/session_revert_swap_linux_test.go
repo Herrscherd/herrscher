@@ -31,7 +31,7 @@ func TestSessionRevertKeepsAWriteMadeDuringTheReplacement(t *testing.T) {
 	}
 }
 
-func TestSessionRevertFolderSwappedInLeavesNoTemporaryFile(t *testing.T) {
+func TestSessionRevertRefusesAFileReplacedByAFolderBeforeTheExchange(t *testing.T) {
 	work := revertFixture(t)
 	file := filepath.Join(work, revertTracked)
 	writeFile(t, file, "edited\n")

@@ -59,6 +59,46 @@ func TestSessionRevertKeepsTheOldContentWhenTheParentIsSwappedAfterTheExchange(t
 	}
 }
 
+func TestSessionRevertKeepsTheOldContentWhenTheParentIsRecreatedAfterTheExchange(t *testing.T) {
+	work, hash := parentSwapFixture(t)
+	seams := revertSeams{swapSeams: swapSeams{afterSwap: func(string) {
+		recreateParentAfterMove(t, work)
+	}}}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
+	temps := revertTempsUnder(t, work)
+	if len(temps) != 1 {
+		t.Fatalf("kept copies = %v, want exactly one", temps)
+	}
+	params := clitext.Params{clitext.ParamName: "alpha", clitext.ParamPath: "sub/" + revertTracked, clitext.ParamTemp: filepath.Base(temps[0])}
+	text, textErr := clitext.NewMessages().Text(i18n.English, clitext.SessionRevertLateWrite, params)
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if err == nil || err.Error() != text {
+		t.Fatalf("error = %v, want %q", err, text)
+	}
+	if got := readRevertFile(t, temps[0]); got != "seen\n" {
+		t.Fatalf("kept copy = %q, want the content read before the revert", got)
+	}
+	if got := readRevertFile(t, filepath.Join(work, "sub.moved", revertTracked)); got != revertCommitted {
+		t.Fatalf("moved folder file = %q, want the reverted content placed by the exchange", got)
+	}
+	if _, statErr := os.Stat(filepath.Join(work, "sub", revertTracked)); !os.IsNotExist(statErr) {
+		t.Fatalf("recreated folder holds the tracked file: %v", statErr)
+	}
+}
+
+func recreateParentAfterMove(t *testing.T, work string) {
+	t.Helper()
+	if err := os.Rename(filepath.Join(work, "sub"), filepath.Join(work, "sub.moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSessionRevertRefusesAParentMovedAsideBeforeTheExchange(t *testing.T) {
 	work, hash := parentSwapFixture(t)
 	outside := t.TempDir()

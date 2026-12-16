@@ -98,6 +98,9 @@ func revertVerb(messages *clitext.Messages, lang languageSource, store *state.St
 
 func sessionRevertFailures() []failureCause {
 	return []failureCause{
+		{errSessionRevertKept, clitext.SessionRevertKept},
+		{errSessionRevertRestoreFailed, clitext.SessionRevertRestoreFailed},
+		{errSessionRevertLateWrite, clitext.SessionRevertLateWrite},
 		{errSessionRevertPath, clitext.SessionRevertBadPath},
 		{errSessionRevertGitDir, clitext.SessionRevertGitDir},
 		{errSessionRevertBadHash, clitext.SessionRevertBadHash},
@@ -108,9 +111,6 @@ func sessionRevertFailures() []failureCause {
 		{errSessionRevertStale, clitext.SessionRevertStale},
 		{errRevertUnsupportedMode, clitext.SessionRevertUnsupportedMode},
 		{errRevertMalformedTree, clitext.SessionRevertMalformedTree},
-		{errSessionRevertKept, clitext.SessionRevertKept},
-		{errSessionRevertRestoreFailed, clitext.SessionRevertRestoreFailed},
-		{errSessionRevertLateWrite, clitext.SessionRevertLateWrite},
 		{errSessionRevertFailed, clitext.SessionRevertFailed},
 		{errSessionRevertUnstaged, clitext.SessionRevertUnstaged},
 	}

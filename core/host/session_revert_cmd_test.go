@@ -628,6 +628,36 @@ func TestSessionRevertRestoresTheExecutableBitOfTheLastCommit(t *testing.T) {
 	}
 }
 
+func TestSessionRevertKeptFailureKeepsItsOwnKeyAndTempParam(t *testing.T) {
+	messages := clitext.NewMessages()
+	target := sessionGitTarget{name: "alpha", language: i18n.English, params: clitext.Params{clitext.ParamName: "alpha"}}
+	const temp = ".herrscher-revert-example"
+	const path = "sub/" + revertTracked
+	cases := []struct {
+		name string
+		key  clitext.Key
+		err  revertKeptError
+	}{
+		{"kept", clitext.SessionRevertKept, revertKeptError{sentinel: errSessionRevertKept, temp: temp}},
+		{"restore failed", clitext.SessionRevertRestoreFailed, revertKeptError{sentinel: errSessionRevertRestoreFailed, cause: errSessionRevertFailed, temp: temp}},
+		{"late write over a stale folder", clitext.SessionRevertLateWrite, revertKeptError{sentinel: errSessionRevertLateWrite, cause: errSessionRevertStale, temp: temp}},
+		{"late write over a missing file", clitext.SessionRevertLateWrite, revertKeptError{sentinel: errSessionRevertLateWrite, cause: fs.ErrNotExist, temp: temp}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			params := revertFailureParams(target, path, tc.err)
+			got := localizeFailure(messages, target.language, params, tc.err, sessionRevertFailures())
+			want, textErr := messages.Text(target.language, tc.key, clitext.Params{clitext.ParamName: "alpha", clitext.ParamPath: path, clitext.ParamTemp: temp})
+			if textErr != nil {
+				t.Fatal(textErr)
+			}
+			if got == nil || got.Error() != want {
+				t.Fatalf("error = %v, want %q", got, want)
+			}
+		})
+	}
+}
+
 func TestRevertTempDiscardKeepsAKeptCopy(t *testing.T) {
 	dir := t.TempDir()
 	root, err := os.OpenRoot(dir)

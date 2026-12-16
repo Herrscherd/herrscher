@@ -54,7 +54,10 @@ func redactionHub(t *testing.T) *hub {
 
 func shownFor(t *testing.T, h *hub, args ...string) string {
 	t.Helper()
-	path, input, ok, _ := h.reg.Index().Resolve(args)
+	path, input, ok, err := h.reg.Index().Resolve(args)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}

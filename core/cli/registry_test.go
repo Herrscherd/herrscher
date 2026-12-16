@@ -344,7 +344,11 @@ func TestResolveReadsThePathAndTheFlagsWithoutRunning(t *testing.T) {
 
 func TestResolveReportsAnUnknownCommand(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if _, _, ok, _ := reg.Index().Resolve([]string{"quantum", "entangle"}); ok {
+	_, _, ok, err := reg.Index().Resolve([]string{"quantum", "entangle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok {
 		t.Fatal("Resolve must not claim to have found an unregistered command")
 	}
 }

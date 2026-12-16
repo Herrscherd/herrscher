@@ -3,9 +3,11 @@ package cli
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 // CommandIndex is the one resolver of the host: it reads the mounted tree, then the registry.
@@ -32,7 +34,7 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, e
 	if leaf, rest, ok := x.reg.tree.Lookup(args); ok {
 		path := leaf.Facts().Path
 		if len(rest) > 0 {
-			return path, contracts.Input{}, true, fmt.Errorf("%w %q", errTreeArguments, strings.Join(path, " "))
+			return path, contracts.Input{}, true, usageFailure(x.reg.messages, errTreeArguments, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(path, " "))})
 		}
 		return path, contracts.Input{}, true, nil
 	}

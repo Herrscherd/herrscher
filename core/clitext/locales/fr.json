@@ -160,6 +160,11 @@
     "other": "commande inconnue {{.Name}}"
   },
   {
+    "id": "cli.command.arguments_unparsed",
+    "description": "Erreur pour une commande montée dans l'arbre dont les arguments ne peuvent pas encore être analysés",
+    "other": "les arguments de {{.Name}} ne peuvent pas encore être analysés"
+  },
+  {
     "id": "cli.param.missing",
     "description": "Erreur pour un paramètre obligatoire absent de la commande",
     "other": "{{.Command}} : --{{.Name}} est obligatoire"

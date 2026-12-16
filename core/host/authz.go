@@ -239,8 +239,8 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if namesNoRule(path, input) {
 		return admission{}, errApproveRuleUsesRules
 	}
-	if err := h.guardSession(ctx, principal, path, input, args); err != nil {
-		return admission{}, err
+	if guardErr := h.guardSession(ctx, principal, path, input, args); guardErr != nil {
+		return admission{}, guardErr
 	}
 	if principal.Session == "" {
 		path = choiceAnsweredAsMessage(path, input)

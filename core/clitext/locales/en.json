@@ -160,6 +160,11 @@
     "other": "unknown command {{.Name}}"
   },
   {
+    "id": "cli.command.arguments_unparsed",
+    "description": "Error for a mounted command given arguments that the command tree cannot parse yet",
+    "other": "the arguments of {{.Name}} cannot be parsed yet"
+  },
+  {
     "id": "cli.param.missing",
     "description": "Error for a required parameter that a command was given without",
     "other": "{{.Command}}: missing required --{{.Name}}"

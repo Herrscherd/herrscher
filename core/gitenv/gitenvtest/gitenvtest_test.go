@@ -1,6 +1,7 @@
 package gitenvtest
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -131,7 +132,7 @@ func TestGlobalIgnoreFileHasNoEffect(t *testing.T) {
 
 func TestRemoveStaleHomesDropsDeadOwnersAndKeepsLiveOnes(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
-	dead := exec.Command(os.Args[0], "-test.run=^$")
+	dead := exec.CommandContext(context.Background(), os.Args[0], "-test.run=^$")
 	if err := dead.Run(); err != nil {
 		t.Fatal(err)
 	}

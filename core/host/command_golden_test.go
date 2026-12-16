@@ -11,9 +11,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/route"
 )
 
-const commandGoldenFile = "testdata/command_golden.txt"
+const (
+	commandGoldenFile      = "testdata/command_golden.txt"
+	commandRouteInputsFile = "testdata/command_route_inputs.txt"
+)
 
 var updateCommandGolden = flag.Bool("update-command-golden", false, "rewrite "+commandGoldenFile+" from the current code")
 
@@ -28,17 +32,6 @@ var goldenExtraPaths = []string{
 	"setup", "setup check", "update", "install", "account", "condense", "routes",
 	"connect status", "connect login", "connect logout", "proxy",
 	"plugin list", "plugin add", "plugin rm",
-}
-
-var goldenRouteInputs = [][]string{
-	{"setup"}, {"plugin"}, {"update"}, {"install"},
-	{"bridge"}, {"serve"}, {"plugin-host"},
-	{"session"}, {"agent"}, {"account"}, {"host"}, {"approve"}, {"condense"}, {"role"},
-	{"memory"}, {"models"}, {"service"}, {"health"}, {"usage"}, {"vault"}, {"whoami"},
-	{"connect"}, {"mcp"}, {"proxy"},
-	{"worktree"}, {"worktree", "create"}, {"worktree", "pre-existing"}, {"worktree", "remove"},
-	{"worktree", "move"}, {"worktree", "materialize"}, {"worktree", "list"}, {"worktree", "branches"},
-	{"claude"}, {"codex"}, {"unknown-verb"},
 }
 
 var goldenRoleNames = []authz.Role{authz.RoleNone, authz.RoleOwner, authz.RoleOperator, authz.RoleMember, authz.RoleViewer, authz.RoleAgent, authz.RoleSteward}
@@ -150,8 +143,8 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDaemonLine(key, paths[key]))
 	}
-	for _, args := range goldenRouteInputs {
-		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), routeTargetOf(args[0], args[1:]))
+	for _, args := range goldenRouteInputs(t) {
+		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), goldenRouteTarget(args))
 	}
 	return b.String()
 }
@@ -241,4 +234,33 @@ func goldenRefusalName(kind authz.RefusalKind) string {
 		authz.RefusalNoPrincipal:     "no-principal",
 	}
 	return names[kind]
+}
+
+func goldenRouteTarget(args []string) string {
+	return route.Resolve(args[0], args[1:], goldenIsTerminal, IsWorktreeFacadeSub).String()
+}
+
+func goldenIsTerminal(family string) bool {
+	return slices.Contains(terminalFamilies(), family)
+}
+
+func goldenRouteInputs(t *testing.T) [][]string {
+	t.Helper()
+	raw, err := os.ReadFile(commandRouteInputsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inputs [][]string
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		inputs = append(inputs, strings.Fields(line))
+	}
+	return inputs
+}
+
+func terminalFamilies() []string {
+	var families []string
+	for _, connector := range TerminalConnectors() {
+		families = append(families, connector.Family())
+	}
+	return families
 }

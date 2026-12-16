@@ -1,0 +1,35 @@
+setup
+plugin
+update
+install
+bridge
+serve
+plugin-host
+session
+agent
+account
+host
+approve
+condense
+role
+memory
+models
+service
+health
+usage
+vault
+whoami
+connect
+mcp
+proxy
+worktree
+worktree create
+worktree pre-existing
+worktree remove
+worktree move
+worktree materialize
+worktree list
+worktree branches
+claude
+codex
+unknown-verb

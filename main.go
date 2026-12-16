@@ -33,6 +33,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/route"
 	"github.com/Herrscherd/herrscher/manage"
 )
 
@@ -246,6 +247,13 @@ func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd s
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
+	switch route.Resolve(cmd, args, isTerminalFamily, host.IsWorktreeFacadeSub) {
+	case route.TargetWorktreeFacade:
+		return host.RunWorktree(ctx, messages, hostMessages, args)
+	case route.TargetTerminal:
+		connector, _ := terminalConnector(cmd)
+		return runConnector(ctx, layout, messages, hostMessages, connector, args)
+	}
 	switch cmd {
 	case "bridge":
 		return runBridge(ctx, messages, hostMessages, args)
@@ -274,7 +282,7 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	case "plugin-host":
 		return runPluginHost(ctx, messages, hostMessages, args)
 	case "worktree":
-		return runWorktreeCommand(ctx, layout, messages, hostMessages, args)
+		return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
 	case healthVerb:
 		return runHealth(ctx, layout, messages, hostMessages, args)
 	case usageVerb:
@@ -290,29 +298,12 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	case host.ProxyVerb:
 		return runProxy(ctx, layout, messages, hostMessages, args)
 	}
-	if connector, ok := terminalConnector(cmd); ok {
-		return runConnector(ctx, layout, messages, hostMessages, connector, args)
-	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }
 
-func runWorktreeCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	return routeWorktree(
-		args,
-		func() error { return host.RunWorktree(ctx, messages, hostMessages, args) },
-		func() error { return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args) },
-	)
-}
-
-func routeWorktree(args []string, facade, registry func() error) error {
-	if worktreeRoutesToFacade(args) {
-		return facade()
-	}
-	return registry()
-}
-
-func worktreeRoutesToFacade(args []string) bool {
-	return len(args) > 0 && host.IsWorktreeFacadeSub(args[0])
+func isTerminalFamily(family string) bool {
+	_, ok := terminalConnector(family)
+	return ok
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

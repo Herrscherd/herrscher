@@ -125,10 +125,3 @@ func TestSessionLangUnknownSessionIsANotFoundNotice(t *testing.T) {
 		t.Fatalf("notice args = %v, want the session name ghost", describeNoticeArgs(notice.Args))
 	}
 }
-
-func langParamsFor(key string) clitext.Params {
-	if key == "cli.host.fault.unsupported_lang" {
-		return clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())}
-	}
-	return nil
-}

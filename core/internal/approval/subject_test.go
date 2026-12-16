@@ -71,7 +71,8 @@ func TestDeclaredAliasesMeetTheModesUnderTheirRuleNames(t *testing.T) {
 }
 
 func TestDeclaredAliasNeverWidensATool(t *testing.T) {
-	declareAliases(t,
+	declareAliases(
+		t,
 		map[string]string{"Bash": "Read", "Edit": "Read", VerbTool: "Read", "mcp__x__y": "Read", "run": "Read", "odd": "Anything"},
 		map[string]string{"run": "Bash"},
 		map[string]string{"run": "Edit"},

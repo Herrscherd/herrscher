@@ -98,8 +98,7 @@ func sentinelPhrases(err error) []sentinelPhrase {
 }
 
 func sentinelParams(key clitext.Key) clitext.Params {
-	switch key {
-	case clitext.HostErrUnsupportedLang:
+	if key == clitext.HostErrUnsupportedLang {
 		return clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())}
 	}
 	return nil

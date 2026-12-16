@@ -26,9 +26,25 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 			wantSeeds: 1,
 		},
 		{
+			name: "delegate-role",
+			spawn: func(ctx context.Context, c *coordinator) error {
+				_, err := c.Delegate(ctx, contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Role: "research", Task: "écris"})
+				return err
+			},
+			wantSeeds: 1,
+		},
+		{
 			name: "fanout",
 			spawn: func(ctx context.Context, c *coordinator) error {
 				_, err := c.FanOut(ctx, contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"t1", "t2"}})
+				return err
+			},
+			wantSeeds: 2,
+		},
+		{
+			name: "fanout-role",
+			spawn: func(ctx context.Context, c *coordinator) error {
+				_, err := c.FanOut(ctx, contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Role: "research", Tasks: []string{"t1", "t2"}})
 				return err
 			},
 			wantSeeds: 2,
@@ -41,15 +57,25 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 			},
 			wantSeeds: 1,
 		},
+		{
+			name: "route-role",
+			spawn: func(ctx context.Context, c *coordinator) error {
+				_, _, err := c.Route(ctx, contracts.RouteRequest{FromSession: "lead", Role: "research", Task: "un module lua"})
+				return err
+			},
+			wantSeeds: 1,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var senders []handoffSender
 			seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
 			sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: backendfixture.Kind}}}
+			scripter := agent.Agent{Name: "scripter", Tags: []string{"lua"}, WorkerModels: map[string]string{"research": "gum-mini"}}
 			agents := fakeAgents{
-				known:  map[string]bool{"scripter": true},
-				roster: []agent.Agent{{Name: "scripter", Tags: []string{"lua"}}},
+				known:    map[string]bool{"scripter": true},
+				profiles: map[string]agent.Agent{"scripter": scripter},
+				roster:   []agent.Agent{scripter},
 			}
 			c := newCoordinator(newHostMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 

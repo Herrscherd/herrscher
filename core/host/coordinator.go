@@ -231,17 +231,14 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if !c.seedWithRetry(ctx, bName, task, spawnSender(plan, from)) {
+	if !c.seedWithRetry(ctx, bName, task, spawnSender(plan)) {
 		return "", c.rollbackSeed(ctx, bName)
 	}
 	return bName, nil
 }
 
-func spawnSender(plan spawnPlan, from state.Session) handoffSender {
-	if plan.parent == "" {
-		return handoffSender{}
-	}
-	return handoffSender{principal: true, vendor: from.Vendor}
+func spawnSender(plan spawnPlan) handoffSender {
+	return handoffSender{delegated: plan.parent != ""}
 }
 
 func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {

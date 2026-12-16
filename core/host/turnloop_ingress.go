@@ -52,8 +52,7 @@ func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason
 }
 
 type handoffSender struct {
-	principal bool
-	vendor    string
+	delegated bool
 }
 
 func (d *sessionDriver) Seed(task string) bool {
@@ -65,7 +64,7 @@ func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
-	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Principal: sender.principal, Vendor: sender.vendor}
+	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Delegated: sender.delegated}
 }
 
 func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, bool) {

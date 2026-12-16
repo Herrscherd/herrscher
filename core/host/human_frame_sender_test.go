@@ -5,30 +5,31 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestDelegatedWorkerIsSeededAsPrincipalSender(t *testing.T) {
+func TestDelegatedWorkerIsSeededAsDelegatedSender(t *testing.T) {
 	cr := &fakeCreator{}
 	var senders []handoffSender
 	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
-	sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude"}}}
+	sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: backendfixture.Kind}}}
 	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "écris"}); err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
-	if want := (handoffSender{principal: true, vendor: "claude"}); len(senders) != 1 || senders[0] != want {
+	if want := (handoffSender{delegated: true}); len(senders) != 1 || senders[0] != want {
 		t.Fatalf("delegate sender = %+v, want %+v", senders, want)
 	}
 }
 
-func TestHandoffIsSeededWithoutPrincipalSender(t *testing.T) {
+func TestHandoffIsSeededWithoutDelegatedSender(t *testing.T) {
 	cr := &fakeCreator{}
 	var senders []handoffSender
 	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
-	sessions := fakeSessions{list: []state.Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha", Vendor: "claude"}}}
+	sessions := fakeSessions{list: []state.Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha", Vendor: backendfixture.Kind}}}
 	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 
 	if _, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir"}); err != nil {
@@ -44,17 +45,15 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		name          string
 		trigger       func(ctx context.Context, d *sessionDriver)
 		wantWho       string
-		wantPrincipal bool
-		wantVendor    string
+		wantDelegated bool
 	}{
 		{
-			name: "agent principal",
+			name: "agent delegated",
 			trigger: func(_ context.Context, d *sessionDriver) {
-				d.SeedFrom("task", handoffSender{principal: true, vendor: "claude"})
+				d.SeedFrom("task", handoffSender{delegated: true})
 			},
 			wantWho:       authorHandoff,
-			wantPrincipal: true,
-			wantVendor:    "claude",
+			wantDelegated: true,
 		},
 		{
 			name:    "handoff",
@@ -70,8 +69,12 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		},
 		{
 			name: "gateway",
-			trigger: func(_ context.Context, d *sessionDriver) {
-				d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "task"}}
+			trigger: func(ctx context.Context, d *sessionDriver) {
+				d.submit(ctx, contracts.Inbound{
+					Author:       "alice",
+					Text:         "task",
+					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
+				})
 			},
 			wantWho: "alice",
 		},
@@ -90,9 +93,8 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 			if human.T != eventwire.EventHuman || human.Who != tc.wantWho {
 				t.Fatalf("human frame = (%s, who %q), want human from %q", human.T, human.Who, tc.wantWho)
 			}
-			if human.Principal != tc.wantPrincipal || human.Vendor != tc.wantVendor {
-				t.Fatalf("human sender = (principal %v, vendor %q), want (principal %v, vendor %q)",
-					human.Principal, human.Vendor, tc.wantPrincipal, tc.wantVendor)
+			if human.Delegated != tc.wantDelegated {
+				t.Fatalf("human delegated = %v, want %v", human.Delegated, tc.wantDelegated)
 			}
 		})
 	}

@@ -149,7 +149,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		d.sink.Checkpoint(event.TurnID, event.Text)
 	}
 	logCleanup(d.recordEntry("user", event.Origin, event.Text, event.Text, 0, turnUsage{}))
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Principal: event.Principal, Vendor: event.Vendor})
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated})
 	return event, tokenGuard{headroom: verdict.Headroom, capped: verdict.Capped}, true
 }
 

@@ -104,6 +104,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-reply"] = contracts.LevelWrite
 	m["agent set-soul"] = contracts.LevelWrite
 	m["agent set-tags"] = contracts.LevelWrite
+	m["attach"] = contracts.LevelRead
 	m["approve allow"] = contracts.LevelAdmin
 	m["approve ask"] = contracts.LevelSend
 	m["approve defaults"] = contracts.LevelAdmin

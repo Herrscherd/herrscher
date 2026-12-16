@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -101,16 +100,62 @@ func namedNotice(code contracts.Code, name string) contracts.Notice {
 	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Text("Name", name)}}
 }
 
-type requestNotWaitingError struct {
-	ID string
+type hostRefusalError struct {
+	messages *hostMessages
+	key      messageKey
+	params   map[string]any
+	notice   contracts.Notice
+	cause    error
 }
 
-func (e *requestNotWaitingError) Error() string {
-	return fmt.Sprintf("no request %q is waiting: it may have been answered, or timed out", e.ID)
+func (e *hostRefusalError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
 }
 
-func (e *requestNotWaitingError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgApprovalRequestNotWaiting, map[string]any{"Request": e.ID})
+func (e *hostRefusalError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+func (e *hostRefusalError) Notice() contracts.Notice {
+	return e.notice
+}
+
+func (e *hostRefusalError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, e.key, e.params)
+}
+
+func nameRefusal(messages *hostMessages, cause error, key messageKey, code contracts.Code, name string) error {
+	return &hostRefusalError{messages: messages, key: key, params: map[string]any{nameParam: name}, notice: namedNotice(code, name), cause: cause}
+}
+
+func requestNotWaitingRefusal(messages *hostMessages, id string) error {
+	return &hostRefusalError{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
+}
+
+type choiceRefusedError struct {
+	Name string
+}
+
+func (e *choiceRefusedError) Error() string {
+	return fmt.Sprintf("session %q did not take this choice", e.Name)
+}
+
+func (e *choiceRefusedError) Unwrap() error {
+	return errNoPendingChoice
+}
+
+func (e *choiceRefusedError) Notice() contracts.Notice {
+	return namedNotice(contracts.CodeChoiceRefused, e.Name)
+}
+
+func (e *choiceRefusedError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgSessionChoiceRefused, map[string]any{nameParam: e.Name})
 }
 
 type noSuchRuleError struct {
@@ -121,10 +166,20 @@ func (e *noSuchRuleError) Error() string {
 	return "no such rule: " + e.Rule
 }
 
+var errConnectionAuthConflict = localized.NewSentinel(clitext.HostFaultConnectionAuthConflict, "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription")
+
+type lockedRuleError struct {
+	Rule string
+}
+
+func (e lockedRuleError) Error() string {
+	return "locked rule: " + e.Rule
+}
+
 type approveModeSyntaxError struct{}
 
 func (approveModeSyntaxError) Error() string {
-	return "usage: approve mode <session> <" + approval.ModeNames("|") + ">"
+	return "usage: approve mode <session> <" + clitext.Pipes(approval.ModeNames()) + ">"
 }
 
 type unknownModeError struct {
@@ -132,7 +187,7 @@ type unknownModeError struct {
 }
 
 func (e *unknownModeError) Error() string {
-	return fmt.Sprintf("unknown mode %q: %s", e.Mode, approval.ModeNames(", "))
+	return fmt.Sprintf("unknown mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
 }
 
 var (
@@ -349,14 +404,14 @@ func (e *unsupportedEffortError) Error() string {
 	if len(e.Offered) == 0 {
 		return fmt.Sprintf("model %q takes no effort level, drop --effort", e.Model)
 	}
-	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, strings.Join(e.Offered, ", "))
+	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, clitext.Choices(e.Offered).Text(i18n.English))
 }
 
 func (e *unsupportedEffortError) render(messages *hostMessages, lang i18n.Language) string {
 	if len(e.Offered) == 0 {
 		return messages.text(lang, msgModelEffortNone, map[string]any{modelParam: e.Model})
 	}
-	return messages.text(lang, msgModelEffortUnsupported, map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": strings.Join(e.Offered, ", ")})
+	return messages.text(lang, msgModelEffortUnsupported, map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": clitext.Choices(e.Offered).Text(lang)})
 }
 
 type effortNeedsModelError struct {
@@ -554,7 +609,7 @@ type roleRequiredError struct {
 }
 
 func (e *roleRequiredError) Error() string {
-	return "name a role: one of " + strings.Join(e.Grantable, ", ")
+	return "name a role: one of " + clitext.Choices(e.Grantable).Text(i18n.English)
 }
 
 type unknownRoleError struct {
@@ -563,7 +618,7 @@ type unknownRoleError struct {
 }
 
 func (e *unknownRoleError) Error() string {
-	return fmt.Sprintf("unknown role %q: grant one of %s", e.Role, strings.Join(e.Grantable, ", "))
+	return fmt.Sprintf("unknown role %q: grant one of %s", e.Role, clitext.Choices(e.Grantable).Text(i18n.English))
 }
 
 type scheduleExistsError struct {

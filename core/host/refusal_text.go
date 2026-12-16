@@ -60,6 +60,8 @@ func refusalMessage(refusal authz.Refusal) (clitext.Key, clitext.Params, bool) {
 		return clitext.HostFaultRefusalSessionAlone, clitext.Params{clitext.ParamVerb: refusal.Verb}, true
 	case authz.RefusalSessionUnnamed:
 		return clitext.HostFaultRefusalSessionUnnamed, clitext.Params{clitext.ParamVerb: refusal.Verb}, true
+	case authz.RefusalNoPrincipal:
+		return clitext.HostFaultRefusalNoPrincipal, clitext.Params{clitext.ParamVerb: refusal.Verb}, true
 	case authz.RefusalNone:
 	}
 	return "", nil, false

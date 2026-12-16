@@ -42,15 +42,15 @@ const nilErrorText = "<nil>"
 type messageKey string
 
 type hostMessages struct {
-	catalog    func() (*i18n.Catalog, error)
-	sshVersion *runner.SSHVersion
-	gitRefusal *clitext.Messages
+	catalog     func() (*i18n.Catalog, error)
+	sshVersion  *runner.SSHVersion
+	cliMessages *clitext.Messages
 }
 
 var embeddedHostCatalog = sync.OnceValues(buildHostCatalog)
 
 func newHostMessages() *hostMessages {
-	return &hostMessages{catalog: embeddedHostCatalog, sshVersion: runner.NewSSHVersion(), gitRefusal: clitext.NewMessages()}
+	return &hostMessages{catalog: embeddedHostCatalog, sshVersion: runner.NewSSHVersion(), cliMessages: clitext.NewMessages()}
 }
 
 // Messages is the catalogue owner a caller keeps for as long as it renders host errors.
@@ -136,7 +136,7 @@ func causeDetailText(messages *hostMessages, lang i18n.Language, cause any) stri
 }
 
 func (m *hostMessages) causeSeparator(lang i18n.Language) string {
-	text, err := m.gitRefusal.Text(lang, clitext.DetailCause, nil)
+	text, err := m.cliMessages.Text(lang, clitext.DetailCause, nil)
 	if err != nil {
 		return ": "
 	}
@@ -231,7 +231,7 @@ func localizedPart(messages *hostMessages, lang i18n.Language, err error) (strin
 	if failure, found := errors.AsType[worktree.FailureError](err); found {
 		return failure.Error(), failure.Text(lang), true
 	}
-	if english, local, found := messages.gitRefusal.GitRefusal(lang, err); found {
+	if english, local, found := messages.cliMessages.GitRefusal(lang, err); found {
 		return english, local, true
 	}
 	return "", "", false
@@ -241,7 +241,9 @@ func isNilLocalizable(localizable localizableError) bool {
 	switch typed := localizable.(type) {
 	case *hostWrapError:
 		return typed == nil
-	case *requestNotWaitingError:
+	case *hostRefusalError:
+		return typed == nil
+	case *sessionNotCheckpointableError:
 		return typed == nil
 	case *hostNameRequiredError:
 		return typed == nil

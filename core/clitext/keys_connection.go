@@ -9,6 +9,7 @@ const (
 	CmdParamConnectionRef                 = "cli.help.param.connection.ref"
 	CmdParamConnectionOwner               = "cli.help.param.connection.owner"
 	CmdParamConnectionDefault             = "cli.help.param.connection.default"
+	CmdParamConnectionSubscription        = "cli.help.param.connection.subscription"
 	CmdParamConnectionOAuth               = "cli.help.param.connection.token"
 	CmdHelpConnectionRevoke               = "cli.help.cmd.connection.revoke"
 	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
@@ -56,6 +57,7 @@ const (
 	HostFaultAccessNotOwner               = "cli.host.fault.access_not_owner"
 	HostFaultAccessSession                = "cli.host.fault.access_session"
 	HostFaultConnectionRequestLevel       = "cli.host.fault.connection_request_level"
+	HostFaultConnectionLevelUnknown       = "cli.host.fault.connection_level_unknown"
 	CmdParamConnectionAccess              = "cli.help.param.connection.access"
 	CmdParamConnectionShared              = "cli.help.param.connection.shared"
 	HostConnectionShareAdded              = "cli.host.connection.share_added"
@@ -88,6 +90,7 @@ func connectionKeys() map[Key][]string {
 		CmdParamConnectionRef:                 nil,
 		CmdParamConnectionOwner:               nil,
 		CmdParamConnectionDefault:             nil,
+		CmdParamConnectionSubscription:        nil,
 		CmdParamConnectionOAuth:               nil,
 		CmdHelpConnectionRevoke:               nil,
 		CmdHelpConnectionLog:                  nil,
@@ -137,8 +140,9 @@ func connectionKeys() map[Key][]string {
 		HostFaultAccessDenied:                 nil,
 		HostFaultAccessNotOwner:               nil,
 		HostFaultAccessSession:                nil,
-		HostFaultConnectionRequestLevel:       nil,
-		CmdParamConnectionAccess:              nil,
+		HostFaultConnectionRequestLevel:       {ParamChoices},
+		HostFaultConnectionLevelUnknown:       nil,
+		CmdParamConnectionAccess:              {ParamChoices},
 		CmdParamConnectionShared:              nil,
 		HostConnectionShareListEmpty:          nil,
 		HostFaultConnectionRight:              nil,
@@ -146,7 +150,7 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionNotMember:          nil,
 		HostFaultConnectionRawLevel:           nil,
 		HostFaultConnectionShareTarget:        nil,
-		HostFaultConnectionShareLevel:         nil,
+		HostFaultConnectionShareLevel:         {ParamChoices},
 		HostFaultConnectionShareKind:          nil,
 		HostFaultConnectionShareUnknown:       nil,
 		HostFaultConnectionShareTargetUnknown: nil,

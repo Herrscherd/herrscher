@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -446,9 +447,13 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
 	sessions := st.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
+	bases := newRepoBases()
 	for idx := range sessions {
 		live := sessions[idx]
-		sum := folds.Summary(state.TranscriptPath(partDir, live.Name))
+		path := state.TranscriptPath(partDir, live.Name)
+		sum := folds.Summary(path)
+		launched := folds.Tally(path)
+		branch := localBranch(ctx, branches, live)
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
@@ -463,6 +468,8 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			Archived:           live.Archived,
 			Resumable:          live.ResumeToken != "",
 			LastTs:             sum.LastTs,
+			LaunchedAt:         launched.StartedAt,
+			ToolAccess:         approval.ToolAccessOf(live.Approvals),
 			ContextTokens:      sum.ContextTokens,
 			Dir:                sessionDir(live),
 			AutoCompactPercent: policy.percentFor(live),
@@ -471,8 +478,10 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			PullRequest:        sessionPullRequest(live),
 			Base:               live.Base,
 			Host:               live.Host,
-			Branch:             localBranch(ctx, branches, live),
+			Branch:             branch,
 			Account:            live.Account,
+			BranchCommits:      branchCommits(ctx, live, branch, bases),
+			MessageCount:       messageCount(ctx, folds, state.TranscriptPath(partDir, live.Name)),
 		})
 	}
 	return out

@@ -84,7 +84,7 @@ func signInFamilies(signIns []host.SignInConnections) string {
 	if len(families) == 0 {
 		return forgeport.Name()
 	}
-	return strings.Join(families, "|")
+	return clitext.Pipes(families)
 }
 
 func connectUsage(messages *clitext.Messages, lang i18n.Language) error {

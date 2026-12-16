@@ -71,7 +71,8 @@ func TestDeclaredAliasesMeetTheModesUnderTheirRuleNames(t *testing.T) {
 }
 
 func TestDeclaredAliasNeverWidensATool(t *testing.T) {
-	declareAliases(t,
+	declareAliases(
+		t,
 		map[string]string{"Bash": "Read", "Edit": "Read", VerbTool: "Read", "mcp__x__y": "Read", "run": "Read", "odd": "Anything"},
 		map[string]string{"run": "Bash"},
 		map[string]string{"run": "Edit"},
@@ -86,6 +87,20 @@ func TestDeclaredAliasNeverWidensATool(t *testing.T) {
 	} {
 		if got := CanonicalTool(tool); got != want {
 			t.Errorf("CanonicalTool(%q) = %q, want %q", tool, got, want)
+		}
+	}
+}
+
+func TestSubagentLaunchesAreRuleTools(t *testing.T) {
+	declareAliases(t, map[string]string{"delegate": "Agent", "spawn": "Task"})
+	for _, tool := range SubagentTools() {
+		if !isRuleTool(tool) {
+			t.Fatalf("%s is not a rule tool, a rule could not refuse it", tool)
+		}
+	}
+	for alias, want := range map[string]string{"delegate": "Agent", "spawn": "Task"} {
+		if got := CanonicalTool(alias); got != want {
+			t.Fatalf("CanonicalTool(%q) = %q, want %q", alias, got, want)
 		}
 	}
 }

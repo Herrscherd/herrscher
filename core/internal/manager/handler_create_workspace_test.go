@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,33 +19,33 @@ import (
 
 func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
 	tests := []struct {
-		name       string
-		instanceID string
-		homeType   string
-		setHome    state.HomeRef
-		logical    string
-		wantTitle  string
+		name        string
+		instanceID  string
+		channelKind string
+		setHome     state.HomeRef
+		logical     string
+		wantTitle   string
 	}{
 		{
-			name:       "category-namespaced",
-			instanceID: "alice",
-			homeType:   "",
-			setHome:    state.HomeRef{ID: "cat1", Type: "category"},
-			logical:    "foo",
-			wantTitle:  "alice__foo",
+			name:        "category-namespaced",
+			instanceID:  "alice",
+			channelKind: "",
+			setHome:     state.HomeRef{ID: "cat1", Type: "category"},
+			logical:     "foo",
+			wantTitle:   "alice__foo",
 		},
 		{
-			name:       "forum-namespaced",
-			instanceID: "bob",
-			homeType:   "forum",
-			setHome:    state.HomeRef{ID: "f1", Type: "forum"},
-			logical:    "foo",
-			wantTitle:  "forum:bob__foo",
+			name:        "forum-namespaced",
+			instanceID:  "bob",
+			channelKind: "forum",
+			setHome:     state.HomeRef{ID: "f1", Type: "forum"},
+			logical:     "foo",
+			wantTitle:   "forum:bob__foo",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h, d, _, _, _, st := newTestHandler(t, tt.homeType)
+			h, d, _, _, _, st := newTestHandler(t, tt.channelKind)
 			st.InstanceID = tt.instanceID
 			if err := st.SetHome(tt.setHome); err != nil {
 				t.Fatal(err)
@@ -205,6 +206,7 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 
 func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	h, d, sup, _, _, st := newTestHandler(t, "")
+	st.Home = state.TerminalHome()
 	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "ch-123", "channel-id", "123", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create with channel-id failed: %v", err)
@@ -216,19 +218,14 @@ func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	if !ok || sess.ChannelID != "123" || sess.Type != "text" {
 		t.Fatalf("session not bound to the adopted channel: %+v ok=%v", sess, ok)
 	}
+	if !slices.Equal(sess.Gateways, []string{"chat"}) {
+		t.Fatalf("adopted conversation in the terminal home got gateways %v, want the chat gateway by adoption", sess.Gateways)
+	}
 	if len(sup.started) != 1 {
 		t.Fatalf("bridge not started: %+v", sup.started)
 	}
 	if out == "" {
 		t.Fatal("create returned no banner")
-	}
-}
-
-func TestSessionCreateWithoutChannelIDStillNeedsAHome(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	_, err := h.sessionCreateRun(localCtx(), args("name", "plain", "shared", "true"))
-	if err == nil || !strings.Contains(err.Error(), "no home set") {
-		t.Fatalf("err = %v, want the existing no-home error", err)
 	}
 }
 

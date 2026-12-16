@@ -75,31 +75,36 @@ func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(context.Co
 const connectionLabelPrefix = "connection:"
 
 func stampUsage(records []usage.Record, current *state.State, sess state.Session, holdsToken func(connID string) bool) []usage.Record {
-	vendor, account, connection, person := sess.Vendor, sess.Account, sess.Connection, sess.Person
+	vendor, account, connection, person, project := sess.Vendor, sess.Account, sess.Connection, sess.Person, sess.Project
 	if live, ok := current.FindSession(sess.Name); ok {
-		vendor, account, connection, person = live.Vendor, live.Account, live.Connection, live.Person
+		vendor, account, connection, person, project = live.Vendor, live.Account, live.Connection, live.Person, live.Project
 	}
 	if account == "" && connection != "" && holdsToken(connection) {
 		account = connectionLabelPrefix + connection
 	}
+	subscription := current.ConnectionSubscription(connection)
 	for index := range records {
 		records[index].Vendor = vendor
 		records[index].Account = account
 		records[index].Person = person
 		records[index].Connection = connection
+		records[index].Project = project
+		records[index].Subscription = subscription
 	}
 	return records
 }
 
 type usageSource struct {
-	ledger        usage.Ledger
-	limits        *usage.LimitsCache
-	accounts      accounts.Store
-	transcripts   *usage.TranscriptIndex
-	prices        *usage.PriceSource
-	mu            sync.Mutex
-	reported      map[string]bool
-	defaultVendor func() string
+	linkedPerson    func() string
+	ledger          usage.Ledger
+	limits          *usage.LimitsCache
+	accounts        accounts.Store
+	transcripts     *usage.TranscriptIndex
+	prices          *usage.PriceSource
+	mu              sync.Mutex
+	reported        map[string]bool
+	defaultVendor   func() string
+	projectSessions func() []state.Session
 }
 
 func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
@@ -232,9 +237,10 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 	if views.rangedErr != nil {
 		slog.Warn("usage ledger not read whole", "err", views.rangedErr)
 	}
-	now := s.ledger.Now()
+	now := s.ledger.LocalNow()
 	spend, notes := s.spend(views.ranged, query, now)
 	limits := <-read
+	s.countProjects(limits)
 	tallied := usage.AttachTallies(limits, views.week)
 	if tallied && views.weekErr != nil {
 		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)
@@ -247,6 +253,7 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 		Limits:             limits,
 		NextTurn:           s.nextTurn(limits),
 		Spend:              spend,
+		Foot:               s.foot(),
 		LedgerTruncated:    views.rangedErr != nil || (tallied && views.weekErr != nil),
 		TranscriptsPending: notes.pending,
 		Unreadable:         notes.unreadable,
@@ -284,12 +291,43 @@ func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {
 func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Time) (usage.Spend, transcriptState) {
 	kept := query.filter(ledger)
 	rows := usage.SessionRows(kept)
-	records, notes := s.withTranscripts(kept, query, now.Add(-query.rng.Span()))
+	records, notes := s.withTranscripts(kept, query, query.rng.Since(now))
 	s.priceCompactions(records)
 	spend := usage.Summarize(records, query.rng, now, query.account)
 	spend.Rows = rows
 	spend.Tools = usage.ToolRows(kept)
 	return spend, notes
+}
+
+func (s *usageSource) todaySpend() (float64, error) {
+	records, err := s.ledger.RecordsFrom(usage.DayStart(s.ledger.LocalNow()))
+	if s.prices != nil {
+		book := s.prices.Book()
+		book.Price(records)
+	}
+	return usage.CountedSpend(usage.ChargesOf(records), true).Cost, err
+}
+
+func (s *usageSource) foot() contracts.Foot {
+	var foot contracts.Foot
+	today, err := s.todaySpend()
+	if err != nil {
+		slog.Warn("usage: today not read whole, its spend is short", "err", err)
+	}
+	foot.SpendToday = today
+	if s.linkedPerson != nil {
+		foot.LinkedPerson = s.linkedPerson()
+	}
+	return foot
+}
+
+func (s *usageSource) daySpend(countSubscriptions bool) (float64, error) {
+	records, err := s.ledger.Records(usage.Range24h)
+	if s.prices != nil {
+		book := s.prices.Book()
+		book.Price(records)
+	}
+	return usage.CountedSpend(usage.ChargesOf(records), countSubscriptions).Cost, err
 }
 
 func (s *usageSource) priceCompactions(records []usage.Record) {
@@ -320,6 +358,20 @@ func (s *usageSource) withTranscripts(kept []usage.Record, query usageQuery, sin
 		pending:    !view.Scanned,
 		unreadable: view.Unreadable,
 		priced:     !book.Empty() || len(view.Records) == 0,
+	}
+}
+
+func (s *usageSource) countProjects(limits []usage.AccountLimits) {
+	if s.projectSessions == nil {
+		return
+	}
+	profiles, err := s.accounts.List()
+	if err != nil {
+		slog.Warn("usage: account profiles unreadable, project counts may read zero", "err", err)
+	}
+	counts := projectCountsByAccount(s.projectSessions(), profiles)
+	for index := range limits {
+		limits[index].ProjectCount = counts[usage.AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}]
 	}
 }
 
@@ -394,7 +446,7 @@ func limitReader(settings []contracts.Setting, read contracts.LimitReader, geten
 }
 
 func usageVerb(source *usageSource) contracts.Cmd {
-	return contracts.New(usageVerbName).
+	return contracts.New(usageVerbName).Reads().
 		Help(clitext.CmdHelpUsage).
 		Param(usageParamRange, clitext.CmdHelpUsageRange, false).
 		Param(usageParamAccount, clitext.CmdHelpUsageAccount, false).

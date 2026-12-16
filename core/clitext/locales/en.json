@@ -75,6 +75,11 @@
     "other": "list the models the compiled backends offer"
   },
   {
+    "id": "cli.usage.attach",
+    "description": "Usage line: attach",
+    "other": "follow a session live in the terminal, the same events as session watch"
+  },
+  {
     "id": "cli.usage.serve",
     "description": "Usage line: serve",
     "other": "always-on gateway daemon (24/7)"
@@ -232,7 +237,7 @@
   {
     "id": "cli.plugin_host.flag.category",
     "description": "Help of the --category flag of plugin-host",
-    "other": "plugin category to host (e.g. memory, orchestrator)"
+    "other": "plugin category to host (e.g. {{.Choices}})"
   },
   {
     "id": "cli.plugin_host.flag.nats",
@@ -547,12 +552,12 @@
   {
     "id": "cli.service.usage",
     "description": "Usage line of herrscher service, with its subcommands and flags",
-    "other": "usage: herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
+    "other": "usage: herrscher service <{{.Subcommands}}> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
     "description": "Error: the first argument of herrscher service names no subcommand",
-    "other": "herrscher service: unknown subcommand {{.Name}} (want install|uninstall|status|restart|update)"
+    "other": "herrscher service: unknown subcommand {{.Name}} (want {{.Subcommands}})"
   },
   {
     "id": "cli.service.unexpected_argument",
@@ -1895,7 +1900,7 @@
   {
     "id": "cli.help.param.session.rewind.what",
     "description": "Help of the --what param of the command session rewind",
-    "other": "code, conversation or both"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.session.fork.name",
@@ -2121,6 +2126,36 @@
     "id": "cli.help.cmd.session.watch",
     "description": "Help of the command session watch",
     "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. --history N first replays the last N finished turns from the transcript, --since-turn ID the finished turns after that turn, then the live follow goes on without gap or duplicate. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since; the daemon refuses --history and --since-turn, which only the local CLI replays"
+  },
+  {
+    "id": "cli.help.cmd.attach",
+    "description": "Help of the command attach",
+    "other": "follow a session live in the terminal, the same events as session watch; herrscher attach NAME"
+  },
+  {
+    "id": "cli.help.cmd.session.follow",
+    "description": "Help of the command session follow",
+    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. The binding applies at the next start of the session"
+  },
+  {
+    "id": "cli.help.cmd.session.unfollow",
+    "description": "Help of the command session unfollow",
+    "other": "release a gateway from a session; the binding stops at the next start of the session"
+  },
+  {
+    "id": "cli.help.param.session.follow.gateway",
+    "description": "Help or reply text of a session command, follow gateway",
+    "other": "the gateway kind to bind or release, such as chat"
+  },
+  {
+    "id": "cli.help.param.session.follow.mode",
+    "description": "Help or reply text of a session command, follow mode",
+    "other": "mirror (default) keeps the other gateways, transfer releases them"
+  },
+  {
+    "id": "cli.help.param.session.follow.level",
+    "description": "Help or reply text of a session command, follow level",
+    "other": "all (default) or agreements, for agreements and end of turn only"
   },
   {
     "id": "cli.help.cmd.session.history",
@@ -2611,7 +2646,7 @@
   {
     "id": "cli.help.cmd.agent.set_reply",
     "description": "Help of the command agent set-reply",
-    "other": "set when an agent answers: mention, channels or never; channels are gateway:conversation ids given after the rule"
+    "other": "set when an agent answers: {{.Choices}}; channels are gateway:conversation ids given after the rule"
   },
   {
     "id": "cli.help.cmd.set.home",
@@ -2816,7 +2851,7 @@
   {
     "id": "cli.help.param.session.switch.handoff",
     "description": "Help of the --handoff param of the command session switch",
-    "other": "none|full|summary context handoff"
+    "other": "{{.Choices}} context handoff"
   },
   {
     "id": "cli.help.param.session.set_budget.cost-cap",
@@ -2901,7 +2936,7 @@
   {
     "id": "cli.help.param.agent.set_reply.rule",
     "description": "Help of the --rule param of the command agent set-reply",
-    "other": "mention, channels or never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.set.home.channel",
@@ -2916,7 +2951,7 @@
   {
     "id": "cli.help.param.set.lang.lang",
     "description": "Help of the --lang param of the command set lang",
-    "other": "en, fr or auto"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.service.update.no-pull",
@@ -3061,7 +3096,7 @@
   {
     "id": "cli.host.err.unknown_reply_rule",
     "description": "Reply of a host command, err unknown reply rule",
-    "other": "unknown reply rule, use mention, channels or never"
+    "other": "unknown reply rule, use {{.Choices}}"
   },
   {
     "id": "cli.host.err.bad_channel",
@@ -3283,6 +3318,36 @@
     "id": "cli.host.role.holds",
     "description": "Reply of a host command, role holds",
     "other": "{{.Principal}} holds \"{{.Role}}\""
+  },
+  {
+    "id": "cli.host.role.undefined",
+    "description": "Role description, the name is not a role herrscher defines",
+    "other": "no role: herrscher decides nothing, and the gateway's own rules stand alone"
+  },
+  {
+    "id": "cli.host.role.runs_all",
+    "description": "Role description, the role runs every verb",
+    "other": "runs everything"
+  },
+  {
+    "id": "cli.host.role.runs",
+    "description": "Role description, the verbs the role runs; Verbs is the list",
+    "other": "runs {{.Verbs}}"
+  },
+  {
+    "id": "cli.host.role.plugins",
+    "description": "Role description, appended when plugins contribute verbs to the role",
+    "other": ", and the verbs plugins contribute"
+  },
+  {
+    "id": "cli.host.role.connector_reads",
+    "description": "Role description, appended when the role reads every connector",
+    "other": ", and the reads of every connector"
+  },
+  {
+    "id": "cli.host.role.never",
+    "description": "Role description, the verbs the role never runs; Verbs is the list",
+    "other": "never runs {{.Verbs}}"
   },
   {
     "id": "cli.host.models.discovery_static",
@@ -3693,12 +3758,22 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "the model did not answer low, medium or high"
+    "other": "the model did not answer with {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.risk_answer_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (réponse de risque inconnue)",
+    "other": "the model did not answer with a known risk level"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what must be code, conversation or both"
+    "other": "--what must be {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.what_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (valeur de --what inconnue)",
+    "other": "--what takes an unknown value"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -3733,7 +3808,7 @@
   {
     "id": "cli.host.fault.not_checkpointable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
-    "other": "has no checkpoints: it runs in no worktree of its own"
+    "other": "has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",
@@ -3834,6 +3909,16 @@
     "id": "cli.host.fault.approve_rule_uses_rules",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_locked",
+    "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
+    "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"
+  },
+  {
+    "id": "cli.host.fault.connection_auth_conflict",
+    "description": "Erreur de connection add : --subscription et --token sont deux modes d authentification",
+    "other": "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription"
   },
   {
     "id": "cli.host.fault.seed_without_approval_desk",
@@ -4413,12 +4498,12 @@
   {
     "id": "cli.help.cmd.session.lang",
     "description": "Aide d'une commande de session (session lang)",
-    "other": "set the language of a session's errors and replies: en, fr or auto"
+    "other": "set the language of a session's errors and replies: {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
-    "other": "en, fr or auto (auto follows the operator language)"
+    "other": "{{.Choices}} (auto follows the operator language)"
   },
   {
     "id": "cli.host.session.lang.set",
@@ -4992,6 +5077,11 @@
     "other": "90 days"
   },
   {
+    "id": "cli.spend.range.month",
+    "description": "Usage period name: month from the first day",
+    "other": "month to date"
+  },
+  {
     "id": "cli.spend.estimate",
     "description": "Usage report note: the cost is an estimate at the API rate",
     "other": "API rate estimate"
@@ -5187,7 +5277,7 @@
   {
     "id": "cli.help.cmd.usage.range",
     "description": "Help of the usage --range parameter",
-    "other": "the period to report: 24h, 7d, 30d or 90d"
+    "other": "the period to report: 24h, 7d, 30d, month or 90d"
   },
   {
     "id": "cli.help.cmd.usage.account",
@@ -5202,12 +5292,12 @@
   {
     "id": "cli.spend.range_unknown",
     "description": "Error for a --range value that is not a period, Name is the value given",
-    "other": "unknown period {{.Name}}, use 24h, 7d, 30d or 90d"
+    "other": "unknown period {{.Name}}, use 24h, 7d, 30d, month or 90d"
   },
   {
     "id": "cli.spend.mode_unknown",
     "description": "Error for a usage view that is not limits, cost, tokens or compaction, Name is the word given",
-    "other": "unknown usage view {{.Name}}, use limits, cost, tokens or compaction"
+    "other": "unknown usage view {{.Name}}, use {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -6204,6 +6294,51 @@
     "other": "workspace repository name, by default the repository of the project"
   },
   {
+    "id": "cli.help.cmd.worktree.delete_branch",
+    "description": "Help of the command worktree delete-branch",
+    "other": "delete a local branch already merged into the base, refused when it is checked out in a worktree or not merged"
+  },
+  {
+    "id": "cli.help.param.worktree.delete_branch.branch",
+    "description": "Help of the --branch param of the command worktree delete-branch",
+    "other": "name of the local branch to delete"
+  },
+  {
+    "id": "cli.worktree.delete_branch.unknown",
+    "description": "Error: the branch is not a local branch of the repository",
+    "other": "branch {{.Name}} is not a local branch of the repository"
+  },
+  {
+    "id": "cli.worktree.delete_branch.checked_out",
+    "description": "Error: the branch is checked out in a worktree and cannot be deleted",
+    "other": "branch {{.Name}} is checked out in a worktree and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.not_merged",
+    "description": "Error: the branch has commits that are not merged into the base",
+    "other": "branch {{.Name}} is not merged into the base and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.no_base",
+    "description": "Error: no base branch is known to check that the branch is merged",
+    "other": "no base branch is known, so {{.Name}} cannot be checked as merged"
+  },
+  {
+    "id": "cli.worktree.base_stale",
+    "description": "Error: origin's default branch names no commit, so no base is used",
+    "other": "origin's default branch names no commit, so no base is used for {{.Name}}; reset it with git remote set-head origin -a"
+  },
+  {
+    "id": "cli.worktree.delete_branch.bad_name",
+    "description": "Error: the name is not a valid branch name, so the branch is refused",
+    "other": "branch {{.Name}} is not a valid branch name and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.moved",
+    "description": "Error: the branch moved between its check and its deletion, so it is kept",
+    "other": "branch {{.Name}} moved while it was checked, so it is kept"
+  },
+  {
     "id": "cli.help.cmd.session.pr.show",
     "description": "Help of the command session pr show",
     "other": "show the pull request the daemon recorded for the session, without asking the forge"
@@ -6222,6 +6357,11 @@
     "id": "cli.help.cmd.session.changes",
     "description": "Help of the command session changes",
     "other": "diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included"
+  },
+  {
+    "id": "cli.help.param.session.changes.summary",
+    "description": "Help of the --summary param of the command session changes",
+    "other": "return only the file list and totals, with no patch text"
   },
   {
     "id": "cli.session.create.base_ignored_shared",
@@ -6452,6 +6592,11 @@
     "id": "cli.session.push.failed",
     "description": "Error: git could not push the branch",
     "other": "git could not push the branch of session {{.Name}}"
+  },
+  {
+    "id": "cli.session.push.stale_origin_head",
+    "description": "Warning: origin's default branch names no commit, so it protects nothing in this push",
+    "other": "origin's default branch names no commit, so it is not protected from this push; reset it with git remote set-head origin -a"
   },
   {
     "id": "cli.help.cmd.session.pr.status",
@@ -7111,7 +7256,7 @@
   {
     "id": "cli.help.param.session.issue.state",
     "description": "Help of the parameter state of session issue list",
-    "other": "open (default) or closed"
+    "other": "{{.Choices}} (open by default)"
   },
   {
     "id": "cli.help.param.session.issue.labels",
@@ -7136,7 +7281,7 @@
   {
     "id": "cli.session.issue.bad_state",
     "description": "Refusal of an issue state other than open or closed",
-    "other": "{{.State}} is not an issue state: open or closed"
+    "other": "{{.State}} is not an issue state: {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.session.issue.open",
@@ -7176,7 +7321,7 @@
   {
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
-    "other": "report each section of the setup as ok, warning, bad or off, without changing anything"
+    "other": "report each section of the setup as {{.Choices}}, without changing anything"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -8078,6 +8223,36 @@
     "other": "the device listener needs a host that devices reach, such as 192.0.2.10 in deviceListen, not an empty or unspecified address"
   },
   {
+    "id": "cli.host.fault.follow_mode",
+    "description": "Error of a host command, follow mode unknown",
+    "other": "the follow mode is mirror or transfer"
+  },
+  {
+    "id": "cli.host.fault.follow_level",
+    "description": "Error of a host command, follow level unknown",
+    "other": "the notification level is all or agreements"
+  },
+  {
+    "id": "cli.host.fault.follow_gateway",
+    "description": "Error of a host command, gateway unknown",
+    "other": "no gateway of this kind is installed"
+  },
+  {
+    "id": "cli.host.fault.follow_unbound",
+    "description": "Error of a host command, gateway not bound",
+    "other": "this gateway does not follow the session"
+  },
+  {
+    "id": "cli.host.fault.follow_unlinked",
+    "description": "Error of a host command, session linked to no person",
+    "other": "this session is linked to no person, so it cannot be followed"
+  },
+  {
+    "id": "cli.host.fault.device_platform_unknown",
+    "description": "Error of a host command, device platform unknown",
+    "other": "the platform of a device is computer or phone"
+  },
+  {
     "id": "cli.host.device.approved",
     "description": "Reply of a host command, approved",
     "other": "{{.Name}} ({{.ID}}) is approved as `{{.Role}}`. Key fingerprint {{.Fingerprint}}."
@@ -8271,6 +8446,11 @@
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
     "other": "the role the device is granted once approved, one of the grantable roles; viewer by default"
+  },
+  {
+    "id": "cli.help.param.device.pair.platform",
+    "description": "Help or reply text of a device command, pair platform",
+    "other": "the platform of the device, computer or phone; computer by default"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -8506,7 +8686,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "set the access of an agent on an instance: none, read, write or send"
+    "other": "set the access of an agent on an instance: {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8551,7 +8731,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read, write or send"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8581,7 +8761,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "the access of every agent the instance does not name: none, read, write or send"
+    "other": "the access of every agent the instance does not name: {{.Choices}}"
   },
   {
     "id": "cli.host.connector.none",
@@ -9323,7 +9503,7 @@
   {
     "id": "cli.help.param.mcp.transport",
     "description": "Help of the --transport param of mcp add",
-    "other": "the transport: stdio, http or sse; by default stdio with a command and http with a URL"
+    "other": "the transport: {{.Choices}}; by default stdio with a command and http with a URL"
   },
   {
     "id": "cli.help.param.mcp.env",
@@ -9534,7 +9714,7 @@
   {
     "id": "cli.mcp.error.transport",
     "description": "Refusal of a transport the registry does not support, Transport is the transport given",
-    "other": "transport {{.Transport}} is not supported, use stdio, http or sse"
+    "other": "transport {{.Transport}} is not supported, use {{.Choices}}"
   },
   {
     "id": "cli.mcp.error.args",
@@ -9840,6 +10020,11 @@
     "id": "cli.host.fault.refusal_no_role",
     "description": "Error of a host command: no role at all may run the verb; names the verb",
     "other": "herrscher: `{{.Verb}}` is not something any role may run."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_principal",
+    "description": "Error of a host command: the call names no identity, so it may not run a verb that changes something; names the verb",
+    "other": "herrscher: `{{.Verb}}` needs a caller that names an identity, since a call without one runs no verb that changes anything."
   },
   {
     "id": "cli.host.fault.refusal_no_level",
@@ -10290,6 +10475,11 @@
     "other": "make the new connection the default of its owner and type"
   },
   {
+    "id": "cli.help.param.connection.subscription",
+    "description": "Help of the connection subscription flag: the connection is a subscription login, its usage counts as subscription",
+    "other": "declare the connection as a subscription login: its usage is valued at API price and counts toward the caps only when subscriptions are counted"
+  },
+  {
     "id": "cli.host.connection.default",
     "description": "Reply of a connection command, a connection became the default; ID is its identifier",
     "other": "{{.ID}} is now the default connection of its owner and type"
@@ -10322,7 +10512,7 @@
   {
     "id": "cli.help.cmd.connection.share",
     "description": "Partage : cli.help.cmd.connection.share",
-    "other": "give a person the use of a connection at a level: only its owner or a holder of Gérer does it"
+    "other": "give a person the use of a connection at a level: only its owner or a holder of the manage right does it"
   },
   {
     "id": "cli.help.cmd.connection.unshare",
@@ -10352,12 +10542,12 @@
   {
     "id": "cli.host.fault.access_not_owner",
     "description": "Partage : cli.host.fault.access_not_owner",
-    "other": "herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question"
+    "other": "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question"
   },
   {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
-    "other": "the level granted: lire, écrire, envoyer or administrer"
+    "other": "the level granted: {{.Choices}}"
   },
   {
     "id": "cli.help.param.connection.shared",
@@ -10388,12 +10578,12 @@
   {
     "id": "cli.host.fault.connection_log_right",
     "description": "Refusal to read a connection log without the Gérer right on the connection",
-    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin"
+    "other": "herrscher: reading this connection's log needs the manage right on the connection: its owner, a holder of the highest shared level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
-    "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
+    "other": "herrscher: this verb needs the manage right on the connection: its owner, a holder of the administrer level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_not_shared",
@@ -10418,7 +10608,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level; the levels are {{.Choices}}"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -10508,7 +10698,7 @@
   {
     "id": "cli.help.param.mcp.rule",
     "description": "Help of the --rule parameter of mcp rule",
-    "other": "auto, ask or never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.mcp.tool_rule.set",
@@ -10557,8 +10747,8 @@
   },
   {
     "id": "cli.mcp.error.tool_rule",
-    "description": "Refusal of mcp rule with a rule other than auto, ask or never",
-    "other": "rule {{.Rule}} is not auto, ask or never"
+    "description": "Refusal of mcp rule with a rule that names no tool rule",
+    "other": "rule {{.Rule}} is not {{.Choices}}"
   },
   {
     "id": "cli.mcp.list.agent_weight",
@@ -11279,7 +11469,7 @@
   {
     "id": "cli.usage.usage",
     "description": "Usage line: usage",
-    "other": "limits, spend, tokens and compaction of a period"
+    "other": "{{.Views}} of a period"
   },
   {
     "id": "cli.usage.group.plugins",
@@ -11304,7 +11494,12 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
-    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level for this connection, the levels are {{.Choices}}"
+  },
+  {
+    "id": "cli.host.fault.connection_level_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (niveau inconnu, sentinelle)",
+    "other": "unknown level for this connection"
   },
   {
     "id": "cli.help.cmd.agent.rename",
@@ -11524,7 +11719,7 @@
   {
     "id": "cli.help.param.org.role",
     "description": "Aide, paramètre du rôle d'une invitation",
-    "other": "the role of the invitee: admin or membre (membre by default)"
+    "other": "the role of the invitee: {{.Choices}} (membre by default)"
   },
   {
     "id": "cli.help.param.connection.to",
@@ -11608,8 +11803,13 @@
   },
   {
     "id": "cli.host.fault.org_role_word",
-    "description": "Error of an org verb: the role word is neither admin nor membre",
-    "other": "herrscher: the organisation role is neither admin nor membre"
+    "description": "Error of an org verb: the role word is not a known role",
+    "other": "herrscher: the organisation role is not a known role"
+  },
+  {
+    "id": "cli.host.fault.org_role_invalid",
+    "description": "Error of an org verb: the role word is not one of the roles the verb accepts, listed in the text",
+    "other": "herrscher: the organisation role must be {{.Choices}}"
   },
   {
     "id": "cli.host.fault.org_target_wrong",
@@ -11809,7 +12009,7 @@
   {
     "id": "cli.help.cmd.approve.defaults",
     "description": "Help of the command approve defaults",
-    "other": "show or set the daemon's execution defaults: approval wait, default approval mode and default session cost cap"
+    "other": "show or set the daemon's execution defaults: approval wait, default approval mode, default session cost cap, day cost cap, sub-agents and subscription usage"
   },
   {
     "id": "cli.help.param.approve.defaults.wait",
@@ -11833,8 +12033,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap",
-    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap)"
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -11850,5 +12050,30 @@
     "id": "cli.host.fault.execution_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
     "other": "approve defaults is reserved to the operator: a session cannot change the daemon's defaults"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.day_cost",
+    "description": "Help of the parameter approve defaults --day-cost",
+    "other": "default spend cap over the last 24 hours of new sessions, 0 for none"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subagents",
+    "description": "Help of the parameter approve defaults --subagents",
+    "other": "on or off: whether sessions may start sub-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subscriptions",
+    "description": "Help of the parameter approve defaults --subscriptions",
+    "other": "on or off: whether usage of subscription accounts counts toward the day and session caps and toward the session and cohort token caps, valued at API prices"
+  },
+  {
+    "id": "cli.host.fault.execution_day",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond journalier hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "invalid day cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_switch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
+    "other": "invalid switch \"{{.Value}}\": it must be on or off"
   }
 ]

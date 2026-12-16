@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"errors"
 	"slices"
 	"testing"
 )
@@ -8,32 +9,44 @@ import (
 func TestParseGateways(t *testing.T) {
 	def := []string{"chat"}
 	cases := []struct {
-		name         string
-		list         string
-		terminalOnly bool
-		defaults     []string
-		want         []string
+		name     string
+		list     string
+		chat     bool
+		defaults []string
+		want     []string
 	}{
-		{"default falls back to injected", "", false, def, []string{"chat"}},
-		{"terminal only flag", "", true, def, []string{"terminal"}},
-		{"explicit list", "chat,terminal", false, def, []string{"chat", "terminal"}},
-		{"trims and drops empties", " chat , , terminal ", false, def, []string{"chat", "terminal"}},
-		{"dedups", "chat,chat", false, def, []string{"chat"}},
-		{"flag wins over empty list only", "chat,terminal", true, def, []string{"chat", "terminal"}},
-		{"bare comma defaults", ",", false, def, []string{"chat"}},
-		{"all empty separators default", " , , ", false, def, []string{"chat"}},
-		{"case insensitive", "Chat", false, def, []string{"chat"}},
-		{"drops invalid path entry", "../chat,terminal", false, def, []string{"terminal"}},
-		{"drops invalid charset", "bad kind!,chat", false, def, []string{"chat"}},
-		{"all invalid defaults", "bad kind!", false, def, []string{"chat"}},
-		{"empty defaults yield nothing", "", false, nil, nil},
+		{"default falls back to injected", "", true, def, []string{"chat"}},
+		{"chatless home takes none", "", false, def, nil},
+		{"explicit list", "chat,alpha", true, def, []string{"chat", "alpha"}},
+		{"trims and drops empties", " chat , , alpha ", true, def, []string{"chat", "alpha"}},
+		{"dedups", "chat,chat", true, def, []string{"chat"}},
+		{"bare comma defaults", ",", true, def, []string{"chat"}},
+		{"all empty separators default", " , , ", true, def, []string{"chat"}},
+		{"case insensitive", "Chat", true, def, []string{"chat"}},
+		{"drops invalid path entry", "../chat,alpha", true, def, []string{"alpha"}},
+		{"drops invalid charset", "bad kind!,chat", true, def, []string{"chat"}},
+		{"all invalid defaults", "bad kind!", true, def, []string{"chat"}},
+		{"empty defaults yield nothing", "", true, nil, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := ParseGateways(tc.list, tc.terminalOnly, tc.defaults)
+			got, err := ParseGateways(tc.list, tc.chat, tc.defaults)
+			if err != nil {
+				t.Fatalf("ParseGateways(%q,%v,%v) error %v", tc.list, tc.chat, tc.defaults, err)
+			}
 			if !slices.Equal(got, tc.want) {
-				t.Errorf("ParseGateways(%q,%v,%v) = %v, want %v", tc.list, tc.terminalOnly, tc.defaults, got, tc.want)
+				t.Errorf("ParseGateways(%q,%v,%v) = %v, want %v", tc.list, tc.chat, tc.defaults, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestParseGatewaysRefusesAListForAChatlessHome(t *testing.T) {
+	for _, list := range []string{"terminal", "chat", " , "} {
+		_, err := ParseGateways(list, false, []string{"chat"})
+		var invalid *InvalidValueError
+		if !errors.As(err, &invalid) || invalid.Field != "gateways" {
+			t.Fatalf("ParseGateways(%q) error = %v, want an invalid gateways value", list, err)
+		}
 	}
 }

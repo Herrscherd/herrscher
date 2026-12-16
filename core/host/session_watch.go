@@ -22,8 +22,17 @@ const (
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
 func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
-	return contracts.New(nsSession, "watch").
-		Help(clitext.CmdHelpSessionWatch).
+	return watchVerb(contracts.New(nsSession, "watch"), clitext.CmdHelpSessionWatch, messages, store, journal)
+}
+
+func attachVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
+	return watchVerb(contracts.New("attach"), clitext.CmdHelpAttach, messages, store, journal)
+}
+
+func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
+	return builder.
+		Access(nsSession, contracts.LevelRead).
+		Help(help).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).
 		ValueParam(paramHistory, clitext.CmdParamSessionWatchHistory, false).

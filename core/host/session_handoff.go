@@ -190,6 +190,7 @@ func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
 
 func sessionHandoffVerb(deps handoffDeps) contracts.Cmd {
 	return contracts.New(nsSession, verbHandoff).
+		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionHandoff).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
 		Param(paramTo, clitext.CmdParamSessionHandoffTo, false).

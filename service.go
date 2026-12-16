@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -25,9 +26,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 		return serviceUsageError(messages, lang)
 	}
 	sub := args[0]
-	switch sub {
-	case cmdInstall, "uninstall", cmdStatus, "restart", cmdUpdate:
-	default:
+	if !slices.Contains(serviceSubcommands(), sub) {
 		return unknownSubcommand(messages, lang, sub)
 	}
 
@@ -37,7 +36,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	}
 
 	switch sub {
-	case "restart":
+	case cmdRestart:
 		if err := service.Restart(ctx, messages, cfg); err != nil {
 			return err
 		}
@@ -68,7 +67,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	case cmdInstall:
 		cfg.DefaultCmd = *defaultCmd
 		return service.Install(ctx, messages, cfg)
-	case "uninstall":
+	case cmdUninstall:
 		if err := service.Uninstall(ctx, messages, cfg); err != nil {
 			return err
 		}
@@ -81,12 +80,16 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	}
 }
 
+func serviceSubcommands() []string {
+	return []string{cmdInstall, cmdUninstall, cmdStatus, cmdRestart, cmdUpdate}
+}
+
 func serviceUsageError(messages *clitext.Messages, lang i18n.Language) error {
-	return messages.Failure(lang, errServiceUsage, clitext.ServiceUsage, nil)
+	return messages.Failure(lang, errServiceUsage, clitext.ServiceUsage, clitext.Params{clitext.ParamSubcommands: clitext.Pipes(serviceSubcommands())})
 }
 
 func unknownSubcommand(messages *clitext.Messages, lang i18n.Language, sub string) error {
-	return messages.Failure(lang, errUnknownSubcommand, clitext.ServiceUnknownSubcommand, clitext.Params{clitext.ParamName: strconv.Quote(sub)})
+	return messages.Failure(lang, errUnknownSubcommand, clitext.ServiceUnknownSubcommand, clitext.Params{clitext.ParamName: strconv.Quote(sub), clitext.ParamSubcommands: clitext.Pipes(serviceSubcommands())})
 }
 
 func unexpectedArgument(messages *clitext.Messages, lang i18n.Language, sub, arg string) error {

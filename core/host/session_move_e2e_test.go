@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -88,16 +89,7 @@ func (w *moveWorld) startSession() string {
 
 func isolateMoveHome(t *testing.T) {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE", "GOCACHE").Output()
-	if err != nil {
-		t.Fatalf("go env: %v", err)
-	}
-	dirs := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(dirs) != 2 {
-		t.Fatalf("go env printed %q, want the module and build caches", out)
-	}
-	t.Setenv("GOMODCACHE", dirs[0])
-	t.Setenv("GOCACHE", dirs[1])
+	gitenvtest.IsolateGoCaches(t)
 	t.Setenv("HOME", t.TempDir())
 }
 

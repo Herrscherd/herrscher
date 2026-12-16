@@ -26,7 +26,6 @@ const (
 	kindSchedule    = "schedule"
 	kindProject     = "project"
 	liveSessionKind = "live session"
-	kindTerminal    = "terminal"
 	kindVariable    = "variable"
 	roleSession     = "session"
 	roleLead        = "lead"
@@ -37,5 +36,4 @@ const (
 	keyStatus       = "status"
 	authorSeed      = "seed"
 	valueTrue       = "true"
-	homeTerminalID  = "terminal"
 )

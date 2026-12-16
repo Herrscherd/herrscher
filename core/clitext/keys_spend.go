@@ -75,6 +75,7 @@ const (
 	SpendRange7d                = "cli.spend.range.7d"
 	SpendRange30d               = "cli.spend.range.30d"
 	SpendRange90d               = "cli.spend.range.90d"
+	SpendRangeMonth             = "cli.spend.range.month"
 	SpendEstimate               = "cli.spend.estimate"
 	SpendLedgerTruncated        = "cli.spend.ledger_truncated"
 	SpendUnreadable             = "cli.spend.unreadable"
@@ -144,7 +145,7 @@ func spendKeys() map[Key][]string {
 		CmdHelpUsageAccount:         nil,
 		CmdHelpUsageVendor:          nil,
 		SpendRangeUnknown:           {ParamName},
-		SpendModeUnknown:            {ParamName},
+		SpendModeUnknown:            {ParamName, ParamViews},
 		SpendAccountInvalid:         {ParamName},
 		QuotaColAccount:             nil,
 		QuotaColRemaining:           nil,
@@ -212,6 +213,7 @@ func spendKeys() map[Key][]string {
 		SpendRange7d:                nil,
 		SpendRange30d:               nil,
 		SpendRange90d:               nil,
+		SpendRangeMonth:             nil,
 		SpendEstimate:               nil,
 		SpendLedgerTruncated:        nil,
 		SpendUnreadable:             nil,

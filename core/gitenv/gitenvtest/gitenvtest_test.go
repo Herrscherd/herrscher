@@ -2,9 +2,11 @@ package gitenvtest
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -21,6 +23,31 @@ func TestIsolatedEnvDropsTheProgramsGitWouldRun(t *testing.T) {
 			t.Fatalf("IsolatedEnv keeps %s from the inherited environment", name)
 		}
 	}
+}
+
+func TestGitReadsTheGlobalConfigIsolateGlobalConfigWrote(t *testing.T) {
+	IsolateGlobalConfig(t, "[user]\n\tname = Fixture Global\n")
+	if got := Git(t, t.TempDir(), "config", "--global", "user.name"); got != "Fixture Global" {
+		t.Fatalf("Git read user.name = %q, want the global configuration IsolateGlobalConfig wrote", got)
+	}
+}
+
+func TestIsolatedEnvWithoutIsolationHasNoGlobalConfig(t *testing.T) {
+	env := IsolatedEnv(t)
+	if got := lastValue(env, "GIT_CONFIG_GLOBAL"); got != os.DevNull {
+		t.Fatalf("IsolatedEnv sets GIT_CONFIG_GLOBAL = %q, want %s", got, os.DevNull)
+	}
+}
+
+func lastValue(env []string, name string) string {
+	value := ""
+	for _, entry := range env {
+		key, val, _ := strings.Cut(entry, "=")
+		if key == name {
+			value = val
+		}
+	}
+	return value
 }
 
 func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
@@ -45,17 +72,6 @@ func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
 	if got := strings.TrimSpace(string(out)); got != "" {
 		t.Fatalf("git read the original home's configuration: user.name = %q", got)
 	}
-}
-
-func lastValue(env []string, name string) string {
-	value := ""
-	for _, entry := range env {
-		key, val, _ := strings.Cut(entry, "=")
-		if key == name {
-			value = val
-		}
-	}
-	return value
 }
 
 func TestIsolatedEnvDisablesTheSystemAttributes(t *testing.T) {
@@ -110,5 +126,27 @@ func TestGlobalIgnoreFileHasNoEffect(t *testing.T) {
 	}
 	if got := Git(t, repo, "status", "--porcelain", "--untracked-files=all"); !strings.Contains(got, "?? hidden.txt") {
 		t.Fatalf("the host's global ignore file hid hidden.txt from git status: %q", got)
+	}
+}
+
+func TestRemoveStaleHomesDropsDeadOwnersAndKeepsLiveOnes(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dead := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$")
+	if err := dead.Run(); err != nil {
+		t.Fatal(err)
+	}
+	deadHome := filepath.Join(os.TempDir(), homeDirPrefix+strconv.Itoa(dead.Process.Pid)+"-x")
+	liveHome := filepath.Join(os.TempDir(), homeDirPrefix+strconv.Itoa(os.Getpid())+"-x")
+	for _, dir := range []string{deadHome, liveHome} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	removeStaleHomes()
+	if _, err := os.Stat(deadHome); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stale home of dead pid %d still exists (stat err %v)", dead.Process.Pid, err)
+	}
+	if _, err := os.Stat(liveHome); err != nil {
+		t.Fatalf("home of live pid %d was removed: %v", os.Getpid(), err)
 	}
 }

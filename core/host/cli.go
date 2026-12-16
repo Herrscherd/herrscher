@@ -90,7 +90,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings)); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeListVerb(hostState, worktrees, instID, operatorLogger(options.Warnings))); err != nil {
+	if err := addVerbs(reg, worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeDeleteBranchVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeListVerb(hostState, worktrees, instID, operatorLogger(options.Warnings))); err != nil {
 		return nil, hostDeps{}, err
 	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
@@ -212,6 +212,7 @@ func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, famili
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
+	addListHelp(reg)
 	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
 	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
 	reg.MarkSecret([]string{nsSettings, verbSettingsSet}, paramValue)
@@ -223,7 +224,6 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
-	addApprovalModeHelp(reg)
 	addProjectHelp(reg)
 	return reg
 }
@@ -374,7 +374,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return nil, localizeStoredInstanceError(cliMessages, lang, err)
 	}
 	if options.DefaultGateways == nil {
-		options.DefaultGateways = nonTerminalKinds(gws)
+		options.DefaultGateways = kindsOf(gws)
 	}
 	var home *state.HomeRef
 	if options.Home != nil {

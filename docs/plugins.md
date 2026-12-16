@@ -211,6 +211,12 @@ categories and widgets, and an `icons/` folder of SVG files. A plugin with no
 screen sets nothing. The format and its rules are in the README of
 herrscher-contracts, under "Interface contributed by a plugin".
 
+A `ui.json` may name, in its `brand` field, the SVG of the plugin's mark: the
+desktop app shows it beside the plugin's name in the follow menu, and falls back
+to a generic icon without it. The field needs herrscher-contracts v0.94.0 or
+later: an older host reads `ui.json` strictly and leaves the whole interface out
+when it finds `brand`.
+
 At startup, `contracts.ValidateSettings` runs on every plugin next to the other
 declarations, and an invalid setting refuses the start with the plugin named. A
 screen never stops the daemon: once the registry is complete, `herrscher ui

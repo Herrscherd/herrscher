@@ -141,8 +141,8 @@ func TestSessionListCarriesSubagentSummary(t *testing.T) {
 	if u.ToolCalls != 3 {
 		t.Fatalf("tool_calls = %d, want 3 (2 in t1, 1 in t2)", u.ToolCalls)
 	}
-	if u.Messages != 5 {
-		t.Fatalf("messages = %d, want 5 (2 user, 3 assistant)", u.Messages)
+	if u.Messages != 4 {
+		t.Fatalf("messages = %d, want 4 (2 user, 2 assistant with text)", u.Messages)
 	}
 	if u.LastTurnMs != 8000 {
 		t.Fatalf("last_turn_ms = %d, want 8000 (the two entries of t2 summed)", u.LastTurnMs)

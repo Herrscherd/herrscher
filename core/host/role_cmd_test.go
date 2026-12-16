@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -159,8 +160,9 @@ func TestRoleGrantHelpListsTheGrantableRolesInEachLanguage(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		help := roleGrantParamHelp(t, reg, lang, "role")
-		if !strings.Contains(help, "member, operator, owner, viewer") {
-			t.Fatalf("the role help in %s says %q, without the grantable roles", lang, help)
+		want := clitext.Choices(authz.GrantableRoles()).Text(lang)
+		if !strings.Contains(help, want) {
+			t.Fatalf("the role help in %s says %q, without the grantable roles %q", lang, help, want)
 		}
 	}
 }

@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -111,6 +113,8 @@ type Session struct {
 
 	Gateways []string `json:"gateways,omitempty"`
 
+	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
+
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
@@ -142,18 +146,13 @@ type Session struct {
 	MCPOff []string `json:"mcpOff,omitempty"`
 
 	// Budget caps (0 = uncapped), persisted from contracts.CreateSession.
-	CostCap        float64 `json:"cost_cap,omitempty"`
-	TokenCap       uint64  `json:"token_cap,omitempty"`
-	CompactPercent *int    `json:"compact_percent,omitempty"`
-	CohortCostCap  float64 `json:"cohort_cost_cap,omitempty"`
-	CohortTokenCap uint64  `json:"cohort_token_cap,omitempty"`
-	// PausedReason is non-empty when the session was halted by a budget cap:
-	// "cost" | "tokens" | "cohort_cost" | "cohort_tokens". Cleared on resume.
-	PausedReason string `json:"paused_reason,omitempty"`
+	CostCap        float64     `json:"cost_cap,omitempty"`
+	TokenCap       uint64      `json:"token_cap,omitempty"`
+	CompactPercent *int        `json:"compact_percent,omitempty"`
+	CohortCostCap  float64     `json:"cohort_cost_cap,omitempty"`
+	CohortTokenCap uint64      `json:"cohort_token_cap,omitempty"`
+	PausedReason   PauseReason `json:"paused_reason,omitempty"`
 }
-
-// PausedWorkdirGone is the PausedReason of a session whose folder is missing.
-const PausedWorkdirGone = "workdir_missing"
 
 // BoundGateways returns the gateway kinds this session is bound to.
 func (s Session) BoundGateways() []string {
@@ -188,11 +187,16 @@ type State struct {
 	// back out of the file, and parsing is already the check that runs before a
 	// rule is ever written.
 	Approvals []string `json:"approvals,omitempty"`
+
+	ApprovalRecords map[string]RuleRecord `json:"approvalRecords,omitempty"`
 	// ApprovalTimeout bounds how long a pending request waits for a human.
 	// Empty is five minutes.
 	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
 	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
 	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	DefaultDayCost      float64   `json:"defaultDayCost,omitempty"`
+	SubagentsOff        bool      `json:"subagentsOff,omitempty"`
+	SubscriptionsOff    bool      `json:"subscriptionsOff,omitempty"`
 	Sessions            []Session `json:"sessions"`
 	StatusMessageID     string    `json:"statusMessageID,omitempty"`
 	InstanceID          string    `json:"instanceID,omitempty"`
@@ -295,6 +299,9 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 	defer s.mu.Unlock()
 	if s.Home.ID == "" && home != nil && home.ID != "" {
 		s.Home = *home
+	}
+	if s.Home.ID == "" {
+		s.Home = TerminalHome()
 	}
 	if s.Workspace == "" {
 		s.Workspace = workspace
@@ -504,7 +511,7 @@ func (s *State) FindSession(name string) (Session, bool) {
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name == name {
-			return s.Sessions[idx], true
+			return cloneSession(s.Sessions[idx]), true
 		}
 	}
 	return Session{}, false
@@ -693,7 +700,17 @@ func (s *State) SetStatusMessageID(messageID string) error {
 func (s *State) SnapshotSessions() []Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Session(nil), s.Sessions...)
+	snapshot := make([]Session, 0, len(s.Sessions))
+	for idx := range s.Sessions {
+		snapshot = append(snapshot, cloneSession(s.Sessions[idx]))
+	}
+	return snapshot
+}
+
+func cloneSession(sess Session) Session {
+	sess.Gateways = slices.Clone(sess.Gateways)
+	sess.NotifyLevels = maps.Clone(sess.NotifyLevels)
+	return sess
 }
 
 // QualifiedName maps a logical session name to the name used on global resources

@@ -82,7 +82,7 @@ func (a approvalAnswer) decision() approval.Decision {
 }
 
 type approvalRules interface {
-	AddApprovalRule(rendered string) error
+	AddApprovalRuleFrom(rendered, origin string) error
 }
 
 type approvalLedger interface {
@@ -112,11 +112,12 @@ type approvalTable struct {
 }
 
 func newApprovalTable(warn io.Writer) *approvalTable {
+	messages := newHostMessages()
 	return &approvalTable{
 		m:        make(map[string]*pendingApproval),
-		judge:    registryRiskJudge,
+		judge:    registryRiskJudge(messages.cliMessages),
 		warn:     warningWriter(warn),
-		messages: newHostMessages(),
+		messages: messages,
 		lang:     fixedLanguageSource(i18n.English),
 	}
 }
@@ -419,7 +420,7 @@ func (t *approvalTable) addRule(req approval.Request) {
 		warnTo(t.messages, t.warn, t.lang(), msgApprovalNoRuleStore, displayedRequestParams(req))
 		return
 	}
-	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
+	if err := t.rules.AddApprovalRuleFrom(rule.String(), state.OriginAgreement); err != nil {
 		warnTo(t.messages, t.warn, t.lang(), msgApprovalRuleNotSaved, map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err})
 	}
 }
@@ -485,7 +486,7 @@ func answerApprovalPick(approvals *approvalTable, session, value string) (bool, 
 		return false, nil
 	}
 	if !settleApproval(approvals, approvalID, answer) {
-		return false, &requestNotWaitingError{ID: approvalID}
+		return false, requestNotWaitingRefusal(approvals.messages, approvalID)
 	}
 	return true, nil
 }

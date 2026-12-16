@@ -402,8 +402,14 @@ func checkRotationStillOpens(t *testing.T, dir string, v *Editor) {
 	if err != nil || got != sentinel {
 		t.Fatalf("Value after interrupted rotation = %q, %v", got, err)
 	}
+	if _, err := v.keys.pending().candidates(context.Background()); err != nil {
+		t.Fatalf("a read dropped the pending key: %v", err)
+	}
+	if err := Edit(t.Context(), dir, false, func(*Editor) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := v.keys.pending().candidates(context.Background()); !errors.Is(err, ErrKeyAbsent) {
-		t.Fatalf("pending key not finalized: %v", err)
+		t.Fatalf("pending key not finalized by a write: %v", err)
 	}
 }
 

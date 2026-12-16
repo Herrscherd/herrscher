@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,9 +24,9 @@ const (
 )
 
 var (
-	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
+	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the manage right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
 	errConnectionShareTarget = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are lire, écrire, envoyer and "+string(contracts.LevelAdmin))
+	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionLevelUnknown, "herrscher: unknown level")
 )
 
 type connectionRightError struct {
@@ -38,13 +39,6 @@ func (e connectionRightError) Error() string {
 
 func (e connectionRightError) Unwrap() error {
 	return e.sentinel
-}
-
-func (e connectionRightError) textKey() clitext.Key {
-	if errors.Is(e.sentinel, errConnectionLogRight) {
-		return clitext.HostFaultConnectionLogRight
-	}
-	return clitext.HostFaultConnectionRight
 }
 
 func (h *hub) connectionRightRefusal(ctx context.Context, err error) error {
@@ -62,11 +56,27 @@ func refuseConnectionRight(err error, text func(clitext.Key) (string, error)) er
 	if !found {
 		return err
 	}
-	reason, textErr := text(refusal.textKey())
-	if textErr != nil {
-		reason = refusal.Error()
+	reason := refusal.Error()
+	for _, sentinel := range localized.Sentinels(refusal) {
+		if phrase, textErr := text(sentinel.Key()); textErr == nil {
+			reason = phrase
+			break
+		}
 	}
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
+}
+
+func connectionLevels() []contracts.Level {
+	return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+}
+
+func connectionLevelNames() []string {
+	levels := connectionLevels()
+	names := make([]string, 0, len(levels))
+	for _, level := range levels {
+		names = append(names, string(level))
+	}
+	return names
 }
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {
@@ -129,17 +139,16 @@ func sharePersonOf(input contracts.Input) (string, error) {
 	return person, nil
 }
 
-func shareLevelOf(input contracts.Input) (contracts.Level, error) {
+func shareLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contracts.Level, error) {
 	raw := strings.TrimSpace(input.Get(connAccessParam))
 	if raw == "" {
 		return contracts.LevelRead, nil
 	}
-	switch level := contracts.Level(raw); level {
-	case contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin:
-		return level, nil
-	default:
-		return "", errConnectionShareLevel
+	level := contracts.Level(raw)
+	if !slices.Contains(connectionLevels(), level) {
+		return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionShareLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionShareLevel}
 	}
+	return level, nil
 }
 
 func connectionOperands(input contracts.Input) (string, error) {
@@ -150,7 +159,7 @@ func connectionOperands(input contracts.Input) (string, error) {
 }
 
 func connectionShareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "share").
+	return contracts.New("connection", "share").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionShare).
 		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -168,7 +177,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
-	level, err := shareLevelOf(input)
+	level, err := shareLevelOf(cliMessages, input)
 	if err != nil {
 		return "", err
 	}
@@ -200,7 +209,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 }
 
 func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "unshare").
+	return contracts.New("connection", "unshare").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionUnshare).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(unshareConnection(ctx, cliMessages, lang(), store, relay, input))

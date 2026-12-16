@@ -32,7 +32,7 @@ func TestSessionCreateRollsBackWhenPersistFails(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			d := &fakeChannelAdmin{homeType: tc.home.Type}
+			d := &fakeChannelAdmin{channelKind: tc.home.Type}
 			sup := &fakeSup{}
 			wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 			st := unwritableState(t)

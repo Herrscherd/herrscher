@@ -8,12 +8,12 @@ import (
 func TestLiftPausedReasonOnlyClearsTheReasonItIsGiven(t *testing.T) {
 	cases := []struct {
 		name   string
-		paused string
-		want   string
+		paused PauseReason
+		want   PauseReason
 	}{
-		{name: "a budget pause set meanwhile survives", paused: "cost", want: "cost"},
-		{name: "the folder pause is lifted", paused: PausedWorkdirGone, want: ""},
-		{name: "no pause stays none", paused: "", want: ""},
+		{name: "a budget pause set meanwhile survives", paused: PausedCost, want: PausedCost},
+		{name: "the folder pause is lifted", paused: PausedWorkdirGone, want: 0},
+		{name: "no pause stays none", paused: 0, want: 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,7 +31,7 @@ func TestLiftPausedReasonOnlyClearsTheReasonItIsGiven(t *testing.T) {
 
 			sess, _ := st.FindSession("s")
 			if sess.PausedReason != tc.want {
-				t.Fatalf("PausedReason = %q, want %q", sess.PausedReason, tc.want)
+				t.Fatalf("PausedReason = %v, want %v", sess.PausedReason, tc.want)
 			}
 		})
 	}

@@ -17,7 +17,7 @@ func TestAFailedChangeLeavesTheExecutionDefaultsAsTheyWere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3}); err != nil {
+	if err := st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	refusal := errors.New("refused")
@@ -26,7 +26,7 @@ func TestAFailedChangeLeavesTheExecutionDefaultsAsTheyWere(t *testing.T) {
 	}); !errors.Is(err, refusal) {
 		t.Fatalf("ChangeExecutionDefaults error = %v, want %v", err, refusal)
 	}
-	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3}
+	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
 	if got := st.ExecutionDefaults(); got != want {
 		t.Fatalf("defaults = %+v after a refused change, want %+v", got, want)
 	}
@@ -37,7 +37,7 @@ func TestAChangeIsComputedFromTheDefaultsItReplaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, SessionCost: 3}); err != nil {
+	if err = st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, SessionCost: 3, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	next, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
@@ -47,7 +47,7 @@ func TestAChangeIsComputedFromTheDefaultsItReplaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3}
+	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
 	if next != want || st.ExecutionDefaults() != want {
 		t.Fatalf("change returned %+v and stored %+v, want %+v", next, st.ExecutionDefaults(), want)
 	}
@@ -88,7 +88,7 @@ func TestAnIdenticalChangeNeitherSavesNorChangesTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3}
+	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
 	if err := st.SetExecutionDefaults(want); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestConcurrentChangesToDifferentFieldsBothSurvive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: DefaultApprovalWait, Mode: "accept-edits", SessionCost: 7}
+	want := ExecutionDefaults{ApprovalWait: DefaultApprovalWait, Mode: "accept-edits", SessionCost: 7, Subagents: true, Subscriptions: true}
 	if got := reloaded.ExecutionDefaults(); got != want {
 		t.Fatalf("after two concurrent changes the file holds %+v, want both %+v", got, want)
 	}
@@ -152,7 +152,7 @@ func TestAHandEditedOutOfBoundsWaitAndCostAreClampedWithAWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: MaxApprovalWait, SessionCost: MaxSessionCost}
+	want := ExecutionDefaults{ApprovalWait: MaxApprovalWait, SessionCost: MaxSessionCost, Subagents: true, Subscriptions: true}
 	if got := st.ExecutionDefaults(); got != want {
 		t.Fatalf("defaults = %+v, want the clamped %+v", got, want)
 	}

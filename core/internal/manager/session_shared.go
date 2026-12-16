@@ -4,12 +4,7 @@ const maxSessions = 64
 
 const sessionLogTranscriptCap = 200
 
-const (
-	nameParam     = "name"
-	terminalPlace = "terminal"
-	categoryKind  = "category"
-	forumKind     = "forum"
-)
+const nameParam = "name"
 
 func (h *Handler) warnIfFailed(err error, action string) {
 	if err != nil {

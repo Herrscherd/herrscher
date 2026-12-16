@@ -46,79 +46,80 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("cohort-token-cap", clitext.CmdParamSessionCreateCohortTokCap, false).
 			Do(h.sessionCreateRun),
 		contracts.New("session", "set-project").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionSetProject).
 			Param(nameParam, clitext.CmdParamSessionSetProjectName, true).
 			Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
 			Do(h.sessionSetProjectRun),
-		contracts.New("project", "list").
+		contracts.New("project", "list").Reads().
 			Help(clitext.CmdHelpProjectList).
 			Do(h.projectListRun),
-		contracts.New("project", "show").
+		contracts.New("project", "show").Reads().
 			Help(clitext.CmdHelpProjectShow).
 			Param(nameParam, clitext.CmdParamProjectName, true).
 			Do(h.projectShowRun),
-		contracts.New("project", "create").
+		contracts.New("project", "create").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectCreate).
 			Param(nameParam, clitext.CmdParamProjectName, true).
 			Do(h.projectCreateRun),
-		contracts.New("project", "abbrev-set").
+		contracts.New("project", "abbrev-set").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectAbbrevSet).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(abbrevParam, clitext.CmdParamProjectAbbrev, true).
 			Do(h.projectAbbrevSetRun),
-		contracts.New("project", "abbrev-clear").
+		contracts.New("project", "abbrev-clear").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectAbbrevClear).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Do(h.projectAbbrevClearRun),
-		contracts.New("project", "repo-add").
+		contracts.New("project", "repo-add").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectRepoAdd).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(repoParam, clitext.CmdParamProjectRepo, true).
 			Do(h.projectRepoAddRun),
-		contracts.New("project", "repo-remove").
+		contracts.New("project", "repo-remove").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectRepoRemove).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(repoParam, clitext.CmdParamProjectRepo, true).
 			Do(h.projectRepoRemoveRun),
-		contracts.New("project", "add").
+		contracts.New("project", "add").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectAdd).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(memberInput, clitext.CmdParamProjectMember, true).
 			Param(roleInput, clitext.CmdParamProjectRole, true).
 			Do(h.projectAddRun),
-		contracts.New("project", "invite").
+		contracts.New("project", "invite").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectInvite).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(roleInput, clitext.CmdParamProjectRole, true).
 			Do(h.projectInviteRun),
-		contracts.New("project", "invite-revoke").
+		contracts.New("project", "invite-revoke").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectInviteRevoke).
 			Do(h.projectInviteRevokeRun),
 		contracts.New("project", "join").
 			Help(clitext.CmdHelpProjectJoin).
 			Do(h.projectJoinRun),
-		contracts.New("project", "remove").
+		contracts.New("project", "remove").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectRemove).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(memberInput, clitext.CmdParamProjectMember, true).
 			Do(h.projectRemoveRun),
-		contracts.New("project", "role").
+		contracts.New("project", "role").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectRole).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(memberInput, clitext.CmdParamProjectMember, true).
 			Param(roleInput, clitext.CmdParamProjectRole, true).
 			Do(h.projectRoleRun),
-		contracts.New("project", "host-add").
+		contracts.New("project", "host-add").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectHostAdd).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(hostInput, clitext.CmdParamProjectHost, true).
 			Do(h.projectHostAddRun),
-		contracts.New("project", "visibility").
+		contracts.New("project", "visibility").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectVisibility).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
 			Do(h.projectVisibilityRun),
-		contracts.New("project", "element").
+		contracts.New("project", "element").Access("project", contracts.LevelWrite).
 			Help(clitext.CmdHelpProjectElement).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(kindInput, clitext.CmdParamProjectKind, true).
@@ -126,15 +127,18 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
 			Do(h.projectElementRun),
 		contracts.New("session", "close").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionClose).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("force", clitext.CmdParamSessionCloseForce, false).
 			Do(h.sessionCloseRun),
 		contracts.New("session", "archive").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionArchive).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionArchiveRun),
 		contracts.New("session", "rename").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionRename).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("to", clitext.CmdParamSessionRenameTo, true).
@@ -142,25 +146,27 @@ func (h *Handler) Commands() []contracts.Cmd {
 		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
 			Help(clitext.CmdHelpSessionList).
 			Do(h.sessionListRun),
-		contracts.New("session", "who").
+		contracts.New("session", "who").Reads().
 			Help(clitext.CmdHelpSessionWho).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionWhoRun),
-		contracts.New("session", "log").
+		contracts.New("session", "log").Reads().
 			Help(clitext.CmdHelpSessionLog).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("limit", clitext.CmdParamSessionLogLimit, false).
 			Do(h.sessionLogRun),
-		contracts.New("session", "history").
+		contracts.New("session", "history").Reads().
 			Help(clitext.CmdHelpSessionHistory).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("since", clitext.CmdParamSessionHistorySince, false).
 			Do(h.sessionHistoryRun),
 		contracts.New("session", "resume").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionResume).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionResumeRun),
 		contracts.New("session", "switch").
+			Access("session", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSessionSwitch).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("vendor", clitext.CmdParamSessionSwitchVendor, true).
@@ -169,6 +175,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("handoff", clitext.CmdParamSessionSwitchHandoff, false).
 			Do(h.sessionSwitchRun),
 		contracts.New("session", "set-budget").
+			Access("session", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSessionSetBudget).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("cost-cap", clitext.CmdParamSessionSetBudgetCostCap, false).
@@ -178,15 +185,16 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("scope", clitext.CmdParamSessionSetBudgetScope, false).
 			Do(h.sessionSetBudgetRun),
 		contracts.New("session", "set-mode").
+			Access("session", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSessionSetMode).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("mode", clitext.CmdParamSessionSetModeMode, true).
 			Do(h.sessionSetModeRun),
-		contracts.New("session", "get-mode").
+		contracts.New("session", "get-mode").Reads().
 			Help(clitext.CmdHelpSessionGetMode).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionGetModeRun),
-		contracts.New("agent", "create").
+		contracts.New("agent", "create").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentCreate).
 			Param("name", clitext.CmdParamAgentCreateName, true).
 			Param("soul", clitext.CmdParamAgentCreateSoul, false).
@@ -196,109 +204,109 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("host", clitext.CmdParamAgentCreateHost, false).
 			Param("tags", clitext.CmdParamAgentCreateTags, false).
 			Do(h.agentCreateRun),
-		contracts.New("agent", "list").
+		contracts.New("agent", "list").Reads().
 			Help(clitext.CmdHelpAgentList).
 			Do(h.agentListRun),
-		contracts.New("agent", "show").
+		contracts.New("agent", "show").Reads().
 			Help(clitext.CmdHelpAgentShow).
 			Param("name", clitext.CmdParamAgentShowName, true).
 			Do(h.agentShowRun),
-		contracts.New("agent", "set-soul").
+		contracts.New("agent", "set-soul").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetSoul).
 			Param("name", clitext.CmdParamAgentShowName, true).
 			Param("soul", clitext.CmdParamAgentSetSoulSoul, true).
 			Do(h.agentSetSoulRun),
-		contracts.New("agent", "set-reply").
+		contracts.New("agent", "set-reply").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetReply).
 			Param("name", clitext.CmdParamAgentSetReplyName, false).
 			Param("rule", clitext.CmdParamAgentSetReplyRule, false).
 			Do(h.agentSetReplyRun),
-		contracts.New("agent", "rename").
+		contracts.New("agent", "rename").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentRename).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("new-name", clitext.CmdParamAgentNewName, true).
 			Do(h.agentRenameRun),
-		contracts.New("agent", "delete").
+		contracts.New("agent", "delete").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentDelete).
 			Param("name", clitext.CmdParamAgentName, true).
 			Do(h.agentDeleteRun),
-		contracts.New("agent", "set-description").
+		contracts.New("agent", "set-description").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetDescription).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("description", h.agents.SetDescription)),
-		contracts.New("agent", "set-color").
+		contracts.New("agent", "set-color").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetColor).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("color", h.agents.SetColor)),
-		contracts.New("agent", "set-avatar").
+		contracts.New("agent", "set-avatar").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetAvatar).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("avatar", h.agents.SetAvatar)),
-		contracts.New("agent", "set-language").
+		contracts.New("agent", "set-language").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetLanguage).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("language", h.agents.SetLanguage)),
-		contracts.New("agent", "set-tags").
+		contracts.New("agent", "set-tags").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetTags).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("tags", h.setTags)),
-		contracts.New("agent", "set-model").
+		contracts.New("agent", "set-model").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetModel).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("model", h.agents.SetModel)),
-		contracts.New("agent", "set-host").
+		contracts.New("agent", "set-host").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetHost).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("host", h.setHost)),
-		contracts.New("agent", "set-account").
+		contracts.New("agent", "set-account").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetAccount).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("account", h.agents.SetAccount)),
-		contracts.New("agent", "set-fallback").
+		contracts.New("agent", "set-fallback").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetFallback).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
 			Do(h.agentSetFieldRun("account-fallback", h.setFallback)),
-		contracts.New("agent", "set-budget").
+		contracts.New("agent", "set-budget").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetBudget).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("session-cost", clitext.CmdParamAgentSessionCost, false).
 			Do(h.agentSetBudgetRun),
-		contracts.New("agent", "set-memory-budget").
+		contracts.New("agent", "set-memory-budget").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetMemoryBudget).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("memory-recall", clitext.CmdParamAgentMemoryRecall, false).
 			Param("skills-menu", clitext.CmdParamAgentSkillsMenu, false).
 			Param("skills-expansion", clitext.CmdParamAgentSkillsExpansion, false).
 			Do(h.agentSetBudgetRun),
-		contracts.New("agent", "set-default").
+		contracts.New("agent", "set-default").Access("agent", contracts.LevelWrite).
 			Help(clitext.CmdHelpAgentSetDefault).
 			Param("name", clitext.CmdParamAgentName, false).
 			Do(h.agentSetDefaultRun),
-		contracts.New("set", "home").
+		contracts.New("set", "home").Access("set", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSetHome).
 			Param("channel", clitext.CmdParamSetHomeChannel, true).
 			Do(h.setHomeRun),
-		contracts.New("set", "source").
+		contracts.New("set", "source").Access("set", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSetSource).
 			Param("path", clitext.CmdParamSetSourcePath, true).
 			Do(h.setSourceRun),
-		contracts.New("set", "lang").
+		contracts.New("set", "lang").Access("set", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSetLang).
 			Param("lang", clitext.CmdParamSetLangLang, false).
 			Do(h.setLangRun),
-		contracts.New("service", "restart").
+		contracts.New("service", "restart").Access("service", contracts.LevelAdmin).
 			Help(clitext.CmdHelpServiceRestart).
 			Do(h.serviceRestartRun),
-		contracts.New("service", "update").
+		contracts.New("service", "update").Access("service", contracts.LevelAdmin).
 			Help(clitext.CmdHelpServiceUpdate).
 			Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false).
 			Do(h.serviceUpdateRun),

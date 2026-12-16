@@ -3,12 +3,9 @@ package language
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
-
-const auto = "auto"
 
 // Supported returns every language herrscher translates into, English first.
 func Supported() []i18n.Language {
@@ -30,14 +27,4 @@ func FromLocale(locale string) (i18n.Language, error) {
 		return 0, fmt.Errorf("%q: %w", locale, ErrUnsupportedLang)
 	}
 	return lang, nil
-}
-
-// Choices lists the codes an operator may name for a language: "en, fr, auto". A phrase that shows them adds its own conjunction in its language.
-func Choices() string {
-	tags := make([]string, 0, len(Supported())+1)
-	for _, lang := range Supported() {
-		tags = append(tags, lang.String())
-	}
-	tags = append(tags, auto)
-	return strings.Join(tags, ", ")
 }

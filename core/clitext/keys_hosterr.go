@@ -18,6 +18,8 @@ const (
 	HostFaultAnnounceStopped              = "cli.host.fault.announce_stopped"
 	HostFaultRiskUnreadable               = "cli.host.fault.risk_unreadable"
 	HostFaultWhatInvalid                  = "cli.host.fault.what_invalid"
+	HostFaultWhatUnknown                  = "cli.host.fault.what_unknown"
+	HostFaultRiskAnswerUnknown            = "cli.host.fault.risk_answer_unknown"
 	HostFaultDaemonRequired               = "cli.host.fault.daemon_required"
 	HostFaultStateLockBusy                = "cli.host.fault.state_lock_busy"
 	HostFaultRewindNeedsDaemon            = "cli.host.fault.rewind_needs_daemon"
@@ -195,8 +197,10 @@ func hostErrKeys() map[Key][]string {
 		HostFaultAnnounceNoAddress:            nil,
 		HostFaultAnnounceStart:                nil,
 		HostFaultAnnounceStopped:              nil,
-		HostFaultRiskUnreadable:               nil,
-		HostFaultWhatInvalid:                  nil,
+		HostFaultRiskUnreadable:               {ParamChoices},
+		HostFaultRiskAnswerUnknown:            nil,
+		HostFaultWhatInvalid:                  {ParamChoices},
+		HostFaultWhatUnknown:                  nil,
 		HostFaultDaemonRequired:               nil,
 		HostFaultStateLockBusy:                nil,
 		HostFaultRewindNeedsDaemon:            nil,
@@ -245,6 +249,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultWarningLate:                  nil,
 		HostFaultRequestNameMissing:           nil,
 		HostFaultApproveModeUsage:             {ParamModes},
+		HostFaultApproveRuleLocked:            {ParamRule},
+		HostFaultConnectionAuthConflict:       nil,
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,
 		HostFaultApproveAskUnauthenticated:    nil,

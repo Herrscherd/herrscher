@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestSetHomeCategory(t *testing.T) {
@@ -22,11 +23,12 @@ func TestSetHomeCategory(t *testing.T) {
 
 func TestSetHomeRejectsPlainChannel(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "text")
+	before := st.Home
 	if _, err := h.setHomeRun(context.Background(), args("channel", "c9")); err == nil {
 		t.Fatal("expected a plain text channel to be rejected as home")
 	}
-	if st.Home.ID != "" {
-		t.Fatalf("rejected home must not persist: %+v", st.Home)
+	if st.Home != before {
+		t.Fatalf("rejected home must not persist: %+v, want %+v", st.Home, before)
 	}
 }
 
@@ -86,7 +88,7 @@ func TestSetLangNotifiesTheLanguageHook(t *testing.T) {
 	if _, err := h.setLangRun(context.Background(), args("lang", "fr")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.setLangRun(context.Background(), args("lang", "auto")); err != nil {
+	if _, err := h.setLangRun(context.Background(), args("lang", language.Auto)); err != nil {
 		t.Fatal(err)
 	}
 	if len(notified) != 2 || notified[0] != i18n.French || notified[1] != i18n.English {
@@ -95,7 +97,7 @@ func TestSetLangNotifiesTheLanguageHook(t *testing.T) {
 }
 
 func TestSetLangAutoAndEmptyRestoreTheDefault(t *testing.T) {
-	for _, value := range []string{"auto", ""} {
+	for _, value := range []string{language.Auto, ""} {
 		t.Run("value "+value, func(t *testing.T) {
 			h, _, _, _, _, st := newTestHandler(t, "category")
 			h.SetDefaultLanguage(i18n.English)
@@ -144,5 +146,14 @@ func TestSetLangRejectsAnythingOutsideTheClosedSet(t *testing.T) {
 				t.Fatalf("rejected value must not replace the stored language: %q", st.OperatorLang)
 			}
 		})
+	}
+}
+
+func TestSetLangUnknownKeepsTheLanguageCause(t *testing.T) {
+	h, _, _, _, _, _ := newTestHandler(t, "category")
+	h.SetDefaultLanguage(i18n.English)
+	_, err := h.setLangRun(context.Background(), args("lang", "xx"))
+	if !errors.Is(err, language.ErrUnsupportedLang) {
+		t.Fatalf("err = %v, want the cause language.ErrUnsupportedLang", err)
 	}
 }

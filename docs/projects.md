@@ -50,7 +50,7 @@ created by an unlinked caller on an open project records no person, so it acts f
 nobody until a person owns it. Revoking an invitation needs no linked actor on an
 open project, since an open project checks no role. The scheduler creates its
 sessions under the local principal, so they belong to the local person. A request
-with an empty principal is refused everywhere.
+with an empty principal is refused on every verb that is not read-only.
 
 ## Visibility
 

@@ -47,7 +47,7 @@ func profileProblem(err error, agentName string) (clitext.Key, clitext.Params, b
 		return clitext.HostErrMCPProfileServer, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: profileErr.Role, clitext.ParamServer: profileErr.Server}, true
 	}
 	if roleErr, ok := errors.AsType[*agent.UnassignableRoleError](err); ok {
-		accepted := strings.Join(agent.AssignableRoles(), ", ")
+		accepted := clitext.Choices(agent.AssignableRoles())
 		if roleErr.InProfile {
 			return clitext.HostErrMCPProfileRole, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: roleErr.Role, clitext.ParamAccepted: accepted}, true
 		}
@@ -117,7 +117,7 @@ func (h *Handler) mcpDropNotice(lang i18n.Language, selection agent.MCPSelection
 	}
 	return h.textIn(lang, clitext.MCPDropped, clitext.Params{
 		clitext.ParamRole:    selection.Role,
-		clitext.ParamDropped: strings.Join(selection.Dropped, ", "),
+		clitext.ParamDropped: clitext.Enumeration(selection.Dropped),
 	})
 }
 

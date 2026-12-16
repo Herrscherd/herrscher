@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func (d *sessionDriver) Pick(value string) bool {
@@ -46,8 +47,8 @@ func (d *sessionDriver) Interrupt() {
 	}()
 }
 
-func (d *sessionDriver) emitPaused(ctx context.Context, reason string) {
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason})
+func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason) {
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
 func (d *sessionDriver) Seed(task string) bool {
@@ -88,13 +89,43 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 }
 
 func (d *sessionDriver) run(ctx context.Context) {
-	for _, gateway := range d.gateways {
-		if gateway.Reader != nil {
-			go d.poll(ctx, gateway.Reader)
-		}
+	d.bindMu.Lock()
+	d.startPoll = func(reader contracts.ChannelReader) context.CancelFunc {
+		pollCtx, cancel := context.WithCancel(ctx)
+		go d.poll(pollCtx, reader)
+		return cancel
 	}
+	d.reconcilePollersLocked(d.gateways)
+	d.bindMu.Unlock()
 	go d.deliverNotices(ctx)
 	d.pump(ctx)
+}
+
+func (d *sessionDriver) reconcilePollersLocked(gateways []contracts.GatewaySet) {
+	if d.startPoll == nil {
+		return
+	}
+	if d.pollers == nil {
+		d.pollers = make(map[contracts.ChannelReader]context.CancelFunc)
+	}
+	wanted := make(map[contracts.ChannelReader]struct{})
+	for _, gateway := range gateways {
+		if gateway.Reader != nil {
+			wanted[gateway.Reader] = struct{}{}
+		}
+	}
+	for reader, cancel := range d.pollers {
+		if _, keep := wanted[reader]; !keep {
+			cancel()
+			delete(d.pollers, reader)
+		}
+	}
+	for reader := range wanted {
+		if _, running := d.pollers[reader]; running {
+			continue
+		}
+		d.pollers[reader] = d.startPoll(reader)
+	}
 }
 
 func (d *sessionDriver) poll(ctx context.Context, reader contracts.ChannelReader) {

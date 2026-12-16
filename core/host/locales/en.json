@@ -82,6 +82,21 @@
     "other": "merge handled for {{.Lead}}"
   },
   {
+    "id": "coordination.merge_applied",
+    "description": "A worker branch was merged into its lead's branch; Worker names the worker, Lead the lead session",
+    "other": "branch of {{.Worker}} merged into {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_up_to_date",
+    "description": "A worker branch was already contained in its lead's branch; Worker names the worker, Lead the lead session",
+    "other": "{{.Worker}} already up to date in {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_conflict",
+    "description": "A worker branch could not be merged into its lead's branch because of conflicts; Worker names the worker, Conflicts lists the conflicting files",
+    "other": "merge of {{.Worker}} refused: conflict on {{.Conflicts}}, to resolve by hand"
+  },
+  {
     "id": "coordination.launched",
     "description": "A cohort of workers launches without incident; Count gives their number and Workers their names",
     "one": "cohort launched: {{.Count}} worker ({{.Workers}})",
@@ -143,9 +158,14 @@
     "other": "fork \"{{.Name}}\": conversation not resumed"
   },
   {
-    "id": "session.refused",
-    "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
-    "other": "session \"{{.Name}}\""
+    "id": "session.choice_refused",
+    "description": "A choice made on a session that the session did not take, Name names the session",
+    "other": "the session \"{{.Name}}\" did not take this choice"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "A session that runs in no worktree of its own, is a scratch session, or runs on another host has no checkpoints: Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "session.turn_in_flight",
@@ -750,7 +770,37 @@
   {
     "id": "turn.budget_refused",
     "description": "A turn refused because the budget ceiling is reached, Reason gives the reason",
-    "other": "turn refused, budget ceiling reached; raise the ceiling, then resend the message"
+    "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
+  },
+  {
+    "id": "pause.reason.cost",
+    "description": "Label of a session stopped by its cost cap, placed in turn.budget_refused",
+    "other": "the session cost cap"
+  },
+  {
+    "id": "pause.reason.tokens",
+    "description": "Label of a session stopped by its token cap, placed in turn.budget_refused",
+    "other": "the session token cap"
+  },
+  {
+    "id": "pause.reason.cohort_cost",
+    "description": "Label of a session stopped by the cohort cost cap, placed in turn.budget_refused",
+    "other": "the cohort cost cap"
+  },
+  {
+    "id": "pause.reason.cohort_tokens",
+    "description": "Label of a session stopped by the cohort token cap, placed in turn.budget_refused",
+    "other": "the cohort token cap"
+  },
+  {
+    "id": "pause.reason.workdir_missing",
+    "description": "Label of a session stopped because its folder is missing, placed in turn.budget_refused",
+    "other": "the session folder is missing"
+  },
+  {
+    "id": "pause.reason.day_cost",
+    "description": "Label of a session stopped by the daily cost cap, placed in turn.budget_refused",
+    "other": "the daily cost cap"
   },
   {
     "id": "turn.member_left",
@@ -902,6 +952,11 @@
     "id": "warn.approvals_state_rule",
     "description": "A stored approval rule no longer parses and is dropped",
     "other": "approvals: state rule \"{{.Rule}}\" dropped, it no longer applies"
+  },
+  {
+    "id": "warn.approvals_locked_rule",
+    "description": "A rule locked by the configuration no longer parses and is not enforced",
+    "other": "approvals: locked rule \"{{.Rule}}\" ignored, it does not parse"
   },
   {
     "id": "warn.context_limit_env",
@@ -1613,11 +1668,6 @@
     "id": "org.name_missing",
     "description": "an org verb without an organisation name",
     "other": "herrscher: name the organisation, for example `herrscher org create vsk`"
-  },
-  {
-    "id": "org.role_invalid",
-    "description": "an org verb role that is neither admin nor member",
-    "other": "herrscher: the role is admin or membre"
   },
   {
     "id": "org.no_person",

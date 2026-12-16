@@ -84,6 +84,9 @@ func sessionArgs() map[string]string {
 		"session history":     paramName,
 		"session context":     paramName,
 		"session watch":       paramName,
+		"session follow":      paramName,
+		"session unfollow":    paramName,
+		"attach":              paramName,
 		"session close":       paramName,
 		"session archive":     paramName,
 		"session rename":      paramName,
@@ -212,7 +215,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	}
 	role := h.roleOf(principal)
 	if role == authz.RoleNone {
-		return admission{}, h.refuseWithoutRoles(principal, args)
+		if err := h.refuseWithoutRoles(principal, args); err != nil {
+			return admission{}, err
+		}
 	}
 	path, input, ok := h.reg.Resolve(args)
 	if !ok {
@@ -234,6 +239,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Principal:    principal,
 		Path:         path,
 		Contributed:  contributed,
+		ReadOnly:     h.reg.ReadOnly(path),
 		Access:       h.reg.AccessOf(path),
 		Connector:    h.verbClass(path),
 		Subject:      h.subjectOf(principal, path, input),

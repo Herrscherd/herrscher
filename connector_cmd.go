@@ -130,7 +130,7 @@ func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *c
 		}
 		lines.WriteString(strings.Join(words, " ") + "\n")
 	}
-	params := clitext.Params{clitext.ParamFamily: connector.Family(), clitext.ParamKind: strings.Join(kinds, "|"), clitext.ParamUsage: lines.String()}
+	params := clitext.Params{clitext.ParamFamily: connector.Family(), clitext.ParamKind: clitext.Pipes(kinds), clitext.ParamUsage: lines.String()}
 	return renderError(messages, lang, errConnectorUsage, clitext.ConnectorUsage, params)
 }
 

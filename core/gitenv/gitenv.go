@@ -126,7 +126,8 @@ func extendEnvironment(cmd *exec.Cmd, env []string) error {
 	}
 	base := configCount(cmd.Env)
 	for position := range added {
-		cmd.Env = append(cmd.Env,
+		cmd.Env = append(
+			cmd.Env,
 			fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", base+position, extra[fmt.Sprintf("GIT_CONFIG_KEY_%d", position)]),
 			fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", base+position, extra[fmt.Sprintf("GIT_CONFIG_VALUE_%d", position)]),
 		)
@@ -336,7 +337,8 @@ func baseOverrides() []setting {
 func configEnvironment(overrides []setting) []string {
 	env := []string{"GIT_CONFIG_COUNT=" + strconv.Itoa(len(overrides))}
 	for position, override := range overrides {
-		env = append(env,
+		env = append(
+			env,
 			fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", position, override.key),
 			fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", position, override.value),
 		)

@@ -1,0 +1,360 @@
+session create	owner	true	0
+session create	operator	true	0
+session create	steward	false	4
+session create	member	false	6
+session create	viewer	false	6
+session create	agent	false	4
+session set-project	owner	true	0
+session set-project	operator	true	0
+session set-project	steward	true	0
+session set-project	member	false	6
+session set-project	viewer	false	6
+session set-project	agent	false	5
+session close	owner	true	0
+session close	operator	true	0
+session close	steward	true	0
+session close	member	false	6
+session close	viewer	false	6
+session close	agent	false	9
+session archive	owner	true	0
+session archive	operator	true	0
+session archive	steward	true	0
+session archive	member	false	6
+session archive	viewer	false	6
+session archive	agent	false	9
+session rename	owner	true	0
+session rename	operator	true	0
+session rename	steward	true	0
+session rename	member	false	6
+session rename	viewer	false	6
+session rename	agent	false	5
+session list	owner	true	0
+session list	operator	true	0
+session list	steward	true	0
+session list	member	true	0
+session list	viewer	true	0
+session list	agent	true	0
+session who	owner	true	0
+session who	operator	true	0
+session who	steward	true	0
+session who	member	true	0
+session who	viewer	true	0
+session who	agent	true	0
+session log	owner	true	0
+session log	operator	true	0
+session log	steward	true	0
+session log	member	true	0
+session log	viewer	true	0
+session log	agent	true	0
+session history	owner	true	0
+session history	operator	true	0
+session history	steward	true	0
+session history	member	true	0
+session history	viewer	true	0
+session history	agent	true	0
+session resume	owner	true	0
+session resume	operator	true	0
+session resume	steward	true	0
+session resume	member	false	6
+session resume	viewer	false	6
+session resume	agent	false	5
+session switch	owner	true	0
+session switch	operator	true	0
+session switch	steward	true	0
+session switch	member	false	6
+session switch	viewer	false	6
+session switch	agent	false	5
+session set-budget	owner	true	0
+session set-budget	operator	true	0
+session set-budget	steward	true	0
+session set-budget	member	false	6
+session set-budget	viewer	false	6
+session set-budget	agent	false	5
+session set-mode	owner	true	0
+session set-mode	operator	true	0
+session set-mode	steward	true	0
+session set-mode	member	false	6
+session set-mode	viewer	false	6
+session set-mode	agent	false	5
+session get-mode	owner	true	0
+session get-mode	operator	true	0
+session get-mode	steward	true	0
+session get-mode	member	true	0
+session get-mode	viewer	true	0
+session get-mode	agent	false	5
+session seed	owner	true	0
+session seed	operator	true	0
+session seed	steward	true	0
+session seed	member	true	0
+session seed	viewer	false	6
+session seed	agent	true	0
+session send	owner	true	0
+session send	operator	true	0
+session send	steward	true	0
+session send	member	true	0
+session send	viewer	false	6
+session send	agent	true	0
+session pick	owner	true	0
+session pick	operator	true	0
+session pick	steward	true	0
+session pick	member	false	6
+session pick	viewer	false	6
+session pick	agent	false	5
+session info	owner	true	0
+session info	operator	true	0
+session info	steward	true	0
+session info	member	true	0
+session info	viewer	true	0
+session info	agent	true	0
+session changes	owner	true	0
+session changes	operator	true	0
+session changes	steward	true	0
+session changes	member	true	0
+session changes	viewer	false	6
+session changes	agent	false	5
+session git	owner	true	0
+session git	operator	true	0
+session git	steward	true	0
+session git	member	false	6
+session git	viewer	false	6
+session git	agent	false	5
+session commit	owner	true	0
+session commit	operator	true	0
+session commit	steward	true	0
+session commit	member	false	6
+session commit	viewer	false	6
+session commit	agent	false	5
+session revert	owner	true	0
+session revert	operator	true	0
+session revert	steward	true	0
+session revert	member	false	6
+session revert	viewer	false	6
+session revert	agent	false	5
+session push	owner	true	0
+session push	operator	true	0
+session push	steward	true	0
+session push	member	false	6
+session push	viewer	false	6
+session push	agent	false	5
+session overview	owner	true	0
+session overview	operator	true	0
+session overview	steward	true	0
+session overview	member	false	6
+session overview	viewer	false	6
+session overview	agent	false	5
+session seen	owner	true	0
+session seen	operator	true	0
+session seen	steward	true	0
+session seen	member	false	6
+session seen	viewer	false	6
+session seen	agent	false	5
+session scrollback	owner	true	0
+session scrollback	operator	true	0
+session scrollback	steward	true	0
+session scrollback	member	true	0
+session scrollback	viewer	true	0
+session scrollback	agent	true	0
+session watch	owner	true	0
+session watch	operator	true	0
+session watch	steward	true	0
+session watch	member	true	0
+session watch	viewer	true	0
+session watch	agent	true	0
+session follow	owner	true	0
+session follow	operator	true	0
+session follow	steward	true	0
+session follow	member	false	6
+session follow	viewer	false	6
+session follow	agent	false	5
+session unfollow	owner	true	0
+session unfollow	operator	true	0
+session unfollow	steward	true	0
+session unfollow	member	false	6
+session unfollow	viewer	false	6
+session unfollow	agent	false	5
+session interrupt	owner	true	0
+session interrupt	operator	true	0
+session interrupt	steward	true	0
+session interrupt	member	false	6
+session interrupt	viewer	false	6
+session interrupt	agent	false	9
+session compact	owner	true	0
+session compact	operator	true	0
+session compact	steward	true	0
+session compact	member	false	6
+session compact	viewer	false	6
+session compact	agent	false	5
+session context	owner	true	0
+session context	operator	true	0
+session context	steward	true	0
+session context	member	true	0
+session context	viewer	true	0
+session context	agent	true	0
+session set-compact	owner	true	0
+session set-compact	operator	true	0
+session set-compact	steward	true	0
+session set-compact	member	false	6
+session set-compact	viewer	false	6
+session set-compact	agent	false	5
+session set-account	owner	true	0
+session set-account	operator	true	0
+session set-account	steward	true	0
+session set-account	member	false	6
+session set-account	viewer	false	6
+session set-account	agent	false	5
+session lang	owner	true	0
+session lang	operator	true	0
+session lang	steward	true	0
+session lang	member	false	6
+session lang	viewer	false	6
+session lang	agent	false	5
+session accounts	owner	true	0
+session accounts	operator	true	0
+session accounts	steward	true	0
+session accounts	member	false	6
+session accounts	viewer	false	6
+session accounts	agent	false	5
+session move	owner	true	0
+session move	operator	true	0
+session move	steward	true	0
+session move	member	false	6
+session move	viewer	false	6
+session move	agent	false	5
+session handoff	owner	true	0
+session handoff	operator	true	0
+session handoff	steward	true	0
+session handoff	member	true	0
+session handoff	viewer	false	6
+session handoff	agent	true	0
+session checkpoints	owner	true	0
+session checkpoints	operator	true	0
+session checkpoints	steward	true	0
+session checkpoints	member	true	0
+session checkpoints	viewer	true	0
+session checkpoints	agent	true	0
+session rewind	owner	true	0
+session rewind	operator	true	0
+session rewind	steward	true	0
+session rewind	member	false	6
+session rewind	viewer	false	6
+session rewind	agent	false	5
+session undo	owner	true	0
+session undo	operator	true	0
+session undo	steward	true	0
+session undo	member	false	6
+session undo	viewer	false	6
+session undo	agent	false	5
+session fork	owner	true	0
+session fork	operator	true	0
+session fork	steward	true	0
+session fork	member	false	6
+session fork	viewer	false	6
+session fork	agent	false	5
+session issue list	owner	true	0
+session issue list	operator	true	0
+session issue list	steward	true	0
+session issue list	member	true	0
+session issue list	viewer	true	0
+session issue list	agent	true	0
+session issue show	owner	true	0
+session issue show	operator	true	0
+session issue show	steward	true	0
+session issue show	member	true	0
+session issue show	viewer	true	0
+session issue show	agent	true	0
+session issue open	owner	true	0
+session issue open	operator	true	0
+session issue open	steward	true	0
+session issue open	member	true	0
+session issue open	viewer	false	6
+session issue open	agent	true	0
+session issue comment	owner	true	0
+session issue comment	operator	true	0
+session issue comment	steward	true	0
+session issue comment	member	true	0
+session issue comment	viewer	false	6
+session issue comment	agent	true	0
+session pr open	owner	true	0
+session pr open	operator	true	0
+session pr open	steward	true	0
+session pr open	member	true	0
+session pr open	viewer	false	6
+session pr open	agent	true	0
+session pr status	owner	true	0
+session pr status	operator	true	0
+session pr status	steward	true	0
+session pr status	member	true	0
+session pr status	viewer	true	0
+session pr status	agent	true	0
+session pr show	owner	true	0
+session pr show	operator	true	0
+session pr show	steward	true	0
+session pr show	member	true	0
+session pr show	viewer	true	0
+session pr show	agent	false	5
+session pr checks	owner	true	0
+session pr checks	operator	true	0
+session pr checks	steward	true	0
+session pr checks	member	true	0
+session pr checks	viewer	true	0
+session pr checks	agent	true	0
+session pr comments	owner	true	0
+session pr comments	operator	true	0
+session pr comments	steward	true	0
+session pr comments	member	true	0
+session pr comments	viewer	true	0
+session pr comments	agent	true	0
+session pr reply	owner	true	0
+session pr reply	operator	true	0
+session pr reply	steward	true	0
+session pr reply	member	true	0
+session pr reply	viewer	false	6
+session pr reply	agent	true	0
+session pr ready	owner	true	0
+session pr ready	operator	true	0
+session pr ready	steward	true	0
+session pr ready	member	true	0
+session pr ready	viewer	false	6
+session pr ready	agent	true	0
+session pr resolve	owner	true	0
+session pr resolve	operator	true	0
+session pr resolve	steward	true	0
+session pr resolve	member	true	0
+session pr resolve	viewer	false	6
+session pr resolve	agent	true	0
+session pr comment-line	owner	true	0
+session pr comment-line	operator	true	0
+session pr comment-line	steward	true	0
+session pr comment-line	member	true	0
+session pr comment-line	viewer	false	6
+session pr comment-line	agent	true	0
+session end	owner	true	0
+session end	operator	true	0
+session end	steward	true	0
+session end	member	false	6
+session end	viewer	false	6
+session end	agent	false	9
+session pr approve	owner	true	0
+session pr approve	operator	true	0
+session pr approve	steward	true	0
+session pr approve	member	false	6
+session pr approve	viewer	false	6
+session pr approve	agent	false	5
+session pr request-changes	owner	true	0
+session pr request-changes	operator	true	0
+session pr request-changes	steward	true	0
+session pr request-changes	member	false	6
+session pr request-changes	viewer	false	6
+session pr request-changes	agent	false	5
+session pr merge	owner	true	0
+session pr merge	operator	true	0
+session pr merge	steward	true	0
+session pr merge	member	false	6
+session pr merge	viewer	false	6
+session pr merge	agent	false	5
+session shell	owner	true	0
+session shell	operator	true	0
+session shell	steward	true	0
+session shell	member	false	6
+session shell	viewer	false	6
+session shell	agent	false	5

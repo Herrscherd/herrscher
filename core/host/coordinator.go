@@ -43,8 +43,9 @@ type sessionCloser interface {
 }
 
 const (
-	leadParam   = "Lead"
-	workerParam = "Worker"
+	leadParam      = "Lead"
+	workerParam    = "Worker"
+	conflictsParam = "Conflicts"
 )
 
 type coordinator struct {
@@ -486,7 +487,7 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	case worktree.MergeUpToDate:
 		msg = c.messages.text(lang, msgCoordinationMergeUpToDate, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
 	case worktree.MergeConflict:
-		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, "Conflicts": strings.Join(conflicts, ", ")})
+		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, conflictsParam: strings.Join(conflicts, ", ")})
 	}
 	if !c.seedWithRetry(ctx, req.FromSession, msg) {
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)

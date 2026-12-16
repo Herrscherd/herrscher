@@ -173,26 +173,39 @@ Each call covers one path: a later call that is refused leaves the reverts made
 before it in place. The fingerprint is the `git hash-object` of the file's
 current content, as the caller read it: the daemon recomputes it first and
 refuses the revert, touching nothing, when the file changed since. The file is
-then rebuilt in a temporary file in the same folder. A regular file gets the
+then rebuilt in a temporary file at the root of the repository, named
+`.herrscher-revert-` followed by a random suffix. A regular file gets the
 content git would check out for the last commit, and the permissions git gives a
 checkout under the process umask (`0644` or `0755` with a umask of `022`). A
 symbolic link is restored as a symbolic link to the target the last commit
-records. Just before that temporary file replaces the file by a rename, the verb
-checks that the path still names the folder that holds the temporary file, and
-that the file in that folder hashes to the fingerprint. The file is never
-truncated or rewritten in place: a reader that already holds the old file keeps
-its content. A write that lands before this check is detected, the revert is
-refused with the stale error, and the file keeps what was written: no restore
-and no rollback happens in silence. A temporary file is removed when the revert
-is refused before the swap, or when it is put in place. When the swap cannot be
-settled the file is kept and the error names it: the kept copy holds the content
-read before the revert. The index is
+records. The folder that holds the file is opened once and held for the whole
+call, so a symbolic link placed in the path is never followed.
+
+On Linux, just before the swap, the verb checks that the held folder is still
+the one it checked and that the path still names it. The temporary file and the
+file then trade places in one atomic exchange (`renameat2` with
+`RENAME_EXCHANGE`), so the file is never truncated or rewritten in place and a
+reader that already holds the old file keeps its content. The old content, now
+under the temporary name, is hashed again. If it no longer matches the
+fingerprint, a write landed before the exchange: the two entries are swapped
+back, the revert is refused with the stale error, and the file keeps what was
+written. If it matches, the file is read again through the held folder and
+compared with the prepared version, and the path must still name that folder.
+A write that lands between the exchange and this check is detected: the revert
+fails with the late write error and the temporary file, which holds the content
+read before the revert, is kept and named in the error. The same happens when
+the exchange back cannot be done or does not give the expected content. No
+restore and no rollback happens in silence. A temporary file is removed when the
+revert is refused before the swap, or once the swap is settled. The index is
 reset to the last commit only after the file has been replaced, so a refused
 revert leaves the index and the worktree alone. A path whose last commit records
 a submodule is refused with its own error, since a submodule is not restored.
 
-On Windows, a rename cannot replace a file that another process holds open. The
-revert then fails with the failed error and overwrites nothing.
+On other systems there is no atomic exchange: after the same checks, the
+prepared file replaces the file by a rename, and a write that lands after the
+last check is not detected. On Windows, a rename cannot replace a file that
+another process holds open. The revert then fails with the failed error and
+overwrites nothing.
 
 What is not bounded is the time after the last check of the revert, since the
 verb holds no lock on the file or the folder. A write by path that lands before

@@ -44,7 +44,8 @@ func GitCalls(tb testing.TB, logPath string) string {
 }
 
 // RunsPatchDiff reports whether calls include a git diff that prints patch text, meaning a diff run without --numstat or --name-status.
-func RunsPatchDiff(calls string) bool {
+func RunsPatchDiff(tb testing.TB, calls string) bool {
+	tb.Helper()
 	for _, line := range strings.Split(calls, "\n") {
 		fields := strings.Fields(line)
 		if slices.Contains(fields, "diff") && !slices.Contains(fields, "--numstat") && !slices.Contains(fields, "--name-status") {

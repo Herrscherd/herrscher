@@ -1,4 +1,4 @@
-// Package gitenvtest builds throwaway repositories for tests that check git ignores inherited GIT_ variables.
+// Package gitenvtest builds throwaway repositories and a recording git spy for tests of the code that runs git.
 package gitenvtest
 
 import (

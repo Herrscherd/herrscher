@@ -145,7 +145,7 @@ func TestSessionChangesSummaryRunsNoPatchDiff(t *testing.T) {
 	if _, err := runChanges(t, reg, "--name=alpha", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if calls := gitenvtest.GitCalls(t, logPath); !gitenvtest.RunsPatchDiff(calls) {
+	if calls := gitenvtest.GitCalls(t, logPath); !gitenvtest.RunsPatchDiff(t, calls) {
 		t.Fatalf("control: the full diff ran no patch diff, so the git spy is blind to patches:\n%s", calls)
 	}
 	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
@@ -155,7 +155,7 @@ func TestSessionChangesSummaryRunsNoPatchDiff(t *testing.T) {
 	if _, err := runChanges(t, reg, "--name=alpha", "--json", "--summary"); err != nil {
 		t.Fatal(err)
 	}
-	if calls := gitenvtest.GitCalls(t, logPath); gitenvtest.RunsPatchDiff(calls) || strings.Contains(calls, "hash-object") {
+	if calls := gitenvtest.GitCalls(t, logPath); gitenvtest.RunsPatchDiff(t, calls) || strings.Contains(calls, "hash-object") {
 		t.Fatalf("summary spawned a patch or fingerprint command:\n%s", calls)
 	}
 }

@@ -16,7 +16,7 @@ func TestPublishStampsTheInstantOfPublication(t *testing.T) {
 	es.now = func() time.Time { return published }
 	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	got := catchUpNow(es.journal, EventCursor{Session: "a", Since: since(journalTestBase)})
-	if len(got) == 0 || got[0].T != eventwire.EventHuman || got[0].At != published.UnixMilli() {
+	if len(got) == 0 || got[0].T != eventwire.EventHuman || got[0].AtMillis != published.UnixMilli() {
 		t.Fatalf("journaled event = %+v, want At %d", got, published.UnixMilli())
 	}
 }
@@ -29,7 +29,7 @@ func TestReplayKeepsTheInstantOfPublication(t *testing.T) {
 	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	es.now = func() time.Time { return published.Add(time.Hour) }
 	got := catchUpNow(es.journal, EventCursor{Session: "a", Since: since(journalTestBase)})
-	if len(got) == 0 || got[0].T != eventwire.EventHuman || got[0].At != published.UnixMilli() {
+	if len(got) == 0 || got[0].T != eventwire.EventHuman || got[0].AtMillis != published.UnixMilli() {
 		t.Fatalf("replay = %+v, want At %d", got, published.UnixMilli())
 	}
 }

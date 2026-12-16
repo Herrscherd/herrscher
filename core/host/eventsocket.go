@@ -288,7 +288,7 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 	if !ok {
 		return
 	}
-	wire.At = s.now().UnixMilli()
+	wire.AtMillis = s.now().UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stamped := s.journal.record(session, wire)

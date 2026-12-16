@@ -38,7 +38,7 @@ An `EventCursor` names a session and optionally the last `seq` the client saw.
 - A cursor that is not a JSON object, that is cut before its line ends, or that carries a `since` without a `session`, gets an `error` frame with `value` `malformed_cursor`, and the daemon closes the subscription. Nothing is replayed. This answer is given only to a cursor sent within the 200 ms window after connecting. A cursor line ends at its `\n`, or at the end of the stream when the client closes its write side, as long as it is shorter than the byte bound: a valid object ended by the end of the stream is replayed like one ended by `\n`.
 - A cursor object with neither `session` nor `since` (`{}`) is no cursor: it asks for no replay, so the subscriber gets the live stream only, in the 200 ms window and after it, with no gap.
 
-Each event carries `at`, the instant it was published, in milliseconds since the Unix epoch. The daemon stamps it once, when it publishes the event on the bus, and the journal keeps that stamp, so a replayed event returns the instant it was first published, not the instant of the replay. `at` is absent on the frames the daemon writes itself, such as `gap` and `caught_up`, and on any event the daemon did not publish.
+Each event carries `at_ms`, the instant it was published, in milliseconds since the Unix epoch. The daemon stamps it once, when it publishes the event on the bus, and the journal keeps that stamp, so a replayed event returns the instant it was first published, not the instant of the replay. `at_ms` is absent on the frames the daemon writes itself, such as `gap` and `caught_up`, and on any event the daemon did not publish.
 
 ### Late cursor
 

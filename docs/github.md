@@ -299,16 +299,16 @@ session without a pull request omits the field.
 When the session claimed an issue, the `--json` form adds an `issue` object with
 `number`, `checked` and `total` once the host has read the issue: the task boxes
 checked and written in the body of the issue. The host reads the body with the
-pull request watch, at most every fifteen minutes per issue and at most five issues
-per round, and it holds the reads while the forge rate limit lasts. Until the first
-read, the session shows no issue, as `SessionInfo` does. When the session has claimed several
-issues, the object describes the most recent one. A session without a claimed issue
-omits the field.
+pull request watch, at most every fifteen minutes per issue and at most five
+issues per round, and it holds the reads while the forge rate limit lasts. Until
+the first read, the session shows no issue, as `SessionInfo` does. When the
+session has claimed several issues, the object describes the most recent one. A
+session without a claimed issue omits the field.
 
 The live session information that the daemon sends to its clients
-(`SessionInfo`) is stricter: it adds the `issue` object only once the host has
-read the issue, so a client never shows an issue with 0 of 0 boxes before its
-body has been read. Until that first read, the session shows no issue.
+(`SessionInfo`) follows the same rule: it adds the `issue` object only once the
+host has read the issue, so a client never shows an issue with 0 of 0 boxes
+before its body has been read.
 
 ## CI loop of a session
 

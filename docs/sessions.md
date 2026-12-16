@@ -193,8 +193,10 @@ written. If it matches, the file is read again through the held folder and
 compared with the prepared version, and the path must still name that folder.
 A write that lands between the exchange and this check is detected: the revert
 fails with the late write error and the temporary file, which holds the content
-read before the revert, is kept and named in the error. The same happens when
-the exchange back cannot be done or does not give the expected content. No
+read before the revert, is kept and named in the error. When the exchange back
+cannot be done the revert fails with the restore failed error, and when it does
+not give the expected content it fails with the kept error: in both cases the
+temporary file is kept and named in the error. No
 restore and no rollback happens in silence. A temporary file is removed when the
 revert is refused before the swap, or once the swap is settled. The index is
 reset to the last commit only after the file has been replaced, so a refused

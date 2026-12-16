@@ -9,6 +9,8 @@ const (
 	SessionPushRejected   = "cli.session.push.rejected"
 	SessionPushRedirected = "cli.session.push.redirected"
 	SessionPushFailed     = "cli.session.push.failed"
+
+	SessionPushStaleOriginHead = "cli.session.push.stale_origin_head"
 )
 
 func sessionPushKeys() map[Key][]string {
@@ -20,5 +22,7 @@ func sessionPushKeys() map[Key][]string {
 		SessionPushRejected:   {ParamName},
 		SessionPushRedirected: {ParamName},
 		SessionPushFailed:     {ParamName},
+
+		SessionPushStaleOriginHead: nil,
 	}
 }

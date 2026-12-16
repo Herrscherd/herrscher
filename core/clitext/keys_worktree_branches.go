@@ -10,6 +10,7 @@ const (
 	WorktreeBranchesNotRepo     = "cli.worktree.branches.not_repo"
 	WorktreeBranchesRepoNotRepo = "cli.worktree.branches.repo_not_repo"
 	WorktreeBranchesOutside     = "cli.worktree.branches.outside"
+	WorktreeBaseStale           = "cli.worktree.base_stale"
 )
 
 func worktreeBranchesKeys() map[Key][]string {
@@ -22,5 +23,6 @@ func worktreeBranchesKeys() map[Key][]string {
 		WorktreeBranchesNotRepo:     {ParamName},
 		WorktreeBranchesRepoNotRepo: {ParamName},
 		WorktreeBranchesOutside:     {ParamName},
+		WorktreeBaseStale:           {ParamName},
 	}
 }

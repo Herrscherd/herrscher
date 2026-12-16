@@ -6204,6 +6204,51 @@
     "other": "nom du dépôt de l'espace de travail, par défaut le dépôt du projet"
   },
   {
+    "id": "cli.help.cmd.worktree.delete_branch",
+    "description": "Aide de la commande worktree delete-branch",
+    "other": "supprime une branche locale déjà fusionnée dans la base, refusé si elle est extraite dans un worktree ou non fusionnée"
+  },
+  {
+    "id": "cli.help.param.worktree.delete_branch.branch",
+    "description": "Aide du paramètre --branch de la commande worktree delete-branch",
+    "other": "nom de la branche locale à supprimer"
+  },
+  {
+    "id": "cli.worktree.delete_branch.unknown",
+    "description": "Erreur : la branche n'est pas une branche locale du dépôt",
+    "other": "la branche {{.Name}} n'est pas une branche locale du dépôt"
+  },
+  {
+    "id": "cli.worktree.delete_branch.checked_out",
+    "description": "Erreur : la branche est extraite dans un worktree et ne peut pas être supprimée",
+    "other": "la branche {{.Name}} est extraite dans un worktree et ne peut pas être supprimée"
+  },
+  {
+    "id": "cli.worktree.delete_branch.not_merged",
+    "description": "Erreur : la branche a des commits non fusionnés dans la base",
+    "other": "la branche {{.Name}} n'est pas fusionnée dans la base et ne peut pas être supprimée"
+  },
+  {
+    "id": "cli.worktree.delete_branch.no_base",
+    "description": "Erreur : aucune branche de base n'est connue pour vérifier la fusion",
+    "other": "aucune branche de base n'est connue, {{.Name}} ne peut pas être vérifiée comme fusionnée"
+  },
+  {
+    "id": "cli.worktree.base_stale",
+    "description": "Erreur : la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée",
+    "other": "la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée pour {{.Name}} ; réinitialisez-la avec git remote set-head origin -a"
+  },
+  {
+    "id": "cli.worktree.delete_branch.bad_name",
+    "description": "Erreur : le nom n'est pas un nom de branche valide, la branche est donc refusée",
+    "other": "la branche {{.Name}} n'est pas un nom de branche valide et ne peut pas être supprimée"
+  },
+  {
+    "id": "cli.worktree.delete_branch.moved",
+    "description": "Erreur : la branche a bougé entre sa vérification et sa suppression, elle est donc conservée",
+    "other": "la branche {{.Name}} a bougé pendant la vérification, elle est donc conservée"
+  },
+  {
     "id": "cli.help.cmd.session.pr.show",
     "description": "Aide de la commande session pr show",
     "other": "affiche la PR enregistrée par le daemon pour la session, sans interroger la forge"
@@ -6452,6 +6497,11 @@
     "id": "cli.session.push.failed",
     "description": "Erreur : git n'a pas pu pousser la branche",
     "other": "git n'a pas pu pousser la branche de la session {{.Name}}"
+  },
+  {
+    "id": "cli.session.push.stale_origin_head",
+    "description": "Avertissement : la branche par défaut d'origin ne désigne aucun commit, elle ne protège donc rien dans ce push",
+    "other": "la branche par défaut d'origin ne désigne aucun commit, elle n'est donc pas protégée contre ce push ; réinitialisez-la avec git remote set-head origin -a"
   },
   {
     "id": "cli.help.cmd.session.pr.status",

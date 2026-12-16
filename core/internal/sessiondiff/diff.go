@@ -36,6 +36,9 @@ const (
 // ErrNoBase reports that no base branch could be resolved in the repository.
 var ErrNoBase = errors.New("no base branch found")
 
+// ErrStaleBase reports that origin's default branch names no commit, so no base is trusted in its place.
+var ErrStaleBase = errors.New("origin default branch names no commit")
+
 // ErrGit reports that a git command failed; the wrapped text carries its stderr.
 var ErrGit = errors.New("git command failed")
 
@@ -160,17 +163,32 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	return changes, nil
 }
 
-// ResolveBase returns the base branch of the repository at dir: origin's default branch, else main, else master.
+// ResolveBase returns the base branch of the repository at dir: origin's default branch when it names a commit, else main, else master. An origin default branch that names no commit is refused with ErrStaleBase, never replaced.
 func ResolveBase(ctx context.Context, dir string) (string, error) {
-	if name, err := gitOutput(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && name != "" {
-		return name, nil
+	origin, bound, err := probe(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+	if err != nil {
+		return "", err
+	}
+	if bound {
+		if err := gitref.CheckBase(origin); err != nil {
+			return "", err
+		}
+		if !isCommit(ctx, dir, origin) {
+			return "", ErrStaleBase
+		}
+		return origin, nil
 	}
 	for _, candidate := range []string{"main", "master"} {
-		if _, err := gitOutput(ctx, dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+candidate+"^{commit}"); err == nil {
+		if isCommit(ctx, dir, "refs/heads/"+candidate) {
 			return candidate, nil
 		}
 	}
 	return "", ErrNoBase
+}
+
+func isCommit(ctx context.Context, dir, rev string) bool {
+	_, err := gitOutput(ctx, dir, "rev-parse", "--verify", "--quiet", rev+"^{commit}")
+	return err == nil
 }
 
 func resolveBase(ctx context.Context, dir, requested string) (string, error) {

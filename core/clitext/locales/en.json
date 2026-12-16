@@ -6219,6 +6219,51 @@
     "other": "workspace repository name, by default the repository of the project"
   },
   {
+    "id": "cli.help.cmd.worktree.delete_branch",
+    "description": "Help of the command worktree delete-branch",
+    "other": "delete a local branch already merged into the base, refused when it is checked out in a worktree or not merged"
+  },
+  {
+    "id": "cli.help.param.worktree.delete_branch.branch",
+    "description": "Help of the --branch param of the command worktree delete-branch",
+    "other": "name of the local branch to delete"
+  },
+  {
+    "id": "cli.worktree.delete_branch.unknown",
+    "description": "Error: the branch is not a local branch of the repository",
+    "other": "branch {{.Name}} is not a local branch of the repository"
+  },
+  {
+    "id": "cli.worktree.delete_branch.checked_out",
+    "description": "Error: the branch is checked out in a worktree and cannot be deleted",
+    "other": "branch {{.Name}} is checked out in a worktree and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.not_merged",
+    "description": "Error: the branch has commits that are not merged into the base",
+    "other": "branch {{.Name}} is not merged into the base and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.no_base",
+    "description": "Error: no base branch is known to check that the branch is merged",
+    "other": "no base branch is known, so {{.Name}} cannot be checked as merged"
+  },
+  {
+    "id": "cli.worktree.base_stale",
+    "description": "Error: origin's default branch names no commit, so no base is used",
+    "other": "origin's default branch names no commit, so no base is used for {{.Name}}; reset it with git remote set-head origin -a"
+  },
+  {
+    "id": "cli.worktree.delete_branch.bad_name",
+    "description": "Error: the name is not a valid branch name, so the branch is refused",
+    "other": "branch {{.Name}} is not a valid branch name and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.moved",
+    "description": "Error: the branch moved between its check and its deletion, so it is kept",
+    "other": "branch {{.Name}} moved while it was checked, so it is kept"
+  },
+  {
     "id": "cli.help.cmd.session.pr.show",
     "description": "Help of the command session pr show",
     "other": "show the pull request the daemon recorded for the session, without asking the forge"
@@ -6467,6 +6512,11 @@
     "id": "cli.session.push.failed",
     "description": "Error: git could not push the branch",
     "other": "git could not push the branch of session {{.Name}}"
+  },
+  {
+    "id": "cli.session.push.stale_origin_head",
+    "description": "Warning: origin's default branch names no commit, so it protects nothing in this push",
+    "other": "origin's default branch names no commit, so it is not protected from this push; reset it with git remote set-head origin -a"
   },
   {
     "id": "cli.help.cmd.session.pr.status",

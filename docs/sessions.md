@@ -62,7 +62,10 @@ is not applied, because the session's branch or worktree already existed or the
 directory is not a git repository, nothing is recorded and the create reply says
 so. A session with no recorded base falls back to the repository's default branch on each call,
 `origin/HEAD` when it is set, otherwise the local `main` or `master`, and
-`baseSource` is `inferred`. A base starting with a dash is refused, at creation
+`baseSource` is `inferred`. When `origin/HEAD` is set but names no commit, the
+fallback does not go on to `main` or `master`: the base is refused as stale and
+the command says so, so no comparison is made against a branch picked in its
+place. A base starting with a dash is refused, at creation
 and when reading, because git would read it as an option. The comparison starts
 at the merge base of `HEAD` and the base, and
 includes uncommitted and untracked files, ignored files excluded. Each file that
@@ -212,6 +215,14 @@ base, `main` or `master`: a session on one of them is refused. A remote that
 refuses the update as a non-fast-forward is reported as rejected, with nothing
 forced: fetch and integrate the remote branch, then push again.
 
+A stale `origin/HEAD` that names no commit does not block the push of a session
+with a recorded base: the push goes ahead, and the answer carries a `warnings`
+entry saying that `origin/HEAD` is stale and how to repair it with
+`git remote set-head origin -a`. herrscher never repairs it by itself. `main`,
+`master` and the recorded base stay protected whatever `origin/HEAD` names. A
+session with no recorded base still refuses with the stale error, because its
+base cannot be resolved without `origin/HEAD`.
+
 Both verbs refuse, with a localized reason, a session on another host, a session
 with no directory or whose folder no longer exists, a detached HEAD, and a
 repository with no base branch. The push also refuses a repository with no
@@ -247,8 +258,25 @@ directory without search permission: its cause goes to the log, and the
 other worktrees are listed as usual. An orphan is
 a directory under `.herrscher-sessions/<instance>/` that git recognises as its own
 worktree root; any other stray directory is skipped. Orphans are only found in
-repositories that a session of this instance points to, and the disk size of a
-worktree is not reported.
+repositories that a session of this instance points to.
+
+Each worktree also carries its size and its distance from the base. `size` is
+the disk space of the worktree in bytes, counted over its files and directories,
+and `sizeComplete` is false when the count stopped early: one worktree counts at
+most 50000 entries, and all the worktrees of one list share a budget of 200000,
+so the rest of a long list reports what it counted and `sizeComplete: false`.
+`ahead` and `behind` are the commits the worktree's branch has beyond its base
+and the base has beyond the branch. `freeSince` is set on an orphan only, and
+gives the committer time of its HEAD in Unix seconds, the last work it holds.
+`baseStale` is true when `origin/HEAD` is set but names no commit; the entry
+then has `merged`, `ahead` and `behind` at `null`, as it does when no base
+resolves at all.
+
+```json
+{"path": "/repo/.herrscher-sessions/ab12/alpha", "size": 6841253376,
+ "sizeComplete": true, "ahead": 2, "behind": 0, "freeSince": null,
+ "baseStale": false}
+```
 
 A viewer and a member can list worktrees and branches. An agent cannot.
 
@@ -256,15 +284,49 @@ A viewer and a member can list worktrees and branches. An agent cannot.
 workspace project's repository, for the new-session dialog. It answers with
 `current` (the branch checked out at the repository root, empty when detached),
 `default` (the base branch as `origin/HEAD` or local `main` or `master` resolves
-it, empty when none does) and `checkedOut`, the sorted branches checked out in
-any worktree of that repository. The project name is validated as a single
-directory name and the repository must be the root of a git worktree inside the
-workspace, so no other path is read. The verb is read-only and writes nothing.
+it, empty when none does, and only when it names an existing commit),
+`checkedOut`, the sorted branches checked out in any worktree of that
+repository, and `local`, the local branches most recently committed first. Each
+entry of `local` has `name`, `lastCommit` (the committer time, in Unix seconds),
+`checkedOut`, and `ahead` and `behind`, the commits the branch has beyond the
+default and the commits the default has beyond the branch. `merged` is true when
+the branch has no commit beyond the default. With no default, `ahead`, `behind`
+and `merged` are `null` and `local` stays an array. The distances are computed
+for at most 500 branches: when the repository has more, `localTruncated` is true
+and only the 500 most recently committed branches are listed. The project name is
+validated as a single directory name and the repository must be the root of a git
+worktree inside the workspace, so no other path is read. The verb is read-only
+and writes nothing.
 
 ```json
 {"project": "work", "current": "main", "default": "main",
- "checkedOut": ["main", "session/ab12/alpha"]}
+ "checkedOut": ["main", "session/ab12/alpha"], "localTruncated": false,
+ "local": [
+   {"name": "session/ab12/alpha", "lastCommit": 1797391494, "checkedOut": true,
+    "ahead": 1, "behind": 0, "merged": false},
+   {"name": "main", "lastCommit": 1797300000, "checkedOut": true,
+    "ahead": 0, "behind": 0, "merged": true}]}
 ```
+
+## Deleting a merged branch
+
+`herrscher worktree delete-branch --project=<name> --branch=<name> --json` is
+the one verb of the worktree branch commands that writes a git ref. It deletes
+the local branch `refs/heads/<name>` of the workspace project's repository, and
+only when the branch has no commit beyond the base. It needs write access to the
+project folder. Its answer is `{"branch": "<name>", "deleted": true}`.
+
+Nothing is deleted and the command refuses, with a localized message, when the
+name is not a valid branch name, when no base resolves, when `origin/HEAD` names
+no commit, when the branch does not exist, when a worktree of the repository has
+it checked out, or when it has a commit the base does not.
+
+The delete names the commit the check saw: `git update-ref -d` runs with that
+commit as its expected old value. When the branch moved between the check and the
+delete, the command refuses as moved and leaves the branch where it is. Git does
+not refuse a branch checked out by a worktree created in the gap between the
+check and the delete, so the checked-out test is made just before the delete and
+is not atomic with it.
 
 ## The state file
 

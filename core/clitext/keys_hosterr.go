@@ -126,6 +126,7 @@ const (
 	HostFaultSettingBool                  = "cli.host.fault.setting_bool"
 	HostFaultSettingChoice                = "cli.host.fault.setting_choice"
 	HostFaultSessionOriginForged          = "cli.host.fault.session_origin_forged"
+	HostFaultSessionOriginUnknown         = "cli.host.fault.session_origin_unknown"
 	HostFaultEnvRequestOutside            = "cli.host.fault.env_request_outside"
 	HostFaultEnvRequestUnheard            = "cli.host.fault.env_request_unheard"
 	HostFaultEnvQuote                     = "cli.host.fault.env_quote"
@@ -311,6 +312,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultSettingBool:                  nil,
 		HostFaultSettingChoice:                nil,
 		HostFaultSessionOriginForged:          nil,
+		HostFaultSessionOriginUnknown:         nil,
 		HostFaultEnvRequestOutside:            nil,
 		HostFaultEnvRequestUnheard:            nil,
 		HostFaultEnvQuote:                     nil,

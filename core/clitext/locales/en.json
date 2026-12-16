@@ -7748,6 +7748,11 @@
     "other": "only the operator names the gateway a message comes from: a session or a device sends it without origin"
   },
   {
+    "id": "cli.host.fault.session_origin_unknown",
+    "description": "Error of session send or session compact: the operator named an origin that is neither terminal nor a gateway kind of this daemon",
+    "other": "the origin of a message is terminal or the kind of a gateway this daemon runs"
+  },
+  {
     "id": "cli.help.cmd.env.request",
     "description": "Help of the command env request",
     "other": "ask the operator to set a secret in the daemon's settings file; no value is sent"

@@ -148,11 +148,6 @@
     "other": "la session « {{.Name}} » n'a pas pris ce choix"
   },
   {
-    "id": "session.refused",
-    "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
-    "other": "la session \"{{.Name}}\""
-  },
-  {
     "id": "session.not_checkpointable",
     "description": "Une session qui ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte n'a pas de points de contrôle, Name nomme la session",
     "other": "la session « {{.Name}} » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"

@@ -770,7 +770,7 @@
   {
     "id": "turn.budget_refused",
     "description": "A turn refused because the budget ceiling is reached, Reason gives the reason",
-    "other": "turn refused, budget ceiling reached; raise the ceiling, then resend the message"
+    "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
   },
   {
     "id": "turn.member_left",
@@ -1423,6 +1423,16 @@
     "id": "connection.type_unknown",
     "description": "connection add names a type that cannot be declared; Name is that type",
     "other": "herrscher: {{.Name}} is not a type a declared connection can have: a backend or a connector family"
+  },
+  {
+    "id": "connection.limit_too_large",
+    "description": "connection log names a limit above the cap; Name is the value given and Max the cap",
+    "other": "herrscher: {{.Name}} is above the cap: the connection log shows at most {{.Max}} calls"
+  },
+  {
+    "id": "connection.limit_invalid",
+    "description": "connection log names a limit that is not a positive whole number; Name is the value given",
+    "other": "herrscher: {{.Name}} is not a valid limit: give a positive whole number"
   },
   {
     "id": "connection.name_invalid",

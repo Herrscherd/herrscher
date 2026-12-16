@@ -5,9 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestConnectionLogLimitStopsAtTheCap(t *testing.T) {
@@ -23,7 +20,7 @@ func TestConnectionLogLimitStopsAtTheCap(t *testing.T) {
 }
 
 func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
-	messages := clitext.NewMessages()
+	messages := newHostMessages()
 	_, err := connectionLogLimit(messages, "abc")
 	if !errors.Is(err, errConnectionLimit) {
 		t.Fatalf("invalid limit err = %v, want errConnectionLimit", err)

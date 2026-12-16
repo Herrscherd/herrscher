@@ -99,14 +99,8 @@ func sentinelPhrases(err error) []sentinelPhrase {
 
 func sentinelParams(key clitext.Key) clitext.Params {
 	switch key {
-	case clitext.HostFaultRiskUnreadable:
-		return clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())}
-	case clitext.HostFaultWhatInvalid:
-		return clitext.Params{clitext.ParamChoices: clitext.Choices(whatValues())}
 	case clitext.HostErrUnsupportedLang:
 		return clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())}
-	case clitext.HostFaultConnectionRequestLevel, clitext.HostFaultConnectionShareLevel:
-		return clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}
 	}
 	return nil
 }

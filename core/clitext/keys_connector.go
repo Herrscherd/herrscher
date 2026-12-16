@@ -171,7 +171,7 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorNew:                    nil,
 		CmdParamConnectorKind:                   nil,
 		CmdParamConnectorFolders:                nil,
-		CmdParamConnectorAgents:                 nil,
+		CmdParamConnectorAgents:                 {ParamChoices},
 		HostConnectorNone:                       {ParamFamily},
 		HostConnectorNeedsReconnect:             nil,
 		HostConnectorTokensUnreadable:           nil,

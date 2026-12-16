@@ -38,7 +38,7 @@ var (
 	errAccessDenied           = localized.NewSentinel(clitext.HostFaultAccessDenied, "herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
 	errAccessNotOwner         = localized.NewSentinel(clitext.HostFaultAccessNotOwner, "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question")
 	errAccessSessionScope     = localized.NewSentinel(clitext.HostFaultAccessSession, "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = localized.NewSentinel(clitext.HostFaultConnectionRequestLevel, "herrscher: unknown level for this connection, the levels are "+clitext.Choices(connectionLevelNames()).Text(i18n.English))
+	errConnectionRequestLevel = localized.NewSentinel(clitext.HostFaultConnectionRequestLevel, "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
 )
 
 type accessScope uint8
@@ -477,7 +477,7 @@ func requestLevelOf(messages *hostMessages, input contracts.Input) (contracts.Le
 	if level := contracts.Level(raw); slices.Contains(connectionLevels(), level) {
 		return level, nil
 	}
-	return "", wrapHost(messages, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())})
+	return "", wrapHost(messages, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, nil)
 }
 
 func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {

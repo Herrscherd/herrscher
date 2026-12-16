@@ -26,7 +26,7 @@ const (
 var (
 	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the manage right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
 	errConnectionShareTarget = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are "+clitext.Choices(connectionLevelNames()).Text(i18n.English))
+	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are lire, écrire, envoyer and "+string(contracts.LevelAdmin))
 )
 
 type connectionRightError struct {

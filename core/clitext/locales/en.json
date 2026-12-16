@@ -3723,12 +3723,12 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "the model did not answer {{.Choices}}"
+    "other": "the model did not answer low, medium or high"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what must be {{.Choices}}"
+    "other": "--what must be code, conversation or both"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -5251,8 +5251,8 @@
   },
   {
     "id": "cli.spend.mode_unknown",
-    "description": "Error for a usage view that is not one of the views, Name is the word given, Views the list of the views separated by commas",
-    "other": "unknown usage view {{.Name}}: {{.Views}}"
+    "description": "Error for a usage view that is not limits, cost, tokens or compaction, Name is the word given",
+    "other": "unknown usage view {{.Name}}, use limits, cost, tokens or compaction"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -10473,7 +10473,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher: unknown level; the levels are {{.Choices}}"
+    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -10523,12 +10523,12 @@
   {
     "id": "cli.host.fault.connection_limit",
     "description": "Error of connection log: the limit given is not a positive whole number",
-    "other": "herrscher: the connection log limit must be a positive whole number, not {{.Value}}"
+    "other": "herrscher: the connection log limit must be a positive whole number"
   },
   {
     "id": "cli.host.fault.connection_limit_maximum",
     "description": "Error of connection log: the limit given is above the cap the journal can show",
-    "other": "herrscher: the connection log limit {{.Value}} is above the cap of {{.Max}}: ask for a smaller number of calls"
+    "other": "herrscher: the connection log limit is capped: ask for a smaller number of calls"
   },
   {
     "id": "cli.host.fault.token_exhausted",
@@ -11359,7 +11359,7 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
-    "other": "herrscher: unknown level for this connection, the levels are {{.Choices}}"
+    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
   },
   {
     "id": "cli.help.cmd.agent.rename",

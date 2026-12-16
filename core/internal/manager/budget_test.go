@@ -208,18 +208,18 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	off := h.BudgetGate().Check("game")
-	if off.Reason != "" || off.Headroom != 100 || !off.Capped {
+	if off.Reason != 0 || off.Headroom != 100 || !off.Capped {
 		t.Fatalf("switch off: check = %+v, want no reason, headroom 100, capped", off)
 	}
 	sess, _ := st.FindSession("game")
-	if sess.PausedReason != "" {
+	if sess.PausedReason != 0 {
 		t.Fatalf("switch off: PausedReason = %q, want none", sess.PausedReason)
 	}
 
 	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
-	if on := h.BudgetGate().Check("game"); on.Reason != "tokens" {
+	if on := h.BudgetGate().Check("game"); on.Reason != state.PausedTokens {
 		t.Fatalf("switch on: reason = %q, want tokens", on.Reason)
 	}
 }
@@ -246,7 +246,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		t.Fatal(err)
 	}
 	off := h.BudgetGate().Check("parent")
-	if off.Reason != "" || off.Headroom != 80 {
+	if off.Reason != 0 || off.Headroom != 80 {
 		t.Fatalf("switch off: check = %+v, want no reason, cohort headroom 80", off)
 	}
 
@@ -254,7 +254,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		t.Fatal(err)
 	}
 	on := h.BudgetGate().Check("parent")
-	if on.Reason != "cohort_tokens" || on.Headroom != 0 {
+	if on.Reason != state.PausedCohortTokens || on.Headroom != 0 {
 		t.Fatalf("switch on: check = %+v, want cohort_tokens with no headroom", on)
 	}
 }

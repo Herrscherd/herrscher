@@ -274,7 +274,7 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: "cost"}, nil))
+	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: PausedCost}, nil))
 
 	if err := st.SetBudget("alpha", 20, 1000, 30, 2000, 0); err != nil {
 		t.Fatalf("SetBudget: %v", err)

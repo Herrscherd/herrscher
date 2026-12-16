@@ -482,11 +482,11 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	var msg string
 	switch outcome {
 	case worktree.MergeApplied:
-		msg = c.messages.text(lang, "coordination.merge_applied", map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
+		msg = c.messages.text(lang, msgCoordinationMergeApplied, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
 	case worktree.MergeUpToDate:
-		msg = c.messages.text(lang, "coordination.merge_up_to_date", map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
+		msg = c.messages.text(lang, msgCoordinationMergeUpToDate, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
 	case worktree.MergeConflict:
-		msg = c.messages.text(lang, "coordination.merge_conflict", map[string]any{workerParam: req.Worker, "Conflicts": strings.Join(conflicts, ", ")})
+		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, "Conflicts": strings.Join(conflicts, ", ")})
 	}
 	if !c.seedWithRetry(ctx, req.FromSession, msg) {
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)

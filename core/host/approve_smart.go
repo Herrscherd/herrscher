@@ -24,7 +24,7 @@ func riskNames() []string {
 
 var (
 	errNoRiskModel    = localized.NewSentinel(clitext.HostFaultNoRiskModel, "no LLM backend is configured")
-	errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskUnreadable, "the model did not answer "+clitext.Choices(riskNames()).Text(i18n.English))
+	errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskUnreadable, "the model did not answer low, medium or high")
 )
 
 const (

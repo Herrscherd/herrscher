@@ -45,7 +45,7 @@ func TestSetPausedReasonUnknownSessionIsNoop(t *testing.T) {
 
 func TestSetPausedReasonUnchangedIsNoop(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "game", PausedReason: PausedCost}))
+	must(t, s.AddSessionInSlot(Session{Name: "game", PausedReason: PausedCost}, nil))
 	if err := s.SetPausedReason("game", PausedCost); err != nil {
 		t.Fatalf("unchanged reason must be a no-op, got %v", err)
 	}

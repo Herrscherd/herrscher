@@ -48,16 +48,16 @@ func TestDayCapTripsAtTheCapNotBelow(t *testing.T) {
 		t.Fatalf("spend at the cap: reason %v, want %v", got, state.PausedDayCost)
 	}
 	below := &spendRecorder{spent: 9.99}
-	if got := dayGateWith(t, defaults, reasonGate{}, below).Check("s").Reason; got != "" {
-		t.Fatalf("spend below the cap: reason %q, want none", got)
+	if got := dayGateWith(t, defaults, reasonGate{}, below).Check("s").Reason; got != 0 {
+		t.Fatalf("spend below the cap: reason %v, want none", got)
 	}
 }
 
 func TestZeroDayCapNeverTrips(t *testing.T) {
 	spend := &spendRecorder{spent: 1e9}
 	gate := dayGateWith(t, state.ExecutionDefaults{Subagents: true, Subscriptions: true}, reasonGate{}, spend)
-	if got := gate.Check("s").Reason; got != "" {
-		t.Fatalf("no day cap: reason %q, want none", got)
+	if got := gate.Check("s").Reason; got != 0 {
+		t.Fatalf("no day cap: reason %v, want none", got)
 	}
 	if len(spend.asked) != 0 {
 		t.Fatalf("no day cap still read the ledger %d times", len(spend.asked))
@@ -66,9 +66,9 @@ func TestZeroDayCapNeverTrips(t *testing.T) {
 
 func TestInnerReasonWinsOverTheDayCap(t *testing.T) {
 	spend := &spendRecorder{spent: 100}
-	gate := dayGateWith(t, state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{reason: "cost"}, spend)
-	if got := gate.Check("s").Reason; got != "cost" {
-		t.Fatalf("inner reason: got %q, want cost", got)
+	gate := dayGateWith(t, state.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{reason: state.PausedCost}, spend)
+	if got := gate.Check("s").Reason; got != state.PausedCost {
+		t.Fatalf("inner reason: got %v, want cost", got)
 	}
 	if len(spend.asked) != 0 {
 		t.Fatal("a session already capped still read the ledger")

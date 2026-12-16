@@ -3723,12 +3723,12 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "le modèle n'a pas répondu par {{.Choices}}"
+    "other": "le modèle n'a pas répondu low, medium ni high"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what doit valoir {{.Choices}}"
+    "other": "--what doit valoir code, conversation ou both"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -5251,8 +5251,8 @@
   },
   {
     "id": "cli.spend.mode_unknown",
-    "description": "Erreur pour une vue de usage qui ne figure pas parmi les vues, Name est le mot donné, Views la liste des vues séparées par des virgules",
-    "other": "vue {{.Name}} inconnue : {{.Views}}"
+    "description": "Erreur pour une vue de usage qui n'est ni limits, ni cost, ni tokens, ni compaction, Name est le mot donné",
+    "other": "vue {{.Name}} inconnue, utilisez limits, cost, tokens ou compaction"
   },
   {
     "id": "cli.spend.account_invalid",
@@ -10458,7 +10458,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher : niveau inconnu ; les niveaux possibles sont {{.Choices}}"
+    "other": "herrscher : niveau inconnu ; les niveaux possibles sont lire, écrire, envoyer et administrer"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -10498,12 +10498,12 @@
   {
     "id": "cli.host.fault.connection_limit",
     "description": "Erreur du journal de connexion : la limite donnée n'est pas un nombre entier positif",
-    "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif, et non {{.Value}}"
+    "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif"
   },
   {
     "id": "cli.host.fault.connection_limit_maximum",
     "description": "Erreur du journal de connexion : la limite donnée dépasse le plafond que le journal peut montrer",
-    "other": "herrscher : la limite du journal de connexion {{.Value}} dépasse le plafond de {{.Max}} : demandez un nombre d'appels plus petit"
+    "other": "herrscher : la limite du journal de connexion est plafonnée : demandez un nombre d'appels plus petit"
   },
   {
     "id": "cli.host.fault.token_exhausted",
@@ -11359,7 +11359,7 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
-    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont {{.Choices}}"
+    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
   },
   {
     "id": "cli.help.cmd.agent.rename",

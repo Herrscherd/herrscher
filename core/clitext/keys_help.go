@@ -499,7 +499,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionPickValue:              nil,
 		CmdParamSessionRenameTo:               nil,
 		CmdParamSessionRewindTo:               nil,
-		CmdParamSessionRewindWhat:             nil,
+		CmdParamSessionRewindWhat:             {ParamChoices},
 		CmdParamSessionWatchSince:             nil,
 		CmdParamSessionWatchHistory:           nil,
 		CmdParamSessionWatchSinceTurn:         nil,
@@ -527,8 +527,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionSwitchVendor:           nil,
 		CmdParamSetHomeChannel:                nil,
 		CmdParamSetSourcePath:                 nil,
-		CmdParamSetLangLang:                   nil,
-		CmdParamSessionLangLang:               nil,
+		CmdParamSetLangLang:                   {ParamChoices},
+		CmdParamSessionLangLang:               {ParamChoices},
 		CmdParamSkillListLimit:                nil,
 	}
 }

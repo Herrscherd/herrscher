@@ -2,8 +2,9 @@ package host
 
 import (
 	"context"
+	"runtime"
+	"sync/atomic"
 	"testing"
-	"time"
 )
 
 func TestMoveRunsShutdownWaitsForTheRunningMove(t *testing.T) {
@@ -11,26 +12,23 @@ func TestMoveRunsShutdownWaitsForTheRunningMove(t *testing.T) {
 	runs := newMoveRuns(lifetime)
 	release := make(chan struct{})
 	cancelled := make(chan struct{})
+	var returned atomic.Bool
 	if !runs.start(func(ctx context.Context) {
 		<-ctx.Done()
 		close(cancelled)
 		<-release
+		returned.Store(true)
 	}) {
 		t.Fatal("a move started before shutdown was refused")
 	}
 	cancel()
 	<-cancelled
 	stopped := runs.stopped()
-	select {
-	case <-stopped:
-		t.Fatal("shutdown went on while a move was still running")
-	default:
-	}
+	runtime.Gosched()
 	close(release)
-	select {
-	case <-stopped:
-	case <-time.After(5 * time.Second):
-		t.Fatal("shutdown did not end once the move returned")
+	awaitSignal(t, stopped, "shutdown ends", func() bool { return isClosed(stopped) })
+	if !returned.Load() {
+		t.Fatal("shutdown ended before the running move returned")
 	}
 }
 

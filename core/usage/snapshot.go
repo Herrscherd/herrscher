@@ -91,7 +91,8 @@ func toWire(snapshot Snapshot) snapshotWire {
 
 func fromWire(wire snapshotWire) Snapshot {
 	snapshot := Snapshot{At: wire.At, Range: wire.Range, Account: wire.Account, Vendor: wire.Vendor, NextTurn: wire.NextTurn, Spend: wire.Spend, LedgerTruncated: wire.LedgerTruncated, TranscriptsPending: wire.TranscriptsPending, Unreadable: wire.Unreadable, PricesMissing: wire.PricesMissing}
-	for _, item := range wire.Limits {
+	for index := range wire.Limits {
+		item := &wire.Limits[index]
 		account := AccountLimits{Vendor: item.Vendor, Account: item.Account, Default: item.Default, Status: item.Status, ReadAt: item.ReadAt, Plan: item.Plan, Tally: item.Tally, ProjectCount: item.ProjectCount}
 		for _, limit := range item.Limits {
 			account.Limits = append(account.Limits, contracts.Limit{Window: limit.Window, Scope: limit.Scope, UsedPercent: limit.UsedPercent, ResetsAt: limit.ResetsAt, Span: limit.Span})

@@ -101,7 +101,7 @@ func titleStore(t *testing.T, path string, sessions ...state.Session) *state.Sta
 		t.Fatalf("LoadState: %v", err)
 	}
 	for i := range sessions {
-		if err := st.AddSessionInSlot(sessions[i], nil); err != nil {
+		if err = st.AddSessionInSlot(sessions[i], nil); err != nil {
 			t.Fatalf("AddSessionInSlot(%q): %v", sessions[i].Name, err)
 		}
 	}

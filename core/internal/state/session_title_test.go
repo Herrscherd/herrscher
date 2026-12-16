@@ -15,7 +15,7 @@ func TestSessionTitleKeyIsWrittenOnlyWhenSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddSessionInSlot(Session{Name: "alpha"}, nil); err != nil {
+	if err = st.AddSessionInSlot(Session{Name: "alpha"}, nil); err != nil {
 		t.Fatalf("AddSessionInSlot: %v", err)
 	}
 	if _, has := sessionKeysOnDisk(t, path, "alpha")["title"]; has {
@@ -25,7 +25,7 @@ func TestSessionTitleKeyIsWrittenOnlyWhenSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseSessionTitle: %v", err)
 	}
-	if _, err := st.SetSessionTitle("alpha", title); err != nil {
+	if _, err = st.SetSessionTitle("alpha", title); err != nil {
 		t.Fatalf("SetSessionTitle: %v", err)
 	}
 	if _, has := sessionKeysOnDisk(t, path, "alpha")["title"]; !has {
@@ -42,7 +42,7 @@ func sessionKeysOnDisk(t *testing.T, path, name string) map[string]json.RawMessa
 	var file struct {
 		Sessions []map[string]json.RawMessage `json:"sessions"`
 	}
-	if err := json.Unmarshal(raw, &file); err != nil {
+	if err = json.Unmarshal(raw, &file); err != nil {
 		t.Fatalf("Unmarshal state file: %v", err)
 	}
 	for _, sess := range file.Sessions {

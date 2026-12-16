@@ -41,7 +41,7 @@ func TestSessionOverviewJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 		t.Fatalf("session overview data = %T, want the JSON text", res.Data())
 	}
 	var rows []map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+	if err = json.Unmarshal([]byte(raw), &rows); err != nil {
 		t.Fatalf("session overview JSON: %v", err)
 	}
 	byName := make(map[string]map[string]json.RawMessage, len(rows))

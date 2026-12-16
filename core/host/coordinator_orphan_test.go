@@ -22,7 +22,7 @@ func cancelledContext() context.Context {
 }
 
 func orphanCoordinator(closer *fakeCloser, agents fakeAgents, sessions []state.Session) *coordinator {
-	seed := func(string, string) bool { return false }
+	seed := func(string, string, handoffSender) bool { return false }
 	return newCoordinator(newHostMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, fakeSessions{list: sessions}, closer, seed)
 }
 

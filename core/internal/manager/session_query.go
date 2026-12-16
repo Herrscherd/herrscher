@@ -36,6 +36,7 @@ type sessionJSON struct {
 	Resumable       bool                `json:"resumable"`
 	Usage           *usageJSON          `json:"usage,omitempty"`
 	UsageIncomplete bool                `json:"usage_incomplete,omitempty"`
+	Title           string              `json:"title,omitempty"`
 	Task            string              `json:"task,omitempty"`
 	Brief           string              `json:"brief,omitempty"`
 	PreviousAgents  []previousAgentJSON `json:"previousAgents,omitempty"`
@@ -137,7 +138,7 @@ func sessionJSONRow(session state.Session) sessionJSON {
 		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Repo: session.RepoName(), Status: status,
 		Worktree: session.Worktree, Gateways: gateways, Parent: session.Parent,
 		Host: session.Host, Account: session.Account,
-		Resumable: session.ResumeToken != "",
+		Title: session.Title, Resumable: session.ResumeToken != "",
 	}
 	if len(session.ClosedAgents) > 0 {
 		row.PreviousAgents = previousAgentsJSON(session.ClosedAgents)

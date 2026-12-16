@@ -331,7 +331,7 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
-		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
+		return definition{allow: append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
 	case Steward():
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	}
@@ -381,6 +381,10 @@ func agentDenies() []string {
 
 func sessionLifecycleVerbs() []string {
 	return []string{"session close", "session archive", "session interrupt"}
+}
+
+func sessionTitleVerbs() []string {
+	return []string{"session set-title"}
 }
 
 func isSessionLifecycle(verb string) bool {

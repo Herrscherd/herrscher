@@ -22,6 +22,7 @@ const (
 // could not be read within its budget, so its cost and last activity are absent.
 type SessionOverview struct {
 	Name       string   `json:"name"`
+	Title      string   `json:"title,omitempty"`
 	Vendor     string   `json:"vendor"`
 	Host       string   `json:"host"`
 	Branch     string   `json:"branch"`
@@ -91,6 +92,7 @@ func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 		working := driver != nil && driver.inTurn()
 		out = append(out, SessionOverview{
 			Name:       live.Name,
+			Title:      live.Title,
 			Vendor:     live.Vendor,
 			Host:       live.Host,
 			Branch:     localBranch(ctx, src.branches, *live),

@@ -55,7 +55,7 @@ type coordinator struct {
 	wt       cleanBrancher
 	sessions sessionLister
 	closer   sessionCloser
-	seed     func(session, task string) bool
+	seed     func(session, task string, sender handoffSender) bool
 
 	mu       sync.Mutex
 	reported map[string]map[string]bool
@@ -64,7 +64,7 @@ type coordinator struct {
 	orphans  map[string]string
 }
 
-func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string) bool) *coordinator {
+func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, handoffSender) bool) *coordinator {
 	return &coordinator{
 		messages: messages, creator: creator, agents: agents, wt: worktrees, sessions: sessions, closer: closer, seed: seed,
 		reported: make(map[string]map[string]bool),
@@ -231,10 +231,14 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if !c.seedWithRetry(ctx, bName, task) {
+	if !c.seedWithRetry(ctx, bName, task, spawnSender(plan)) {
 		return "", c.rollbackSeed(ctx, bName)
 	}
 	return bName, nil
+}
+
+func spawnSender(plan spawnPlan) handoffSender {
+	return handoffSender{delegated: plan.parent != ""}
 }
 
 func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
@@ -396,7 +400,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	}
 
 	msg := reportMessage(req.FromSession, branch, req.Summary, done, total, isSealed)
-	if !c.seedWithRetry(ctx, from.Parent, msg) {
+	if !c.seedWithRetry(ctx, from.Parent, msg, handoffSender{}) {
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
@@ -489,7 +493,7 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	case worktree.MergeConflict:
 		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, conflictsParam: strings.Join(conflicts, ", ")})
 	}
-	if !c.seedWithRetry(ctx, req.FromSession, msg) {
+	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{}) {
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)
 	}
 	return req.FromSession, nil
@@ -635,9 +639,9 @@ func (c *coordinator) forget(name string) {
 	}
 }
 
-func (c *coordinator) seedWithRetry(ctx context.Context, session, task string) bool {
+func (c *coordinator) seedWithRetry(ctx context.Context, session, task string, sender handoffSender) bool {
 	for range seedAttempts {
-		if c.seed(session, task) {
+		if c.seed(session, task, sender) {
 			return true
 		}
 		select {

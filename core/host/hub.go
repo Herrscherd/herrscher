@@ -455,6 +455,7 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
+			Title:              live.Title,
 			ChannelID:          live.ChannelID,
 			Type:               live.Type,
 			Gateways:           live.BoundGateways(),

@@ -113,7 +113,7 @@ func newTestCoordinatorFull(cr *fakeCreator, known []string, clean bool, session
 	for _, k := range known {
 		km[k] = true
 	}
-	seed := func(sess, task string) bool { *seeded = append(*seeded, sess+"|"+task); return true }
+	seed := func(sess, task string, _ handoffSender) bool { *seeded = append(*seeded, sess+"|"+task); return true }
 	return newCoordinator(newHostMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: clean, branches: branches}, fakeSessions{list: sessions}, closer, seed)
 }
 
@@ -215,7 +215,7 @@ func TestHandoffRollsBackOnSeedTimeout(t *testing.T) {
 	cr := &fakeCreator{}
 	closer := &fakeCloser{}
 	km := map[string]bool{"scripter": true}
-	seedFunc := func(_, _ string) bool { return false }
+	seedFunc := func(_, _ string, _ handoffSender) bool { return false }
 	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: true}, fakeSessions{list: []state.Session{
 		{Name: "alpha", Project: "game", Worktree: "/wt/alpha"},
 	}}, closer, seedFunc)
@@ -239,13 +239,13 @@ func TestHandoffRollsBackOnSeedTimeout(t *testing.T) {
 
 func TestSeedWithRetryHonoursCtxCancel(t *testing.T) {
 	var attempts int
-	seedFunc := func(_, _ string) bool { attempts++; return false }
+	seedFunc := func(_, _ string, _ handoffSender) bool { attempts++; return false }
 	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{}, &fakeWTC{}, fakeSessions{}, &fakeCloser{}, seedFunc)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if ok := c.seedWithRetry(ctx, "b", "task"); ok {
+	if ok := c.seedWithRetry(ctx, "b", "task", handoffSender{}); ok {
 		t.Fatal("expected seedWithRetry to fail with a cancelled ctx")
 	}
 	if attempts != 1 {
@@ -296,7 +296,7 @@ func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 			Vendor: "cedar", Cmd: parentCmd,
 		}}},
 		&fakeCloser{},
-		func(sess, task string) bool {
+		func(sess, task string, _ handoffSender) bool {
 			seeded = append(seeded, sess+"|"+task)
 			return true
 		},
@@ -326,7 +326,7 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 			Vendor: "cedar", Cmd: "cedar --model gum-5.6-terra --effort medium",
 		}}},
 		&fakeCloser{},
-		func(string, string) bool { return true },
+		func(string, string, handoffSender) bool { return true },
 	)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -348,7 +348,7 @@ func TestDelegateKeepsBanyanDefaultsWhenNoParentTarget(t *testing.T) {
 		&fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
 		&fakeCloser{},
-		func(string, string) bool { return true },
+		func(string, string, handoffSender) bool { return true },
 	)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -653,7 +653,7 @@ func TestRoutePicksAndDelegates(t *testing.T) {
 			{Name: "lead", Worktree: "/wt/lead", Project: "p"},
 		}},
 		&fakeCloser{},
-		func(session, task string) bool { seeded[session] = task; return true },
+		func(session, task string, _ handoffSender) bool { seeded[session] = task; return true },
 	)
 	agentName, session, err := c.Route(context.Background(), contracts.RouteRequest{
 		FromSession: "lead", Task: "un module network",
@@ -675,7 +675,7 @@ func TestRoutePicksAndDelegates(t *testing.T) {
 func TestRouteEmptyTaskRefused(t *testing.T) {
 	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{}, &fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
-		&fakeCloser{}, func(string, string) bool { return true })
+		&fakeCloser{}, func(string, string, handoffSender) bool { return true })
 	if _, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "  "}); err == nil {
 		t.Fatal("Route empty task = nil err, want refusal")
 	}
@@ -685,7 +685,7 @@ func TestRouteLeadNotFound(t *testing.T) {
 	c := newCoordinator(newHostMessages(), &fakeCreator{},
 		fakeAgents{roster: []agent.Agent{{Name: "netter", Tags: []string{"network"}}}},
 		&fakeWTC{clean: true}, fakeSessions{}, &fakeCloser{},
-		func(string, string) bool { return true })
+		func(string, string, handoffSender) bool { return true })
 	if _, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "ghost", Task: "network"}); err == nil {
 		t.Fatal("Route unknown lead = nil err, want refusal")
 	}
@@ -696,7 +696,7 @@ func TestRouteNoMatchRefused(t *testing.T) {
 		fakeAgents{roster: []agent.Agent{{Name: "scripter", Tags: []string{"lua"}}}},
 		&fakeWTC{clean: true, branches: make(map[string]bool)},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
-		&fakeCloser{}, func(string, string) bool { return true })
+		&fakeCloser{}, func(string, string, handoffSender) bool { return true })
 	if _, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "de la doc markdown"}); err == nil {
 		t.Fatal("Route no match = nil err, want refusal")
 	}
@@ -708,7 +708,7 @@ func TestRouteDirtyLeadSpawnsNone(t *testing.T) {
 		fakeAgents{roster: []agent.Agent{{Name: "netter", Tags: []string{"network"}}}},
 		&fakeWTC{clean: false},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
-		&fakeCloser{}, func(session, task string) bool { seeded[session] = task; return true })
+		&fakeCloser{}, func(session, task string, _ handoffSender) bool { seeded[session] = task; return true })
 	if _, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "network"}); err == nil {
 		t.Fatal("Route dirty lead = nil err, want refusal")
 	}
@@ -1139,7 +1139,7 @@ func TestFanOutPartialSealsToSpawned(t *testing.T) {
 	cr := &nthFailCreator{failAt: 2}
 	var seeded []string
 	km := map[string]bool{"scripter": true}
-	seed := func(sess, task string) bool { seeded = append(seeded, sess+"|"+task); return true }
+	seed := func(sess, task string, _ handoffSender) bool { seeded = append(seeded, sess+"|"+task); return true }
 	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}}, &fakeCloser{}, seed)
 
@@ -1193,7 +1193,7 @@ func newRoleCoordinator(cr sessionCreator, target agent.Agent, lead state.Sessio
 		&fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{lead}},
 		&fakeCloser{},
-		func(sess, task string) bool {
+		func(sess, task string, _ handoffSender) bool {
 			*seeded = append(*seeded, sess+"|"+task)
 			return true
 		},
@@ -1413,7 +1413,7 @@ func TestReportRollsBackItsCountWhenDeliveryFails(t *testing.T) {
 		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
 		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
 	}
-	seed := func(sess, task string) bool {
+	seed := func(sess, task string, _ handoffSender) bool {
 		if !deliver {
 			return false
 		}
@@ -1448,7 +1448,7 @@ func TestReportFailedRepeatKeepsEarlierDelivery(t *testing.T) {
 	calls := 0
 	repeatCtx, cancelRepeat := context.WithCancel(context.Background())
 	defer cancelRepeat()
-	seed := func(_, task string) bool {
+	seed := func(_, task string, _ handoffSender) bool {
 		calls++
 		if calls == 2 {
 			cancelRepeat()
@@ -1491,7 +1491,7 @@ func reportWhileFirstDeliveryBlocked(t *testing.T, first, second, then string) [
 	var mu sync.Mutex
 	var delivered []string
 	calls := 0
-	seed := func(_, task string) bool {
+	seed := func(_, task string, _ handoffSender) bool {
 		mu.Lock()
 		calls++
 		n := calls
@@ -1571,7 +1571,7 @@ func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
 	var enteredOnce, releaseOnce sync.Once
 	releaseSeed := func() { releaseOnce.Do(func() { close(release) }) }
 	defer releaseSeed()
-	seed := func(_, _ string) bool {
+	seed := func(_, _ string, _ handoffSender) bool {
 		enteredOnce.Do(func() { close(entered) })
 		<-release
 		return true

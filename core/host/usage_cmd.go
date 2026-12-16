@@ -95,15 +95,16 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 }
 
 type usageSource struct {
-	linkedPerson  func() string
-	ledger        usage.Ledger
-	limits        *usage.LimitsCache
-	accounts      accounts.Store
-	transcripts   *usage.TranscriptIndex
-	prices        *usage.PriceSource
-	mu            sync.Mutex
-	reported      map[string]bool
-	defaultVendor func() string
+	linkedPerson    func() string
+	ledger          usage.Ledger
+	limits          *usage.LimitsCache
+	accounts        accounts.Store
+	transcripts     *usage.TranscriptIndex
+	prices          *usage.PriceSource
+	mu              sync.Mutex
+	reported        map[string]bool
+	defaultVendor   func() string
+	projectSessions func() []state.Session
 }
 
 func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
@@ -239,6 +240,7 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 	now := s.ledger.LocalNow()
 	spend, notes := s.spend(views.ranged, query, now)
 	limits := <-read
+	s.countProjects(limits)
 	tallied := usage.AttachTallies(limits, views.week)
 	if tallied && views.weekErr != nil {
 		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)
@@ -356,6 +358,20 @@ func (s *usageSource) withTranscripts(kept []usage.Record, query usageQuery, sin
 		pending:    !view.Scanned,
 		unreadable: view.Unreadable,
 		priced:     !book.Empty() || len(view.Records) == 0,
+	}
+}
+
+func (s *usageSource) countProjects(limits []usage.AccountLimits) {
+	if s.projectSessions == nil {
+		return
+	}
+	profiles, err := s.accounts.List()
+	if err != nil {
+		slog.Warn("usage: account profiles unreadable, project counts may read zero", "err", err)
+	}
+	counts := projectCountsByAccount(s.projectSessions(), profiles)
+	for index := range limits {
+		limits[index].ProjectCount = counts[usage.AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}]
 	}
 }
 

@@ -19,7 +19,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -33,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/route"
 	"github.com/Herrscherd/herrscher/manage"
 )
 
@@ -88,8 +88,8 @@ func runWith(layout host.RuntimeLayout) int {
 		return reportOutcome(ctx, messages, runPrompt(ctx, layout, messages, hostMessages, task))
 	}
 
-	if code, ok := runManageCmd(messages, hostMessages, cmd, args); ok {
-		return code
+	if route.Resolve(cmd, args, isTerminalFamily) == route.TargetManage {
+		return runManageCmd(ctx, messages, hostMessages, cmd, args)
 	}
 
 	switch cmd {
@@ -225,96 +225,94 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 	return runDaemonStatus(ctx, messages, hostMessages, onTerminal)
 }
 
-func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) (int, bool) {
-	switch cmd {
-	case "setup", "plugin", "update", "install":
-	default:
-		return 0, false
-	}
-	mctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	switch cmd {
-	case "setup":
-		return manage.SetupCmd(mctx, messages, hostMessages, args), true
-	case "plugin":
-		return manage.PluginCmd(mctx, messages, args), true
-	case "update":
-		return manage.UpdateCmd(mctx, messages, args), true
-	default:
-		return manage.InstallCmd(mctx, messages, args), true
+type manageHandler func(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) int
+
+func manageHandlers() map[string]manageHandler {
+	return map[string]manageHandler{
+		"setup": manage.SetupCmd,
+		"plugin": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
+			return manage.PluginCmd(ctx, messages, args)
+		},
+		"update": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
+			return manage.UpdateCmd(ctx, messages, args)
+		},
+		"install": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
+			return manage.InstallCmd(ctx, messages, args)
+		},
 	}
 }
 
-func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
-	switch cmd {
-	case "bridge":
-		return runBridge(ctx, messages, hostMessages, args)
-	case "serve":
-		return runServe(ctx, layout, messages, hostMessages, args, serveDaemon)
-	case "session":
-		return runSession(ctx, layout, messages, hostMessages, args)
-	case attachVerbName:
-		return runSessionWatch(ctx, layout, messages, hostMessages, args)
-	case "agent":
-		return runAgent(ctx, layout, messages, hostMessages, args)
-	case "account":
-		return runAccount(ctx, messages, hostMessages, args)
-	case "host":
-		return runHost(ctx, layout, messages, hostMessages, args)
-	case "approve":
-		return runApprove(ctx, layout, messages, hostMessages, args)
-	case condenseVerb:
-		return runCondense(ctx, hostMessages, args)
-	case "role":
-		return runRole(ctx, layout, messages, hostMessages, args)
-	case "memory":
-		return runMemory(ctx, layout, messages, hostMessages, args)
-	case "models":
-		return runModels(ctx, layout, messages, hostMessages, args)
-	case "service":
-		return runService(ctx, messages, args)
-	case "plugin-host":
-		return runPluginHost(ctx, messages, hostMessages, args)
-	case "worktree":
-		return runWorktreeCommand(ctx, layout, messages, hostMessages, args)
-	case healthVerb:
-		return runHealth(ctx, layout, messages, hostMessages, args)
-	case usageVerb:
-		return runUsage(ctx, layout, messages, hostMessages, args)
-	case "vault":
-		return runVault(ctx, layout, messages, hostMessages, args)
-	case "whoami":
-		return runWhoami(ctx, messages, args)
-	case connectVerb:
-		return runConnect(ctx, messages, args)
-	case mcpVerb:
-		return runMCP(ctx, layout, messages, hostMessages, args)
-	case host.ProxyVerb:
-		return runProxy(ctx, layout, messages, hostMessages, args)
+type verbHandler func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error
+
+func verbHandlers() map[string]verbHandler {
+	return map[string]verbHandler{
+		"bridge": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runBridge(ctx, messages, hostMessages, args)
+		},
+		"serve": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runServe(ctx, layout, messages, hostMessages, args, serveDaemon)
+		},
+		"plugin-host": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runPluginHost(ctx, messages, hostMessages, args)
+		},
+		"session":      runSession,
+		attachVerbName: runSessionWatch,
+		"agent":        runAgent,
+		"account": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runAccount(ctx, messages, hostMessages, args)
+		},
+		"host":    runHost,
+		"approve": runApprove,
+		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, _ *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runCondense(ctx, hostMessages, args)
+		},
+		"role":   runRole,
+		"memory": runMemory,
+		"models": runModels,
+		"service": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
+			return runService(ctx, messages, args)
+		},
+		"worktree": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
+		},
+		healthVerb: runHealth,
+		usageVerb:  runUsage,
+		"vault":    runVault,
+		"whoami": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
+			return runWhoami(ctx, messages, args)
+		},
+		connectVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
+			return runConnect(ctx, messages, args)
+		},
+		mcpVerb:        runMCP,
+		host.ProxyVerb: runProxy,
 	}
-	if connector, ok := terminalConnector(cmd); ok {
-		return runConnector(ctx, layout, messages, hostMessages, connector, args)
+}
+
+func runManageCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) int {
+	return manageHandlers()[cmd](ctx, messages, hostMessages, args)
+}
+
+func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
+	switch route.Resolve(cmd, args, isTerminalFamily) {
+	case route.TargetManage:
+		return exitCodeError(runManageCmd(ctx, messages, hostMessages, cmd, args))
+	case route.TargetWorktreeFacade:
+		return host.RunWorktree(ctx, messages, hostMessages, args)
+	case route.TargetTerminal:
+		if connector, ok := terminalConnector(cmd); ok {
+			return runConnector(ctx, layout, messages, hostMessages, connector, args)
+		}
+	case route.TargetStart, route.TargetVerb:
+		return verbHandlers()[cmd](ctx, layout, messages, hostMessages, args)
+	case route.TargetForwarded:
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }
 
-func runWorktreeCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	return routeWorktree(
-		args,
-		func() error { return host.RunWorktree(ctx, messages, hostMessages, args) },
-		func() error { return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args) },
-	)
-}
-
-func routeWorktree(args []string, facade, registry func() error) error {
-	if worktreeRoutesToFacade(args) {
-		return facade()
-	}
-	return registry()
-}
-
-func worktreeRoutesToFacade(args []string) bool {
-	return len(args) > 0 && host.IsWorktreeFacadeSub(args[0])
+func isTerminalFamily(family string) bool {
+	_, ok := terminalConnector(family)
+	return ok
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

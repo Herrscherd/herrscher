@@ -29,6 +29,11 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 		{"changes", sessionChangesFailures(), sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
 		{"changes", sessionChangesFailures(), sessiondiff.ErrGit, clitext.SessionChangesGit},
 		{"changes", sessionChangesFailures(), gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
+		{"commits", sessionCommitsFailures(), sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{"commits", sessionCommitsFailures(), sessiondiff.ErrStaleBase, clitext.WorktreeBaseStale},
+		{"commits", sessionCommitsFailures(), sessiondiff.ErrDiffShape, clitext.SessionCommitsShape},
+		{"commits", sessionCommitsFailures(), sessiondiff.ErrGit, clitext.SessionCommitsGit},
+		{"commits", sessionCommitsFailures(), gitref.ErrLooksLikeFlag, clitext.SessionCommitsBadBase},
 	}
 	messages := clitext.NewMessages()
 	params := clitext.Params{clitext.ParamName: "alpha"}
@@ -58,6 +63,7 @@ func TestSessionFailuresSayEachGitRefusalInItsOwnWords(t *testing.T) {
 	verbs := map[string][]failureCause{
 		"git":     sessionGitFailures(),
 		"changes": sessionChangesFailures(),
+		"commits": sessionCommitsFailures(),
 		"revert":  sessionRevertFailures(),
 	}
 	messages := clitext.NewMessages()

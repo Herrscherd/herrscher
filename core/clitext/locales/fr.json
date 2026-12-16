@@ -6389,6 +6389,36 @@
     "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"
   },
   {
+    "id": "cli.help.cmd.session.commits",
+    "description": "Aide de la commande session commits",
+    "other": "commits de la branche d'une session depuis son ancêtre commun avec la branche de base, du plus récent au plus ancien, avec leur sha court, leur sujet, leur auteur et leur date d'auteur"
+  },
+  {
+    "id": "cli.session.commits.git",
+    "description": "Erreur : git n'a pas pu lire les commits de la session",
+    "other": "git n'a pas pu lire les commits de la session {{.Name}}, son dossier est peut-être absent ou n'est pas un dépôt"
+  },
+  {
+    "id": "cli.session.commits.shape",
+    "description": "Erreur : git a renvoyé une sortie que le lecteur de commits ne comprend pas",
+    "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de commits ne comprend pas"
+  },
+  {
+    "id": "cli.session.commits.bad_base",
+    "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et les commits ne sont pas listés"
+  },
+  {
+    "id": "cli.session.commits.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, ses commits ne peuvent pas être listés d'ici"
+  },
+  {
+    "id": "cli.session.commits.no_dir",
+    "description": "Erreur : la session n'a pas de dossier d'où lister ses commits",
+    "other": "la session {{.Name}} n'a pas de dossier d'où lister ses commits"
+  },
+  {
     "id": "cli.help.cmd.session.git",
     "description": "Aide de la commande session git",
     "other": "état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés"

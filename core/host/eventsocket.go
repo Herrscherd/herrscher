@@ -57,6 +57,7 @@ type eventSocket struct {
 	subs    map[*subscriber]struct{}
 	closed  bool
 	journal *eventJournal
+	now     func() time.Time
 }
 
 func newEventSocket() *eventSocket {
@@ -64,7 +65,7 @@ func newEventSocket() *eventSocket {
 }
 
 func newJournaledEventSocket(journal *eventJournal) *eventSocket {
-	return &eventSocket{subs: make(map[*subscriber]struct{}), journal: journal}
+	return &eventSocket{subs: make(map[*subscriber]struct{}), journal: journal, now: time.Now}
 }
 
 func (s *eventSocket) add(conn net.Conn) {
@@ -287,6 +288,7 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 	if !ok {
 		return
 	}
+	wire.AtMillis = s.now().UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stamped := s.journal.record(session, wire)

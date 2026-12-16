@@ -75,6 +75,7 @@ func sessionReads() []string {
 		"session get-mode",
 		"session info",
 		"session changes",
+		"session commits",
 		"session git",
 		"session overview",
 		"session scrollback",

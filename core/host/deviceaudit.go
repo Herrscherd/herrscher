@@ -49,9 +49,6 @@ func (h *hub) instant() time.Time {
 func (h *hub) beginDeviceCall(who deviceIdentity, args []string) (deviceCall, error) {
 	verb, subverb := h.commandVerb(args)
 	role, err := heldBy(who.principal, h.st)
-	if err != nil {
-		return deviceCall{}, err
-	}
 	return deviceCall{
 		who:     who,
 		name:    h.deviceName(who.id),
@@ -59,7 +56,7 @@ func (h *hub) beginDeviceCall(who deviceIdentity, args []string) (deviceCall, er
 		verb:    verb,
 		subverb: subverb,
 		started: h.instant(),
-	}, nil
+	}, err
 }
 
 func (h *hub) commandVerb(args []string) (string, string) {
@@ -124,12 +121,10 @@ func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome ote
 	})
 }
 
-func (a asDevice) auditMalformed(ctx context.Context) {
+func (a asDevice) auditMalformed(ctx context.Context) error {
 	call, err := a.hub.beginDeviceCall(a.who, nil)
-	if err != nil {
-		return
-	}
 	a.hub.recordDeviceCall(ctx, call, otelexport.CommandErrored)
+	return err
 }
 
 func commandOutcomeOf(err error) otelexport.CommandOutcome {

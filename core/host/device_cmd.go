@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -109,6 +110,10 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	if role == "" {
 		role = authz.RoleViewer.String()
 	}
+	grantedRole, err := authz.ParseRole(role)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", devices.ErrUngrantableRole, err)
+	}
 	platform, err := devices.ParsePlatform(strings.TrimSpace(input.Get("platform")))
 	if err != nil {
 		return "", errDevicePlatformUnknown
@@ -124,10 +129,6 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	}
 	var code devices.PairingCode
 	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
-		grantedRole, parseErr := authz.ParseRole(role)
-		if parseErr != nil {
-			return devices.ErrUngrantableRole
-		}
 		opened, openErr := registry.OpenWindowOn(now, name, grantedRole, platform, rand.Reader)
 		code = opened
 		return openErr

@@ -13,9 +13,9 @@ import (
 )
 
 func leaf(path ...string) contracts.Cmd {
-	return contracts.New(path...).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	return mustCmd(contracts.New(path...).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("ran " + path[len(path)-1]), nil
-	})
+	}))
 }
 
 func TestAddRejectsDuplicatePath(t *testing.T) {
@@ -30,7 +30,7 @@ func TestAddRejectsDuplicatePath(t *testing.T) {
 
 func TestAddRejectsEmptyPath(t *testing.T) {
 	r := cli.NewRegistry(clitext.NewMessages())
-	if err := r.Add(contracts.New().Do(nil)); err == nil {
+	if err := r.Add(mustCmd(contracts.New().Do(nil))); err == nil {
 		t.Fatal("empty path must be rejected")
 	}
 }
@@ -58,15 +58,15 @@ func TestDispatchResolvesLongestPath(t *testing.T) {
 	got := ""
 	r := build(
 		t,
-		contracts.New("session", "list").Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+		mustCmd(contracts.New("session", "list").Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 			got = "list"
 			return contracts.Result{}, nil
-		}),
-		contracts.New("session", "create").Param("name", "", true).
+		})),
+		mustCmd(contracts.New("session", "create").Param("name", "", true).
 			Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 				got = "create:" + in.Get("name")
 				return contracts.Result{}, nil
-			}),
+			})),
 	)
 	if _, err := dispatchText(r, []string{"session", "create", "--name", "x"}); err != nil {
 		t.Fatal(err)
@@ -84,8 +84,8 @@ func TestDispatchUnknownCommand(t *testing.T) {
 }
 
 func TestDispatchMissingRequiredParam(t *testing.T) {
-	r := build(t, contracts.New("set", "home").Param("channel", "", true).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
+	r := build(t, mustCmd(contracts.New("set", "home").Param("channel", "", true).
+		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })))
 	if _, err := dispatchText(r, []string{"set", "home"}); err == nil {
 		t.Fatal("missing required param must error")
 	}
@@ -93,12 +93,12 @@ func TestDispatchMissingRequiredParam(t *testing.T) {
 
 func TestDispatchBoolFlagAndRest(t *testing.T) {
 	var in contracts.Input
-	r := build(t, contracts.New("session", "create").
+	r := build(t, mustCmd(contracts.New("session", "create").
 		Param("name", "", true).Param("shared", "", false).
 		Do(func(_ context.Context, got contracts.Input) (contracts.Result, error) {
 			in = got
 			return contracts.Result{}, nil
-		}))
+		})))
 	_, err := dispatchText(r, []string{"session", "create", "extra", "--name", "x", "--shared"})
 	if err != nil {
 		t.Fatal(err)
@@ -112,11 +112,11 @@ func TestDispatchBoolFlagAndRest(t *testing.T) {
 }
 
 func TestDispatchOptionalValueParamRequiresValueWhenPresent(t *testing.T) {
-	r := build(t, contracts.New("session", "seed").
+	r := build(t, mustCmd(contracts.New("session", "seed").
 		ValueParam("turn-id", "", false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("turn-id")), nil
-		}))
+		})))
 
 	if _, err := dispatchText(r, []string{"session", "seed", "--turn-id"}); err == nil ||
 		!strings.Contains(err.Error(), "flag --turn-id needs a value") {
@@ -129,11 +129,11 @@ func TestDispatchOptionalValueParamRequiresValueWhenPresent(t *testing.T) {
 }
 
 func TestDispatchInlineValueCarriesAFlagLookingValue(t *testing.T) {
-	r := build(t, contracts.New("session", "seed").
+	r := build(t, mustCmd(contracts.New("session", "seed").
 		Param("name", "", true).Param("task", "", true).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("name") + "|" + in.Get("task")), nil
-		}))
+		})))
 
 	if _, err := dispatchText(r, []string{
 		"session", "seed", "--name", "s", "--task", "--no-tests please",
@@ -150,11 +150,11 @@ func TestDispatchInlineValueCarriesAFlagLookingValue(t *testing.T) {
 }
 
 func TestDispatchInlineValueEdgeCases(t *testing.T) {
-	r := build(t, contracts.New("memory", "record").
+	r := build(t, mustCmd(contracts.New("memory", "record").
 		Param("key", "", true).Param("body", "", false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("key") + "|" + in.Get("body")), nil
-		}))
+		})))
 
 	got, err := dispatchText(r, []string{"memory", "record", "--key=a/b", "--body=x=1"})
 	if err != nil || got != "a/b|x=1" {
@@ -188,11 +188,11 @@ func TestFlagArgUsesTheInlineFormOnlyWhenNeeded(t *testing.T) {
 }
 
 func TestFlagArgRoundTripsThroughDispatch(t *testing.T) {
-	r := build(t, contracts.New("session", "send").
+	r := build(t, mustCmd(contracts.New("session", "send").
 		Param("text", "", true).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("text")), nil
-		}))
+		})))
 
 	for _, text := range []string{"hello", "--no-tests", "--", "x=1", "-p", "  spaced  ", "--a=--b"} {
 		argv := append([]string{"session", "send"}, cli.FlagArg("text", text)...)
@@ -235,10 +235,10 @@ func TestDispatchGlobalJSONFlag(t *testing.T) {
 func TestHelpRendersSortedUsage(t *testing.T) {
 	r := build(
 		t,
-		contracts.New("set", "home").Help(string(clitext.CmdHelpRoleList)).Param("channel", "", true).
-			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
-		contracts.New("session", "list").Help(string(clitext.CmdHelpSessionAccounts)).
-			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
+		mustCmd(contracts.New("set", "home").Help(string(clitext.CmdHelpRoleList)).Param("channel", "", true).
+			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
+		mustCmd(contracts.New("session", "list").Help(string(clitext.CmdHelpSessionAccounts)).
+			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
 	)
 	h := mustHelp(t, r, i18n.English)
 	if want := "  session list"; !strings.Contains(h, want) {
@@ -253,11 +253,11 @@ func TestRunInvokesCommandByExactPathWithTypedInput(t *testing.T) {
 	var gotName string
 	r := build(
 		t,
-		contracts.New("session", "create").Param("name", "", true).
+		mustCmd(contracts.New("session", "create").Param("name", "", true).
 			Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 				gotName = in.Get("name")
 				return contracts.DataResult("created"), nil
-			}),
+			})),
 	)
 	out, err := runText(r, []string{"session", "create"},
 		contracts.Input{Args: map[string]string{"name": "main"}})
@@ -279,8 +279,8 @@ func TestRunRejectsUnknownPath(t *testing.T) {
 func TestRunChecksRequiredParams(t *testing.T) {
 	r := build(
 		t,
-		contracts.New("session", "create").Param("name", "", true).
-			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
+		mustCmd(contracts.New("session", "create").Param("name", "", true).
+			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
 	)
 	if _, err := runText(r, []string{"session", "create"}, contracts.Input{Args: make(map[string]string)}); err == nil {
 		t.Fatal("Run must reject missing required param")
@@ -295,11 +295,11 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 		}
 	}
 	okRun := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	must(r.Add(contracts.New("zulu").Help(string(clitext.CmdHelpRoleList)).Do(okRun)))
-	must(r.Add(contracts.New("alpha", "one").
+	must(r.Add(mustCmd(contracts.New("zulu").Help(string(clitext.CmdHelpRoleList)).Do(okRun))))
+	must(r.Add(mustCmd(contracts.New("alpha", "one").
 		Help(string(clitext.CmdHelpSessionAccounts)).
 		Param("name", "", true).
-		Do(okRun)))
+		Do(okRun))))
 
 	specs := mustSpecs(t, r, i18n.English)
 	if len(specs) != 2 {
@@ -316,12 +316,12 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 func TestResolveReadsThePathAndTheFlagsWithoutRunning(t *testing.T) {
 	ran := false
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("session", "send").
+	if err := reg.Add(mustCmd(contracts.New("session", "send").
 		Param("name", "session name", true).
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			ran = true
 			return contracts.Result{}, nil
-		})); err != nil {
+		}))); err != nil {
 		t.Fatal(err)
 	}
 	path, in, ok := reg.Resolve([]string{"session", "send", "--name", "revue", "hello"})
@@ -351,9 +351,9 @@ func TestResolveReportsAnUnknownCommand(t *testing.T) {
 
 func TestResolveNamesThePathEvenWhenTheFlagsDoNotParse(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("host", "add").
+	if err := reg.Add(mustCmd(contracts.New("host", "add").
 		Param("ssh", "ssh target", true).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })); err != nil {
+		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))); err != nil {
 		t.Fatal(err)
 	}
 	path, _, ok := reg.Resolve([]string{"host", "add"})
@@ -424,8 +424,8 @@ func TestRenderPicksTheErrorOrTheResult(t *testing.T) {
 func TestSpecsAndHelpRenderTheHelpKeyInTheRequestedLanguage(t *testing.T) {
 	r := build(
 		t,
-		contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).
-			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
+		mustCmd(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).
+			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
 	)
 	english := mustSpecs(t, r, i18n.English)[0].Help
 	french := mustSpecs(t, r, i18n.French)[0].Help
@@ -463,10 +463,10 @@ func TestRawHelpTextIsReportedWithItsCommand(t *testing.T) {
 func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	r := cli.NewRegistry(clitext.NewMessages())
-	if err := r.Add(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).Do(noop)); err != nil {
+	if err := r.Add(mustCmd(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Add(contracts.New("chat", "read").Help(clitext.CmdHelpSessionSetAccount).Do(noop)); err != nil {
+	if err := r.Add(mustCmd(contracts.New("chat", "read").Help(clitext.CmdHelpSessionSetAccount).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
 	r.MarkContributed([]string{"chat", "read"})
@@ -523,12 +523,12 @@ func mustText(t *testing.T, key clitext.Key) string {
 
 func TestUnderscoreFlagSpellingParsesAsItsHyphenatedParam(t *testing.T) {
 	var in contracts.Input
-	r := build(t, contracts.New("session", "set-budget").
+	r := build(t, mustCmd(contracts.New("session", "set-budget").
 		ValueParam("cost-cap", "", false).Param("dry-run", "", false).
 		Do(func(_ context.Context, got contracts.Input) (contracts.Result, error) {
 			in = got
 			return contracts.Result{}, nil
-		}))
+		})))
 	for _, args := range [][]string{
 		{"session", "set-budget", "--cost_cap", "5", "--dry_run"},
 		{"session", "set-budget", "--cost_cap=5", "--dry_run"},

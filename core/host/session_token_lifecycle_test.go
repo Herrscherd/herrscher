@@ -42,9 +42,9 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	keptSeedToken := sessionTab.seedToken(seedCtx, "kept", liveSessionAllowed(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	command := contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	command := mustCmd(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, remove(st)
-	})
+	}))
 	if err := reg.Add(command); err != nil {
 		t.Fatal(err)
 	}

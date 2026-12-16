@@ -17,19 +17,20 @@ import (
 func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, hostState *state.State) error {
 	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(authz.GrantableRoles())})
 	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(mappableRoles())})
-	return addVerbs(
-		reg,
-		roleListVerb(cliMessages, lang, hostState),
-		roleGrantVerb(cliMessages, lang, hostState),
-		roleRevokeVerb(cliMessages, lang, hostState),
-		roleShowVerb(cliMessages, lang, hostState),
-		roleMapAddVerb(cliMessages, lang, hostState),
-		roleMapRemoveVerb(cliMessages, lang, hostState),
-		roleMapListVerb(cliMessages, lang, hostState),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(roleListVerb(cliMessages, lang, hostState))
+		verbs.Add(roleGrantVerb(cliMessages, lang, hostState))
+		verbs.Add(roleRevokeVerb(cliMessages, lang, hostState))
+		verbs.Add(roleShowVerb(cliMessages, lang, hostState))
+		verbs.Add(roleMapAddVerb(cliMessages, lang, hostState))
+		verbs.Add(roleMapRemoveVerb(cliMessages, lang, hostState))
+		verbs.Add(roleMapListVerb(cliMessages, lang, hostState))
+		return verbs.AddTo(reg)
+	}
 }
 
-func roleListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func roleListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("role", "list").Reads().
 		Help(clitext.CmdHelpRoleList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -67,7 +68,7 @@ func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, bod
 	_, _ = body.WriteString("\n")
 }
 
-func roleGrantVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func roleGrantVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("role", "grant").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleGrant).
 		ValueParam("principal", clitext.CmdParamRoleGrantPrincipal, false).
@@ -113,7 +114,7 @@ func parseGrantOperands(input contracts.Input) grantOperands {
 	return grantOperands{principal: principal, role: role}
 }
 
-func roleRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func roleRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("role", "revoke").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleRevoke).
 		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
@@ -140,7 +141,7 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
 }
 
-func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("role", "show").Reads().
 		Help(clitext.CmdHelpRoleShow).
 		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).

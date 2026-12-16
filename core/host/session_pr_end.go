@@ -37,7 +37,7 @@ type sessionEndTarget struct {
 	headMerged bool
 }
 
-func (p sessionPRs) endVerb(reg *cli.Registry) contracts.Cmd {
+func (p sessionPRs) endVerb(reg *cli.Registry) (contracts.Cmd, error) {
 	closeSession := func(ctx context.Context, name string) error {
 		_, err := reg.Run(ctx, []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: name}})
 		return err

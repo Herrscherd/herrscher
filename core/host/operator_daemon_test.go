@@ -13,11 +13,11 @@ import (
 func TestApproveAskRefusesWithoutADaemon(t *testing.T) {
 	asked := false
 	reg := cli.NewRegistry(clitext.NewMessages())
-	ask := contracts.New(nsApprove, "ask").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	ask := mustCmd(contracts.New(nsApprove, "ask").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		asked = true
 		return contracts.Result{}, nil
-	})
-	if err := addVerbs(reg, ask); err != nil {
+	}))
+	if err := registerVerbs(reg, ask); err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
 	noDaemon := func(context.Context, string, []string) (string, bool, error) { return "", false, nil }

@@ -98,7 +98,7 @@ func TestContextProbeGivesUpAsBusyWithoutInterruptingTheTurn(t *testing.T) {
 	select {
 	case sent := <-toBridge:
 		t.Fatalf("a busy probe sent %+v to the bridge, want nothing: an interrupt would stop the turn", sent)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }
 

@@ -46,13 +46,16 @@ func TestPlacerWaitsForARoomWhenAskedTo(t *testing.T) {
 	p := placerWithSession(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
 	p.pollInterval = 5 * time.Millisecond
 	p.waitLimit = 5 * time.Second
+	ready := make(chan error, 1)
 	go func() {
-		time.Sleep(30 * time.Millisecond)
-		if err := p.st.RemoveSession("build1-run-a"); err != nil {
-			t.Error(err)
-		}
+		_, err := p.Ready(t.Context(), "build1")
+		ready <- err
 	}()
-	if _, err := p.Ready(t.Context(), "build1"); err != nil {
+	waitForQueue(t, p, "build1", 1)
+	if err := p.st.RemoveSession("build1-run-a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-ready; err != nil {
 		t.Fatalf("a waiting session must start once a slot frees, got %v", err)
 	}
 }

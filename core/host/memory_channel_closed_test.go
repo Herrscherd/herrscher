@@ -68,7 +68,7 @@ func TestAPluginMemoryVerbOutsideTheOpenFamiliesIsSetAsideWithItsOwnNotice(t *te
 
 func TestAPluginMemoryVerbClaimingAGatewayVerbIsSetAsideInEitherDeclarationOrder(t *testing.T) {
 	keyed := neutralMemoryVerbAt([]string{"acme", "keyed"}, neutralKeyedReadAccess())
-	gateway := contracts.New("acme", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil)
+	gateway := mustCmd(contracts.New("acme", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
 	for _, memoryFirst := range []bool{true, false} {
 		msgs := newHostMessages()
 		reg := cli.NewRegistry(clitext.NewMessages())
@@ -96,7 +96,7 @@ func TestAPluginMemoryVerbClaimingAGatewayVerbIsSetAsideInEitherDeclarationOrder
 
 func TestAPluginMemoryVerbClaimingAGatewayVerbAtStartupKeepsTheGatewayLevel(t *testing.T) {
 	keyed := neutralMemoryVerbAt([]string{"acme", "keyed"}, neutralKeyedReadAccess())
-	gateway := contracts.New("acme", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil)
+	gateway := mustCmd(contracts.New("acme", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
 	var warnings bytes.Buffer
 	reg, err := buildRegistryWithMemoryVerbsAndCommands(t, i18n.English, &warnings, []contracts.MemoryVerb{keyed}, []contracts.Cmd{gateway})
 	if err != nil {

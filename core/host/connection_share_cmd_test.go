@@ -57,7 +57,7 @@ func TestRevokeRefusesAUserWithoutTheManageRight(t *testing.T) {
 
 func TestRevokeRefusesAShareHolderBelowAdministrator(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelWrite))
+	putShareTest(t, store, shareTestConnection, contracts.LevelWrite.String())
 	relay := shareTestRelay(t, shareTestConnection)
 	_, err := revokeRelayedGrants(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
 	if !errors.Is(err, errConnectionRight) {
@@ -69,7 +69,7 @@ func TestRevokeAllowsTheOwnerAndTheAdministrator(t *testing.T) {
 	store := shareTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
 	addShareTestConnectionOwnedBy(t, store, shareTestConnection, state.LocalPersonID)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelAdmin))
+	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin.String())
 	relay := shareTestRelay(t, shareTestOwnedByAna, shareTestConnection)
 	if _, err := revokeRelayedGrants(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection})); err != nil {
 		t.Fatalf("administrator refused: %v", err)
@@ -89,7 +89,7 @@ func TestRevokeAllowsTheLocalPrincipalAndTheSuperAdmin(t *testing.T) {
 
 func TestLogRefusesAUserWithoutTheManageRight(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	relay := shareTestRelay(t, shareTestConnection)
 	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
 	if !errors.Is(err, errConnectionLogRight) {
@@ -109,7 +109,7 @@ func TestLogAllowsTheOwner(t *testing.T) {
 func TestShareRecordsTheShareForTheOwner(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	catalog := connectionTestCatalog(t, "")
-	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: string(contracts.LevelWrite)}}
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: contracts.LevelWrite.String()}}
 	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, &relayHub{}, input); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestShareRecordsTheShareForTheOwner(t *testing.T) {
 	if !found {
 		t.Fatal("share not recorded")
 	}
-	if share.Level != string(contracts.LevelWrite) || share.GrantedBy != state.LocalPersonID {
+	if share.Level != contracts.LevelWrite.String() || share.GrantedBy != state.LocalPersonID {
 		t.Fatalf("share = %+v", share)
 	}
 }
@@ -154,7 +154,7 @@ func TestShareRefusesAnUnknownLevel(t *testing.T) {
 
 func TestUnshareRemovesTheShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	proxy := relayTestProxy(t, nil)
 	grantAs(t, proxy, "s-ana", "ana")
 	grantAs(t, proxy, "s-local", state.LocalPersonID)
@@ -177,7 +177,7 @@ func TestUnshareRemovesTheShare(t *testing.T) {
 
 func TestSharedListHidesConnectionsTheCallerDoesNotManage(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	text, err := listShares(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, contracts.Input{})
 	if err != nil {
 		t.Fatal(err)
@@ -197,12 +197,12 @@ func grantAs(t *testing.T, proxy *keyproxy.Proxy, session, person string) {
 
 func TestLoweringAShareEndsTheGrantsItGave(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelSend))
+	putShareTest(t, store, shareTestConnection, contracts.LevelSend.String())
 	proxy := relayTestProxy(t, nil)
 	grantAs(t, proxy, "s-ana", "ana")
 	relay := &relayHub{}
 	relay.attach(proxy, nil)
-	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: string(contracts.LevelRead)}}
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
 	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), relay, input); err != nil {
 		t.Fatal(err)
 	}
@@ -214,9 +214,9 @@ func TestLoweringAShareEndsTheGrantsItGave(t *testing.T) {
 func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 	const second = "testbackend:second"
 	store := shareTestStore(t, shareTestConnection, second)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	if err := store.PutShare(state.Share{Connection: second, Kind: state.ShareToPerson, Target: "ana", Level: string(contracts.LevelRead), Origin: state.ShareOriginAlways, GrantedBy: state.LocalPersonID}, live); err != nil {
+	if err := store.PutShare(state.Share{Connection: second, Kind: state.ShareToPerson, Target: "ana", Level: contracts.LevelRead.String(), Origin: state.ShareOriginAlways, GrantedBy: state.LocalPersonID}, live); err != nil {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, authz.LocalPrincipal)

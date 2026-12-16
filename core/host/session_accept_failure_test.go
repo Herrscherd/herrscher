@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"path/filepath"
@@ -38,16 +39,9 @@ func brokenFirstListen() func(context.Context, string) (net.Listener, error) {
 
 func awaitWarning(t *testing.T, warnings *lockedBuffer, want string) {
 	t.Helper()
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
-	deadline := time.After(5 * time.Second)
-	for !strings.Contains(warnings.String(), want) {
-		select {
-		case <-ticker.C:
-		case <-deadline:
-			t.Fatalf("no warning mentioning %q within 5s: %q", want, warnings.String())
-		}
-	}
+	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("a warning mentions %q", want), func() bool {
+		return strings.Contains(warnings.String(), want)
+	})
 }
 
 func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {

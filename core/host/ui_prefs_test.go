@@ -281,7 +281,10 @@ func TestUIPrefsRefusalNeverCarriesTheProfile(t *testing.T) {
 }
 
 func TestUIPrefsFlagsAreDeclaredOnTheirVerbs(t *testing.T) {
-	cmds, _ := uiVerbs(nil, nil, nil, nil, t.TempDir(), nil, nil)
+	cmds, _, err := uiVerbs(nil, nil, nil, nil, t.TempDir(), nil, nil)
+	if err != nil {
+		t.Fatalf("uiVerbs: %v", err)
+	}
 	params := make(map[string][]string)
 	for _, cmd := range cmds {
 		for _, param := range cmd.Params {
@@ -461,22 +464,22 @@ func TestUIPrefsResetGuardRunsUnderTheLock(t *testing.T) {
 
 func waitUntilParkedIn(t *testing.T, frame, state string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("a goroutine is parked in %s with state [%s]", frame, state), func() bool {
+		return parkedIn(frame, state)
+	})
+}
+
+func parkedIn(frame, state string) bool {
 	buf := make([]byte, 64<<10)
-	for {
-		n := runtime.Stack(buf, true)
-		if n == len(buf) {
-			buf = make([]byte, 2*len(buf))
-			continue
-		}
-		for _, block := range strings.Split(string(buf[:n]), "\n\n") {
-			if strings.Contains(block, frame) && strings.Contains(block, "["+state+"]") {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no goroutine parked in %s with state [%s]", frame, state)
-		}
-		runtime.Gosched()
+	n := runtime.Stack(buf, true)
+	for n == len(buf) {
+		buf = make([]byte, 2*len(buf))
+		n = runtime.Stack(buf, true)
 	}
+	for _, block := range strings.Split(string(buf[:n]), "\n\n") {
+		if strings.Contains(block, frame) && strings.Contains(block, "["+state+"]") {
+			return true
+		}
+	}
+	return false
 }

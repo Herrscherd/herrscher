@@ -36,7 +36,7 @@ func gitFixture(t *testing.T) (string, string) {
 func gitStateRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, sessionGitVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+	if err := registerVerbs(reg, mustCmd(sessionGitVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
 		t.Fatal(err)
 	}
 	return reg

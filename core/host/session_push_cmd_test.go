@@ -23,7 +23,7 @@ import (
 func writePushRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, sessionPushVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+	if err := registerVerbs(reg, mustCmd(sessionPushVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
 		t.Fatal(err)
 	}
 	return reg

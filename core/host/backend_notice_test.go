@@ -5,7 +5,6 @@ import (
 	"io"
 	"strconv"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -51,10 +50,11 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	go d.deliverNotices(ctx)
 	d.notifyBackendNotice(contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	awaitCall(t, gateway.calls)
+	drainNotices(t, d)
 	select {
 	case relay := <-d.relays:
 		t.Fatalf("backend notice relayed %+v", relay)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }
 
@@ -94,6 +94,6 @@ func TestABackendNoticeSkipsAGatewayWithoutNoticeSink(t *testing.T) {
 	select {
 	case text := <-gateway.posts:
 		t.Fatalf("gateway without NoticeSink received %q", text)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }

@@ -68,7 +68,7 @@ func fixedClock() func() time.Time {
 }
 
 func runHandoff(ctx context.Context, deps handoffDeps, args map[string]string) (string, error) {
-	return cli.Plain(sessionHandoffVerb(deps).Run(ctx, contracts.Input{Args: args}))
+	return cli.Plain(mustCmd(sessionHandoffVerb(deps)).Run(ctx, contracts.Input{Args: args}))
 }
 
 func TestHandoffSendsTheBriefAsTheFirstMessageOfTheNewSession(t *testing.T) {
@@ -576,7 +576,7 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 		t.Fatalf("retry command = %q, want %q", cmd, want)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(sessionHandoffVerb(fakeHandoff(&handoffRecord{}, fixedClock(), "alpha"))); err != nil {
+	if err := reg.Add(mustCmd(sessionHandoffVerb(fakeHandoff(&handoffRecord{}, fixedClock(), "alpha")))); err != nil {
 		t.Fatal(err)
 	}
 	tokens := strings.Fields(strings.TrimSuffix(cmd, ` --account ""`))[1:]
@@ -654,14 +654,14 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	create := contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	create := mustCmd(contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 		name := in.Get(paramName)
 		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
 		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: make(chan queued, 4)})
 		return cli.Data("created", nil)
-	})
+	}))
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
 	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), []contracts.Cmd{create}, store, sessions, brief, func(contracts.Input) error { return nil })
 	if err != nil {

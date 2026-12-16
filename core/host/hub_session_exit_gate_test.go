@@ -1,7 +1,7 @@
 package host
 
 import (
-	"runtime"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -10,13 +10,9 @@ const sessionExitHold = 500 * time.Millisecond
 
 func holdSessionExit(t *testing.T, sessions *sessionTable, name string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for sessions.lookup(name) == nil {
-		if time.Now().After(deadline) {
-			t.Fatalf("session %s never registered its driver", name)
-		}
-		runtime.Gosched()
-	}
+	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("session %s registers its driver", name), func() bool {
+		return sessions.lookup(name) != nil
+	})
 	sessions.mu.Lock()
 	time.AfterFunc(sessionExitHold, sessions.mu.Unlock)
 }

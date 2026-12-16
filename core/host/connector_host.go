@@ -40,24 +40,32 @@ func (c *connectorHost) register(reg *cli.Registry) {
 		return
 	}
 	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		verbs := c.families[family]
-		commands := verbs.commands()
-		if err := freeVerbs(reg, commands); err != nil {
+		if err := c.registerFamily(reg, c.families[family]); err != nil {
 			slog.Warn("a connector plugin was refused", "family", family, "err", err)
 			delete(c.families, family)
-			continue
-		}
-		if err := addVerbs(reg, commands...); err != nil {
-			slog.Warn("a connector plugin was refused", "family", family, "err", err)
-			delete(c.families, family)
-			continue
-		}
-		for index := range commands {
-			if verbs.selfTool(commands[index].Path) {
-				reg.MarkTool(commands[index].Path)
-			}
 		}
 	}
+}
+
+func (c *connectorHost) registerFamily(reg *cli.Registry, verbs *connectorVerbs) error {
+	commands, err := verbs.commands()
+	if err != nil {
+		return err
+	}
+	if err := freeVerbs(reg, commands); err != nil {
+		return err
+	}
+	for index := range commands {
+		if err := reg.Add(commands[index]); err != nil {
+			return err
+		}
+	}
+	for index := range commands {
+		if verbs.selfTool(commands[index].Path) {
+			reg.MarkTool(commands[index].Path)
+		}
+	}
+	return nil
 }
 
 func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {

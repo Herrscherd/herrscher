@@ -17,13 +17,6 @@ type joinWords struct {
 	last    string
 }
 
-func alternativesIn(lang i18n.Language) joinWords {
-	if lang == i18n.French {
-		return joinWords{between: ", ", last: " ou "}
-	}
-	return joinWords{between: ", ", last: " or "}
-}
-
 func enumerationIn(lang i18n.Language) joinWords {
 	if lang == i18n.French {
 		return joinWords{between: ", ", last: " et "}
@@ -33,7 +26,7 @@ func enumerationIn(lang i18n.Language) joinWords {
 
 // Text lists the alternatives in lang, as "a, b or c" in English and "a, b ou c" in French.
 func (c Choices) Text(lang i18n.Language) string {
-	return joinItems(alternativesIn(lang), c)
+	return i18n.Alternatives(lang, c)
 }
 
 // Format renders the alternatives in the language of the message they fill.

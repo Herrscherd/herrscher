@@ -88,7 +88,7 @@ func (v *connectorVerbs) addDeclared() []string {
 	return append([]string{paramName, paramConnectorKind, paramConnectorFolders, paramConnectorAgents, connDefaultParam, paramGlobalJSON}, v.settingKeys()...)
 }
 
-func (v *connectorVerbs) addCommand() contracts.Cmd {
+func (v *connectorVerbs) addCommand() (contracts.Cmd, error) {
 	builder := contracts.New(v.family, verbAdd).Help(clitext.CmdHelpConnectorAdd).
 		ValueParam(paramName, clitext.CmdParamConnectorNew, false).
 		ValueParam(paramConnectorKind, clitext.CmdParamConnectorKind, false).

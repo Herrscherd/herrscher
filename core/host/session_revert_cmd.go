@@ -72,11 +72,11 @@ func revertPathErrors() sessionPathErrors {
 	}
 }
 
-func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return revertVerb(messages, lang, store, revertSeams{})
 }
 
-func revertVerb(messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) contracts.Cmd {
+func revertVerb(messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionRevert).
 		Param(paramName, clitext.CmdParamSessionName, true).

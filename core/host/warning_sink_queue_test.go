@@ -271,7 +271,7 @@ func awaitWritten(t *testing.T, await warningAwait) error {
 }
 
 func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
-	writer := &summaryRefusingWriter{}
+	writer := newSummaryRefusingWriter(false)
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {

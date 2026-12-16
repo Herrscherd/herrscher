@@ -54,7 +54,7 @@ type gitCommitView struct {
 	Date    time.Time `json:"date"`
 }
 
-func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "git").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionGit).
 		Param(paramName, clitext.CmdParamSessionName, true).

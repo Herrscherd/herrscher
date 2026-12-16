@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -50,7 +51,7 @@ func recordCallJournalLog(t *testing.T, store *connlog.Store) string {
 	t.Helper()
 	var logs bytes.Buffer
 	journal := callJournal{store: store, log: slog.New(slog.NewTextHandler(&logs, nil))}
-	journal.Record(keyproxy.Call{Connection: callJournalConnection, Method: "GET", Path: "/probe"})
+	journal.Record(keyproxy.Call{Connection: callJournalConnection, Method: "GET", Path: "/probe", Level: contracts.LevelRead})
 	return logs.String()
 }
 

@@ -15,11 +15,20 @@ const compactionCallTimeout = 10 * time.Minute
 
 func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run compactionPass) (contracts.CompactResult, error) {
 	d.compacting.Store(true)
-	defer d.compacting.Store(false)
+	result, err := d.executeCompaction(ctx, trigger, instruction, run)
+	d.compacting.Store(false)
+	if err != nil {
+		d.failCompaction(ctx, trigger, err)
+		return contracts.CompactResult{}, err
+	}
+	d.announceCompaction(ctx, trigger, result)
+	return result, nil
+}
+
+func (d *sessionDriver) executeCompaction(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run compactionPass) (contracts.CompactResult, error) {
 	notes := make(stageNotes)
 	stages, err := d.compactStages(run.names, notes)
 	if err != nil {
-		d.failCompaction(ctx, trigger, err)
 		return contracts.CompactResult{}, err
 	}
 	limit := d.contextLimit()
@@ -36,11 +45,9 @@ func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.Com
 	result, err := contracts.RunCompactStack(ctx, stages, req, d.compactionProgress(ctx))
 	d.recordCompaction(ctx, result.StageStats, notes)
 	if err != nil {
-		d.failCompaction(ctx, trigger, err)
 		return contracts.CompactResult{}, err
 	}
 	d.settleCompaction(result, limit, run)
-	d.announceCompaction(ctx, trigger, result)
 	return result, nil
 }
 

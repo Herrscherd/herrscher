@@ -52,7 +52,7 @@ type worktreeRefusal struct {
 	name string
 }
 
-func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsWorktree, verbWorktreeBranches).Reads().
 		Help(clitext.CmdWorktreeBranchesHelp).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).

@@ -50,6 +50,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	if err := c.Write(contracts.Event{T: eventwire.EventReply, Text: "pong", Done: true}); err != nil {
 		t.Fatalf("write reply: %v", err)
 	}
+	deadline := time.After(2 * time.Second)
 	for {
 		select {
 		case e := <-got:
@@ -60,7 +61,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 				t.Fatalf("socket saw %+v", e)
 			}
 			return
-		case <-time.After(2 * time.Second):
+		case <-deadline:
 			t.Fatal("a driven session published nothing on the events socket")
 		}
 	}

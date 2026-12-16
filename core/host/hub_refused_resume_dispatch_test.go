@@ -27,9 +27,9 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 		}
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	list := contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	list := mustCmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("listed"), nil
-	})
+	}))
 	if err := reg.Add(list); err != nil {
 		t.Fatal(err)
 	}

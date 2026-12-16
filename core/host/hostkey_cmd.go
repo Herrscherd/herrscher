@@ -27,7 +27,7 @@ const (
 	sha256Prefix      = "SHA256:"
 )
 
-func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("host", "trust").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostTrust).
 		ValueParam(paramName, clitext.CmdParamHostSetName, false).
@@ -37,7 +37,7 @@ func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		})
 }
 
-func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("host", "set").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostSet).
 		ValueParam(paramName, clitext.CmdParamHostSetName, false).

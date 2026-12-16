@@ -16,7 +16,7 @@ var (
 	errSessionCommitsNoDir  = sessionPRError{clitext.SessionCommitsNoDir}
 )
 
-func sessionCommitsVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionCommitsVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "commits").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionCommits).
 		Param(paramName, clitext.CmdParamSessionName, true).

@@ -121,13 +121,14 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 		InstanceID: "memory-0",
 	}
 	stop := make(chan struct{})
+	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
 			logCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
-			case <-time.After(100 * time.Millisecond):
+			case <-tick:
 			}
 		}
 	}()

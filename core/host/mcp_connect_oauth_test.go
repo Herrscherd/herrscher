@@ -113,7 +113,7 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 		},
 	}
 	woken := registry.signIns.watch(state.LocalPersonID)
-	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
+	cmds := map[string]contracts.Cmd{verbMCPConnect: mustCmd(registry.connectVerb())}
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 				t.Fatalf("AddMCPServers: %v", err)
 			}
 			registry := mcpRegistry{cliMessages: clitext.NewMessages(), lang: func() i18n.Language { return tc.lang }, store: store}
-			cmds := map[string]contracts.Cmd{verbMCPList: registry.listVerb()}
+			cmds := map[string]contracts.Cmd{verbMCPList: mustCmd(registry.listVerb())}
 			list, err := runMCP(t, cmds, verbMCPList, nil)
 			if err != nil {
 				t.Fatalf("list: %v", err)
@@ -215,7 +215,7 @@ func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
 			t.Errorf("an authorization link %q was handed out for a plain HTTP server", authURL)
 		},
 	}
-	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
+	cmds := map[string]contracts.Cmd{verbMCPConnect: mustCmd(registry.connectVerb())}
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); !errors.Is(err, mcpauth.ErrInsecureServer) {
 		t.Fatalf("connect = %v, want ErrInsecureServer", err)
 	}
@@ -245,7 +245,7 @@ func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
 		},
 	}
 	otherPersonTurn := registry.signIns.watch(headerOtherPerson)
-	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
+	cmds := map[string]contracts.Cmd{verbMCPConnect: mustCmd(registry.connectVerb())}
 	_, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer})
 	if err == nil {
 		t.Fatal("connect accepted a server that belongs to another person")

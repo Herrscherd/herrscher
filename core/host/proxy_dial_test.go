@@ -345,12 +345,10 @@ func TestDialProxyStderrCanBeReadWhileTheProcessRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(proxyTestTimeout)
-	for !strings.Contains(conn.Stderr(), errProxyDaemonAbsent.Error()) {
-		if time.Now().After(deadline) {
-			t.Fatalf("stderr never showed the daemon-absent reason, got %q", conn.Stderr())
-		}
-		time.Sleep(time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, time.Millisecond), proxyTestTimeout, func() bool {
+		return strings.Contains(conn.Stderr(), errProxyDaemonAbsent.Error())
+	}) {
+		t.Fatalf("stderr never showed the daemon-absent reason, got %q", conn.Stderr())
 	}
 	logCleanup(conn.Close())
 }

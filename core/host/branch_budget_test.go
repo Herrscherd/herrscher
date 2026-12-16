@@ -68,7 +68,7 @@ func TestSessionsGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		reg := cli.NewRegistry(clitext.NewMessages())
-		overview := sessionOverviewVerb(overviewSource{
+		overview := mustCmd(sessionOverviewVerb(overviewSource{
 			st:        hangingWorktreeSessions(t, 4),
 			branches:  hangingBranches{},
 			partDir:   t.TempDir(),
@@ -76,7 +76,7 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 			approvals: newApprovalTable(io.Discard),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Now()),
-		})
+		}))
 		if err := reg.Add(overview); err != nil {
 			t.Fatal(err)
 		}
@@ -93,14 +93,14 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 func TestSessionInfoGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		reg := cli.NewRegistry(clitext.NewMessages())
-		info := sessionInfoVerb(
+		info := mustCmd(sessionInfoVerb(
 			hangingWorktreeSessions(t, 4),
 			t.TempDir(),
 			newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
 			nil,
 			transcripts.NewCache(discardLogger()),
 			hangingBranches{},
-		)
+		))
 		if err := reg.Add(info); err != nil {
 			t.Fatal(err)
 		}

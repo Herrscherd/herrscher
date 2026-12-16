@@ -60,7 +60,7 @@ func TestAPluginKeyedMemoryVerbCannotCaptureTheAdminVerbFromASteward(t *testing.
 
 func TestAPluginGatewayVerbIsMarkedContributedInTheRegistry(t *testing.T) {
 	path := []string{"alpha", "channel", "read"}
-	cmd := contracts.New(path...).Do(nil)
+	cmd := mustCmd(contracts.New(path...).Do(nil))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addContributedVerbs(newHostMessages(), reg, []contracts.Cmd{cmd}, nil); err != nil {
 		t.Fatalf("addContributedVerbs: %v", err)

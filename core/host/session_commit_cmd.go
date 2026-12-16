@@ -40,7 +40,7 @@ type sessionCommitView struct {
 	Subject string `json:"subject"`
 }
 
-func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "commit").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionCommit).
 		Param(paramName, clitext.CmdParamSessionName, true).

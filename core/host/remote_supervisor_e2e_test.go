@@ -110,14 +110,9 @@ func remoteProcessAlive(ctx context.Context, t *testing.T, run runner.SSH, pid s
 
 func awaitRemote(t *testing.T, what string, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(remoteEventTimeout)
-	for time.Now().Before(deadline) {
-		if done() {
-			return
-		}
-		time.Sleep(200 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 200*time.Millisecond), remoteEventTimeout, done) {
+		t.Fatalf("%s did not happen within %s", what, remoteEventTimeout)
 	}
-	t.Fatalf("%s did not happen within %s", what, remoteEventTimeout)
 }
 
 func orphanBridgeScript(marker string) string {

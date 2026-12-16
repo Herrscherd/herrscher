@@ -116,12 +116,8 @@ func persistedRevision(st *state.State, name string) contracts.Revision {
 
 func waitForPRWatch(t *testing.T, what string, condition func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(prWatchTestTimeout)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, time.Millisecond), prWatchTestTimeout, condition) {
+		t.Fatalf("timed out waiting for %s", what)
 	}
 }
 

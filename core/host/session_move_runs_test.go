@@ -2,36 +2,37 @@ package host
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
-	"time"
+	"testing/synctest"
 )
 
 func TestMoveRunsShutdownWaitsForTheRunningMove(t *testing.T) {
-	lifetime, cancel := context.WithCancel(context.Background())
-	runs := newMoveRuns(lifetime)
-	release := make(chan struct{})
-	cancelled := make(chan struct{})
-	if !runs.start(func(ctx context.Context) {
-		<-ctx.Done()
-		close(cancelled)
-		<-release
-	}) {
-		t.Fatal("a move started before shutdown was refused")
-	}
-	cancel()
-	<-cancelled
-	stopped := runs.stopped()
-	select {
-	case <-stopped:
-		t.Fatal("shutdown went on while a move was still running")
-	case <-time.After(50 * time.Millisecond):
-	}
-	close(release)
-	select {
-	case <-stopped:
-	case <-time.After(5 * time.Second):
-		t.Fatal("shutdown did not end once the move returned")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		lifetime, cancel := context.WithCancel(context.Background())
+		runs := newMoveRuns(lifetime)
+		release := make(chan struct{})
+		var returned atomic.Bool
+		if !runs.start(func(ctx context.Context) {
+			<-ctx.Done()
+			<-release
+			returned.Store(true)
+		}) {
+			t.Fatal("a move started before shutdown was refused")
+		}
+		cancel()
+		stopped := runs.stopped()
+		synctest.Wait()
+		endedEarly := isClosed(stopped)
+		close(release)
+		<-stopped
+		if endedEarly {
+			t.Fatal("shutdown ended while the running move had not returned")
+		}
+		if !returned.Load() {
+			t.Fatal("shutdown ended before the running move returned")
+		}
+	})
 }
 
 func TestMoveRunsRefuseANewMoveOnceShutdownBegan(t *testing.T) {

@@ -38,7 +38,7 @@ var (
 	errRemoteShellSession  = localized.NewSentinel(clitext.HostFaultRemoteShellSession, "session shell: remote session, command refused")
 )
 
-func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
+func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "shell").
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionShell).

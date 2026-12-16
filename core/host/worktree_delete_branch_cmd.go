@@ -24,7 +24,7 @@ type worktreeDeleteBranchView struct {
 	Deleted bool   `json:"deleted"`
 }
 
-func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsWorktree, verbWorktreeDeleteBranch).Access(contracts.ResourceFolder, contracts.LevelWrite).
 		Help(clitext.CmdWorktreeDeleteBranchHelp).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).

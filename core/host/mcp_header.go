@@ -31,7 +31,7 @@ var (
 	errMCPHeaderNoDaemon        = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
 )
 
-func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) contracts.Cmd {
+func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPHeader).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPHeader).
 		ValueParam(paramSession, clitext.CmdParamMCPHeaderSession, true).

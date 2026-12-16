@@ -83,7 +83,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
 	hosted.register(reg)
 	journal := newEventJournal()
-	if err := addVerbs(reg, sessionWatchVerb(newHostMessages(), st, journal)); err != nil {
+	if err := registerVerbs(reg, mustCmd(sessionWatchVerb(newHostMessages(), st, journal))); err != nil {
 		t.Fatal(err)
 	}
 	eventSockets := newJournaledEventSocket(journal)

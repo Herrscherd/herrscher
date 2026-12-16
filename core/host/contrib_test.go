@@ -32,8 +32,8 @@ func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
 		return contracts.DataResult("ran"), nil
 	}
 	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Cmd{
-		contracts.New("channel", "read").Help("fake").Do(handler),
-		contracts.New("channel", "post").Help("fake").Access(contracts.ResourceFolder, contracts.LevelRead).Do(handler),
+		mustCmd(contracts.New("channel", "read").Help("fake").Do(handler)),
+		mustCmd(contracts.New("channel", "post").Help("fake").Access(contracts.ResourceFolder, contracts.LevelRead).Do(handler)),
 	}}
 	cmds, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
 	if err != nil {
@@ -73,11 +73,11 @@ func (f fakeContributor) Manifest() contracts.Manifest {
 func (f fakeContributor) Commands() []contracts.Cmd {
 	out := make([]contracts.Cmd, 0, len(f.paths))
 	for _, p := range f.paths {
-		out = append(out, contracts.New(p...).Help("fake").Do(
+		out = append(out, mustCmd(contracts.New(p...).Help("fake").Do(
 			func(context.Context, contracts.Input) (contracts.Result, error) {
 				return contracts.DataResult(f.kind), nil
 			},
-		))
+		)))
 	}
 	return out
 }

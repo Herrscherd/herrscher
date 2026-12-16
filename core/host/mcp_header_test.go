@@ -84,7 +84,7 @@ func runHeader(t *testing.T, fx headerFixture, token, session string) (map[strin
 
 func runHeaderArgs(t *testing.T, fx headerFixture, args map[string]string, token string) (map[string]string, error) {
 	t.Helper()
-	cmd := mcpHeaderVerb(newHostMessages(), fx.store, fx.keeper, fx.sessions)
+	cmd := mustCmd(mcpHeaderVerb(newHostMessages(), fx.store, fx.keeper, fx.sessions))
 	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: args})
 	if err != nil {
 		return nil, err
@@ -203,15 +203,11 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 		t.Fatalf("config mode = %v, want 0600", info.Mode().Perm())
 	}
 	endSession()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("config file %s still there after the session ended", path)
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 10*time.Millisecond), 2*time.Second, func() bool {
+		_, err := os.Stat(path)
+		return errors.Is(err, os.ErrNotExist)
+	}) {
+		t.Fatalf("config file %s still there after the session ended", path)
 	}
 }
 

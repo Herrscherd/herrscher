@@ -77,19 +77,19 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("addApproveCommands: %v", approveErr)
 	}
-	if err := addVerbs(reg, contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	if err := registerVerbs(reg, mustCmd(contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("sent"), nil
-	})); err != nil {
+	}))); err != nil {
 		t.Fatal(err)
 	}
-	if err := addVerbs(reg, sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
+	if err := registerVerbs(reg, mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))); err != nil {
 		t.Fatal(err)
 	}
-	if err := addVerbs(reg, configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock())...); err != nil {
+	if err := registerVerbs(reg, mustCmds(configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock()))...); err != nil {
 		t.Fatal(err)
 	}
 	notices := &noticeSlot{}
-	if err := addVerbs(reg, envVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock(), notices)...); err != nil {
+	if err := registerVerbs(reg, mustCmds(envVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock(), notices))...); err != nil {
 		t.Fatal(err)
 	}
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
@@ -285,12 +285,10 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 	if err := <-done; err == nil {
 		t.Fatal("a call withdrawn by its client reported success")
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for len(pendingApprovals(rig.approvals)) != 0 {
-		if time.Now().After(deadline) {
-			t.Fatalf("pending = %+v: the question outlived the call that asked it", pendingApprovals(rig.approvals))
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 10*time.Millisecond), 5*time.Second, func() bool {
+		return len(pendingApprovals(rig.approvals)) == 0
+	}) {
+		t.Fatalf("pending = %+v: the question outlived the call that asked it", pendingApprovals(rig.approvals))
 	}
 	if got := rig.store.ApprovalRules(); len(got) != 0 {
 		t.Fatalf("rules = %v, want none: the call was withdrawn", got)

@@ -69,13 +69,14 @@ func TestProductionCompactionDeadlineIsTenMinutes(t *testing.T) {
 
 func awaitCompactRequest(t *testing.T, toBridge <-chan contracts.Event) contracts.Event {
 	t.Helper()
+	deadline := time.After(2 * time.Second)
 	for {
 		select {
 		case event := <-toBridge:
 			if event.T == compactwire.EventRequest {
 				return event
 			}
-		case <-time.After(2 * time.Second):
+		case <-deadline:
 			t.Fatal("no compaction request reached the bridge")
 		}
 	}

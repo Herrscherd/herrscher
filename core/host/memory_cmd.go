@@ -19,13 +19,14 @@ import (
 )
 
 func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	return addVerbs(
-		reg,
-		memoryLocateVerb(messages),
-		memoryForgetVerb(messages, cliMessages, lang, store),
-		memoryRecordVerb(messages, cliMessages, lang, store),
-		memoryUnlinkVerb(messages, cliMessages, lang, store),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(memoryLocateVerb(messages))
+		verbs.Add(memoryForgetVerb(messages, cliMessages, lang, store))
+		verbs.Add(memoryRecordVerb(messages, cliMessages, lang, store))
+		verbs.Add(memoryUnlinkVerb(messages, cliMessages, lang, store))
+		return verbs.AddTo(reg)
+	}
 }
 
 func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
@@ -58,7 +59,11 @@ func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.
 }
 
 func addSkillVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
-	return addVerbs(reg, skillListVerb(messages, cliMessages, lang))
+	{
+		var verbs cli.Declared
+		verbs.Add(skillListVerb(messages, cliMessages, lang))
+		return verbs.AddTo(reg)
+	}
 }
 
 func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
@@ -70,7 +75,7 @@ func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contr
 	return run(mem)
 }
 
-func memoryLocateVerb(messages *hostMessages) contracts.Cmd {
+func memoryLocateVerb(messages *hostMessages) (contracts.Cmd, error) {
 	return contracts.New("memory", "locate").Reads().
 		Help(clitext.CmdHelpMemoryLocate).
 		Param("key", clitext.CmdParamMemoryLocateKey, true).
@@ -100,7 +105,7 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 	return line.File, nil
 }
 
-func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("memory", "forget").Access("memory", contracts.LevelWrite).
 		Help(clitext.CmdHelpMemoryForget).
 		Param("key", clitext.CmdParamMemoryLocateKey, true).
@@ -125,7 +130,7 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
 }
 
-func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("memory", "record").Access("memory", contracts.LevelWrite).
 		Help(clitext.CmdHelpMemoryRecord).
 		Param("key", clitext.CmdParamMemoryLocateKey, true).
@@ -173,7 +178,7 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
-func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("memory", "unlink").Access("memory", contracts.LevelWrite).
 		Help(clitext.CmdHelpMemoryUnlink).
 		Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
@@ -191,7 +196,7 @@ func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 		})
 }
 
-func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
 	return contracts.New("skill", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSkillList).
 		Param("limit", clitext.CmdParamSkillListLimit, false).
@@ -295,7 +300,7 @@ func lastSeenOf(n contracts.Node) string {
 	return "never"
 }
 
-func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
 	return contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpMemorySearch).
 		Param("text", clitext.CmdParamMemorySearchText, true).
@@ -335,7 +340,7 @@ func limitOf(raw string, fallback int) int {
 	return fallback
 }
 
-func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("whoami").Reads().
 		Help(clitext.CmdHelpIdentity).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -343,7 +348,7 @@ func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state
 		})
 }
 
-func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry) contracts.Cmd {
+func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry) (contracts.Cmd, error) {
 	return contracts.New("commands").Reads().
 		Help(clitext.CmdHelpCommands).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -386,7 +391,7 @@ func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
 	for _, spec := range specs {
 		params := make([]paramJSON, 0, len(spec.Params))
 		for _, p := range spec.Params {
-			params = append(params, paramJSON(p))
+			params = append(params, paramJSON{Name: p.Name, Help: p.Help, Required: p.Required, ValueRequired: p.ValueRequired})
 		}
 		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params, Tool: spec.Tool})
 	}

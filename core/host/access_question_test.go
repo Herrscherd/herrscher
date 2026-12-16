@@ -208,7 +208,7 @@ func TestAnAlwaysAnswerCreatesAReadShareWithItsOrigin(t *testing.T) {
 	if !found {
 		t.Fatal("no share after always")
 	}
-	if share.Level != string(accessLevel) || share.Origin != state.ShareOriginAlways || share.GrantedBy != state.LocalPersonID {
+	if share.Level != accessLevel.String() || share.Origin != state.ShareOriginAlways || share.GrantedBy != state.LocalPersonID {
 		t.Fatalf("share = level %q origin %q granted by %q, want read, always, the owner", share.Level, share.Origin, share.GrantedBy)
 	}
 }

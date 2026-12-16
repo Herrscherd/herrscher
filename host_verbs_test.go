@@ -33,7 +33,7 @@ func TestPluginArgvNoBuildAcceptsBothSpellings(t *testing.T) {
 
 func TestPluginAddAndRemoveDeclareTheSameParameters(t *testing.T) {
 	declared := make(map[string]contracts.Cmd)
-	for _, cmd := range hostVerbs() {
+	for _, cmd := range mustCmds(hostVerbs()) {
 		declared[strings.Join(cmd.Path, " ")] = cmd
 	}
 	add, hasAdd := declared[familyPlugin+" "+verbAdd]

@@ -33,10 +33,10 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 		if len(verb.path) == 2 && verb.path[0] == "user" {
 			builder = builder.Param("user", "user id", true).Param("text", "text", true)
 		}
-		cmd := builder.Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		cmd := mustCmd(builder.Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			*seen = contracts.PrincipalFrom(ctx)
 			return contracts.DataResult("ran"), nil
-		})
+		}))
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)
 		}

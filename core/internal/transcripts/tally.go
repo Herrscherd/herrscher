@@ -74,11 +74,11 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	}
 	switch entry.Role {
 	case "assistant":
-		t.Messages++
 		if entry.Ts != "" {
 			t.LastDone = entry.Ts
 		}
 		if shown := entry.ShownText(); shown != "" {
+			t.Messages++
 			t.LastReply = clipText(shown)
 		}
 		t.foldTurnDuration(entry)
@@ -148,7 +148,7 @@ func (c *Cache) Tally(path string) Tally {
 	return tally
 }
 
-// TallyWithin is Tally bounded by ctx: when ctx ends before or during the read it returns a partial or zero fold and false, and the next call resumes from the bytes it did not reach.
+// TallyWithin is Tally bounded by ctx: when ctx ends mid-read it returns the partial fold and false, and the next call resumes from the bytes it did not reach.
 func (c *Cache) TallyWithin(ctx context.Context, path string) (Tally, bool) {
 	if path == "" {
 		return Tally{}, true

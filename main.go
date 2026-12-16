@@ -19,7 +19,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -291,9 +290,7 @@ func verbHandlers() map[string]verbHandler {
 }
 
 func runManageCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) int {
-	mctx, stop := signal.NotifyContext(ctx, os.Interrupt)
-	defer stop()
-	return manageHandlers()[cmd](mctx, messages, hostMessages, args)
+	return manageHandlers()[cmd](ctx, messages, hostMessages, args)
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
@@ -303,8 +300,9 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	case route.TargetWorktreeFacade:
 		return host.RunWorktree(ctx, messages, hostMessages, args)
 	case route.TargetTerminal:
-		connector, _ := terminalConnector(cmd)
-		return runConnector(ctx, layout, messages, hostMessages, connector, args)
+		if connector, ok := terminalConnector(cmd); ok {
+			return runConnector(ctx, layout, messages, hostMessages, connector, args)
+		}
 	case route.TargetStart, route.TargetVerb:
 		return verbHandlers()[cmd](ctx, layout, messages, hostMessages, args)
 	case route.TargetForwarded:

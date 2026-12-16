@@ -9,6 +9,7 @@ const (
 	CmdParamConnectionRef                 = "cli.help.param.connection.ref"
 	CmdParamConnectionOwner               = "cli.help.param.connection.owner"
 	CmdParamConnectionDefault             = "cli.help.param.connection.default"
+	CmdParamConnectionSubscription        = "cli.help.param.connection.subscription"
 	CmdParamConnectionOAuth               = "cli.help.param.connection.token"
 	CmdHelpConnectionRevoke               = "cli.help.cmd.connection.revoke"
 	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
@@ -88,6 +89,7 @@ func connectionKeys() map[Key][]string {
 		CmdParamConnectionRef:                 nil,
 		CmdParamConnectionOwner:               nil,
 		CmdParamConnectionDefault:             nil,
+		CmdParamConnectionSubscription:        nil,
 		CmdParamConnectionOAuth:               nil,
 		CmdHelpConnectionRevoke:               nil,
 		CmdHelpConnectionLog:                  nil,

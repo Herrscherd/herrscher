@@ -11,13 +11,18 @@ const (
 	MinApprovalWait = time.Minute
 	// MaxSessionCost is the largest default session cost cap the daemon accepts.
 	MaxSessionCost = 1000.0
+	// MaxDayCost is the largest daemon-wide spend cap over a rolling day the daemon accepts.
+	MaxDayCost = 10000.0
 )
 
-// ExecutionDefaults holds the daemon-wide approval wait, approval mode and session cost cap applied to sessions that do not set their own.
+// ExecutionDefaults holds the daemon-wide approval wait, approval mode, session cost cap, day cost cap, sub-agent switch and subscription switch applied to sessions that do not set their own. Zero DayCost means no day cap; Subagents and Subscriptions are on by default.
 type ExecutionDefaults struct {
-	ApprovalWait time.Duration
-	Mode         string
-	SessionCost  float64
+	ApprovalWait  time.Duration
+	Mode          string
+	SessionCost   float64
+	DayCost       float64
+	Subagents     bool
+	Subscriptions bool
 }
 
 // ExecutionDefaults returns the daemon-wide defaults as they stand now.
@@ -39,14 +44,15 @@ func (s *State) ChangeExecutionDefaults(change func(ExecutionDefaults) (Executio
 	if next == current {
 		return next, nil
 	}
-	previousTimeout, previousMode, previousCost := s.ApprovalTimeout, s.DefaultApprovalMode, s.DefaultSessionCost
+	previous := s.storedExecutionDefaults()
 	s.ApprovalTimeout = next.ApprovalWait.String()
 	s.DefaultApprovalMode = next.Mode
 	s.DefaultSessionCost = next.SessionCost
+	s.DefaultDayCost = next.DayCost
+	s.SubagentsOff = !next.Subagents
+	s.SubscriptionsOff = !next.Subscriptions
 	err = s.saveOrRevertLocked(func() {
-		s.ApprovalTimeout = previousTimeout
-		s.DefaultApprovalMode = previousMode
-		s.DefaultSessionCost = previousCost
+		s.restoreExecutionDefaults(previous)
 	})
 	if err != nil {
 		return ExecutionDefaults{}, err
@@ -62,11 +68,40 @@ func (s *State) SetExecutionDefaults(defaults ExecutionDefaults) error {
 	return err
 }
 
+type storedDefaults struct {
+	timeout, mode                  string
+	sessionCost, dayCost           float64
+	subagentsOff, subscriptionsOff bool
+}
+
+func (s *State) storedExecutionDefaults() storedDefaults {
+	return storedDefaults{
+		timeout:          s.ApprovalTimeout,
+		mode:             s.DefaultApprovalMode,
+		sessionCost:      s.DefaultSessionCost,
+		dayCost:          s.DefaultDayCost,
+		subagentsOff:     s.SubagentsOff,
+		subscriptionsOff: s.SubscriptionsOff,
+	}
+}
+
+func (s *State) restoreExecutionDefaults(previous storedDefaults) {
+	s.ApprovalTimeout = previous.timeout
+	s.DefaultApprovalMode = previous.mode
+	s.DefaultSessionCost = previous.sessionCost
+	s.DefaultDayCost = previous.dayCost
+	s.SubagentsOff = previous.subagentsOff
+	s.SubscriptionsOff = previous.subscriptionsOff
+}
+
 func (s *State) executionDefaultsLocked() ExecutionDefaults {
 	return ExecutionDefaults{
-		ApprovalWait: s.approvalWaitLocked(),
-		Mode:         s.DefaultApprovalMode,
-		SessionCost:  s.DefaultSessionCost,
+		ApprovalWait:  s.approvalWaitLocked(),
+		Mode:          s.DefaultApprovalMode,
+		SessionCost:   s.DefaultSessionCost,
+		DayCost:       s.DefaultDayCost,
+		Subagents:     !s.SubagentsOff,
+		Subscriptions: !s.SubscriptionsOff,
 	}
 }
 
@@ -74,6 +109,7 @@ func (s *State) revalidateExecutionDefaults() {
 	s.revalidateMode()
 	s.revalidateApprovalTimeout()
 	s.revalidateSessionCost()
+	s.revalidateDayCost()
 }
 
 func (s *State) revalidateMode() {
@@ -112,4 +148,13 @@ func (s *State) revalidateSessionCost() {
 	}
 	s.logger().Warn("stored default session cost is out of bounds, clamped to the accepted range", "cost", s.DefaultSessionCost, "clamped", bounded, "max", MaxSessionCost)
 	s.DefaultSessionCost = bounded
+}
+
+func (s *State) revalidateDayCost() {
+	bounded := min(max(s.DefaultDayCost, 0), MaxDayCost)
+	if bounded == s.DefaultDayCost {
+		return
+	}
+	s.logger().Warn("stored default day cost is out of bounds, clamped to the accepted range", "cost", s.DefaultDayCost, "clamped", bounded, "max", MaxDayCost)
+	s.DefaultDayCost = bounded
 }

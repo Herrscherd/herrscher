@@ -139,6 +139,7 @@ type Request struct {
 	Principal    Principal
 	Path         []string
 	Contributed  bool
+	ReadOnly     bool
 	Access       *contracts.Access
 	Connector    ConnectorClass
 	Subject      Subject
@@ -182,6 +183,8 @@ const (
 	RefusalNoLevel
 	// RefusalSessionUnnamed is a session lifecycle verb that names no session, so its target cannot be placed in the subtree.
 	RefusalSessionUnnamed
+	// RefusalNoPrincipal is a call that names no identity and asks for a verb that changes something.
+	RefusalNoPrincipal
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -388,13 +391,11 @@ func otherPerson(req Request) bool {
 }
 
 // Decide answers whether the request may run, and why not when it may not.
-// RoleNone always allows. Subject is consulted for a session principal alone,
-// since a human operating from a gateway is not confined to a subtree.
 func Decide(req Request, role Role) (bool, Refusal) {
-	if role == RoleNone {
-		return true, Refusal{}
-	}
 	verb := strings.Join(req.Path, " ")
+	if role == RoleNone {
+		return decideWithoutRole(req, verb)
+	}
 	if req.AccessAnswer {
 		if req.Principal.Session == "" {
 			return true, Refusal{}
@@ -422,10 +423,19 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	return true, Refusal{}
 }
 
-var followVerbs = []string{"session follow", "session unfollow"}
-
 func ownerOverridesPerson(role Role, verb string) bool {
-	return (role == RoleOwner || role == RoleOperator) && slices.Contains(followVerbs, verb)
+	return (role == RoleOwner || role == RoleOperator) && isFollowVerb(verb)
+}
+
+func isFollowVerb(verb string) bool {
+	return verb == "session follow" || verb == "session unfollow"
+}
+
+func decideWithoutRole(req Request, verb string) (bool, Refusal) {
+	if req.Principal.ID == "" && !req.ReadOnly {
+		return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
+	}
+	return true, Refusal{}
 }
 
 func permits(role Role, verb string, contributed bool, class ConnectorClass) bool {

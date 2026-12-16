@@ -64,7 +64,7 @@ func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd
 				return contracts.Result{}, err
 			}
 			name := SessionSlug(input.Get(paramName))
-			if err := requireLinkedSession(store, name); err != nil {
+			if err = requireLinkedSession(store, name); err != nil {
 				return contracts.Result{}, err
 			}
 			if _, err := store.FollowSessionGateway(name, kind, level, mode == followTransfer); err != nil {
@@ -87,7 +87,7 @@ func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.C
 				return contracts.Result{}, err
 			}
 			name := SessionSlug(input.Get(paramName))
-			if err := requireLinkedSession(store, name); err != nil {
+			if err = requireLinkedSession(store, name); err != nil {
 				return contracts.Result{}, err
 			}
 			released, err := store.UnfollowSessionGateway(name, kind)
@@ -115,8 +115,9 @@ func requireLinkedSession(store *state.State, name string) error {
 
 func knownGateway(raw string) (string, error) {
 	kind := strings.TrimSpace(raw)
-	for _, plugin := range contracts.Default.Gateways() {
-		if plugin.Manifest.Kind == kind {
+	gateways := contracts.Default.Gateways()
+	for idx := range gateways {
+		if gateways[idx].Manifest.Kind == kind {
 			return kind, nil
 		}
 	}

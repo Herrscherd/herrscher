@@ -40,6 +40,7 @@ var (
 
 func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "shell").
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionShell).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramCommand, clitext.CmdParamSessionShellCmd, true).

@@ -21,7 +21,7 @@ func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: wait}); err != nil {
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: wait, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatalf("SetExecutionDefaults: %v", err)
 	}
 	sessionTab.register("s1", &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})

@@ -3763,7 +3763,7 @@
   {
     "id": "cli.host.fault.not_checkpointable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
-    "other": "n'a aucun point de contrôle : elle ne tourne dans aucun worktree propre"
+    "other": "n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",
@@ -3864,6 +3864,16 @@
     "id": "cli.host.fault.approve_rule_uses_rules",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
     "other": "approve rule écrit ou retire une règle : en nommer une, ou lister les règles avec `approve rules`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_locked",
+    "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
+    "other": "approve rule : la règle \"{{.Rule}}\" est verrouillée par la configuration (approvals.locked), elle ne peut pas être retirée"
+  },
+  {
+    "id": "cli.host.fault.connection_auth_conflict",
+    "description": "Erreur de connection add : --subscription et --token sont deux modes d authentification",
+    "other": "connection add : --subscription déclare un abonnement, qui ne stocke aucun jeton : retirez --token ou --subscription"
   },
   {
     "id": "cli.host.fault.seed_without_approval_desk",
@@ -5022,6 +5032,11 @@
     "other": "90 j"
   },
   {
+    "id": "cli.spend.range.month",
+    "description": "Usage period name: month from the first day",
+    "other": "mois civil"
+  },
+  {
     "id": "cli.spend.estimate",
     "description": "Usage report note: the cost is an estimate at the API rate",
     "other": "estimation au tarif API"
@@ -5217,7 +5232,7 @@
   {
     "id": "cli.help.cmd.usage.range",
     "description": "Aide du paramètre --range de usage",
-    "other": "la période à présenter : 24h, 7d, 30d ou 90d"
+    "other": "la période à présenter : 24h, 7d, 30d, month ou 90d"
   },
   {
     "id": "cli.help.cmd.usage.account",
@@ -5232,7 +5247,7 @@
   {
     "id": "cli.spend.range_unknown",
     "description": "Erreur pour une valeur de --range qui n'est pas une période, Name est la valeur donnée",
-    "other": "période {{.Name}} inconnue, utilisez 24h, 7d, 30d ou 90d"
+    "other": "période {{.Name}} inconnue, utilisez 24h, 7d, 30d, month ou 90d"
   },
   {
     "id": "cli.spend.mode_unknown",
@@ -9892,6 +9907,11 @@
     "other": "herrscher : aucun rôle ne peut lancer `{{.Verb}}`."
   },
   {
+    "id": "cli.host.fault.refusal_no_principal",
+    "description": "Erreur d'une commande de l'hôte : l'appel ne nomme aucune identité, il ne peut donc pas lancer un verbe qui modifie quelque chose ; nomme le verbe",
+    "other": "herrscher : `{{.Verb}}` demande un appelant identifié : un appel sans identité ne lance aucun verbe qui modifie quoi que ce soit."
+  },
+  {
     "id": "cli.host.fault.refusal_no_level",
     "description": "Erreur d'une commande de l'hôte : le rôle de l'appelant n'atteint pas le niveau que le verbe déclare sur sa ressource ; nomme le verbe, le niveau, l'identité et le rôle qu'elle détient",
     "other": "herrscher : `{{.Verb}}` demande le niveau `{{.Level}}`, que le rôle `{{.Held}}` de {{.Principal}} n'atteint pas."
@@ -10338,6 +10358,11 @@
     "id": "cli.help.param.connection.default",
     "description": "Help of the connection default flag",
     "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.help.param.connection.subscription",
+    "description": "Aide de l option subscription de connexion : la connexion est un abonnement, son usage est un abonnement",
+    "other": "déclare la connexion comme un abonnement : son usage est valorisé au prix API et ne compte dans les plafonds que si les abonnements sont comptés"
   },
   {
     "id": "cli.host.connection.default",
@@ -11874,7 +11899,7 @@
   {
     "id": "cli.help.cmd.approve.defaults",
     "description": "Aide de la commande approve defaults",
-    "other": "affiche ou règle les réglages d'exécution du démon : délai d'approbation, mode d'approbation par défaut et plafond de dépense par session par défaut"
+    "other": "affiche ou règle les réglages d'exécution du démon : délai d'approbation, mode d'approbation par défaut, plafond de dépense par session, plafond journalier, sous-agents et usage des abonnements"
   },
   {
     "id": "cli.help.param.approve.defaults.wait",
@@ -11898,8 +11923,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session",
-    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond)"
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -11915,5 +11940,30 @@
     "id": "cli.host.fault.execution_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
     "other": "approve defaults est réservé à l'opérateur : une session ne modifie pas les réglages du démon"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.day_cost",
+    "description": "Aide du paramètre approve defaults --day-cost",
+    "other": "plafond de dépense des 24 dernières heures par défaut des nouvelles sessions, 0 pour aucun"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subagents",
+    "description": "Aide du paramètre approve defaults --subagents",
+    "other": "on ou off : si les sessions peuvent lancer des sous-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subscriptions",
+    "description": "Aide du paramètre approve defaults --subscriptions",
+    "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, et dans les plafonds de jetons par session et par cohorte, valorisé au prix de l'API"
+  },
+  {
+    "id": "cli.host.fault.execution_day",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond journalier hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "plafond journalier « {{.Value}} » invalide : il doit être compris entre 0 et {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_switch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
+    "other": "interrupteur « {{.Value}} » invalide : il doit valoir on ou off"
   }
 ]

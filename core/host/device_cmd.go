@@ -94,7 +94,7 @@ func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang la
 }
 
 func devicePairVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "pair").
+	return contracts.New("device", "pair").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDevicePair).
 		ValueParam("name", clitext.CmdParamDevicePairName, false).
 		ValueParam("role", clitext.CmdParamDevicePairRole, false).
@@ -162,7 +162,7 @@ func (v deviceVerbs) announcement(text *clitext.Translator, now time.Time) strin
 }
 
 func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "approve").
+	return contracts.New("device", "approve").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceApprove).
 		ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
 		ValueParam("fingerprint", clitext.CmdParamDeviceApproveFingerprint, false).
@@ -245,7 +245,7 @@ func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.
 }
 
 func deviceDenyVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", verbDeny).
+	return contracts.New("device", verbDeny).Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceDeny).
 		ValueParam("code", clitext.CmdParamDeviceDenyCode, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -274,7 +274,7 @@ func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, er
 }
 
 func deviceListVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "list").
+	return contracts.New("device", "list").Reads().
 		Help(clitext.CmdHelpDeviceList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.list(verbs.lang(), input.JSON))
@@ -412,7 +412,7 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 }
 
 func deviceRevokeVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "revoke").
+	return contracts.New("device", "revoke").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceRevoke).
 		ValueParam("id", clitext.CmdParamDeviceRevokeID, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {

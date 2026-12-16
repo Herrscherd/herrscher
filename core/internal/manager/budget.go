@@ -1,6 +1,9 @@
 package manager
 
-import "github.com/Herrscherd/herrscher/core/internal/state"
+import (
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
+)
 
 func budgetReason(sessionCost float64, sessionTokens uint64,
 	costCap float64, tokenCap uint64,
@@ -39,8 +42,9 @@ type SessionBudgetGate struct {
 }
 
 type sessionUsage struct {
-	cost   float64
-	tokens uint64
+	cost         float64
+	tokens       uint64
+	subscription bool
 }
 
 // BudgetCheck is the verdict on a live session: why it is capped, and the headroom left before its cap.
@@ -71,15 +75,16 @@ func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 	if !ok || !anyCapSet(sess) {
 		return BudgetCheck{}
 	}
-	own := handler.usageOf(sess)
-	spentCost, stk := own.cost, own.tokens
+	countSubscriptions := handler.st.ExecutionDefaults().Subscriptions
+	own := countedUsage(handler.usageOf(sess), countSubscriptions)
+	stk := own.tokens
 	var cohortCost float64
 	var cohortTokens uint64
 	if sess.CohortCostCap > 0 || sess.CohortTokenCap > 0 {
-		cohort := cohortTotals(sess, handler.st.SnapshotSessions(), handler.usageOf)
+		cohort := cohortTotals(sess, handler.st.SnapshotSessions(), handler.usageOf, countSubscriptions)
 		cohortCost, cohortTokens = cohort.cost, cohort.tokens
 	}
-	reason := budgetReason(spentCost, stk, sess.CostCap, sess.TokenCap, cohortCost, cohortTokens, sess.CohortCostCap, sess.CohortTokenCap)
+	reason := budgetReason(own.cost, stk, sess.CostCap, sess.TokenCap, cohortCost, cohortTokens, sess.CohortCostCap, sess.CohortTokenCap)
 	if reason != "" {
 		handler.warnIfFailed(handler.st.SetPausedReason(session, reason), "pause "+session)
 	}
@@ -95,6 +100,11 @@ func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 		headroom = 0
 	}
 	return BudgetCheck{Reason: reason, Headroom: headroom, Capped: capped}
+}
+
+func countedUsage(own sessionUsage, countSubscriptions bool) sessionUsage {
+	counted := usage.CountedSpend([]usage.Charge{{Cost: own.cost, Tokens: own.tokens, Subscription: own.subscription}}, countSubscriptions)
+	return sessionUsage{cost: counted.Cost, tokens: counted.Tokens, subscription: own.subscription}
 }
 
 func cohortMembers(target state.Session, all []state.Session) []state.Session {

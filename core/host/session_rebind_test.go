@@ -15,6 +15,7 @@ import (
 
 type kindedGateway struct {
 	fakeGateway
+
 	kind string
 }
 

@@ -39,8 +39,9 @@ func TestUnfollowSessionGatewayReleasesOnlyThatKind(t *testing.T) {
 	if !slices.Equal(sess.Gateways, []string{"discord"}) || len(sess.NotifyLevels) != 0 {
 		t.Fatalf("unfollow left gateways %v and levels %v", sess.Gateways, sess.NotifyLevels)
 	}
-	if released, _ := st.UnfollowSessionGateway("alpha", "telegram"); released {
-		t.Fatal("unfollow of an unbound gateway reported a release")
+	again, err := st.UnfollowSessionGateway("alpha", "telegram")
+	if err != nil || again {
+		t.Fatalf("unfollow of an unbound gateway: released=%v err=%v", again, err)
 	}
 }
 

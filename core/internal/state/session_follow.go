@@ -16,7 +16,7 @@ func (s *State) FollowSessionGateway(session, kind, level string, transfer bool)
 	return true, s.rebindGatewaysLocked(idx, func(sess *Session) {
 		levels := maps.Clone(sess.NotifyLevels)
 		if levels == nil {
-			levels = map[string]string{}
+			levels = make(map[string]string)
 		}
 		levels[kind] = level
 		if transfer {

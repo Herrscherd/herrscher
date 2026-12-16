@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -76,7 +78,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 }
 
 func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "rules").
+	return contracts.New(nsApprove, "rules").Reads().
 		Help(clitext.CmdHelpApproveRules).
 		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -92,7 +94,7 @@ func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store 
 }
 
 func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "rule").
+	return contracts.New(nsApprove, "rule").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveRule).
 		ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 		ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
@@ -158,7 +160,11 @@ func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *
 	if err != nil {
 		return "", err
 	}
-	return renderRules(cliMessages, lang, rules, asJSON)
+	views := make([]ruleView, 0, len(rules))
+	for _, rule := range rules {
+		views = append(views, ruleView{Rule: rule, Origin: state.OriginSession})
+	}
+	return renderRules(cliMessages, lang, views, asJSON)
 }
 
 func rulesOfSession(store *state.State, session string) ([]string, error) {
@@ -174,6 +180,9 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 	if err != nil {
 		return "", err
 	}
+	if isLockedRule(parsed.String()) {
+		return "", lockedRuleRefusal(cliMessages, lang, parsed.String())
+	}
 	removed, err := store.RemoveApprovalRule(parsed.String())
 	if err != nil {
 		return "", err
@@ -184,22 +193,105 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
-	return renderRules(cliMessages, lang, st.ApprovalRules(), asJSON)
+func lockedRuleRefusal(cliMessages *clitext.Messages, lang i18n.Language, rule string) error {
+	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), cause: lockedRuleError{Rule: rule}}
 }
 
-func renderRules(cliMessages *clitext.Messages, lang i18n.Language, rules []string, asJSON bool) (string, error) {
-	if asJSON {
-		if rules == nil {
-			rules = []string{}
+func isLockedRule(rule string) bool {
+	locked, _ := parseLockedRules(configuredLockedRules())
+	for _, lockedRule := range locked {
+		if lockedRule.String() == rule {
+			return true
 		}
-		encoded, err := json.Marshal(rules)
+	}
+	return false
+}
+
+func configuredLockedRules() []string {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		return nil
+	}
+	return cfg.LockedRules()
+}
+
+type lockedRuleIssue struct {
+	raw string
+	err error
+}
+
+func parseLockedRules(raw []string) ([]approval.Rule, []lockedRuleIssue) {
+	var rules []approval.Rule
+	var issues []lockedRuleIssue
+	for _, text := range raw {
+		rule, err := approval.ParseRule(text)
+		if err != nil {
+			issues = append(issues, lockedRuleIssue{raw: text, err: err})
+			continue
+		}
+		rules = append(rules, rule)
+	}
+	return rules, issues
+}
+
+func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, hostState *state.State, asJSON bool) (string, error) {
+	views := lockedRuleViews()
+	for _, entry := range hostState.ApprovalRuleEntries() {
+		if hasRule(views, entry.Rule) {
+			continue
+		}
+		views = append(views, ruleView{Rule: entry.Rule, Origin: entry.Origin, Date: dateText(entry.Added)})
+	}
+	return renderRules(cliMessages, lang, views, asJSON)
+}
+
+func lockedRuleViews() []ruleView {
+	locked, _ := parseLockedRules(configuredLockedRules())
+	views := make([]ruleView, 0, len(locked))
+	for _, rule := range locked {
+		views = append(views, ruleView{Rule: rule.String(), Origin: state.OriginLocked})
+	}
+	return views
+}
+
+func hasRule(views []ruleView, rule string) bool {
+	for _, view := range views {
+		if view.Rule == rule {
+			return true
+		}
+	}
+	return false
+}
+
+func dateText(added time.Time) string {
+	if added.IsZero() {
+		return ""
+	}
+	return added.Format(time.RFC3339)
+}
+
+type ruleView struct {
+	Rule   string `json:"rule"`
+	Origin string `json:"origin"`
+	Date   string `json:"date"`
+}
+
+func renderRules(cliMessages *clitext.Messages, lang i18n.Language, views []ruleView, asJSON bool) (string, error) {
+	if asJSON {
+		if views == nil {
+			views = []ruleView{}
+		}
+		encoded, err := json.Marshal(views)
 		return string(encoded), err
 	}
-	if len(rules) == 0 {
+	if len(views) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
 	}
-	return "- " + strings.Join(rules, "\n- "), nil
+	texts := make([]string, 0, len(views))
+	for _, view := range views {
+		texts = append(texts, view.Rule)
+	}
+	return "- " + strings.Join(texts, "\n- "), nil
 }
 
 func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {
@@ -207,14 +299,14 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 	if err != nil {
 		return "", err
 	}
-	if err := store.AddApprovalRule(parsed.String()); err != nil {
+	if err := store.AddApprovalRuleFrom(parsed.String(), state.OriginManual); err != nil {
 		return "", err
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
 func approveAskVerb(desk *approvalDesk) contracts.Cmd {
-	return contracts.New(nsApprove, "ask").
+	return contracts.New(nsApprove, "ask").Access(nsApprove, contracts.LevelSend).
 		Help(clitext.CmdHelpApproveAsk).
 		ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 		ValueParam("tool", clitext.CmdParamApproveAskTool, true).
@@ -222,7 +314,7 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			session := strings.TrimSpace(input.Get(paramSession))
 			if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-				return contracts.Result{}, wrapHost(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, map[string]any{nameParam: session})
+				return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
 			}
 			req := approval.Request{
 				Tool:    strings.TrimSpace(input.Get("tool")),
@@ -238,7 +330,7 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 }
 
 func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) contracts.Cmd {
-	return contracts.New(nsApprove, "mode").
+	return contracts.New(nsApprove, "mode").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveMode).
 		ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 		ValueParam("mode", clitext.CmdParamApproveModeMode, false).
@@ -344,17 +436,48 @@ func readAgentPolicy(messages *hostMessages, lang languageSource, warn io.Writer
 }
 
 func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, session string) (approval.Policy, approval.Mode) {
-	var daemon approval.Policy
+	daemon := stateRulesPolicy(messages, lang, warn, hostState, session)
+	daemon = append(daemon, lockedRulesPolicy(messages, lang, warn)...)
+	daemon = append(daemon, mcpToolPolicy(hostState)...)
+	daemon = append(daemon, subagentPolicy(hostState)...)
+	mode, home := sessionModeAndHome(hostState, agents, session)
+	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
+}
+
+func stateRulesPolicy(messages *hostMessages, lang languageSource, warn io.Writer, hostState *state.State, session string) approval.Policy {
 	own, _ := hostState.SessionApprovalRules(session)
+	var policy approval.Policy
 	for _, raw := range append(hostState.ApprovalRules(), own...) {
 		rule, err := approval.ParseRule(raw)
 		if err != nil {
 			warnLive(messages, warn, lang, msgWarnApprovalsStateRule, map[string]any{ruleParam: raw, detailParam: err})
 			continue
 		}
-		daemon = append(daemon, rule)
+		policy = append(policy, rule)
 	}
-	daemon = append(daemon, mcpToolPolicy(hostState)...)
+	return policy
+}
+
+func lockedRulesPolicy(messages *hostMessages, lang languageSource, warn io.Writer) approval.Policy {
+	locked, lockedIssues := parseLockedRules(configuredLockedRules())
+	for _, issue := range lockedIssues {
+		warnLive(messages, warn, lang, msgWarnApprovalsLockedRule, map[string]any{ruleParam: issue.raw, detailParam: issue.err})
+	}
+	return locked
+}
+
+func subagentPolicy(hostState *state.State) approval.Policy {
+	if hostState.ExecutionDefaults().Subagents {
+		return nil
+	}
+	var policy approval.Policy
+	for _, tool := range approval.SubagentTools() {
+		policy = append(policy, approval.Rule{Decision: approval.Deny, Tool: tool})
+	}
+	return policy
+}
+
+func sessionModeAndHome(hostState *state.State, agents *agent.Store, session string) (approval.Mode, string) {
 	var mode approval.Mode
 	var home string
 	sessions := hostState.SnapshotSessions()
@@ -362,15 +485,22 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		entry := sessions[idx]
 		if entry.Name == session {
 			mode, _ = approval.ParseMode(entry.Approvals)
-			if agents != nil && entry.Agent != "" {
-				if a, ok := agents.Get(entry.Agent); ok {
-					home = a.Home
-				}
-			}
+			home = homeOfAgent(agents, entry.Agent)
 			break
 		}
 	}
-	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
+	return mode, home
+}
+
+func homeOfAgent(agents *agent.Store, name string) string {
+	if agents == nil || name == "" {
+		return ""
+	}
+	found, ok := agents.Get(name)
+	if !ok {
+		return ""
+	}
+	return found.Home
 }
 
 func mcpToolPolicy(hostState *state.State) approval.Policy {

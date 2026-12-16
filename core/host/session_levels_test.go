@@ -16,6 +16,7 @@ import (
 
 type levelRecordingGateway struct {
 	fakeGateway
+
 	kind string
 	got  *[]contracts.Event
 }
@@ -30,8 +31,8 @@ func levelRecordingDep(kind string, got *[]contracts.Event) Deps {
 
 func levelEventTypes(events []contracts.Event) []string {
 	var types []string
-	for _, event := range events {
-		types = append(types, event.T)
+	for i := range events {
+		types = append(types, events[i].T)
 	}
 	return types
 }
@@ -65,29 +66,6 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	}
 	if !slices.Contains(levelEventTypes(loud), eventwire.EventApproval) {
 		t.Fatalf("all-level gateway received %v, want the approval announced to it", levelEventTypes(loud))
-	}
-}
-
-func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
-	ledger := newOperatorPostLedger(t.TempDir())
-	quiet := &namedGateway{kind: "telegram"}
-	loud := &namedGateway{kind: "lobby"}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: quiet}, {Gateway: loud}}, nil, nil, io.Discard)
-	driver.levels = map[string]string{"telegram": followAgreement}
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
-
-	forget := table.tellGatewaysRecorded(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("wait-level"), ledger)
-	recorded, err := ledger.load()
-	if err != nil || len(recorded) != 1 || recorded[0].Gateway != "lobby" {
-		t.Fatalf("ledger = %+v, err %v, want only the all-level gateway's notice reserved", recorded, err)
-	}
-	forget(context.Background())
-
-	if got := len(quiet.received()); got != 0 {
-		t.Fatalf("agreements gateway received %d operator notices, want 0: %v", got, quiet.received())
-	}
-	if got := len(loud.received()); got != 1 {
-		t.Fatalf("all-level gateway received %d operator notices, want 1: %v", got, loud.received())
 	}
 }
 

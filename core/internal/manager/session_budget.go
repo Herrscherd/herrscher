@@ -110,9 +110,9 @@ func setCountCap(input contracts.Input, key string, dst **uint64) error {
 }
 
 func (h *Handler) applyBudgetTo(target state.Session, patch budgetPatch) error {
-	usageFor := h.usageOf
-	usage := usageFor(target)
-	cohort := cohortTotals(target, h.st.SnapshotSessions(), usageFor)
+	countSubscriptions := h.st.ExecutionDefaults().Subscriptions
+	usage := countedUsage(h.usageOf(target), countSubscriptions)
+	cohort := cohortTotals(target, h.st.SnapshotSessions(), h.usageOf, countSubscriptions)
 	updated := applyBudget(target, patch, usage.cost, usage.tokens)
 	releaseCohortPause(&updated, cohort)
 	if err := h.persisted(func() error {

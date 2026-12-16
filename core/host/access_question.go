@@ -423,7 +423,7 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 }
 
 func connectionRequestVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, sessions *sessionTable) contracts.Cmd {
-	return contracts.New("connection", "request").
+	return contracts.New("connection", "request").Access("connection", contracts.LevelSend).
 		Help(clitext.CmdHelpConnectionRequest).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).

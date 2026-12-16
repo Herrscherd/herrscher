@@ -31,6 +31,7 @@ func attachVerb(messages *hostMessages, store *state.State, journal *eventJourna
 
 func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
 	return builder.
+		Access(nsSession, contracts.LevelRead).
 		Help(help).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).

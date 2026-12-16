@@ -93,7 +93,7 @@ func TestASessionFullRefusalIsGivenInFrench(t *testing.T) {
 
 type failingRules struct{}
 
-func (failingRules) AddApprovalRule(string) error {
+func (failingRules) AddApprovalRuleFrom(string, string) error {
 	return errors.New("boom")
 }
 

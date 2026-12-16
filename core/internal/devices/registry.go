@@ -45,14 +45,6 @@ const (
 	PlatformPhone Platform = "phone"
 )
 
-// Kind is the platform of the device, the computer platform for a device paired before platforms existed.
-func (d Device) Kind() Platform {
-	if d.Platform == "" {
-		return PlatformComputer
-	}
-	return d.Platform
-}
-
 // ParsePlatform returns the platform named raw, the computer platform when raw is empty.
 func ParsePlatform(raw string) (Platform, error) {
 	switch Platform(raw) {
@@ -140,6 +132,14 @@ func (s Status) String() string {
 		return "revoked"
 	}
 	return "unknown"
+}
+
+// Kind is the platform of the device, the computer platform for a device paired before platforms existed.
+func (d Device) Kind() Platform {
+	if d.Platform == "" {
+		return PlatformComputer
+	}
+	return d.Platform
 }
 
 // StatusAt reports what the record says at now.

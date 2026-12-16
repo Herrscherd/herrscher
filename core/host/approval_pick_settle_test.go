@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"io"
 	"testing"
 	"time"
@@ -22,8 +21,8 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 
 	cmd := sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": approvalPickPrefix + p.id + ":allow"}})
-	if _, waiting := errors.AsType[*requestNotWaitingError](err); !waiting {
-		t.Fatalf("err = %v, want requestNotWaitingError", err)
+	if noticeCode(err) != contracts.CodeRequestNotWaiting {
+		t.Fatalf("err = %v, want a CodeRequestNotWaiting refusal", err)
 	}
 }
 

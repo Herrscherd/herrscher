@@ -245,6 +245,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultWarningLate:                  nil,
 		HostFaultRequestNameMissing:           nil,
 		HostFaultApproveModeUsage:             {ParamModes},
+		HostFaultApproveRuleLocked:            {ParamRule},
+		HostFaultConnectionAuthConflict:       nil,
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,
 		HostFaultApproveAskUnauthenticated:    nil,

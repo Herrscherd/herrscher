@@ -147,3 +147,12 @@ func TestSetLangRejectsAnythingOutsideTheClosedSet(t *testing.T) {
 		})
 	}
 }
+
+func TestSetLangUnknownKeepsTheLanguageCause(t *testing.T) {
+	h, _, _, _, _, _ := newTestHandler(t, "category")
+	h.SetDefaultLanguage(i18n.English)
+	_, err := h.setLangRun(context.Background(), args("lang", "xx"))
+	if !errors.Is(err, language.ErrUnsupportedLang) {
+		t.Fatalf("err = %v, want the cause language.ErrUnsupportedLang", err)
+	}
+}

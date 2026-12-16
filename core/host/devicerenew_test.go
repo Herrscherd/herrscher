@@ -415,13 +415,16 @@ func TestTheRenewalPredicateSaysWhenToRenew(t *testing.T) {
 func TestTheDeviceListingShowsThePairingLimitAndMarksItWhenItNears(t *testing.T) {
 	rig, _, _ := pairedTwentyFiveDaysAgo(t)
 	record := deviceRecord(t, rig)
-	names := rig.st.RoleNames()
+	assignments, err := assignmentsOf(rig.st)
+	if err != nil {
+		t.Fatal(err)
+	}
 	limit := record.LifetimeEndsAt()
-	far := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, limit.Add(-100*renewalTestDay))
+	far := listingOf(&devices.Registry{Devices: []devices.Device{record}}, assignments, limit.Add(-100*renewalTestDay))
 	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, far); !strings.Contains(out, "pairing limit "+limit.Format(time.RFC3339)) {
 		t.Fatalf("listing lacks the pairing limit:\n%s", out)
 	}
-	near := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, limit.Add(-renewalTestDay))
+	near := listingOf(&devices.Registry{Devices: []devices.Device{record}}, assignments, limit.Add(-renewalTestDay))
 	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, near); !strings.Contains(out, "pairing limit "+limit.Format(time.RFC3339)+", approaching") {
 		t.Fatalf("listing does not mark the pairing limit as near:\n%s", out)
 	}
@@ -430,7 +433,10 @@ func TestTheDeviceListingShowsThePairingLimitAndMarksItWhenItNears(t *testing.T)
 func TestTheDeviceListingStatesEachCertificateStateInItsOwnSentence(t *testing.T) {
 	rig, _, _ := pairedTwentyFiveDaysAgo(t)
 	record := deviceRecord(t, rig)
-	names := rig.st.RoleNames()
+	assignments, err := assignmentsOf(rig.st)
+	if err != nil {
+		t.Fatal(err)
+	}
 	expiry := record.CertExpiry().Format(time.RFC3339)
 	cases := []struct {
 		name string
@@ -446,7 +452,7 @@ func TestTheDeviceListingStatesEachCertificateStateInItsOwnSentence(t *testing.T
 		{"expired in French", record.CertExpiry().Add(time.Hour), i18n.French, "certificat a expiré le " + expiry + ", un nouvel appairage est requis"},
 	}
 	for _, tc := range cases {
-		listing := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, tc.at)
+		listing := listingOf(&devices.Registry{Devices: []devices.Device{record}}, assignments, tc.at)
 		out := renderDeviceListing(clitext.NewMessages(), tc.lang, listing)
 		if !strings.Contains(out, tc.want) {
 			t.Fatalf("%s: listing lacks %q:\n%s", tc.name, tc.want, out)

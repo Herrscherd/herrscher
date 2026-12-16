@@ -176,7 +176,7 @@ func sessionDecisions(reg *cli.Registry) []string {
 }
 
 func sessionRoleDecisions(reg *cli.Registry, cmd *contracts.Cmd) []string {
-	roles := []authz.Role{authz.RoleOwner, authz.RoleOperator, authz.RoleSteward, authz.RoleMember, authz.RoleViewer, authz.RoleAgent}
+	roles := []authz.Holder{authz.Human(authz.RoleOwner), authz.Human(authz.RoleOperator), authz.Steward(), authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer), authz.Agent()}
 	verb := strings.Join(cmd.Path, " ")
 	lines := make([]string, 0, len(roles))
 	for _, role := range roles {
@@ -186,8 +186,8 @@ func sessionRoleDecisions(reg *cli.Registry, cmd *contracts.Cmd) []string {
 	return lines
 }
 
-func sessionDecisionPrincipal(role authz.Role) authz.Principal {
-	if role == authz.RoleAgent {
+func sessionDecisionPrincipal(role authz.Holder) authz.Principal {
+	if role == authz.Agent() {
 		return authz.SessionPrincipal("lead")
 	}
 	return authz.Principal{ID: "user:shan"}

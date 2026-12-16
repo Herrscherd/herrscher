@@ -19,7 +19,6 @@ const (
 	msgWarnOwnerLinkFailed           messageKey = "warn.owner_link_failed"
 	msgWarnPersistOverrun            messageKey = "warn.persist_overrun"
 	msgWarnPluginWritesUnknown       messageKey = "warn.plugin_writes_unknown"
-	msgWarnRoleUndefined             messageKey = "warn.role_undefined"
 	msgWarnSeedBridgeUnjoined        messageKey = "warn.seed_bridge_unjoined"
 	msgWarnSelfToolsHandEdited       messageKey = "warn.self_tools_hand_edited"
 	msgWarnSessionAcceptFailed       messageKey = "warn.session_accept_failed"

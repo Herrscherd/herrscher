@@ -207,18 +207,26 @@ const (
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	principal := principalOf(ctx)
-	h.linkDeclaredOwner(principal)
-	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+	unlinked, err := h.unlinkedIdentity(principal)
+	if err != nil {
+		return admission{}, err
+	}
+	if unlinked != "" {
 		if h.answersPlainChoice(principal, args) {
 			return admission{}, nil
 		}
 		return admission{}, h.localized(errIdentityUnlinked)
 	}
-	role := h.roleOf(principal)
-	if role == authz.RoleNone {
-		if err := h.refuseWithoutRoles(principal, args); err != nil {
-			return admission{}, err
-		}
+	holder, err := h.holderOf(principal)
+	if err != nil {
+		return admission{}, err
+	}
+	return h.authorizeHeld(ctx, args, principal, holder)
+}
+
+func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.Principal, holder authz.Holder) (admission, error) {
+	if err := h.refuseHolderless(principal, holder, args); err != nil {
+		return admission{}, err
 	}
 	path, input, ok := h.reg.Resolve(args)
 	if !ok {
@@ -227,10 +235,8 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	if namesNoRule(path, input) {
 		return admission{}, errApproveRuleUsesRules
 	}
-	if principal.Session != "" {
-		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
-			return admission{}, err
-		}
+	if err := h.guardSession(ctx, principal, path, input, args); err != nil {
+		return admission{}, err
 	}
 	if principal.Session == "" {
 		path = choiceAnsweredAsMessage(path, input)
@@ -247,36 +253,54 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Person:       personOf(h.st, principal),
 		AccessAnswer: h.answersAccessQuestion(path, input),
 	}
-	if h.actsThroughMapping(principal) && !personlessMayReach(req.Subject.Person) {
+	actsThrough, err := h.actsThroughMapping(principal)
+	if err != nil {
+		return admission{}, err
+	}
+	if actsThrough && !personlessMayReach(req.Subject.Person) {
 		return admission{}, h.localized(errIdentityUnlinked)
 	}
-	return h.verdict(ctx, args, role, path, input, req)
+	return h.verdict(ctx, args, holder, path, input, req)
 }
 
-func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path []string, input contracts.Input, req authz.Request) (admission, error) {
+func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, args []string) error {
+	if holder != authz.Human(authz.RoleNone) {
+		return nil
+	}
+	return h.refuseWithoutRoles(principal, args)
+}
+
+func (h *hub) guardSession(ctx context.Context, principal authz.Principal, path []string, input contracts.Input, args []string) error {
+	if principal.Session == "" {
+		return nil
+	}
+	return h.guardSessionCall(ctx, principal.Session, path, input, args)
+}
+
+func (h *hub) verdict(ctx context.Context, args []string, holder authz.Holder, path []string, input contracts.Input, req authz.Request) (admission, error) {
 	principal := req.Principal
 	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
-	allowed, why := authz.Decide(req, role)
-	escalable := !allowed && authz.Escalable(req, role) && h.desk != nil
-	if !allowed && authz.Undeclared(req, role) {
+	allowed, why := authz.Decide(req, holder)
+	escalable := !allowed && authz.Escalable(req, holder) && h.desk != nil
+	if !allowed && authz.Undeclared(req, holder) {
 		return admission{}, h.localized(errVerbUndeclared)
 	}
 	if !allowed && !escalable {
 		return admission{}, h.localized(&accessDeniedError{Refusal: why})
 	}
 	if !req.AccessAnswer {
-		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
+		if err := h.refuseUnsafeAnswer(principal, holder, path, input); err != nil {
 			return admission{}, err
 		}
 	}
 	if allowed {
-		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)
+		return h.admitted(principal.Session, path, shown, holder, req.Contributed, req.Connector)
 	}
 	return h.escalate(ctx, principal.Session, path, subject, shown)
 }
 
-func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {
+func (h *hub) admitted(session string, path []string, subject string, holder authz.Holder, contributed bool, class authz.ConnectorClass) (admission, error) {
 	if session == "" {
 		return admission{}, nil
 	}
@@ -287,7 +311,7 @@ func (h *hub) admitted(session string, path []string, subject string, role authz
 		return admission{}, nil
 	}
 	how := admittedDirect
-	if authz.StewardAct(role, path, contributed, class) {
+	if authz.StewardAct(holder, path, contributed, class) {
 		how = admittedSteward
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: how}, nil
@@ -363,22 +387,6 @@ func verbSubject(args []string) string {
 	return strings.Join(quoted, " ")
 }
 
-func (h *hub) roleNames() map[string]string {
-	if h.st == nil {
-		return nil
-	}
-	names := h.st.RoleNames()
-	for principal, name := range names {
-		if authz.Known(name) {
-			continue
-		}
-		if _, said := h.warnedRoles.LoadOrStore(principal+"\x00"+name, struct{}{}); !said {
-			warnLive(h.messages, h.warnings, h.textLanguage(), msgWarnRoleUndefined, map[string]any{nameParam: principal, roleParam: name})
-		}
-	}
-	return names
-}
-
 func namedSession(path []string, input contracts.Input) string {
 	arg, ok := sessionArgs()[strings.Join(path, " ")]
 	if !ok {
@@ -406,20 +414,27 @@ func (h *hub) subjectOf(principal authz.Principal, path []string, input contract
 	return subject
 }
 
-func (h *hub) unlinkedIdentity(principal authz.Principal) string {
+func (h *hub) unlinkedIdentity(principal authz.Principal) (string, error) {
 	if h.st == nil || principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal {
-		return ""
+		return "", nil
 	}
 	if _, linked := h.st.PersonOf(principal.ID); linked {
-		return ""
+		return "", nil
 	}
-	if _, mapped := h.mappedRole(principal); mapped {
-		return ""
+	_, mapped, err := h.mappedRole(principal)
+	if err != nil || mapped {
+		return "", err
 	}
-	if strings.HasPrefix(principal.ID, authz.DevicePrefix) && !authz.HoldsHumanAssignment(h.roleNames()) {
-		return ""
+	if strings.HasPrefix(principal.ID, authz.DevicePrefix) {
+		assignments, err := h.assignments()
+		if err != nil {
+			return "", err
+		}
+		if !authz.HoldsHumanAssignment(assignments) {
+			return "", nil
+		}
 	}
-	return principal.ID
+	return principal.ID, nil
 }
 
 func personOf(store *state.State, principal authz.Principal) string {
@@ -499,10 +514,10 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 	case nsConnection:
 		return h.localized(errConnectionNeedsOperator)
 	}
-	return h.refuseUnsafeAnswer(principal, authz.RoleNone, path, input)
+	return h.refuseUnsafeAnswer(principal, authz.Human(authz.RoleNone), path, input)
 }
 
-func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, path []string, input contracts.Input) error {
+func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder, path []string, input contracts.Input) error {
 	if principal.ID == authz.LocalPrincipal || len(path) != 2 {
 		return nil
 	}
@@ -510,7 +525,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, pat
 	if err != nil || !answers {
 		return err
 	}
-	if (scope == scopeSession || scope == scopeAlways) && role != authz.RoleOwner && role != authz.RoleOperator {
+	if (scope == scopeSession || scope == scopeAlways) && holder != authz.Human(authz.RoleOwner) && holder != authz.Human(authz.RoleOperator) {
 		return h.localized(errScopedAnswerRole)
 	}
 	if h.approvals == nil {
@@ -520,10 +535,10 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, pat
 	if !found {
 		return nil
 	}
-	if approval.RequiresHuman(request) && role != authz.RoleOwner {
+	if approval.RequiresHuman(request) && holder != authz.Human(authz.RoleOwner) {
 		return h.localized(errHumanAnswerRole)
 	}
-	if role != authz.RoleOwner && request.Person != "" && personOf(h.st, principal) != request.Person {
+	if holder != authz.Human(authz.RoleOwner) && request.Person != "" && personOf(h.st, principal) != request.Person {
 		return h.localized(&approvalPersonError{person: request.Person})
 	}
 	return nil
@@ -562,7 +577,10 @@ type asDevice struct {
 func (asDevice) cancelsOnHangUp() bool { return true }
 
 func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
-	call := a.hub.beginDeviceCall(a.who, args)
+	call, err := a.hub.beginDeviceCall(a.who, args)
+	if err != nil {
+		return "", err
+	}
 	res, err := a.hub.Dispatch(withDevicePrincipal(ctx, a.who.principal), args)
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.lang())
@@ -573,11 +591,12 @@ func (h *hub) deviceCommands(who deviceIdentity) asDevice {
 }
 
 func (h *hub) mayWatchEvents(principal authz.Principal) bool {
-	role := h.roleOf(principal)
-	if role == authz.RoleNone {
+	h.linkDeclaredOwner(principal)
+	holder, err := h.holderOf(principal)
+	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, role)
+	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, holder)
 	return allowed
 }
 
@@ -637,10 +656,14 @@ func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error)
 		return false, nil
 	}
 	h.linkDeclaredOwner(principal)
-	if h.unlinkedIdentity(principal) != "" && !strings.HasPrefix(principal.ID, unverifiedPrefix) {
+	unlinked, err := h.unlinkedIdentity(principal)
+	if err != nil {
+		return false, err
+	}
+	if unlinked != "" && !strings.HasPrefix(principal.ID, unverifiedPrefix) {
 		return true, nil
 	}
-	_, err := h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})
+	_, err = h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})
 	return false, err
 }
 
@@ -652,7 +675,7 @@ func personlessMayReach(person string) bool {
 	return person == "" || person == state.LocalPersonID
 }
 
-func (h *hub) actsThroughMapping(principal authz.Principal) bool {
-	_, mapped := h.mappedRole(principal)
-	return mapped
+func (h *hub) actsThroughMapping(principal authz.Principal) (bool, error) {
+	_, mapped, err := h.mappedRole(principal)
+	return mapped, err
 }

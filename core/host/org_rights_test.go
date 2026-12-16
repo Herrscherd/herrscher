@@ -27,7 +27,11 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 	if err := requireManage(ctx, store, shareTestConnection); !errors.Is(err, errConnectionRight) {
 		t.Fatalf("manage: err = %v, want errConnectionRight", err)
 	}
-	if visible := visibleShares(ctx, store)(shareTestConnection); visible {
+	visible, err := visibleShares(ctx, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if visible(shareTestConnection) {
 		t.Fatal("an ex-member sees the shares of a connection they no longer reach")
 	}
 	owner := relayOwner{Session: "s1", Person: reviewAna, Shares: newShareLedger(store)}

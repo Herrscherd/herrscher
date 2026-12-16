@@ -29,7 +29,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 		},
 		{
 			name:    "needs role",
-			refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Verb: "approve allow", Principal: "chat:1", Held: authz.RoleViewer, Needed: authz.RoleOperator},
+			refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Verb: "approve allow", Principal: "chat:1", Held: authz.Human(authz.RoleViewer), Needed: authz.RoleOperator},
 			want:    "herrscher : `approve allow` demande le rôle `operator`, et chat:1 a le rôle `viewer`.",
 		},
 		{

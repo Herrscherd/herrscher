@@ -140,38 +140,6 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	}
 }
 
-func TestHubWarningFollowsALiveLanguageChange(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if _, err := st.SetRole("alice", "ghost-role", ""); err != nil {
-		t.Fatalf("SetRole: %v", err)
-	}
-	live := newOperatorLanguage(i18n.English)
-	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), withWarnings(&printed))
-	h.language = live.Get
-	h.roleNames()
-	english := printed.String()
-	printed.Reset()
-	live.set(i18n.French)
-	if _, err := st.SetRole("bob", "other-ghost", ""); err != nil {
-		t.Fatalf("SetRole: %v", err)
-	}
-	h.roleNames()
-	french := printed.String()
-	params := map[string]any{nameParam: "bob", roleParam: "other-ghost"}
-	wantFrench := newHostMessages().text(i18n.French, msgWarnRoleUndefined, params)
-	wantEnglish := newHostMessages().text(i18n.English, msgWarnRoleUndefined, params)
-	if english == "" {
-		t.Fatalf("no warning for an undefined role before the language change")
-	}
-	if !strings.Contains(french, wantFrench) {
-		t.Fatalf("after set lang fr, the hub warned %q, want the french %q", french, wantFrench)
-	}
-	if strings.Contains(french, wantEnglish) {
-		t.Fatalf("the hub warned in english after the switch to french: %q", french)
-	}
-}
-
 func missingScheduleRemoval(t *testing.T, disp dispatcher, name string) string {
 	t.Helper()
 	_, err := disp.Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "rm", "--name", name})

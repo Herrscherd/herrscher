@@ -266,9 +266,11 @@ func connectorTokenSlot(instance string) string {
 func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRig(t, provider)
-	for _, role := range []string{"agent", "steward"} {
-		if _, err := rig.store.SetRole("session:s1", role, ""); err != nil {
-			t.Fatal(err)
+	for _, role := range []string{"", "steward"} {
+		if role != "" {
+			if _, err := rig.store.SetRole("session:s1", role, ""); err != nil {
+				t.Fatal(err)
+			}
 		}
 		done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 		pending := onlyPending(t, rig.approvals)

@@ -35,13 +35,13 @@ func goldenExtraPaths() []string {
 	}
 }
 
-func goldenRoleNames() []authz.Role {
-	return []authz.Role{authz.RoleNone, authz.RoleOwner, authz.RoleOperator, authz.RoleMember, authz.RoleViewer, authz.RoleAgent, authz.RoleSteward}
+func goldenRoleNames() []authz.Holder {
+	return []authz.Holder{authz.Human(authz.RoleNone), authz.Human(authz.RoleOwner), authz.Human(authz.RoleOperator), authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer), authz.Agent(), authz.Steward()}
 }
 
 type goldenHolder struct {
 	name      string
-	role      authz.Role
+	role      authz.Holder
 	principal authz.Principal
 	subject   authz.Subject
 	person    string
@@ -51,19 +51,19 @@ func goldenHolders() []goldenHolder {
 	human := authz.Principal{ID: "golden-human"}
 	session := authz.SessionPrincipal(goldenSessionName)
 	return []goldenHolder{
-		{name: "anonymous", role: authz.RoleNone},
-		{name: "none", role: authz.RoleNone, principal: human, person: goldenPerson},
-		{name: "owner", role: authz.RoleOwner, principal: human, person: goldenPerson},
-		{name: "operator", role: authz.RoleOperator, principal: human, person: goldenPerson},
-		{name: "member", role: authz.RoleMember, principal: human, person: goldenPerson},
-		{name: "viewer", role: authz.RoleViewer, principal: human, person: goldenPerson},
-		{name: "owner-other-person", role: authz.RoleOwner, principal: human, person: goldenPerson, subject: authz.Subject{Person: "other-person"}},
-		{name: "agent-own", role: authz.RoleAgent, principal: session, person: goldenPerson, subject: authz.Subject{Session: goldenSessionName, InSubtree: true}},
-		{name: "agent-other", role: authz.RoleAgent, principal: session, person: goldenPerson, subject: authz.Subject{Session: "other"}},
-		{name: "agent-unnamed", role: authz.RoleAgent, principal: session, person: goldenPerson},
-		{name: "steward-own", role: authz.RoleSteward, principal: session, person: goldenPerson, subject: authz.Subject{Session: goldenSessionName, InSubtree: true}},
-		{name: "steward-other", role: authz.RoleSteward, principal: session, person: goldenPerson, subject: authz.Subject{Session: "other"}},
-		{name: "steward-unnamed", role: authz.RoleSteward, principal: session, person: goldenPerson},
+		{name: "anonymous", role: authz.Human(authz.RoleNone)},
+		{name: "none", role: authz.Human(authz.RoleNone), principal: human, person: goldenPerson},
+		{name: "owner", role: authz.Human(authz.RoleOwner), principal: human, person: goldenPerson},
+		{name: "operator", role: authz.Human(authz.RoleOperator), principal: human, person: goldenPerson},
+		{name: "member", role: authz.Human(authz.RoleMember), principal: human, person: goldenPerson},
+		{name: "viewer", role: authz.Human(authz.RoleViewer), principal: human, person: goldenPerson},
+		{name: "owner-other-person", role: authz.Human(authz.RoleOwner), principal: human, person: goldenPerson, subject: authz.Subject{Person: "other-person"}},
+		{name: "agent-own", role: authz.Agent(), principal: session, person: goldenPerson, subject: authz.Subject{Session: goldenSessionName, InSubtree: true}},
+		{name: "agent-other", role: authz.Agent(), principal: session, person: goldenPerson, subject: authz.Subject{Session: "other"}},
+		{name: "agent-unnamed", role: authz.Agent(), principal: session, person: goldenPerson},
+		{name: "steward-own", role: authz.Steward(), principal: session, person: goldenPerson, subject: authz.Subject{Session: goldenSessionName, InSubtree: true}},
+		{name: "steward-other", role: authz.Steward(), principal: session, person: goldenPerson, subject: authz.Subject{Session: "other"}},
+		{name: "steward-unnamed", role: authz.Steward(), principal: session, person: goldenPerson},
 	}
 }
 
@@ -234,11 +234,11 @@ func goldenLocalRefusal(key string, ownsState bool) string {
 	return "unexpected"
 }
 
-func goldenRoleName(role authz.Role) string {
-	if role == authz.RoleNone {
+func goldenRoleName(holder authz.Holder) string {
+	if holder == authz.Human(authz.RoleNone) {
 		return "none"
 	}
-	return string(role)
+	return holder.String()
 }
 
 func goldenRefusalName(kind authz.RefusalKind) string {

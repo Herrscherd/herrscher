@@ -44,7 +44,7 @@ func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class fu
 			Contributed: isPlugin,
 			Access:      spec.Access,
 			Connector:   connector,
-		}, authz.RoleAgent)
+		}, authz.Agent())
 		if ok {
 			out = append(out, spec)
 		}

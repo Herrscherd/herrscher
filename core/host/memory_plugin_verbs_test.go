@@ -55,7 +55,7 @@ func TestAPluginAdminMemoryVerbIsRefusedToAStewardSession(t *testing.T) {
 }
 
 func TestAPluginAdminMemoryVerbIsRefusedToAnAgentSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "agent"})
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := pluginMemoryHub(t, st, neutralMemoryVerb(adminAccess()))
 	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
 		t.Fatal("a plugin admin memory verb ran for an agent session")

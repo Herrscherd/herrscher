@@ -34,7 +34,9 @@ func ownedHub(t *testing.T) (*hub, *state.State) {
 
 func TestTheOwnerAGatewayDeclaresActsAsTheLocalPersonWithoutALink(t *testing.T) {
 	h, st := ownedHub(t)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:7"), []string{"session", "send", "revue"}); err != nil {
+	ctx := contracts.WithPrincipal(context.Background(), "chat:7")
+	h.linkDeclaredOwner(principalOf(ctx))
+	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err != nil {
 		t.Fatalf("the declared owner was refused: %v", err)
 	}
 	if person, linked := st.PersonOf("chat:7"); !linked || person != state.LocalPersonID {
@@ -80,7 +82,9 @@ func TestTheDeclaredOwnerAnswersAnApprovalForTheWholeSessionOnceRolesExist(t *te
 		t.Fatal(err)
 	}
 	pick := []string{"session", "pick", "--name=revue", "--value=" + approvalPickPrefix + "a1:allow-session"}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:7"), pick); err != nil {
+	ctx := contracts.WithPrincipal(context.Background(), "chat:7")
+	h.linkDeclaredOwner(principalOf(ctx))
+	if _, err := h.authorize(ctx, pick); err != nil {
 		t.Fatalf("the declared owner could not answer for the whole session: %v", err)
 	}
 }

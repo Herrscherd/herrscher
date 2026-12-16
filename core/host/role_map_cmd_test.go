@@ -114,14 +114,14 @@ func TestRoleMapRemoveDropsTheMappingAndReportsAnAbsentOne(t *testing.T) {
 func TestRoleMapAuthorityIsOwnerAndOperatorOnly(t *testing.T) {
 	for _, path := range [][]string{{"role", "map", "add"}, {"role", "map", "remove"}, {"role", "map", "list"}} {
 		req := authz.Request{Path: path}
-		for role, want := range map[authz.Role]bool{
-			authz.RoleOwner:    true,
-			authz.RoleOperator: true,
-			authz.RoleMember:   false,
-			authz.RoleViewer:   false,
-			authz.RoleAgent:    false,
-			authz.RoleSteward:  false,
-			authz.RoleNone:     false,
+		for role, want := range map[authz.Holder]bool{
+			authz.Human(authz.RoleOwner):    true,
+			authz.Human(authz.RoleOperator): true,
+			authz.Human(authz.RoleMember):   false,
+			authz.Human(authz.RoleViewer):   false,
+			authz.Agent():                   false,
+			authz.Steward():                 false,
+			authz.Human(authz.RoleNone):     false,
 		} {
 			if got, _ := authz.Decide(req, role); got != want {
 				t.Fatalf("%v: role %s allowed=%v, want %v", path, role, got, want)
@@ -130,13 +130,31 @@ func TestRoleMapAuthorityIsOwnerAndOperatorOnly(t *testing.T) {
 	}
 }
 
+func roleOfHub(t *testing.T, h *hub, principal authz.Principal) authz.Holder {
+	t.Helper()
+	holder, err := h.holderOf(principal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return holder
+}
+
+func unlinkedOf(t *testing.T, h *hub, principal authz.Principal) string {
+	t.Helper()
+	unlinked, err := h.unlinkedIdentity(principal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return unlinked
+}
+
 func TestMappedRoleGivesAnUnlinkedIdentityItsRole(t *testing.T) {
 	h, st := mappingHub(t)
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
-	if got != authz.RoleMember {
+	got := roleOfHub(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
+	if got != authz.Human(authz.RoleMember) {
 		t.Fatalf("an unlinked identity in the mapped group got %s, want member", got)
 	}
 }
@@ -149,8 +167,8 @@ func TestMappedRoleTakesTheHighestOfTheGroupsAnIdentityCarries(t *testing.T) {
 	if err := st.SetRoleMapping("chatnet-role:2", "member"); err != nil {
 		t.Fatal(err)
 	}
-	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup, "chatnet-role:2"}})
-	if got != authz.RoleMember {
+	got := roleOfHub(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup, "chatnet-role:2"}})
+	if got != authz.Human(authz.RoleMember) {
 		t.Fatalf("got %s, want the highest mapped role member", got)
 	}
 }
@@ -169,8 +187,8 @@ func TestLinkedPersonIgnoresTheMapping(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
-	if got == authz.RoleMember {
+	got := roleOfHub(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
+	if got == authz.Human(authz.RoleMember) {
 		t.Fatal("a linked person took the mapped role: the mapping must not apply to a linked identity")
 	}
 }
@@ -180,10 +198,10 @@ func TestMappedUnlinkedIdentityIsAdmittedAndAnUnmappedOneIsNot(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.unlinkedIdentity(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != "" {
+	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != "" {
 		t.Fatalf("a mapped unlinked identity was refused as unlinked: %q", got)
 	}
-	if got := h.unlinkedIdentity(authz.Principal{ID: "chat:8"}); got != "chat:8" {
+	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:8"}); got != "chat:8" {
 		t.Fatalf("an unmapped unlinked identity was admitted: %q", got)
 	}
 }
@@ -196,14 +214,14 @@ func TestPrincipalWithoutGroupsKeepsItsCurrentRole(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.roleOf(authz.Principal{ID: "chat:9"}); got != authz.RoleViewer {
+	if got := roleOfHub(t, h, authz.Principal{ID: "chat:9"}); got != authz.Human(authz.RoleViewer) {
 		t.Fatalf("an identity with no groups got %s, want viewer as before the mapping", got)
 	}
 }
 
 func TestNoTableNoGroupsStillAllowsEverything(t *testing.T) {
 	h, _ := mappingHub(t)
-	if got := h.roleOf(authz.Principal{ID: "chat:9"}); got != authz.RoleNone {
+	if got := roleOfHub(t, h, authz.Principal{ID: "chat:9"}); got != authz.Human(authz.RoleNone) {
 		t.Fatalf("an empty install got %s, want none", got)
 	}
 }
@@ -243,7 +261,7 @@ func TestExplicitRoleOutranksALowerMappedRole(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "viewer"); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != authz.RoleOperator {
+	if got := roleOfHub(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != authz.Human(authz.RoleOperator) {
 		t.Fatalf("got %s, want the explicit operator role kept over the mapped viewer", got)
 	}
 }

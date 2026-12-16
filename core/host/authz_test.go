@@ -541,10 +541,10 @@ func TestTheRoleVerbsNeedTheLocalOperatorWhileNoRoleTableExists(t *testing.T) {
 func TestAGuestSessionActsWithViewerRights(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "support", Guest: true}, {Name: "revue"}}, nil)
 	h := authzHub(t, st)
-	if got := h.roleOf(authz.SessionPrincipal("support")); got != authz.RoleViewer {
+	if got := roleOfHub(t, h, authz.SessionPrincipal("support")); got != authz.Human(authz.RoleViewer) {
 		t.Fatalf("guest session role = %q, want viewer", got)
 	}
-	if got := h.roleOf(authz.SessionPrincipal("revue")); got != authz.RoleAgent {
+	if got := roleOfHub(t, h, authz.SessionPrincipal("revue")); got != authz.Agent() {
 		t.Fatalf("owned session role = %q, want agent", got)
 	}
 }

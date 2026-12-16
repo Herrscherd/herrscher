@@ -924,11 +924,6 @@
     "other": "herrscher serve: {{.Name}} is the owner a gateway declares, but linking it to the local person failed; link it with `herrscher person link local {{.Name}}`"
   },
   {
-    "id": "warn.role_undefined",
-    "description": "A principal holds a role name herrscher does not define",
-    "other": "herrscher serve: {{.Name}} holds role \"{{.Role}}\", which herrscher does not define; treating it as `viewer`"
-  },
-  {
     "id": "warn.ssh_multiplexing_disabled",
     "description": "SSH connection multiplexing is disabled for a remote host",
     "other": "ssh multiplexing disabled for {{.Name}}"

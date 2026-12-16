@@ -73,8 +73,6 @@ type hub struct {
 	instanceID string
 	runtime    runtimedir.Layout
 
-	warnedRoles sync.Map
-
 	dispatchMu sync.Mutex
 	lifecycle  sync.Mutex
 	mu         sync.Mutex
@@ -206,6 +204,7 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
+	h.linkDeclaredOwner(principalOf(ctx))
 	admitted, err := h.authorize(ctx, args)
 	if err != nil {
 		return contracts.Result{}, h.refusedDispatch(ctx, args, err)

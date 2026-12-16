@@ -107,7 +107,7 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	name := strings.TrimSpace(input.Get("name"))
 	role := strings.TrimSpace(input.Get("role"))
 	if role == "" {
-		role = string(authz.RoleViewer)
+		role = authz.RoleViewer.String()
 	}
 	platform, err := devices.ParsePlatform(strings.TrimSpace(input.Get("platform")))
 	if err != nil {
@@ -124,7 +124,11 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	}
 	var code devices.PairingCode
 	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
-		opened, openErr := registry.OpenWindowOn(now, name, authz.Role(role), platform, rand.Reader)
+		grantedRole, parseErr := authz.ParseRole(role)
+		if parseErr != nil {
+			return devices.ErrUngrantableRole
+		}
+		opened, openErr := registry.OpenWindowOn(now, name, grantedRole, platform, rand.Reader)
 		code = opened
 		return openErr
 	})
@@ -204,7 +208,7 @@ func (v deviceVerbs) preview(lang i18n.Language, code devices.PairingCode) (stri
 	}
 	return text.Text(clitext.HostDevicePreview, clitext.Params{
 		clitext.ParamName:        name,
-		clitext.ParamRole:        string(preview.Role),
+		clitext.ParamRole:        preview.Role.String(),
 		clitext.ParamFingerprint: preview.Fingerprint,
 	}), nil
 }
@@ -224,7 +228,7 @@ func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.
 	if err != nil {
 		return "", err
 	}
-	role := string(enrolment.Role)
+	role := enrolment.Role.String()
 	name := enrolment.Device.Name
 	if name == "" {
 		name = enrolment.Device.ID.String()
@@ -268,7 +272,7 @@ func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, er
 	if err != nil {
 		return "", err
 	}
-	slog.Info("device pairing window closed without a grant", "name", closed.Name, "role", string(closed.Role), "redeemed", closed.Pending != nil)
+	slog.Info("device pairing window closed without a grant", "name", closed.Name, "role", closed.Role.String(), "redeemed", closed.Pending != nil)
 	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceDenied, nil), nil
 }
 
@@ -282,10 +286,13 @@ func deviceListVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 
 func (v deviceVerbs) list(lang i18n.Language, asJSON bool) (string, error) {
 	now := v.clock()
-	names := v.store.RoleNames()
+	assignments, err := assignmentsOf(v.store)
+	if err != nil {
+		return "", err
+	}
 	var listing deviceListing
 	v.store.ViewDevices(func(registry *devices.Registry) {
-		listing = listingOf(registry, names, now)
+		listing = listingOf(registry, assignments, now)
 	})
 	if asJSON {
 		body, err := json.Marshal(listing)
@@ -294,7 +301,7 @@ func (v deviceVerbs) list(lang i18n.Language, asJSON bool) (string, error) {
 	return renderDeviceListing(v.cliMessages, lang, listing), nil
 }
 
-func listingOf(registry *devices.Registry, names map[string]string, now time.Time) deviceListing {
+func listingOf(registry *devices.Registry, assignments map[string]authz.Holder, now time.Time) deviceListing {
 	listing := deviceListing{Devices: make([]deviceView, 0, len(registry.Devices))}
 	for idx := range registry.Devices {
 		device := &registry.Devices[idx]
@@ -302,7 +309,7 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 			ID:          device.ID.String(),
 			Name:        device.Name,
 			Platform:    string(device.Kind()),
-			Role:        string(authz.RoleOf(device.ID.Principal(), names)),
+			Role:        authz.HolderOf(device.ID.Principal(), assignments).String(),
 			Status:      device.StatusAt(now).String(),
 			Fingerprint: device.Fingerprint,
 			CreatedAt:   device.CreatedAt,
@@ -325,7 +332,7 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 	if registry.Pairing != nil && registry.Pairing.Pending != nil {
 		listing.Pending = &pendingView{
 			Name:        registry.Pairing.Name,
-			Role:        string(registry.Pairing.Role),
+			Role:        registry.Pairing.Role.String(),
 			Fingerprint: registry.Pairing.Pending.Fingerprint,
 			RedeemedAt:  registry.Pairing.Pending.RedeemedAt,
 		}

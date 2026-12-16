@@ -1,7 +1,6 @@
 package host
 
 import (
-	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -19,7 +18,7 @@ const (
 	commandRouteInputsFile = "testdata/command_route_inputs.txt"
 )
 
-var updateCommandGolden = flag.Bool("update-command-golden", false, "rewrite "+commandGoldenFile+" from the current code")
+const commandGoldenUpdateVar = "HERRSCHER_UPDATE_COMMAND_GOLDEN"
 
 const (
 	goldenPerson      = "golden-person"
@@ -28,13 +27,17 @@ const (
 	goldenSessionName = "golden"
 )
 
-var goldenExtraPaths = []string{
-	"setup", "setup check", "update", "install", "account", "condense", "routes",
-	"connect status", "connect login", "connect logout", "proxy",
-	"plugin list", "plugin add", "plugin rm",
+func goldenExtraPaths() []string {
+	return []string{
+		"setup", "setup check", "update", "install", "account", "condense", "routes",
+		"connect status", "connect login", "connect logout", "proxy",
+		"plugin list", "plugin add", "plugin rm",
+	}
 }
 
-var goldenRoleNames = []authz.Role{authz.RoleNone, authz.RoleOwner, authz.RoleOperator, authz.RoleMember, authz.RoleViewer, authz.RoleAgent, authz.RoleSteward}
+func goldenRoleNames() []authz.Role {
+	return []authz.Role{authz.RoleNone, authz.RoleOwner, authz.RoleOperator, authz.RoleMember, authz.RoleViewer, authz.RoleAgent, authz.RoleSteward}
+}
 
 type goldenHolder struct {
 	name      string
@@ -66,7 +69,7 @@ func goldenHolders() []goldenHolder {
 
 func TestCommandGolden(t *testing.T) {
 	got := commandGolden(t)
-	if *updateCommandGolden {
+	if os.Getenv(commandGoldenUpdateVar) != "" {
 		if err := os.WriteFile(commandGoldenFile, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -109,14 +112,14 @@ func commandGolden(t *testing.T) string {
 	reg := operatorRegistryForTest(t)
 	cmds := reg.Commands()
 	byKey := make(map[string]contracts.Cmd, len(cmds))
-	for _, cmd := range cmds {
-		byKey[strings.Join(cmd.Path, " ")] = cmd
+	for i := range cmds {
+		byKey[strings.Join(cmds[i].Path, " ")] = cmds[i]
 	}
 	paths := make(map[string][]string, len(cmds))
-	for _, cmd := range cmds {
-		paths[strings.Join(cmd.Path, " ")] = cmd.Path
+	for i := range cmds {
+		paths[strings.Join(cmds[i].Path, " ")] = cmds[i].Path
 	}
-	for _, extra := range goldenExtraPaths {
+	for _, extra := range goldenExtraPaths() {
 		if _, ok := paths[extra]; !ok {
 			paths[extra] = strings.Fields(extra)
 		}
@@ -137,7 +140,7 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDecisionLine(reg, key, paths[key], holders))
 	}
-	for _, role := range goldenRoleNames {
+	for _, role := range goldenRoleNames() {
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", goldenRoleName(role), strings.ReplaceAll(authz.Describe(role), "\n", " | "))
 	}
 	for _, key := range keys {
@@ -169,8 +172,8 @@ func goldenNodeLine(reg *cli.Registry, key string, cmd contracts.Cmd, path []str
 func goldenDecisionLine(reg *cli.Registry, key string, path []string, holders []goldenHolder) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "decide\t%s\twrites=%t", key, authz.Writes(path, false, reg.ReadOnly(path)))
-	for _, holder := range holders {
-		fmt.Fprintf(&b, "\t%s=%s", holder.name, goldenVerdict(reg, path, holder))
+	for i := range holders {
+		fmt.Fprintf(&b, "\t%s=%s", holders[i].name, goldenVerdict(reg, path, holders[i]))
 	}
 	return b.String()
 }

@@ -1,10 +1,10 @@
+// Package route decides which handler serves a command line at start.
 package route
 
-import "slices"
-
-// Target is the handler a command line is routed to at start.
+// Target is a handler a command line can reach at start.
 type Target uint8
 
+// Targets lists the handlers a command line can reach at start, in the order they are tried.
 const (
 	TargetManage Target = iota + 1
 	TargetStart
@@ -14,30 +14,22 @@ const (
 	TargetForwarded
 )
 
-var startVerbs = []string{"bridge", "serve", "plugin-host"}
-
-var manageVerbs = []string{"setup", "plugin", "update", "install"}
-
-var verbs = []string{
-	"session", "agent", "account", "host", "approve", "condense", "role", "memory", "models",
-	"service", "health", "usage", "vault", "whoami", "connect", "mcp", "proxy",
-}
-
-// Resolve returns the handler for cmd. terminal reports whether cmd is a terminal connector family and facade whether a worktree subcommand is served by the facade.
+// Resolve returns the handler for cmd. terminal reports whether a family is a terminal connector, and facade whether a worktree subcommand is served by the facade.
 func Resolve(cmd string, args []string, terminal func(family string) bool, facade func(sub string) bool) Target {
-	switch {
-	case slices.Contains(manageVerbs, cmd):
+	switch cmd {
+	case "setup", "plugin", "update", "install":
 		return TargetManage
-	case slices.Contains(startVerbs, cmd):
+	case "bridge", "serve", "plugin-host":
 		return TargetStart
-	case cmd == "worktree":
+	case "worktree":
 		if len(args) > 0 && facade(args[0]) {
 			return TargetWorktreeFacade
 		}
 		return TargetVerb
-	case slices.Contains(verbs, cmd):
+	case "session", "agent", "account", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "connect", "mcp", "proxy":
 		return TargetVerb
-	case terminal(cmd):
+	}
+	if terminal(cmd) {
 		return TargetTerminal
 	}
 	return TargetForwarded

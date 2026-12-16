@@ -247,10 +247,11 @@ func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd s
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
-	switch route.Resolve(cmd, args, isTerminalFamily, host.IsWorktreeFacadeSub) {
-	case route.TargetWorktreeFacade:
+	target := route.Resolve(cmd, args, isTerminalFamily, host.IsWorktreeFacadeSub)
+	if target == route.TargetWorktreeFacade {
 		return host.RunWorktree(ctx, messages, hostMessages, args)
-	case route.TargetTerminal:
+	}
+	if target == route.TargetTerminal {
 		connector, _ := terminalConnector(cmd)
 		return runConnector(ctx, layout, messages, hostMessages, connector, args)
 	}

@@ -21,7 +21,7 @@ func gitRepo(t *testing.T) string {
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
-	cmd.Env = gitenvtest.IsolatedEnv()
+	cmd.Env = gitenvtest.IsolatedEnv(t)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}

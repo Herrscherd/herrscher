@@ -23,6 +23,7 @@ var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWat
 
 func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
 	return contracts.New(nsSession, "watch").
+		Access(nsSession, contracts.LevelRead).
 		Help(clitext.CmdHelpSessionWatch).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).

@@ -620,7 +620,12 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	if answerApprovalPick(h.approvals, name, value) {
+	handled, err := answerApprovalPick(h.approvals, name, value)
+	if err != nil {
+		slog.Debug("approval pick refused", "session", name, "err", err)
+		return false
+	}
+	if handled {
 		return true
 	}
 	if approvalPickNotOwned(h.approvals, name, value) {

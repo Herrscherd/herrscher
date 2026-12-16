@@ -181,7 +181,7 @@ func requireFingerprint(ctx context.Context, dir string, root *os.Root, clean, f
 func replaceWithStaged(ctx context.Context, repo string, root *os.Root, clean, fingerprint, mode, blob string, seams revertSeams) (err error) {
 	folder, err := root.Stat(path.Dir(clean))
 	if err != nil {
-		return gitFailure(errSessionRevertFailed, err)
+		return err
 	}
 	staged := newRevertTemp(root, repo, clean, folder, seams)
 	defer func() {

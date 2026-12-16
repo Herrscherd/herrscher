@@ -180,7 +180,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	options, err := h.parseSessionOptions(input, homeHasChatGateway(home, adopted))
+	options, err := h.parseSessionOptions(input, home, adopted)
 	if err != nil {
 		return createRequest{}, err
 	}
@@ -230,17 +230,10 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}, nil
 }
 
-func homeHasChatGateway(home state.HomeRef, adopted string) bool {
-	if home.ID == "" && adopted != "" {
-		return true
-	}
-	return state.KindOfHome(home.Type).HasChatGateway()
-}
-
 func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted string, terminalOnly bool) (state.HomeRef, channelAdmin, error) {
 	home, admin := h.st.Home, h.d
 	if terminalOnly {
-		home = state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}
+		home = state.TerminalHome()
 		admin = h.td
 	}
 	under, ok := input.Lookup("under")

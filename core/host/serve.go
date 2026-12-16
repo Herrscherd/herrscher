@@ -241,7 +241,6 @@ func applyHubDefaults(store *state.State, opts Options) {
 		home = &state.HomeRef{ID: opts.Home.ID, Type: opts.Home.Type}
 	}
 	store.ApplyDefaults(home, opts.Workspace, opts.Source)
-	seedTerminalHome(store)
 }
 
 func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
@@ -335,13 +334,6 @@ func startHubProbes(ctx context.Context, messages *hostMessages, gws []Deps, opt
 			go statusLoop(ctx, cr, options.StatusChannel, store, monitor, instID)
 		}
 	}
-}
-
-func seedTerminalHome(hostState *state.State) {
-	if hostState.Home.ID != "" {
-		return
-	}
-	logCleanup(hostState.SetHome(state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}))
 }
 
 func startRemotePluginHosts(ctx context.Context, self string, remote map[contracts.Category]bool, log *slog.Logger) {

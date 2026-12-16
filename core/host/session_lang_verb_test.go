@@ -32,7 +32,7 @@ func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
 
 func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
-	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", "auto")
+	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", language.Auto)
 	if err != nil {
 		t.Fatalf("setSessionLang: %v", err)
 	}

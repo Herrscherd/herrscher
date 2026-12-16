@@ -317,10 +317,10 @@ func connectionLogLimit(cliMessages *clitext.Messages, lang i18n.Language, raw s
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, cliMessages.Failure(lang, errConnectionLimit, clitext.HostFaultConnectionLimit, clitext.Params{clitext.ParamValue: value})
+		return 0, cliMessages.Failure(lang, errConnectionLimit, clitext.HostFaultConnectionLimit, clitext.Params{clitext.ParamValue: escapeLine(value)})
 	}
 	if limit > connectionLogMaximum {
-		return 0, cliMessages.Failure(lang, errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum, clitext.Params{clitext.ParamValue: value, clitext.ParamMax: connectionLogMaximum})
+		return 0, cliMessages.Failure(lang, errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum, clitext.Params{clitext.ParamValue: escapeLine(value), clitext.ParamMax: connectionLogMaximum})
 	}
 	return limit, nil
 }

@@ -42,3 +42,10 @@ func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectionLogLimitEscapesTheValueGiven(t *testing.T) {
+	_, err := connectionLogLimit(clitext.NewMessages(), i18n.English, "1\n2")
+	if err == nil || strings.Contains(err.Error(), "\n") {
+		t.Fatalf("limit with a line break err = %v, want the value rendered on one line", err)
+	}
+}

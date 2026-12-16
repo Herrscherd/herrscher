@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -205,6 +206,7 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 
 func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	h, d, sup, _, _, st := newTestHandler(t, "")
+	st.Home = state.TerminalHome()
 	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "ch-123", "channel-id", "123", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create with channel-id failed: %v", err)
@@ -215,6 +217,9 @@ func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	sess, ok := st.FindSession("ch-123")
 	if !ok || sess.ChannelID != "123" || sess.Type != "text" {
 		t.Fatalf("session not bound to the adopted channel: %+v ok=%v", sess, ok)
+	}
+	if !slices.Equal(sess.Gateways, []string{"chat"}) {
+		t.Fatalf("adopted conversation in the terminal home got gateways %v, want the chat gateway by adoption", sess.Gateways)
 	}
 	if len(sup.started) != 1 {
 		t.Fatalf("bridge not started: %+v", sup.started)

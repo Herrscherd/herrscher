@@ -9,6 +9,11 @@ const HomeForum = "forum"
 // HomeTerminal is the home type of the terminal, the place sessions run with no chat platform.
 const HomeTerminal = "terminal"
 
+// TerminalHome is the home every state has when no chat home is configured.
+func TerminalHome() HomeRef {
+	return HomeRef{ID: HomeTerminal, Type: HomeTerminal}
+}
+
 // HomeKinds lists every home type the state declares, in the order a message names them.
 func HomeKinds() []string {
 	return []string{HomeCategory, HomeForum, HomeTerminal}

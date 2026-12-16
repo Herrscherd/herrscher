@@ -290,6 +290,9 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 	if s.Home.ID == "" && home != nil && home.ID != "" {
 		s.Home = *home
 	}
+	if s.Home.ID == "" {
+		s.Home = TerminalHome()
+	}
 	if s.Workspace == "" {
 		s.Workspace = workspace
 	}

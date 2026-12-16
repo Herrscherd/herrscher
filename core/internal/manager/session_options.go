@@ -36,7 +36,7 @@ func checkParentCycle(name, parent string, all []state.Session) error {
 	return &InvalidValueError{Field: "parent", Value: parent, Hint: "it would make " + name + " its own ancestor"}
 }
 
-func (h *Handler) parseSessionOptions(input contracts.Input, chatGateway bool) (sessionOptions, error) {
+func (h *Handler) parseSessionOptions(input contracts.Input, home state.HomeRef, adopted string) (sessionOptions, error) {
 	var options sessionOptions
 	options.parent, _ = input.Lookup("parent")
 	options.memProject, _ = input.Lookup("memory-project")
@@ -53,6 +53,7 @@ func (h *Handler) parseSessionOptions(input contracts.Input, chatGateway bool) (
 	}
 	options.consolidateEvery = every
 	gwList, _ := input.Lookup("gateways")
+	chatGateway := adopted != "" || state.KindOfHome(home.Type).HasChatGateway()
 	gateways, err := ParseGateways(gwList, chatGateway, h.defaultGateways)
 	if err != nil {
 		return sessionOptions{}, err

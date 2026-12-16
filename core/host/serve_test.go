@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -76,16 +75,13 @@ func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
 	}
 }
 
-func TestSeedTerminalHome(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	seedTerminalHome(st)
-	if st.Home.Type != state.HomeTerminal || st.Home.ID != state.HomeTerminal {
-		t.Fatalf("home not seeded: %+v", st.Home)
+func TestAdminForAbsentHomeIsHeadless(t *testing.T) {
+	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
+	admin := adminForHome(gws, state.HomeRef{}, newTerminalChannelAdmin())
+	if _, ok := admin.(terminalChannelAdmin); !ok {
+		t.Fatalf("absent home routed to %T, want terminalChannelAdmin", admin)
 	}
-	st2 := state.NewState(filepath.Join(t.TempDir(), "s2.json"))
-	logCleanup(st2.SetHome(state.HomeRef{ID: "disc", Type: "category"}))
-	seedTerminalHome(st2)
-	if st2.Home.Type != "category" {
-		t.Fatalf("existing home overwritten: %+v", st2.Home)
+	if gateway, ok := gatewayForHome(gws, state.HomeRef{}); ok {
+		t.Fatalf("absent home served by %+v, want no gateway", gateway)
 	}
 }

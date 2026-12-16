@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestSetHomeCategory(t *testing.T) {
@@ -86,7 +87,7 @@ func TestSetLangNotifiesTheLanguageHook(t *testing.T) {
 	if _, err := h.setLangRun(context.Background(), args("lang", "fr")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.setLangRun(context.Background(), args("lang", "auto")); err != nil {
+	if _, err := h.setLangRun(context.Background(), args("lang", language.Auto)); err != nil {
 		t.Fatal(err)
 	}
 	if len(notified) != 2 || notified[0] != i18n.French || notified[1] != i18n.English {
@@ -95,7 +96,7 @@ func TestSetLangNotifiesTheLanguageHook(t *testing.T) {
 }
 
 func TestSetLangAutoAndEmptyRestoreTheDefault(t *testing.T) {
-	for _, value := range []string{"auto", ""} {
+	for _, value := range []string{language.Auto, ""} {
 		t.Run("value "+value, func(t *testing.T) {
 			h, _, _, _, _, st := newTestHandler(t, "category")
 			h.SetDefaultLanguage(i18n.English)

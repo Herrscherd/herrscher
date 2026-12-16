@@ -229,7 +229,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if err := h.refuseHolderless(principal, holder, args); err != nil {
 		return admission{}, err
 	}
-	path, input, ok := h.reg.Resolve(args)
+	path, input, ok := h.reg.Index().Resolve(args)
 	if !ok {
 		return admission{}, nil
 	}
@@ -501,7 +501,7 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 	if principal.ID == authz.LocalPrincipal {
 		return nil
 	}
-	path, input, ok := h.reg.Resolve(args)
+	path, input, ok := h.reg.Index().Resolve(args)
 	if !ok || len(path) == 0 {
 		return nil
 	}
@@ -634,7 +634,7 @@ func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) err
 }
 
 func (h *hub) targetSessionOf(args []string) string {
-	path, input, ok := h.reg.Resolve(args)
+	path, input, ok := h.reg.Index().Resolve(args)
 	if !ok {
 		return ""
 	}

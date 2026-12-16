@@ -21,16 +21,18 @@ import (
 const worktreeListInstance = "ab12"
 
 type listedWorktree struct {
-	Path    string  `json:"path"`
-	Repo    string  `json:"repo"`
-	Session *string `json:"session"`
-	Missing bool    `json:"missing"`
-	Broken  bool    `json:"broken"`
-	Branch  string  `json:"branch"`
-	Base    string  `json:"base"`
-	Head    string  `json:"head"`
-	Dirty   bool    `json:"dirty"`
-	Merged  *bool   `json:"merged"`
+	Path      string  `json:"path"`
+	Repo      string  `json:"repo"`
+	Session   *string `json:"session"`
+	Missing   bool    `json:"missing"`
+	Broken    bool    `json:"broken"`
+	Branch    string  `json:"branch"`
+	Base      string  `json:"base"`
+	Head      string  `json:"head"`
+	Dirty     bool    `json:"dirty"`
+	Merged    *bool   `json:"merged"`
+	BaseStale bool    `json:"baseStale"`
+	FreeSince *int64  `json:"freeSince"`
 }
 
 func worktreeListFixture(t *testing.T) (string, *state.State) {
@@ -84,9 +86,9 @@ func listWorktreesOutput(t *testing.T, reg *cli.Registry) []listedWorktree {
 
 func worktreeAt(t *testing.T, list []listedWorktree, path string) listedWorktree {
 	t.Helper()
-	for _, wt := range list {
-		if wt.Path == path {
-			return wt
+	for index := range list {
+		if list[index].Path == path {
+			return list[index]
 		}
 	}
 	t.Fatalf("no worktree at %s in %+v", path, list)
@@ -122,6 +124,23 @@ func TestWorktreeListReportsLinkedAndOrphanWorktrees(t *testing.T) {
 	old := worktreeAt(t, list, orphan)
 	if old.Session != nil || old.Merged == nil || !*old.Merged || old.Branch != "session/ab12/old" {
 		t.Fatalf("orphan = %+v", old)
+	}
+}
+
+func TestWorktreeListReportsFreeSinceOnlyForWorktreesWithoutASession(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	linked := managedWorktree(t, repo, "linked")
+	orphan := managedWorktree(t, repo, "old")
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	if got := worktreeAt(t, list, linked); got.FreeSince != nil {
+		t.Fatalf("session worktree listed freeSince %d, want none", *got.FreeSince)
+	}
+	if got := worktreeAt(t, list, orphan); got.FreeSince == nil || *got.FreeSince <= 0 {
+		t.Fatalf("orphan worktree freeSince = %v, want the head time", got.FreeSince)
 	}
 }
 
@@ -349,4 +368,64 @@ func peakInFlight(t *testing.T, log string) int {
 		}
 	}
 	return peak
+}
+
+func TestWorktreeListReportsAStaleOriginHeadAsBaseStale(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	path := managedWorktree(t, repo, "stale")
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "stale", ChannelID: "chan-stale", Worktree: path}, nil); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
+
+	got := worktreeAt(t, listWorktreesOutput(t, worktreeRegistry(t, st)), path)
+	if !got.BaseStale || got.Merged != nil || got.Base != "" {
+		t.Fatalf("stale origin/HEAD listed as %+v, want baseStale with no merged or base", got)
+	}
+}
+
+func TestDescribeWorktreesMarksEveryWorktreeIncompleteOnceTheSharedBudgetIsSpent(t *testing.T) {
+	repo, _ := worktreeListFixture(t)
+	candidates := []worktreeCandidate{
+		{path: managedWorktree(t, repo, "one"), repo: repo},
+		{path: managedWorktree(t, repo, "two"), repo: repo},
+	}
+	worktrees := worktree.NewWorktreer(clitext.NewMessages(), worktreeListInstance)
+	entries, err := describeWorktrees(t.Context(), worktrees, candidates, worktree.NewEntryBudget(0), discardLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != len(candidates) {
+		t.Fatalf("listed %d worktrees, want %d", len(entries), len(candidates))
+	}
+	for _, entry := range entries {
+		if entry.SizeComplete == nil || *entry.SizeComplete || entry.Size == nil || *entry.Size != 0 {
+			t.Fatalf("%s = size %v complete %v, want size 0 and sizeComplete false", entry.Path, entry.Size, entry.SizeComplete)
+		}
+	}
+}
+
+func failGitLogHeadTime(t *testing.T) {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\ncase \"$*\" in *\" log \"*\"--format=%ct\"*) exit 1 ;; esac\nexec " + realGit + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestFillWorktreeReportsAFailedHeadTimeInsteadOfListingTheWorktree(t *testing.T) {
+	repo, _ := worktreeListFixture(t)
+	path := managedWorktree(t, repo, "headtime")
+	failGitLogHeadTime(t)
+
+	_, err := fillWorktree(t.Context(), worktree.NewWorktreer(clitext.NewMessages(), worktreeListInstance), newBaseResolver(), worktree.NewEntryBudget(worktree.TotalUsageEntries), worktreeCandidate{path: path, repo: repo})
+	if err == nil {
+		t.Fatal("fillWorktree of a worktree whose head time cannot be read returned no error")
+	}
 }

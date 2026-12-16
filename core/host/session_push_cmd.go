@@ -32,10 +32,13 @@ var (
 )
 
 type sessionPushView struct {
-	Session  string `json:"session"`
-	Branch   string `json:"branch"`
-	Upstream string `json:"upstream"`
-	Pushed   int    `json:"pushed"`
+	Session  string   `json:"session"`
+	Branch   string   `json:"branch"`
+	Upstream string   `json:"upstream"`
+	Pushed   int      `json:"pushed"`
+	Warnings []string `json:"warnings,omitempty"`
+
+	staleOriginHead bool
 }
 
 func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -50,6 +53,13 @@ func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *sta
 			view, err := pushSession(ctx, target)
 			if err != nil {
 				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
+			}
+			if view.staleOriginHead {
+				warning, textErr := messages.Text(target.language, clitext.SessionPushStaleOriginHead, nil)
+				if textErr != nil {
+					return contracts.Result{}, textErr
+				}
+				view.Warnings = append(view.Warnings, warning)
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
@@ -73,7 +83,11 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 		return sessionPushView{}, err
 	}
 	base, baseErr := sessionGitBase(ctx, target.dir, target.session)
-	if slices.Contains(protectedBranches(ctx, target.dir, base), branch) {
+	protected, staleOriginHead, err := protectedBranches(ctx, target.dir, base)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	if slices.Contains(protected, branch) {
 		return sessionPushView{}, errSessionPushBase
 	}
 	if baseErr != nil {
@@ -104,15 +118,21 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 		}
 		return sessionPushView{}, gitFailure(errSessionPushFailed, err)
 	}
-	return sessionPushView{Session: target.name, Branch: branch, Upstream: originRemote + "/" + branch, Pushed: pushed}, nil
+	return sessionPushView{Session: target.name, Branch: branch, Upstream: originRemote + "/" + branch, Pushed: pushed, staleOriginHead: staleOriginHead}, nil
 }
 
-func protectedBranches(ctx context.Context, dir, base string) []string {
+func protectedBranches(ctx context.Context, dir, base string) ([]string, bool, error) {
 	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, originRemote+"/")}
-	if resolved, err := sessiondiff.ResolveBase(ctx, dir); err == nil {
-		names = append(names, strings.TrimPrefix(resolved, originRemote+"/"))
+	resolved, err := sessiondiff.ResolveBase(ctx, dir)
+	switch {
+	case errors.Is(err, sessiondiff.ErrNoBase):
+		return names, false, nil
+	case errors.Is(err, sessiondiff.ErrStaleBase):
+		return names, true, nil
+	case err != nil:
+		return nil, false, err
 	}
-	return names
+	return append(names, strings.TrimPrefix(resolved, originRemote+"/")), false, nil
 }
 
 func requireOrigin(ctx context.Context, dir string) error {

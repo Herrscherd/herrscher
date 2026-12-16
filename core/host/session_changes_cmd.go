@@ -53,6 +53,7 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 func sessionChangesFailures() []failureCause {
 	return []failureCause{
 		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{sessiondiff.ErrStaleBase, clitext.WorktreeBaseStale},
 		{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
 		{sessiondiff.ErrGit, clitext.SessionChangesGit},
 		{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},

@@ -76,6 +76,7 @@ func sessionGitFailures() []failureCause {
 	return []failureCause{
 		{errSessionGitDetached, clitext.SessionGitDetached},
 		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{sessiondiff.ErrStaleBase, clitext.WorktreeBaseStale},
 		{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
 		{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
 		{errSessionGitRead, clitext.SessionGitRead},

@@ -19,6 +19,7 @@ func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.Com
 	notes := make(stageNotes)
 	stages, err := d.compactStages(run.names, notes)
 	if err != nil {
+		d.compacting.Store(false)
 		d.failCompaction(ctx, trigger, err)
 		return contracts.CompactResult{}, err
 	}
@@ -36,10 +37,12 @@ func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.Com
 	result, err := contracts.RunCompactStack(ctx, stages, req, d.compactionProgress(ctx))
 	d.recordCompaction(ctx, result.StageStats, notes)
 	if err != nil {
+		d.compacting.Store(false)
 		d.failCompaction(ctx, trigger, err)
 		return contracts.CompactResult{}, err
 	}
 	d.settleCompaction(result, limit, run)
+	d.compacting.Store(false)
 	d.announceCompaction(ctx, trigger, result)
 	return result, nil
 }

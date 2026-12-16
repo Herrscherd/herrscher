@@ -8,13 +8,10 @@ import (
 )
 
 func TestEveryPauseReasonHasALabelInEachLanguage(t *testing.T) {
-	if len(pauseReasonLabels) != len(state.PauseReasons()) {
-		t.Fatalf("%d labels for %d pause reasons", len(pauseReasonLabels), len(state.PauseReasons()))
-	}
 	messages := newHostMessages()
 	for _, reason := range state.PauseReasons() {
-		key, ok := pauseReasonLabels[reason]
-		if !ok {
+		key := pauseReasonLabel(reason)
+		if key == "" {
 			t.Fatalf("pause reason %s has no label", reason)
 		}
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {

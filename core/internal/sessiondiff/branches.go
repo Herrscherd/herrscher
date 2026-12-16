@@ -7,7 +7,17 @@ import (
 	"strings"
 )
 
-const branchFieldSeparator = "\t"
+const (
+	branchFieldSeparator = "\t"
+	branchRecordFields   = 2
+	comparedRecordFields = 3
+	distanceFields       = 2
+	maxLocalBranches     = 500
+)
+
+var aheadBehindAtom = func(commit string) string {
+	return "%(ahead-behind:" + commit + ")"
+}
 
 // LocalBranch is a local branch with its last commit time and, when a base is given, its distance from that base.
 type LocalBranch struct {
@@ -23,35 +33,96 @@ func (b LocalBranch) IsMerged() bool {
 	return b.Compared && b.Ahead == 0
 }
 
-// LocalBranches returns the local branches of the repository at dir, sorted by name, each compared with base when base is not empty.
-func LocalBranches(ctx context.Context, dir, base string) ([]LocalBranch, error) {
-	format := "%(refname:lstrip=2)" + branchFieldSeparator + "%(committerdate:unix)"
-	if base != "" {
-		format += branchFieldSeparator + "%(ahead-behind:" + base + ")"
+// LocalBranches returns up to maxLocalBranches local branches of the repository at dir, most recently committed first, each compared with base when base resolves to a commit, and whether the list was truncated.
+func LocalBranches(ctx context.Context, dir, base string) ([]LocalBranch, bool, error) {
+	commit, resolved := resolveCommit(ctx, dir, base)
+	branches, truncated, err := listBranches(ctx, dir, commit, resolved)
+	if err != nil && resolved {
+		branches, truncated, err = listBranchesByRevList(ctx, dir, commit)
 	}
-	out, err := gitRaw(ctx, dir, "for-each-ref", "--sort=refname", "--format="+format, "refs/heads/")
+	return branches, truncated, err
+}
+
+func BranchDistance(ctx context.Context, dir, base, name string) (LocalBranch, bool, error) {
+	ref := "refs/heads/" + name
+	if _, exists := resolveCommit(ctx, dir, ref); !exists {
+		return LocalBranch{}, false, nil
+	}
+	ahead, behind, err := countDistance(ctx, dir, base, ref)
 	if err != nil {
-		return nil, err
+		return LocalBranch{}, false, err
 	}
-	branches := []LocalBranch{}
-	for _, line := range strings.Split(out, "\n") {
-		if line == "" {
-			continue
-		}
-		branch, err := parseLocalBranch(line, base != "")
+	return LocalBranch{Name: name, Compared: true, Ahead: ahead, Behind: behind}, true, nil
+}
+
+func resolveCommit(ctx context.Context, dir, base string) (string, bool) {
+	if base == "" {
+		return "", false
+	}
+	commit, err := gitOutput(ctx, dir, "rev-parse", "--verify", "--quiet", base+"^{commit}")
+	if err != nil || commit == "" {
+		return "", false
+	}
+	return commit, true
+}
+
+func listBranches(ctx context.Context, dir, commit string, compared bool) ([]LocalBranch, bool, error) {
+	format := "%(refname:lstrip=2)" + branchFieldSeparator + "%(committerdate:unix)"
+	if compared {
+		format += branchFieldSeparator + aheadBehindAtom(commit)
+	}
+	out, err := gitRaw(ctx, dir, "for-each-ref",
+		"--sort=refname", "--sort=-committerdate", "--count="+strconv.Itoa(maxLocalBranches+1),
+		"--format="+format, "refs/heads/")
+	if err != nil {
+		return nil, false, err
+	}
+	lines := nonEmptyLines(out)
+	truncated := len(lines) > maxLocalBranches
+	if truncated {
+		lines = lines[:maxLocalBranches]
+	}
+	branches := make([]LocalBranch, 0, len(lines))
+	for _, line := range lines {
+		branch, err := parseLocalBranch(line, compared)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		branches = append(branches, branch)
 	}
-	return branches, nil
+	return branches, truncated, nil
+}
+
+func listBranchesByRevList(ctx context.Context, dir, commit string) ([]LocalBranch, bool, error) {
+	branches, truncated, err := listBranches(ctx, dir, "", false)
+	if err != nil {
+		return nil, false, err
+	}
+	for i := range branches {
+		ahead, behind, err := countDistance(ctx, dir, commit, "refs/heads/"+branches[i].Name)
+		if err != nil {
+			return nil, false, err
+		}
+		branches[i].Compared, branches[i].Ahead, branches[i].Behind = true, ahead, behind
+	}
+	return branches, truncated, nil
+}
+
+func nonEmptyLines(out string) []string {
+	var lines []string
+	for _, line := range strings.Split(out, "\n") {
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
 }
 
 func parseLocalBranch(line string, compared bool) (LocalBranch, error) {
 	fields := strings.Split(line, branchFieldSeparator)
-	wanted := 2
+	wanted := branchRecordFields
 	if compared {
-		wanted = 3
+		wanted = comparedRecordFields
 	}
 	if len(fields) != wanted {
 		return LocalBranch{}, fmt.Errorf("%w: unexpected branch record %q", ErrGit, line)
@@ -65,7 +136,7 @@ func parseLocalBranch(line string, compared bool) (LocalBranch, error) {
 		return branch, nil
 	}
 	counts := strings.Fields(fields[2])
-	if len(counts) != 2 {
+	if len(counts) != distanceFields {
 		return LocalBranch{}, fmt.Errorf("%w: distance of %s: %q", ErrGit, fields[0], fields[2])
 	}
 	if branch.Ahead, err = strconv.Atoi(counts[0]); err != nil {

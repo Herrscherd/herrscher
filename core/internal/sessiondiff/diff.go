@@ -160,17 +160,22 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	return changes, nil
 }
 
-// ResolveBase returns the base branch of the repository at dir: origin's default branch, else main, else master.
+// ResolveBase returns the base branch of the repository at dir: origin's default branch when it names an existing commit, else main, else master.
 func ResolveBase(ctx context.Context, dir string) (string, error) {
-	if name, err := gitOutput(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && name != "" {
+	if name, err := gitOutput(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && name != "" && isCommit(ctx, dir, name) {
 		return name, nil
 	}
 	for _, candidate := range []string{"main", "master"} {
-		if _, err := gitOutput(ctx, dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+candidate+"^{commit}"); err == nil {
+		if isCommit(ctx, dir, "refs/heads/"+candidate) {
 			return candidate, nil
 		}
 	}
 	return "", ErrNoBase
+}
+
+func isCommit(ctx context.Context, dir, rev string) bool {
+	_, err := gitOutput(ctx, dir, "rev-parse", "--verify", "--quiet", rev+"^{commit}")
+	return err == nil
 }
 
 func resolveBase(ctx context.Context, dir, requested string) (string, error) {

@@ -29,12 +29,13 @@ type worktreeBranchesError struct {
 func (r worktreeBranchesError) Error() string { return string(r.key) }
 
 type worktreeBranchesView struct {
-	Project    string            `json:"project"`
-	Repo       string            `json:"repo"`
-	Current    string            `json:"current"`
-	Default    string            `json:"default"`
-	CheckedOut []string          `json:"checkedOut"`
-	Local      []localBranchView `json:"local"`
+	Project        string            `json:"project"`
+	Repo           string            `json:"repo"`
+	Current        string            `json:"current"`
+	Default        string            `json:"default"`
+	CheckedOut     []string          `json:"checkedOut"`
+	Local          []localBranchView `json:"local"`
+	LocalTruncated bool              `json:"localTruncated"`
 }
 
 type localBranchView struct {
@@ -169,11 +170,12 @@ func readWorktreeBranches(ctx context.Context, project, name, repo string) (work
 		return view, err
 	}
 	view.CheckedOut = checkedOut
-	branches, err := sessiondiff.LocalBranches(ctx, repo, base)
+	branches, truncated, err := sessiondiff.LocalBranches(ctx, repo, base)
 	if err != nil {
 		return view, err
 	}
 	view.Local = localBranchViews(branches, checkedOut)
+	view.LocalTruncated = truncated
 	return view, nil
 }
 

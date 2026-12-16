@@ -58,11 +58,10 @@ func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, err
 	if err != nil {
 		return "", err
 	}
-	branches, err := sessiondiff.LocalBranches(ctx, dir, base)
+	branch, found, err := sessiondiff.BranchDistance(ctx, dir, base, name)
 	if err != nil {
 		return "", err
 	}
-	branch, found := findLocalBranch(branches, name)
 	if !found {
 		return clitext.WorktreeDeleteBranchUnknown, nil
 	}
@@ -84,13 +83,4 @@ func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, err
 		return clitext.WorktreeDeleteBranchNotMerged, nil
 	}
 	return "", sessiondiff.DeleteBranch(ctx, dir, name)
-}
-
-func findLocalBranch(branches []sessiondiff.LocalBranch, name string) (sessiondiff.LocalBranch, bool) {
-	for _, branch := range branches {
-		if branch.Name == name {
-			return branch, true
-		}
-	}
-	return sessiondiff.LocalBranch{}, false
 }

@@ -256,14 +256,28 @@ A viewer and a member can list worktrees and branches. An agent cannot.
 workspace project's repository, for the new-session dialog. It answers with
 `current` (the branch checked out at the repository root, empty when detached),
 `default` (the base branch as `origin/HEAD` or local `main` or `master` resolves
-it, empty when none does) and `checkedOut`, the sorted branches checked out in
-any worktree of that repository. The project name is validated as a single
-directory name and the repository must be the root of a git worktree inside the
-workspace, so no other path is read. The verb is read-only and writes nothing.
+it, empty when none does, and only when it names an existing commit),
+`checkedOut`, the sorted branches checked out in any worktree of that
+repository, and `local`, the local branches most recently committed first. Each
+entry of `local` has `name`, `lastCommit` (the committer time, in Unix seconds),
+`checkedOut`, and `ahead` and `behind`, the commits the branch has beyond the
+default and the commits the default has beyond the branch. `merged` is true when
+the branch has no commit beyond the default. With no default, `ahead`, `behind`
+and `merged` are `null` and `local` stays an array. The distances are computed
+for at most 500 branches: when the repository has more, `localTruncated` is true
+and only the 500 most recently committed branches are listed. The project name is
+validated as a single directory name and the repository must be the root of a git
+worktree inside the workspace, so no other path is read. The verb is read-only
+and writes nothing.
 
 ```json
 {"project": "work", "current": "main", "default": "main",
- "checkedOut": ["main", "session/ab12/alpha"]}
+ "checkedOut": ["main", "session/ab12/alpha"], "localTruncated": false,
+ "local": [
+   {"name": "session/ab12/alpha", "lastCommit": 1797391494, "checkedOut": true,
+    "ahead": 1, "behind": 0, "merged": false},
+   {"name": "main", "lastCommit": 1797300000, "checkedOut": true,
+    "ahead": 0, "behind": 0, "merged": true}]}
 ```
 
 ## The state file

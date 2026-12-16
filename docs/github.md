@@ -306,7 +306,7 @@ session has claimed several issues, the object describes the most recent one. A
 session without a claimed issue omits the field.
 
 The live session information that the daemon sends to its clients
-(`SessionInfo`) follows the same rule: it adds the `issue` object only once the
+(`SessionInfo`) follows the same rule: it adds the `Issue` object only once the
 host has read the issue, so a client never shows an issue with 0 of 0 boxes
 before its body has been read.
 

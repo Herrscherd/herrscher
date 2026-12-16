@@ -19,8 +19,9 @@ import (
 )
 
 type gatedStateWriter struct {
-	gate chan struct{}
-	once sync.Once
+	gate    chan struct{}
+	entered chan struct{}
+	once    sync.Once
 }
 
 func (g *gatedStateWriter) open() {
@@ -28,6 +29,7 @@ func (g *gatedStateWriter) open() {
 }
 
 func (g *gatedStateWriter) write(name string, data []byte, perm os.FileMode) error {
+	g.entered <- struct{}{}
 	<-g.gate
 	return atomicfile.Write(name, data, perm)
 }
@@ -36,7 +38,7 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	grace := 200 * time.Millisecond
 	layout := isolatedRuntimeDir(t)
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	gate := &gatedStateWriter{gate: make(chan struct{})}
+	gate := &gatedStateWriter{gate: make(chan struct{}), entered: make(chan struct{}, 8)}
 	t.Cleanup(gate.open)
 	st := state.NewStateWith(statePath, gate.write)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -59,7 +61,9 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 		_, runErr = setLang.Run(ctx, contracts.Input{Args: map[string]string{"lang": "fr"}})
 	}()
 
-	awaitPersistWriteInFlight(t, h)
+	awaitSignal(t, gate.entered, "the manager write entered the state writer", func() bool {
+		return h.persists.group.pending() > 0
+	})
 	release := time.AfterFunc(300*time.Millisecond, gate.open)
 	t.Cleanup(func() { release.Stop() })
 

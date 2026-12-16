@@ -9,14 +9,14 @@ import (
 )
 
 func TestAdoptionGrantsTheChatGatewayOnATerminalHome(t *testing.T) {
-	h := &Handler{defaultGateways: []string{"discord"}}
+	h := &Handler{defaultGateways: []string{"chat"}}
 	terminal := state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}
 
 	adopted, err := h.parseSessionOptions(contracts.Input{}, terminal, "adopted-session")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(adopted.gateways, []string{"discord"}) {
+	if !slices.Equal(adopted.gateways, []string{"chat"}) {
 		t.Fatalf("adopted session on a terminal home gateways = %v, want the default chat gateway", adopted.gateways)
 	}
 

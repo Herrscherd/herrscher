@@ -215,6 +215,14 @@ base, `main` or `master`: a session on one of them is refused. A remote that
 refuses the update as a non-fast-forward is reported as rejected, with nothing
 forced: fetch and integrate the remote branch, then push again.
 
+A stale `origin/HEAD` that names no commit does not block the push of a session
+with a recorded base: the push goes ahead, and the answer carries a `warnings`
+entry saying that `origin/HEAD` is stale and how to repair it with
+`git remote set-head origin -a`. herrscher never repairs it by itself. `main`,
+`master` and the recorded base stay protected whatever `origin/HEAD` names. A
+session with no recorded base still refuses with the stale error, because its
+base cannot be resolved without `origin/HEAD`.
+
 Both verbs refuse, with a localized reason, a session on another host, a session
 with no directory or whose folder no longer exists, a detached HEAD, and a
 repository with no base branch. The push also refuses a repository with no

@@ -6499,6 +6499,11 @@
     "other": "git n'a pas pu pousser la branche de la session {{.Name}}"
   },
   {
+    "id": "cli.session.push.stale_origin_head",
+    "description": "Avertissement : la branche par défaut d'origin ne désigne aucun commit, elle ne protège donc rien dans ce push",
+    "other": "la branche par défaut d'origin ne désigne aucun commit, elle n'est donc pas protégée contre ce push ; réinitialisez-la avec git remote set-head origin -a"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "afficher la pull request enregistrée pour une session"

@@ -6514,6 +6514,11 @@
     "other": "git could not push the branch of session {{.Name}}"
   },
   {
+    "id": "cli.session.push.stale_origin_head",
+    "description": "Warning: origin's default branch names no commit, so it protects nothing in this push",
+    "other": "origin's default branch names no commit, so it is not protected from this push; reset it with git remote set-head origin -a"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "show the pull request recorded for a session"

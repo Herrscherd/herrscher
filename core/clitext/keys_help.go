@@ -136,6 +136,7 @@ const (
 	CmdHelpSetSource                      = "cli.help.cmd.set.source"
 	CmdHelpSetLang                        = "cli.help.cmd.set.lang"
 	CmdHelpSessionLang                    = "cli.help.cmd.session.lang"
+	CmdHelpSessionSetTitle                = "cli.help.cmd.session.set-title"
 	CmdHelpSkillList                      = "cli.help.cmd.skill.list"
 	CmdHelpIdentity                       = "cli.help.cmd.whoami"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
@@ -269,6 +270,7 @@ const (
 	CmdParamSetSourcePath                 = "cli.help.param.set.source.path"
 	CmdParamSetLangLang                   = "cli.help.param.set.lang.lang"
 	CmdParamSessionLangLang               = "cli.help.param.session.lang.lang"
+	CmdParamSessionSetTitleTitle          = "cli.help.param.session.set-title.title"
 	CmdParamSkillListLimit                = "cli.help.param.skill.list.limit"
 )
 
@@ -401,6 +403,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpSetSource:                      nil,
 		CmdHelpSetLang:                        nil,
 		CmdHelpSessionLang:                    {ParamChoices},
+		CmdHelpSessionSetTitle:                nil,
 		CmdHelpSkillList:                      nil,
 		CmdHelpIdentity:                       nil,
 		CmdParamAgentCreateBackend:            nil,
@@ -541,6 +544,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSetSourcePath:                 nil,
 		CmdParamSetLangLang:                   {ParamChoices},
 		CmdParamSessionLangLang:               {ParamChoices},
+		CmdParamSessionSetTitleTitle:          nil,
 		CmdParamSkillListLimit:                nil,
 	}
 }

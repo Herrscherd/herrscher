@@ -97,6 +97,7 @@ func sessionArgs() map[string]string {
 		"session set-compact": paramName,
 		"session set-account": paramName,
 		"session lang":        paramName,
+		"session set-title":   paramName,
 		"session accounts":    paramName,
 		"session set-mode":    paramName,
 		"session get-mode":    paramName,

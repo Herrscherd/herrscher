@@ -16,26 +16,27 @@ import (
 )
 
 type sessionJSON struct {
-	ID             string              `json:"id"`
-	Incarnation    string              `json:"incarnation"`
-	Name           string              `json:"name"`
-	Agent          string              `json:"agent"`
-	Host           string              `json:"host"`
-	Branch         string              `json:"branch"`
-	Account        string              `json:"account"`
-	Project        string              `json:"project"`
-	Repo           string              `json:"repo"`
-	Status         string              `json:"status"`
-	Worktree       string              `json:"worktree"`
-	Gateways       []string            `json:"gateways"`
-	Parent         string              `json:"parent,omitempty"`
-	Coordination   *coordinationJSON   `json:"coordination,omitempty"`
-	Resumable      bool                `json:"resumable"`
-	Usage          *usageJSON          `json:"usage,omitempty"`
-	Task           string              `json:"task,omitempty"`
-	Brief          string              `json:"brief,omitempty"`
-	PreviousAgents []previousAgentJSON `json:"previousAgents,omitempty"`
-	PullRequest    *pullRequestJSON    `json:"pullRequest,omitempty"`
+	ID              string              `json:"id"`
+	Incarnation     string              `json:"incarnation"`
+	Name            string              `json:"name"`
+	Agent           string              `json:"agent"`
+	Host            string              `json:"host"`
+	Branch          string              `json:"branch"`
+	Account         string              `json:"account"`
+	Project         string              `json:"project"`
+	Repo            string              `json:"repo"`
+	Status          string              `json:"status"`
+	Worktree        string              `json:"worktree"`
+	Gateways        []string            `json:"gateways"`
+	Parent          string              `json:"parent,omitempty"`
+	Coordination    *coordinationJSON   `json:"coordination,omitempty"`
+	Resumable       bool                `json:"resumable"`
+	Usage           *usageJSON          `json:"usage,omitempty"`
+	UsageIncomplete bool                `json:"usage_incomplete,omitempty"`
+	Task            string              `json:"task,omitempty"`
+	Brief           string              `json:"brief,omitempty"`
+	PreviousAgents  []previousAgentJSON `json:"previousAgents,omitempty"`
+	PullRequest     *pullRequestJSON    `json:"pullRequest,omitempty"`
 }
 
 type previousAgentJSON struct {
@@ -149,11 +150,13 @@ func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (co
 	if input.JSON {
 		branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 		defer cancel()
+		usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+		defer cancelUsage()
 		rows := make([]sessionJSON, 0, len(sessions))
 		for i := range sessions {
 			session := sessions[i]
 			row := sessionJSONRow(session)
-			h.attachUsage(&row)
+			h.attachUsage(usageCtx, &row)
 			h.stampBudget(&row, session)
 			h.stampBranch(branchCtx, &row, session)
 			if h.coord != nil {
@@ -195,7 +198,7 @@ func (h *Handler) writeSessionLine(out *strings.Builder, session state.Session) 
 	out.WriteString("\n")
 }
 
-func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
@@ -206,7 +209,7 @@ func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contr
 	}
 	if input.JSON {
 		row := sessionJSONRow(sess)
-		h.attachUsage(&row)
+		h.attachUsage(ctx, &row)
 		b, err := json.Marshal(row)
 		return contracts.DataResult(string(b)), err
 	}

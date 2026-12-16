@@ -32,7 +32,7 @@ func CheckBranch(branch string) error {
 }
 
 func validBranchName(branch string) bool {
-	if branch == "" || branch == "@" || strings.HasSuffix(branch, ".") || strings.HasSuffix(branch, "/") || strings.HasPrefix(branch, "/") {
+	if branch == "" || branch == "@" || branch == "HEAD" || strings.HasSuffix(branch, ".") || strings.HasSuffix(branch, "/") || strings.HasPrefix(branch, "/") {
 		return false
 	}
 	if strings.Contains(branch, "..") || strings.Contains(branch, "//") || strings.Contains(branch, "@{") || strings.HasSuffix(branch, ".lock") {

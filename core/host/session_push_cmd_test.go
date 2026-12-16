@@ -2,18 +2,21 @@ package host
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -315,4 +318,26 @@ func readFileOrFail(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestProtectedBranchesRefusesAStaleOriginHead(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
+
+	if _, err := protectedBranches(t.Context(), repo, ""); !errors.Is(err, sessiondiff.ErrStaleBase) {
+		t.Fatalf("protectedBranches = %v, want ErrStaleBase", err)
+	}
+}
+
+func TestProtectedBranchesKeepsTheNameOfAValidOriginHead(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "update-ref", "refs/remotes/origin/trunk", "main")
+	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+
+	names, err := protectedBranches(t.Context(), repo, "")
+	if err != nil || !slices.Contains(names, "trunk") {
+		t.Fatalf("protectedBranches = %v, %v, want trunk protected", names, err)
+	}
 }

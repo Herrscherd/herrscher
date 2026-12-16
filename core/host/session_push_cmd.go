@@ -73,7 +73,11 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 		return sessionPushView{}, err
 	}
 	base, baseErr := sessionGitBase(ctx, target.dir, target.session)
-	if slices.Contains(protectedBranches(ctx, target.dir, base), branch) {
+	protected, err := protectedBranches(ctx, target.dir, base)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	if slices.Contains(protected, branch) {
 		return sessionPushView{}, errSessionPushBase
 	}
 	if baseErr != nil {
@@ -107,12 +111,16 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 	return sessionPushView{Session: target.name, Branch: branch, Upstream: originRemote + "/" + branch, Pushed: pushed}, nil
 }
 
-func protectedBranches(ctx context.Context, dir, base string) []string {
+func protectedBranches(ctx context.Context, dir, base string) ([]string, error) {
 	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, originRemote+"/")}
-	if resolved, err := sessiondiff.ResolveBase(ctx, dir); err == nil {
-		names = append(names, strings.TrimPrefix(resolved, originRemote+"/"))
+	resolved, err := sessiondiff.ResolveBase(ctx, dir)
+	if errors.Is(err, sessiondiff.ErrNoBase) {
+		return names, nil
 	}
-	return names
+	if err != nil {
+		return nil, err
+	}
+	return append(names, strings.TrimPrefix(resolved, originRemote+"/")), nil
 }
 
 func requireOrigin(ctx context.Context, dir string) error {

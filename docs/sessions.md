@@ -259,9 +259,10 @@ most 50000 entries, and all the worktrees of one list share a budget of 200000,
 so the rest of a long list reports what it counted and `sizeComplete: false`.
 `ahead` and `behind` are the commits the worktree's branch has beyond its base
 and the base has beyond the branch. `freeSince` is set on an orphan only, and
-gives the committer time of its HEAD in Unix seconds, the last work it holds. `baseStale` is true when `origin/HEAD` is set but names
-no commit; the entry then has `merged`, `ahead` and `behind` at `null`, as it
-does when no base resolves at all.
+gives the committer time of its HEAD in Unix seconds, the last work it holds.
+`baseStale` is true when `origin/HEAD` is set but names no commit; the entry
+then has `merged`, `ahead` and `behind` at `null`, as it does when no base
+resolves at all.
 
 ```json
 {"path": "/repo/.herrscher-sessions/ab12/alpha", "size": 6841253376,

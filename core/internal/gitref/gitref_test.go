@@ -36,3 +36,17 @@ func TestCheckBaseRefusesFlagLikeRefs(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckBranchRefusesRefNamesThatAreNotBranchNames(t *testing.T) {
+	for _, branch := range []string{"alpha@{0}", "alpha~1", "HEAD", "a..b", "alpha.lock", "a b"} {
+		if err := CheckBranch(branch); !errors.Is(err, ErrBadBranch) {
+			t.Errorf("CheckBranch(%q) = %v, want ErrBadBranch", branch, err)
+		}
+	}
+}
+
+func TestCheckBranchRefusesAFlagBeforeCheckingTheRefName(t *testing.T) {
+	if err := CheckBranch("-alpha"); !errors.Is(err, ErrLooksLikeFlag) {
+		t.Errorf("CheckBranch(-alpha) = %v, want ErrLooksLikeFlag", err)
+	}
+}

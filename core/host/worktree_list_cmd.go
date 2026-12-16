@@ -63,7 +63,7 @@ func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanc
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			entries, err := describeWorktrees(ctx, worktrees, candidates, log)
+			entries, err := describeWorktrees(ctx, worktrees, candidates, worktree.NewEntryBudget(worktree.TotalUsageEntries), log)
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -137,9 +137,8 @@ type describedWorktree struct {
 	err    error
 }
 
-func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate, log *slog.Logger) ([]worktreeEntry, error) {
+func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate, budget *worktree.EntryBudget, log *slog.Logger) ([]worktreeEntry, error) {
 	bases := newBaseResolver()
-	budget := worktree.NewEntryBudget(worktree.TotalUsageEntries)
 	results := make([]describedWorktree, len(candidates))
 	slots := make(chan struct{}, worktreeListParallelism)
 	var group sync.WaitGroup

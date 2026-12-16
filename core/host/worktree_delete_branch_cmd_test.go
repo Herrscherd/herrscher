@@ -2,13 +2,17 @@ package host
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -133,5 +137,56 @@ func TestWorktreeDeleteBranchRefusesTheBranchOfTheMainCheckout(t *testing.T) {
 	key, err := deleteMergedBranch(t.Context(), repo, "main")
 	if err != nil || key != clitext.WorktreeDeleteBranchCheckedOut {
 		t.Fatalf("deleteMergedBranch(main) = %q, %v, want %q", key, err, clitext.WorktreeDeleteBranchCheckedOut)
+	}
+}
+
+func TestWorktreeDeleteBranchRefusesHEADAsABranchName(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+
+	key, err := deleteMergedBranch(t.Context(), repo, "HEAD")
+	if err != nil || key != clitext.WorktreeDeleteBranchBadName {
+		t.Fatalf("deleteMergedBranch(HEAD) = %q, %v, want %q", key, err, clitext.WorktreeDeleteBranchBadName)
+	}
+}
+
+func TestWorktreeDeleteBranchRemovesABranchBeyondTheListingCap(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	ctx := t.Context()
+	var refs strings.Builder
+	for i := range 510 {
+		fmt.Fprintf(&refs, "create refs/heads/cap/b%03d main\n", i)
+	}
+	updateRefs := gitenv.Command(ctx, "update-ref", "--stdin")
+	updateRefs.Dir = repo
+	updateRefs.Stdin = strings.NewReader(refs.String())
+	if out, err := updateRefs.CombinedOutput(); err != nil {
+		t.Fatalf("update-ref --stdin: %s: %v", out, err)
+	}
+	listed, truncated, err := sessiondiff.LocalBranches(ctx, repo, "main")
+	if err != nil || !truncated {
+		t.Fatalf("LocalBranches truncated = %v, %v; want a truncated listing", truncated, err)
+	}
+	shown := make(map[string]bool, len(listed))
+	for _, branch := range listed {
+		shown[branch.Name] = true
+	}
+	var beyond string
+	for i := range 510 {
+		if name := fmt.Sprintf("cap/b%03d", i); !shown[name] {
+			beyond = name
+			break
+		}
+	}
+	if beyond == "" {
+		t.Fatal("every generated branch is listed, so none lies beyond the cap")
+	}
+	key, err := deleteMergedBranch(ctx, repo, beyond)
+	if err != nil || key != "" {
+		t.Fatalf("deleteMergedBranch(%s) = %q, %v, want deleted", beyond, key, err)
+	}
+	if _, found, err := sessiondiff.BranchDistance(ctx, repo, "main", beyond); err != nil || found {
+		t.Fatalf("%s still exists: found=%v err=%v", beyond, found, err)
 	}
 }

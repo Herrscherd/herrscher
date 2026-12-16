@@ -144,12 +144,27 @@ func NewCache(log *slog.Logger) *Cache {
 
 // Tally returns the fold of the transcript at path. Each file has its own lock, so a slow read of one transcript never blocks the others; a missing transcript folds to the zero Tally and is forgotten.
 func (c *Cache) Tally(path string) Tally {
-	tally, _ := c.TallyWithin(context.Background(), path)
+	tally, _ := c.tallyWithin(unbounded{}, path)
 	return tally
 }
 
 // TallyWithin is Tally bounded by ctx: when ctx ends mid-read it returns the partial fold and false, and the next call resumes from the bytes it did not reach.
 func (c *Cache) TallyWithin(ctx context.Context, path string) (Tally, bool) {
+	return c.tallyWithin(ctx, path)
+}
+
+type foldBudget interface {
+	Done() <-chan struct{}
+	Err() error
+}
+
+type unbounded struct{}
+
+func (unbounded) Done() <-chan struct{} { return nil }
+
+func (unbounded) Err() error { return nil }
+
+func (c *Cache) tallyWithin(budget foldBudget, path string) (Tally, bool) {
 	if path == "" {
 		return Tally{}, true
 	}
@@ -160,10 +175,10 @@ func (c *Cache) TallyWithin(ctx context.Context, path string) (Tally, bool) {
 		c.files[path] = fold
 	}
 	c.mu.Unlock()
-	if !fold.enter(ctx) {
+	if !fold.enter(budget) {
 		return Tally{}, false
 	}
-	tally, gone, complete := fold.advance(ctx, c.log, path)
+	tally, gone, complete := fold.advance(budget, c.log, path)
 	fold.leave()
 	if gone {
 		c.drop(path, fold)
@@ -187,11 +202,11 @@ func (c *Cache) drop(path string, fold *fileFold) {
 	}
 }
 
-func (f *fileFold) enter(ctx context.Context) bool {
+func (f *fileFold) enter(budget foldBudget) bool {
 	select {
 	case f.slot <- struct{}{}:
 		return true
-	case <-ctx.Done():
+	case <-budget.Done():
 		return false
 	}
 }
@@ -200,7 +215,7 @@ func (f *fileFold) leave() {
 	<-f.slot
 }
 
-func (f *fileFold) advance(ctx context.Context, log *slog.Logger, path string) (Tally, bool, bool) {
+func (f *fileFold) advance(budget foldBudget, log *slog.Logger, path string) (Tally, bool, bool) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return f.fail(err)
@@ -224,7 +239,7 @@ func (f *fileFold) advance(ctx context.Context, log *slog.Logger, path string) (
 	}
 	reader := bufio.NewReader(file)
 	for lines := 0; ; lines++ {
-		if lines%foldCtxEvery == 0 && ctx.Err() != nil {
+		if lines%foldCtxEvery == 0 && budget.Err() != nil {
 			return f.tally, false, false
 		}
 		line, err := reader.ReadBytes('\n')

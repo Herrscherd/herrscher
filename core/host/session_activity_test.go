@@ -10,6 +10,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
 )
 
 func TestBranchCommitsAheadCountsOnlyTheBranchBeyondItsBase(t *testing.T) {
@@ -96,19 +98,6 @@ func TestMessageCountUnknownWithoutTranscript(t *testing.T) {
 	}
 }
 
-type expiringContext struct {
-	context.Context
-	checks int
-}
-
-func (c *expiringContext) Err() error {
-	if c.checks <= 0 {
-		return context.Canceled
-	}
-	c.checks--
-	return nil
-}
-
 func TestMessageCountIsAbsentWhenTheBudgetEndsMidReadAndResumesExactly(t *testing.T) {
 	const lines = 1000
 	var b strings.Builder
@@ -124,7 +113,7 @@ func TestMessageCountIsAbsentWhenTheBudgetEndsMidReadAndResumesExactly(t *testin
 		t.Fatal(err)
 	}
 	cache := transcripts.NewCache(discardLogger())
-	if got := messageCount(&expiringContext{Context: t.Context(), checks: 2}, cache, path); got != nil {
+	if got := messageCount(budgettest.After(2), cache, path); got != nil {
 		t.Fatalf("messageCount = %d, want unknown when the budget ends mid-transcript", *got)
 	}
 	got := messageCount(t.Context(), cache, path)

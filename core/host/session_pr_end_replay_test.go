@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -211,7 +212,7 @@ func TestHeldEndIsAnnouncedByTheFirstRoundAfterTheBind(t *testing.T) {
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
-	watcher := &prWatcher{prs: prs, store: st}
+	watcher := &prWatcher{prs: prs, store: st, clock: prwatch.SystemClock(), limit: &prwatch.Limit{}, issueReads: make(map[issueTaskKey]time.Time)}
 
 	watcher.round(t.Context())
 	if held := heldEndCount(notices); held != 1 {

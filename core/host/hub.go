@@ -477,6 +477,7 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			ContextWindow:      policy.limits.LimitFor(live.Vendor, terms(live).window),
 			Language:           knownSessionLanguage(live),
 			PullRequest:        sessionPullRequest(live),
+			Issue:              sessionIssue(st, live.Name),
 			Base:               live.Base,
 			Host:               live.Host,
 			Branch:             branch,
@@ -500,7 +501,15 @@ func sessionPullRequest(s state.Session) contracts.SessionPullRequest {
 	if !record.Known() {
 		return contracts.SessionPullRequest{}
 	}
-	return contracts.SessionPullRequest{Number: record.Number, State: record.State, Draft: record.Draft, URL: record.URL}
+	return contracts.SessionPullRequest{Number: record.Number, State: record.State, Draft: record.Draft, URL: record.URL, Checks: record.Checks}
+}
+
+func sessionIssue(st *state.State, name string) contracts.SessionIssue {
+	claim, ok := st.IssueClaimOf(name)
+	if !ok {
+		return contracts.SessionIssue{}
+	}
+	return contracts.SessionIssue{Number: claim.Number, Checked: claim.Checked, Total: claim.Total}
 }
 
 func sessionDir(session state.Session) string {

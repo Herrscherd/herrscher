@@ -41,6 +41,7 @@ type sessionJSON struct {
 	Brief           string              `json:"brief,omitempty"`
 	PreviousAgents  []previousAgentJSON `json:"previousAgents,omitempty"`
 	PullRequest     *pullRequestJSON    `json:"pullRequest,omitempty"`
+	Issue           *issueJSON          `json:"issue,omitempty"`
 }
 
 type previousAgentJSON struct {
@@ -66,10 +67,25 @@ type pullRequestJSON struct {
 	State  string `json:"state"`
 	Draft  bool   `json:"draft"`
 	URL    string `json:"url,omitempty"`
+	Checks string `json:"checks,omitempty"`
 }
 
 func pullRequestJSONView(record state.PullRequestRecord) *pullRequestJSON {
-	return &pullRequestJSON{Number: record.Number, State: clitext.PullRequestStateID(record.State), Draft: record.Draft, URL: record.URL}
+	view := &pullRequestJSON{Number: record.Number, State: clitext.PullRequestStateID(record.State), Draft: record.Draft, URL: record.URL}
+	if record.Checks != contracts.ChecksUnknown {
+		view.Checks = record.Checks.String()
+	}
+	return view
+}
+
+type issueJSON struct {
+	Number  int `json:"number"`
+	Checked int `json:"checked"`
+	Total   int `json:"total"`
+}
+
+func issueJSONView(claim state.IssueClaim) *issueJSON {
+	return &issueJSON{Number: claim.Number, Checked: claim.Checked, Total: claim.Total}
 }
 
 func (h *Handler) sessionPullRequestText(session state.Session) string {
@@ -122,7 +138,7 @@ type coordinationJSON struct {
 	Complete bool   `json:"complete"`
 }
 
-func sessionJSONRow(session state.Session) sessionJSON {
+func sessionJSONRow(st *state.State, session state.Session) sessionJSON {
 	gateways := session.BoundGateways()
 	if gateways == nil {
 		gateways = []string{}
@@ -146,6 +162,9 @@ func sessionJSONRow(session state.Session) sessionJSON {
 	if session.PullRequest != 0 {
 		row.PullRequest = pullRequestJSONView(session.PullRequestRecord())
 	}
+	if claim, ok := st.IssueClaimOf(session.Name); ok {
+		row.Issue = issueJSONView(claim)
+	}
 	if level := approval.ToolAccessOf(session.Approvals); level != 0 {
 		row.ToolAccess = level.String()
 	}
@@ -162,7 +181,7 @@ func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (co
 		rows := make([]sessionJSON, 0, len(sessions))
 		for i := range sessions {
 			session := sessions[i]
-			row := sessionJSONRow(session)
+			row := sessionJSONRow(h.st, session)
 			h.attachUsage(usageCtx, &row)
 			h.stampBudget(&row, session)
 			h.stampBranch(branchCtx, &row, session)
@@ -215,7 +234,7 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	if input.JSON {
-		row := sessionJSONRow(sess)
+		row := sessionJSONRow(h.st, sess)
 		h.attachUsage(ctx, &row)
 		b, err := json.Marshal(row)
 		return contracts.DataResult(string(b)), err

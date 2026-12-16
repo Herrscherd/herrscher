@@ -7,14 +7,14 @@ import (
 )
 
 func TestSessionJSONRow_PausedStatusFromReason(t *testing.T) {
-	row := sessionJSONRow(state.Session{Name: "game", PausedReason: state.PausedCost})
+	row := sessionJSONRow(&state.State{}, state.Session{Name: "game", PausedReason: state.PausedCost})
 	if row.Status != "paused" {
 		t.Fatalf("status = %q, want paused", row.Status)
 	}
 }
 
 func TestSessionJSONRow_ArchivedBeatsPaused(t *testing.T) {
-	row := sessionJSONRow(state.Session{Name: "game", PausedReason: state.PausedCost, Archived: true})
+	row := sessionJSONRow(&state.State{}, state.Session{Name: "game", PausedReason: state.PausedCost, Archived: true})
 	if row.Status != "archived" {
 		t.Fatalf("status = %q, want archived", row.Status)
 	}

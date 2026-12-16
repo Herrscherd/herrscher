@@ -267,6 +267,9 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
+	if _, err := p.store.ClaimIssue(target.repo.String(), opened.Ref.Number(), input.Get(paramName)); err != nil {
+		return contracts.Result{}, p.failure(target.language, err)
+	}
 	if input.JSON {
 		return cli.Data(marshalJSON(viewOfIssue(opened)))
 	}

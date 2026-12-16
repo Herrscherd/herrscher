@@ -63,9 +63,9 @@ func (h *hub) commandVerb(args []string) (string, string) {
 	if h.reg == nil {
 		return unknownVerb, ""
 	}
-	path, _, ok, _ := h.reg.Index().Resolve(args)
+	path, _, ok, err := h.reg.Index().Resolve(args)
 	switch {
-	case !ok || len(path) == 0:
+	case (err != nil && !ok) || len(path) == 0:
 		return unknownVerb, ""
 	case len(path) == 1:
 		return path[0], ""

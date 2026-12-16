@@ -213,9 +213,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		return admission{}, err
 	}
 	if unlinked != "" {
-		answers, err := h.answersPlainChoice(principal, args)
-		if err != nil {
-			return admission{}, err
+		answers, answerErr := h.answersPlainChoice(principal, args)
+		if answerErr != nil {
+			return admission{}, answerErr
 		}
 		if answers {
 			return admission{}, nil

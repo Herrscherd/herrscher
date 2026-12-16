@@ -89,12 +89,6 @@ func (r *replyRouter) admit() error {
 	return nil
 }
 
-func (r *replyRouter) atCeiling() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.ceiling
-}
-
 func (r *replyRouter) stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -200,9 +194,6 @@ func (d *sessionDriver) bridgeSource(from <-chan contracts.Event, queued []contr
 }
 
 func (d *sessionDriver) backlogFull(queued []contracts.Event) bool {
-	if d.replies.atCeiling() {
-		return true
-	}
 	return len(queued) >= turnFrameQueueLimit && !d.replies.awaiting()
 }
 

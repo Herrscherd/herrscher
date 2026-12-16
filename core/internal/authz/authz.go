@@ -424,7 +424,7 @@ func Decide(req Request, role Role) (bool, Refusal) {
 }
 
 func ownerOverridesPerson(role Role, verb string) bool {
-	return (role == RoleOwner || role == RoleOperator) && isFollowVerb(verb)
+	return role == RoleOwner && isFollowVerb(verb)
 }
 
 func isFollowVerb(verb string) bool {

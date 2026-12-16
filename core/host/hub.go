@@ -506,7 +506,7 @@ func sessionPullRequest(s state.Session) contracts.SessionPullRequest {
 
 func sessionIssue(store *state.State, name string) contracts.SessionIssue {
 	claim, ok := store.IssueClaimOf(name)
-	if !ok {
+	if !ok || !claim.Read {
 		return contracts.SessionIssue{}
 	}
 	return contracts.SessionIssue{Number: claim.Number, Checked: claim.Checked, Total: claim.Total}

@@ -73,7 +73,7 @@ func TestWatcherSkipsTheIssueOfAnArchivedSession(t *testing.T) {
 	}
 }
 
-func TestOpenedIssueIsLinkedToItsSessionWithoutATaskCount(t *testing.T) {
+func TestOpenedIssueIsLinkedToItsSessionBeforeItsFirstRead(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	reg := prRegistry(t, st, prForgeOpener(&writingIssueForge{}))
@@ -86,8 +86,41 @@ func TestOpenedIssueIsLinkedToItsSessionWithoutATaskCount(t *testing.T) {
 		t.Fatalf("claims = %+v, want #9 of the repository taken by alpha", claims)
 	}
 	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
-	if len(infos) != 1 || infos[0].Issue != (contracts.SessionIssue{Number: 9}) {
-		t.Fatalf("session info issue = %+v, want #9 with no task counted yet", infos)
+	if len(infos) != 1 || infos[0].Issue != (contracts.SessionIssue{}) {
+		t.Fatalf("session info issue = %+v, want none until the issue is read", infos)
+	}
+}
+
+func TestSessionInfoShowsTheIssueOnlyOnceItIsRead(t *testing.T) {
+	dir := prFixtureRepo(t)
+	st := prState(t, dir, "")
+	repo := prRepoRef(t).String()
+	if _, err := st.ClaimIssue(repo, 9, "alpha"); err != nil {
+		t.Fatal(err)
+	}
+	sessionInfo := func() contracts.SessionIssue {
+		t.Helper()
+		infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
+		if len(infos) != 1 {
+			t.Fatalf("session infos = %+v, want alpha alone", infos)
+		}
+		return infos[0].Issue
+	}
+
+	if got := sessionInfo(); got != (contracts.SessionIssue{}) {
+		t.Fatalf("session info issue before the read = %+v, want none", got)
+	}
+	if err := st.SetIssueTasks(repo, 9, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionInfo(); got != (contracts.SessionIssue{Number: 9}) {
+		t.Fatalf("session info issue after an empty body = %+v, want #9 with 0 of 0 boxes", got)
+	}
+	if err := st.SetIssueTasks(repo, 9, 2, 3); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionInfo(); got != (contracts.SessionIssue{Number: 9, Checked: 2, Total: 3}) {
+		t.Fatalf("session info issue = %+v, want #9 with 2 of 3 boxes", got)
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 const (
 	baseSourceRecorded = "recorded"
 	baseSourceInferred = "inferred"
+	paramSummary       = "summary"
 )
 
 var (
@@ -26,8 +27,9 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 	return contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionChanges).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			name := in.Get(paramName)
+		Param(paramSummary, clitext.CmdParamSessionChangesSummary, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			name := input.Get(paramName)
 			sess, ok := store.FindSession(name)
 			if !ok {
 				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
@@ -41,13 +43,24 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			if dir == "" {
 				return contracts.Result{}, messages.Failure(language, errSessionChangesNoDir, errSessionChangesNoDir.key, params)
 			}
+			if input.Bool(paramSummary) {
+				summary, err := sessiondiff.Summarize(ctx, dir, sess.Base)
+				if err != nil {
+					return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
+				}
+				return marshalChanges(sessionChangesSummaryView{Session: name, BaseSource: baseSource(sess), Summary: summary})
+			}
 			changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
 			if err != nil {
 				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
 			}
-			b, err := json.Marshal(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
-			return contracts.DataResult(string(b)), err
+			return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
 		})
+}
+
+func marshalChanges(view any) (contracts.Result, error) {
+	b, err := json.Marshal(view)
+	return contracts.DataResult(string(b)), err
 }
 
 func sessionChangesFailures() []failureCause {
@@ -69,6 +82,13 @@ func baseSource(sess state.Session) string {
 
 type sessionChangesView struct {
 	sessiondiff.Changes
+
+	Session    string `json:"session"`
+	BaseSource string `json:"baseSource"`
+}
+
+type sessionChangesSummaryView struct {
+	sessiondiff.Summary
 
 	Session    string `json:"session"`
 	BaseSource string `json:"baseSource"`

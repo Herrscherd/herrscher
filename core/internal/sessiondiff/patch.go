@@ -14,8 +14,9 @@ const patchHeader = "diff --git "
 const readerBufferBytes = 64 << 10
 
 type patchBudget struct {
-	limits Limits
-	used   int
+	limits      Limits
+	used        int
+	withPatches bool
 }
 
 type patchStream struct {
@@ -26,8 +27,8 @@ type patchStream struct {
 	skip    bool
 }
 
-func newPatchBudget(limits Limits) *patchBudget {
-	return &patchBudget{limits: limits}
+func newPatchBudget(limits Limits, withPatches bool) *patchBudget {
+	return &patchBudget{limits: limits, withPatches: withPatches}
 }
 
 func (b *patchBudget) allowance(fileUsed int) int {
@@ -46,7 +47,7 @@ func (b *patchBudget) assign(file *File, patch string) {
 }
 
 func readTrackedPatches(ctx context.Context, dir, mergeBase string, files []File, budget *patchBudget, env []string) error {
-	if len(files) == 0 {
+	if len(files) == 0 || !budget.withPatches {
 		return nil
 	}
 	stream, err := startStream(ctx, dir, env, trackedDiffArgs(mergeBase)...)

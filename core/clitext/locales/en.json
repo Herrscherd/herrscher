@@ -6319,6 +6319,11 @@
     "other": "diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included"
   },
   {
+    "id": "cli.help.param.session.changes.summary",
+    "description": "Help of the --summary param of the command session changes",
+    "other": "return only the file list and totals, with no patch text"
+  },
+  {
     "id": "cli.session.create.base_ignored_shared",
     "description": "Notice: the base requested for a shared session is ignored",
     "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"

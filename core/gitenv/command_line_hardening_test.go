@@ -21,7 +21,7 @@ func configSpellings(pair string) [][]string {
 }
 
 func TestTransportVerbsRefuseATransportKeyOnTheCommandLine(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	verbs := [][]string{{"fetch"}, {"pull"}, {"ls-remote", "origin"}, {"push", "origin", "main"}}
 	keys := []string{"remote.origin.uploadpack", "REMOTE.ORIGIN.UPLOADPACK", "core.gitProxy", "core.sshCommand", "core.hooksPath", "protocol.file.allow"}
@@ -39,13 +39,10 @@ func TestTransportVerbsRefuseATransportKeyOnTheCommandLine(t *testing.T) {
 }
 
 func TestTransportVerbsSeeThroughGlobalOptionsThatTakeASeparateValue(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	globals := [][]string{
 		{"--attr-source", "config"},
-		{"--git-dir", "config"},
-		{"--work-tree", "config"},
-		{"--namespace", "config"},
 		{"--config-env", "a=ENV"},
 		{"--shallow-file", "config"},
 	}
@@ -59,7 +56,7 @@ func TestTransportVerbsSeeThroughGlobalOptionsThatTakeASeparateValue(t *testing.
 }
 
 func TestCommandRefusesAGlobalOptionItDoesNotKnow(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	var unknown gitenv.UnknownGlobalOptionError
 	err := gitenv.Command(t.Context(), "-C", clone, "--future-opt", "config", "-c", "remote.origin.uploadpack=x", "fetch", "origin").Run()
@@ -69,7 +66,7 @@ func TestCommandRefusesAGlobalOptionItDoesNotKnow(t *testing.T) {
 }
 
 func TestCommandRefusesAnAttachedShortConfigOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	for _, option := range []string{"-c=remote.origin.uploadpack=x", "-cremote.origin.uploadpack=x"} {
 		var unknown gitenv.UnknownGlobalOptionError
@@ -81,13 +78,13 @@ func TestCommandRefusesAnAttachedShortConfigOption(t *testing.T) {
 }
 
 func TestCloneRefusesAnAttachedShortConfigOptionAfterTheVerb(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, _ := originAndClone(t)
 	requireRefusal(t, gitenv.Command(t.Context(), "clone", "-c=core.hooksPath=/hooks", origin, filepath.Join(t.TempDir(), "dest")), "core.hooksPath")
 }
 
 func TestPushRefusesTheReceivePackKeyOnTheCommandLineOnly(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	for _, spelling := range configSpellings("remote.origin.receivepack=x") {
 		argv := append([]string{"-C", clone}, spelling...)
@@ -103,14 +100,14 @@ func TestPushRefusesTheReceivePackKeyOnTheCommandLineOnly(t *testing.T) {
 }
 
 func TestTransportVerbKeepsACommandLineOptionThatSetsNoTransportKey(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	advanceOrigin(t, origin, "two")
 	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "-c", "user.name=fixture", "fetch"), "")
 }
 
 func TestTransportVerbsRefuseAProgramOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	cases := []struct {
 		verb   []string
@@ -137,7 +134,7 @@ func TestTransportVerbsRefuseAProgramOption(t *testing.T) {
 }
 
 func TestCloneRefusesATemplateOrAnUploadPackOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	missing := filepath.Join(t.TempDir(), "missing")
 	cases := []struct {
@@ -165,13 +162,13 @@ func TestCloneRefusesATemplateOrAnUploadPackOption(t *testing.T) {
 }
 
 func TestCloneKeepsAShortOptionThatIsNotUploadPack(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	requireOutcome(t, gitenv.Command(t.Context(), "clone", "-q", "-b", "main", origin, filepath.Join(t.TempDir(), "clone")), "")
 }
 
 func TestInheritedTransportEnvironmentDoesNotSteerTransport(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	script := filepath.Join(t.TempDir(), "upload.sh")

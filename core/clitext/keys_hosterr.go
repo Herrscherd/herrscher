@@ -44,7 +44,6 @@ const (
 	HostFaultVaultExportTooLarge          = "cli.host.fault.vault_export_too_large"
 	HostFaultVaultExportWrite             = "cli.host.fault.vault_export_write"
 	HostFaultVaultExportExists            = "cli.host.fault.vault_export_exists"
-	HostFaultTurnInFlight                 = "cli.host.fault.turn_in_flight"
 	HostFaultCheckpointNumber             = "cli.host.fault.checkpoint_number"
 	HostFaultNotCheckpointable            = "cli.host.fault.not_checkpointable"
 	HostFaultForkNoWorktree               = "cli.host.fault.fork_no_worktree"
@@ -77,6 +76,9 @@ const (
 	HostFaultMemoryLocateUnsupported      = "cli.host.fault.memory_locate_unsupported"
 	HostFaultMemoryForgetUnsupported      = "cli.host.fault.memory_forget_unsupported"
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
+	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
+	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
+	HostFaultApprovalPickMalformed        = "cli.host.fault.approval_pick_malformed"
 	HostFaultProtocolMismatch             = "cli.host.fault.protocol_mismatch"
 	HostFaultEventProtocolMismatch        = "cli.host.fault.event_protocol_mismatch"
 	HostFaultNoGatewayPlugin              = "cli.host.fault.no_gateway_plugin"
@@ -196,7 +198,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultRiskUnreadable:               {ParamChoices},
 		HostFaultWhatInvalid:                  {ParamChoices},
 		HostFaultDaemonRequired:               nil,
-		HostFaultUnsupportedLang:              {ParamChoices},
 		HostFaultStateLockBusy:                nil,
 		HostFaultRewindNeedsDaemon:            nil,
 		HostFaultForkNeedsDaemon:              nil,
@@ -222,7 +223,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultVaultExportTooLarge:          nil,
 		HostFaultVaultExportWrite:             nil,
 		HostFaultVaultExportExists:            nil,
-		HostFaultTurnInFlight:                 nil,
 		HostFaultCheckpointNumber:             nil,
 		HostFaultNotCheckpointable:            nil,
 		HostFaultForkNoWorktree:               nil,
@@ -245,6 +245,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultWarningLate:                  nil,
 		HostFaultRequestNameMissing:           nil,
 		HostFaultApproveModeUsage:             {ParamModes},
+		HostFaultApproveRuleLocked:            {ParamRule},
+		HostFaultConnectionAuthConflict:       nil,
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,
 		HostFaultApproveAskUnauthenticated:    nil,
@@ -257,6 +259,9 @@ func hostErrKeys() map[Key][]string {
 		HostFaultMemoryLocateUnsupported:      nil,
 		HostFaultMemoryForgetUnsupported:      nil,
 		HostFaultCommandSocketEmpty:           nil,
+		HostFaultCommandSocketAbsent:          nil,
+		HostFaultApprovalNotOwned:             nil,
+		HostFaultApprovalPickMalformed:        nil,
 		HostFaultProtocolMismatch:             nil,
 		HostFaultEventProtocolMismatch:        nil,
 		HostFaultNoGatewayPlugin:              nil,

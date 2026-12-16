@@ -149,7 +149,7 @@ func TestMCPAddForgetsItsVaultEntriesWhenTheRegistryFails(t *testing.T) {
 func TestMCPRestartFailsClosedWhenTheVaultEntryIsGone(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", true))
 	addDocs(t, cmds, "vault-secret-4")
-	if err := vault.Edit(t.Context(), vault.DefaultDir(), false, func(opened *vault.Vault) error {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), false, func(opened *vault.Editor) error {
 		return opened.Remove("mcp.docs.TOKEN")
 	}); err != nil {
 		t.Fatal(err)
@@ -243,7 +243,7 @@ func addDocs(t *testing.T, cmds map[string]contracts.Cmd, secret string) {
 func vaultHas(t *testing.T, name string) bool {
 	t.Helper()
 	found := true
-	if err := vault.Edit(t.Context(), vault.DefaultDir(), false, func(opened *vault.Vault) error {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), false, func(opened *vault.Editor) error {
 		_, err := opened.Value(name)
 		found = !errors.Is(err, vault.ErrNotFound)
 		return nil

@@ -30,7 +30,7 @@ func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 }
 
 func roleListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "list").
+	return contracts.New("role", "list").Reads().
 		Help(clitext.CmdHelpRoleList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listRoles(cliMessages, lang(), store, in.JSON))
@@ -68,7 +68,7 @@ func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, bod
 }
 
 func roleGrantVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "grant").
+	return contracts.New("role", "grant").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleGrant).
 		ValueParam("principal", clitext.CmdParamRoleGrantPrincipal, false).
 		ValueParam("role", clitext.CmdParamRoleGrantRole, false).
@@ -114,9 +114,9 @@ func parseGrantOperands(input contracts.Input) grantOperands {
 }
 
 func roleRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "revoke").
+	return contracts.New("role", "revoke").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleRevoke).
-		ValueParam("principal", clitext.CmdParamRoleRevokePrincipal, false).
+		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(revokeRole(cliMessages, lang(), store, in))
 		})
@@ -141,7 +141,7 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 }
 
 func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "show").
+	return contracts.New("role", "show").Reads().
 		Help(clitext.CmdHelpRoleShow).
 		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {

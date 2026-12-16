@@ -29,7 +29,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"doomed", "kept"} {
-		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name, Incarnation: name}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name, Incarnation: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -60,7 +60,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	if !sessionTab.tokenMatches("doomed", doomedSeedToken) {
 		t.Fatal("the seed token is refused before the session is removed, the check below would prove nothing")
 	}
-	if _, err := h.Dispatch(t.Context(), []string{"session", verb}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(t.Context()), []string{"session", verb}); err != nil {
 		t.Fatalf("session %s: %v", verb, err)
 	}
 

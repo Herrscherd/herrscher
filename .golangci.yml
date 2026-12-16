@@ -277,6 +277,9 @@ linters:
       - path: ^core/internal/redact/redact\.go$
         linters: [gochecknoglobals]
         text: "^(rules|shapeMemo) is a global variable"
+      - path: ^internal/jsonl/jsonl\.go$
+        linters: [gochecknoglobals]
+        text: "^appendMu is a global variable"
       - path: ^manage/setup_(model|apply)\.go$
         linters: [containedctx]
         text: "found a struct that contains a context.Context field"
@@ -298,9 +301,12 @@ linters:
       - path: ^manage/version.go$
         linters: [nilerr]
         text: "returns nil"
+      - path: ^core/termpaint/printable\.go$
+        linters: [gochecknoglobals]
+        text: "^(bidiControlRanges|invisibleFormatRanges|unassignedIgnorableRanges|invisibleFillerRanges) is a global"
       - path: ^core/clitext/clitext\.go$
         linters: [gochecknoglobals]
-        text: "^(hostCatalog|pluginCatalogMemo) is a global"
+        text: "^(hostCatalog|pluginCatalogMemo|sharedDeclaredKeys) is a global"
       - path: ^core/host/messages\.go$
         linters: [gochecknoglobals]
         text: "^embeddedHostCatalog is a global"
@@ -310,6 +316,9 @@ linters:
       - path: ^core/bridge/attachments.go$
         linters: [gochecknoglobals]
         text: "^pinnedTransports is a global"
+      - path: ^core/internal/state/transcript\.go$
+        linters: [gochecknoglobals]
+        text: "^transcriptMu is a global"
       - path: ^bridge_provision_test\.go$
         linters: [unparam]
         text: 'result 0 \(error\) is always nil'

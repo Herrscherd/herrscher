@@ -178,7 +178,7 @@ func TestConnectionLogShowsTheCallsOldestFirst(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatalf("connection log with foreign records: %v, want them skipped", err)
 	}
@@ -225,7 +225,7 @@ func TestConnectionLogShowsOneLinePerCallWhenAPathHoldsALineBreak(t *testing.T) 
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestConnectionLogEscapesBidiAndControlCharactersOfAPath(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestConnectionLogNamesTheLevelInTheLanguageOfTheReply(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), tt.lang, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+			text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), tt.lang, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -322,7 +322,7 @@ func TestConnectionLogJSONIsTheRecords(t *testing.T) {
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
 	input.JSON = true
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestConnectionLogLimitKeepsTheLatestCalls(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestConnectionLogRefusesALimitThatIsNotAPositiveNumber(t *testing.T) {
 	relay.attach(nil, nil)
 	for _, raw := range []string{"0", "-3", "many"} {
 		input := connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: raw})
-		if _, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input); !errors.Is(err, errConnectionLimit) {
+		if _, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input); !errors.Is(err, errConnectionLimit) {
 			t.Fatalf("limit %q: err = %v, want errConnectionLimit", raw, err)
 		}
 	}
@@ -373,7 +373,7 @@ func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
 func TestConnectionLogNeedsAReference(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, nil)
-	if _, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+	if _, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
 		t.Fatalf("err = %v, want errConnectionRefMissing", err)
 	}
 }

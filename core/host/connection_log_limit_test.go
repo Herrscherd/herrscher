@@ -11,12 +11,12 @@ import (
 )
 
 func TestConnectionLogLimitStopsAtTheCap(t *testing.T) {
-	messages := clitext.NewMessages()
-	limit, err := connectionLogLimit(messages, i18n.English, strconv.Itoa(connectionLogMaximum))
+	messages := newHostMessages()
+	limit, err := connectionLogLimit(messages, strconv.Itoa(connectionLogMaximum))
 	if err != nil || limit != connectionLogMaximum {
 		t.Fatalf("limit at the cap = %d, %v, want %d", limit, err, connectionLogMaximum)
 	}
-	_, err = connectionLogLimit(messages, i18n.English, strconv.Itoa(connectionLogMaximum+1))
+	_, err = connectionLogLimit(messages, strconv.Itoa(connectionLogMaximum+1))
 	if !errors.Is(err, errConnectionLimitMaximum) {
 		t.Fatalf("limit above the cap err = %v, want errConnectionLimitMaximum", err)
 	}
@@ -24,7 +24,7 @@ func TestConnectionLogLimitStopsAtTheCap(t *testing.T) {
 
 func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
 	messages := clitext.NewMessages()
-	_, err := connectionLogLimit(messages, i18n.English, "abc")
+	_, err := connectionLogLimit(messages, "abc")
 	if !errors.Is(err, errConnectionLimit) {
 		t.Fatalf("invalid limit err = %v, want errConnectionLimit", err)
 	}
@@ -32,7 +32,7 @@ func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
 		t.Fatalf("invalid limit text %q does not name the value given", err.Error())
 	}
 	over := strconv.Itoa(connectionLogMaximum + 1)
-	_, err = connectionLogLimit(messages, i18n.English, over)
+	_, err = connectionLogLimit(messages, over)
 	if !errors.Is(err, errConnectionLimitMaximum) {
 		t.Fatalf("over the cap err = %v, want errConnectionLimitMaximum", err)
 	}
@@ -44,7 +44,7 @@ func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
 }
 
 func TestConnectionLogLimitEscapesTheValueGiven(t *testing.T) {
-	_, err := connectionLogLimit(clitext.NewMessages(), i18n.English, "1\n2")
+	_, err := connectionLogLimit(newHostMessages(), "1\n2")
 	if err == nil || strings.Contains(err.Error(), "\n") {
 		t.Fatalf("limit with a line break err = %v, want the value rendered on one line", err)
 	}

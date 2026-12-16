@@ -72,59 +72,67 @@ func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error)
 
 func sessionArgs() map[string]string {
 	return map[string]string{
-		"session seed":          paramName,
-		"session send":          paramName,
-		"session scrollback":    paramName,
-		"session interrupt":     paramName,
-		"session pick":          paramName,
-		"session compact":       paramName,
-		"session seen":          paramName,
-		"session who":           paramName,
-		"session log":           paramName,
-		"session history":       paramName,
-		"session context":       paramName,
-		"session watch":         paramName,
-		"session close":         paramName,
-		"session archive":       paramName,
-		"session rename":        paramName,
-		"session resume":        paramName,
-		"session switch":        paramName,
-		"session handoff":       paramName,
-		"session set-budget":    paramName,
-		"session set-compact":   paramName,
-		"session set-account":   paramName,
-		"session lang":          paramName,
-		"session accounts":      paramName,
-		"session set-mode":      paramName,
-		"session get-mode":      paramName,
-		"session shell":         paramName,
-		"session checkpoints":   paramName,
-		"session rewind":        paramName,
-		"session undo":          paramName,
-		"session fork":          paramName,
-		"session move":          paramName,
-		"session git":           paramName,
-		"session commit":        paramName,
-		"session push":          paramName,
-		"session set-project":   paramName,
-		"session pr open":       paramName,
-		"session end":           paramName,
-		"session pr status":     paramName,
-		"session pr show":       paramName,
-		"session changes":       paramName,
-		"session pr checks":     paramName,
-		"session pr comments":   paramName,
-		"session pr reply":      paramName,
-		"session issue list":    paramName,
-		"session issue show":    paramName,
-		"session issue open":    paramName,
-		"session issue comment": paramName,
-		"approve ask":           paramSession,
-		"mcp header":            paramSession,
-		"approve mode":          paramSession,
-		"approve rules":         paramSession,
-		"schedule add":          paramSession,
-		"connection revoke":     paramSession,
+		"session seed":        paramName,
+		"session send":        paramName,
+		"session scrollback":  paramName,
+		"session interrupt":   paramName,
+		"session pick":        paramName,
+		"session compact":     paramName,
+		"session seen":        paramName,
+		"session who":         paramName,
+		"session log":         paramName,
+		"session history":     paramName,
+		"session context":     paramName,
+		"session watch":       paramName,
+		"session close":       paramName,
+		"session archive":     paramName,
+		"session rename":      paramName,
+		"session resume":      paramName,
+		"session switch":      paramName,
+		"session handoff":     paramName,
+		"session set-budget":  paramName,
+		"session set-compact": paramName,
+		"session set-account": paramName,
+		"session lang":        paramName,
+		"session accounts":    paramName,
+		"session set-mode":    paramName,
+		"session get-mode":    paramName,
+		"session shell":       paramName,
+		"session revert":      paramName,
+		"session checkpoints": paramName,
+		"session rewind":      paramName,
+		"session undo":        paramName,
+		"session fork":        paramName,
+		"session move":        paramName,
+		"session git":         paramName,
+		"session commit":      paramName,
+
+		"session pr approve":         paramName,
+		"session pr request-changes": paramName,
+		"session pr merge":           paramName,
+		"session pr ready":           paramName,
+		"session pr resolve":         paramName,
+		"session pr comment-line":    paramName,
+		"session push":               paramName,
+		"session set-project":        paramName,
+		"session pr open":            paramName,
+		"session end":                paramName,
+		"session pr status":          paramName,
+		"session pr show":            paramName,
+		"session changes":            paramName,
+		"session pr checks":          paramName,
+		"session pr comments":        paramName,
+		"session pr reply":           paramName,
+		"session issue list":         paramName,
+		"session issue show":         paramName,
+		"session issue open":         paramName,
+		"session issue comment":      paramName,
+		"approve ask":                paramSession,
+		"mcp header":                 paramSession,
+		"approve mode":               paramSession,
+		"approve rules":              paramSession,
+		"schedule add":               paramSession,
+		"connection revoke":          paramSession,
 	}
 }
 
@@ -204,7 +212,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	}
 	role := h.roleOf(principal)
 	if role == authz.RoleNone {
-		return admission{}, h.refuseWithoutRoles(principal, args)
+		if err := h.refuseWithoutRoles(principal, args); err != nil {
+			return admission{}, err
+		}
 	}
 	path, input, ok := h.reg.Resolve(args)
 	if !ok {
@@ -226,6 +236,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Principal:    principal,
 		Path:         path,
 		Contributed:  contributed,
+		ReadOnly:     h.reg.ReadOnly(path),
 		Access:       h.reg.AccessOf(path),
 		Connector:    h.verbClass(path),
 		Subject:      h.subjectOf(principal, path, input),
@@ -358,7 +369,7 @@ func (h *hub) roleNames() map[string]string {
 			continue
 		}
 		if _, said := h.warnedRoles.LoadOrStore(principal+"\x00"+name, struct{}{}); !said {
-			warnLive(h.messages, h.warnings, h.textLanguage(), "warn.role_undefined", map[string]any{nameParam: principal, roleParam: name})
+			warnLive(h.messages, h.warnings, h.textLanguage(), msgWarnRoleUndefined, map[string]any{nameParam: principal, roleParam: name})
 		}
 	}
 	return names

@@ -21,7 +21,7 @@ import (
 func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closeCmd := contracts.New(nsSession, "close").Help(clitext.CmdHelpSessionClose).Param(paramName, clitext.CmdParamSessionCloseName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+	closeCmd := contracts.New(nsSession, "close").Help(clitext.CmdHelpSessionClose).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
 		return contracts.Result{}, manager.GuardClose(ctx, name, func() error { return closeFn(name) })
 	})
@@ -68,7 +68,7 @@ func keptSessionState(t *testing.T) (string, *state.State) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "kept", ChannelID: "c1", Incarnation: "kept"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "kept", ChannelID: "c1", Incarnation: "kept"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return path, st

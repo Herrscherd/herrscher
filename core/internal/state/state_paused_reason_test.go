@@ -8,7 +8,7 @@ import (
 func TestSetPausedReasonPersists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.AddSession(Session{Name: "game"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "game"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetPausedReason("game", PausedCost); err != nil {

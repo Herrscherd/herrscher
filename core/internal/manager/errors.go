@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -48,8 +47,6 @@ var (
 	ErrMissingPath = localized.NewSentinel(clitext.HostErrMissingPath, "missing path")
 	// ErrMissingSoul is returned when an agent is created without a soul.
 	ErrMissingSoul = localized.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
-	// ErrUnsupportedLang is returned when /set lang names a language outside en, fr and auto.
-	ErrUnsupportedLang = localized.CauseError("unsupported language, use " + language.Choices())
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
@@ -57,7 +54,7 @@ var (
 	// ErrNoHome is returned when a session is created before a home channel is set.
 	ErrNoHome = &sentinelError{text: "no home set; run `set home` first", code: contracts.CodeNoHome}
 	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
-	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered}
+	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
 	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
@@ -262,24 +259,39 @@ func wrapFailure(messages *clitext.Messages, lang i18n.Language, key clitext.Key
 	return failureError{failure: localized.Wrap(messages, lang, errors.Join(causes...), key, params), lang: lang}
 }
 
-func wrapFailureOr(fallback string, messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, causes ...error) error {
-	return failureError{failure: localized.Wrap(messages, lang, errors.Join(causes...), key, params), lang: lang, fallback: fallback}
-}
-
 func (h *Handler) failure(key clitext.Key, params clitext.Params, causes ...error) error {
 	return wrapFailure(h.messages, h.currentLanguage(), key, params, causes...)
 }
 
+func (h *Handler) causedBy(key clitext.Key, params clitext.Params, cause error, causes ...error) error {
+	return causedFailure("", h.messages, h.currentLanguage(), key, params, cause, causes...)
+}
+
+func (h *Handler) noHostRegistered(host string) error {
+	return h.failure(ErrNoHostRegistered.key, clitext.Params{clitext.ParamHost: host}, ErrNoHostRegistered)
+}
+
+func (h *Handler) causeDetail(cause error) string {
+	return h.messages.CauseDetail(h.currentLanguage(), cause)
+}
+
+func causedFailure(fallback string, messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, cause error, causes ...error) error {
+	all := append([]error{cause}, causes...)
+	return failureError{failure: localized.WrapDetailed(messages, lang, errors.Join(all...), key, params, func(detailLang i18n.Language) string {
+		return messages.CauseDetail(detailLang, cause)
+	}), lang: lang, fallback: fallback}
+}
+
 func restartLostError(messages *clitext.Messages, lang i18n.Language, name string, restartErr, rollbackErr error) error {
 	english := fmt.Sprintf("backend restart: %v; rollback failed, session %s out of service: %v", restartErr, name, rollbackErr)
-	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: restartErr.Error(), clitext.ParamRollbackErr: rollbackErr.Error()}
-	return wrapFailureOr(english, messages, lang, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
+	params := clitext.Params{clitext.ParamName: name}
+	return causedFailure(english, messages, lang, clitext.SessionSwitchRestartLost, params, errors.Join(restartErr, rollbackErr))
 }
 
 func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, name string, cause error) error {
 	english := fmt.Sprintf("session %s is stopped and still listed: its removal was not saved (%v)", name, cause)
-	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: cause.Error()}
-	return wrapFailureOr(english, messages, lang, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
+	params := clitext.Params{clitext.ParamName: name}
+	return causedFailure(english, messages, lang, clitext.SessionCloseUnsaved, params, cause, ErrSessionCloseUnsaved)
 }
 
 func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name string) error {
@@ -315,6 +327,7 @@ func (e *dirtyWorktreeError) Notice() contracts.Notice {
 type sentinelError struct {
 	text string
 	code contracts.Code
+	key  clitext.Key
 }
 
 func (e *sentinelError) Error() string {

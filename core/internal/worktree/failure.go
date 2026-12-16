@@ -2,15 +2,15 @@ package worktree
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // FailureError is an error a person reads. Its message is a key of the catalog and
-// its params, so the presentation layer renders it in the language of the
-// session it concerns. An error among the params is rendered the same way.
+// its params, followed by its cause, which is rendered in the language of the
+// session it concerns. A cause that joins several errors is rendered as a list.
 type FailureError struct {
 	Key      clitext.Key
 	Params   clitext.Params
@@ -35,28 +35,34 @@ func (f FailureError) Unwrap() error { return f.Cause }
 
 // Text renders the failure in lang. A key the catalog cannot render shows as the key.
 func (f FailureError) Text(lang i18n.Language) string {
-	params := make(clitext.Params, len(f.Params))
-	for name, value := range f.Params {
-		params[name] = f.renderParam(lang, value)
-	}
-	text, err := f.messages.Text(lang, f.Key, params)
+	text, err := f.messages.Text(lang, f.Key, f.Params)
 	if err != nil {
 		return string(f.Key)
 	}
-	return text
+	if f.Cause == nil {
+		return text
+	}
+	return text + f.messages.CauseDetail(lang, f.causeIn(lang))
 }
 
-func (f FailureError) renderParam(lang i18n.Language, value any) any {
-	err, isError := value.(error)
-	if !isError {
-		return value
+func (f FailureError) causeIn(lang i18n.Language) error {
+	joined, several := f.Cause.(interface{ Unwrap() []error })
+	if !several {
+		return f.partIn(lang, f.Cause)
 	}
-	var failure FailureError
-	if errors.As(err, &failure) {
-		return strings.Replace(err.Error(), failure.Error(), failure.Text(lang), 1)
+	parts := make([]error, 0, len(joined.Unwrap()))
+	for _, part := range joined.Unwrap() {
+		parts = append(parts, f.partIn(lang, part))
 	}
-	if _, local, isGitRefusal := f.messages.GitRefusal(lang, err); isGitRefusal {
-		return local
+	return errors.Join(parts...)
+}
+
+func (f FailureError) partIn(lang i18n.Language, cause error) error {
+	if failure, found := errors.AsType[FailureError](cause); found {
+		return localized.CauseError(failure.Text(lang))
 	}
-	return err.Error()
+	if _, local, isGitRefusal := f.messages.GitRefusal(lang, cause); isGitRefusal {
+		return localized.CauseError(local)
+	}
+	return cause
 }

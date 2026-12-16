@@ -2,10 +2,8 @@ package clitext
 
 // Keys of the session git verb: its usage and its refusals.
 const (
-	CmdHelpSessionGit      = "cli.help.cmd.session.git"
-	CmdParamSessionGitName = "cli.help.param.session.git.name"
+	CmdHelpSessionGit = "cli.help.cmd.session.git"
 
-	SessionGitNoBase   = "cli.session.git.no_base"
 	SessionGitNoDir    = "cli.session.git.no_dir"
 	SessionGitRemote   = "cli.session.git.remote"
 	SessionGitBadBase  = "cli.session.git.bad_base"
@@ -17,10 +15,8 @@ const (
 
 func sessionGitKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpSessionGit:      nil,
-		CmdParamSessionGitName: nil,
+		CmdHelpSessionGit: nil,
 
-		SessionGitNoBase:   {ParamName},
 		SessionGitNoDir:    {ParamName},
 		SessionGitRemote:   {ParamName},
 		SessionGitBadBase:  {ParamName},

@@ -110,7 +110,7 @@ func usageKeys() map[Key][]string {
 		UsageUpdate:           nil,
 		UsageInstall:          nil,
 		UsageHelpFooter:       nil,
-		UsageWrap:             {ParamDetail},
+		UsageWrap:             nil,
 		UsageEnvOwner:         nil,
 		UsageEnvRoute:         nil,
 		UsageEnvGateway:       nil,

@@ -64,7 +64,7 @@ func outputPalette(out *os.File) termpaint.Palette {
 }
 
 func usageDaemonDownText(messages *clitext.Messages, lang i18n.Language, socket string) (string, error) {
-	return messages.Text(lang, clitext.SpendDaemonDown, clitext.Params{clitext.ParamSocket: termpaint.Escape(socket).String()})
+	return messages.Text(lang, clitext.HealthDaemonDown, clitext.Params{clitext.ParamSocket: termpaint.Escape(socket).String()})
 }
 
 func usageDaemonDown(layout host.RuntimeLayout, messages *clitext.Messages, lang i18n.Language, served servedInstance) error {

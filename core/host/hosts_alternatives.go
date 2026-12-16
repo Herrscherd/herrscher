@@ -125,21 +125,20 @@ func (e *AlternativesError) Project() string {
 }
 
 func (e *AlternativesError) render(messages *hostMessages, lang i18n.Language) string {
-	detail := errorTextIn(messages, lang, e.cause)
 	if len(e.offers) == 0 {
-		return messages.text(lang, "hosts.alternatives_none", map[string]any{detailParam: detail})
+		return messages.text(lang, msgHostsAlternativesNone, map[string]any{detailParam: e.cause})
 	}
 	commands := make([]string, 0, len(e.offers))
 	for _, offer := range e.offers {
 		commands = append(commands, e.offerText(messages, lang, offer))
 	}
-	return messages.text(lang, "hosts.alternatives", map[string]any{detailParam: detail, offerOffersParam: strings.Join(commands, "; ")})
+	return messages.text(lang, msgHostsAlternatives, map[string]any{detailParam: e.cause, offerOffersParam: strings.Join(commands, "; ")})
 }
 
 func (e *AlternativesError) offerText(messages *hostMessages, lang i18n.Language, offer PlacementOffer) string {
-	commandKey := "hosts.offer_command"
+	commandKey := msgHostsOfferCommand
 	if e.project != "" {
-		commandKey = "hosts.offer_command_project"
+		commandKey = msgHostsOfferCommandProject
 	}
 	command := messages.text(lang, commandKey, map[string]any{
 		offerSessionParam: e.session,
@@ -147,7 +146,7 @@ func (e *AlternativesError) offerText(messages *hostMessages, lang i18n.Language
 		offerProjectParam: e.project,
 	})
 	if offer.Unlimited {
-		return messages.text(lang, "hosts.offer_unlimited", map[string]any{offerCommandParam: command})
+		return messages.text(lang, msgHostsOfferUnlimited, map[string]any{offerCommandParam: command})
 	}
-	return messages.text(lang, "hosts.offer_free", map[string]any{offerCommandParam: command, countParam: offer.Free})
+	return messages.text(lang, msgHostsOfferFree, map[string]any{offerCommandParam: command, countParam: offer.Free})
 }

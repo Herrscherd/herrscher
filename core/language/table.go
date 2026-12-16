@@ -1,7 +1,8 @@
 package language
 
 import (
-	"strings"
+	"errors"
+	"fmt"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
@@ -16,19 +17,14 @@ func Effective(lang i18n.Language) i18n.Language {
 	return i18n.Resolve(lang)
 }
 
-// Named returns the supported language whose tag is name, and false when none is.
-func Named(name string) (i18n.Language, bool) {
-	for _, lang := range Supported() {
-		if lang.String() == name {
-			return lang, true
-		}
-	}
-	return 0, false
-}
+// ErrUnsupportedLang reports a tag or locale that names no language herrscher translates into.
+var ErrUnsupportedLang = errors.New("language: unsupported tag")
 
-// Choices lists the values an operator may name for a language, in English: "en, fr or auto".
-func Choices() string {
-	values := Settings()
-	last := len(values) - 1
-	return strings.Join(values[:last], ", ") + " or " + values[last]
+// FromLocale returns the language a tag or a locale names, such as fr, FR, fr_FR or fr_FR.UTF-8, and wraps ErrUnsupportedLang when none does.
+func FromLocale(locale string) (i18n.Language, error) {
+	lang, err := i18n.ParseLanguage(locale)
+	if err != nil {
+		return 0, fmt.Errorf("%q: %w", locale, ErrUnsupportedLang)
+	}
+	return lang, nil
 }

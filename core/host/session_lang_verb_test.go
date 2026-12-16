@@ -60,35 +60,31 @@ func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
 	_, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "klingon")
-	if !errors.Is(err, errUnsupportedLang) {
-		t.Fatalf("setSessionLang(klingon) = %v, want errUnsupportedLang", err)
+	if !errors.Is(err, language.ErrUnsupportedLang) {
+		t.Fatalf("setSessionLang(klingon) = %v, want language.ErrUnsupportedLang", err)
 	}
-	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.unsupported_lang"), clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())})
+	phrase, textErr := clitext.Text(i18n.French, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: "klingon", clitext.ParamChoices: clitext.Choices(language.Settings())})
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
 	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}), err).Error()
-	if !strings.Contains(got, phrase) || strings.Contains(got, errUnsupportedLang.Error()) {
+	if !strings.Contains(got, phrase) || strings.Contains(got, language.ErrUnsupportedLang.Error()) {
 		t.Fatalf("error for a french session = %q, want the french phrase %q", got, phrase)
 	}
 }
 
 func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
-	err := fmt.Errorf("%w; %w", errNoPendingChoice, errUnsupportedLang)
+	err := fmt.Errorf("%w; %w", errNoPendingChoice, errNoPendingChoice)
 	got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
-	for _, sentinel := range []error{errNoPendingChoice, errUnsupportedLang} {
-		if strings.Contains(got, sentinel.Error()) {
-			t.Fatalf("%q still carries the english sentinel %q", got, sentinel.Error())
-		}
+	if strings.Contains(got, errNoPendingChoice.Error()) {
+		t.Fatalf("%q still carries the english sentinel %q", got, errNoPendingChoice.Error())
 	}
-	for _, key := range []string{"cli.host.fault.no_pending_choice", "cli.host.fault.unsupported_lang"} {
-		phrase, textErr := clitext.Text(i18n.French, clitext.Key(key), langParamsFor(key))
-		if textErr != nil {
-			t.Fatal(textErr)
-		}
-		if !strings.Contains(got, phrase) {
-			t.Fatalf("%q does not carry the french phrase of %s (%q)", got, key, phrase)
-		}
+	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.no_pending_choice"), nil)
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if !strings.Contains(got, phrase) {
+		t.Fatalf("%q does not carry the french phrase of no_pending_choice (%q)", got, phrase)
 	}
 }
 

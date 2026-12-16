@@ -151,10 +151,10 @@ func (d *sessionDriver) revet(files outbox.Frame) outbox.Frame {
 func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
 	var notices []string
 	if len(files.Refused) > 0 {
-		notices = append(notices, d.hostText("outbound.refused", map[string]any{namesParam: d.noticeNames(files.Refused)}))
+		notices = append(notices, d.hostText(msgOutboundRefused, map[string]any{namesParam: d.noticeNames(files.Refused)}))
 	}
 	if !canSend && len(files.Files) > 0 {
-		notices = append(notices, d.hostText("outbound.unsent", map[string]any{namesParam: d.noticeNames(fileNames(files.Files))}))
+		notices = append(notices, d.hostText(msgOutboundUnsent, map[string]any{namesParam: d.noticeNames(fileNames(files.Files))}))
 	}
 	if len(notices) == 0 {
 		return event
@@ -168,7 +168,7 @@ func (d *sessionDriver) withElsewhereNotice(event contracts.Event, files outbox.
 	if len(names) == 0 {
 		return event
 	}
-	notice := d.hostText("outbound.elsewhere", map[string]any{namesParam: d.noticeNames(names)})
+	notice := d.hostText(msgOutboundElsewhere, map[string]any{namesParam: d.noticeNames(names)})
 	event.Text = strings.TrimSpace(event.Text + "\n\n" + notice)
 	return event
 }

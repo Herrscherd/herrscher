@@ -153,7 +153,7 @@ func (s *State) ProjectElementVisibility(project string, kind ElementKind, ref s
 	return elementVisibilityOf(s.Projects[idx], kind, ref)
 }
 
-// ElementVisibleTo reports whether a person may see one element of a project. A project with no member shows every element to everyone, except a private element to anyone but the local person, as before members existed. A public element is also shown to whoever holds its token.
+// ElementVisibleTo reports whether a person may see one element of a project. A project with no member shows every element to everyone, except a private element to anyone but the local person. A public element is also shown to whoever holds its token.
 func (s *State) ElementVisibleTo(project string, kind ElementKind, ref, person, token string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

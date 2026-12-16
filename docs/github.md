@@ -215,8 +215,22 @@ part: `ACME/Widget` is judged as `acme/widget`, while `acme/widget/` and
 written as `owner/name`. The levels are:
 
 - `read`: `session pr status`, `show`, `checks` and `comments`;
-- `write`: `session pr reply` and `session end`;
-- `send`: `session pr open`.
+- `write`: `session pr reply`, `session pr ready`, `session pr resolve`,
+  `session pr comment-line` and `session end`;
+- `send`: `session pr open`, `session pr approve` and `session pr request-changes`;
+- `admin`: `session pr merge`.
+
+The convention follows the weight of the action on the forge: answering, commenting a
+line, resolving a thread and marking a draft ready are `write`, while approving or
+requesting changes is `send`, as opening a pull request is, and merging is `admin`.
+
+`session pr approve` and `session pr request-changes` post a review on the head the
+session records, and `session pr request-changes` refuses an empty text before it asks
+the host anything. `session pr merge` merges with a merge commit at the head that
+`--confirm` names, which must be the head `session pr show` gives: the forge is read
+once, and a head that moved since then is refused without a merge. The operator and a
+steward session run the three verdict verbs; an agent session cannot run them on any
+session, its own included.
 
 A repository that no connection covers at the level asked is refused for everyone,
 the operator included, with the same message whether the repository is unknown to
@@ -280,11 +294,6 @@ after the channel of the session, as `PR #42 open`, `PR #42 draft`,
 marked as a draft. The `--json` form adds a `pullRequest` object with `number`,
 `state` (`open`, `closed`, `merged` or `unknown`, always in English), `draft` and
 `url`. A session without a pull request omits the field.
-
-A session whose pull request was recorded before its state was stored keeps its
-number with the state `unknown`. The session info that the gateways
-receive carries no pull request for such a session, so they show nothing until
-`session pr status` stores the state, draft flag and URL.
 
 ## CI loop of a session
 
@@ -378,9 +387,6 @@ at the next change or after a restart.
   created at that exact instant. A comment created before that time counts as
   seen, so deleting an earlier comment does not hide the next one. A message that
   no live session takes is not recorded, and it is retried on the next observation.
-- A state written with the former per-thread counts is converted on its first
-  observation: each thread it knows is marked at its latest comment, so nothing it
-  already held is sent again, and a thread it does not know is handed over in full.
 - The marks of a thread move only once its message is delivered. The reply
   command and the watcher share one review loop, and the observations of one
   session and pull request run one at a time on it, so two observations never
@@ -430,6 +436,20 @@ at the next change or after a restart.
   is no longer known, or the login of the posting account cannot be read or is
   empty. The reply is then not sent, and the command returns a message saying so.
   The agent can run the same command again with the same reply.
+- `session pr ready --name <session>` marks a draft pull request ready for review,
+  `session pr resolve --name <session> --thread <thread id>` resolves a review
+  thread, and `session pr comment-line --name <session> --path <file> --line <n>
+  [--side left|right] --body <text>` comments one line of the diff (the right side
+  by default). Each one asks the gate for the `write` level and refuses a session
+  whose origin is redirected, before the forge is reached. The line comment is
+  anchored at the head the host last read: when that head is not recorded, the command
+  says so; when it has moved since, the command says so and asks to read it again with
+  `session pr show`, without retrying on its own. The body, path, line, side and thread
+  id are checked before the gate is asked: the line comment is built by the contract,
+  so a path, line, side or body that it refuses never reaches the gate or the forge.
+  An agent runs the three on its own session, as it runs `session pr reply`; the
+  operator runs them on any session. A forge plugin that does not implement the
+  review port refuses all three with a message naming it.
 - If the forge clearly refuses the reply after the entry was recorded (an
   unauthorized, forbidden, not found or wrong-host answer, or a rate limit), the
   entry is removed again, by a compare-and-set retried at most 5 times. A timeout

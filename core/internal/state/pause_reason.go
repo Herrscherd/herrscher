@@ -19,11 +19,12 @@ const (
 	PausedCohortCost
 	PausedCohortTokens
 	PausedWorkdirGone
+	PausedDayCost
 )
 
 // PauseReasons lists every pause reason, in the order of their values.
 func PauseReasons() []PauseReason {
-	return []PauseReason{PausedCost, PausedTokens, PausedCohortCost, PausedCohortTokens, PausedWorkdirGone}
+	return []PauseReason{PausedCost, PausedTokens, PausedCohortCost, PausedCohortTokens, PausedWorkdirGone, PausedDayCost}
 }
 
 // String is the text form stored in the state file and shown to the operator.
@@ -41,6 +42,8 @@ func (r PauseReason) String() string {
 		return "cohort_tokens"
 	case PausedWorkdirGone:
 		return "workdir_missing"
+	case PausedDayCost:
+		return "day_cost"
 	}
 	return "pause(" + strconv.Itoa(int(r)) + ")"
 }

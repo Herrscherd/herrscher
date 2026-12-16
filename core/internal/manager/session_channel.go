@@ -100,13 +100,13 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 	case state.KindOfHome(req.home.Type).OpensChannels():
 		chID, err := req.admin.CreateUnder(ctx, req.home.ID, title)
 		if err != nil {
-			return channelSlot{}, h.failure(clitext.HostErrCreateChannel, clitext.Params{clitext.ParamErr: err.Error()}, err)
+			return channelSlot{}, h.causedBy(clitext.HostErrCreateChannel, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
 	case state.KindOfHome(req.home.Type).PostsToForum():
 		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
-			return channelSlot{}, h.failure(clitext.HostErrCreateForumPost, clitext.Params{clitext.ParamErr: err.Error()}, err)
+			return channelSlot{}, h.causedBy(clitext.HostErrCreateForumPost, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: req.home.Type}, nil
 	default:
@@ -157,10 +157,10 @@ func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
 	}
 	admin := h.adminFor(sess)
 	if admin == nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin).Error()})
+		return "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin))
 	}
 	if err := admin.Archive(ctx, sess.ChannelID); err != nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: err.Error()})
+		return "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err)
 	}
 	return ""
 }

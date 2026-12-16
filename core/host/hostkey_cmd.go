@@ -28,9 +28,9 @@ const (
 )
 
 func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("host", "trust").
+	return contracts.New("host", "trust").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostTrust).
-		ValueParam(paramName, clitext.CmdParamHostTrustName, false).
+		ValueParam(paramName, clitext.CmdParamHostSetName, false).
 		ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(trustHost(ctx, messages, cliMessages, lang, store, input))
@@ -38,12 +38,12 @@ func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 }
 
 func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("host", "set").
+	return contracts.New("host", "set").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostSet).
 		ValueParam(paramName, clitext.CmdParamHostSetName, false).
 		ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).
 		Param(paramAllowAll, clitext.CmdParamHostSetAllowAll, false).
-		ValueParam(paramMaxSessions, clitext.CmdParamHostSetMax, false).
+		ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
 		ValueParam(paramWhenFull, clitext.CmdParamHostSetWhenFull, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(setHost(cliMessages, lang, store, input))
@@ -72,15 +72,12 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	if err != nil {
 		return "", err
 	}
-	defer runner.DiscardPin(staged)
+	defer staged.Abort()
+	if commitErr := staged.Commit(); commitErr != nil {
+		return "", commitErr
+	}
 	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
 		return "", hostLookupError(store, name, "trust", updateErr)
-	}
-	if commitErr := runner.CommitPin(staged, knownHosts); commitErr != nil {
-		if _, restoreErr := store.UpdateHost(name, restorePin(host)); restoreErr != nil {
-			return "", errors.Join(commitErr, restoreErr)
-		}
-		return "", commitErr
 	}
 	return cliMessages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }
@@ -88,13 +85,6 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 func pinKey(fingerprint, knownHosts string) func(*state.Host) error {
 	return func(host *state.Host) error {
 		host.HostKey, host.KnownHosts, host.KeyChanged = fingerprint, knownHosts, ""
-		return nil
-	}
-}
-
-func restorePin(previous state.Host) func(*state.Host) error {
-	return func(host *state.Host) error {
-		host.HostKey, host.KnownHosts, host.KeyChanged = previous.HostKey, previous.KnownHosts, previous.KeyChanged
 		return nil
 	}
 }
@@ -209,8 +199,6 @@ func hostKeyStateKey(host state.Host) clitext.Key {
 	switch {
 	case host.KeyChanged != "":
 		return clitext.HostKeyStateBlocked
-	case host.HostKey == "":
-		return clitext.HostKeyStateNotPinned
 	default:
 		return clitext.HostKeyStatePinned
 	}

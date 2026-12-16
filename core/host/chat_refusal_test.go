@@ -32,7 +32,7 @@ func takenNameHub(t *testing.T, sessions ...state.Session) *hub {
 		return contracts.Result{}, &manager.SessionExistsError{Name: "revue"}
 	})
 	for idx := range sessions {
-		if err := h.st.AddSession(sessions[idx]); err != nil {
+		if err := h.st.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}

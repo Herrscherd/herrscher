@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"os"
-	"syscall"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -117,8 +115,4 @@ func closeWriteSide(conn net.Conn) error {
 		return errProxyNoHalfClose
 	}
 	return half.CloseWrite()
-}
-
-func socketAbsent(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }

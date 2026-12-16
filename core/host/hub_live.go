@@ -33,13 +33,13 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 			end := h.persists.begin()
 			defer end()
 			if err := h.st.SetProjectPinned(sess.Name, pinned); err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), "warn.session_project_pin", map[string]any{nameParam: sess.Name, detailParam: err})
+				warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), msgWarnSessionProjectPin, map[string]any{nameParam: sess.Name, detailParam: err})
 			}
 		},
 		Transcript: func(e state.TranscriptEntry) error {
 			err := h.appendTranscript(sess.Name, e)
 			if err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), "warn.session_transcript", map[string]any{nameParam: sess.Name, detailParam: err})
+				warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), msgWarnSessionTranscript, map[string]any{nameParam: sess.Name, detailParam: err})
 			}
 			return err
 		},

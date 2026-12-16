@@ -57,6 +57,7 @@ type messageError struct {
 	key    msgKey
 	params params
 	cause  error
+	detail string
 }
 
 func (e messageError) Error() string {
@@ -343,7 +344,7 @@ func credentialsError(path string, cause error) error {
 }
 
 func flagError(name, detail string) error {
-	return messageError{key: msgErrFlagValue, params: params{paramName: name, paramDetail: detail}}
+	return messageError{key: msgErrFlagValue, params: params{paramName: name}, detail: detail}
 }
 
 func missingFlagError(name string) error {

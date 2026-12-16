@@ -17,8 +17,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -49,7 +49,7 @@ func (e *proposalsFullError) Error() string {
 	return fmt.Sprintf("the family already holds %d waiting proposals", e.Limit)
 }
 
-func (e *proposalsFullError) MessageKey() string { return clitext.HostFaultConnectorProposalsFull }
+func (e *proposalsFullError) MessageKey() clitext.Key { return clitext.HostFaultConnectorProposalsFull }
 
 func (e *proposalsFullError) MessageParams() map[string]any {
 	return map[string]any{clitext.ParamCount: e.Limit}

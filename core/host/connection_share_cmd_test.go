@@ -91,7 +91,7 @@ func TestLogRefusesAUserWithoutTheManageRight(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
 	relay := shareTestRelay(t, shareTestConnection)
-	_, err := connectionLogText(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
+	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
 	if !errors.Is(err, errConnectionLogRight) {
 		t.Fatalf("err = %v, want errConnectionLogRight", err)
 	}
@@ -101,7 +101,7 @@ func TestLogAllowsTheOwner(t *testing.T) {
 	store := shareTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
 	relay := shareTestRelay(t, shareTestOwnedByAna)
-	if _, err := connectionLogText(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestOwnedByAna})); err != nil {
+	if _, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestOwnedByAna})); err != nil {
 		t.Fatalf("owner refused: %v", err)
 	}
 }
@@ -264,10 +264,10 @@ func TestSharedListJSONIsAnEmptyArrayWhenNothingIsShared(t *testing.T) {
 
 func TestRevokeBySessionAllowsThePersonOfTheSession(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	if err := store.AddSession(state.Session{Name: "s-ana", Person: "ana"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "s-ana", Person: "ana"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s-local"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s-local"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	relay := shareTestRelay(t)

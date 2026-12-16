@@ -71,7 +71,7 @@ func updateHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 func readPluginModules(messages *clitext.Messages, errOut *errwriter.Writer, dir string) ([]string, int) {
 	src, err := os.ReadFile(filepath.Join(dir, manifestFile))
 	if err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile}))
 		return nil, 1
 	}
 	mods, err := listPlugins(messages, string(src))

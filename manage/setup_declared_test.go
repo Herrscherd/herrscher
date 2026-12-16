@@ -79,7 +79,7 @@ func TestACheckThatIgnoresItsDeadlineIsAbandoned(t *testing.T) {
 		}}
 		started := time.Now()
 		got := setupProber{}.ask(t.Context(), request)
-		if got.state != probeFailed || got.params[clitext.ParamErr] != context.DeadlineExceeded.Error() || time.Since(started) != probeTimeout {
+		if got.state != probeFailed || got.cause == nil || got.cause.Error() != context.DeadlineExceeded.Error() || time.Since(started) != probeTimeout {
 			t.Fatalf("after %s, probe = %+v, want it given up on after %s", time.Since(started), got, probeTimeout)
 		}
 		close(release)

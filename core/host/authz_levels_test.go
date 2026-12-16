@@ -20,6 +20,7 @@ func TestSessionCommitAndPushResolvedArgvBindsDeclaredLevelToTheAuthzDecision(t 
 	}{
 		{[]string{"session", "commit", "--name=alpha", "--message=change", "--all"}, contracts.LevelWrite},
 		{[]string{"session", "push", "--name=alpha"}, contracts.LevelSend},
+		{[]string{"session", "revert", "--name=alpha", "--path=tracked.txt", "--hash=" + strings.Repeat("0", 40)}, contracts.LevelWrite},
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.argv[:2], " "), func(t *testing.T) {
@@ -70,6 +71,9 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 		{"Banyan", []string{"session", "send"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 		{"identité pr reply", []string{"session", "pr", "reply"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 		{"identité issue comment", []string{"session", "issue", "comment"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
+		{"identité pr ready", []string{"session", "pr", "ready"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
+		{"identité pr resolve", []string{"session", "pr", "resolve"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
+		{"identité pr comment-line", []string{"session", "pr", "comment-line"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 	}
 	for _, tc := range types {
 		declared := reg.AccessOf(tc.path)

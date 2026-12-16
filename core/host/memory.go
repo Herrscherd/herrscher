@@ -24,11 +24,11 @@ func buildFirstMemoryWithManifest(ctx context.Context, messages *hostMessages) (
 		}
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
 		if err != nil {
-			return nil, contracts.Manifest{}, wrapHost(messages, err, "memory.wrap", nil)
+			return nil, contracts.Manifest{}, wrapHost(messages, err, msgMemoryWrap, nil)
 		}
 		mem, err := plugin.Memory(ctx, cfg)
 		if err != nil {
-			return nil, contracts.Manifest{}, wrapHost(messages, err, "memory.wrap", nil)
+			return nil, contracts.Manifest{}, wrapHost(messages, err, msgMemoryWrap, nil)
 		}
 		return mem, plugin.Manifest, nil
 	}

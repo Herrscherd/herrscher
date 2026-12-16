@@ -117,7 +117,7 @@ func TestSessionCreateRejectsProjectTraversal(t *testing.T) {
 	}
 }
 
-func TestSessionCreateLegacyNoWorkspace(t *testing.T) {
+func TestSessionCreateWithoutWorkspace(t *testing.T) {
 	h, d, _, wt, _, st := newTestHandler(t, "")
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestSessionCreateLegacyNoWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(d.created) != 1 || len(wt.created) != 1 {
-		t.Fatalf("legacy create should still work: ch=%v wt=%v", d.created, wt.created)
+		t.Fatalf("create without a workspace should still work: ch=%v wt=%v", d.created, wt.created)
 	}
 }
 
@@ -195,7 +195,7 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range maxSessions {
-		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: fmt.Sprintf("s%d", i), ChannelID: fmt.Sprintf("c%d", i), Type: "text"}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: fmt.Sprintf("s%d", i), ChannelID: fmt.Sprintf("c%d", i), Type: "text"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

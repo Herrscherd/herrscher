@@ -28,7 +28,7 @@ func (h *Handler) checkSessionAccount(input contracts.Input, runtime runtimeChoi
 	}
 	if err != nil {
 		if account != explicitAccount {
-			err = h.failure(clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent, clitext.ParamErr: err.Error()}, err)
+			err = h.causedBy(clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent}, err)
 		}
 		return "", "", err
 	}

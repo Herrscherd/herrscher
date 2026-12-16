@@ -47,7 +47,7 @@ func peerAddVerbs(t *testing.T) (*connectorVerbs, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "worker"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())

@@ -9,22 +9,22 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func TestLegacyPullRequestNumberLoadsWithoutAState(t *testing.T) {
+func TestAPullRequestNumberWithoutItsStateIsUnknown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)
 	got, ok := s.FindSession("main")
 	if !ok {
-		t.Fatal("legacy session did not load")
+		t.Fatal("session main did not load")
 	}
 	record := got.PullRequestRecord()
 	if record.Number != 42 {
-		t.Fatalf("legacy pull request number = %d, want 42", record.Number)
+		t.Fatalf("pull request number = %d, want 42", record.Number)
 	}
 	if record.Known() {
-		t.Fatalf("legacy record %+v reports a known state, want unknown", record)
+		t.Fatalf("record %+v reports a known state, want unknown", record)
 	}
 }
 
@@ -54,7 +54,7 @@ func TestPullRequestRecordIsKnownOnlyWithANumberAndAForgeState(t *testing.T) {
 func TestRefreshPullRequestReplacesStateDraftAndURL(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen, Draft: true, URL: "https://example.test/pull/7"}))
 
 	refreshed := PullRequestRecord{Number: 7, State: contracts.PullRequestMerged, Draft: false, URL: "https://example.test/pull/7/merged"}
@@ -70,7 +70,7 @@ func TestRefreshPullRequestReplacesStateDraftAndURL(t *testing.T) {
 
 func TestRefreshPullRequestRefusesAnotherNumber(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
 	err := s.RefreshPullRequest("main", PullRequestRecord{Number: 8, State: contracts.PullRequestClosed})
@@ -84,7 +84,7 @@ func TestRefreshPullRequestRefusesAnotherNumber(t *testing.T) {
 
 func TestRefreshPullRequestRollsBackWhenSaveFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	original := PullRequestRecord{Number: 7, State: contracts.PullRequestOpen, Draft: true, URL: "https://example.test/pull/7"}
 	must(t, s.RecordPullRequest("main", original))
 	s.write = failEveryWrite
@@ -101,7 +101,7 @@ func TestRefreshPullRequestRollsBackWhenSaveFails(t *testing.T) {
 func TestRefreshPullRequestWithTheSameRecordDoesNotSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	record := PullRequestRecord{Number: 7, State: contracts.PullRequestOpen, URL: "https://example.test/pull/7"}
 	must(t, s.RecordPullRequest("main", record))
 

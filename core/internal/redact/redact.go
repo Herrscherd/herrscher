@@ -34,11 +34,15 @@ type rule struct {
 
 var rules = []rule{
 	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`},
-	{regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
 	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
-	{regexp.MustCompile(`(?i)(x-api-key:\s*)[^\s"']+`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask},
 }
+
+// TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.
+const TruncatedMarker = "… (truncated)"
 
 const gluedMinPrefixLen = 4
 
@@ -77,9 +81,9 @@ func shortShapeBody() string {
 	return "(?:" + strings.Join(alternatives, "|") + ")"
 }
 
-func shapeSources() []string {
+func shapeSources(prefixes []string) []string {
 	var glued, short []string
-	for _, prefix := range shapePrefixes() {
+	for _, prefix := range prefixes {
 		if len(prefix) >= gluedMinPrefixLen {
 			glued = append(glued, prefix)
 		} else {
@@ -95,38 +99,44 @@ func shapeSources() []string {
 
 var shapeMemo struct {
 	mu       sync.Mutex
-	source   string
+	prefixes []string
 	compiled []*regexp.Regexp
 }
 
 // ShapeRegexps returns the matchers of the token forms masked everywhere: group 1 is the character before a token, group 2 the token. They are compiled once per declared set of shapes.
 func ShapeRegexps() []*regexp.Regexp {
-	sources := shapeSources()
-	source := strings.Join(sources, "\n")
+	prefixes := shapePrefixes()
 	shapeMemo.mu.Lock()
 	defer shapeMemo.mu.Unlock()
-	if shapeMemo.compiled == nil || shapeMemo.source != source {
+	if shapeMemo.compiled == nil || !slices.Equal(shapeMemo.prefixes, prefixes) {
+		sources := shapeSources(prefixes)
 		compiled := make([]*regexp.Regexp, 0, len(sources))
 		for _, s := range sources {
 			compiled = append(compiled, regexp.MustCompile(s))
 		}
 		shapeMemo.compiled = compiled
-		shapeMemo.source = source
+		shapeMemo.prefixes = prefixes
 	}
 	return shapeMemo.compiled
 }
 
-// Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.
-func Output(b []byte) string {
-	text := strings.TrimSpace(string(b))
+// Mask masks credential-shaped substrings in b without trimming or capping it.
+func Mask(b []byte) string {
+	text := string(b)
 	for _, r := range rules {
 		text = r.re.ReplaceAllString(text, r.repl)
 	}
 	for _, re := range ShapeRegexps() {
 		text = re.ReplaceAllString(text, `${1}`+mask)
 	}
+	return text
+}
+
+// Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.
+func Output(b []byte) string {
+	text := strings.TrimSpace(Mask(b))
 	if rs := []rune(text); len(rs) > maxOutputRunes {
-		text = string(rs[:maxOutputRunes]) + "… (truncated)"
+		text = string(rs[:maxOutputRunes]) + TruncatedMarker
 	}
 	return text
 }

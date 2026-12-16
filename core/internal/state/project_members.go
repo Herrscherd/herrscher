@@ -260,7 +260,7 @@ func (s *State) ProjectVisibleTo(project, person string) bool {
 	return member
 }
 
-// ProjectHostFor returns the host a session in the project runs on. An empty request takes the project's first host. A project that names no host accepts any request, as before hosts were declared.
+// ProjectHostFor returns the host a session in the project runs on. An empty request takes the project's first host. A project that names no host accepts any request.
 func (s *State) ProjectHostFor(project, requested string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

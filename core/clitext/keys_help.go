@@ -31,6 +31,7 @@ const (
 	CmdHelpApproveAllow                   = "cli.help.cmd.approve.allow"
 	CmdHelpApproveAsk                     = "cli.help.cmd.approve.ask"
 	CmdHelpApproveDeny                    = "cli.help.cmd.approve.deny"
+	CmdHelpApproveGranted                 = "cli.help.cmd.approve.granted"
 	CmdHelpApproveList                    = "cli.help.cmd.approve.list"
 	CmdHelpApproveMode                    = "cli.help.cmd.approve.mode"
 	CmdHelpApproveRule                    = "cli.help.cmd.approve.rule"
@@ -138,7 +139,6 @@ const (
 	CmdParamAgentCreateName               = "cli.help.param.agent.create.name"
 	CmdParamAgentCreateSoul               = "cli.help.param.agent.create.soul"
 	CmdParamAgentCreateTags               = "cli.help.param.agent.create.tags"
-	CmdParamAgentSetSoulName              = "cli.help.param.agent.set_soul.name"
 	CmdParamAgentSetSoulSoul              = "cli.help.param.agent.set_soul.soul"
 	CmdParamAgentSetReplyName             = "cli.help.param.agent.set_reply.name"
 	CmdParamAgentSetReplyRule             = "cli.help.param.agent.set_reply.rule"
@@ -149,7 +149,6 @@ const (
 	CmdParamApproveAskSession             = "cli.help.param.approve.ask.session"
 	CmdParamApproveAskSubject             = "cli.help.param.approve.ask.subject"
 	CmdParamApproveAskTool                = "cli.help.param.approve.ask.tool"
-	CmdParamApproveDenyID                 = "cli.help.param.approve.deny.id"
 	CmdParamApproveDenyReason             = "cli.help.param.approve.deny.reason"
 	CmdParamApproveModeMode               = "cli.help.param.approve.mode.mode"
 	CmdParamApproveModeSession            = "cli.help.param.approve.mode.session"
@@ -159,12 +158,8 @@ const (
 	CmdParamHostAddSSH                    = "cli.help.param.host.add.ssh"
 	CmdParamHostAddWorkspace              = "cli.help.param.host.add.workspace"
 	CmdParamHostCheckName                 = "cli.help.param.host.check.name"
-	CmdParamHostProvisionName             = "cli.help.param.host.provision.name"
-	CmdParamHostRmName                    = "cli.help.param.host.rm.name"
-	CmdParamMemoryForgetKey               = "cli.help.param.memory.forget.key"
 	CmdParamMemoryLocateKey               = "cli.help.param.memory.locate.key"
 	CmdParamMemoryRecordBody              = "cli.help.param.memory.record.body"
-	CmdParamMemoryRecordKey               = "cli.help.param.memory.record.key"
 	CmdParamMemoryRecordKind              = "cli.help.param.memory.record.kind"
 	CmdParamMemoryRecordTitle             = "cli.help.param.memory.record.title"
 	CmdParamMemorySearchLimit             = "cli.help.param.memory.search.limit"
@@ -180,7 +175,6 @@ const (
 	CmdParamRoleGrantRole                 = "cli.help.param.role.grant.role"
 	CmdParamRoleMapGroup                  = "cli.help.param.role.map.group"
 	CmdParamRoleMapRole                   = "cli.help.param.role.map.role"
-	CmdParamRoleRevokePrincipal           = "cli.help.param.role.revoke.principal"
 	CmdParamRoleShowPrincipal             = "cli.help.param.role.show.principal"
 	CmdParamScheduleAddAgent              = "cli.help.param.schedule.add.agent"
 	CmdParamScheduleAddCron               = "cli.help.param.schedule.add.cron"
@@ -191,18 +185,10 @@ const (
 	CmdParamScheduleAddSession            = "cli.help.param.schedule.add.session"
 	CmdParamScheduleAddTask               = "cli.help.param.schedule.add.task"
 	CmdParamScheduleName                  = "cli.help.param.schedule.name"
-	CmdParamScheduleRmName                = "cli.help.param.schedule.rm.name"
-	CmdParamScheduleRunName               = "cli.help.param.schedule.run.name"
 	CmdParamServiceUpdateNoPull           = "cli.help.param.service.update.no-pull"
-	CmdParamSessionAccountsName           = "cli.help.param.session.accounts.name"
-	CmdParamSessionArchiveName            = "cli.help.param.session.archive.name"
-	CmdParamSessionCheckpointsName        = "cli.help.param.session.checkpoints.name"
+	CmdParamSessionName                   = "cli.help.param.session.name"
 	CmdParamSessionCloseForce             = "cli.help.param.session.close.force"
-	CmdParamSessionCloseName              = "cli.help.param.session.close.name"
 	CmdParamSessionCompactInstruction     = "cli.help.param.session.compact.instruction"
-	CmdParamSessionCompactName            = "cli.help.param.session.compact.name"
-	CmdParamSessionCompactOrigin          = "cli.help.param.session.compact.origin"
-	CmdParamSessionContextName            = "cli.help.param.session.context.name"
 	CmdParamSessionCreateAccount          = "cli.help.param.session.create.account"
 	CmdParamSessionCreateAgent            = "cli.help.param.session.create.agent"
 	CmdParamSessionCreateApprovals        = "cli.help.param.session.create.approvals"
@@ -232,11 +218,8 @@ const (
 	CmdParamSessionCreateTerminalOnly     = "cli.help.param.session.create.terminal-only"
 	CmdParamSessionCreateTokCap           = "cli.help.param.session.create.token-cap"
 	CmdParamSessionCreateUnder            = "cli.help.param.session.create.under"
-	CmdParamSessionCreateVendor           = "cli.help.param.session.create.vendor"
 	CmdParamSessionForkAs                 = "cli.help.param.session.fork.as"
 	CmdParamSessionForkName               = "cli.help.param.session.fork.name"
-	CmdParamSessionForkTo                 = "cli.help.param.session.fork.to"
-	CmdParamSessionGetModeName            = "cli.help.param.session.get_mode.name"
 	CmdParamSessionHandoffAccount         = "cli.help.param.session.handoff.account"
 	CmdParamSessionHandoffChannelID       = "cli.help.param.session.handoff.channel-id"
 	CmdParamSessionHandoffModel           = "cli.help.param.session.handoff.model"
@@ -246,61 +229,40 @@ const (
 	CmdParamSessionHandoffTo              = "cli.help.param.session.handoff.to"
 	CmdParamSessionHandoffUnder           = "cli.help.param.session.handoff.under"
 	CmdParamSessionHandoffVendor          = "cli.help.param.session.handoff.vendor"
-	CmdParamSessionInterruptName          = "cli.help.param.session.interrupt.name"
 	CmdParamSessionLogLimit               = "cli.help.param.session.log.limit"
-	CmdParamSessionLogName                = "cli.help.param.session.log.name"
-	CmdParamSessionPickName               = "cli.help.param.session.pick.name"
 	CmdParamSessionPickValue              = "cli.help.param.session.pick.value"
-	CmdParamSessionRenameName             = "cli.help.param.session.rename.name"
 	CmdParamSessionRenameTo               = "cli.help.param.session.rename.to"
-	CmdParamSessionResumeName             = "cli.help.param.session.resume.name"
-	CmdParamSessionRewindName             = "cli.help.param.session.rewind.name"
 	CmdParamSessionRewindTo               = "cli.help.param.session.rewind.to"
 	CmdParamSessionRewindWhat             = "cli.help.param.session.rewind.what"
-	CmdParamSessionScrollbackName         = "cli.help.param.session.scrollback.name"
-	CmdParamSessionWatchName              = "cli.help.param.session.watch.name"
 	CmdParamSessionWatchSince             = "cli.help.param.session.watch.since"
 	CmdParamSessionWatchHistory           = "cli.help.param.session.watch.history"
 	CmdParamSessionWatchSinceTurn         = "cli.help.param.session.watch.since_turn"
-	CmdParamSessionHistoryName            = "cli.help.param.session.history.name"
 	CmdParamSessionHistorySince           = "cli.help.param.session.history.since"
-	CmdParamSessionSeedName               = "cli.help.param.session.seed.name"
 	CmdParamSessionSeedTask               = "cli.help.param.session.seed.task"
 	CmdParamSessionSeedTimeout            = "cli.help.param.session.seed.timeout"
 	CmdParamSessionSeedTurnID             = "cli.help.param.session.seed.turn-id"
-	CmdParamSessionSeenName               = "cli.help.param.session.seen.name"
 	CmdParamSessionSendAttachments        = "cli.help.param.session.send.attachments"
 	CmdParamSessionSendAuthor             = "cli.help.param.session.send.author"
-	CmdParamSessionSendName               = "cli.help.param.session.send.name"
 	CmdParamSessionSendOrigin             = "cli.help.param.session.send.origin"
 	CmdParamSessionSendText               = "cli.help.param.session.send.text"
 	CmdParamSessionSetAccountFresh        = "cli.help.param.session.set_account.fresh"
-	CmdParamSessionSetAccountName         = "cli.help.param.session.set_account.name"
 	CmdParamSessionSetAccountProfile      = "cli.help.param.session.set_account.profile"
 	CmdParamSessionSetBudgetCohortCostCap = "cli.help.param.session.set_budget.cohort-cost-cap"
 	CmdParamSessionSetBudgetCohortTokCap  = "cli.help.param.session.set_budget.cohort-token-cap"
 	CmdParamSessionSetBudgetCostCap       = "cli.help.param.session.set_budget.cost-cap"
-	CmdParamSessionSetBudgetName          = "cli.help.param.session.set_budget.name"
 	CmdParamSessionSetBudgetScope         = "cli.help.param.session.set_budget.scope"
 	CmdParamSessionSetBudgetTokCap        = "cli.help.param.session.set_budget.token-cap"
-	CmdParamSessionSetCompactName         = "cli.help.param.session.set_compact.name"
 	CmdParamSessionSetCompactPercent      = "cli.help.param.session.set_compact.percent"
 	CmdParamSessionSetModeMode            = "cli.help.param.session.set_mode.mode"
-	CmdParamSessionSetModeName            = "cli.help.param.session.set_mode.name"
 	CmdParamSessionShellCmd               = "cli.help.param.session.shell.cmd"
-	CmdParamSessionShellName              = "cli.help.param.session.shell.name"
 	CmdParamSessionSwitchCmd              = "cli.help.param.session.switch.cmd"
 	CmdParamSessionSwitchHandoff          = "cli.help.param.session.switch.handoff"
 	CmdParamSessionSwitchModel            = "cli.help.param.session.switch.model"
-	CmdParamSessionSwitchName             = "cli.help.param.session.switch.name"
 	CmdParamSessionSwitchVendor           = "cli.help.param.session.switch.vendor"
-	CmdParamSessionUndoName               = "cli.help.param.session.undo.name"
-	CmdParamSessionWhoName                = "cli.help.param.session.who.name"
 	CmdParamSetHomeChannel                = "cli.help.param.set.home.channel"
 	CmdParamSetSourcePath                 = "cli.help.param.set.source.path"
 	CmdParamSetLangLang                   = "cli.help.param.set.lang.lang"
 	CmdParamSessionLangLang               = "cli.help.param.session.lang.lang"
-	CmdParamSessionLangName               = "cli.help.param.session.lang.name"
 	CmdParamSkillListLimit                = "cli.help.param.skill.list.limit"
 )
 
@@ -328,12 +290,13 @@ func helpKeys() map[Key][]string {
 		CmdHelpApproveAllow:                   nil,
 		CmdHelpApproveAsk:                     nil,
 		CmdHelpApproveDeny:                    nil,
+		CmdHelpApproveGranted:                 nil,
 		CmdHelpApproveList:                    nil,
 		CmdHelpApproveMode:                    {ParamModes},
 		CmdHelpApproveRule:                    nil,
 		CmdHelpApproveRules:                   nil,
 		CmdHelpCommands:                       nil,
-		CmdHelpCommandsWarning:                {ParamErr},
+		CmdHelpCommandsWarning:                nil,
 		CmdHelpHostAdd:                        nil,
 		CmdHelpHostCheck:                      nil,
 		CmdHelpHostList:                       nil,
@@ -435,7 +398,6 @@ func helpKeys() map[Key][]string {
 		CmdParamAgentCreateName:               nil,
 		CmdParamAgentCreateSoul:               nil,
 		CmdParamAgentCreateTags:               nil,
-		CmdParamAgentSetSoulName:              nil,
 		CmdParamAgentSetSoulSoul:              nil,
 		CmdParamAgentName:                     nil,
 		CmdParamAgentNewName:                  nil,
@@ -453,7 +415,6 @@ func helpKeys() map[Key][]string {
 		CmdParamApproveAskSession:             nil,
 		CmdParamApproveAskSubject:             nil,
 		CmdParamApproveAskTool:                nil,
-		CmdParamApproveDenyID:                 nil,
 		CmdParamApproveDenyReason:             nil,
 		CmdParamApproveModeMode:               {ParamModes},
 		CmdParamApproveModeSession:            nil,
@@ -463,12 +424,8 @@ func helpKeys() map[Key][]string {
 		CmdParamHostAddSSH:                    nil,
 		CmdParamHostAddWorkspace:              nil,
 		CmdParamHostCheckName:                 nil,
-		CmdParamHostProvisionName:             nil,
-		CmdParamHostRmName:                    nil,
-		CmdParamMemoryForgetKey:               nil,
 		CmdParamMemoryLocateKey:               nil,
 		CmdParamMemoryRecordBody:              nil,
-		CmdParamMemoryRecordKey:               nil,
 		CmdParamMemoryRecordKind:              nil,
 		CmdParamMemoryRecordTitle:             nil,
 		CmdParamMemorySearchLimit:             nil,
@@ -484,7 +441,6 @@ func helpKeys() map[Key][]string {
 		CmdParamRoleGrantRole:                 {"Roles"},
 		CmdParamRoleMapGroup:                  nil,
 		CmdParamRoleMapRole:                   {"Roles"},
-		CmdParamRoleRevokePrincipal:           nil,
 		CmdParamRoleShowPrincipal:             nil,
 		CmdParamScheduleAddAgent:              nil,
 		CmdParamScheduleAddCron:               nil,
@@ -495,18 +451,10 @@ func helpKeys() map[Key][]string {
 		CmdParamScheduleAddSession:            nil,
 		CmdParamScheduleAddTask:               nil,
 		CmdParamScheduleName:                  nil,
-		CmdParamScheduleRmName:                nil,
-		CmdParamScheduleRunName:               nil,
 		CmdParamServiceUpdateNoPull:           nil,
-		CmdParamSessionAccountsName:           nil,
-		CmdParamSessionArchiveName:            nil,
-		CmdParamSessionCheckpointsName:        nil,
+		CmdParamSessionName:                   nil,
 		CmdParamSessionCloseForce:             nil,
-		CmdParamSessionCloseName:              nil,
 		CmdParamSessionCompactInstruction:     nil,
-		CmdParamSessionCompactName:            nil,
-		CmdParamSessionCompactOrigin:          nil,
-		CmdParamSessionContextName:            nil,
 		CmdParamSessionCreateAccount:          nil,
 		CmdParamSessionCreateAgent:            nil,
 		CmdParamSessionCreateApprovals:        {ParamModes},
@@ -536,11 +484,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCreateTerminalOnly:     nil,
 		CmdParamSessionCreateTokCap:           nil,
 		CmdParamSessionCreateUnder:            nil,
-		CmdParamSessionCreateVendor:           nil,
 		CmdParamSessionForkAs:                 nil,
 		CmdParamSessionForkName:               nil,
-		CmdParamSessionForkTo:                 nil,
-		CmdParamSessionGetModeName:            nil,
 		CmdParamSessionHandoffAccount:         nil,
 		CmdParamSessionHandoffChannelID:       nil,
 		CmdParamSessionHandoffModel:           nil,
@@ -550,61 +495,40 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionHandoffTo:              nil,
 		CmdParamSessionHandoffUnder:           nil,
 		CmdParamSessionHandoffVendor:          nil,
-		CmdParamSessionInterruptName:          nil,
 		CmdParamSessionLogLimit:               nil,
-		CmdParamSessionLogName:                nil,
-		CmdParamSessionPickName:               nil,
 		CmdParamSessionPickValue:              nil,
-		CmdParamSessionRenameName:             nil,
 		CmdParamSessionRenameTo:               nil,
-		CmdParamSessionResumeName:             nil,
-		CmdParamSessionRewindName:             nil,
 		CmdParamSessionRewindTo:               nil,
-		CmdParamSessionRewindWhat:             {ParamChoices},
-		CmdParamSessionScrollbackName:         nil,
-		CmdParamSessionWatchName:              nil,
+		CmdParamSessionRewindWhat:             nil,
 		CmdParamSessionWatchSince:             nil,
 		CmdParamSessionWatchHistory:           nil,
 		CmdParamSessionWatchSinceTurn:         nil,
-		CmdParamSessionHistoryName:            nil,
 		CmdParamSessionHistorySince:           nil,
-		CmdParamSessionSeedName:               nil,
 		CmdParamSessionSeedTask:               nil,
 		CmdParamSessionSeedTimeout:            nil,
 		CmdParamSessionSeedTurnID:             nil,
-		CmdParamSessionSeenName:               nil,
 		CmdParamSessionSendAttachments:        nil,
 		CmdParamSessionSendAuthor:             nil,
-		CmdParamSessionSendName:               nil,
 		CmdParamSessionSendOrigin:             nil,
 		CmdParamSessionSendText:               nil,
 		CmdParamSessionSetAccountFresh:        nil,
-		CmdParamSessionSetAccountName:         nil,
 		CmdParamSessionSetAccountProfile:      nil,
 		CmdParamSessionSetBudgetCohortCostCap: nil,
 		CmdParamSessionSetBudgetCohortTokCap:  nil,
 		CmdParamSessionSetBudgetCostCap:       nil,
-		CmdParamSessionSetBudgetName:          nil,
 		CmdParamSessionSetBudgetScope:         nil,
 		CmdParamSessionSetBudgetTokCap:        nil,
-		CmdParamSessionSetCompactName:         nil,
 		CmdParamSessionSetCompactPercent:      nil,
 		CmdParamSessionSetModeMode:            {ParamModes},
-		CmdParamSessionSetModeName:            nil,
 		CmdParamSessionShellCmd:               nil,
-		CmdParamSessionShellName:              nil,
 		CmdParamSessionSwitchCmd:              nil,
 		CmdParamSessionSwitchHandoff:          {ParamChoices},
 		CmdParamSessionSwitchModel:            nil,
-		CmdParamSessionSwitchName:             nil,
 		CmdParamSessionSwitchVendor:           nil,
-		CmdParamSessionUndoName:               nil,
-		CmdParamSessionWhoName:                nil,
 		CmdParamSetHomeChannel:                nil,
 		CmdParamSetSourcePath:                 nil,
-		CmdParamSetLangLang:                   {ParamChoices},
-		CmdParamSessionLangLang:               {ParamChoices},
-		CmdParamSessionLangName:               nil,
+		CmdParamSetLangLang:                   nil,
+		CmdParamSessionLangLang:               nil,
 		CmdParamSkillListLimit:                nil,
 	}
 }

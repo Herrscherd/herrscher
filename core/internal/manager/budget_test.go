@@ -193,3 +193,68 @@ func TestSessionBudgetGate_CheckReadsNoCohortMemberWithoutACohortCap(t *testing.
 		t.Fatalf("Tally after a Check with no cohort cap = %v, want 6: the gate read a cohort member it had no cohort cap to weigh", got)
 	}
 }
+
+func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.ConnectionMarks = []state.ConnectionMark{{ID: "sub", Subscription: true}}
+	st.Sessions = []state.Session{{Name: "game", Connection: "sub", TokenCap: 100}}
+	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "game"), state.TranscriptEntry{
+		Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", TokensIn: 60, TokensOut: 40,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
+		t.Fatal(err)
+	}
+	off := h.BudgetGate().Check("game")
+	if off.Reason != "" || off.Headroom != 100 || !off.Capped {
+		t.Fatalf("switch off: check = %+v, want no reason, headroom 100, capped", off)
+	}
+	sess, _ := st.FindSession("game")
+	if sess.PausedReason != "" {
+		t.Fatalf("switch off: PausedReason = %q, want none", sess.PausedReason)
+	}
+
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
+		t.Fatal(err)
+	}
+	if on := h.BudgetGate().Check("game"); on.Reason != "tokens" {
+		t.Fatalf("switch on: reason = %q, want tokens", on.Reason)
+	}
+}
+
+func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.ConnectionMarks = []state.ConnectionMark{{ID: "api"}, {ID: "sub", Subscription: true}}
+	st.Sessions = []state.Session{
+		{Name: "parent", Connection: "api", CohortTokenCap: 100},
+		{Name: "child", Parent: "parent", Connection: "sub"},
+	}
+	for _, s := range []struct {
+		name string
+		in   int
+	}{{"parent", 20}, {"child", 80}} {
+		if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), s.name), state.TranscriptEntry{
+			Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", TokensIn: s.in,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
+		t.Fatal(err)
+	}
+	off := h.BudgetGate().Check("parent")
+	if off.Reason != "" || off.Headroom != 80 {
+		t.Fatalf("switch off: check = %+v, want no reason, cohort headroom 80", off)
+	}
+
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
+		t.Fatal(err)
+	}
+	on := h.BudgetGate().Check("parent")
+	if on.Reason != "cohort_tokens" || on.Headroom != 0 {
+		t.Fatalf("switch on: check = %+v, want cohort_tokens with no headroom", on)
+	}
+}

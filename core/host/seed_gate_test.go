@@ -54,10 +54,10 @@ func TestARefusedDeliveryWarnsOncePerKindWithTheSession(t *testing.T) {
 	gate := newSeedGate(newHostMessages(), "window", &warned, fixedLanguageSource(i18n.English))
 	gate.shut()
 	refused := func() { t.Fatal("a delivery reached the session after the gate shut") }
-	gate.admit(lateEventKey, refused)
-	gate.admit(lateEventKey, refused)
-	gate.admit(lateResumeKey, refused)
-	gate.admit(lateResumeKey, refused)
+	gate.admit(msgSeedLateEvent, refused)
+	gate.admit(msgSeedLateEvent, refused)
+	gate.admit(msgSeedLateResume, refused)
+	gate.admit(msgSeedLateResume, refused)
 
 	lines := strings.Split(strings.TrimSuffix(warned.String(), "\n"), "\n")
 	if len(lines) != 2 {
@@ -87,7 +87,7 @@ func TestConsolidationRunsWithTheGateShut(t *testing.T) {
 	gate := newSeedGate(newHostMessages(), "window", io.Discard, fixedLanguageSource(i18n.English))
 	delivered := false
 	orch := probeOrchestrator{consolidate: func(context.Context) error {
-		gate.admit(lateEventKey, func() { delivered = true })
+		gate.admit(msgSeedLateEvent, func() { delivered = true })
 		return nil
 	}}
 	consolidateOneShot(context.Background(), orch, gate, state.Session{Person: state.LocalPersonID, Name: "window"}, newHostMessages(), io.Discard, fixedLanguageSource(i18n.English))

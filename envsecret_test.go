@@ -19,7 +19,7 @@ func TestVaultSecretsAreLoadedIntoTheEnvironmentAtStart(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	const name = "HERRSCHER_TEST_VAULT_TOKEN"
 	unsetEnv(t, name)
-	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Editor) error {
 		return opened.Set(vault.EnvName(name), vault.EnvKind, envSecretSentinel)
 	}); err != nil {
 		t.Fatal(err)

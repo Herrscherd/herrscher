@@ -25,7 +25,7 @@ func TestForgetHostKeepsItsPinWhenTheStateCannotSave(t *testing.T) {
 	if err := os.WriteFile(knownHosts, []byte("pin\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", KnownHosts: knownHosts}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", KnownHosts: knownHosts}); err != nil {
 		t.Fatal(err)
 	}
 	stateFails.Store(true)

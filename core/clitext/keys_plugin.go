@@ -21,9 +21,9 @@ func pluginKeys() map[Key][]string {
 		PluginHostFlagInstance:   nil,
 		PluginHostUnsupported:    {ParamCategory},
 		PluginHostNoSkeleton:     {ParamCategory},
-		PluginHostFailed:         {ParamErr},
-		PluginHostOrchestrator:   {ParamErr},
-		PluginHostBackend:        {ParamErr},
+		PluginHostFailed:         nil,
+		PluginHostOrchestrator:   nil,
+		PluginHostBackend:        nil,
 		PluginHostNoOrchestrator: nil,
 		PluginHostNoBackend:      nil,
 	}

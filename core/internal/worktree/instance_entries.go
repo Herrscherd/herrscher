@@ -26,11 +26,11 @@ func (w *Worktreer) ForeignInstanceEntries(ctx context.Context, repo string, own
 	}
 	folder, err := canonicalPathForComparison(filepath.Join(repo, sessionsDir, w.instanceID))
 	if err != nil {
-		return nil, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(repo), clitext.ParamErr: err}, err)
+		return nil, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(repo)}, err)
 	}
 	owned, err := canonicalPaths(ownedPaths)
 	if err != nil {
-		return nil, NewFailure(w.messages, clitext.WorktreeResolveRegistered, clitext.Params{clitext.ParamErr: err}, err)
+		return nil, NewFailure(w.messages, clitext.WorktreeResolveRegistered, clitext.Params{}, err)
 	}
 	branches := make(map[string]bool, len(ownedBranches))
 	for _, branch := range ownedBranches {
@@ -57,7 +57,7 @@ func (w *Worktreer) foreignInstanceBranches(ctx context.Context, repo string, ow
 	prefix := "refs/heads/" + branchPrefix + w.instanceID + "/"
 	out, err := gitenv.Command(ctx, "-C", repo, "for-each-ref", "--format=%(refname)", prefix).CombinedOutput()
 	if err != nil {
-		return nil, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
+		return nil, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 	}
 	var foreign []string
 	for ref := range strings.Lines(string(out)) {
@@ -72,7 +72,7 @@ func (w *Worktreer) foreignInstanceBranches(ctx context.Context, repo string, ow
 func (w *Worktreer) registeredEntries(ctx context.Context, repo string) ([]registeredEntry, error) {
 	out, err := gitenv.Command(ctx, "-C", repo, subWorktree, "list", "--porcelain", "-z").CombinedOutput()
 	if err != nil {
-		return nil, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
+		return nil, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 	}
 	var entries []registeredEntry
 	for _, field := range bytes.Split(out, []byte{0}) {
@@ -80,7 +80,7 @@ func (w *Worktreer) registeredEntries(ctx context.Context, repo string) ([]regis
 		if path, ok := strings.CutPrefix(line, "worktree "); ok {
 			canonical, resolveErr := canonicalPathForComparison(filepath.FromSlash(path))
 			if resolveErr != nil {
-				return nil, NewFailure(w.messages, clitext.WorktreeResolveRegistered, clitext.Params{clitext.ParamErr: resolveErr}, resolveErr)
+				return nil, NewFailure(w.messages, clitext.WorktreeResolveRegistered, clitext.Params{}, resolveErr)
 			}
 			entries = append(entries, registeredEntry{path: canonical})
 			continue

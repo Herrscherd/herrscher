@@ -62,10 +62,10 @@ func (f *slotHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*st
 
 func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "live", Host: "build1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "live", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "build1", Archived: true}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "build1", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
@@ -87,7 +87,7 @@ func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
 
 func TestResumeOfALiveSessionTakesNoNewPlace(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "live", Host: "build1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "live", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
@@ -98,7 +98,7 @@ func TestResumeOfALiveSessionTakesNoNewPlace(t *testing.T) {
 
 func TestResumeOfAnArchivedSessionWithRoomGoesLive(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "build1", Archived: true}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "build1", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})

@@ -48,7 +48,6 @@ const (
 	SetupLoginUnfinished      = "cli.setup.login_unfinished"
 	SetupCLIMissing           = "cli.setup.cli_missing"
 	SetupKeyEmpty             = "cli.setup.key_empty"
-	SetupMemorySub            = "cli.setup.memory.sub"
 	SetupRouteSub             = "cli.setup.route.sub"
 	SetupRoutePolicy          = "cli.setup.route.policy"
 	SetupRouteModel           = "cli.setup.route.model"
@@ -61,7 +60,6 @@ const (
 	SetupReviewSub            = "cli.setup.review.sub"
 	SetupReviewPlugins        = "cli.setup.review.plugins"
 	SetupReviewBinary         = "cli.setup.review.binary"
-	SetupReviewSettings       = "cli.setup.review.settings"
 	SetupReviewNoChange       = "cli.setup.review.no_change"
 	SetupReviewUnset          = "cli.setup.review.unset"
 	SetupReviewWarnings       = "cli.setup.review.warnings"
@@ -70,7 +68,6 @@ const (
 	SetupReviewSave           = "cli.setup.review.save"
 	SetupContinue             = "cli.setup.continue"
 	SetupInstallSub           = "cli.setup.install.sub"
-	SetupStepEnv              = "cli.setup.step.env"
 	SetupStepPlugins          = "cli.setup.step.plugins"
 	SetupInstallDone          = "cli.setup.install.done"
 	SetupInstallStart         = "cli.setup.install.start"
@@ -79,6 +76,7 @@ const (
 	SetupInstallStopping      = "cli.setup.install.stopping"
 	SetupInstallNotRestored   = "cli.setup.install.not_restored"
 	SetupStepBinary           = "cli.setup.step.binary"
+	SetupStepSecrets          = "cli.setup.step.secrets"
 	SetupTrialTitle           = "cli.setup.trial.title"
 	SetupTrialStep            = "cli.setup.trial.step"
 	SetupTrialFailed          = "cli.setup.trial.failed"
@@ -86,7 +84,6 @@ const (
 	SetupTrialRemedy          = "cli.setup.trial.remedy"
 	SetupTrialNotStopped      = "cli.setup.trial.not_stopped"
 	SetupHubSub               = "cli.setup.hub.sub"
-	SetupHubModules           = "cli.setup.hub.modules"
 	SetupHubConfigured        = "cli.setup.hub.configured"
 	SetupHubMissing           = "cli.setup.hub.missing"
 	SetupHubUnchecked         = "cli.setup.hub.unchecked"
@@ -99,7 +96,6 @@ const (
 	SetupConnectionsSub       = "cli.setup.connections.sub"
 	SetupConnectionsSkip      = "cli.setup.connections.skip"
 	SetupForgeConnected       = "cli.setup.forge.connected"
-	SetupForgeNotConnected    = "cli.setup.forge.not_connected"
 	SetupForgeConnect         = "cli.setup.forge.connect"
 	SetupForgeInstall         = "cli.setup.forge.install"
 	SetupForgeFailed          = "cli.setup.forge.failed"
@@ -128,7 +124,7 @@ func setupKeys() map[Key][]string {
 		SetupNeedsTerminal:        nil,
 		SetupStackTakesNoSection:  {ParamName},
 		SetupStackFlagNeedsYes:    {ParamName},
-		SetupFailed:               {ParamErr},
+		SetupFailed:               nil,
 		SetupTitle:                nil,
 		SetupLabelHost:            nil,
 		SetupLabelSettings:        nil,
@@ -169,20 +165,18 @@ func setupKeys() map[Key][]string {
 		SetupLoginUnfinished:      nil,
 		SetupCLIMissing:           {ParamName},
 		SetupKeyEmpty:             nil,
-		SetupMemorySub:            nil,
 		SetupRouteSub:             nil,
 		SetupRoutePolicy:          nil,
 		SetupRouteModel:           nil,
 		SetupRouteNoModel:         nil,
 		SetupRoutePolicyAll:       nil,
 		SetupRouteLang:            nil,
-		SetupRouteCatalogFailed:   {ParamErr},
+		SetupRouteCatalogFailed:   nil,
 		SetupLangEnglish:          nil,
 		SetupLangFrench:           nil,
 		SetupReviewSub:            nil,
 		SetupReviewPlugins:        {ParamCount},
 		SetupReviewBinary:         nil,
-		SetupReviewSettings:       {ParamPath},
 		SetupReviewNoChange:       nil,
 		SetupReviewUnset:          nil,
 		SetupReviewWarnings:       {ParamCount},
@@ -191,7 +185,6 @@ func setupKeys() map[Key][]string {
 		SetupReviewSave:           nil,
 		SetupContinue:             nil,
 		SetupInstallSub:           nil,
-		SetupStepEnv:              {ParamPath},
 		SetupStepPlugins:          nil,
 		SetupInstallDone:          nil,
 		SetupInstallStart:         {ParamCommand},
@@ -201,13 +194,13 @@ func setupKeys() map[Key][]string {
 		SetupInstallNotRestored:   nil,
 		SetupTrialNotStopped:      nil,
 		SetupStepBinary:           {ParamPath},
+		SetupStepSecrets:          {ParamPath},
 		SetupTrialTitle:           nil,
 		SetupTrialStep:            {ParamName},
 		SetupTrialFailed:          nil,
 		SetupTrialMissing:         {ParamName},
 		SetupTrialRemedy:          {ParamCommand},
 		SetupHubSub:               nil,
-		SetupHubModules:           {ParamCount},
 		SetupHubConfigured:        nil,
 		SetupHubMissing:           nil,
 		SetupHubUnchecked:         nil,
@@ -220,21 +213,20 @@ func setupKeys() map[Key][]string {
 		SetupConnectionsSub:       nil,
 		SetupConnectionsSkip:      nil,
 		SetupForgeConnected:       {ParamLogin, ParamSource},
-		SetupForgeNotConnected:    nil,
 		SetupForgeConnect:         {ParamName},
 		SetupForgeInstall:         {ParamURL},
-		SetupForgeFailed:          {ParamErr},
-		SetupForgeStatusFailed:    {ParamErr},
+		SetupForgeFailed:          nil,
+		SetupForgeStatusFailed:    nil,
 		SetupForgeRefused:         {ParamName},
 		SetupForgeLimited:         {ParamName},
-		SetupForgeUnreadable:      {ParamName, ParamErr},
+		SetupForgeUnreadable:      {ParamName},
 		SetupKeysMove:             nil,
 		SetupKeysToggle:           nil,
 		SetupKeysChoose:           nil,
 		SetupKeysBack:             nil,
 		SetupKeysQuit:             nil,
 		SetupProbeRunning:         nil,
-		SetupProbeFailed:          {ParamErr},
+		SetupProbeFailed:          nil,
 		SetupKeyAccepted:          nil,
 		SetupKeyRefused:           nil,
 		SetupInstallHub:           nil,

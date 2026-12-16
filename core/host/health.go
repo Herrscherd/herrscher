@@ -191,7 +191,7 @@ func gatewayProbes(inputs healthInputs) []health.Probe {
 		plugin := plugins[index]
 		kind := plugin.Manifest.Kind
 		probes = append(probes, health.Probe{
-			Check: health.Check{Group: health.GroupGateways, Name: kind},
+			Check: identified(health.Check{Group: health.GroupGateways, Name: kind}, plugin.Manifest),
 			Run:   gatewayRun(plugin, inputs.live[kind]),
 		})
 	}
@@ -218,17 +218,17 @@ func backendProbes(inputs healthInputs) []health.Probe {
 	for index := range backends {
 		plugin := backends[index]
 		kind := plugin.Manifest.Kind
-		probes = append(probes, backendProbe(plugin, health.Check{Group: health.GroupBackends, Name: kind}, nil))
+		probes = append(probes, backendProbe(plugin, identified(health.Check{Group: health.GroupBackends, Name: kind}, plugin.Manifest), nil))
 		for _, profile := range profiles {
 			if profile.Vendor != kind {
 				continue
 			}
-			check := health.Check{
+			check := identified(health.Check{
 				Group:   health.GroupBackends,
 				Name:    kind,
 				Account: contracts.ProfileName(profile.Name),
 				Default: profile.Default,
-			}
+			}, plugin.Manifest)
 			env, envErr := declaration.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				slog.Warn("health: profile env unavailable", "vendor", kind, "err", envErr)
@@ -246,6 +246,12 @@ func profileEnvReport(err error) contracts.ProbeReport {
 		return contracts.ProbeReport{State: contracts.HealthOff}
 	}
 	return health.Unreachable(err)
+}
+
+func identified(check health.Check, manifest contracts.Manifest) health.Check {
+	check.DisplayName = manifest.DisplayName
+	check.Logo = manifest.Logo
+	return check
 }
 
 func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string) health.Probe {
@@ -407,29 +413,29 @@ func compactionCheckFacts(name string, history compactionHistory, keyOf func(str
 func compactNoteKey(class string) (clitext.Key, bool) {
 	switch class {
 	case "compaction.bridge_gone":
-		return clitext.HealthNoteBridgeGone, true
+		return clitext.HostFaultBridgeGone, true
 	case "compaction.no_compactor_factory":
 		return clitext.HealthNoteNoFactory, true
 	case "compaction.nil_compactor":
 		return clitext.HealthNoteNilCompactor, true
 	case "compaction.no_compactor_plugin":
-		return clitext.HealthNoteNoPlugin, true
+		return clitext.HostFaultNoCompactorPlugin, true
 	case "compaction.no_history_port":
 		return clitext.HealthNoteNoHistory, true
 	case "compaction.history_timeout":
-		return clitext.HealthNoteHistoryTime, true
+		return clitext.HostFaultHistoryTimeout, true
 	case "compaction.compaction_timeout":
-		return clitext.HealthNoteCompactTime, true
+		return clitext.HostFaultCompactionTimeout, true
 	case "compaction.turn_queue_full":
 		return clitext.HealthNoteCompactFull, true
 	case "compaction.turn_queue_full_after_send":
 		return clitext.HealthNoteCompactSent, true
 	case "compaction.demux_stopped":
-		return clitext.HealthNoteDemuxStopped, true
+		return clitext.HostFaultDemuxStopped, true
 	case "compaction.history_too_large":
 		return clitext.HealthNoteHistoryBig, true
 	case "compaction.too_many_edits":
-		return clitext.HealthNoteTooManyEdits, true
+		return clitext.HostFaultTooManyEdits, true
 	case unknownFailureNote:
 		return clitext.HealthNoteUnknown, true
 	case fellBackNote:

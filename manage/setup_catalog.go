@@ -45,7 +45,7 @@ func (mod *setupModule) about() clitext.Key {
 	if !mod.compiledIn() {
 		return ""
 	}
-	return clitext.Key(mod.plugin.Setup.About)
+	return clitext.ExternalKey(mod.plugin.Setup.About)
 }
 
 func (mod *setupModule) screen() *contracts.SetupScreen {
@@ -222,7 +222,7 @@ func setupCategories() []setupCategory {
 	return []setupCategory{
 		{catGateway, clitext.SetupCategoryGateway, clitext.SetupGatewaySub, true},
 		{catBackend, clitext.SetupCategoryBackend, clitext.SetupBackendSub, true},
-		{catMemory, clitext.SetupCategoryMemory, clitext.SetupMemorySub, false},
+		{catMemory, clitext.SetupCategoryMemory, clitext.SetupCategoryMemory, false},
 		{catOrchestrator, clitext.SetupCategoryOrchestrator, clitext.SetupCategoryOrchestrator, false},
 		{catExtractor, clitext.SetupCategoryExtractor, clitext.SetupCategoryExtractor, false},
 		{catSkills, clitext.SetupCategorySkills, clitext.SetupCategorySkills, true},

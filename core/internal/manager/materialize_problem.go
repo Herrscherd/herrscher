@@ -81,9 +81,6 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if foreignErr, ok := errors.AsType[*agent.ForeignFileError](err); ok {
 		return clitext.HostErrMCPForeign, clitext.Params{clitext.ParamPath: foreignErr.Path}, true
 	}
-	if footprintErr, ok := errors.AsType[*agent.FootprintFormatError](err); ok {
-		return clitext.HostErrMCPFootprint, clitext.Params{clitext.ParamPath: footprintErr.Path}, true
-	}
 	if formatErr, ok := errors.AsType[*agent.SettingsFormatError](err); ok {
 		return clitext.HostErrMCPSettingsFormat, clitext.Params{clitext.ParamPath: formatErr.Path}, true
 	}

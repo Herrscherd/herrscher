@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 type entry struct {
@@ -241,7 +243,7 @@ func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
 		{name: "empty current journal", files: map[string]string{"": ""}, want: false},
 		{name: "current journal of blanks only", files: map[string]string{"": " \n\t\n"}, want: false},
 		{name: "current journal with a call", files: map[string]string{"": "{\"seq\":1}\n"}, want: true},
-		{name: "only the rotated generation", files: map[string]string{rotatedSuffix: "{\"seq\":1}\n"}, want: true},
+		{name: "only the rotated generation", files: map[string]string{".1": "{\"seq\":1}\n"}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -279,7 +281,7 @@ func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
 
 func TestHasCallsIgnoresJournalsHoldingOnlyLinesTooLong(t *testing.T) {
 	store, _ := openStore(t)
-	journal := strings.Repeat("a", maxJournalLine+1) + "\n" + strings.Repeat("b", maxJournalLine+1) + "\n"
+	journal := strings.Repeat("a", jsonl.MaxRecordLine+1) + "\n" + strings.Repeat("b", jsonl.MaxRecordLine+1) + "\n"
 	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
@@ -351,9 +353,9 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
-	if !errors.Is(err, ErrRecordTooLarge) {
-		t.Fatalf("Append = %v, want ErrRecordTooLarge", err)
+	_, err = store.Append(connection, recordOfLineLength(t, jsonl.MaxRecordLine+1))
+	if !errors.Is(err, jsonl.ErrRecordTooLarge) {
+		t.Fatalf("Append = %v, want jsonl.ErrRecordTooLarge", err)
 	}
 	after, err := os.ReadFile(store.path(connection))
 	if err != nil {
@@ -362,7 +364,7 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatal("refused record changed the current journal")
 	}
-	if _, statErr := os.Stat(store.path(connection) + rotatedSuffix); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Stat(jsonl.Generation(store.path(connection), 1)); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("refused record rotated the journal (stat: %v)", statErr)
 	}
 	records, _, err := store.Read(connection, 0)
@@ -377,7 +379,7 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
-	appendAll(t, store, connection, recordOfLineLength(t, maxJournalLine), entry{Seq: 2})
+	appendAll(t, store, connection, recordOfLineLength(t, jsonl.MaxRecordLine), entry{Seq: 2})
 
 	records, _, err := store.Read(connection, 0)
 	if err != nil {
@@ -386,13 +388,13 @@ func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 2 {
 		t.Fatalf("read %v, want [1 2]", got)
 	}
-	if len(records[0]) != maxJournalLine-1 {
-		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), maxJournalLine-1)
+	if len(records[0]) != jsonl.MaxRecordLine-1 {
+		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), jsonl.MaxRecordLine-1)
 	}
 }
 
 func TestReadSkipsALineTooLongToReadBack(t *testing.T) {
-	tooLong := strings.Repeat("a", maxJournalLine+1)
+	tooLong := strings.Repeat("a", jsonl.MaxRecordLine+1)
 	tests := []struct {
 		name    string
 		journal string
@@ -449,7 +451,7 @@ func TestReadOfALineTooLongKeepsMemoryBounded(t *testing.T) {
 }
 
 func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
-	tooLong := strings.Repeat("a", maxJournalLine+1) + "\n"
+	tooLong := strings.Repeat("a", jsonl.MaxRecordLine+1) + "\n"
 	valid := `{"seq":1}` + "\n"
 	tests := []struct {
 		name    string
@@ -465,7 +467,7 @@ func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store, _ := openStore(t)
 			path := store.path("provider:arbor")
-			if err := os.WriteFile(path+rotatedSuffix, []byte(tt.rotated), fileMode); err != nil {
+			if err := os.WriteFile(jsonl.Generation(path, 1), []byte(tt.rotated), fileMode); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(path, []byte(tt.current), fileMode); err != nil {
@@ -525,11 +527,11 @@ func (h *heldRead) finish(t *testing.T) error {
 }
 
 type appendOutcome struct {
-	result AppendResult
+	result jsonl.Appended
 	err    error
 }
 
-func appendWhileReadHeld(t *testing.T, store *Store, record any) AppendResult {
+func appendWhileReadHeld(t *testing.T, store *Store, record any) jsonl.Appended {
 	t.Helper()
 	const connection = "provider:arbor"
 	appended := make(chan appendOutcome, 1)
@@ -545,7 +547,7 @@ func appendWhileReadHeld(t *testing.T, store *Store, record any) AppendResult {
 		return outcome.result
 	case <-time.After(writeWaitLimit):
 		t.Fatal("Append waited for a read in progress")
-		return AppendResult{}
+		return jsonl.Appended{}
 	}
 }
 
@@ -647,7 +649,7 @@ func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
 			skipped, err = store.SkippedLines(connection)
 			return err
 		})
-		appendRaw(t, store, connection, strings.Repeat("a", maxJournalLine+1)+"\n")
+		appendRaw(t, store, connection, strings.Repeat("a", jsonl.MaxRecordLine+1)+"\n")
 		if err := held.finish(t); err != nil {
 			t.Fatalf("held SkippedLines: %v", err)
 		}
@@ -677,7 +679,7 @@ func TestAppendDuringAHeldReadKeepsTheRecord(t *testing.T) {
 		t.Fatalf("held Read returned %v, want the snapshot [1]", got)
 	}
 
-	_, statErr := os.Stat(path + rotatedSuffix)
+	_, statErr := os.Stat(jsonl.Generation(path, 1))
 	rotated := statErr == nil
 	if runtime.GOOS == "windows" {
 		if rotated || result.RotationDeferred == nil {
@@ -719,7 +721,8 @@ func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
 	padding := strings.Repeat("x", 600<<10)
-	appendAll(t, store, connection,
+	appendAll(
+		t, store, connection,
 		entry{Seq: 1, Padding: padding},
 		entry{Seq: 2, Padding: padding},
 		entry{Seq: 3},
@@ -750,7 +753,7 @@ func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
 
 func blockRotation(t *testing.T, store *Store, connection string) string {
 	t.Helper()
-	blocker := store.path(connection) + rotatedSuffix
+	blocker := jsonl.Generation(store.path(connection), 1)
 	if err := os.Mkdir(blocker, dirMode); err != nil {
 		t.Fatal(err)
 	}
@@ -770,7 +773,7 @@ func TestAppendKeepsTheRecordWhenRotationFailsWithinTheBound(t *testing.T) {
 	if result.RotationDeferred == nil {
 		t.Fatal("Append reported no deferred rotation while the rename was blocked")
 	}
-	if errors.Is(result.RotationDeferred, ErrRotationBlocked) {
+	if errors.Is(result.RotationDeferred, jsonl.ErrRotationBlocked) {
 		t.Fatalf("deferred rotation %v is reported as blocked, want it kept within the bound", result.RotationDeferred)
 	}
 	if err = os.Remove(blocker); err != nil {
@@ -796,7 +799,7 @@ func TestAppendRefusesWhenRotationFailsPastTheBound(t *testing.T) {
 	}
 	blockRotation(t, store, connection)
 
-	if _, err := store.Append(connection, entry{Seq: 2}); !errors.Is(err, ErrRotationBlocked) {
+	if _, err := store.Append(connection, entry{Seq: 2}); !errors.Is(err, jsonl.ErrRotationBlocked) {
 		t.Fatalf("Append = %v, want ErrRotationBlocked", err)
 	}
 	info, err := os.Stat(path)
@@ -837,7 +840,7 @@ func TestReadsReleaseEveryJournalFile(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
 	path := store.path(connection)
-	writeJournal(t, path+rotatedSuffix, `{"seq":1}`+"\n")
+	writeJournal(t, jsonl.Generation(path, 1), `{"seq":1}`+"\n")
 	writeJournal(t, path, `{"seq":2}`+"\n")
 	withoutGC(t)
 
@@ -867,7 +870,7 @@ func TestReadsReleaseTheRotatedJournalWhenTheCurrentOneFailsToOpen(t *testing.T)
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
 	path := store.path(connection)
-	writeJournal(t, path+rotatedSuffix, `{"seq":1}`+"\n")
+	writeJournal(t, jsonl.Generation(path, 1), `{"seq":1}`+"\n")
 	if err := os.Symlink(path, path); err != nil {
 		t.Fatal(err)
 	}

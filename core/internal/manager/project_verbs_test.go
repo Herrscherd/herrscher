@@ -14,8 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 var errSessionWrite = errors.New("disk full while saving the session")
@@ -226,7 +226,7 @@ func TestSessionSetProjectRefusesAProjectOffTheHostList(t *testing.T) {
 	h, _, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "lib", "api")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Host: "box", Project: "shop", Repo: "api", ChannelID: "1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Host: "box", Project: "shop", Repo: "api", ChannelID: "1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx := localCtx()

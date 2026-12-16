@@ -18,7 +18,7 @@ func TestARenameWhoseSaveFailsKeepsTheSessionRenamedAndItsEntry(t *testing.T) {
 		}
 		return os.WriteFile(name, data, perm)
 	})
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)

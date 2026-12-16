@@ -15,6 +15,14 @@ func msg(messages *clitext.Messages, key clitext.Key, params clitext.Params) str
 	return text
 }
 
+func msgCaused(messages *clitext.Messages, key clitext.Key, params clitext.Params, cause error) string {
+	return msg(messages, key, params) + messages.CauseDetail(clitext.ClientLanguage(), cause)
+}
+
+func causedFailure(messages *clitext.Messages, cause error, key clitext.Key, params clitext.Params) error {
+	return messages.CausedFailure(clitext.ClientLanguage(), cause, key, params)
+}
+
 func logRenderErr(translator *clitext.Translator) {
 	if err := translator.Err(); err != nil {
 		slog.Error("render message", "err", err)

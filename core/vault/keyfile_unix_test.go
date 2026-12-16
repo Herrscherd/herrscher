@@ -15,11 +15,10 @@ func TestKeyFileThatIsALinkIsRefused(t *testing.T) {
 	if err := os.WriteFile(target, make([]byte, keyBytes), fileMode); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, keyFileName)
-	if err := os.Symlink(target, link); err != nil {
+	if err := os.Symlink(target, filepath.Join(dir, keyFileName)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readKey(link); !errors.Is(err, ErrKeyNotRegular) {
+	if _, err := readKey(rootAt(t, dir), keyFileName); !errors.Is(err, ErrKeyNotRegular) {
 		t.Fatalf("readKey through a symbolic link: %v, want ErrKeyNotRegular", err)
 	}
 }

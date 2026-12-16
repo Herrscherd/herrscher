@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 var errUnknownAction = localized.CauseError("unknown plugin action")
@@ -40,7 +41,7 @@ func NewPluginOps(messages *clitext.Messages, hostDir string) (*PluginOps, error
 func (o *PluginOps) List(ctx context.Context) ([]PluginVersion, error) {
 	src, err := os.ReadFile(filepath.Join(o.dir, manifestFile))
 	if err != nil {
-		return nil, failure(o.messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile, clitext.ParamErr: err.Error()})
+		return nil, failure(o.messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile})
 	}
 	return pluginVersions(ctx, o.messages, o.dir, string(src))
 }
@@ -75,13 +76,13 @@ func (o *PluginOps) Apply(ctx context.Context, action, module, version string) (
 	case verbRemove:
 		src, err := os.ReadFile(filepath.Join(o.dir, manifestFile))
 		if err != nil {
-			return "", failure(o.messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile, clitext.ParamErr: err.Error()})
+			return "", failure(o.messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifestFile})
 		}
 		out, _, err := removePlugin(o.messages, string(src), module)
 		if err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(filepath.Join(o.dir, manifestFile), []byte(out), modeFile); err != nil {
+		if err := atomicfile.Write(filepath.Join(o.dir, manifestFile), []byte(out), modeFile); err != nil {
 			return "", err
 		}
 		return o.run(ctx, buildCommands())

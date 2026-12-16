@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 type fakeCoordReader struct{ views map[string]CoordView }
@@ -101,6 +102,91 @@ func TestSessionListAggregatesUsage(t *testing.T) {
 	}
 }
 
+func TestSessionListCarriesSubagentSummary(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent"}}
+	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
+	for _, e := range []state.TranscriptEntry{
+		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages", TurnID: "t1"},
+		{
+			Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "je lis le client", TurnID: "t1", DurMs: 4000,
+			Tools: []timeline.Call{
+				{Tool: "read", State: contracts.ToolCallSucceeded},
+				{Tool: "grep", State: contracts.ToolCallSucceeded},
+			},
+		},
+		{Ts: "2026-07-26T14:05:00Z", Role: "user", Text: "regarde aussi le web", TurnID: "t2"},
+		{
+			Ts: "2026-07-26T14:05:10Z", Role: "assistant", Text: "six dans le TUI, huit dans le web", TurnID: "t2", DurMs: 3000,
+			Tools: []timeline.Call{{Tool: "read", State: contracts.ToolCallSucceeded}},
+		},
+		{Ts: "2026-07-26T14:05:20Z", Role: "assistant", TurnID: "t2", DurMs: 5000},
+	} {
+		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []sessionJSON
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("not JSON: %v (%q)", err, out)
+	}
+	if len(rows) != 1 || rows[0].Usage == nil {
+		t.Fatalf("want usage present: %+v", rows)
+	}
+	u := rows[0].Usage
+	if u.ToolCalls != 3 {
+		t.Fatalf("tool_calls = %d, want 3 (2 in t1, 1 in t2)", u.ToolCalls)
+	}
+	if u.Messages != 5 {
+		t.Fatalf("messages = %d, want 5 (2 user, 3 assistant)", u.Messages)
+	}
+	if u.LastTurnMs != 8000 {
+		t.Fatalf("last_turn_ms = %d, want 8000 (the two entries of t2 summed)", u.LastTurnMs)
+	}
+	if u.LastReply != "six dans le TUI, huit dans le web" {
+		t.Fatalf("last_reply = %q, want the last non-empty assistant text", u.LastReply)
+	}
+}
+
+func TestSessionListWireKeysOfTheSubagentSummary(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent"}}
+	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
+	for _, e := range []state.TranscriptEntry{
+		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste", TurnID: "t1"},
+		{
+			Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "fini", TurnID: "t1", DurMs: 4000,
+			Tools: []timeline.Call{{Tool: "read", State: contracts.ToolCallSucceeded}},
+		},
+	} {
+		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Usage map[string]json.RawMessage `json:"usage"`
+	}
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("not JSON: %v (%q)", err, out)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("want one row: %q", out)
+	}
+	for _, key := range []string{"tool_calls", "messages", "last_turn_ms", "last_reply"} {
+		if _, ok := rows[0].Usage[key]; !ok {
+			t.Fatalf("usage lacks key %q: %q", key, out)
+		}
+	}
+}
+
 func TestSessionListEmitsCoordination(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{
@@ -173,7 +259,7 @@ func TestSessionListEmptyAndPopulated(t *testing.T) {
 	if out, err := cli.Plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.Contains(out, "No active sessions") {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionListRun(context.Background(), args()))
@@ -187,7 +273,7 @@ func TestSessionListNeutralForTerminalHome(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "term-home", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "terminal/alpha-1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "terminal/alpha-1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionListRun(context.Background(), args()))
@@ -204,7 +290,7 @@ func TestSessionListNeutralForTerminalHome(t *testing.T) {
 
 func TestSessionWhoListsParticipants(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	jp := state.ParticipantsPath(h.PartDir(), "demo")
@@ -226,7 +312,7 @@ func TestSessionWhoListsParticipants(t *testing.T) {
 
 func TestSessionWhoEmpty(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionWhoRun(context.Background(), args("name", "demo")))

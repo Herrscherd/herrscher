@@ -78,13 +78,13 @@ func (c Catalog) loadSecret(ctx context.Context, name string) (json.RawMessage, 
 }
 
 func (c Catalog) saveSecret(ctx context.Context, name string, entry json.RawMessage) error {
-	return vault.Edit(ctx, c.vaultDir, true, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, c.vaultDir, true, func(opened *vault.Editor) error {
 		return opened.Set(c.secretEntry(name), secretKind, string(entry))
 	})
 }
 
 func (c Catalog) forgetSecret(ctx context.Context, name string) error {
-	return vault.Edit(ctx, c.vaultDir, false, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, c.vaultDir, false, func(opened *vault.Editor) error {
 		if err := opened.Remove(c.secretEntry(name)); err != nil && !errors.Is(err, vault.ErrNotFound) {
 			return err
 		}
@@ -145,7 +145,7 @@ func (s instanceSecrets) Secret(ctx context.Context, key string) (contracts.Conn
 }
 
 func (s instanceSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {
-	release, err := s.catalog.hold(ctx)
+	_, release, err := s.catalog.hold(ctx)
 	if err != nil {
 		return err
 	}

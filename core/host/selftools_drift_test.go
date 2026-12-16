@@ -63,7 +63,7 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer
-		warnLive(newHostMessages(), &out, fixedLanguageSource(tc.lang), "warn.self_tools_hand_edited", map[string]any{nameParam: "s1", pathParam: ".mcp.json"})
+		warnLive(newHostMessages(), &out, fixedLanguageSource(tc.lang), msgWarnSelfToolsHandEdited, map[string]any{nameParam: "s1", pathParam: ".mcp.json"})
 		for _, want := range tc.want {
 			if !strings.Contains(out.String(), want) {
 				t.Fatalf("the %s warning = %q, want it to contain %q", tc.lang, out.String(), want)

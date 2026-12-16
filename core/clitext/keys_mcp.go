@@ -52,7 +52,6 @@ const (
 	MCPListCause          = "cli.mcp.list.cause"
 	MCPListJournal        = "cli.mcp.list.journal"
 	MCPStatusPending      = "cli.mcp.status.pending"
-	MCPStatusConnected    = "cli.mcp.status.connected"
 	MCPStatusFailed       = "cli.mcp.status.failed"
 	MCPErrExists          = "cli.mcp.error.exists"
 	MCPErrUnknown         = "cli.mcp.error.unknown"
@@ -101,6 +100,7 @@ const (
 	MCPErrScope           = "cli.mcp.error.scope"
 	MCPErrRefresh         = "cli.mcp.error.refresh"
 	MCPErrRollback        = "cli.mcp.error.rollback"
+	MCPErrRollbackAlso    = "cli.mcp.error.rollback_also"
 	MCPListWeight         = "cli.mcp.list.weight"
 	MCPListWeightNone     = "cli.mcp.list.weight_none"
 	MCPListAgents         = "cli.mcp.list.agents"
@@ -134,8 +134,8 @@ func mcpKeys() map[Key][]string {
 		ToolWeightHeader:          {ParamAgent},
 		ToolWeightNone:            nil,
 		ToolWeightMeasured:        {ParamName, ParamTransport, ParamTools, ParamBytes, ParamTokens},
-		ToolWeightFailed:          {ParamName, ParamTransport, ParamReason},
-		ToolWeightStopped:         {ParamName, ParamReason},
+		ToolWeightFailed:          {ParamName, ParamTransport},
+		ToolWeightStopped:         {ParamName},
 		ToolWeightStderr:          {ParamStderr},
 		ToolWeightEstimate:        nil,
 		MCPProfile:                {ParamRole, ParamKept, ParamDropped},
@@ -173,10 +173,9 @@ func mcpKeys() map[Key][]string {
 		MCPListNone:               nil,
 		MCPListLine:               {ParamName, ParamTransport, ParamStatus},
 		MCPListEnv:                {ParamNames},
-		MCPListCause:              {ParamReason},
+		MCPListCause:              nil,
 		MCPListJournal:            {ParamStderr},
 		MCPStatusPending:          nil,
-		MCPStatusConnected:        nil,
 		MCPStatusFailed:           nil,
 		MCPErrExists:              {ParamName},
 		MCPErrUnknown:             {ParamName},
@@ -224,7 +223,8 @@ func mcpKeys() map[Key][]string {
 		MCPDisabledDefault:        {ParamName},
 		MCPErrScope:               nil,
 		MCPErrRefresh:             {ParamSession},
-		MCPErrRollback:            {ParamCause, ParamRollback},
+		MCPErrRollback:            nil,
+		MCPErrRollbackAlso:        nil,
 		MCPListWeight:             {ParamTools, ParamBytes, ParamTokens},
 		MCPListWeightNone:         nil,
 		MCPListAgents:             {ParamAgents},

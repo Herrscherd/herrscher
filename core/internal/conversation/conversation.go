@@ -18,10 +18,11 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -79,8 +80,8 @@ func (t transcripts) file(dir, token string) (string, error) {
 		return "", err
 	}
 	name := t.format.File(dir, token)
-	if !filepath.IsLocal(name) {
-		return "", fmt.Errorf("%w: its file is outside the transcripts of the backend", ErrUnsupported)
+	if err := localname.Check(name); err != nil {
+		return "", fmt.Errorf("%w: its file is outside the transcripts of the backend: %w", ErrUnsupported, err)
 	}
 	return name, nil
 }
@@ -193,7 +194,7 @@ func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, e
 	if err := os.MkdirAll(filepath.Dir(target), dirMode); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(target, out.Bytes(), fileMode); err != nil {
+	if err := atomicfile.Write(target, out.Bytes(), fileMode); err != nil {
 		return "", err
 	}
 	return newToken, nil

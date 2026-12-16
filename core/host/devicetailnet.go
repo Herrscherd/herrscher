@@ -66,7 +66,7 @@ func listenTailnet(ctx context.Context, messages *hostMessages, server deviceSer
 		listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 		if err != nil {
 			closeListeners(listeners)
-			return nil, wrapHost(messages, err, "serve.device_tailscale", nil)
+			return nil, wrapHost(messages, err, msgServeDeviceTailscale, nil)
 		}
 		listeners = append(listeners, listener)
 	}

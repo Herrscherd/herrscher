@@ -23,14 +23,14 @@ func TestARefusalDoesNotCarryOverToAReplacementSession(t *testing.T) {
 	var warnings bytes.Buffer
 	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), withWarnings(&warnings))
 	startErr := errors.New("bridge refused")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "first"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "first"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	journalStartUnderLock(h, "reused", startErr)
 	if err := st.RemoveSession("reused"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "second"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "second"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	journalStartUnderLock(h, "reused", startErr)

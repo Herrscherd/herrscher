@@ -55,19 +55,20 @@ type issueTarget struct {
 
 func (p sessionPRs) issueVerbs() []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New(nsSession, verbIssue, verbIssueList).
+		contracts.New(nsSession, verbIssue, verbIssueList).Reads().
 			Help(clitext.CmdHelpSessionIssueList).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramState, clitext.CmdParamSessionIssueState, false).
 			ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
 			ValueParam(paramLimit, clitext.CmdParamSessionIssueLimit, false).
 			Do(p.listIssues),
-		contracts.New(nsSession, verbIssue, verbIssueShow).
+		contracts.New(nsSession, verbIssue, verbIssueShow).Reads().
 			Help(clitext.CmdHelpSessionIssueShow).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
 			Do(p.showIssue),
 		contracts.New(nsSession, verbIssue, verbIssueOpen).
+			Access(nsSession, contracts.LevelSend).
 			Help(clitext.CmdHelpSessionIssueOpen).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramTitle, clitext.CmdParamSessionIssueTitle, true).

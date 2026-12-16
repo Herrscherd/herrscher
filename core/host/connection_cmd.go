@@ -21,18 +21,19 @@ import (
 )
 
 const (
-	sessionParam         = "Session"
-	connRefParam         = "ref"
-	connOwnerParam       = "owner"
-	connDefaultParam     = "default"
-	connTokenParam       = "token"
-	connEntryParam       = "Entry"
-	connTimeLayout       = "2006-01-02 15:04"
-	connSessionParam     = "session"
-	connLimitParam       = "limit"
-	connGroupParam       = "group"
-	connectionLogDefault = 50
-	connectionLogMaximum = 500
+	sessionParam          = "Session"
+	connRefParam          = "ref"
+	connOwnerParam        = "owner"
+	connDefaultParam      = "default"
+	connSubscriptionParam = "subscription"
+	connTokenParam        = "token"
+	connEntryParam        = "Entry"
+	connTimeLayout        = "2006-01-02 15:04"
+	connSessionParam      = "session"
+	connLimitParam        = "limit"
+	connGroupParam        = "group"
+	connectionLogDefault  = 50
+	connectionLogMaximum  = 500
 )
 
 var (
@@ -70,7 +71,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 		connectionRemoveVerb(messages, store, catalog, tokens, relay),
 		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
 		connectionRevokeVerb(cliMessages, lang, relay, store),
-		connectionLogVerb(cliMessages, lang, relay, store),
+		connectionLogVerb(messages, cliMessages, lang, relay, store),
 		connectionShareVerb(messages, cliMessages, lang, store, catalog, relay),
 		connectionUnshareVerb(cliMessages, lang, store, relay),
 		connectionRequestVerb(messages, cliMessages, lang, store, catalog, sessions),
@@ -78,7 +79,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 }
 
 func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
-	return contracts.New("connection", "revoke").
+	return contracts.New("connection", "revoke").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRevoke).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connSessionParam, clitext.CmdParamConnectionSession, false).
@@ -100,14 +101,14 @@ func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lan
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
 }
 
-func connectionLogVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
+func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
 	return contracts.New("connection", "log").Reads().
 		Help(clitext.CmdHelpConnectionLog).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
 		Param(connGroupParam, clitext.CmdParamConnectionGroup, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(connectionLogText(ctx, cliMessages, lang(), relay, store, input))
+			return cli.Data(connectionLogText(ctx, messages, cliMessages, lang(), relay, store, input))
 		})
 }
 
@@ -118,8 +119,8 @@ type connectionLogGroup struct {
 	Truncated  bool              `json:"truncated"`
 }
 
-func connectionLogText(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
-	limit, err := connectionLogLimit(cliMessages, lang, input.Get(connLimitParam))
+func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
+	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
 	if err != nil {
 		return "", err
 	}
@@ -310,17 +311,17 @@ func journalSkipped(journal *connlog.Store, connID string) (int, error) {
 	return journal.SkippedLines(connID)
 }
 
-func connectionLogLimit(cliMessages *clitext.Messages, lang i18n.Language, raw string) (int, error) {
+func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
 		return connectionLogDefault, nil
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, cliMessages.Failure(lang, errConnectionLimit, clitext.HostFaultConnectionLimit, clitext.Params{clitext.ParamValue: escapeLine(value)})
+		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: escapeLine(value)})
 	}
 	if limit > connectionLogMaximum {
-		return 0, cliMessages.Failure(lang, errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum, clitext.Params{clitext.ParamValue: escapeLine(value), clitext.ParamMax: connectionLogMaximum})
+		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: escapeLine(value), "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }
@@ -393,12 +394,13 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 }
 
 func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens) contracts.Cmd {
-	return contracts.New("connection", "add").
+	return contracts.New("connection", "add").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionAdd).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
 		Param(connTokenParam, clitext.CmdParamConnectionOAuth, false).
+		Param(connSubscriptionParam, clitext.CmdParamConnectionSubscription, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addConnectionWithToken(ctx, messages, cliMessages, lang(), store, catalog, secrets, tokens, in))
 		})
@@ -419,7 +421,7 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	}
 	connType, name, _ := strings.Cut(ref, ":")
 	if !declarableType(connType, catalog.families) {
-		return "", wrapHost(messages, errConnectionType, "connection.type_unknown", map[string]any{nameParam: connType})
+		return "", wrapHost(messages, errConnectionType, msgConnectionTypeUnknown, map[string]any{nameParam: connType})
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
 	if owner == "" {
@@ -430,13 +432,13 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 		owner = caller
 	}
 	if _, found := store.FindPerson(owner); !found {
-		return "", wrapHost(messages, state.ErrUnknownPerson, "connection.unknown_owner", map[string]any{nameParam: owner})
+		return "", wrapHost(messages, state.ErrUnknownPerson, msgConnectionUnknownOwner, map[string]any{nameParam: owner})
 	}
 	if name == "" {
 		name = owner
 	}
 	if _, err = contracts.ParseProfileName(name); err != nil {
-		return "", wrapHost(messages, err, "connection.name_invalid", map[string]any{nameParam: name})
+		return "", wrapHost(messages, err, msgConnectionNameInvalid, map[string]any{nameParam: name})
 	}
 	connID := connType + ":" + name
 	unlock, err := lockConnectionIDs(ctx, store.Path())
@@ -447,10 +449,18 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
+	if input.Bool(connSubscriptionParam) {
+		if err = store.SetConnectionSubscription(connID, true); err != nil {
+			return "", rollbackConnection(ctx, store, connID, err)
+		}
+	}
 	return connID, nil
 }
 
 func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
+	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
+		return "", localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
+	}
 	if !input.Bool(connTokenParam) {
 		return addConnection(ctx, messages, cliMessages, lang, store, catalog, input)
 	}
@@ -479,7 +489,7 @@ func storeConnectionToken(ctx context.Context, messages *hostMessages, store *st
 		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
 	if err = tokens.store(ctx, connID, token); err != nil {
-		return wrapHost(messages, err, "connection.token_store", map[string]any{nameParam: connID})
+		return wrapHost(messages, err, msgConnectionTokenStore, map[string]any{nameParam: connID})
 	}
 	return nil
 }
@@ -516,7 +526,7 @@ func declarableType(connType string, families []string) bool {
 }
 
 func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "remove").
+	return contracts.New("connection", "remove").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -563,14 +573,14 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	}
 	if _, declared := connectionTokenOf(connID); declared {
 		if err = tokens.forget(ctx, connID); err != nil {
-			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
+			return wrapHost(messages, err, msgConnectionTokenForget, map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
 		}
 	}
 	return nil
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
-	return contracts.New("connection", "default").
+	return contracts.New("connection", "default").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -615,12 +625,12 @@ func connectionStoreError(messages *hostMessages, err error, connID string) erro
 	params := map[string]any{nameParam: connID}
 	switch {
 	case errors.Is(err, state.ErrConnectionUnknown):
-		return wrapHost(messages, err, "connection.unknown", params)
+		return wrapHost(messages, err, msgConnectionUnknown, params)
 	case errors.Is(err, state.ErrConnectionExists):
-		return wrapHost(messages, err, "connection.exists", params)
+		return wrapHost(messages, err, msgConnectionExists, params)
 	}
 	if inUse, ok := errors.AsType[*state.ConnectionInUseError](err); ok {
-		return wrapHost(messages, err, "connection.in_use", map[string]any{nameParam: connID, sessionParam: inUse.Session})
+		return wrapHost(messages, err, msgConnectionInUse, map[string]any{nameParam: connID, sessionParam: inUse.Session})
 	}
 	return err
 }

@@ -57,14 +57,14 @@ func (s VaultStore) Save(ctx context.Context, slot string, tokens Tokens) error 
 	if err != nil {
 		return err
 	}
-	return vault.Edit(ctx, s.Dir, true, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, s.Dir, true, func(opened *vault.Editor) error {
 		return opened.Set(slot, entryKind, string(raw))
 	})
 }
 
 // Forget drops the tokens of slot, and succeeds when the vault holds none.
 func (s VaultStore) Forget(ctx context.Context, slot string) error {
-	return vault.Edit(ctx, s.Dir, false, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, s.Dir, false, func(opened *vault.Editor) error {
 		err := opened.Remove(slot)
 		if errors.Is(err, vault.ErrNotFound) {
 			return nil

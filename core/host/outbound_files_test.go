@@ -256,7 +256,7 @@ func TestUnnamedFileIsLabelledInNotices(t *testing.T) {
 
 	got := d.noticeNames([]string{"", "a.png"})
 
-	if want := d.hostText("outbound.unnamed", nil) + ", a.png"; got != want {
+	if want := d.hostText(msgOutboundUnnamed, nil) + ", a.png"; got != want {
 		t.Fatalf("noticeNames = %q, want %q", got, want)
 	}
 }

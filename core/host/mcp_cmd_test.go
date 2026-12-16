@@ -118,7 +118,8 @@ func TestMCPWeightWithoutServersReportsAnEmptyList(t *testing.T) {
 }
 
 func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) {
-	store := weightRegistry(t,
+	store := weightRegistry(
+		t,
 		state.MCPServer{Name: "local", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
 		state.MCPServer{Name: "remote", Transport: transportHTTP, URL: "https://example.invalid/mcp", Status: state.MCPPending},
 	)
@@ -176,11 +177,11 @@ func TestMCPWeightTextReportRendersEachLineKind(t *testing.T) {
 	out := renderMCPWeight(clitext.NewMessages(), testLanguage()(), "text", results)
 	wants := []string{
 		"fast (stdio): 2 tools, 40 bytes, about 10 tokens (estimate)",
-		"slow (stdio): not measured, the server did not answer in time\n",
-		"remote (http): not measured, the transport is not stdio, so the server is not started",
-		"stopper: measured, but the server did not stop cleanly\n",
-		"waiting (stdio): not measured, the measure was canceled before the server answered\n",
-		"dying (stdio): not measured, the server exited before answering\nstderr: \"missing token\"",
+		"slow (stdio): not measured: the server did not answer in time\n",
+		"remote (http): not measured: the transport is not stdio, so the server is not started",
+		"stopper: measured, but the measure stopped: the server did not stop cleanly\n",
+		"waiting (stdio): not measured: the measure was canceled before the server answered\n",
+		"dying (stdio): not measured: the server exited before answering\nstderr: \"missing token\"",
 	}
 	for _, want := range wants {
 		if !strings.Contains(out, want) {
@@ -205,7 +206,7 @@ func TestMCPWeightTextReportNeverShowsTheGoErrorText(t *testing.T) {
 func TestMCPWeightTextReportLocalizesABudgetCauseInFrench(t *testing.T) {
 	results := []mcpweight.Result{{Name: "late", Transport: agent.TransportStdio, Cause: mcpweight.CauseBudget, Detail: "the measure budget of all the servers is spent"}}
 	out := renderMCPWeight(clitext.NewMessages(), fixedLanguage(i18n.French)(), "text", results)
-	want := "late (stdio) : non mesuré, le budget de mesure est épuisé avant la réponse du serveur"
+	want := "late (stdio) : non mesuré : le budget de mesure est épuisé avant la réponse du serveur"
 	if !strings.Contains(out, want) {
 		t.Fatalf("fr report misses %q:\n%s", want, out)
 	}

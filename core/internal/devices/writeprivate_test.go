@@ -9,8 +9,8 @@ import (
 
 func TestWritePrivateLeavesOnlyTheTargetBehind(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "authority-key.pem")
-	if err := writePrivate(path, []byte("secret")); err != nil {
+	root := openTestRoot(t, dir)
+	if err := writePrivate(root, "authority-key.pem", []byte("secret")); err != nil {
 		t.Fatalf("writePrivate: %v", err)
 	}
 	entries, err := os.ReadDir(dir)
@@ -24,11 +24,11 @@ func TestWritePrivateLeavesOnlyTheTargetBehind(t *testing.T) {
 
 func TestWritePrivateRemovesItsTemporaryFileWhenTheRenameFails(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "authority-key.pem")
-	if err := os.Mkdir(path, 0o700); err != nil {
+	root := openTestRoot(t, dir)
+	if err := os.Mkdir(filepath.Join(dir, "authority-key.pem"), 0o700); err != nil {
 		t.Fatalf("Mkdir: %v", err)
 	}
-	err := writePrivate(path, []byte("secret"))
+	err := writePrivate(root, "authority-key.pem", []byte("secret"))
 	if !errors.Is(err, ErrAuthorityFiles) {
 		t.Fatalf("writePrivate over a directory = %v, want ErrAuthorityFiles", err)
 	}
@@ -39,4 +39,18 @@ func TestWritePrivateRemovesItsTemporaryFileWhenTheRenameFails(t *testing.T) {
 	if len(entries) != 1 || !entries[0].IsDir() {
 		t.Fatalf("directory after a failed rename holds %d entries, want only the directory", len(entries))
 	}
+}
+
+func openTestRoot(t *testing.T, dir string) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	return root
 }

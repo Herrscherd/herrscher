@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -64,8 +65,8 @@ func TestDispatchLiveCommandUnavailableFallsBack(t *testing.T) {
 	layout := testRuntime(t)
 	path := CommandSocketPathIn(layout, fmt.Sprintf("missing-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
 	out, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), layout, path, []string{"session", "seed"})
-	if err != nil {
-		t.Fatalf("unavailable command socket error = %v, want nil fallback", err)
+	if !errors.Is(err, errCommandSocketAbsent) {
+		t.Fatalf("unavailable command socket error = %v, want errCommandSocketAbsent", err)
 	}
 	if handled || out != "" {
 		t.Fatalf("unavailable command socket = (%q, %v), want empty/false", out, handled)

@@ -18,6 +18,7 @@ import (
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
@@ -85,7 +86,7 @@ func newPluginServer(messages *clitext.Messages, lang i18n.Language, tlsCfg tran
 	}
 	creds, err := tlsCfg.ServerCredentials()
 	if err != nil {
-		return nil, renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return nil, renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}
 	return grpc.NewServer(grpc.Creds(creds)), nil
 }
@@ -134,13 +135,13 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 
 	tlsCfg := host.RemoteTLSFromEnv()
 	if err := tlsCfg.Validate(); err != nil {
-		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: hostMessages.Localize(messages, lang, err).Error()})
+		return renderCaused(messages, lang, localized.CauseError(hostMessages.Localize(messages, lang, err).Error()), clitext.PluginHostFailed, nil)
 	}
 
 	host.CaptureAnnounceKey()
 	announceKey, err := announceKeyFromEnv(messages)
 	if err != nil {
-		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}
 
 	hosted, err := hostPlugin(ctx, messages, hostMessages, lang, contracts.Category(*category))
@@ -193,11 +194,11 @@ func firstOrchestrator(ctx context.Context, messages *clitext.Messages, lang i18
 		}
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
 		if err != nil {
-			return nil, contracts.Manifest{}, renderError(messages, lang, err, clitext.PluginHostOrchestrator, clitext.Params{clitext.ParamErr: err.Error()})
+			return nil, contracts.Manifest{}, renderCaused(messages, lang, err, clitext.PluginHostOrchestrator, clitext.Params{})
 		}
 		orch, err := plugin.Orchestrator(ctx, cfg, nil)
 		if err != nil {
-			return nil, contracts.Manifest{}, renderError(messages, lang, err, clitext.PluginHostOrchestrator, clitext.Params{clitext.ParamErr: err.Error()})
+			return nil, contracts.Manifest{}, renderCaused(messages, lang, err, clitext.PluginHostOrchestrator, clitext.Params{})
 		}
 		return orch, plugin.Manifest, nil
 	}
@@ -213,11 +214,11 @@ func firstBackend(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 		}
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
 		if err != nil {
-			return nil, contracts.Manifest{}, renderError(messages, lang, err, clitext.PluginHostBackend, clitext.Params{clitext.ParamErr: err.Error()})
+			return nil, contracts.Manifest{}, renderCaused(messages, lang, err, clitext.PluginHostBackend, clitext.Params{})
 		}
 		backend, err := plugin.Backend(ctx, cfg)
 		if err != nil {
-			return nil, contracts.Manifest{}, renderError(messages, lang, err, clitext.PluginHostBackend, clitext.Params{clitext.ParamErr: err.Error()})
+			return nil, contracts.Manifest{}, renderCaused(messages, lang, err, clitext.PluginHostBackend, clitext.Params{})
 		}
 		return backend, plugin.Manifest, nil
 	}

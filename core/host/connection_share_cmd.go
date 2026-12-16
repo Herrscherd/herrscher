@@ -159,7 +159,7 @@ func connectionOperands(input contracts.Input) (string, error) {
 }
 
 func connectionShareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "share").
+	return contracts.New("connection", "share").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionShare).
 		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -209,7 +209,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 }
 
 func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "unshare").
+	return contracts.New("connection", "unshare").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionUnshare).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(unshareConnection(ctx, cliMessages, lang(), store, relay, input))

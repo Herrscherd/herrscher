@@ -184,7 +184,7 @@ func runSetup(ctx context.Context, messages *clitext.Messages, errOut *errwriter
 	_, err := tea.NewProgram(model, tea.WithContext(ctx)).Run()
 	model.abandon()
 	if err != nil && !errors.Is(err, tea.ErrProgramKilled) {
-		errOut.Println(failure(messages, err, clitext.SetupFailed, clitext.Params{clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.SetupFailed, clitext.Params{}))
 		return 1
 	}
 	if model.install.cleanupErr != nil {

@@ -246,8 +246,8 @@ func askAgainstAnswerIn(t *testing.T, lang i18n.Language, answer string) contrac
 
 func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testing.T) {
 	answers := map[string]string{
-		"of another version": fmt.Sprintf(`{"ID":"req-5","Decision":"allow","protocol":%d}`, protocol.Version+1),
-		"without a version":  `{"ID":"req-5","Decision":"allow"}`,
+		"of another version":       fmt.Sprintf(`{"ID":"req-5","Decision":"allow","protocol":%d}`, protocol.Version+1),
+		"without a protocol field": `{"ID":"req-5","Decision":"allow"}`,
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {

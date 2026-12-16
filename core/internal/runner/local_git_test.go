@@ -10,16 +10,12 @@ import (
 
 func newTestRepo(t *testing.T) string {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	gitenvtest.IsolateConfig(t)
 	return gitenvtest.NewRepo(t, "main")
 }
 
 func TestLocalGitDoesNotRunTheFsmonitorOfTheRepoItReads(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("one\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -41,9 +37,7 @@ func TestLocalGitDoesNotRunTheFsmonitorOfTheRepoItReads(t *testing.T) {
 }
 
 func TestLocalGitNeutralisesTheFiltersOfTheRepoItRuns(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	if err := os.WriteFile(filepath.Join(repo, ".gitattributes"), []byte("*.txt filter=trap\n"), 0o644); err != nil {
 		t.Fatal(err)

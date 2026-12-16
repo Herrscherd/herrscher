@@ -51,7 +51,7 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 		return contracts.Result{}, err
 	}
 	note := h.tidyChannel(ctx, sess)
-	if err := h.persisted(func() error { return h.st.RemoveSession(name) }); err != nil {
+	if err := h.persisted(func() error { return h.removeSession(sess) }); err != nil {
 		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
@@ -109,7 +109,7 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 	}
 	note := h.tidyChannel(ctx, sess)
 	if err := h.persisted(func() error { return h.st.SetArchived(name, true) }); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	return contracts.DataResult(h.text(clitext.SessionArchived, clitext.Params{clitext.ParamName: name}) + note), nil
 }
@@ -145,19 +145,19 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 		if !unrecorded {
 			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
 		}
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	note := ""
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.TranscriptPath(h.partDir, name), state.TranscriptPath(h.partDir, target))
 	}); err != nil {
-		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name), clitext.ParamErr: err.Error()})
+		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name)}) + h.causeDetail(err)
 	}
 	h.folds.Forget(state.TranscriptPath(h.partDir, name))
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.ParticipantsPath(h.partDir, name), state.ParticipantsPath(h.partDir, target))
 	}); err != nil {
-		note += "\n" + h.text(clitext.SessionParticipantsLeft, clitext.Params{clitext.ParamName: quoted(name), clitext.ParamErr: err.Error()})
+		note += "\n" + h.text(clitext.SessionParticipantsLeft, clitext.Params{clitext.ParamName: quoted(name)}) + h.causeDetail(err)
 	}
 	if sc := scheduleOwning(h.st.SnapshotSchedules(), name); sc != "" {
 		note += "\n" + h.text(clitext.SessionScheduleOwnsSession, clitext.Params{clitext.ParamSchedule: quoted(sc), clitext.ParamName: quoted(name)})
@@ -221,7 +221,7 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	}
 	defer place.Release()
 	if err := h.persisted(func() error { return h.st.ResumeSessionInSlot(name, place) }); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	sess.Archived = false
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)

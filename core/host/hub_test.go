@@ -75,7 +75,10 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	h.contributedKinds = contributedKinds([]contracts.Cmd{slow})
 
 	defer close(release)
-	go func() { _, dispatchErr := h.Dispatch(ctx, []string{"plug", "read"}); logCleanup(dispatchErr) }()
+	go func() {
+		_, dispatchErr := h.Dispatch(WithLocalOperator(ctx), []string{"plug", "read"})
+		logCleanup(dispatchErr)
+	}()
 	select {
 	case <-entered:
 	case <-time.After(30 * time.Second):
@@ -88,7 +91,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	}
 	done := make(chan listing, 1)
 	go func() {
-		out, err := cli.Plain(h.Dispatch(ctx, []string{"session", "list"}))
+		out, err := cli.Plain(h.Dispatch(WithLocalOperator(ctx), []string{"session", "list"}))
 		done <- listing{out: out, err: err}
 	}()
 	select {
@@ -197,7 +200,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab)
 	h.runtime = isolatedRuntimeDir(t)
 
-	if _, err := h.Dispatch(ctx, []string{"set", "source", "--path", "/src/x"}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
 		t.Fatal(err)
 	}
 	if st.SourceDir() != "/src/x" {
@@ -225,7 +228,7 @@ func TestHubSessionsSnapshot(t *testing.T) {
 	if got := h.Sessions(); len(got) != 0 {
 		t.Fatalf("empty hub should report no sessions, got %+v", got)
 	}
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := h.Sessions()
@@ -245,7 +248,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 	var printed bytes.Buffer
 	h := newTestHub(t, withWarnings(&printed))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}); err != nil {
+		if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -259,7 +262,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 
 func TestHubReconcileGoLiveGoDead(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())
@@ -493,10 +496,10 @@ func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 
 func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "unset", ChannelID: "c2"}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "unset", ChannelID: "c2"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	byName := make(map[string]contracts.SessionInfo)

@@ -126,7 +126,7 @@ func (c *recordingCreator) Create(_ context.Context, spec contracts.CreateSessio
 	}
 	c.sessions = append(c.sessions, spec)
 	if c.store != nil {
-		if err := c.store.AddSession(state.Session{Name: spec.Name}); err != nil {
+		if err := c.store.AddSessionInSlot(state.Session{Name: spec.Name}, nil); err != nil {
 			return contracts.Result{}, err
 		}
 	}

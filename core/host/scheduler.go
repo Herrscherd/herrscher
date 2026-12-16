@@ -205,11 +205,11 @@ func findSchedule(schedules []schedule.Schedule, name string) (schedule.Schedule
 func schedulerSettings(messages *hostMessages) (func() time.Time, time.Duration, error) {
 	clock, err := schedulerClock()
 	if err != nil {
-		return nil, 0, wrapHost(messages, err, "serve.scheduler_clock", map[string]any{detailParam: err.Error()})
+		return nil, 0, wrapHost(messages, err, msgServeSchedulerClock, nil)
 	}
 	tick, err := schedulerInterval()
 	if err != nil {
-		return nil, 0, wrapHost(messages, err, "serve.scheduler_tick", map[string]any{detailParam: err.Error()})
+		return nil, 0, wrapHost(messages, err, msgServeSchedulerTick, nil)
 	}
 	return clock, tick, nil
 }

@@ -16,11 +16,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -31,7 +30,6 @@ const (
 	minRSAHostKeyBits         = 3072
 	noMatchingHostKeyType     = "no matching host key type found"
 	hostKeyVerificationFailed = "Host key verification failed."
-	ecdsaKeyTypePrefix        = "ecdsa-sha2-"
 )
 
 // ErrHostKeyUnreadable reports that no host key could be learned from the target.
@@ -57,9 +55,6 @@ var ErrRSAKeyTooShort = localized.NewSentinel(clitext.HostFaultRSAKeyShort, "the
 
 // ErrHostKeyTypeUnsupported reports a host whose sshd offers no key type herrscher accepts: ed25519, or RSA of 3072 bits or more.
 var ErrHostKeyTypeUnsupported = localized.NewSentinel(clitext.HostFaultHostKeyType, "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
-
-// ErrPinnedHostKeyECDSA reports a host pinned with an ECDSA key, which the ssh options herrscher passes no longer accept.
-var ErrPinnedHostKeyECDSA = localized.NewSentinel(clitext.HostFaultPinnedECDSA, "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
 
 // ErrKnownHostsPath reports a known_hosts path that ssh options cannot carry.
 var ErrKnownHostsPath = localized.NewSentinel(clitext.HostFaultKnownHostsPath, "the known_hosts path cannot be quoted for ssh")
@@ -192,27 +187,7 @@ func removeScratch(dir string) {
 }
 
 func (s SSH) commandError(err error) error {
-	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && strings.Contains(string(exitErr.Stderr), hostKeyVerificationFailed) && s.pinnedWithECDSA() {
-		return fmt.Errorf("host %q: %w: %w", s.Target, ErrPinnedHostKeyECDSA, commandError(err))
-	}
 	return commandError(err)
-}
-
-func (s SSH) pinnedWithECDSA() bool {
-	if s.KnownHosts == "" {
-		return false
-	}
-	data, err := os.ReadFile(s.KnownHosts)
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) >= knownHostFields && strings.HasPrefix(fields[1], ecdsaKeyTypePrefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func failureText(stderr string, runErr error) string {
@@ -236,62 +211,15 @@ func PinHostKey(path string, key HostKey) error {
 	return atomicfile.Write(path, []byte(key.Line+"\n"), pinnedFilePerm)
 }
 
-// StagePinHostKey writes key to a fresh file beside path and returns its name. The pin is not live until CommitPin
-// renames it over path, so a caller that fails before recording the pin leaves the file at path untouched.
-func StagePinHostKey(path string, key HostKey) (string, error) {
+// StagePinHostKey stages key as the only line of the known_hosts file at path. The pin is not live until the staged file is committed, so a caller that fails before recording the pin aborts it and leaves path untouched.
+func StagePinHostKey(path string, key HostKey) (*atomicfile.Staged, error) {
+	if err := CheckKnownHostsPath(path); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), scratchDirPerm); err != nil {
-		return "", err
+		return nil, err
 	}
-	sweepStalePins(path)
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.staging")
-	if err != nil {
-		return "", err
-	}
-	staged := file.Name()
-	if err := file.Close(); err != nil {
-		DiscardPin(staged)
-		return "", err
-	}
-	if err := PinHostKey(staged, key); err != nil {
-		DiscardPin(staged)
-		return "", err
-	}
-	return staged, nil
-}
-
-const stalePinAge = time.Hour
-
-func sweepStalePins(path string) {
-	dir := filepath.Dir(path)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		slog.Warn("list staged known_hosts", "dir", dir, "err", err)
-		return
-	}
-	prefix := filepath.Base(path) + "."
-	cutoff := time.Now().Add(-stalePinAge)
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".staging") {
-			continue
-		}
-		info, infoErr := entry.Info()
-		if infoErr == nil && info.ModTime().Before(cutoff) {
-			DiscardPin(filepath.Join(dir, name))
-		}
-	}
-}
-
-// CommitPin puts a staged pin in place of the known_hosts file at path.
-func CommitPin(staged, path string) error {
-	return os.Rename(staged, path)
-}
-
-// DiscardPin removes a staged pin that was never committed. It is safe on a name that is already gone.
-func DiscardPin(staged string) {
-	if err := os.Remove(staged); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Warn("remove staged known_hosts", "file", staged, "err", err)
-	}
+	return atomicfile.Stage(path, []byte(key.Line+"\n"), pinnedFilePerm)
 }
 
 // CheckKnownHostsPath rejects a path that cannot sit between the quotes of an ssh option.
@@ -356,6 +284,11 @@ func (s SSH) VerifyBinary(ctx context.Context, bin, want string) error {
 	return nil
 }
 
+// VerifyBinaryOver refuses a binary on transport whose digest is not want, in the shape callers inject as their binary check.
+func VerifyBinaryOver(ctx context.Context, transport SSH, bin, want string) error {
+	return transport.VerifyBinary(ctx, bin, want)
+}
+
 // LoadArgv is the command that prints the 1-minute load average on Linux or macOS.
 func LoadArgv() []string {
 	return []string{"sh", "-c", "cat /proc/loadavg 2>/dev/null || sysctl -n vm.loadavg"}
@@ -375,15 +308,16 @@ func ParseLoad(out string) (float64, error) {
 	return load, nil
 }
 
-// Resources is the CPU count and the total memory of a host.
+// Resources is the CPU count, the total memory and, when the host reports it, the memory available to new processes.
 type Resources struct {
-	CPUs        int
-	MemoryBytes uint64
+	CPUs           int
+	MemoryBytes    uint64
+	AvailableBytes *uint64
 }
 
-// ResourcesArgv prints the CPU count and total memory of a host, on Linux and on macOS.
+// ResourcesArgv prints the CPU count, the total memory and the available memory of a host, on Linux and on macOS.
 func ResourcesArgv() []string {
-	return []string{"sh", "-c", `echo "cpus $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; if [ -r /proc/meminfo ]; then echo "memory_kb $(awk '/^MemTotal:/{print $2}' /proc/meminfo)"; else echo "memory_bytes $(sysctl -n hw.memsize)"; fi`}
+	return []string{"sh", "-c", `echo "cpus $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; if [ -r /proc/meminfo ]; then echo "memory_kb $(awk '/^MemTotal:/{print $2}' /proc/meminfo)"; echo "memory_available_kb $(awk '/^MemAvailable:/{print $2}' /proc/meminfo)"; else echo "memory_bytes $(sysctl -n hw.memsize)"; fi`}
 }
 
 const (
@@ -391,9 +325,12 @@ const (
 	decimalBase        = 10
 	uintBitSize        = 64
 	bytesPerKiB        = 1 << 10
+	memoryKiBKey       = "memory_kb"
+	memoryBytesKey     = "memory_bytes"
+	availableKiBKey    = "memory_available_kb"
 )
 
-// ParseResources reads the output of ResourcesArgv, failing when either figure is missing.
+// ParseResources reads the output of ResourcesArgv, failing when the CPU count or the total memory is missing.
 func ParseResources(out string) (Resources, error) {
 	var res Resources
 	var haveCPUs, haveMemory bool
@@ -407,6 +344,9 @@ func ParseResources(out string) (Resources, error) {
 		}
 		if memory, ok := parseMemory(fields); ok {
 			res.MemoryBytes, haveMemory = memory, true
+		}
+		if available, ok := parseAvailable(fields); ok {
+			res.AvailableBytes = &available
 		}
 	}
 	if !haveCPUs || !haveMemory {
@@ -424,16 +364,25 @@ func parseCPUs(fields []string) (int, bool) {
 }
 
 func parseMemory(fields []string) (uint64, bool) {
-	var unit uint64
 	switch fields[0] {
-	case "memory_kb":
-		unit = bytesPerKiB
-	case "memory_bytes":
-		unit = 1
+	case memoryKiBKey:
+		return parseScaled(fields[1], bytesPerKiB)
+	case memoryBytesKey:
+		return parseScaled(fields[1], 1)
 	default:
 		return 0, false
 	}
-	value, err := strconv.ParseUint(fields[1], decimalBase, uintBitSize)
+}
+
+func parseAvailable(fields []string) (uint64, bool) {
+	if fields[0] != availableKiBKey {
+		return 0, false
+	}
+	return parseScaled(fields[1], bytesPerKiB)
+}
+
+func parseScaled(raw string, unit uint64) (uint64, bool) {
+	value, err := strconv.ParseUint(raw, decimalBase, uintBitSize)
 	if err != nil || value > math.MaxUint64/unit {
 		return 0, false
 	}

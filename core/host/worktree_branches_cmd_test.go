@@ -32,7 +32,7 @@ func branchesFixture(t *testing.T) (string, *state.State) {
 func branchesRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, worktreeBranchesVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+	if err := registerVerbs(reg, mustCmd(worktreeBranchesVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
 		t.Fatal(err)
 	}
 	return reg

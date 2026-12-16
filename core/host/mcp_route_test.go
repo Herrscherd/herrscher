@@ -17,10 +17,10 @@ import (
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
-	if err := reg.Add(contracts.New(nsMCP, verbWeight).
+	if err := reg.Add(mustCmd(contracts.New(nsMCP, verbWeight).
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("weighed"), nil
-		})); err != nil {
+		}))); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,7 +55,7 @@ func TestMCPWeightRefusesWithoutADaemon(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			reg := cli.NewRegistry(clitext.NewMessages())
-			if err := addVerbs(reg, mcpWeightVerb(clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil, mcpweight.NewMeasurer(), nil, testKeeper(t))); err != nil {
+			if err := registerVerbs(reg, mustCmd(mcpWeightVerb(clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil, mcpweight.NewMeasurer(), nil, testKeeper(t)))); err != nil {
 				t.Fatalf("addVerbs: %v", err)
 			}
 			noDaemon := func(context.Context, string, []string) (string, bool, error) { return "", false, nil }
@@ -71,7 +71,7 @@ func TestMCPWeightRefusesWithoutADaemon(t *testing.T) {
 
 func TestMCPWeightIsAnsweredByTheDaemonWhenOneListens(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, mcpWeightVerb(clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil, mcpweight.NewMeasurer(), nil, testKeeper(t))); err != nil {
+	if err := registerVerbs(reg, mustCmd(mcpWeightVerb(clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil, mcpweight.NewMeasurer(), nil, testKeeper(t)))); err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
 	var forwarded []string

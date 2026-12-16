@@ -42,7 +42,7 @@ type followResult struct {
 	AppliesAt string            `json:"appliesAt"`
 }
 
-func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
+func sessionFollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "follow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionFollow).
@@ -75,7 +75,7 @@ func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd
 		})
 }
 
-func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
+func sessionUnfollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "unfollow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionUnfollow).

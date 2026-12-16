@@ -327,16 +327,16 @@ func (s *noticeSlot) deliver(pick func() noticeFunc, session string, notice cont
 	return true
 }
 
-func envVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, notices *noticeSlot) []contracts.Cmd {
-	return []contracts.Cmd{
-		envRequestVerb(cliMessages, lang, notices),
-		envGetVerb(path),
-		envSetVerb(cliMessages, lang, path, edits),
-		envUnsetVerb(cliMessages, lang, path, edits),
-	}
+func envVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, notices *noticeSlot) ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(envRequestVerb(cliMessages, lang, notices))
+	decls.Add(envGetVerb(path))
+	decls.Add(envSetVerb(cliMessages, lang, path, edits))
+	decls.Add(envUnsetVerb(cliMessages, lang, path, edits))
+	return decls.Result()
 }
 
-func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices *noticeSlot) contracts.Cmd {
+func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices *noticeSlot) (contracts.Cmd, error) {
 	return contracts.New(nsEnv, "request").Access(nsEnv, contracts.LevelSend).
 		Help(clitext.CmdHelpEnvRequest).
 		Param(paramKey, clitext.CmdParamEnvKey, true).
@@ -357,7 +357,7 @@ func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices 
 		})
 }
 
-func envGetVerb(path func() string) contracts.Cmd {
+func envGetVerb(path func() string) (contracts.Cmd, error) {
 	return contracts.New(nsEnv, "get").Reads().
 		Help(clitext.CmdHelpEnvGet).
 		ValueParam(paramKey, clitext.CmdParamEnvKey, false).
@@ -415,7 +415,7 @@ func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) contracts.Cmd {
+func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.Cmd, error) {
 	return contracts.New(nsEnv, "set").Access(nsEnv, contracts.LevelAdmin).
 		Help(clitext.CmdHelpEnvSet).
 		Param(paramKey, clitext.CmdParamEnvKey, true).
@@ -445,7 +445,7 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 		})
 }
 
-func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) contracts.Cmd {
+func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.Cmd, error) {
 	return contracts.New(nsEnv, "unset").Access(nsEnv, contracts.LevelAdmin).
 		Help(clitext.CmdHelpEnvUnset).
 		Param(paramKey, clitext.CmdParamEnvKey, true).

@@ -1159,7 +1159,7 @@ func TestEachRoleReachesExactlyItsLevels(t *testing.T) {
 
 func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
 	for _, role := range []Role{RoleOwner, RoleOperator, RoleSteward, RoleMember, RoleAgent, RoleViewer} {
-		if ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", contracts.Level("inconnu"))); ok || why.Kind != RefusalNoLevel {
+		if ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", contracts.Level(0))); ok || why.Kind != RefusalNoLevel {
 			t.Fatalf("%s ran a verb declared at an unknown level: ok=%v %+v", role, ok, why)
 		}
 	}

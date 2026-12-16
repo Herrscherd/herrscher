@@ -56,7 +56,7 @@ func (t orgUsageTally) rows() []orgUsageRow {
 	return rows
 }
 
-func orgUsageVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource) contracts.Cmd {
+func orgUsageVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbOrgUsage).Reads().
 		Help(clitext.CmdHelpOrgUsage).
 		Param(orgMemberParam, clitext.CmdParamOrgMember, false).

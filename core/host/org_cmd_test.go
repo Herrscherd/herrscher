@@ -184,7 +184,7 @@ func TestTheLastAdministratorCannotLeaveWhileMembersRemain(t *testing.T) {
 
 func TestConnectionMoveKeepsSharesAndShowsTheOrganisationOwner(t *testing.T) {
 	store := orgTestStore(t)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelSend))
+	putShareTest(t, store, shareTestConnection, contracts.LevelSend.String())
 	text, err := moveConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: state.OrgOwner(orgTestName)}))
 	if err != nil {
 		t.Fatalf("move: %v", err)

@@ -22,7 +22,7 @@ func TestEnvSetSweepsTheStagingFilesOfTheEnvFile(t *testing.T) {
 	fresh := filepath.Join(dir, ".herrscher.env.4242601")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	set := envSetVerb(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock())
+	set := mustCmd(envSetVerb(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock()))
 
 	if _, err := set.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "HERRSCHER_SWEEP_B", paramValue: "2"}}); err != nil {
 		t.Fatalf("env set: %v", err)
@@ -39,7 +39,7 @@ func TestConfigSetSweepsTheStagingFilesOfTheConfigFile(t *testing.T) {
 	fresh := filepath.Join(dir, ".config.json.4242611")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	set := verbNamed(t, configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock()), "set")
+	set := verbNamed(t, mustCmds(configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock())), "set")
 
 	if _, err := set.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "language", paramValue: "fr"}}); err != nil {
 		t.Fatalf("config set: %v", err)
@@ -59,7 +59,7 @@ func TestConfigUnsetSweepsTheStagingFilesOfTheConfigFile(t *testing.T) {
 	fresh := filepath.Join(dir, ".config.json.4242621")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	unset := verbNamed(t, configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock()), "unset")
+	unset := verbNamed(t, mustCmds(configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock())), "unset")
 
 	if _, err := unset.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "language"}}); err != nil {
 		t.Fatalf("config unset: %v", err)

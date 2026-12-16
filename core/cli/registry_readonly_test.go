@@ -11,7 +11,7 @@ import (
 func TestReadOnlyAnswersWhatTheCommandDeclared(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
 	run := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	for _, cmd := range []contracts.Cmd{contracts.New("acme", "peek").Reads().Do(run), contracts.New("acme", "poke").Do(run)} {
+	for _, cmd := range []contracts.Cmd{mustCmd(contracts.New("acme", "peek").Reads().Do(run)), mustCmd(contracts.New("acme", "poke").Do(run))} {
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)
 		}

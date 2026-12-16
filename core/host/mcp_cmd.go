@@ -38,7 +38,7 @@ type mcpWeightRequest struct {
 	asJSON bool
 }
 
-func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) contracts.Cmd {
+func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbWeight).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpToolWeight).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).

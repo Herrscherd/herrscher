@@ -14,12 +14,12 @@ import (
 func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
-	if err := reg.Add(contracts.New("session", "seed").
+	if err := reg.Add(mustCmd(contracts.New("session", "seed").
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			h.dispatchMu.Lock()
 			defer h.dispatchMu.Unlock()
 			return contracts.DataResult("seeded"), nil
-		})); err != nil {
+		}))); err != nil {
 		t.Fatal(err)
 	}
 

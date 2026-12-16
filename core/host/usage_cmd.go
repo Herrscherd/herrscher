@@ -445,7 +445,7 @@ func limitReader(settings []contracts.Setting, read contracts.LimitReader, geten
 	}
 }
 
-func usageVerb(source *usageSource) contracts.Cmd {
+func usageVerb(source *usageSource) (contracts.Cmd, error) {
 	return contracts.New(usageVerbName).Reads().
 		Help(clitext.CmdHelpUsage).
 		Param(usageParamRange, clitext.CmdHelpUsageRange, false).

@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -154,41 +155,41 @@ func (v *connectorVerbs) bindPeers(families []*contracts.Connector) {
 	v.remover = v.service
 }
 
-func (v *connectorVerbs) commands() []contracts.Cmd {
+func (v *connectorVerbs) commands() ([]contracts.Cmd, error) {
 	family := v.family
-	commands := []contracts.Cmd{
-		contracts.New(family, verbList).Help(clitext.CmdHelpConnectorList).Reads().Do(v.list),
-		contracts.New(family, verbLog).Help(clitext.CmdHelpConnectorLog).
-			ValueParam(family, clitext.CmdParamConnectorInstance, false).
-			ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
-			ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
-			ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false).
-			Reads().Do(v.log),
-		contracts.New(family, verbGrant).Help(clitext.CmdHelpConnectorGrant).
-			ValueParam(family, clitext.CmdParamConnectorInstance, false).
-			Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
-			Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true).
-			Do(v.grant),
-		contracts.New(family, verbRemove).Help(clitext.CmdHelpConnectorRemove).
-			ValueParam(family, clitext.CmdParamConnectorInstance, false).
-			Do(v.remove),
-		v.addCommand(),
-		contracts.New(family, verbUsage).Help(clitext.CmdHelpConnectorUsage).Reads().Do(v.usage),
-		contracts.New(family, verbPrune).Help(clitext.CmdHelpConnectorPrune).
-			ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
-			Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false).
-			Do(v.prune),
-	}
+	var decls cli.Declared
+	decls.Add(contracts.New(family, verbList).Help(clitext.CmdHelpConnectorList).Reads().Do(v.list))
+	decls.Add(contracts.New(family, verbLog).Help(clitext.CmdHelpConnectorLog).
+		ValueParam(family, clitext.CmdParamConnectorInstance, false).
+		ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
+		ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
+		ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false).
+		Reads().Do(v.log))
+	decls.Add(contracts.New(family, verbGrant).Help(clitext.CmdHelpConnectorGrant).
+		ValueParam(family, clitext.CmdParamConnectorInstance, false).
+		Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
+		Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true).
+		Do(v.grant))
+	decls.Add(contracts.New(family, verbRemove).Help(clitext.CmdHelpConnectorRemove).
+		ValueParam(family, clitext.CmdParamConnectorInstance, false).
+		Do(v.remove))
+	decls.Add(v.addCommand())
+	decls.Add(contracts.New(family, verbUsage).Help(clitext.CmdHelpConnectorUsage).Reads().Do(v.usage))
+	decls.Add(contracts.New(family, verbPrune).Help(clitext.CmdHelpConnectorPrune).
+		ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
+		Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false).
+		Do(v.prune))
+
 	for _, spec := range v.connector().Operations() {
-		commands = append(commands, v.operationCommand(spec))
+		decls.Add(v.operationCommand(spec))
 		if spec.Proposable {
-			commands = append(commands, v.proposeCommand(spec))
+			decls.Add(v.proposeCommand(spec))
 		}
 	}
 	if v.proposable() {
-		commands = append(commands, v.proposalCommands()...)
+		decls.All(v.proposalCommands())
 	}
-	return commands
+	return decls.Result()
 }
 
 func (v *connectorVerbs) paramsBuilder(verb, help string, spec contracts.OperationSpec) *contracts.Builder {
@@ -200,7 +201,7 @@ func (v *connectorVerbs) paramsBuilder(verb, help string, spec contracts.Operati
 	return builder
 }
 
-func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contracts.Cmd {
+func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) (contracts.Cmd, error) {
 	builder := v.paramsBuilder(spec.Name, spec.Help, spec)
 	if spec.Effect == contracts.EffectRead {
 		builder = builder.Reads()

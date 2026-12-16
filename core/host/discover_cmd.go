@@ -31,7 +31,7 @@ const (
 
 var errTailnetPort = localized.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
 
-func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
 	return contracts.New("host", "discover").Reads().
 		Help(clitext.CmdHelpHostDiscover).
 		ValueParam(paramTailnetPort, clitext.CmdParamDiscoverTailnetPort, false).

@@ -27,9 +27,9 @@ func noopWith(path []string, required bool, params []string) contracts.Cmd {
 	for _, name := range params {
 		builder = builder.Param(name, "", required)
 	}
-	return builder.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	return mustCmd(builder.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
-	})
+	}))
 }
 
 func redactionHub(t *testing.T) *hub {

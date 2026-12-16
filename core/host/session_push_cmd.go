@@ -41,7 +41,7 @@ type sessionPushView struct {
 	staleOriginHead bool
 }
 
-func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "push").Access(nsSession, contracts.LevelSend).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionPush).
 		Param(paramName, clitext.CmdParamSessionName, true).

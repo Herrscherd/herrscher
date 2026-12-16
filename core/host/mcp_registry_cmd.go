@@ -85,23 +85,23 @@ type mcpRegistry struct {
 	linkTo      func(string)
 }
 
-func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) []contracts.Cmd {
+func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) ([]contracts.Cmd, error) {
 	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), signIns: signIns}
 	registry.linkTo = registry.printLink
-	return []contracts.Cmd{
-		registry.addVerb(),
-		registry.listVerb(),
-		registry.removeVerb(),
-		registry.restartVerb(),
-		registry.importVerb(),
-		registry.toggleVerb(verbMCPEnable, clitext.CmdHelpMCPEnable, false),
-		registry.toggleVerb(verbMCPDisable, clitext.CmdHelpMCPDisable, true),
-		registry.ruleVerb(),
-		registry.connectVerb(),
-	}
+	var decls cli.Declared
+	decls.Add(registry.addVerb())
+	decls.Add(registry.listVerb())
+	decls.Add(registry.removeVerb())
+	decls.Add(registry.restartVerb())
+	decls.Add(registry.importVerb())
+	decls.Add(registry.toggleVerb(verbMCPEnable, clitext.CmdHelpMCPEnable, false))
+	decls.Add(registry.toggleVerb(verbMCPDisable, clitext.CmdHelpMCPDisable, true))
+	decls.Add(registry.ruleVerb())
+	decls.Add(registry.connectVerb())
+	return decls.Result()
 }
 
-func (r mcpRegistry) addVerb() contracts.Cmd {
+func (r mcpRegistry) addVerb() (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPAdd).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPAdd).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
@@ -115,7 +115,7 @@ func (r mcpRegistry) addVerb() contracts.Cmd {
 		})
 }
 
-func (r mcpRegistry) listVerb() contracts.Cmd {
+func (r mcpRegistry) listVerb() (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPList).
 		Help(clitext.CmdHelpMCPList).
 		Reads().
@@ -127,7 +127,7 @@ func (r mcpRegistry) listVerb() contracts.Cmd {
 		})
 }
 
-func (r mcpRegistry) removeVerb() contracts.Cmd {
+func (r mcpRegistry) removeVerb() (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPRemove).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRemove).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
@@ -136,7 +136,7 @@ func (r mcpRegistry) removeVerb() contracts.Cmd {
 		})
 }
 
-func (r mcpRegistry) restartVerb() contracts.Cmd {
+func (r mcpRegistry) restartVerb() (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPRestart).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRestart).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
@@ -145,7 +145,7 @@ func (r mcpRegistry) restartVerb() contracts.Cmd {
 		})
 }
 
-func (r mcpRegistry) importVerb() contracts.Cmd {
+func (r mcpRegistry) importVerb() (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPImport).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPImport).
 		ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
@@ -155,7 +155,7 @@ func (r mcpRegistry) importVerb() contracts.Cmd {
 		})
 }
 
-func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd {
+func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verb).Access(nsMCP, contracts.LevelAdmin).
 		Help(help).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
@@ -167,7 +167,7 @@ func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd 
 		})
 }
 
-func (r mcpRegistry) ruleVerb() contracts.Cmd {
+func (r mcpRegistry) ruleVerb() (contracts.Cmd, error) {
 	return contracts.New(nsMCP, verbMCPRule).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRule).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).

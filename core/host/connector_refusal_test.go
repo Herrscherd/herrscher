@@ -60,20 +60,19 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 
 func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	taken := contracts.New("alpha", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })
-	if err := addVerbs(reg, taken); err != nil {
+	taken := mustCmd(contracts.New("alpha", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
+	if err := registerVerbs(reg, taken); err != nil {
 		t.Fatal(err)
 	}
-	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
+	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()})
 	hosted.register(reg)
-	if len(hosted.families) != 0 {
-		t.Fatalf("families = %v, want the clashing connector dropped", hosted.families)
+	if want := []string{"beta"}; !slices.Equal(hosted.familyNames(), want) {
+		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", hosted.familyNames(), want)
 	}
-	specs, err := reg.Specs(i18n.English)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.ContainsFunc(specs, func(spec cli.Spec) bool { return slices.Equal(spec.Path, []string{"alpha", "read"}) }) {
+	if _, _, live := reg.Resolve([]string{"alpha", "read"}); live {
 		t.Fatal("a verb of the dropped connector was registered")
+	}
+	if _, _, live := reg.Resolve([]string{"beta", "read"}); !live {
+		t.Fatal("a verb of the kept connector was not registered")
 	}
 }

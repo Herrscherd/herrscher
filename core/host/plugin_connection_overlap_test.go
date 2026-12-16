@@ -43,7 +43,7 @@ func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *
 }
 
 func TestAPluginContributedConnectionVerbIsSetAsideAndTheHostVerbKeepsItsLevel(t *testing.T) {
-	plugin := contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil)
+	plugin := mustCmd(contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil))
 	var warnings bytes.Buffer
 	reg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
 	if err != nil {
@@ -59,8 +59,8 @@ func TestAPluginContributedConnectionVerbIsSetAsideAndTheHostVerbKeepsItsLevel(t
 }
 
 func TestTwoPluginContributedVerbsOverlappingAreSetAsideWithANotice(t *testing.T) {
-	first := contracts.New("acme", "keyed").Do(nil)
-	second := contracts.New("acme", "keyed", "--key").Do(nil)
+	first := mustCmd(contracts.New("acme", "keyed").Do(nil))
+	second := mustCmd(contracts.New("acme", "keyed", "--key").Do(nil))
 	var warnings bytes.Buffer
 	reg, err := buildRegistryWithPluginCommands(t, &warnings, first, second)
 	if err != nil {
@@ -97,7 +97,7 @@ func TestHostVerbsRegisterBeforePluginVerbsOnEveryChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host did not start on the memory channel: %v", err)
 	}
-	plugin := contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil)
+	plugin := mustCmd(contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil))
 	contributedReg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
 	if err != nil {
 		t.Fatalf("the host did not start on the contributed channel: %v", err)

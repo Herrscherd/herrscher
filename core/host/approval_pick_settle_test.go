@@ -19,7 +19,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 	defer release()
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalPickPrefix+p.id+":deny")
 
-	cmd := sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)
+	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": approvalPickPrefix + p.id + ":allow"}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("err = %v, want a CodeRequestNotWaiting refusal", err)

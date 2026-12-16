@@ -36,7 +36,7 @@ type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, ta
 
 type reviewCheck func(ref contracts.PullRequestRef) error
 
-func (p sessionPRs) readyVerb() contracts.Cmd {
+func (p sessionPRs) readyVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRReady).
 		Help(clitext.CmdHelpSessionPRReady).
 		Access(nsSession, contracts.LevelSend).
@@ -44,7 +44,7 @@ func (p sessionPRs) readyVerb() contracts.Cmd {
 		Do(p.ready)
 }
 
-func (p sessionPRs) resolveVerb() contracts.Cmd {
+func (p sessionPRs) resolveVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRResolve).
 		Help(clitext.CmdHelpSessionPRResolve).
 		Access(nsSession, contracts.LevelSend).
@@ -53,7 +53,7 @@ func (p sessionPRs) resolveVerb() contracts.Cmd {
 		Do(p.resolve)
 }
 
-func (p sessionPRs) commentLineVerb() contracts.Cmd {
+func (p sessionPRs) commentLineVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRCommentLine).
 		Help(clitext.CmdHelpSessionPRLine).
 		Access(nsSession, contracts.LevelSend).

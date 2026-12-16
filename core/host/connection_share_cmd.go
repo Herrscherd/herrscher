@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -24,7 +23,7 @@ const (
 )
 
 var (
-	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the manage right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
+	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the manage right on the connection: its owner, a holder of the "+contracts.LevelAdmin.String()+" level, or the super admin")
 	errConnectionShareTarget = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
 	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionLevelUnknown, "herrscher: unknown level")
 )
@@ -74,7 +73,7 @@ func connectionLevelNames() []string {
 	levels := connectionLevels()
 	names := make([]string, 0, len(levels))
 	for _, level := range levels {
-		names = append(names, string(level))
+		names = append(names, level.String())
 	}
 	return names
 }
@@ -104,7 +103,14 @@ func managePermit(ctx context.Context, store *state.State) (string, func(state.R
 }
 
 func managesConnection(right state.Right) bool {
-	return right.Manages || right.Shared && contracts.Level(right.Share.Level) == contracts.LevelAdmin
+	if right.Manages {
+		return true
+	}
+	if !right.Shared {
+		return false
+	}
+	level, err := contracts.ParseLevel(right.Share.Level)
+	return err == nil && level == contracts.LevelAdmin
 }
 
 func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
@@ -144,9 +150,9 @@ func shareLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contrac
 	if raw == "" {
 		return contracts.LevelRead, nil
 	}
-	level := contracts.Level(raw)
-	if !slices.Contains(connectionLevels(), level) {
-		return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionShareLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionShareLevel}
+	level, err := contracts.ParseLevel(raw)
+	if err != nil {
+		return 0, &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionShareLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionShareLevel}
 	}
 	return level, nil
 }
@@ -158,7 +164,7 @@ func connectionOperands(input contracts.Input) (string, error) {
 	return strings.TrimSpace(input.Rest[0]), nil
 }
 
-func connectionShareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) contracts.Cmd {
+func connectionShareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) (contracts.Cmd, error) {
 	return contracts.New("connection", "share").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionShare).
 		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
@@ -189,7 +195,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 		Connection: connID,
 		Kind:       state.ShareToPerson,
 		Target:     person,
-		Level:      string(level),
+		Level:      level.String(),
 		Origin:     state.ShareOriginCommand,
 		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
@@ -205,10 +211,10 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 		relay.revokePerson(connID, person)
 	}
 	id := state.ShareID(connID, state.ShareToPerson, person)
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: id, clitext.ParamLevel: string(level)}), nil
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: id, clitext.ParamLevel: level.String()}), nil
 }
 
-func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
+func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) (contracts.Cmd, error) {
 	return contracts.New("connection", "unshare").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionUnshare).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

@@ -115,6 +115,10 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
+	daemonVerbs, err := hostVerbs()
+	if err != nil {
+		return err
+	}
 	opts := started.hubOptions(host.Options{
 		Warnings:         os.Stderr,
 		StatePath:        *parsed.state,
@@ -132,7 +136,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		Workspace:        cfg.Workspace,
 		Source:           cfg.Source,
 		RemoteCategories: remoteCategories(),
-		HostCommands:     hostVerbs(),
+		HostCommands:     daemonVerbs,
 		ConfigPath:       *parsed.config,
 	})
 

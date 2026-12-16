@@ -24,7 +24,7 @@ var (
 	errSessionChangesNoDir  = sessionPRError{clitext.SessionChangesNoDir}
 )
 
-func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionChanges).
 		Param(paramName, clitext.CmdParamSessionName, true).

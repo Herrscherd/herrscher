@@ -61,7 +61,7 @@ func TestANonOwnerWithoutShareIsRefused(t *testing.T) {
 
 func TestANonOwnerLeasesAtTheLevelOfItsShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	lease, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
@@ -73,7 +73,7 @@ func TestANonOwnerLeasesAtTheLevelOfItsShare(t *testing.T) {
 
 func TestIssuingALeaseUpdatesTheLastUseOfItsShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelSend))
+	putShareTest(t, store, shareTestConnection, contracts.LevelSend.String())
 	when := time.Date(2026, 12, 12, 9, 30, 0, 0, time.UTC)
 	ledger := newShareLedger(store)
 	ledger.now = func() time.Time { return when }

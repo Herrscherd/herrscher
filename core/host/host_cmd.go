@@ -21,20 +21,21 @@ import (
 )
 
 func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout) error {
-	return addVerbs(
-		reg,
-		hostAddVerb(messages, cliMessages, lang, warn, hostState, layout),
-		hostListVerb(cliMessages, lang, hostState),
-		hostCheckVerb(messages, cliMessages, lang, warn, hostState, layout),
-		hostProvisionVerb(messages, cliMessages, lang, warn, hostState, layout),
-		hostTrustVerb(messages, cliMessages, lang, hostState),
-		hostSetVerb(cliMessages, lang, hostState),
-		hostRmVerb(hostState),
-		hostDiscoverVerb(messages, cliMessages, lang),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(hostAddVerb(messages, cliMessages, lang, warn, hostState, layout))
+		verbs.Add(hostListVerb(cliMessages, lang, hostState))
+		verbs.Add(hostCheckVerb(messages, cliMessages, lang, warn, hostState, layout))
+		verbs.Add(hostProvisionVerb(messages, cliMessages, lang, warn, hostState, layout))
+		verbs.Add(hostTrustVerb(messages, cliMessages, lang, hostState))
+		verbs.Add(hostSetVerb(cliMessages, lang, hostState))
+		verbs.Add(hostRmVerb(hostState))
+		verbs.Add(hostDiscoverVerb(messages, cliMessages, lang))
+		return verbs.AddTo(reg)
+	}
 }
 
-func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
+func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
 	return contracts.New("host", "add").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostAdd).
 		ValueParam(paramName, clitext.CmdParamHostAddName, false).
@@ -135,7 +136,7 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 	return nil
 }
 
-func hostListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func hostListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("host", "list").Reads().
 		Help(clitext.CmdHelpHostList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -161,7 +162,7 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
+func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
 	return contracts.New("host", "check").Reads().
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
@@ -215,7 +216,7 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 	return body.String()
 }
 
-func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
+func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
 	return contracts.New("host", "provision").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostProvision).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
@@ -252,7 +253,7 @@ func recordProvisioned(provisioned state.Host) func(*state.Host) error {
 	}
 }
 
-func hostRmVerb(store *state.State) contracts.Cmd {
+func hostRmVerb(store *state.State) (contracts.Cmd, error) {
 	return contracts.New("host", "rm").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostRm).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).

@@ -82,18 +82,17 @@ func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang la
 }
 
 func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
-	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
-	return addVerbs(
-		reg,
-		devicePairVerb(verbs),
-		deviceApproveVerb(verbs),
-		deviceDenyVerb(verbs),
-		deviceListVerb(verbs),
-		deviceRevokeVerb(verbs),
-	)
+	deviceDeps := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
+	var verbs cli.Declared
+	verbs.Add(devicePairVerb(deviceDeps))
+	verbs.Add(deviceApproveVerb(deviceDeps))
+	verbs.Add(deviceDenyVerb(deviceDeps))
+	verbs.Add(deviceListVerb(deviceDeps))
+	verbs.Add(deviceRevokeVerb(deviceDeps))
+	return verbs.AddTo(reg)
 }
 
-func devicePairVerb(verbs deviceVerbs) contracts.Cmd {
+func devicePairVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 	return contracts.New("device", "pair").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDevicePair).
 		ValueParam("name", clitext.CmdParamDevicePairName, false).
@@ -161,7 +160,7 @@ func (v deviceVerbs) announcement(text *clitext.Translator, now time.Time) strin
 	return text.Text(clitext.HostDeviceAnnounceFailed, nil)
 }
 
-func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {
+func deviceApproveVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 	return contracts.New("device", "approve").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceApprove).
 		ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
@@ -244,7 +243,7 @@ func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.
 	return out, nil
 }
 
-func deviceDenyVerb(verbs deviceVerbs) contracts.Cmd {
+func deviceDenyVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 	return contracts.New("device", verbDeny).Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceDeny).
 		ValueParam("code", clitext.CmdParamDeviceDenyCode, false).
@@ -273,7 +272,7 @@ func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, er
 	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceDenied, nil), nil
 }
 
-func deviceListVerb(verbs deviceVerbs) contracts.Cmd {
+func deviceListVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 	return contracts.New("device", "list").Reads().
 		Help(clitext.CmdHelpDeviceList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -411,7 +410,7 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 	return body.String()
 }
 
-func deviceRevokeVerb(verbs deviceVerbs) contracts.Cmd {
+func deviceRevokeVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 	return contracts.New("device", "revoke").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceRevoke).
 		ValueParam("id", clitext.CmdParamDeviceRevokeID, false).

@@ -33,7 +33,7 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != state.OrgOwner(orgTestName) {
 		t.Fatalf("owner = %q, want the organisation", owner)
 	}
-	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: string(contracts.LevelRead)}}
+	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
 	if _, err := shareConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); err != nil {
 		t.Fatalf("share of the organisation's connection: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestAPlainMemberOfTheOrganisationCannotMoveOrShareItsConnection(t *testing.
 	if _, err := moveConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("move err = %v, want errConnectionMoveRight", err)
 	}
-	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: string(contracts.LevelRead)}}
+	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
 	if _, err := shareConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); !errors.Is(err, errConnectionRight) {
 		t.Fatalf("share err = %v, want errConnectionRight", err)
 	}

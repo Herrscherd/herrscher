@@ -11,10 +11,10 @@ import (
 
 func TestTheRegistryReturnsTheAccessEachCommandDeclares(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("chat", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Do(noopRun)); err != nil {
+	if err := reg.Add(mustCmd(contracts.New("chat", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Do(noopRun))); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Add(contracts.New("chat", "list").Do(noopRun)); err != nil {
+	if err := reg.Add(mustCmd(contracts.New("chat", "list").Do(noopRun))); err != nil {
 		t.Fatal(err)
 	}
 	access := reg.AccessOf([]string{"chat", "post"})
@@ -31,7 +31,7 @@ func TestTheRegistryReturnsTheAccessEachCommandDeclares(t *testing.T) {
 
 func TestSpecsCarryTheDeclaredAccess(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("chat", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Do(noopRun)); err != nil {
+	if err := reg.Add(mustCmd(contracts.New("chat", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Do(noopRun))); err != nil {
 		t.Fatal(err)
 	}
 	specs, err := reg.Specs(i18n.English)

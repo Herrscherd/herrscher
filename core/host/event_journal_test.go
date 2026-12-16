@@ -408,9 +408,9 @@ func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	for verb, change := range verbs {
-		if err := reg.Add(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(mustCmd(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, change()
-		})); err != nil {
+		}))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -560,7 +560,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	partDir := t.TempDir()
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
-	for _, cmd := range hdl.Commands() {
+	for _, cmd := range mustCmds(hdl.Commands()) {
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)
 		}
@@ -601,7 +601,7 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	verb := sessionWatchVerb(newHostMessages(), st, newEventJournalFrom(journalTestBase))
+	verb := mustCmd(sessionWatchVerb(newHostMessages(), st, newEventJournalFrom(journalTestBase)))
 	for _, flag := range []string{paramHistory, paramSinceTurn} {
 		_, err := verb.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "a", flag: "1"}})
 		if !errors.Is(err, errSessionWatchLocalOnly) {
@@ -618,7 +618,7 @@ func TestSessionWatchVerb(t *testing.T) {
 	journal := newEventJournalFrom(journalTestBase)
 	first := journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
-	verb := sessionWatchVerb(newHostMessages(), st, journal)
+	verb := mustCmd(sessionWatchVerb(newHostMessages(), st, journal))
 	run := func(args map[string]string) ([]wireEvent, error) {
 		res, err := verb.Run(context.Background(), contracts.Input{Args: args})
 		if err != nil {

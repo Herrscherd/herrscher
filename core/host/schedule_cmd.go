@@ -17,18 +17,19 @@ import (
 )
 
 func addScheduleCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, hostState *state.State, agents agentLookup, slot *schedulerSlot) error {
-	return addVerbs(
-		reg,
-		scheduleAddVerb(messages, cliMessages, lang, hostState, agents),
-		scheduleListVerb(messages, cliMessages, lang, hostState),
-		scheduleRmVerb(cliMessages, lang, hostState),
-		schedulePauseVerb(messages, cliMessages, lang, hostState, "pause", true, clitext.CmdHelpSchedulePause),
-		schedulePauseVerb(messages, cliMessages, lang, hostState, "resume", false, clitext.CmdHelpScheduleResume),
-		scheduleRunVerb(cliMessages, lang, hostState, slot),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(scheduleAddVerb(messages, cliMessages, lang, hostState, agents))
+		verbs.Add(scheduleListVerb(messages, cliMessages, lang, hostState))
+		verbs.Add(scheduleRmVerb(cliMessages, lang, hostState))
+		verbs.Add(schedulePauseVerb(messages, cliMessages, lang, hostState, "pause", true, clitext.CmdHelpSchedulePause))
+		verbs.Add(schedulePauseVerb(messages, cliMessages, lang, hostState, "resume", false, clitext.CmdHelpScheduleResume))
+		verbs.Add(scheduleRunVerb(cliMessages, lang, hostState, slot))
+		return verbs.AddTo(reg)
+	}
 }
 
-func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) contracts.Cmd {
+func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) (contracts.Cmd, error) {
 	return contracts.New(nsSchedule, "add").Access(nsSchedule, contracts.LevelWrite).
 		Help(clitext.CmdHelpScheduleAdd).
 		Param(paramName, clitext.CmdParamScheduleAddName, true).
@@ -158,7 +159,7 @@ func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time
 	return nil
 }
 
-func scheduleListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func scheduleListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSchedule, "list").Reads().
 		Help(clitext.CmdHelpScheduleList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -218,7 +219,7 @@ func nextWindowOf(cliMessages *clitext.Messages, lang i18n.Language, sched sched
 	return text.Text(clitext.HostScheduleNextRun, clitext.Params{clitext.ParamWhen: when.Format(time.RFC3339)})
 }
 
-func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSchedule, "rm").Access(nsSchedule, contracts.LevelWrite).
 		Help(clitext.CmdHelpScheduleRm).
 		Param(paramName, clitext.CmdParamScheduleName, true).
@@ -239,7 +240,7 @@ func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *s
 		})
 }
 
-func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, verb string, paused bool, helpKey string) contracts.Cmd {
+func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, verb string, paused bool, helpKey string) (contracts.Cmd, error) {
 	return contracts.New(nsSchedule, verb).Access(nsSchedule, contracts.LevelWrite).
 		Help(helpKey).
 		Param(paramName, clitext.CmdParamScheduleName, true).
@@ -277,7 +278,7 @@ func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store 
 	return replyText(cliMessages, lang).Text(key, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func scheduleRunVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) contracts.Cmd {
+func scheduleRunVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) (contracts.Cmd, error) {
 	return contracts.New(nsSchedule, "run").Access(nsSchedule, contracts.LevelSend).
 		Help(clitext.CmdHelpScheduleRun).
 		Param(paramName, clitext.CmdParamScheduleName, true).

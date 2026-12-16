@@ -39,36 +39,37 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) error {
 	seen := newSeenTable(time.Now())
 	branches := worktree.NewWorktreer(cliMessages, instID)
-	return addVerbs(
-		reg,
-		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
-		sessionSendVerb(sessions),
-		sessionPickVerb(cliMessages, lang, store, approvals, sessions),
-		sessionInfoVerb(store, partDir, sessions, models, folds, branches),
-		sessionChangesVerb(cliMessages, lang, store),
-		sessionCommitsVerb(cliMessages, lang, store),
-		sessionGitVerb(cliMessages, lang, store),
-		sessionCommitVerb(cliMessages, lang, store),
-		sessionRevertVerb(cliMessages, lang, store),
-		sessionPushVerb(cliMessages, lang, store),
-		sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
-		sessionSeenVerb(seen),
-		sessionScrollbackVerb(store.Log(), partDir, lang),
-		sessionWatchVerb(sessions.messages, store, sessions.journal),
-		attachVerb(sessions.messages, store, sessions.journal),
-		sessionFollowVerb(store, sessions),
-		sessionUnfollowVerb(store, sessions),
-		sessionInterruptVerb(cliMessages, lang, sessions),
-		sessionCompactVerb(cliMessages, lang, store, sessions),
-		sessionContextVerb(store, sessions),
-		sessionSetCompactVerb(sessions.messages, store),
-		sessionSetAccountVerb(sessions.messages, cliMessages, lang, store),
-		sessionLangVerb(cliMessages, store, lang),
-		sessionAccountsVerb(sessions.messages, cliMessages, lang, store),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
+		verbs.Add(sessionSendVerb(sessions))
+		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
+		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))
+		verbs.Add(sessionChangesVerb(cliMessages, lang, store))
+		verbs.Add(sessionCommitsVerb(cliMessages, lang, store))
+		verbs.Add(sessionGitVerb(cliMessages, lang, store))
+		verbs.Add(sessionCommitVerb(cliMessages, lang, store))
+		verbs.Add(sessionRevertVerb(cliMessages, lang, store))
+		verbs.Add(sessionPushVerb(cliMessages, lang, store))
+		verbs.Add(sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}))
+		verbs.Add(sessionSeenVerb(seen))
+		verbs.Add(sessionScrollbackVerb(store.Log(), partDir, lang))
+		verbs.Add(sessionWatchVerb(sessions.messages, store, sessions.journal))
+		verbs.Add(attachVerb(sessions.messages, store, sessions.journal))
+		verbs.Add(sessionFollowVerb(store, sessions))
+		verbs.Add(sessionUnfollowVerb(store, sessions))
+		verbs.Add(sessionInterruptVerb(cliMessages, lang, sessions))
+		verbs.Add(sessionCompactVerb(cliMessages, lang, store, sessions))
+		verbs.Add(sessionContextVerb(store, sessions))
+		verbs.Add(sessionSetCompactVerb(sessions.messages, store))
+		verbs.Add(sessionSetAccountVerb(sessions.messages, cliMessages, lang, store))
+		verbs.Add(sessionLangVerb(cliMessages, store, lang))
+		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
+		return verbs.AddTo(reg)
+	}
 }
 
-func sessionSeenVerb(seen *seenTable) contracts.Cmd {
+func sessionSeenVerb(seen *seenTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "seen").
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionSeen).
@@ -80,14 +81,18 @@ func sessionSeenVerb(seen *seenTable) contracts.Cmd {
 }
 
 func addCheckpointCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
-	return addVerbs(reg, addCheckpointVerbs(cliMessages, lang, store, sessions, models)...)
+	{
+		var verbs cli.Declared
+		verbs.All(addCheckpointVerbs(cliMessages, lang, store, sessions, models))
+		return verbs.AddTo(reg)
+	}
 }
 
 func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
-func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) contracts.Cmd {
+func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbSeed).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeed).
@@ -131,7 +136,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	return reply, nil
 }
 
-func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
+func sessionSendVerb(sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "send").
 		Help(clitext.CmdHelpSessionSend).
 		Access(nsSession, contracts.LevelSend).
@@ -202,7 +207,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	return nil
 }
 
-func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) contracts.Cmd {
+func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "info").Reads().
 		Help(clitext.CmdHelpSessionInfo).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -213,7 +218,7 @@ func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable,
 		})
 }
 
-func sessionOverviewVerb(src overviewSource) contracts.Cmd {
+func sessionOverviewVerb(src overviewSource) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "overview").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionOverview).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -224,7 +229,7 @@ func sessionOverviewVerb(src overviewSource) contracts.Cmd {
 		})
 }
 
-func sessionScrollbackVerb(log *slog.Logger, partDir string, lang languageSource) contracts.Cmd {
+func sessionScrollbackVerb(log *slog.Logger, partDir string, lang languageSource) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "scrollback").Reads().
 		Help(clitext.CmdHelpSessionScrollback).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -244,7 +249,7 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 	return lines
 }
 
-func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
+func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPick).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionPick).
@@ -275,7 +280,7 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 		})
 }
 
-func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.Cmd {
+func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "interrupt").
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionInterrupt).
@@ -290,7 +295,7 @@ func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, se
 
 const verbCompact = "compact"
 
-func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.Cmd {
+func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbCompact).
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionCompact).
@@ -328,7 +333,7 @@ func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18
 	return "", nil
 }
 
-func sessionContextVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
+func sessionContextVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "context").Reads().
 		Help(clitext.CmdHelpSessionContext).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -360,7 +365,7 @@ func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name
 	return replyText(cliMessages, lang).Text(key, clitext.Params{clitext.ParamName: name})
 }
 
-func sessionSetCompactVerb(messages *hostMessages, store *state.State) contracts.Cmd {
+func sessionSetCompactVerb(messages *hostMessages, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "set-compact").
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSetCompact).
@@ -393,7 +398,7 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 	return store.SetCompactPercent(name, &percent)
 }
 
-func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.Cmd {
+func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator languageSource) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "lang").
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionLang).

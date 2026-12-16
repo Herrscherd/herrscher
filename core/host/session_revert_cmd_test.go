@@ -28,7 +28,7 @@ const (
 func revertRegistry(t *testing.T, st *state.State, seams revertSeams) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, revertVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st, seams)); err != nil {
+	if err := registerVerbs(reg, mustCmd(revertVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st, seams))); err != nil {
 		t.Fatal(err)
 	}
 	return reg

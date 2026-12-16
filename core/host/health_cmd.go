@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-func healthVerb(source *healthSource) contracts.Cmd {
+func healthVerb(source *healthSource) (contracts.Cmd, error) {
 	return contracts.New("health").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpHealth).
 		Param(healthParamDeep, clitext.CmdHelpHealthDeep, false).

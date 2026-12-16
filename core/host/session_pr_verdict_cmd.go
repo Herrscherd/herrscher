@@ -32,7 +32,7 @@ type reviewTarget struct {
 	recordedHead string
 }
 
-func (p sessionPRs) approveVerb() contracts.Cmd {
+func (p sessionPRs) approveVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRApprove).
 		Help(clitext.CmdHelpSessionPRApprove).
 		Access(nsSession, contracts.LevelSend).
@@ -43,7 +43,7 @@ func (p sessionPRs) approveVerb() contracts.Cmd {
 		})
 }
 
-func (p sessionPRs) requestChangesVerb() contracts.Cmd {
+func (p sessionPRs) requestChangesVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRRequestChanges).
 		Help(clitext.CmdHelpSessionPRRequestChanges).
 		Access(nsSession, contracts.LevelSend).
@@ -54,7 +54,7 @@ func (p sessionPRs) requestChangesVerb() contracts.Cmd {
 		})
 }
 
-func (p sessionPRs) mergeVerb() contracts.Cmd {
+func (p sessionPRs) mergeVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRMerge).
 		Help(clitext.CmdHelpSessionPRMerge).
 		Access(nsSession, contracts.LevelAdmin).

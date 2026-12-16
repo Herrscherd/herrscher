@@ -156,7 +156,7 @@ func commandGolden(t *testing.T) string {
 func goldenNodeLine(reg *cli.Registry, key string, cmd contracts.Cmd, path []string) string {
 	access := "-"
 	if declared := reg.AccessOf(path); declared != nil {
-		access = string(declared.Resource) + "/" + string(declared.Level)
+		access = string(declared.Resource) + "/" + declared.Level.String()
 	}
 	params := make([]string, 0, len(cmd.Params))
 	for _, param := range cmd.Params {

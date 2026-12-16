@@ -122,10 +122,27 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.readyVerb(), p.resolveVerb(), p.commentLineVerb(), p.endVerb(reg), p.approveVerb(), p.requestChangesVerb(), p.mergeVerb())...)
+	{
+		var verbs cli.Declared
+		verbs.All(p.issueVerbs())
+		verbs.Add(p.openVerb())
+		verbs.Add(p.statusVerb())
+		verbs.Add(p.showVerb())
+		verbs.Add(p.checksVerb())
+		verbs.Add(p.commentsVerb())
+		verbs.Add(p.replyVerb())
+		verbs.Add(p.readyVerb())
+		verbs.Add(p.resolveVerb())
+		verbs.Add(p.commentLineVerb())
+		verbs.Add(p.endVerb(reg))
+		verbs.Add(p.approveVerb())
+		verbs.Add(p.requestChangesVerb())
+		verbs.Add(p.mergeVerb())
+		return verbs.AddTo(reg)
+	}
 }
 
-func (p sessionPRs) openVerb() contracts.Cmd {
+func (p sessionPRs) openVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPROpen).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionPROpen).
@@ -139,35 +156,35 @@ func (p sessionPRs) openVerb() contracts.Cmd {
 		})
 }
 
-func (p sessionPRs) statusVerb() contracts.Cmd {
+func (p sessionPRs) statusVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRStatus).Reads().
 		Help(clitext.CmdHelpSessionPRStatus).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.status)
 }
 
-func (p sessionPRs) showVerb() contracts.Cmd {
+func (p sessionPRs) showVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRShow).Reads().
 		Help(clitext.CmdHelpSessionPRShow).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.show)
 }
 
-func (p sessionPRs) checksVerb() contracts.Cmd {
+func (p sessionPRs) checksVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRChecks).Reads().
 		Help(clitext.CmdHelpSessionPRChecks).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.checks)
 }
 
-func (p sessionPRs) commentsVerb() contracts.Cmd {
+func (p sessionPRs) commentsVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRComments).Reads().
 		Help(clitext.CmdHelpSessionPRComments).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.comments)
 }
 
-func (p sessionPRs) replyVerb() contracts.Cmd {
+func (p sessionPRs) replyVerb() (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbPR, verbPRReply).
 		Help(clitext.CmdHelpSessionPRReply).
 		Access(nsSession, contracts.LevelSend).

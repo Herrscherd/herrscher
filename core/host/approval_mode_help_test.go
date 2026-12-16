@@ -23,7 +23,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	}
 	reg := newRegistry(clitext.NewMessages())
 	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil)
-	if err := addVerbs(reg, handler.Commands()...); err != nil {
+	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)

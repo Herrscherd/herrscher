@@ -74,7 +74,7 @@ func TestSessionScrollbackJSONKeepsTheNotice(t *testing.T) {
 
 	ctx := clitext.WithCallerLanguage(t.Context(), i18n.French.String())
 	englishFallback := func() i18n.Language { return i18n.English }
-	result, err := sessionScrollbackVerb(discardLogger(), partDir, englishFallback).Run(ctx, contracts.Input{Args: map[string]string{paramName: "main"}})
+	result, err := mustCmd(sessionScrollbackVerb(discardLogger(), partDir, englishFallback)).Run(ctx, contracts.Input{Args: map[string]string{paramName: "main"}})
 	if err != nil {
 		t.Fatalf("session scrollback: %v", err)
 	}

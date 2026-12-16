@@ -41,20 +41,21 @@ var (
 )
 
 func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource, relay *relayHub) error {
-	return addVerbs(
-		reg,
-		orgCreateVerb(messages, cliMessages, lang, store),
-		orgInviteVerb(messages, cliMessages, lang, store),
-		orgJoinVerb(messages, cliMessages, lang, store),
-		orgMembersVerb(messages, cliMessages, lang, store),
-		orgLeaveVerb(messages, cliMessages, lang, store, relay),
-		orgRemoveVerb(messages, cliMessages, lang, store, relay),
-		connectionMoveVerb(messages, cliMessages, lang, store, relay),
-		orgUsageVerb(messages, cliMessages, lang, store, source),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(orgCreateVerb(messages, cliMessages, lang, store))
+		verbs.Add(orgInviteVerb(messages, cliMessages, lang, store))
+		verbs.Add(orgJoinVerb(messages, cliMessages, lang, store))
+		verbs.Add(orgMembersVerb(messages, cliMessages, lang, store))
+		verbs.Add(orgLeaveVerb(messages, cliMessages, lang, store, relay))
+		verbs.Add(orgRemoveVerb(messages, cliMessages, lang, store, relay))
+		verbs.Add(connectionMoveVerb(messages, cliMessages, lang, store, relay))
+		verbs.Add(orgUsageVerb(messages, cliMessages, lang, store, source))
+		return verbs.AddTo(reg)
+	}
 }
 
-func orgCreateVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func orgCreateVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbCreate).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgCreate).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -77,7 +78,7 @@ func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	return replyText(cliMessages, lang).Text(clitext.HostOrgCreated, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func orgInviteVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func orgInviteVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbOrgInvite).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgInvite).
 		ValueParam(orgRoleParam, clitext.CmdParamOrgRole, false).
@@ -120,7 +121,7 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}) + "\n" + reply.Text(clitext.ProjectInviteWarning, nil), nil
 }
 
-func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbOrgJoin).
 		Help(clitext.CmdHelpOrgJoin).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -144,7 +145,7 @@ func joinOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	return replyText(cliMessages, lang).Text(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
 }
 
-func orgMembersVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func orgMembersVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbOrgMembers).Reads().
 		Help(clitext.CmdHelpOrgMembers).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -176,7 +177,7 @@ func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *cl
 	return strings.Join(rows, "\n"), nil
 }
 
-func orgLeaveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
+func orgLeaveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbOrgLeave).
 		Help(clitext.CmdHelpOrgLeave).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -200,7 +201,7 @@ func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	return replyText(cliMessages, lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
+func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) (contracts.Cmd, error) {
 	return contracts.New(nsOrg, verbOrgRemove).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgRemove).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -255,7 +256,7 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 	return nil
 }
 
-func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
+func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) (contracts.Cmd, error) {
 	return contracts.New(nsConnection, verbConnMove).Access(nsConnection, contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionMove).
 		ValueParam(orgToParam, clitext.CmdParamConnectionTo, false).

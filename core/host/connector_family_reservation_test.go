@@ -38,7 +38,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 
 func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	gateway := contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil)
+	gateway := mustCmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
 	var warnings bytes.Buffer
 	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, []contracts.Cmd{gateway})
 	if err != nil {
@@ -57,8 +57,8 @@ func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t
 
 func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	keyed := contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil)
-	other := contracts.New("alpha", "other").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil)
+	keyed := mustCmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
+	other := mustCmd(contracts.New("alpha", "other").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
 	var warnings bytes.Buffer
 	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, []contracts.Cmd{keyed, other})
 	if err != nil {

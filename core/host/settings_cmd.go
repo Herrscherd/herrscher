@@ -71,15 +71,15 @@ type settingsValues struct {
 	Settings []settingValueView `json:"settings"`
 }
 
-func settingsVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) []contracts.Cmd {
-	return []contracts.Cmd{
-		settingsDescribeVerb(plugins),
-		settingsGetVerb(plugins, path),
-		settingsSetVerb(cliMessages, lang, path, edits, plugins),
-	}
+func settingsVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(settingsDescribeVerb(plugins))
+	decls.Add(settingsGetVerb(plugins, path))
+	decls.Add(settingsSetVerb(cliMessages, lang, path, edits, plugins))
+	return decls.Result()
 }
 
-func settingsDescribeVerb(plugins func() []contracts.Plugin) contracts.Cmd {
+func settingsDescribeVerb(plugins func() []contracts.Plugin) (contracts.Cmd, error) {
 	return contracts.New(nsSettings, verbSettingsDescribe).
 		Help(clitext.CmdHelpSettingsDescribe).
 		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
@@ -93,7 +93,7 @@ func settingsDescribeVerb(plugins func() []contracts.Plugin) contracts.Cmd {
 		})
 }
 
-func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) contracts.Cmd {
+func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) (contracts.Cmd, error) {
 	return contracts.New(nsSettings, verbSettingsGet).
 		Help(clitext.CmdHelpSettingsGet).
 		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
@@ -114,7 +114,7 @@ func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) cont
 		})
 }
 
-func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) contracts.Cmd {
+func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) (contracts.Cmd, error) {
 	return contracts.New(nsSettings, verbSettingsSet).Access(nsSettings, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSettingsSet).
 		Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).

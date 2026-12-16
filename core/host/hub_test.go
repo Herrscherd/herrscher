@@ -40,7 +40,7 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd := contracts.New(path...).Param("name", "", true).Do(run)
+	cmd := mustCmd(contracts.New(path...).Param("name", "", true).Do(run))
 	if err := r.Add(cmd); err != nil {
 		t.Fatal(err)
 	}
@@ -56,14 +56,14 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
 	r := cli.NewRegistry(clitext.NewMessages())
-	slow := contracts.New("plug", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	slow := mustCmd(contracts.New("plug", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		close(entered)
 		<-release
 		return contracts.DataResult("slow"), nil
-	})
-	quick := contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	}))
+	quick := mustCmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("quick"), nil
-	})
+	}))
 	for _, c := range []contracts.Cmd{slow, quick} {
 		if err := r.Add(c); err != nil {
 			t.Fatal(err)

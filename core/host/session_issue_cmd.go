@@ -53,36 +53,36 @@ type issueTarget struct {
 	repo     contracts.ForgeRepoRef
 }
 
-func (p sessionPRs) issueVerbs() []contracts.Cmd {
-	return []contracts.Cmd{
-		contracts.New(nsSession, verbIssue, verbIssueList).Reads().
-			Help(clitext.CmdHelpSessionIssueList).
-			Param(paramName, clitext.CmdParamSessionIssueName, true).
-			ValueParam(paramState, clitext.CmdParamSessionIssueState, false).
-			ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
-			ValueParam(paramLimit, clitext.CmdParamSessionIssueLimit, false).
-			Do(p.listIssues),
-		contracts.New(nsSession, verbIssue, verbIssueShow).Reads().
-			Help(clitext.CmdHelpSessionIssueShow).
-			Param(paramName, clitext.CmdParamSessionIssueName, true).
-			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
-			Do(p.showIssue),
-		contracts.New(nsSession, verbIssue, verbIssueOpen).
-			Access(nsSession, contracts.LevelSend).
-			Help(clitext.CmdHelpSessionIssueOpen).
-			Param(paramName, clitext.CmdParamSessionIssueName, true).
-			ValueParam(paramTitle, clitext.CmdParamSessionIssueTitle, true).
-			ValueParam(paramBody, clitext.CmdParamSessionIssueBody, false).
-			ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
-			Do(p.openIssue),
-		contracts.New(nsSession, verbIssue, verbIssueComment).
-			Help(clitext.CmdHelpSessionIssueComment).
-			Access(nsSession, contracts.LevelSend).
-			Param(paramName, clitext.CmdParamSessionIssueName, true).
-			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
-			ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true).
-			Do(p.commentIssue),
-	}
+func (p sessionPRs) issueVerbs() ([]contracts.Cmd, error) {
+	var decls cli.Declared
+	decls.Add(contracts.New(nsSession, verbIssue, verbIssueList).Reads().
+		Help(clitext.CmdHelpSessionIssueList).
+		Param(paramName, clitext.CmdParamSessionIssueName, true).
+		ValueParam(paramState, clitext.CmdParamSessionIssueState, false).
+		ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
+		ValueParam(paramLimit, clitext.CmdParamSessionIssueLimit, false).
+		Do(p.listIssues))
+	decls.Add(contracts.New(nsSession, verbIssue, verbIssueShow).Reads().
+		Help(clitext.CmdHelpSessionIssueShow).
+		Param(paramName, clitext.CmdParamSessionIssueName, true).
+		ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
+		Do(p.showIssue))
+	decls.Add(contracts.New(nsSession, verbIssue, verbIssueOpen).
+		Access(nsSession, contracts.LevelSend).
+		Help(clitext.CmdHelpSessionIssueOpen).
+		Param(paramName, clitext.CmdParamSessionIssueName, true).
+		ValueParam(paramTitle, clitext.CmdParamSessionIssueTitle, true).
+		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, false).
+		ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
+		Do(p.openIssue))
+	decls.Add(contracts.New(nsSession, verbIssue, verbIssueComment).
+		Help(clitext.CmdHelpSessionIssueComment).
+		Access(nsSession, contracts.LevelSend).
+		Param(paramName, clitext.CmdParamSessionIssueName, true).
+		ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
+		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true).
+		Do(p.commentIssue))
+	return decls.Result()
 }
 
 func (p sessionPRs) issueTarget(ctx context.Context, name string, effect contracts.Effect) (issueTarget, error) {

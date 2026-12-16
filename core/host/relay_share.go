@@ -36,7 +36,7 @@ func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error
 		return level, err
 	}
 	if touchErr := l.store.TouchShare(share, l.now()); touchErr != nil {
-		return "", touchErr
+		return 0, touchErr
 	}
 	return level, nil
 }
@@ -46,7 +46,7 @@ func (l *shareLedger) currentLevel(connection, person string) (contracts.Level, 
 		if person == state.LocalPersonID {
 			return contracts.LevelAdmin, "", nil
 		}
-		return "", "", errConnectionNotShared
+		return 0, "", errConnectionNotShared
 	}
 	right := l.store.RightOn(connection, person)
 	switch {
@@ -55,9 +55,10 @@ func (l *shareLedger) currentLevel(connection, person string) (contracts.Level, 
 	case right.Holds:
 		return contracts.LevelSend, "", nil
 	case right.Shared:
-		return contracts.Level(right.Share.Level), right.Share.ID, nil
+		level, err := contracts.ParseLevel(right.Share.Level)
+		return level, right.Share.ID, err
 	}
-	return "", "", errConnectionNotShared
+	return 0, "", errConnectionNotShared
 }
 
 func (l *shareLedger) stillAt(connection, person string, level contracts.Level) bool {

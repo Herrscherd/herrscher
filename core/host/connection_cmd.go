@@ -64,21 +64,22 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 	if sessions != nil {
 		sessions.liveness = catalog.liveness(messages)
 	}
-	return addVerbs(
-		reg,
-		connectionListVerb(messages, cliMessages, lang, store, catalog),
-		connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens),
-		connectionRemoveVerb(messages, store, catalog, tokens, relay),
-		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
-		connectionRevokeVerb(cliMessages, lang, relay, store),
-		connectionLogVerb(messages, cliMessages, lang, relay, store),
-		connectionShareVerb(messages, cliMessages, lang, store, catalog, relay),
-		connectionUnshareVerb(cliMessages, lang, store, relay),
-		connectionRequestVerb(messages, cliMessages, lang, store, catalog, sessions),
-	)
+	{
+		var verbs cli.Declared
+		verbs.Add(connectionListVerb(messages, cliMessages, lang, store, catalog))
+		verbs.Add(connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens))
+		verbs.Add(connectionRemoveVerb(messages, store, catalog, tokens, relay))
+		verbs.Add(connectionDefaultVerb(messages, cliMessages, lang, store, catalog))
+		verbs.Add(connectionRevokeVerb(cliMessages, lang, relay, store))
+		verbs.Add(connectionLogVerb(messages, cliMessages, lang, relay, store))
+		verbs.Add(connectionShareVerb(messages, cliMessages, lang, store, catalog, relay))
+		verbs.Add(connectionUnshareVerb(cliMessages, lang, store, relay))
+		verbs.Add(connectionRequestVerb(messages, cliMessages, lang, store, catalog, sessions))
+		return verbs.AddTo(reg)
+	}
 }
 
-func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
+func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("connection", "revoke").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRevoke).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
@@ -101,7 +102,7 @@ func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lan
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
 }
 
-func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
+func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("connection", "log").Reads().
 		Help(clitext.CmdHelpConnectionLog).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
@@ -278,7 +279,7 @@ func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMe
 func levelText(cliMessages *clitext.Messages, lang i18n.Language, level contracts.Level) string {
 	key, known := levelKey(level)
 	if !known {
-		return string(level)
+		return level.String()
 	}
 	return replyText(cliMessages, lang).Text(key, nil)
 }
@@ -330,7 +331,7 @@ func optionalConnectionOperand(input contracts.Input) string {
 	return strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
 }
 
-func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
+func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) (contracts.Cmd, error) {
 	return contracts.New("connection", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpConnectionList).
 		Param(connSharedParam, clitext.CmdParamConnectionShared, false).
@@ -393,7 +394,7 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 	return lastUsed.Format(connTimeLayout)
 }
 
-func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens) contracts.Cmd {
+func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens) (contracts.Cmd, error) {
 	return contracts.New("connection", "add").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionAdd).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
@@ -525,7 +526,7 @@ func declarableType(connType string, families []string) bool {
 	return slices.Contains(declaredConnectionKinds(), connType) || slices.Contains(families, connType)
 }
 
-func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, relay *relayHub) contracts.Cmd {
+func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, relay *relayHub) (contracts.Cmd, error) {
 	return contracts.New("connection", "remove").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
@@ -579,7 +580,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	return nil
 }
 
-func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
+func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) (contracts.Cmd, error) {
 	return contracts.New("connection", "default").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).

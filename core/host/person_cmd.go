@@ -24,10 +24,16 @@ var (
 )
 
 func addPersonCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	return addVerbs(reg, personAddVerb(messages, cliMessages, lang, store), personLinkVerb(messages, cliMessages, lang, store), personListVerb(cliMessages, lang, store))
+	{
+		var verbs cli.Declared
+		verbs.Add(personAddVerb(messages, cliMessages, lang, store))
+		verbs.Add(personLinkVerb(messages, cliMessages, lang, store))
+		verbs.Add(personListVerb(cliMessages, lang, store))
+		return verbs.AddTo(reg)
+	}
 }
 
-func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("person", "add").Access("person", contracts.LevelAdmin).
 		Help(clitext.CmdHelpPersonAdd).
 		ValueParam("id", clitext.CmdParamPersonID, false).
@@ -47,7 +53,7 @@ func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
 }
 
-func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("person", "link").Access("person", contracts.LevelAdmin).
 		Help(clitext.CmdHelpPersonLink).
 		ValueParam("id", clitext.CmdParamPersonID, false).
@@ -82,7 +88,7 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
 }
 
-func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New("person", "list").Reads().
 		Help(clitext.CmdHelpPersonList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {

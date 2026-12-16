@@ -51,7 +51,7 @@ func TestGroupedLogTextHeadsEachConnection(t *testing.T) {
 
 func TestGroupedLogRefusesAConnectionWithoutTheManageRight(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	relay := shareTestRelay(t, shareTestConnection)
 	input := contracts.Input{Args: map[string]string{connRefParam: shareTestConnection, connGroupParam: "true"}}
 	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, input)
@@ -63,7 +63,7 @@ func TestGroupedLogRefusesAConnectionWithoutTheManageRight(t *testing.T) {
 
 func TestGroupedLogWithoutAReferenceListsOnlyTheConnectionTheCallerManages(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	addShareTestConnectionOwnedBy(t, store, connectionLogOtherTestConnection, "ana")
 	relay := shareTestRelay(t, shareTestConnection, connectionLogOtherTestConnection)
 	text, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, groupedLogInput(true))
@@ -81,7 +81,7 @@ func TestGroupedLogWithoutAReferenceListsOnlyTheConnectionTheCallerManages(t *te
 
 func TestGroupedLogWithoutAManagedConnectionSaysSo(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
 	relay := shareTestRelay(t, shareTestConnection)
 	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, groupedLogInput(false))
 	if !errors.Is(err, errConnectionLogNone) {

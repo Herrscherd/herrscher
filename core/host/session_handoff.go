@@ -149,7 +149,7 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 		keepConnection: keepSourceConnection(store),
 		limit:          newHandoffLimiter(time.Now),
 		checkAccount:   checkAccount,
-	}), nil
+	})
 }
 
 func keepSourceConnection(store *state.State) func(source, target string) error {
@@ -188,7 +188,7 @@ func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
 	return contracts.Cmd{}, false
 }
 
-func sessionHandoffVerb(deps handoffDeps) contracts.Cmd {
+func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbHandoff).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionHandoff).

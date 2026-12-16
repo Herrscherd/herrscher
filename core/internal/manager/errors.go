@@ -97,7 +97,7 @@ func (e *ChannelKindError) Notice() contracts.Notice {
 	if e.Home {
 		code = contracts.CodeChannelKindHome
 	}
-	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind)}}
+	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind), contracts.List("Kinds", homeKindsThatCanBeHome())}}
 }
 
 // InvalidValueError reports a command argument whose value is malformed or out of range.
@@ -175,7 +175,7 @@ func (e *UnknownApprovalModeError) Error() string {
 
 // Notice returns the notice that renders UnknownApprovalModeError in the caller's language.
 func (e *UnknownApprovalModeError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnknownApprovalMode, Args: []contracts.Arg{contracts.Text("Mode", e.Mode)}}
+	return contracts.Notice{Code: contracts.CodeUnknownApprovalMode, Args: []contracts.Arg{contracts.Text("Mode", e.Mode), contracts.List("Modes", approval.ModeNames())}}
 }
 
 // UnsupportedHomeTypeError reports a home channel kind the manager cannot open sessions in.

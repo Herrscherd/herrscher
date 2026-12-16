@@ -171,7 +171,7 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.Cmd {
+func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) (contracts.Cmd, error) {
 	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, runs, moveServices{
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
@@ -191,7 +191,7 @@ type supervisorRestarter interface {
 	RestartWithin(sess state.Session, grace time.Duration) error
 }
 
-func sessionMoveVerb(deps moveDeps) contracts.Cmd {
+func sessionMoveVerb(deps moveDeps) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbMove).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionMove).

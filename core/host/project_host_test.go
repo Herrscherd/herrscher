@@ -20,10 +20,10 @@ func TestProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
 	var ran []string
 	var sent []string
 	reg := operatorReg(t, &ran)
-	if err := reg.Add(contracts.New("project", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	if err := reg.Add(mustCmd(contracts.New("project", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		ran = append(ran, "project list")
 		return contracts.DataResult("local"), nil
-	})); err != nil {
+	}))); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {

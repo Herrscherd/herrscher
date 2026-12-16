@@ -30,7 +30,7 @@ func assertLocalizedRefusal(t *testing.T, err error, key clitext.Key, name strin
 		t.Fatal(textErr)
 	}
 	if !strings.Contains(err.Error(), want) {
-		t.Fatalf("refusal = %q, want the localized base_stale text %q", err.Error(), want)
+		t.Fatalf("refusal = %q, want the localized %s text %q", err.Error(), key, want)
 	}
 }
 

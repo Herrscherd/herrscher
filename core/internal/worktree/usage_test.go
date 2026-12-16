@@ -69,3 +69,31 @@ func TestDiskUsageStopsWithTheContext(t *testing.T) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
+
+func TestDiskUsageReportsAnErrorForAMissingRoot(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+
+	if _, err := DiskUsage(t.Context(), missing, DefaultUsageEntries, NewEntryBudget(TotalUsageEntries)); err == nil {
+		t.Fatal("DiskUsage of a missing root returned no error")
+	}
+}
+
+func TestDiskUsageReportsAnErrorForAnUnreadableRoot(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory, so a root directory cannot be made unreadable")
+	}
+	root := t.TempDir()
+	writeFiles(t, root, "a")
+	if err := os.Chmod(root, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(root, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if _, err := DiskUsage(t.Context(), root, DefaultUsageEntries, NewEntryBudget(TotalUsageEntries)); err == nil {
+		t.Fatal("DiskUsage of an unreadable root returned no error")
+	}
+}

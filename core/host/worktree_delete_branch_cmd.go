@@ -55,6 +55,9 @@ func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, s
 }
 
 func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, error) {
+	if err := gitref.CheckBranch(name); err != nil {
+		return clitext.WorktreeDeleteBranchBadName, err
+	}
 	base, err := sessiondiff.ResolveBase(ctx, dir)
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return clitext.WorktreeDeleteBranchNoBase, nil

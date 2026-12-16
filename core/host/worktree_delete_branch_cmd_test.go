@@ -176,3 +176,10 @@ func TestWorktreeDeleteBranchRemovesABranchBeyondTheListingCap(t *testing.T) {
 		t.Fatalf("%s still exists: found=%v err=%v", beyond, found, err)
 	}
 }
+
+func TestDeleteMergedBranchRejectsANameThatIsNotAValidRefWithoutTouchingGit(t *testing.T) {
+	key, err := deleteMergedBranch(t.Context(), t.TempDir(), "alpha@{0}")
+	if key != clitext.WorktreeDeleteBranchBadName || err == nil {
+		t.Fatalf("deleteMergedBranch = key %q err %v, want the bad-name key and an error", key, err)
+	}
+}

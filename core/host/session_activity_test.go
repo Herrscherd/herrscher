@@ -14,7 +14,7 @@ import (
 
 func TestBranchCommitsAheadCountsOnlyTheBranchBeyondItsBase(t *testing.T) {
 	dir := t.TempDir()
-	gitIn(t.Context(), t, dir, "init", "-q", "-b", "main")
+	initCommitterRepo(t.Context(), t, dir)
 	gitIn(t.Context(), t, dir, "commit", "-q", "--allow-empty", "-m", "base")
 	gitIn(t.Context(), t, dir, "checkout", "-q", "-b", "feat")
 	for range 3 {
@@ -41,7 +41,7 @@ func TestBranchCommitsUnknownWithoutBranchOrOnAHost(t *testing.T) {
 
 func TestBranchCommitsUnknownOnAHostWhoseDirIsALocalRepo(t *testing.T) {
 	dir := t.TempDir()
-	gitIn(t.Context(), t, dir, "init", "-q", "-b", "main")
+	initCommitterRepo(t.Context(), t, dir)
 	gitIn(t.Context(), t, dir, "commit", "-q", "--allow-empty", "-m", "base")
 	gitIn(t.Context(), t, dir, "checkout", "-q", "-b", "feat")
 	gitIn(t.Context(), t, dir, "commit", "-q", "--allow-empty", "-m", "work")
@@ -54,7 +54,7 @@ func TestBranchCommitsUnknownOnAHostWhoseDirIsALocalRepo(t *testing.T) {
 func TestRepoBasesResolveOnceForSessionsSharingARepository(t *testing.T) {
 	ctx := t.Context()
 	repo := t.TempDir()
-	gitIn(ctx, t, repo, "init", "-q", "-b", "main")
+	initCommitterRepo(ctx, t, repo)
 	gitIn(ctx, t, repo, "commit", "-q", "--allow-empty", "-m", "base")
 	worktree := filepath.Join(t.TempDir(), "wt")
 	gitIn(ctx, t, repo, "worktree", "add", "-q", "-b", "other", worktree)
@@ -147,4 +147,11 @@ func TestMessageCountUnknownOnceTheBudgetIsSpent(t *testing.T) {
 	if got := messageCount(ctx, transcripts.NewCache(discardLogger()), path); got != nil {
 		t.Fatalf("messageCount with the budget spent = %d, want unknown", *got)
 	}
+}
+
+func initCommitterRepo(ctx context.Context, t *testing.T, dir string) {
+	t.Helper()
+	gitIn(ctx, t, dir, "init", "-q", "-b", "main")
+	gitIn(ctx, t, dir, "config", "user.name", "t")
+	gitIn(ctx, t, dir, "config", "user.email", "t@example.test")
 }

@@ -52,6 +52,9 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	if ok, _ := Decide(req(p, "approve", "allow"), RoleViewer); ok {
 		t.Fatal("viewer must not answer an approval")
 	}
+	if ok, _ := Decide(req(p, "session", "set-title"), RoleViewer); ok {
+		t.Fatal("viewer must not title a session")
+	}
 }
 
 func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
@@ -141,6 +144,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	allowed := [][]string{
 		{"session", "send"},
 		{"session", "seed"},
+		{"session", "set-title"},
 		{"memory", "search"},
 		{"memory", "record"},
 		{"approve", "ask"},
@@ -591,7 +595,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session send", "session seed", "session handoff",
 		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
 		"memory record", "memory unlink", "memory restore",
-		"session close", "session archive", "session interrupt",
+		"session close", "session archive", "session interrupt", "session set-title",
 		"connection request",
 	}
 	def, _ := definitionOf(RoleAgent)

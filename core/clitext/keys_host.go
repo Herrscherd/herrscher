@@ -8,6 +8,8 @@ const (
 	HostLangReset                   = "cli.host.lang.reset"
 	HostSessionLangSet              = "cli.host.session.lang.set"
 	HostSessionLangReset            = "cli.host.session.lang.reset"
+	HostSessionTitleSet             = "cli.host.session.title.set"
+	HostSessionTitleReset           = "cli.host.session.title.reset"
 	HostAgentCreated                = "cli.host.agent.created"
 	HostAgentListEmpty              = "cli.host.agent.list_empty"
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
@@ -198,6 +200,8 @@ func hostKeys() map[Key][]string {
 		HostLangReset:                   {ParamLang},
 		HostSessionLangSet:              {ParamName, ParamLang},
 		HostSessionLangReset:            {ParamName, ParamLang},
+		HostSessionTitleSet:             {ParamName, ParamTitle},
+		HostSessionTitleReset:           {ParamName},
 		HostErrUnsupportedLang:          {ParamLang, ParamChoices},
 		HostErrSessionLimit:             {ParamCount},
 		HostServiceRestartFailed:        nil,

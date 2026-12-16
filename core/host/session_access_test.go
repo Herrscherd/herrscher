@@ -38,6 +38,7 @@ func sessionLevels() map[string]contracts.Level {
 		"session fork":               contracts.LevelWrite,
 		"session compact":            contracts.LevelWrite,
 		"session lang":               contracts.LevelWrite,
+		"session set-title":          contracts.LevelWrite,
 		"session seed":               contracts.LevelSend,
 		"session send":               contracts.LevelSend,
 		"session handoff":            contracts.LevelSend,

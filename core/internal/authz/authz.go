@@ -220,7 +220,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
-		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
+		return definition{allow: append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
 	case RoleSteward:
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	case RoleNone:
@@ -271,6 +271,10 @@ func agentDenies() []string {
 
 func sessionLifecycleVerbs() []string {
 	return []string{"session close", "session archive", "session interrupt"}
+}
+
+func sessionTitleVerbs() []string {
+	return []string{"session set-title"}
 }
 
 func isSessionLifecycle(verb string) bool {

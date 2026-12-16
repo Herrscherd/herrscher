@@ -38,11 +38,13 @@ const (
 	StateFaultUnknownProjectRole     = "cli.state.err.project_role_unknown"
 	StateFaultUnknownVisibility      = "cli.state.err.visibility_unknown"
 	StateFaultAbbrevInvalid          = "cli.state.err.abbrev_invalid"
+	StateFaultSessionTitleInvalid    = "cli.state.err.session_title_invalid"
 )
 
 func stateErrKeys() map[Key][]string {
 	return map[Key][]string{
 		StateFaultAbbrevInvalid:          nil,
+		StateFaultSessionTitleInvalid:    nil,
 		StateFaultConnectionAlreadyInOrg: nil,
 		StateFaultConnectionExists:       nil,
 		StateFaultConnectionInUse:        nil,

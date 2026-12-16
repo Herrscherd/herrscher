@@ -280,6 +280,20 @@ func (s *State) SetSessionLanguage(name, lang string) (bool, error) {
 	return false, nil
 }
 
+// SetSessionTitle stores the title of the named session and persists it only when it changes. It reports false when no session has the name.
+func (s *State) SetSessionTitle(name string, title SessionTitle) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return false, nil
+	}
+	if s.Sessions[idx].Title == title.String() {
+		return true, nil
+	}
+	return true, setAndSaveLocked(s, &s.Sessions[idx].Title, title.String())
+}
+
 // RecordPullRequest stores the pull request a session opened, all its fields at once. A session
 // that already records a pull request is refused with [ErrPullRequestRecorded].
 func (s *State) RecordPullRequest(name string, record PullRequestRecord) error {

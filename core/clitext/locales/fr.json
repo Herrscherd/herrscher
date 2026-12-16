@@ -4516,6 +4516,26 @@
     "other": "la session {{.Name}} suit la langue de l'opérateur ({{.Lang}})"
   },
   {
+    "id": "cli.help.cmd.session.set-title",
+    "description": "Aide d'une commande de session (session set-title)",
+    "other": "définir le titre persistant d'une session, affiché à côté de son nom ; un titre vide l'efface"
+  },
+  {
+    "id": "cli.help.param.session.set-title.title",
+    "description": "Paramètre session set-title, titre",
+    "other": "le titre, 80 caractères au plus, sans saut de ligne ; vide l'efface"
+  },
+  {
+    "id": "cli.host.session.title.set",
+    "description": "Réponse de session set-title, titre réglé",
+    "other": "la session {{.Name}} porte désormais le titre « {{.Title}} »"
+  },
+  {
+    "id": "cli.host.session.title.reset",
+    "description": "Réponse de session set-title, titre effacé",
+    "other": "la session {{.Name}} n'a plus de titre"
+  },
+  {
     "id": "cli.terminal.no_session_control",
     "description": "Erreur pour une commande du terminal qui exige un contrôle de session que l'hôte n'a pas lié",
     "other": "aucun contrôle de session n'est lié à ce terminal"
@@ -11870,6 +11890,11 @@
     "id": "cli.state.err.connection_already_in_org",
     "description": "Message of the state failure ErrConnectionAlreadyInOrg, rendered at the operator boundary",
     "other": "la connexion appartient déjà à cette organisation"
+  },
+  {
+    "id": "cli.state.err.session_title_invalid",
+    "description": "Message of the state failure ErrSessionTitle, rendered at the operator boundary",
+    "other": "le titre de session fait 80 caractères au plus, sur une seule ligne, sans caractère de contrôle, invisible ni de sens bidirectionnel"
   },
   {
     "id": "cli.state.err.abbrev_invalid",

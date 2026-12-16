@@ -214,6 +214,12 @@ session lang	steward	true	0
 session lang	member	false	6
 session lang	viewer	false	6
 session lang	agent	false	5
+session set-title	owner	true	0
+session set-title	operator	true	0
+session set-title	steward	true	0
+session set-title	member	false	6
+session set-title	viewer	false	6
+session set-title	agent	true	0
 session accounts	owner	true	0
 session accounts	operator	true	0
 session accounts	steward	true	0

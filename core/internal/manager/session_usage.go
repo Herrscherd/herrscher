@@ -65,6 +65,7 @@ func usageView(tally transcripts.Tally) *usageJSON {
 
 func (h *Handler) attachUsage(ctx context.Context, row *sessionJSON) {
 	tally, complete := h.folds.TallyWithin(ctx, state.TranscriptPath(h.partDir, row.Name))
+	row.LaunchedAt = tally.StartedAt
 	if !complete {
 		row.UsageIncomplete = true
 		return

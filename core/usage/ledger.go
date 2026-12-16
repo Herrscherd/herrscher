@@ -203,7 +203,15 @@ func lockDay(name string) (time.Time, bool) {
 // Records returns the records of the period, read-only and shared with the cache.
 func (l Ledger) Records(rng Range) ([]Record, error) {
 	now := l.LocalNow()
-	since := rng.Since(now)
+	return l.recordsBetween(rng.Since(now), now)
+}
+
+// RecordsFrom returns the records written at since or later, up to now, read-only and shared with the cache.
+func (l Ledger) RecordsFrom(since time.Time) ([]Record, error) {
+	return l.recordsBetween(since, l.LocalNow())
+}
+
+func (l Ledger) recordsBetween(since, now time.Time) ([]Record, error) {
 	root, err := os.OpenRoot(l.Dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

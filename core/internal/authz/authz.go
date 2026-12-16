@@ -139,6 +139,7 @@ type Request struct {
 	Principal    Principal
 	Path         []string
 	Contributed  bool
+	ReadOnly     bool
 	Access       *contracts.Access
 	Connector    ConnectorClass
 	Subject      Subject
@@ -182,6 +183,8 @@ const (
 	RefusalNoLevel
 	// RefusalSessionUnnamed is a session lifecycle verb that names no session, so its target cannot be placed in the subtree.
 	RefusalSessionUnnamed
+	// RefusalNoPrincipal is a call that names no identity and asks for a verb that changes something.
+	RefusalNoPrincipal
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -388,13 +391,11 @@ func otherPerson(req Request) bool {
 }
 
 // Decide answers whether the request may run, and why not when it may not.
-// RoleNone always allows. Subject is consulted for a session principal alone,
-// since a human operating from a gateway is not confined to a subtree.
 func Decide(req Request, role Role) (bool, Refusal) {
-	if role == RoleNone {
-		return true, Refusal{}
-	}
 	verb := strings.Join(req.Path, " ")
+	if role == RoleNone {
+		return decideWithoutRole(req, verb)
+	}
 	if req.AccessAnswer {
 		if req.Principal.Session == "" {
 			return true, Refusal{}
@@ -418,6 +419,13 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	}
 	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
+	}
+	return true, Refusal{}
+}
+
+func decideWithoutRole(req Request, verb string) (bool, Refusal) {
+	if req.Principal.ID == "" && !req.ReadOnly {
+		return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
 	}
 	return true, Refusal{}
 }

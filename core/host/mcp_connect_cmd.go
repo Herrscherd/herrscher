@@ -18,7 +18,7 @@ import (
 const verbMCPConnect = "connect"
 
 func (r mcpRegistry) connectVerb() contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPConnect).
+	return contracts.New(nsMCP, verbMCPConnect).Access(nsMCP, contracts.LevelWrite).
 		Help(clitext.CmdHelpMCPConnect).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

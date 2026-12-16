@@ -2,7 +2,9 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"maps"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,11 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tasklist"
 )
 
-const issueTasksEvery = 15 * time.Minute
+const (
+	issueTasksEvery           = 15 * time.Minute
+	maxIssueTaskReadsPerRound = 5
+)
 
 type issueTaskKey struct {
-	repo   string
-	number int
+	repo    string
+	number  int
+	session string
 }
 
 func (w *prWatcher) readIssueTasks(ctx context.Context) {
@@ -23,11 +29,14 @@ func (w *prWatcher) readIssueTasks(ctx context.Context) {
 	if now.Before(w.limit.Until()) {
 		return
 	}
-	for _, claim := range w.store.IssueClaims() {
-		if ctx.Err() != nil {
+	claims := w.store.IssueClaims()
+	w.forgetIssueReads(claims)
+	reads := 0
+	for _, claim := range claims {
+		if ctx.Err() != nil || reads == maxIssueTaskReadsPerRound {
 			return
 		}
-		key := issueTaskKey{repo: claim.Repo, number: claim.Number}
+		key := issueTaskKeyOf(claim)
 		if last, ok := w.issueReads[key]; ok && now.Sub(last) < issueTasksEvery {
 			continue
 		}
@@ -35,10 +44,36 @@ func (w *prWatcher) readIssueTasks(ctx context.Context) {
 			continue
 		}
 		w.issueReads[key] = now
-		if err := w.readIssueTask(ctx, claim); err != nil && ctx.Err() == nil {
-			slog.Debug("session issue tasks not read", "session", claim.Session, "issue", claim.Number, "err", err)
+		reads++
+		if err := w.readIssueTask(ctx, claim); err != nil {
+			if limited, ok := errors.AsType[*contracts.ForgeRateLimitedError](err); ok {
+				w.holdIssueReads(now, limited.Reset)
+				return
+			}
+			if ctx.Err() == nil {
+				slog.Debug("session issue tasks not read", "session", claim.Session, "issue", claim.Number, "err", err)
+			}
 		}
 	}
+}
+
+func (w *prWatcher) forgetIssueReads(claims []state.IssueClaim) {
+	live := make(map[issueTaskKey]bool, len(claims))
+	for _, claim := range claims {
+		live[issueTaskKeyOf(claim)] = true
+	}
+	maps.DeleteFunc(w.issueReads, func(key issueTaskKey, _ time.Time) bool { return !live[key] })
+}
+
+func (w *prWatcher) holdIssueReads(now, reset time.Time) {
+	if !reset.After(now) {
+		reset = now.Add(issueTasksEvery)
+	}
+	w.limit.Hold(reset)
+}
+
+func issueTaskKeyOf(claim state.IssueClaim) issueTaskKey {
+	return issueTaskKey{repo: claim.Repo, number: claim.Number, session: claim.Session}
 }
 
 func (w *prWatcher) liveSession(name string) bool {

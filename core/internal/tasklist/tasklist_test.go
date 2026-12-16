@@ -22,6 +22,8 @@ func TestCountReadsTheTaskBoxesOfAMarkdownBody(t *testing.T) {
 		{name: "fence closes only with its own marker", body: "```\n~~~\n- [x] still code\n```\n- [ ] real\n", want: Tally{Checked: 0, Total: 1}},
 		{name: "unclosed fence hides the rest", body: "```\n- [x] code\n- [ ] code\n", want: Tally{}},
 		{name: "indented fence", body: "- [ ] first\n  ```\n  - [x] code\n  ```\n- [x] last\n", want: Tally{Checked: 1, Total: 2}},
+		{name: "CRLF line endings", body: "- [x] one\r\n- [ ] two\r\n", want: Tally{Checked: 1, Total: 2}},
+		{name: "CRLF fence closes", body: "```\r\n- [x] code\r\n```\r\n- [ ] real\r\n", want: Tally{Checked: 0, Total: 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

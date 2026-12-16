@@ -29,6 +29,7 @@ const (
 	CmdParamSessionIssueTitle   = "cli.help.param.session.issue.title"
 	CmdParamSessionIssueBody    = "cli.help.param.session.issue.body"
 	SessionIssueOpened          = "cli.session.issue.opened"
+	SessionIssueOpenedUnlinked  = "cli.session.issue.opened_unlinked"
 	SessionIssueCommented       = "cli.session.issue.commented"
 	SessionIssueNoWriter        = "cli.session.issue.no_writer"
 	CmdHelpSetupCheck           = "cli.help.cmd.setup.check"
@@ -121,6 +122,7 @@ func selfToolsKeys() map[Key][]string {
 		CmdParamSessionIssueTitle:   nil,
 		CmdParamSessionIssueBody:    nil,
 		SessionIssueOpened:          {ParamNumber, ParamURL},
+		SessionIssueOpenedUnlinked:  {ParamNumber, ParamURL},
 		SessionIssueCommented:       {ParamNumber},
 		SessionIssueNoWriter:        nil,
 		CmdHelpSetupCheck:           {ParamChoices},

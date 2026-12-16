@@ -14,12 +14,12 @@ type Tally struct {
 
 var taskBox = regexp.MustCompile(`^[ \t]*[-*+][ \t]+\[([ xX])\](?:[ \t]|$)`)
 
-// Count reads the task boxes of body: list items whose box is [ ], [x] or [X], ignoring
-// the lines inside a fenced code block.
+// Count returns the task boxes of a markdown body, ignoring the lines inside a fenced code block.
 func Count(body string) Tally {
 	var tally Tally
 	var fence string
 	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSuffix(line, "\r")
 		trimmed := strings.TrimLeft(line, " \t")
 		if fence != "" {
 			if closesFence(trimmed, fence) {

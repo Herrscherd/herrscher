@@ -79,13 +79,18 @@ func pullRequestJSONView(record state.PullRequestRecord) *pullRequestJSON {
 }
 
 type issueJSON struct {
-	Number  int `json:"number"`
-	Checked int `json:"checked"`
-	Total   int `json:"total"`
+	Number  int  `json:"number"`
+	Checked *int `json:"checked,omitempty"`
+	Total   *int `json:"total,omitempty"`
 }
 
 func issueJSONView(claim state.IssueClaim) *issueJSON {
-	return &issueJSON{Number: claim.Number, Checked: claim.Checked, Total: claim.Total}
+	view := &issueJSON{Number: claim.Number}
+	if claim.Read {
+		view.Checked = &claim.Checked
+		view.Total = &claim.Total
+	}
+	return view
 }
 
 func (h *Handler) sessionPullRequestText(session state.Session) string {
@@ -138,7 +143,7 @@ type coordinationJSON struct {
 	Complete bool   `json:"complete"`
 }
 
-func sessionJSONRow(st *state.State, session state.Session) sessionJSON {
+func sessionJSONRow(store *state.State, session state.Session) sessionJSON {
 	gateways := session.BoundGateways()
 	if gateways == nil {
 		gateways = []string{}
@@ -162,7 +167,7 @@ func sessionJSONRow(st *state.State, session state.Session) sessionJSON {
 	if session.PullRequest != 0 {
 		row.PullRequest = pullRequestJSONView(session.PullRequestRecord())
 	}
-	if claim, ok := st.IssueClaimOf(session.Name); ok {
+	if claim, ok := store.IssueClaimOf(session.Name); ok {
 		row.Issue = issueJSONView(claim)
 	}
 	if level := approval.ToolAccessOf(session.Approvals); level != 0 {

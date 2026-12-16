@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -267,13 +268,19 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	if _, err := p.store.ClaimIssue(target.repo.String(), opened.Ref.Number(), input.Get(paramName)); err != nil {
-		return contracts.Result{}, p.failure(target.language, err)
+	claimed, claimErr := p.store.ClaimIssue(target.repo.String(), opened.Ref.Number(), input.Get(paramName))
+	linked := claimErr == nil && claimed
+	if !linked {
+		slog.Warn("session issue opened but not linked", "session", input.Get(paramName), "issue", opened.Ref.Number(), "err", claimErr)
 	}
 	if input.JSON {
 		return cli.Data(marshalJSON(viewOfIssue(opened)))
 	}
-	return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpened, clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: escapeLine(opened.URL)}))
+	params := clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: escapeLine(opened.URL)}
+	if !linked {
+		return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpenedUnlinked, params))
+	}
+	return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpened, params))
 }
 
 func (p sessionPRs) commentIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {

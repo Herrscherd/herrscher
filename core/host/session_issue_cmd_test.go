@@ -23,6 +23,7 @@ type fakeIssueForge struct {
 	issue        contracts.Issue
 	pullRequests []int
 	asked        []contracts.IssueRef
+	limited      error
 }
 
 func (f *fakeIssueForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
@@ -32,6 +33,9 @@ func (f *fakeIssueForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, que
 
 func (f *fakeIssueForge) Issue(_ context.Context, ref contracts.IssueRef) (contracts.Issue, error) {
 	f.asked = append(f.asked, ref)
+	if f.limited != nil {
+		return contracts.Issue{}, f.limited
+	}
 	if slices.Contains(f.pullRequests, ref.Number()) {
 		return contracts.Issue{}, fmt.Errorf("issue %d of %s: the number names a pull request: %w", ref.Number(), ref.Repo(), contracts.ErrForgeNotFound)
 	}

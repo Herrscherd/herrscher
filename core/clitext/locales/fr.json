@@ -7354,6 +7354,11 @@
     "other": "le texte, en Markdown"
   },
   {
+    "id": "cli.session.issue.opened_unlinked",
+    "description": "Reply of session issue open when the issue was created but not linked to the session",
+    "other": "issue #{{.Number}} ouverte : {{.URL}}, mais cette session n'y est pas liée"
+  },
+  {
     "id": "cli.session.issue.opened",
     "description": "Reply of session issue open",
     "other": "issue #{{.Number}} ouverte : {{.URL}}"

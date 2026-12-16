@@ -11,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+var errSessionCommitsRemote = sessionPRError{clitext.SessionCommitsRemote}
+
 func sessionCommitsVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "commits").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionCommits).
@@ -23,7 +25,7 @@ func sessionCommitsVerb(messages *clitext.Messages, lang languageSource, store *
 			}
 			language := clitext.CallerLanguage(ctx, lang)
 			params := clitext.Params{clitext.ParamName: escapeLine(name)}
-			dir, err := localChangesDir(messages, language, sess, params)
+			dir, err := localChangesDir(messages, language, sess, params, errSessionCommitsRemote)
 			if err != nil {
 				return contracts.Result{}, err
 			}

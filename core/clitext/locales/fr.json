@@ -6409,6 +6409,11 @@
     "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et les commits ne sont pas listés"
   },
   {
+    "id": "cli.session.commits.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, ses commits ne peuvent pas être listés d'ici"
+  },
+  {
     "id": "cli.help.cmd.session.git",
     "description": "Aide de la commande session git",
     "other": "état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés"

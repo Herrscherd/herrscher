@@ -2,6 +2,7 @@ package sessiondiff
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 const (
 	firstCommitDate  = "2026-12-01T10:00:00+01:00"
 	secondCommitDate = "2026-12-02T09:30:00+01:00"
+	thirdCommitDate  = "2026-12-03T08:00:00+01:00"
 )
 
 func revOf(t *testing.T, dir, rev string) string {
@@ -74,17 +76,70 @@ func TestCommitsListsTheBranchCommitsNewestFirst(t *testing.T) {
 	}
 }
 
-func TestCommitsLeavesUncommittedChangesOut(t *testing.T) {
+func TestCommitsKeepsTheUnitSeparatorInAuthorAndSubject(t *testing.T) {
 	dir := branchWithTwoCommits(t)
-	writeFile(t, filepath.Join(dir, "unstaged.txt"), "not committed\n")
+	commitOn(t, dir, "d.txt", "fix\x1fthe\x1fparser", "Grace\x1fHopper <grace@example.invalid>", firstCommitDate)
+
+	list, err := Commits(t.Context(), dir, "main")
+	if err != nil {
+		t.Fatalf("Commits() error = %v, want the separator kept in the fields", err)
+	}
+	if len(list.Commits) != 3 {
+		t.Fatalf("commits = %d, want all 3", len(list.Commits))
+	}
+	if newest := list.Commits[0]; newest.Subject != "fix\x1fthe\x1fparser" || newest.Author != "Grace\x1fHopper" {
+		t.Fatalf("newest = %+v, want the subject and author unchanged", newest)
+	}
+}
+
+func TestCommitsCutAnOverlongSubjectInsteadOfFailingTheList(t *testing.T) {
+	dir := branchWithTwoCommits(t)
+	commitOn(t, dir, "d.txt", strings.Repeat("x", 5000), "Ada Lovelace <ada@example.invalid>", thirdCommitDate)
+
+	list, err := Commits(t.Context(), dir, "main")
+	if err != nil {
+		t.Fatalf("Commits() error = %v, want the list to survive an overlong subject", err)
+	}
+	if len(list.Commits) != 3 || list.Total != 3 {
+		t.Fatalf("Total = %d commits = %d, want all 3 listed", list.Total, len(list.Commits))
+	}
+	if subject := list.Commits[0].Subject; len(subject) >= 5000 || !strings.HasSuffix(subject, "..") {
+		t.Fatalf("subject = %d bytes, want it cut and ending with \"..\"", len(subject))
+	}
+}
+
+func TestCommitsCapsAtFiveHundredAndKeepsTheNewest(t *testing.T) {
+	dir := newRepo(t)
+	addLinearCommits(t, dir, 501)
 
 	list, err := Commits(t.Context(), dir, "main")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if list.Total != 2 {
-		t.Fatalf("Total = %d, want the 2 commits only", list.Total)
+	if list.Total != 501 || !list.Truncated || len(list.Commits) != 500 {
+		t.Fatalf("Total = %d Truncated = %v commits = %d, want 501 true 500", list.Total, list.Truncated, len(list.Commits))
 	}
+	if newest := list.Commits[0].Subject; newest != "commit 501" {
+		t.Fatalf("newest = %q, want the last commit", newest)
+	}
+	if oldest := list.Commits[499].Subject; oldest != "commit 2" {
+		t.Fatalf("oldest listed = %q, want the second commit", oldest)
+	}
+}
+
+func addLinearCommits(t *testing.T, dir string, count int) {
+	t.Helper()
+	var stream strings.Builder
+	tip := revOf(t, dir, "HEAD")
+	for idx := 1; idx <= count; idx++ {
+		message := fmt.Sprintf("commit %d", idx)
+		parent := ""
+		if idx == 1 {
+			parent = "from " + tip + "\n"
+		}
+		fmt.Fprintf(&stream, "commit refs/heads/session/x\nauthor Ada Lovelace <ada@example.invalid> %d +0000\ncommitter Ada Lovelace <ada@example.invalid> %d +0000\ndata %d\n%s\n%s\n", 1798761600+idx, 1798761600+idx, len(message), message, parent)
+	}
+	runGitStdin(t, dir, stream.String(), "fast-import", "--quiet")
 }
 
 func TestCommitsOfABranchWithNoNewCommitIsEmptyNotNull(t *testing.T) {

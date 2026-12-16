@@ -37,7 +37,7 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			}
 			language := clitext.CallerLanguage(ctx, lang)
 			params := clitext.Params{clitext.ParamName: escapeLine(name)}
-			dir, err := localChangesDir(messages, language, sess, params)
+			dir, err := localChangesDir(messages, language, sess, params, errSessionChangesRemote)
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -56,9 +56,9 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 		})
 }
 
-func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params) (string, error) {
+func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params, remote sessionPRError) (string, error) {
 	if sess.Host != "" {
-		return "", messages.Failure(language, errSessionChangesRemote, errSessionChangesRemote.key, params)
+		return "", messages.Failure(language, remote, remote.key, params)
 	}
 	dir := sessionDir(sess)
 	if dir == "" {

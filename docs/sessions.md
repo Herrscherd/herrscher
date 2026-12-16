@@ -188,7 +188,9 @@ The JSON document:
 ```
 
 `authoredAt` is the author date in RFC 3339, and `author` is the author's name
-only, without the e-mail address. `total` counts every commit between the merge
+only, without the e-mail address. An author name longer than 256 columns is cut,
+and a subject longer than 1024 columns is cut, each ending with `..`: a long line
+never fails the whole list. `total` counts every commit between the merge
 base and `HEAD`, even when the list is cut. The list holds at most 500 commits
 (`MaxCommits`); past that, `commits` has 500 entries and `truncated` is true.
 `total` is still exact. A session on another host is refused, as for

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -13,8 +14,8 @@ import (
 const MaxCommits = 500
 
 const (
-	commitFormat       = "%H%x1f%h%x1f%aI%x1f%an%x1f%s"
-	commitFieldSep     = "\x1f"
+	commitFormat       = "%H%x00%h%x00%aI%x00%<(256,trunc)%an%x00%<(1024,trunc)%s"
+	commitFieldSep     = "\x00"
 	commitFields       = 5
 	commitAbbreviation = "--abbrev=7"
 )
@@ -87,24 +88,36 @@ func countCommits(ctx context.Context, dir, rangeArg string) (int, error) {
 }
 
 func readCommits(ctx context.Context, dir, rangeArg string, limit int) ([]Commit, error) {
-	stream, err := startStream(ctx, dir, nil, "log", "-z", commitAbbreviation, "--format="+commitFormat, rangeArg)
+	stream, err := startStream(ctx, dir, nil, "log", commitAbbreviation, "--format="+commitFormat, rangeArg)
 	if err != nil {
 		return nil, err
 	}
-	scanner := newNULScanner(stream.out)
+	scanner := newLineScanner(stream.out)
 	commits, capped, err := collectRecords(scanner, limit, parseCommitRecord)
 	err = stream.finish(capped || err != nil, err)
 	return commits, err
 }
 
-func parseCommitRecord(token string, _ *bufio.Scanner) (Commit, error) {
-	fields := strings.Split(token, commitFieldSep)
+func newLineScanner(out io.Reader) *bufio.Scanner {
+	scanner := bufio.NewScanner(out)
+	scanner.Buffer(make([]byte, 0, readerBufferBytes), maxRecordBytes)
+	return scanner
+}
+
+func parseCommitRecord(line string, _ *bufio.Scanner) (Commit, error) {
+	fields := strings.Split(line, commitFieldSep)
 	if len(fields) != commitFields {
-		return Commit{}, fmt.Errorf("%w: commit record %q", ErrDiffShape, token)
+		return Commit{}, fmt.Errorf("%w: commit record %q", ErrDiffShape, line)
 	}
 	authoredAt, err := time.Parse(time.RFC3339, fields[2])
 	if err != nil {
 		return Commit{}, fmt.Errorf("%w: commit date %q: %w", ErrDiffShape, fields[2], err)
 	}
-	return Commit{SHA: fields[0], ShortSHA: fields[1], AuthoredAt: authoredAt, Author: fields[3], Subject: fields[4]}, nil
+	return Commit{
+		SHA:        fields[0],
+		ShortSHA:   fields[1],
+		AuthoredAt: authoredAt,
+		Author:     strings.TrimRight(fields[3], " "),
+		Subject:    strings.TrimRight(fields[4], " "),
+	}, nil
 }

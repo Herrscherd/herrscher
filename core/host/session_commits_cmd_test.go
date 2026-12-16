@@ -1,15 +1,18 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -110,5 +113,16 @@ func TestSessionCommitsRefusesRemoteSession(t *testing.T) {
 	_, err := runCommits(t, reg, "--name=remote", "--json")
 	if err == nil || !strings.Contains(err.Error(), "another machine") {
 		t.Fatalf("err = %v, want refusal for a remote session", err)
+	}
+}
+
+func TestSessionCommitsRefusesAMemberOnAnotherPersonsSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "release", Person: "person-chat:sam"}}, map[string]string{"chat:alex": "member"})
+	h := authzHubOver(t, st, commitsRegistry(t, st))
+
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:alex"), []string{nsSession, "commits", "--name", "release"})
+	var denied *accessDeniedError
+	if !errors.As(err, &denied) || denied.Refusal.Kind != authz.RefusalOtherPerson {
+		t.Fatalf("err = %v, want a refusal because the session belongs to another person", err)
 	}
 }

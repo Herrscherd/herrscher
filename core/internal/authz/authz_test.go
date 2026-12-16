@@ -1081,6 +1081,7 @@ func TestSessionReadVerbsByRole(t *testing.T) {
 		{[]string{"worktree", "list"}, true, true, false},
 		{[]string{"worktree", "branches"}, true, true, false},
 		{[]string{"session", "changes"}, false, true, false},
+		{[]string{"session", "commits"}, false, true, false},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.path, " "), func(t *testing.T) {

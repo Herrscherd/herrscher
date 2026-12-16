@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
@@ -36,12 +37,9 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			}
 			language := clitext.CallerLanguage(ctx, lang)
 			params := clitext.Params{clitext.ParamName: escapeLine(name)}
-			if sess.Host != "" {
-				return contracts.Result{}, messages.Failure(language, errSessionChangesRemote, errSessionChangesRemote.key, params)
-			}
-			dir := sessionDir(sess)
-			if dir == "" {
-				return contracts.Result{}, messages.Failure(language, errSessionChangesNoDir, errSessionChangesNoDir.key, params)
+			dir, err := localChangesDir(messages, language, sess, params)
+			if err != nil {
+				return contracts.Result{}, err
 			}
 			if input.Bool(paramSummary) {
 				summary, err := sessiondiff.Summarize(ctx, dir, sess.Base)
@@ -56,6 +54,17 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			}
 			return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
 		})
+}
+
+func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params) (string, error) {
+	if sess.Host != "" {
+		return "", messages.Failure(language, errSessionChangesRemote, errSessionChangesRemote.key, params)
+	}
+	dir := sessionDir(sess)
+	if dir == "" {
+		return "", messages.Failure(language, errSessionChangesNoDir, errSessionChangesNoDir.key, params)
+	}
+	return dir, nil
 }
 
 func marshalChanges(view any) (contracts.Result, error) {

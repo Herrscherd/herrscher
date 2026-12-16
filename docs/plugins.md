@@ -233,7 +233,7 @@ includes the interface's plugin, and an action may run a verb only when its
 reach includes that plugin. A native verb without a declared reach is usable by
 no interface. The native verbs opened to all are `health`, `skill list`,
 `memory search`, `session list`, `session overview`, `session changes`,
-`connection list` and `worktree list`. A broken `ui.json`, an unsafe icon, a
+`session commits`, `connection list` and `worktree list`. A broken `ui.json`, an unsafe icon, a
 text missing from the catalog, an English catalog that cannot be read or exceeds
 256 KiB, or a verb out of reach leaves that interface out, and the others are
 still served. Each left-out interface gets a warning in the log the first time

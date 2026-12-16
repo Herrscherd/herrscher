@@ -1,0 +1,114 @@
+package host
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func commitsRegistry(t *testing.T, st *state.State) *cli.Registry {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addVerbs(reg, sessionCommitsVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func runCommits(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
+	t.Helper()
+	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, "commits"}, args...))
+	if err != nil {
+		return "", err
+	}
+	return cli.Plain(res, nil)
+}
+
+func TestSessionCommitsListsTheBranchCommitsAsJSON(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	reg := commitsRegistry(t, st)
+
+	out, err := runCommits(t, reg, "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Session   string `json:"session"`
+		Base      string `json:"base"`
+		MergeBase string `json:"mergeBase"`
+		Head      string `json:"head"`
+		Total     int    `json:"total"`
+		Truncated bool   `json:"truncated"`
+		Commits   []struct {
+			SHA        string `json:"sha"`
+			ShortSHA   string `json:"shortSha"`
+			Subject    string `json:"subject"`
+			Author     string `json:"author"`
+			AuthoredAt string `json:"authoredAt"`
+		} `json:"commits"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if view.Session != "alpha" || view.Base != "main" || view.MergeBase == "" || view.Head == "" {
+		t.Fatalf("view = %+v", view)
+	}
+	if view.Total != 1 || view.Truncated || len(view.Commits) != 1 {
+		t.Fatalf("total = %d truncated = %v commits = %+v, want the one branch commit", view.Total, view.Truncated, view.Commits)
+	}
+	commit := view.Commits[0]
+	if commit.Subject != "change" || commit.Author != "t" || commit.SHA != view.Head || !strings.HasPrefix(commit.SHA, commit.ShortSHA) {
+		t.Fatalf("commit = %+v", commit)
+	}
+	if _, err := time.Parse(time.RFC3339, commit.AuthoredAt); err != nil {
+		t.Fatalf("authoredAt = %q, want an RFC 3339 instant: %v", commit.AuthoredAt, err)
+	}
+}
+
+func TestSessionCommitsLeavesStateUntouched(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	reg := commitsRegistry(t, st)
+	before := sessionsSnapshot(t, st)
+
+	if _, err := runCommits(t, reg, "--name=alpha", "--json"); err != nil {
+		t.Fatal(err)
+	}
+
+	if after := sessionsSnapshot(t, st); after != before {
+		t.Fatalf("session changed:\nbefore %s\nafter  %s", before, after)
+	}
+}
+
+func TestSessionCommitsRefusesUnknownSession(t *testing.T) {
+	st := prState(t, changesFixtureRepo(t), "")
+	reg := commitsRegistry(t, st)
+
+	_, err := runCommits(t, reg, "--name=ghost", "--json")
+	var notFound *NotFoundError
+	if !errors.As(err, &notFound) {
+		t.Fatalf("err = %v, want NotFoundError", err)
+	}
+}
+
+func TestSessionCommitsRefusesRemoteSession(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	reg := commitsRegistry(t, st)
+
+	_, err := runCommits(t, reg, "--name=remote", "--json")
+	if err == nil || !strings.Contains(err.Error(), "another machine") {
+		t.Fatalf("err = %v, want refusal for a remote session", err)
+	}
+}

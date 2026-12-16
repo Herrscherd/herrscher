@@ -1,0 +1,53 @@
+package host
+
+import (
+	"context"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func sessionCommitsVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New(nsSession, "commits").Reads().Reach(contracts.UIReachAll()).
+		Help(clitext.CmdHelpSessionCommits).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			name := input.Get(paramName)
+			sess, ok := store.FindSession(name)
+			if !ok {
+				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+			}
+			language := clitext.CallerLanguage(ctx, lang)
+			params := clitext.Params{clitext.ParamName: escapeLine(name)}
+			dir, err := localChangesDir(messages, language, sess, params)
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			commits, err := sessiondiff.Commits(ctx, dir, sess.Base)
+			if err != nil {
+				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionCommitsFailures())
+			}
+			return marshalChanges(sessionCommitsView{Session: name, BaseSource: baseSource(sess), CommitList: commits})
+		})
+}
+
+func sessionCommitsFailures() []failureCause {
+	return []failureCause{
+		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{sessiondiff.ErrStaleBase, clitext.WorktreeBaseStale},
+		{sessiondiff.ErrDiffShape, clitext.SessionCommitsShape},
+		{sessiondiff.ErrGit, clitext.SessionCommitsGit},
+		{gitref.ErrLooksLikeFlag, clitext.SessionCommitsBadBase},
+	}
+}
+
+type sessionCommitsView struct {
+	sessiondiff.CommitList
+
+	Session    string `json:"session"`
+	BaseSource string `json:"baseSource"`
+}

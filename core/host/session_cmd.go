@@ -232,10 +232,10 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}
 			if approvalPickMalformed(value) {
-				return contracts.Result{}, wrapHost(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, map[string]any{nameParam: name})
+				return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
 			}
 			if approvalPickNotOwned(approvals, name, value) {
-				return contracts.Result{}, wrapHost(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, map[string]any{nameParam: name})
+				return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
 			}
 			handled, err := answerApprovalPick(approvals, name, value)
 			if err != nil {

@@ -635,11 +635,15 @@ func TestRevertTempDiscardKeepsAKeptCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { logCleanup(root.Close()) }()
-	temp := newRevertTemp(root, filepath.Join(dir, revertTracked), revertSeams{})
+	folder, err := root.Stat(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	temp := newRevertTemp(root, dir, revertTracked, folder, revertSeams{})
 	writeFile(t, filepath.Join(dir, temp.name), "kept\n")
 	temp.created = true
 
-	if kept := temp.keep(errSessionRevertKept, revertTracked, nil); !errors.Is(kept, errSessionRevertKept) {
+	if kept := temp.keep(errSessionRevertKept, nil); !errors.Is(kept, errSessionRevertKept) {
 		t.Fatalf("keep = %v, want the kept refusal", kept)
 	}
 	if err := temp.discard(); err != nil {

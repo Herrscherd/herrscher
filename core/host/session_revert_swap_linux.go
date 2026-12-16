@@ -19,55 +19,55 @@ func exchangeEntries(root *os.Root, first, second string) error {
 	return unix.Renameat2(fd, first, fd, second, unix.RENAME_EXCHANGE)
 }
 
-func (t *revertTemp) place(ctx context.Context, repo, clean, fingerprint string) error {
-	staged, err := hashRegularEntry(ctx, repo, clean, t.root, t.name, nil)
+func (t *revertTemp) place(ctx context.Context, fingerprint string) error {
+	staged, err := hashRootEntry(ctx, t.repo, t.root, t.name, t.clean, nil)
 	if err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
-	if err := exchangeEntries(t.root, t.name, t.base); err != nil {
+	if err := exchangeEntries(t.root, t.name, t.clean); err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
 	if t.seams.afterSwap != nil {
-		t.seams.afterSwap(t.file())
+		t.seams.afterSwap(t.file)
 	}
-	previous, err := hashRegularEntry(ctx, repo, clean, t.root, t.name, nil)
+	previous, err := hashRootEntry(ctx, t.repo, t.root, t.name, t.clean, nil)
 	switch {
 	case err == nil && previous == fingerprint:
-		return t.settle(ctx, repo, clean, staged)
+		return t.settle(ctx, staged)
 	case err == nil, errors.Is(err, fs.ErrNotExist), errors.Is(err, errSessionRevertStale):
-		return t.restore(ctx, repo, clean, staged, errSessionRevertStale)
+		return t.restore(ctx, staged, errSessionRevertStale)
 	default:
-		return t.restore(ctx, repo, clean, staged, gitFailure(errSessionRevertFailed, err))
+		return t.restore(ctx, staged, gitFailure(errSessionRevertFailed, err))
 	}
 }
 
-func (t *revertTemp) settle(ctx context.Context, repo, clean, staged string) error {
+func (t *revertTemp) settle(ctx context.Context, staged string) error {
 	if t.seams.beforeSettle != nil {
-		t.seams.beforeSettle(t.file())
+		t.seams.beforeSettle(t.file)
 	}
-	current, err := hashRegularEntry(ctx, repo, clean, t.root, t.base, nil)
+	current, err := hashRootEntry(ctx, t.repo, t.root, t.clean, t.clean, nil)
 	if err != nil {
-		return t.keep(errSessionRevertLateWrite, clean, err)
+		return t.keep(errSessionRevertLateWrite, err)
 	}
 	if current != staged {
-		return t.keep(errSessionRevertLateWrite, clean, nil)
+		return t.keep(errSessionRevertLateWrite, nil)
 	}
 	return nil
 }
 
-func (t *revertTemp) restore(ctx context.Context, repo, clean, staged string, cause error) error {
+func (t *revertTemp) restore(ctx context.Context, staged string, cause error) error {
 	if t.seams.beforeRestore != nil {
-		t.seams.beforeRestore(t.file())
+		t.seams.beforeRestore(t.file)
 	}
-	if err := exchangeEntries(t.root, t.name, t.base); err != nil {
-		return t.keep(errSessionRevertRestoreFailed, clean, err)
+	if err := exchangeEntries(t.root, t.name, t.clean); err != nil {
+		return t.keep(errSessionRevertRestoreFailed, err)
 	}
-	current, err := hashRegularEntry(ctx, repo, clean, t.root, t.name, nil)
+	current, err := hashRootEntry(ctx, t.repo, t.root, t.name, t.clean, nil)
 	if err != nil {
-		return t.keep(errSessionRevertKept, clean, err)
+		return t.keep(errSessionRevertKept, err)
 	}
 	if current != staged {
-		return t.keep(errSessionRevertKept, clean, nil)
+		return t.keep(errSessionRevertKept, nil)
 	}
 	return cause
 }

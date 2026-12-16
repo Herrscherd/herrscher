@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -59,6 +60,7 @@ var (
 
 type revertSeams struct {
 	beforeFingerprint func(file string)
+	beforeFolder      func(file string)
 	afterStage        func(file string)
 	beforeFill        func(file string)
 	beforeRename      func(file string)
@@ -159,10 +161,15 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	if linkErr := refuseLinkedSessionPath(target.dir, clean, revertPathErrors()); linkErr != nil {
 		return sessionRevertView{}, linkErr
 	}
-	if err := requireFingerprint(ctx, target.dir, clean, fingerprint, seams); err != nil {
+	root, err := os.OpenRoot(target.dir)
+	if err != nil {
+		return sessionRevertView{}, gitFailure(errSessionRevertFailed, err)
+	}
+	defer func() { logCleanup(root.Close()) }()
+	if err := requireFingerprint(ctx, target.dir, root, clean, fingerprint, seams); err != nil {
 		return sessionRevertView{}, err
 	}
-	if err := replaceWithStaged(ctx, target.dir, clean, fingerprint, mode, blob, seams); err != nil {
+	if err := replaceWithStaged(ctx, target.dir, root, clean, fingerprint, mode, blob, seams); err != nil {
 		return sessionRevertView{}, err
 	}
 	if _, err := prGit(ctx, target.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--", clean); err != nil {
@@ -171,22 +178,13 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	return sessionRevertView{Session: target.name, Path: clean}, nil
 }
 
-func requireFingerprint(ctx context.Context, dir, clean, fingerprint string, seams revertSeams) error {
-	file := filepath.Join(dir, filepath.FromSlash(clean))
+func requireFingerprint(ctx context.Context, dir string, root *os.Root, clean, fingerprint string, seams revertSeams) error {
 	if seams.beforeFingerprint != nil {
-		seams.beforeFingerprint(file)
+		seams.beforeFingerprint(filepath.Join(dir, filepath.FromSlash(clean)))
 	}
-	root, err := openParentRoot(file)
+	current, err := hashRootEntry(ctx, dir, root, clean, clean, nil)
 	if err != nil {
-		return err
-	}
-	defer func() { logCleanup(root.Close()) }()
-	current, err := hashRegularEntry(ctx, dir, clean, root, filepath.Base(file), nil)
-	if errors.Is(err, fs.ErrNotExist) {
-		return errSessionRevertStale
-	}
-	if err != nil {
-		return gitFailure(errSessionRevertFailed, err)
+		return revertEntryError(dir, clean, err)
 	}
 	if current != fingerprint {
 		return errSessionRevertStale
@@ -194,50 +192,55 @@ func requireFingerprint(ctx context.Context, dir, clean, fingerprint string, sea
 	return nil
 }
 
-func openParentRoot(file string) (*os.Root, error) {
-	root, err := os.OpenRoot(filepath.Dir(file))
-	if err != nil {
-		return nil, gitFailure(errSessionRevertFailed, err)
+func replaceWithStaged(ctx context.Context, repo string, root *os.Root, clean, fingerprint, mode, blob string, seams revertSeams) (err error) {
+	if seams.beforeFolder != nil {
+		seams.beforeFolder(filepath.Join(repo, filepath.FromSlash(clean)))
 	}
-	return root, nil
-}
-
-func replaceWithStaged(ctx context.Context, repo, clean, fingerprint, mode, blob string, seams revertSeams) (err error) {
-	file := filepath.Join(repo, filepath.FromSlash(clean))
-	parent, err := openParentRoot(file)
+	folder, err := root.Stat(path.Dir(clean))
 	if err != nil {
-		return err
+		return revertEntryError(repo, clean, err)
 	}
-	defer func() { logCleanup(parent.Close()) }()
-
-	staged := newRevertTemp(parent, file, seams)
+	staged := newRevertTemp(root, repo, clean, folder, seams)
 	defer func() {
 		if discardErr := staged.discard(); discardErr != nil {
 			err = errors.Join(err, discardErr)
 		}
 	}()
 	if seams.beforeFill != nil {
-		seams.beforeFill(file)
+		seams.beforeFill(staged.file)
 	}
 	if err := staged.fill(ctx, repo, clean, mode, blob); err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
 	if seams.afterStage != nil {
-		seams.afterStage(file)
+		seams.afterStage(staged.file)
 	}
-	if err := staged.requireTarget(ctx, repo, clean, fingerprint); err != nil {
+	if err := staged.requireTarget(ctx, fingerprint); err != nil {
 		return err
 	}
 	if seams.beforeRename != nil {
-		seams.beforeRename(file)
+		seams.beforeRename(staged.file)
 	}
-	return staged.place(ctx, repo, clean, fingerprint)
+	return staged.place(ctx, fingerprint)
+}
+
+func revertEntryError(dir, clean string, err error) error {
+	if errors.Is(err, errSessionRevertStale) || errors.Is(err, fs.ErrNotExist) {
+		return errSessionRevertStale
+	}
+	if linkErr := refuseLinkedSessionPath(dir, clean, revertPathErrors()); errors.Is(linkErr, errSessionRevertSymlink) {
+		return linkErr
+	}
+	return gitFailure(errSessionRevertFailed, err)
 }
 
 type revertTemp struct {
 	root    *os.Root
+	repo    string
+	clean   string
+	file    string
 	dir     string
-	base    string
+	folder  os.FileInfo
 	name    string
 	seams   revertSeams
 	created bool
@@ -245,18 +248,18 @@ type revertTemp struct {
 	placed  bool
 }
 
-func newRevertTemp(root *os.Root, file string, seams revertSeams) *revertTemp {
+func newRevertTemp(root *os.Root, repo, clean string, folder os.FileInfo, seams revertSeams) *revertTemp {
+	dir := path.Dir(clean)
 	return &revertTemp{
-		root:  root,
-		dir:   filepath.Dir(file),
-		base:  filepath.Base(file),
-		name:  revertTempPrefix + rand.Text(),
-		seams: seams,
+		root:   root,
+		repo:   repo,
+		clean:  clean,
+		file:   filepath.Join(repo, filepath.FromSlash(clean)),
+		dir:    dir,
+		folder: folder,
+		name:   revertTempPrefix + rand.Text(),
+		seams:  seams,
 	}
-}
-
-func (t *revertTemp) file() string {
-	return filepath.Join(t.dir, t.base)
 }
 
 func (t *revertTemp) fill(ctx context.Context, repo, clean, mode, blob string) error {
@@ -295,41 +298,34 @@ func (t *revertTemp) writeContent(ctx context.Context, repo, clean, blob string,
 	return errors.Join(streamErr, syncErr, closeErr)
 }
 
-func (t *revertTemp) requireTarget(ctx context.Context, repo, clean, fingerprint string) error {
-	if err := t.requireSameFolder(); err != nil {
+func (t *revertTemp) requireTarget(ctx context.Context, fingerprint string) error {
+	if t.seams.beforeRootHash != nil {
+		t.seams.beforeRootHash(t.file)
+	}
+	if err := t.requireRootFingerprint(ctx, fingerprint); err != nil {
 		return err
 	}
-	if t.seams.beforeRootHash != nil {
-		t.seams.beforeRootHash(t.file())
-	}
-	return t.requireRootFingerprint(ctx, repo, clean, fingerprint)
+	return t.requireSameFolder()
 }
 
 func (t *revertTemp) requireSameFolder() error {
-	current, err := os.Stat(t.dir)
+	current, err := t.root.Stat(t.dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return errSessionRevertStale
 	}
 	if err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
-	held, err := t.root.Stat(".")
-	if err != nil {
-		return gitFailure(errSessionRevertFailed, err)
-	}
-	if !os.SameFile(current, held) {
+	if !os.SameFile(t.folder, current) {
 		return errSessionRevertStale
 	}
 	return nil
 }
 
-func (t *revertTemp) requireRootFingerprint(ctx context.Context, repo, clean, fingerprint string) error {
-	current, err := t.hashEntry(ctx, repo, clean)
-	if errors.Is(err, fs.ErrNotExist) {
-		return errSessionRevertStale
-	}
+func (t *revertTemp) requireRootFingerprint(ctx context.Context, fingerprint string) error {
+	current, err := t.hashTarget(ctx)
 	if err != nil {
-		return gitFailure(errSessionRevertFailed, err)
+		return revertEntryError(t.repo, t.clean, err)
 	}
 	if current != fingerprint {
 		return errSessionRevertStale
@@ -337,21 +333,21 @@ func (t *revertTemp) requireRootFingerprint(ctx context.Context, repo, clean, fi
 	return nil
 }
 
-func (t *revertTemp) hashEntry(ctx context.Context, repo, clean string) (string, error) {
-	return hashRegularEntry(ctx, repo, clean, t.root, t.base, func() {
+func (t *revertTemp) hashTarget(ctx context.Context) (string, error) {
+	return hashRootEntry(ctx, t.repo, t.root, t.clean, t.clean, func() {
 		if t.seams.beforeRootOpen != nil {
-			t.seams.beforeRootOpen(t.file())
+			t.seams.beforeRootOpen(t.file)
 		}
 	})
 }
 
-func hashRegularEntry(ctx context.Context, repo, clean string, root *os.Root, base string, beforeOpen func()) (string, error) {
-	info, err := root.Lstat(base)
+func hashRootEntry(ctx context.Context, repo string, root *os.Root, entry, clean string, beforeOpen func()) (string, error) {
+	info, err := root.Lstat(entry)
 	if err != nil {
 		return "", err
 	}
 	if info.Mode()&fs.ModeSymlink != 0 {
-		target, linkErr := root.Readlink(base)
+		target, linkErr := root.Readlink(entry)
 		if linkErr != nil {
 			return "", linkErr
 		}
@@ -363,7 +359,7 @@ func hashRegularEntry(ctx context.Context, repo, clean string, root *os.Root, ba
 	if beforeOpen != nil {
 		beforeOpen()
 	}
-	file, err := root.OpenFile(base, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	file, err := root.OpenFile(entry, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return "", err
 	}
@@ -396,9 +392,9 @@ func (e revertKeptError) Error() string { return e.sentinel.Error() }
 
 func (e revertKeptError) Unwrap() []error { return []error{e.sentinel, e.cause} }
 
-func (t *revertTemp) keep(sentinel error, clean string, cause error) error {
+func (t *revertTemp) keep(sentinel, cause error) error {
 	t.kept = true
-	return revertKeptError{sentinel: sentinel, cause: cause, temp: filepath.ToSlash(filepath.Join(filepath.Dir(clean), t.name))}
+	return revertKeptError{sentinel: sentinel, cause: cause, temp: t.name}
 }
 
 func (t *revertTemp) discard() error {

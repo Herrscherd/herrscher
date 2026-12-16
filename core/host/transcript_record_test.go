@@ -37,13 +37,13 @@ func TestDriverRecordsUserOriginOnTheUserEntry(t *testing.T) {
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
-	logCleanup(d.recordEntry("user", "discord", "bonjour", "bonjour", 0, turnUsage{}))
+	logCleanup(d.recordEntry("user", "passerelle", "bonjour", "bonjour", 0, turnUsage{}))
 	logCleanup(d.recordEntry("assistant", "", "salut", "salut", 0, turnUsage{}))
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(got))
 	}
-	if got[0].Origin != "discord" {
+	if got[0].Origin != "passerelle" {
 		t.Fatalf("user entry lost its origin: %+v", got[0])
 	}
 	if got[1].Origin != "" {

@@ -153,7 +153,7 @@ func TestSessionLogRun_JSONExposesTsAndOrigin(t *testing.T) {
 	dir := t.TempDir()
 	h := &Handler{partDir: dir}
 	seedTranscript(t, dir, []state.TranscriptEntry{
-		{Ts: "2026-07-26T14:02:00Z", Role: "user", Text: "salut", Origin: "discord"},
+		{Ts: "2026-07-26T14:02:00Z", Role: "user", Text: "salut", Origin: "passerelle"},
 		{Ts: "2026-07-26T14:02:05Z", Role: "assistant", Text: "bonjour"},
 	})
 
@@ -165,7 +165,7 @@ func TestSessionLogRun_JSONExposesTsAndOrigin(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("output is not a JSON array: %v (%q)", err, out)
 	}
-	if len(rows) != 2 || rows[0]["ts"] != "2026-07-26T14:02:00Z" || rows[0]["origin"] != "discord" {
+	if len(rows) != 2 || rows[0]["ts"] != "2026-07-26T14:02:00Z" || rows[0]["origin"] != "passerelle" {
 		t.Fatalf("user row must expose ts and origin: %v", rows)
 	}
 	if _, ok := rows[1]["origin"]; ok {

@@ -114,14 +114,14 @@ func TestTranscriptReadMissingAndRemove(t *testing.T) {
 func TestTranscriptEntryPersistsOrigin(t *testing.T) {
 	dir := t.TempDir()
 	p := TranscriptPath(dir, "s1")
-	if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "2026-07-26T00:00:00Z", Role: "user", Text: "salut", Origin: "discord"}); err != nil {
+	if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "2026-07-26T00:00:00Z", Role: "user", Text: "salut", Origin: "passerelle"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "2026-07-26T00:00:01Z", Role: "user", Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 	got := ReadTranscript(quietLog(), p, -1)
-	if len(got) != 2 || got[0].Origin != "discord" || got[1].Origin != "" {
+	if len(got) != 2 || got[0].Origin != "passerelle" || got[1].Origin != "" {
 		t.Fatalf("origin not kept per entry: %+v", got)
 	}
 	raw, err := os.ReadFile(p)
@@ -129,7 +129,7 @@ func TestTranscriptEntryPersistsOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[0], `"origin":"discord"`) || strings.Contains(lines[1], "origin") {
+	if len(lines) != 2 || !strings.Contains(lines[0], `"origin":"passerelle"`) || strings.Contains(lines[1], "origin") {
 		t.Fatalf("origin must be written only when known: %q", raw)
 	}
 }

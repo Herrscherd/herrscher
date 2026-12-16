@@ -449,6 +449,7 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 	for idx := range sessions {
 		live := sessions[idx]
 		sum := folds.Summary(state.TranscriptPath(partDir, live.Name))
+		branch := localBranch(ctx, branches, live)
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
@@ -471,8 +472,10 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			PullRequest:        sessionPullRequest(live),
 			Base:               live.Base,
 			Host:               live.Host,
-			Branch:             localBranch(ctx, branches, live),
+			Branch:             branch,
 			Account:            live.Account,
+			BranchCommits:      branchCommits(ctx, live, branch),
+			MessageCount:       messageCount(folds, state.TranscriptPath(partDir, live.Name)),
 		})
 	}
 	return out

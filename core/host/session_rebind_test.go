@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -142,5 +143,53 @@ func waitForReads(t *testing.T, reader *countingReader) {
 			t.Fatal("no poller read the gateway")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestConcurrentRebindsLeaveTheGatewaysOfTheStore(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table.gateways = []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
+	driver.channel = "chan"
+	table.register("alpha", driver)
+
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go driver.run(ctx)
+
+	var rebinders sync.WaitGroup
+	var done atomic.Bool
+	for range 8 {
+		rebinders.Add(1)
+		go func() {
+			defer rebinders.Done()
+			for !done.Load() {
+				table.Rebind(st, "alpha")
+			}
+		}()
+	}
+	for round := range 1000 {
+		if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, round%2 == 1); err != nil {
+			t.Fatalf("follow round %d: %v", round, err)
+		}
+		table.Rebind(st, "alpha")
+	}
+	done.Store(true)
+	rebinders.Wait()
+
+	sess, ok := st.FindSession("alpha")
+	if !ok {
+		t.Fatal("the session vanished from the store")
+	}
+	want := slices.Clone(sess.BoundGateways())
+	got := boundKinds(driver)
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("the driver is bound to %v after concurrent rebinds, the store says %v", got, want)
 	}
 }

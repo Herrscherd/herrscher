@@ -2144,17 +2144,17 @@
   },
   {
     "id": "cli.help.param.session.follow.gateway",
-    "description": "Aide ou réponse d une commande de session, passerelle suivie",
+    "description": "Aide ou réponse d'une commande de session, passerelle suivie",
     "other": "le type de passerelle à lier ou délier, par exemple chat"
   },
   {
     "id": "cli.help.param.session.follow.mode",
-    "description": "Aide ou réponse d une commande de session, mode de suivi",
+    "description": "Aide ou réponse d'une commande de session, mode de suivi",
     "other": "mirror (par défaut) garde les autres passerelles, transfer les délie"
   },
   {
     "id": "cli.help.param.session.follow.level",
-    "description": "Aide ou réponse d une commande de session, niveau de suivi",
+    "description": "Aide ou réponse d'une commande de session, niveau de suivi",
     "other": "all (par défaut) ou agreements, pour les accords et la fin de tour seulement"
   },
   {
@@ -8114,12 +8114,12 @@
   },
   {
     "id": "cli.host.fault.follow_mode",
-    "description": "Erreur d une commande hôte, mode de suivi inconnu",
+    "description": "Erreur d'une commande hôte, mode de suivi inconnu",
     "other": "le mode de suivi est mirror ou transfer"
   },
   {
     "id": "cli.host.fault.follow_level",
-    "description": "Erreur d une commande hôte, niveau de suivi inconnu",
+    "description": "Erreur d'une commande hôte, niveau de suivi inconnu",
     "other": "le niveau de notification est all ou agreements"
   },
   {

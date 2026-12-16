@@ -1369,7 +1369,7 @@ func TestApproveGrantedIsARead(t *testing.T) {
 	}
 }
 
-func TestAnAdminFollowsAnotherPeoplesSessionButSendStaysRefused(t *testing.T) {
+func TestOwnerAndOperatorFollowAnotherPeoplesSessionButSendStaysRefused(t *testing.T) {
 	for _, role := range []Role{RoleOwner, RoleOperator} {
 		follow := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "follow"}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
 		if ok, why := Decide(follow, role); !ok {

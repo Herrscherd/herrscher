@@ -86,7 +86,7 @@ type operatorPost struct {
 }
 
 func (d *sessionDriver) postsForOperator() bool {
-	return slices.ContainsFunc(d.boundGateways(), func(gateway contracts.GatewaySet) bool {
+	return slices.ContainsFunc(d.noticeGateways(), func(gateway contracts.GatewaySet) bool {
 		_, private := contracts.OperatorPosterOf(gateway.Gateway)
 		return gateway.Gateway != nil && private
 	})
@@ -99,7 +99,7 @@ type operatorTarget struct {
 
 func (d *sessionDriver) operatorTargets() []operatorTarget {
 	var targets []operatorTarget
-	for _, gateway := range d.boundGateways() {
+	for _, gateway := range d.noticeGateways() {
 		if gateway.Gateway == nil {
 			continue
 		}

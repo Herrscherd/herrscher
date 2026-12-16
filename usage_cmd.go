@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -129,7 +130,7 @@ func applyUsageArg(messages *clitext.Messages, lang i18n.Language, opts *usageOp
 		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: strconv.Quote(name)})
 	}
 	if !isUsageView(name) {
-		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name)})
+		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: clitext.Choices(usageViews())})
 	}
 	opts.view = name
 	return nil
@@ -147,12 +148,12 @@ func validateUsageOptions(messages *clitext.Messages, lang i18n.Language, opts u
 	return nil
 }
 
+func usageViews() []string {
+	return []string{usageViewLimits, usageViewCost, usageViewTokens, usageViewCompact}
+}
+
 func isUsageView(name string) bool {
-	switch name {
-	case usageViewLimits, usageViewCost, usageViewTokens, usageViewCompact:
-		return true
-	}
-	return false
+	return slices.Contains(usageViews(), name)
 }
 
 func fetchUsage(ctx context.Context, hostMessages *host.Messages, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {

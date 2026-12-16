@@ -128,7 +128,7 @@ func (model *setupModel) welcomeRows() []setupRow {
 
 func (model *setupModel) moduleRows() []setupRow {
 	var rows []setupRow
-	for _, group := range moduleGroups() {
+	for _, group := range setupCategories() {
 		var note clitext.Key = clitext.SetupModulesOne
 		if group.multi {
 			note = clitext.SetupModulesMany
@@ -139,7 +139,7 @@ func (model *setupModel) moduleRows() []setupRow {
 	return append(rows, blank(), line(toneDim, model.text(clitext.SetupModulesCount, clitext.Params{clitext.ParamCount: model.modules.count()})), model.continueRow())
 }
 
-func (model *setupModel) groupRows(group moduleGroup) []setupRow {
+func (model *setupModel) groupRows(group setupCategory) []setupRow {
 	kind := rowChoice
 	if group.multi {
 		kind = rowCheck
@@ -170,7 +170,7 @@ func (model *setupModel) groupRows(group moduleGroup) []setupRow {
 	return rows
 }
 
-func toggleModule(group moduleGroup, members setupModules, mod *setupModule) func(*setupModel) tea.Cmd {
+func toggleModule(group setupCategory, members setupModules, mod *setupModule) func(*setupModel) tea.Cmd {
 	return func(target *setupModel) tea.Cmd {
 		target.modules.toggle(group, members, mod)
 		return nil

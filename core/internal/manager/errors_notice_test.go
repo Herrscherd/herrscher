@@ -37,7 +37,7 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		{
 			name:     "unknown approval mode",
 			err:      &UnknownApprovalModeError{Mode: "yolo"},
-			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict, smart`,
+			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict or smart`,
 			wantCode: contracts.CodeUnknownApprovalMode,
 			wantArgs: []string{"Mode/1=yolo"},
 		},
@@ -50,15 +50,15 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		},
 		{
 			name:     "channel kind under",
-			err:      &ChannelKindError{Channel: "123", Kind: "voice", Need: "x"},
-			text:     `channel 123 is "voice": x`,
+			err:      &ChannelKindError{Channel: "123", Kind: "voice"},
+			text:     `channel 123 is "voice": under must be category or forum (to run in an existing conversation, pass channel-id)`,
 			wantCode: contracts.CodeChannelKindUnder,
 			wantArgs: []string{"Channel/3=123", "Kind/1=voice"},
 		},
 		{
 			name:     "channel kind home",
-			err:      &ChannelKindError{Channel: "123", Kind: "voice", Need: "x", Home: true},
-			text:     `channel 123 is "voice": x`,
+			err:      &ChannelKindError{Channel: "123", Kind: "voice", Home: true},
+			text:     `channel 123 is "voice": home must be category or forum`,
 			wantCode: contracts.CodeChannelKindHome,
 			wantArgs: []string{"Channel/3=123", "Kind/1=voice"},
 		},
@@ -146,29 +146,20 @@ func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
 }
 
 func TestChannelKindCodeFollowsThePlacement(t *testing.T) {
-	under := &ChannelKindError{Channel: "123", Kind: "voice", Need: "x"}
+	under := &ChannelKindError{Channel: "123", Kind: "voice"}
 	if got := under.Notice().Code; got != contracts.CodeChannelKindUnder {
 		t.Fatalf("under code = %s", got.Key())
 	}
-	home := &ChannelKindError{Channel: "123", Kind: "voice", Need: "x", Home: true}
+	home := &ChannelKindError{Channel: "123", Kind: "voice", Home: true}
 	if got := home.Notice().Code; got != contracts.CodeChannelKindHome {
 		t.Fatalf("home code = %s", got.Key())
 	}
 }
 
-func TestSentinelsKeepTheirIdentityAndRenderInFrench(t *testing.T) {
-	if ErrNoHome.Error() != "no home set; run `set home` first" {
-		t.Fatalf("ErrNoHome text changed: %q", ErrNoHome.Error())
-	}
-	if got, want := renderNotice(t, i18n.French, ErrNoHome), "aucun accueil défini ; lancez d'abord `set home`"; got != want {
-		t.Fatalf("fr = %q, want %q", got, want)
-	}
-}
-
 func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	messages := clitext.NewMessages()
-	err := restartLostError(messages, i18n.French, "alpha", ErrNoHome, ErrSessionLimit)
-	if !errors.Is(err, ErrNoHome) || !errors.Is(err, ErrSessionLimit) {
+	err := restartLostError(messages, i18n.French, "alpha", ErrNoHostRegistered, ErrSessionLimit)
+	if !errors.Is(err, ErrNoHostRegistered) || !errors.Is(err, ErrSessionLimit) {
 		t.Fatal("a localized failure must expose every cause to errors.Is")
 	}
 	params := clitext.Params{clitext.ParamName: "alpha"}
@@ -176,7 +167,7 @@ func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrNoHome, ErrSessionLimit))
+	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrNoHostRegistered, ErrSessionLimit))
 	if got := err.Error(); got != wantEnglish {
 		t.Fatalf("Error() = %q, want the English text %q", got, wantEnglish)
 	}

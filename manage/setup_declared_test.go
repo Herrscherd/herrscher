@@ -261,7 +261,7 @@ func TestModulesAreListedByCategoryThenOrder(t *testing.T) {
 }
 
 func TestAModuleOfASingleChoiceCategoryIsExclusive(t *testing.T) {
-	group := moduleGroup{category: catMemory}
+	group := setupCategory{category: catMemory}
 	members := setupModules{{Path: "one"}, {Path: "two"}}
 	set := moduleSet{"one": true}
 	set.toggle(group, members, members[1])
@@ -270,7 +270,7 @@ func TestAModuleOfASingleChoiceCategoryIsExclusive(t *testing.T) {
 	}
 	builtIn := fixtureModules().at(modConsole)
 	set[modConsole] = true
-	set.toggle(moduleGroup{multi: true}, setupModules{builtIn}, builtIn)
+	set.toggle(setupCategory{multi: true}, setupModules{builtIn}, builtIn)
 	if !set[modConsole] {
 		t.Fatal("the built in module toggled")
 	}

@@ -7,7 +7,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 const nonNegativeHint = "use a non-negative integer"
@@ -34,7 +36,7 @@ func checkParentCycle(name, parent string, all []state.Session) error {
 	return &InvalidValueError{Field: "parent", Value: parent, Hint: "it would make " + name + " its own ancestor"}
 }
 
-func (h *Handler) parseSessionOptions(input contracts.Input, terminalOnly bool) (sessionOptions, error) {
+func (h *Handler) parseSessionOptions(input contracts.Input, home state.HomeRef, adopted string) (sessionOptions, error) {
 	var options sessionOptions
 	options.parent, _ = input.Lookup("parent")
 	options.memProject, _ = input.Lookup("memory-project")
@@ -51,7 +53,12 @@ func (h *Handler) parseSessionOptions(input contracts.Input, terminalOnly bool) 
 	}
 	options.consolidateEvery = every
 	gwList, _ := input.Lookup("gateways")
-	options.gateways = ParseGateways(gwList, terminalOnly, h.defaultGateways)
+	chatGateway := adopted != "" || state.KindOfHome(home.Type).HasChatGateway()
+	gateways, err := ParseGateways(gwList, chatGateway, h.defaultGateways)
+	if err != nil {
+		return sessionOptions{}, err
+	}
+	options.gateways = gateways
 	caps, err := parseBudgetCaps(input)
 	if err != nil {
 		return sessionOptions{}, err
@@ -122,7 +129,7 @@ func parseSessionLanguage(input contracts.Input) (string, error) {
 	}
 	lang, err := i18n.ParseLanguage(raw)
 	if err != nil {
-		return "", &InvalidValueError{Field: langParam, Value: raw, Hint: "use en or fr"}
+		return "", &InvalidValueError{Field: langParam, Value: raw, Hint: "use " + clitext.Choices(language.Tags()).Text(i18n.English)}
 	}
 	return lang.String(), nil
 }

@@ -13,7 +13,6 @@ const (
 	msgOrgNotMember       messageKey = "org.not_member"
 	msgOrgOwnsConnections messageKey = "org.owns_connections"
 	msgOrgRole            messageKey = "org.role"
-	msgOrgRoleInvalid     messageKey = "org.role_invalid"
 	msgOrgTargetInvalid   messageKey = "org.target_invalid"
 	msgOrgTokenMissing    messageKey = "org.token_missing"
 	msgOrgUnknown         messageKey = "org.unknown"

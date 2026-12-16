@@ -386,7 +386,7 @@ func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator
 func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
 	choice, reset, err := parseSessionLangChoice(strings.TrimSpace(raw))
 	if err != nil {
-		return "", &cliKeyError{messages: cliMessages, key: clitext.HostErrUnsupportedLang, params: clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: language.Choices()}, cause: err}
+		return "", &cliKeyError{messages: cliMessages, key: clitext.HostErrUnsupportedLang, params: clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())}, cause: err}
 	}
 	stored := ""
 	if !reset {
@@ -406,7 +406,7 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 }
 
 func parseSessionLangChoice(raw string) (i18n.Language, bool, error) {
-	if raw == "" || raw == "auto" {
+	if raw == "" || raw == language.Auto {
 		return 0, true, nil
 	}
 	lang, err := language.FromLocale(raw)

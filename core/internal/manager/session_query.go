@@ -80,27 +80,27 @@ func (h *Handler) sessionPullRequestText(session state.Session) string {
 }
 
 type usageJSON struct {
-	Cost           float64 `json:"cost,omitempty"`
-	TokensIn       int     `json:"tokens_in,omitempty"`
-	TokensOut      int     `json:"tokens_out,omitempty"`
-	CacheRead      int     `json:"cache_read,omitempty"`
-	CacheCreate    int     `json:"cache_create,omitempty"`
-	Turns          int     `json:"turns,omitempty"`
-	StartedAt      string  `json:"started_at,omitempty"`
-	CostCap        float64 `json:"cost_cap,omitempty"`
-	TokenCap       uint64  `json:"token_cap,omitempty"`
-	CohortCostCap  float64 `json:"cohort_cost_cap,omitempty"`
-	CohortTokenCap uint64  `json:"cohort_token_cap,omitempty"`
-	PausedReason   string  `json:"paused_reason,omitempty"`
-	ToolCalls      int     `json:"tool_calls,omitempty"`
-	Messages       int     `json:"messages,omitempty"`
-	LastTurnMs     int     `json:"last_turn_ms,omitempty"`
-	LastReply      string  `json:"last_reply,omitempty"`
+	Cost           float64           `json:"cost,omitempty"`
+	TokensIn       int               `json:"tokens_in,omitempty"`
+	TokensOut      int               `json:"tokens_out,omitempty"`
+	CacheRead      int               `json:"cache_read,omitempty"`
+	CacheCreate    int               `json:"cache_create,omitempty"`
+	Turns          int               `json:"turns,omitempty"`
+	StartedAt      string            `json:"started_at,omitempty"`
+	CostCap        float64           `json:"cost_cap,omitempty"`
+	TokenCap       uint64            `json:"token_cap,omitempty"`
+	CohortCostCap  float64           `json:"cohort_cost_cap,omitempty"`
+	CohortTokenCap uint64            `json:"cohort_token_cap,omitempty"`
+	PausedReason   state.PauseReason `json:"paused_reason,omitempty"`
+	ToolCalls      int               `json:"tool_calls,omitempty"`
+	Messages       int               `json:"messages,omitempty"`
+	LastTurnMs     int               `json:"last_turn_ms,omitempty"`
+	LastReply      string            `json:"last_reply,omitempty"`
 }
 
 func (h *Handler) stampBudget(row *sessionJSON, session state.Session) {
 	if session.CostCap == 0 && session.TokenCap == 0 && session.CohortCostCap == 0 &&
-		session.CohortTokenCap == 0 && session.PausedReason == "" {
+		session.CohortTokenCap == 0 && session.PausedReason == 0 {
 		return
 	}
 	if row.Usage == nil {
@@ -127,7 +127,7 @@ func sessionJSONRow(session state.Session) sessionJSON {
 		gateways = []string{}
 	}
 	status := "running"
-	if session.PausedReason != "" {
+	if session.PausedReason != 0 {
 		status = "paused"
 	}
 	if session.Archived {

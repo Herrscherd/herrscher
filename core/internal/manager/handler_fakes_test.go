@@ -18,16 +18,16 @@ import (
 type sentMsg struct{ channelID, content string }
 
 type fakeChannelAdmin struct {
-	created    []string
-	parents    []string
-	archived   []string
-	homeType   string
-	kinds      map[string]string
-	kindErr    error
-	idPrefix   string
-	sent       []sentMsg
-	sendErr    error
-	archiveErr error
+	created     []string
+	parents     []string
+	archived    []string
+	channelKind string
+	kinds       map[string]string
+	kindErr     error
+	idPrefix    string
+	sent        []sentMsg
+	sendErr     error
+	archiveErr  error
 }
 
 func (f *fakeChannelAdmin) Kind(_ context.Context, id string) (string, error) {
@@ -37,7 +37,7 @@ func (f *fakeChannelAdmin) Kind(_ context.Context, id string) (string, error) {
 	if k, ok := f.kinds[id]; ok {
 		return k, nil
 	}
-	return f.homeType, nil
+	return f.channelKind, nil
 }
 
 func (f *fakeChannelAdmin) CreateUnder(_ context.Context, parentID, name string) (string, error) {
@@ -216,20 +216,21 @@ func (f *fakeUpdater) Restart(_ context.Context) error { f.restarts++; return f.
 
 const testInstance = "inst"
 
-func newTestHandler(t *testing.T, homeType string) (*Handler, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
+func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
 	t.Helper()
-	h, _, d, sup, wt, fg, st := newTestHandlerWithUpdater(t, homeType)
+	h, _, d, sup, wt, fg, st := newTestHandlerWithUpdater(t, channelKind)
 	return h, d, sup, wt, fg, st
 }
 
-func newTestHandlerWithUpdater(t *testing.T, homeType string) (*Handler, *fakeUpdater, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
+func newTestHandlerWithUpdater(t *testing.T, channelKind string) (*Handler, *fakeUpdater, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
 	t.Helper()
-	d := &fakeChannelAdmin{homeType: homeType}
+	d := &fakeChannelAdmin{channelKind: channelKind}
 	sup := &fakeSup{}
 	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 	fg := &fakeForge{}
 	up := &fakeUpdater{version: "abc1234"}
 	st := state.NewState(t.TempDir() + "/s.json")
+	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
 	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil), up, d, sup, wt, fg, st

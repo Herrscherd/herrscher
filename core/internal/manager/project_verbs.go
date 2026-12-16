@@ -245,7 +245,7 @@ func (h *Handler) checkRepoDirectory(repo string) error {
 }
 
 func projectRow(h *Handler, project state.Project) string {
-	return h.text(clitext.ProjectRow, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepos: strings.Join(project.Repos, ", ")})
+	return h.text(clitext.ProjectRow, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepos: clitext.Enumeration(project.Repos)})
 }
 
 type sessionProjectView struct {

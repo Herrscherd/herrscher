@@ -18,7 +18,7 @@ var ErrUnknownMCPServer = errors.New("no such MCP server")
 // ErrInvalidMCPTool reports a tool name that cannot name a tool of an MCP server.
 var ErrInvalidMCPTool = errors.New("invalid MCP tool name")
 
-// ErrInvalidMCPToolRule reports a rule word that is not auto, ask or never.
+// ErrInvalidMCPToolRule reports a rule word that names no MCP tool rule.
 var ErrInvalidMCPToolRule = errors.New("invalid MCP tool rule")
 
 // MCPToolRule is what herrscher does with one tool of an MCP server: run it without asking, ask first, or refuse it before it runs.
@@ -38,14 +38,15 @@ func ValidMCPToolName(name string) bool {
 	return mcpToolNamePattern.MatchString(name)
 }
 
-// ParseMCPToolRule reads a rule word, auto, ask or never, and reports false for any other.
+// MCPToolRules lists every rule a tool of an MCP server can carry, in the order they are declared.
+func MCPToolRules() []MCPToolRule {
+	return []MCPToolRule{MCPToolAuto, MCPToolAsk, MCPToolNever}
+}
+
+// ParseMCPToolRule reads a rule word and reports false for a word that names no rule.
 func ParseMCPToolRule(word string) (MCPToolRule, bool) {
 	rule := MCPToolRule(word)
-	switch rule {
-	case MCPToolAuto, MCPToolAsk, MCPToolNever:
-		return rule, true
-	}
-	return "", false
+	return rule, slices.Contains(MCPToolRules(), rule)
 }
 
 // MCPStatus is the state of a registered MCP server as the daemon last saw it.

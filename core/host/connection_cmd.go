@@ -40,7 +40,7 @@ var (
 	errConnectionLimit         = localized.NewSentinel(clitext.HostFaultConnectionLimit, "herrscher: the connection log limit must be a positive whole number")
 	errConnectionLimitMaximum  = localized.NewSentinel(clitext.HostFaultConnectionLimitMaximum, "herrscher: the connection log limit is capped: ask for a smaller number of calls")
 	errConnectionLogNone       = localized.NewSentinel(clitext.HostConnectionLogNone, "herrscher: no connection you can manage")
-	errConnectionLogRight      = localized.NewSentinel(clitext.HostFaultConnectionLogRight, "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin")
+	errConnectionLogRight      = localized.NewSentinel(clitext.HostFaultConnectionLogRight, "herrscher: reading this connection's log needs the manage right on the connection: its owner, a holder of the highest shared level, or the super admin")
 	errConnectionRefMissing    = localized.NewSentinel(clitext.HostFaultConnectionRefMissing, "herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
 	errConnectionManaged       = localized.NewSentinel(clitext.HostFaultConnectionManaged, "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = localized.NewSentinel(clitext.HostFaultConnectionOperator, "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
@@ -318,10 +318,10 @@ func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: value})
+		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: escapeLine(value)})
 	}
 	if limit > connectionLogMaximum {
-		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: value, "Max": connectionLogMaximum})
+		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: escapeLine(value), "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }

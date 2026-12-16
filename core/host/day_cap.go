@@ -7,8 +7,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const dayCostReason = "day_cost"
-
 type daySpender func(countSubscriptions bool) (float64, error)
 
 type dayCapGate struct {
@@ -20,7 +18,7 @@ type dayCapGate struct {
 
 func (g dayCapGate) Check(session string) manager.BudgetCheck {
 	verdict := g.inner.Check(session)
-	if verdict.Reason != "" {
+	if verdict.Reason != 0 {
 		return verdict
 	}
 	defaults := g.state.ExecutionDefaults()
@@ -32,7 +30,7 @@ func (g dayCapGate) Check(session string) manager.BudgetCheck {
 		g.log.Warn("day cost cap checked on a partial usage ledger", "err", err)
 	}
 	if spent >= defaults.DayCost {
-		verdict.Reason = dayCostReason
+		verdict.Reason = state.PausedDayCost
 	}
 	return verdict
 }

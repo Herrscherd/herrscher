@@ -50,7 +50,7 @@ func resolveModule(messages *clitext.Messages, catalog setupModules, arg string)
 	default:
 		return "", "", failure(messages, errAmbiguousPlugin, clitext.ManagePluginAmbiguous, clitext.Params{
 			clitext.ParamName:    name,
-			clitext.ParamChoices: strings.Join(choiceNames(matches), ", "),
+			clitext.ParamChoices: clitext.Choices(choiceNames(matches)),
 		})
 	}
 }

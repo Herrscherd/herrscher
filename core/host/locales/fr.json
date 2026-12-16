@@ -82,6 +82,21 @@
     "other": "fusion traitée pour {{.Lead}}"
   },
   {
+    "id": "coordination.merge_applied",
+    "description": "Une branche de worker a été mergée dans la branche de son lead ; Worker nomme le worker, Lead la session lead",
+    "other": "branche de {{.Worker}} mergée dans {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_up_to_date",
+    "description": "Une branche de worker était déjà contenue dans la branche de son lead ; Worker nomme le worker, Lead la session lead",
+    "other": "{{.Worker}} déjà à jour dans {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_conflict",
+    "description": "Une branche de worker n'a pas pu être mergée dans celle de son lead à cause de conflits ; Worker nomme le worker, Conflicts liste les fichiers en conflit",
+    "other": "merge de {{.Worker}} refusé : conflit sur {{.Conflicts}}, à résoudre manuellement"
+  },
+  {
     "id": "coordination.launched",
     "description": "Une cohorte de workers est lancée sans incident, Count donne leur nombre et Workers leurs noms",
     "one": "cohorte lancée : {{.Count}} worker ({{.Workers}})",
@@ -755,7 +770,37 @@
   {
     "id": "turn.budget_refused",
     "description": "A turn refused because the budget ceiling is reached, Reason gives the reason",
-    "other": "tour refusé, plafond de budget atteint ; augmentez le plafond puis renvoyez le message"
+    "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
+  },
+  {
+    "id": "pause.reason.cost",
+    "description": "Libellé d'une session arrêtée par son plafond de coût, placé dans turn.budget_refused",
+    "other": "le plafond de coût de la session"
+  },
+  {
+    "id": "pause.reason.tokens",
+    "description": "Libellé d'une session arrêtée par son plafond de jetons, placé dans turn.budget_refused",
+    "other": "le plafond de jetons de la session"
+  },
+  {
+    "id": "pause.reason.cohort_cost",
+    "description": "Libellé d'une session arrêtée par le plafond de coût de la cohorte, placé dans turn.budget_refused",
+    "other": "le plafond de coût de la cohorte"
+  },
+  {
+    "id": "pause.reason.cohort_tokens",
+    "description": "Libellé d'une session arrêtée par le plafond de jetons de la cohorte, placé dans turn.budget_refused",
+    "other": "le plafond de jetons de la cohorte"
+  },
+  {
+    "id": "pause.reason.workdir_missing",
+    "description": "Libellé d'une session arrêtée parce que son dossier est absent, placé dans turn.budget_refused",
+    "other": "le dossier de la session est absent"
+  },
+  {
+    "id": "pause.reason.day_cost",
+    "description": "Libellé d'une session arrêtée par le plafond de coût du jour, placé dans turn.budget_refused",
+    "other": "le plafond de coût du jour"
   },
   {
     "id": "turn.member_left",
@@ -1623,11 +1668,6 @@
     "id": "org.name_missing",
     "description": "un verbe org sans nom d'organisation",
     "other": "herrscher : nommez l'organisation, par exemple `herrscher org create vsk`"
-  },
-  {
-    "id": "org.role_invalid",
-    "description": "un rôle d'invitation qui n'est ni admin ni membre",
-    "other": "herrscher : le rôle est admin ou membre"
   },
   {
     "id": "org.no_person",

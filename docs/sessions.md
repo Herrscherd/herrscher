@@ -135,6 +135,20 @@ Git runs without optional locks and without terminal prompts, and every diff
 ignores the user's colour, external diff and textconv settings, so the output
 does not depend on the caller's git configuration.
 
+`herrscher session changes --name <session> --json --summary` is the same
+answer without the patch text. It keeps `base`, `head`, `totals` and `files`, and
+lists each file by `path`, `status`, `added` and `removed` only. The answer is
+`{"session", "baseSource", "base", "head", "files", "totals"}`: no `truncated`,
+`patch`, `oldPath`, `mergeBase` or `fingerprint`. The summary runs no patch diff
+and hashes no file, so a caller that only counts changed files, such as a status
+line refreshed often, pays for the line counts alone. The files and totals are the
+ones the full answer gives on the same repository, file by file, including an
+untracked file larger than 64 KiB, which is listed with `added: 0`. A renamed file
+is listed under its new path with status `renamed`, and a deleted one with status
+`deleted`; its old path is in the full answer only. The file list is capped at 1000
+files as in the full answer, but the summary carries no truncation marker, so a
+caller that must know whether the list was cut reads the full answer.
+
 A member can read a session's changes. A viewer and an agent cannot, because the
 patch text is the session's own work and not a status line.
 

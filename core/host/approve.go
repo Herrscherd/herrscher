@@ -112,11 +112,12 @@ type approvalTable struct {
 }
 
 func newApprovalTable(warn io.Writer) *approvalTable {
+	messages := newHostMessages()
 	return &approvalTable{
 		m:        make(map[string]*pendingApproval),
-		judge:    registryRiskJudge,
+		judge:    registryRiskJudge(messages.cliMessages),
 		warn:     warningWriter(warn),
-		messages: newHostMessages(),
+		messages: messages,
 		lang:     fixedLanguageSource(i18n.English),
 	}
 }

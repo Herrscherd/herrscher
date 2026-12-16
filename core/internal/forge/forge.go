@@ -361,7 +361,8 @@ func gitEnvironment(host contracts.ForgeHost, token contracts.ForgeToken) []stri
 	if !token.Valid() {
 		return env
 	}
-	return append(env,
+	return append(
+		env,
 		"GIT_CONFIG_COUNT=1",
 		"GIT_CONFIG_KEY_0=http.https://"+host.String()+"/.extraheader",
 		"GIT_CONFIG_VALUE_0=Authorization: Basic "+basicAuth(token.Secret()),

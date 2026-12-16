@@ -254,7 +254,7 @@ func TestConnectionRequestRefusesAnUnknownConnection(t *testing.T) {
 
 func TestConnectionRequestRefusesAnUnofferedLevel(t *testing.T) {
 	input := contracts.Input{Args: map[string]string{connAccessParam: "root"}}
-	_, err := requestLevelOf(newHostMessages(), input)
+	_, err := requestLevelOf(clitext.NewMessages(), input)
 	if !errors.Is(err, errConnectionRequestLevel) {
 		t.Fatalf("err = %v, want errConnectionRequestLevel", err)
 	}

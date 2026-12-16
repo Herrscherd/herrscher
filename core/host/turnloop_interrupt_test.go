@@ -2,7 +2,6 @@ package host
 
 import (
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -106,7 +105,7 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	f.from <- measuredAnswer(t, 4_000)
-	waitCompactingCleared(t, f)
+	awaitCompactionDone(t, f)
 
 	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) {
 		t.Fatal("the turn was not queued after the compaction")
@@ -131,13 +130,9 @@ func nextInputFrame(t *testing.T, f *compactFixture) contracts.Event {
 	}
 }
 
-func waitCompactingCleared(t *testing.T, f *compactFixture) {
+func awaitCompactionDone(t *testing.T, f *compactFixture) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for f.driver.compacting.Load() {
-		if time.Now().After(deadline) {
-			t.Fatal("the compaction flag stayed set after the compaction ended")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	awaitSignal(t, f.seen, "the compaction announced its end", func() bool {
+		return len(f.emittedOf(eventwire.EventCompactionDone)) > 0
+	})
 }

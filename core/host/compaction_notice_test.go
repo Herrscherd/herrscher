@@ -678,21 +678,6 @@ func (g *noticeCounter) Notify(_ context.Context, _ contracts.Conversation, _ i1
 	return "", nil
 }
 
-func awaitEmitted(t *testing.T, events chan contracts.Event, want int) []contracts.Event {
-	t.Helper()
-	got := make([]contracts.Event, 0, want)
-	guard := time.After(10 * time.Second)
-	for len(got) < want {
-		select {
-		case event := <-events:
-			got = append(got, event)
-		case <-guard:
-			t.Fatalf("gateway received %d events, want %d", len(got), want)
-		}
-	}
-	return got
-}
-
 func drainReady(events chan contracts.Event) []contracts.Event {
 	var out []contracts.Event
 	for {
@@ -758,11 +743,10 @@ func runFailureOutcome(t *testing.T, outcome failureOutcome) {
 	var tapped []contracts.Event
 	d := newOutcomeDriver(t, outcome, outcomeGateway(outcome, emitted, notified), &tapped)
 	d.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
-	got := awaitEmitted(t, emitted, outcome.wantEmits)
 	if !outcome.full {
 		drainNotices(t, d)
 	}
-	got = append(got, drainBehindRelays(t, d, emitted)...)
+	got := drainBehindRelays(t, d, emitted)
 	requireSingleTap(t, tapped)
 	checkGatewayOutcome(t, outcome, got, len(notified))
 }

@@ -52,6 +52,9 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	if ok, _ := Decide(req(p, "approve", "allow"), RoleViewer); ok {
 		t.Fatal("viewer must not answer an approval")
 	}
+	if ok, _ := Decide(req(p, "session", "set-title"), RoleViewer); ok {
+		t.Fatal("viewer must not title a session")
+	}
 }
 
 func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
@@ -141,6 +144,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	allowed := [][]string{
 		{"session", "send"},
 		{"session", "seed"},
+		{"session", "set-title"},
 		{"memory", "search"},
 		{"memory", "record"},
 		{"approve", "ask"},

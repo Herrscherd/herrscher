@@ -125,7 +125,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	{
 		var verbs cli.Declared
 		verbs.Add(sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir, moves))
-		verbs.Add(handoff, nil)
+		verbs.Extend([]contracts.Cmd{handoff})
 		verbs.Add(mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()))
 		verbs.Add(mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
 		verbs.All(mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns))
@@ -512,9 +512,7 @@ func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, option
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
 	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.cliMessages))
-	if err := hosted.register(reg); err != nil {
-		return nil, err
-	}
+	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
 	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog, &sessions.relay, sessions); err != nil {
 		return nil, err

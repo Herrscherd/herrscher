@@ -35,38 +35,37 @@ func newConnectorHost(hosts *hostMessages, cliMessages *clitext.Messages, lang l
 	return host
 }
 
-func (c *connectorHost) register(reg *cli.Registry) error {
+func (c *connectorHost) register(reg *cli.Registry) {
 	if c == nil {
-		return nil
+		return
 	}
-	var failures []error
 	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		verbs := c.families[family]
-		commands, err := verbs.commands()
-		if err != nil {
-			slog.Warn("a connector plugin was refused", "family", family, "err", err)
-			failures = append(failures, err)
-			continue
-		}
-		if err := freeVerbs(reg, commands); err != nil {
+		if err := c.registerFamily(reg, c.families[family]); err != nil {
 			slog.Warn("a connector plugin was refused", "family", family, "err", err)
 			delete(c.families, family)
-			continue
-		}
-		var declared cli.Declared
-		declared.Extend(commands)
-		if err := declared.AddTo(reg); err != nil {
-			slog.Warn("a connector plugin was refused", "family", family, "err", err)
-			delete(c.families, family)
-			continue
-		}
-		for index := range commands {
-			if verbs.selfTool(commands[index].Path) {
-				reg.MarkTool(commands[index].Path)
-			}
 		}
 	}
-	return errors.Join(failures...)
+}
+
+func (c *connectorHost) registerFamily(reg *cli.Registry, verbs *connectorVerbs) error {
+	commands, err := verbs.commands()
+	if err != nil {
+		return err
+	}
+	if err := freeVerbs(reg, commands); err != nil {
+		return err
+	}
+	for index := range commands {
+		if err := reg.Add(commands[index]); err != nil {
+			return err
+		}
+	}
+	for index := range commands {
+		if verbs.selfTool(commands[index].Path) {
+			reg.MarkTool(commands[index].Path)
+		}
+	}
+	return nil
 }
 
 func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {

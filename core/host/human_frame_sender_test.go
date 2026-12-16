@@ -7,21 +7,65 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestDelegatedWorkerIsSeededAsDelegatedSender(t *testing.T) {
-	cr := &fakeCreator{}
-	var senders []handoffSender
-	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
-	sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: backendfixture.Kind}}}
-	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
-
-	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "écris"}); err != nil {
-		t.Fatalf("delegate: %v", err)
+func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
+	cases := []struct {
+		name      string
+		spawn     func(ctx context.Context, c *coordinator) error
+		wantSeeds int
+	}{
+		{
+			name: "delegate",
+			spawn: func(ctx context.Context, c *coordinator) error {
+				_, err := c.Delegate(ctx, contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "écris"})
+				return err
+			},
+			wantSeeds: 1,
+		},
+		{
+			name: "fanout",
+			spawn: func(ctx context.Context, c *coordinator) error {
+				_, err := c.FanOut(ctx, contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"t1", "t2"}})
+				return err
+			},
+			wantSeeds: 2,
+		},
+		{
+			name: "route",
+			spawn: func(ctx context.Context, c *coordinator) error {
+				_, _, err := c.Route(ctx, contracts.RouteRequest{FromSession: "lead", Task: "un module lua"})
+				return err
+			},
+			wantSeeds: 1,
+		},
 	}
-	if want := (handoffSender{delegated: true}); len(senders) != 1 || senders[0] != want {
-		t.Fatalf("delegate sender = %+v, want %+v", senders, want)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var senders []handoffSender
+			seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
+			sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: backendfixture.Kind}}}
+			agents := fakeAgents{
+				known:  map[string]bool{"scripter": true},
+				roster: []agent.Agent{{Name: "scripter", Tags: []string{"lua"}}},
+			}
+			c := newCoordinator(newHostMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
+
+			if err := tc.spawn(context.Background(), c); err != nil {
+				t.Fatalf("%s: %v", tc.name, err)
+			}
+			want := handoffSender{delegated: true}
+			if len(senders) != tc.wantSeeds {
+				t.Fatalf("%s seeded %d workers, want %d", tc.name, len(senders), tc.wantSeeds)
+			}
+			for _, got := range senders {
+				if got != want {
+					t.Fatalf("%s sender = %+v, want %+v", tc.name, got, want)
+				}
+			}
+		})
 	}
 }
 

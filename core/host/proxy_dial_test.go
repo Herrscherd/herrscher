@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
@@ -36,14 +37,14 @@ func TestMain(m *testing.M) {
 	}
 	backendfixture.Declare(&contracts.Default)
 	if os.Getenv(hostFakeMCPEnv) != "" {
-		os.Exit(m.Run())
+		os.Exit(gitenvtest.RunMain(m))
 	}
 	cleanup, err := vaultstate.Isolate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	code := m.Run()
+	code := gitenvtest.RunMain(m)
 	if cleanupErr := cleanup(); cleanupErr != nil {
 		fmt.Fprintln(os.Stderr, cleanupErr)
 		code = 1

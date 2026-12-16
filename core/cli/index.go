@@ -1,15 +1,11 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
-
-// ErrIndexCollision reports a path that is both mounted in the tree and listed by authz.
-var ErrIndexCollision = errors.New("cli: a command is both mounted in the tree and listed by authz")
 
 // CommandIndex is the one resolver of the host: it reads the mounted tree, then the registry.
 type CommandIndex struct {
@@ -42,7 +38,7 @@ func (x CommandIndex) Check(legacy [][]string) error {
 	}
 	for _, spec := range x.reg.tree.Specs() {
 		if verb := strings.Join(spec.Path, " "); listed[verb] {
-			return fmt.Errorf("%w %q", ErrIndexCollision, verb)
+			return fmt.Errorf("%w %q", errDuplicateCommand, verb)
 		}
 	}
 	return nil

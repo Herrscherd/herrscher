@@ -1,4 +1,4 @@
-package cli_test
+package cli
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -15,9 +14,9 @@ func noopHandler(context.Context, contracts.Input) (contracts.Result, error) {
 	return contracts.Result{}, nil
 }
 
-func mountedSessionList(t *testing.T) *cli.Registry {
+func mountedSessionList(t *testing.T) *Registry {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := NewRegistry(clitext.NewMessages())
 	session, err := contracts.ParseName("session")
 	if err != nil {
 		t.Fatal(err)
@@ -36,8 +35,8 @@ func mountedSessionList(t *testing.T) *cli.Registry {
 func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
 	reg := mountedSessionList(t)
 	err := reg.Index().Check([][]string{{"session", "list"}})
-	if !errors.Is(err, cli.ErrIndexCollision) {
-		t.Fatalf("Check = %v, want ErrIndexCollision", err)
+	if !errors.Is(err, errDuplicateCommand) {
+		t.Fatalf("Check = %v, want errDuplicateCommand", err)
 	}
 }
 
@@ -57,7 +56,7 @@ func TestIndexResolvesAMountedLeafBeforeTheRegistry(t *testing.T) {
 }
 
 func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := NewRegistry(clitext.NewMessages())
 	if err := reg.Add(mustCmd(contracts.New("chat", "post").Do(noopHandler))); err != nil {
 		t.Fatal(err)
 	}

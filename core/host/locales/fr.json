@@ -143,9 +143,14 @@
     "other": "bifurcation de \"{{.Name}}\" : conversation non reprise"
   },
   {
-    "id": "session.refused",
-    "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
-    "other": "la session \"{{.Name}}\""
+    "id": "session.choice_refused",
+    "description": "Un choix fait sur une session que la session n'a pas pris, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas pris ce choix"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "Une session qui ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte n'a pas de points de contrôle, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
   },
   {
     "id": "session.turn_in_flight",
@@ -904,6 +909,11 @@
     "other": "approbations : règle d'état \"{{.Rule}}\" retirée, elle ne s'applique plus"
   },
   {
+    "id": "warn.approvals_locked_rule",
+    "description": "Une règle verrouillée par la configuration ne s'analyse plus et n'est pas appliquée",
+    "other": "approbations : règle verrouillée \"{{.Rule}}\" ignorée, elle ne s'analyse pas"
+  },
+  {
     "id": "warn.context_limit_env",
     "description": "The context window override in the environment is invalid",
     "other": "herrscher serve : {{.Name}} ignoré, la fenêtre par défaut du fournisseur s'applique"
@@ -1087,6 +1097,16 @@
     "id": "approval.pick_not_owned",
     "description": "Une session a voulu répondre à une demande d'outil qui appartient à une autre session, Name nomme la session qui a tenté",
     "other": "herrscher : la session « {{.Name}} » ne peut pas répondre à cette demande d'outil : elle appartient à une autre session"
+  },
+  {
+    "id": "approval.pick_malformed",
+    "description": "Une session a envoyé une réponse à une demande d'outil qui ne se lit pas comme une réponse, Name nomme la session qui l'a envoyée",
+    "other": "herrscher : la session « {{.Name}} » a envoyé une réponse mal formée à une demande d'outil"
+  },
+  {
+    "id": "approval.request_not_waiting",
+    "description": "Une session ou un opérateur a répondu à une demande d'outil qui n'attend plus de réponse, parce qu'elle a déjà reçu une réponse ou que son délai est passé, Request la nomme",
+    "other": "herrscher : aucune demande « {{.Request}} » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé"
   },
   {
     "id": "approval.operator_refused",

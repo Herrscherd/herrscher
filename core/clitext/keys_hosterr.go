@@ -78,6 +78,7 @@ const (
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
 	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
 	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
+	HostFaultApprovalPickMalformed        = "cli.host.fault.approval_pick_malformed"
 	HostFaultProtocolMismatch             = "cli.host.fault.protocol_mismatch"
 	HostFaultEventProtocolMismatch        = "cli.host.fault.event_protocol_mismatch"
 	HostFaultNoGatewayPlugin              = "cli.host.fault.no_gateway_plugin"
@@ -244,6 +245,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultWarningLate:                  nil,
 		HostFaultRequestNameMissing:           nil,
 		HostFaultApproveModeUsage:             {ParamModes},
+		HostFaultApproveRuleLocked:            {ParamRule},
+		HostFaultConnectionAuthConflict:       nil,
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,
 		HostFaultApproveAskUnauthenticated:    nil,
@@ -258,6 +261,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultCommandSocketEmpty:           nil,
 		HostFaultCommandSocketAbsent:          nil,
 		HostFaultApprovalNotOwned:             nil,
+		HostFaultApprovalPickMalformed:        nil,
 		HostFaultProtocolMismatch:             nil,
 		HostFaultEventProtocolMismatch:        nil,
 		HostFaultNoGatewayPlugin:              nil,

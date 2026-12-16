@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
@@ -266,12 +267,7 @@ func TestPRGitRendersOnlyTheMarkerWhenTheLastLineIsOverlongAndUnterminated(t *te
 
 func TestPRGitIgnoresTraceTargetsSetInTheGlobalConfig(t *testing.T) {
 	dir := prFixtureRepo(t)
-	config := filepath.Join(t.TempDir(), "gitconfig")
-	if err := os.WriteFile(config, []byte("[trace2]\n\tnormalTarget = 1\n\tperfTarget = 1\n\teventTarget = 1\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", config)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	gitenvtest.IsolateGlobalConfig(t, "[trace2]\n\tnormalTarget = 1\n\tperfTarget = 1\n\teventTarget = 1\n")
 	_, err := prGit(t.Context(), dir, nil, "rev-parse", "--verify", "refs/heads/no-such-branch")
 	var failed prGitFailedError
 	if !errors.As(err, &failed) {

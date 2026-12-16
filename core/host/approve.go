@@ -82,7 +82,7 @@ func (a approvalAnswer) decision() approval.Decision {
 }
 
 type approvalRules interface {
-	AddApprovalRule(rendered string) error
+	AddApprovalRuleFrom(rendered, origin string) error
 }
 
 type approvalLedger interface {
@@ -419,7 +419,7 @@ func (t *approvalTable) addRule(req approval.Request) {
 		warnTo(t.messages, t.warn, t.lang(), msgApprovalNoRuleStore, displayedRequestParams(req))
 		return
 	}
-	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
+	if err := t.rules.AddApprovalRuleFrom(rule.String(), state.OriginAgreement); err != nil {
 		warnTo(t.messages, t.warn, t.lang(), msgApprovalRuleNotSaved, map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err})
 	}
 }
@@ -472,20 +472,30 @@ func pendingApprovals(approvals *approvalTable) []PendingApproval {
 	return out
 }
 
-func answerApprovalPick(approvals *approvalTable, session, value string) bool {
+func answerApprovalPick(approvals *approvalTable, session, value string) (bool, error) {
 	if !strings.HasPrefix(value, approvalPickPrefix) {
-		return false
+		return false, nil
 	}
 	approvalID, answer, ok := parseApprovalPick(value)
 	if !ok {
-		return true
+		return false, errApprovalPickMalformed
 	}
 	answer.reason = strings.TrimSpace(answer.reason)
 	if owner, known := approvalSession(approvals, approvalID); known && owner != session {
+		return false, nil
+	}
+	if !settleApproval(approvals, approvalID, answer) {
+		return false, requestNotWaitingRefusal(approvals.messages, approvalID)
+	}
+	return true, nil
+}
+
+func approvalPickMalformed(value string) bool {
+	if !strings.HasPrefix(value, approvalPickPrefix) {
 		return false
 	}
-	settleApproval(approvals, approvalID, answer)
-	return true
+	_, _, ok := parseApprovalPick(value)
+	return !ok
 }
 
 func approvalPickNotOwned(approvals *approvalTable, session, value string) bool {

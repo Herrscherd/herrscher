@@ -11,7 +11,7 @@ import (
 )
 
 func TestArchiveCannotRunTheSmudgeOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=trap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "filter.trap.smudge", trapScript(t, marker))
@@ -19,7 +19,7 @@ func TestArchiveCannotRunTheSmudgeOfTheRepo(t *testing.T) {
 }
 
 func TestBlameCannotRunTheTextconvOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt diff=trap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "diff.trap.textconv", trapScript(t, marker))
@@ -27,7 +27,7 @@ func TestBlameCannotRunTheTextconvOfTheRepo(t *testing.T) {
 }
 
 func TestMergeCannotRunTheMergeDriverOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(repo, ".gitattributes"), "*.txt merge=trap\n")
 	writeFixture(t, filepath.Join(repo, "f.txt"), "a\nb\nc\n")
@@ -50,7 +50,7 @@ func TestMergeCannotRunTheMergeDriverOfTheRepo(t *testing.T) {
 }
 
 func TestPullCannotRunTheSmudgeOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(origin, "f.txt"), "one\n")
 	gitenvtest.Git(t, origin, "add", ".")
@@ -67,14 +67,12 @@ func TestPullCannotRunTheSmudgeOfTheRepo(t *testing.T) {
 }
 
 func TestLocalCleanDoesNotSwitchOffAGlobalSmudge(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=trap\n")
 	localMarker := filepath.Join(t.TempDir(), "local")
 	globalMarker := filepath.Join(t.TempDir(), "global")
 	gitenvtest.Git(t, repo, "config", "filter.trap.clean", trapScript(t, localMarker))
-	globalConfig := filepath.Join(t.TempDir(), "global.cfg")
-	writeFixture(t, globalConfig, "[filter \"trap\"]\n\tsmudge = "+trapScript(t, globalMarker)+"\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	gitenvtest.IsolateGlobalConfig(t, "[filter \"trap\"]\n\tsmudge = "+trapScript(t, globalMarker)+"\n")
 	if out, err := gitenv.Command(t.Context(), "-C", repo, "status", "--porcelain").CombinedOutput(); err != nil {
 		t.Fatalf("git status: %v\n%s", err, out)
 	}
@@ -90,7 +88,7 @@ func TestLocalCleanDoesNotSwitchOffAGlobalSmudge(t *testing.T) {
 }
 
 func TestCanonicalLFSRunsTheGitLFSOfThePATH(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	bin := t.TempDir()
 	trace := filepath.Join(t.TempDir(), "lfs.trace")
 	writeExecutable(t, filepath.Join(bin, "git-lfs"), "#!/bin/sh\necho \"$1\" >> '"+trace+"'\ncat\n")
@@ -114,7 +112,7 @@ func TestCanonicalLFSRunsTheGitLFSOfThePATH(t *testing.T) {
 }
 
 func TestNonCanonicalLFSNameDoesNotRunTheRepoCommand(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=lfs\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "filter.lfs.smudge", trapScript(t, marker))
@@ -126,5 +124,19 @@ func writeExecutable(t *testing.T, path, content string) {
 	writeFixture(t, path, content)
 	if err := os.Chmod(path, 0o755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCommandIsNotStartedWhenTheGlobalConfigCannotBeRead(t *testing.T) {
+	gitenvtest.IsolateGlobalConfig(t, "[filter \"trap\"\n")
+	cmd := gitenv.CommandIn(t.Context(), t.TempDir(), "status")
+	if cmd.Err == nil {
+		t.Fatal("a command whose global config cannot be read was built without an error")
+	}
+	if err := cmd.Run(); err == nil {
+		t.Fatal("Run succeeded for a command whose global config cannot be read")
+	}
+	if cmd.Process != nil {
+		t.Fatal("git was started although its global config cannot be read")
 	}
 }

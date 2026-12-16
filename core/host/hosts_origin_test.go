@@ -5,14 +5,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
-
-func isolateGit(t *testing.T) {
-	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-}
 
 func runGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
@@ -22,7 +16,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 }
 
 func TestOriginOfReadsTheOriginOfTheGivenDirectory(t *testing.T) {
-	isolateGit(t)
+	gitenvtest.IsolateConfig(t)
 	dir := t.TempDir()
 	const origin = "https://example.invalid/acme/widgets.git"
 	runGit(t, dir, "init", "-q")
@@ -34,7 +28,7 @@ func TestOriginOfReadsTheOriginOfTheGivenDirectory(t *testing.T) {
 }
 
 func TestOriginOfReportsADirectoryWithoutAnOrigin(t *testing.T) {
-	isolateGit(t)
+	gitenvtest.IsolateConfig(t)
 	dir := t.TempDir()
 	runGit(t, dir, "init", "-q")
 	_, err := originOf(t.Context(), dir)
@@ -45,7 +39,7 @@ func TestOriginOfReportsADirectoryWithoutAnOrigin(t *testing.T) {
 }
 
 func TestOriginOfReportsADirectoryThatIsNotARepository(t *testing.T) {
-	isolateGit(t)
+	gitenvtest.IsolateConfig(t)
 	_, err := originOf(t.Context(), t.TempDir())
 	var readErr *originReadError
 	if !errors.As(err, &readErr) {

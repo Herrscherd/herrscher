@@ -188,12 +188,19 @@ type State struct {
 	// back out of the file, and parsing is already the check that runs before a
 	// rule is ever written.
 	Approvals []string `json:"approvals,omitempty"`
+
+	ApprovalRecords map[string]RuleRecord `json:"approvalRecords,omitempty"`
 	// ApprovalTimeout bounds how long a pending request waits for a human.
 	// Empty is five minutes.
-	ApprovalTimeout string    `json:"approvalTimeout,omitempty"`
-	Sessions        []Session `json:"sessions"`
-	StatusMessageID string    `json:"statusMessageID,omitempty"`
-	InstanceID      string    `json:"instanceID,omitempty"`
+	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
+	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
+	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	DefaultDayCost      float64   `json:"defaultDayCost,omitempty"`
+	SubagentsOff        bool      `json:"subagentsOff,omitempty"`
+	SubscriptionsOff    bool      `json:"subscriptionsOff,omitempty"`
+	Sessions            []Session `json:"sessions"`
+	StatusMessageID     string    `json:"statusMessageID,omitempty"`
+	InstanceID          string    `json:"instanceID,omitempty"`
 	// Schedules holds the proactive schedules. They live here rather than in a
 	// store of their own because state.json is already rewritten on every turn
 	// (each reply folds its resume token back in): putting them here does not
@@ -325,6 +332,7 @@ func readState(path string, opts ...Option) (*State, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, err
 	}
+	fresh.revalidateExecutionDefaults()
 	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
 		return nil, err

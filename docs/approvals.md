@@ -111,10 +111,43 @@ daemon's rules, and a session asking for a rule always gets one of that kind.
 `approve deny <id> [--reason '…']`, `approve rule`, `approve rules` (which
 lists the rules: the session's own, the one named with `--session`, or the
 global ones for the operator), `approve ask` and `approve mode` (`ask`,
-`accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) are the verbs
+`accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) and `approve defaults`
+(the default mode, the approval wait and the session cost cap) are the verbs
 this section covers.
 Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked.
+
+`approve defaults` also sets the daily cap (`day_cost`), a rolling 24 hour
+window of spend that stops a session like the session cap does, the sub-agent
+switch (`subagents`, on by default: `Task` and `Agent` are refused when it is
+off, a typed refusal named by the rule; a rule can also name them, as in
+`deny Agent`, `Task` being the older name of the same tool) and the subscription switch
+(`subscriptions`). A connection added with `connection add --subscription` is
+recorded as a subscription login, valued at its API price. Its cost is counted in
+the session, cohort and day cost caps, and its tokens in the session and cohort
+token caps, only when the switch is on. With the switch off, a subscription login's
+usage counts in neither dollars nor tokens. A connection added without that
+flag, or without a recorded mode, counts as an API key.
+
+`approve rules --json` lists each rule as an object with its `rule`, its
+`origin` and its `date` added. The origins are `default` (shipped with herrscher),
+`agreement` (accepted from an `ask` menu), `manual` (written with `approve rule`),
+`session` (bound to one session) and `locked` (imposed by the configuration).
+A rule written before origins existed reads as `manual` with an empty date.
+
+Rules listed under the configuration key `approvals.locked` in `config.json`
+are locked: they are enforced for every session, listed with the origin `locked`,
+and `approve rules` refuses to remove them with a typed refusal naming the rule.
+The key sits beside `approvals.pluginWrites`, takes the rule text as written in
+a rule (`deny Bash(rm -rf /*)`) and is read from the configuration file only, so
+the app cannot remove a locked rule. A locked rule that does not parse is
+reported as a warning and skipped.
+
+`usage --range month` reports the calendar month to date, counted from midnight
+on the first day in the host's local time zone, with its spend split by project
+(`projects` in the JSON snapshot). Each record carries the
+project of its session when it is written; records written before this change
+count under the empty project name.
 
 ## MCP tool rules
 
@@ -198,8 +231,8 @@ behalf: only you run it.
 
 ## Who may change the approvals
 
-`approve allow`, `approve deny`, `approve rule` and `approve mode` go to the
-command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
+`approve allow`, `approve deny`, `approve rule`, `approve mode` and `approve defaults`
+go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
 (`core/host/cmdsocket_remote.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
@@ -211,6 +244,18 @@ daemon's user account is the operator, as far as the daemon can tell.
 
 An `approve rule` that names no rule writes nothing and is refused before any
 question: the rules are listed with `approve rules`.
+
+`approve defaults` is refused to every session, steward and agent alike: the
+defaults it writes decide for every session that comes after, so only the
+operator's socket changes them. The approval wait is bounded to 1 minute at least
+and 13 minutes 30 seconds at most. That ceiling, reported as `wait_max` in the JSON
+answer, is the effective common ceiling: the minimum of the bridge path and the hook
+path, each of which leaves room for its own answer before the vendor kills the hook
+at 15 minutes. The session cost cap accepts 0 to 1000, where 0 means no cap. A change
+that alters a value leaves a line in the daemon log; a change that sets the values
+already stored neither saves nor logs. A hand-edited state file that holds a wait or a
+cost outside these bounds is clamped to them when the daemon loads it, with a warning
+in the daemon log.
 
 That is the trust model, and it has a consequence. A shell command the approval
 hook allowed runs with the operator's rights. It can unset

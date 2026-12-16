@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -448,7 +449,9 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	for idx := range sessions {
 		live := sessions[idx]
-		sum := folds.Summary(state.TranscriptPath(partDir, live.Name))
+		path := state.TranscriptPath(partDir, live.Name)
+		sum := folds.Summary(path)
+		launched := folds.Tally(path)
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
@@ -463,6 +466,8 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			Archived:           live.Archived,
 			Resumable:          live.ResumeToken != "",
 			LastTs:             sum.LastTs,
+			LaunchedAt:         launched.StartedAt,
+			ToolAccess:         approval.ToolAccessOf(live.Approvals),
 			ContextTokens:      sum.ContextTokens,
 			Dir:                sessionDir(live),
 			AutoCompactPercent: policy.percentFor(live),
@@ -620,7 +625,12 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	if answerApprovalPick(h.approvals, name, value) {
+	handled, err := answerApprovalPick(h.approvals, name, value)
+	if err != nil {
+		slog.Debug("approval pick refused", "session", name, "err", err)
+		return false
+	}
+	if handled {
 		return true
 	}
 	if approvalPickNotOwned(h.approvals, name, value) {

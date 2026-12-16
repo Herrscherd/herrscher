@@ -143,9 +143,14 @@
     "other": "fork \"{{.Name}}\": conversation not resumed"
   },
   {
-    "id": "session.refused",
-    "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
-    "other": "session \"{{.Name}}\""
+    "id": "session.choice_refused",
+    "description": "A choice made on a session that the session did not take, Name names the session",
+    "other": "the session \"{{.Name}}\" did not take this choice"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "A session that runs in no worktree of its own, is a scratch session, or runs on another host has no checkpoints: Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "session.turn_in_flight",
@@ -904,6 +909,11 @@
     "other": "approvals: state rule \"{{.Rule}}\" dropped, it no longer applies"
   },
   {
+    "id": "warn.approvals_locked_rule",
+    "description": "A rule locked by the configuration no longer parses and is not enforced",
+    "other": "approvals: locked rule \"{{.Rule}}\" ignored, it does not parse"
+  },
+  {
     "id": "warn.context_limit_env",
     "description": "The context window override in the environment is invalid",
     "other": "herrscher serve: {{.Name}} ignored, the vendor default window applies"
@@ -1087,6 +1097,16 @@
     "id": "approval.pick_not_owned",
     "description": "A session tried to answer a tool request that belongs to another session, Session names the session that tried",
     "other": "herrscher: session \"{{.Name}}\" cannot answer this tool request: it belongs to another session"
+  },
+  {
+    "id": "approval.pick_malformed",
+    "description": "A session sent an answer to a tool request that does not read as one, Name names the session that sent it",
+    "other": "herrscher: session \"{{.Name}}\" sent a malformed answer to a tool request"
+  },
+  {
+    "id": "approval.request_not_waiting",
+    "description": "A session or an operator answered a tool request that is no longer waiting, because it was already answered or its deadline passed, Request names it",
+    "other": "herrscher: no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
   },
   {
     "id": "approval.operator_refused",

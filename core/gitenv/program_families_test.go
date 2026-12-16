@@ -25,7 +25,7 @@ func shortAttached(option string) spelling {
 }
 
 func TestRebaseRefusesTheExecOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	for _, sp := range []spelling{attached("--exec"), separate("--exec"), shortAttached("-x"), separate("-x")} {
 		t.Run(sp.name, func(t *testing.T) {
 			repo := threeCommitRepo(t)
@@ -38,7 +38,7 @@ func TestRebaseRefusesTheExecOption(t *testing.T) {
 }
 
 func TestDifftoolRefusesTheExtcmdOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	for _, sp := range []spelling{attached("--extcmd"), separate("--extcmd"), shortAttached("-x"), separate("-x")} {
 		t.Run(sp.name, func(t *testing.T) {
@@ -51,7 +51,7 @@ func TestDifftoolRefusesTheExtcmdOption(t *testing.T) {
 }
 
 func TestConfigEditRefusesTheEditorOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	for _, sp := range []spelling{{name: "--edit", option: "--edit"}, {name: "-e", option: "-e"}} {
 		t.Run(sp.name, func(t *testing.T) {
@@ -63,7 +63,7 @@ func TestConfigEditRefusesTheEditorOption(t *testing.T) {
 }
 
 func TestMaintenanceRefusesTheConfigFileOption(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	for _, sp := range []spelling{attached("--config-file"), separate("--config-file")} {
 		t.Run(sp.name, func(t *testing.T) {
 			repo := threeCommitRepo(t)
@@ -75,7 +75,7 @@ func TestMaintenanceRefusesTheConfigFileOption(t *testing.T) {
 }
 
 func TestBisectRunIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	for _, control := range []bool{true, false} {
 		name := "hardened"
 		if control {
@@ -97,7 +97,7 @@ func TestBisectRunIsRefused(t *testing.T) {
 }
 
 func TestRetiredVerbsAreUnknown(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := threeCommitRepo(t)
 	for _, verb := range []string{"for-each-repo", "fsmonitor--daemon", "remote-ext", "remote-fd", "upload-pack"} {
 		t.Run(verb, func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestRetiredVerbsAreUnknown(t *testing.T) {
 }
 
 func TestExtendRefusesEveryProgramEnvironmentVariable(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	variables := []string{
 		"GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_EXTERNAL_DIFF", "GIT_ASKPASS",

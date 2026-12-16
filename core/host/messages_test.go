@@ -117,7 +117,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgForkCheckpointNotApplied):        {"Name", "Position"},
 		string(msgForkNotTaken):                    {"Name", "Position"},
 		string(msgForkNotResumed):                  {"Name"},
-		string(msgSessionRefused):                  {"Name"},
+		string(msgSessionNotCheckpointable):        {"Name"},
 		string(msgSessionTurnInFlight):             {"Name"},
 		string(msgCheckpointIndex):                 {"Got"},
 		string(msgCommandSocketDecode):             nil,
@@ -253,6 +253,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgWarnApprovalsUnreadable):         {"Path"},
 		string(msgWarnApprovalsFile):               {"Path"},
 		string(msgWarnApprovalsStateRule):          {"Rule"},
+		string(msgWarnApprovalsLockedRule):         {"Rule"},
 		string(msgWarnContextLimitEnv):             {"Name"},
 		string(msgWarnContextLimitUnknownVendor):   {"Name"},
 		string(msgWarnHistoryPortMissing):          {"Name"},
@@ -311,6 +312,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgApprovalFleetFull):               {"Request", "Limit"},
 		string(msgApprovalSessionFull):             {"Request", "Session", "Limit"},
 		string(msgApprovalPickNotOwned):            {"Name"},
+		string(msgApprovalPickMalformed):           {"Name"},
+		string(msgApprovalRequestNotWaiting):       {"Request"},
 		string(msgApprovalOperatorRefused):         nil,
 		string(msgApprovalSessionNotRunning):       {"Request", "Session"},
 		string(msgApprovalNoExactSubject):          {"Request"},
@@ -389,6 +392,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgAccessRefusalIdentityUnlinked):   nil,
 		string(msgAccessRefusalGeneric):            nil,
 		string(msgAccessRefusalNameTaken):          nil,
+		string(msgSessionChoiceRefused):            {"Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

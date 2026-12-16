@@ -1,100 +1,61 @@
 package host
 
 import (
-	"bytes"
 	"context"
-	"net"
-	"strings"
-	"sync"
+	"io"
 	"testing"
+	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/approvalsock"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestApprovalWaitsKeepTheBridgeBelowTheHookBelowTheCLIWait(t *testing.T) {
-	bridge, hook, cli := BridgeApprovalWait(), HookAnswerWait(), agent.HookWait
-	if bridge >= hook || hook >= cli {
-		t.Fatalf("bridge %s, hook %s, CLI %s: want them in that order so the operator sees the bridge's refusal", bridge, hook, cli)
-	}
-}
-
-func TestEachDeskAnswersBeforeItsConsumerGivesUp(t *testing.T) {
-	bridgeDesk, bridge, hookDesk, hook, cli := bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), HookAnswerWait(), agent.HookWait
-	if approvalDeskMargin <= 0 || bridgeDesk >= bridge || bridge >= hook || hookDesk >= hook || hook >= cli {
-		t.Fatalf("bridge desk %s, bridge %s, hook desk %s, hook %s, CLI %s: want each desk under its consumer, and the consumers in order", bridgeDesk, bridge, hookDesk, hook, cli)
-	}
-}
-
-func silentApprovalSocket(t *testing.T) string {
+func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 	t.Helper()
-	path := privateSocketPath(t)
-	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
-	if err != nil {
-		t.Fatalf("listen: %v", err)
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	_, st := approveReg(t, approvalTab, sessionTab)
+	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	var mu sync.Mutex
-	var held []net.Conn
-	go func() {
-		for {
-			conn, acceptErr := listener.Accept()
-			if acceptErr != nil {
-				return
-			}
-			mu.Lock()
-			held = append(held, conn)
-			mu.Unlock()
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: wait, Subagents: true, Subscriptions: true}); err != nil {
+		t.Fatalf("SetExecutionDefaults: %v", err)
+	}
+	sessionTab.register("s1", &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	return newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+}
+
+func TestTheStoredWaitIsTheWaitTheBridgeGateApplies(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		desk := newStoredWaitDesk(t, 30*time.Second)
+		started := time.Now()
+		answers := askBridgeInBackground(desk)
+		if answer := <-answers; answer.Allowed() {
+			t.Fatalf("an unanswered question must be refused, got %+v", answer)
 		}
-	}()
-	t.Cleanup(func() {
-		if err := listener.Close(); err != nil {
-			t.Errorf("close listener: %v", err)
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		for _, conn := range held {
-			if err := conn.Close(); err != nil {
-				t.Errorf("close held connection: %v", err)
-			}
+		if elapsed := time.Since(started); elapsed != 30*time.Second {
+			t.Fatalf("the question was refused after %v, want the stored 30s", elapsed)
 		}
 	})
-	return path
 }
 
-func TestHookRefusesWhenTheApprovalSocketNeverAnswers(t *testing.T) {
-	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
-	t.Setenv(approvalsock.EnvApprovalSocket, silentApprovalSocket(t))
-	var out, errOut bytes.Buffer
-	started := time.Now()
-	if err := RunPermissionHook(context.Background(), NewMessages(), strings.NewReader(bashPayload), &out, &errOut, testTarget, 50*time.Millisecond, forbidDaemon(t)); err != nil {
-		t.Fatalf("the hook could not deliver its decision: %v", err)
-	}
-	if elapsed := time.Since(started); elapsed > 10*time.Second {
-		t.Fatalf("the hook waited %s for a socket that never answers", elapsed)
-	}
-	d, reason := hookDecision(t, out.String())
-	if d != "deny" || !strings.Contains(reason, "50ms") {
-		t.Fatalf("got %q/%q, want a denial naming the 50ms bound", d, reason)
-	}
-}
-
-func TestHookRefusesWhenTheDaemonNeverAnswers(t *testing.T) {
-	pinEnglish(t)
-	hookSession(t)
-	t.Setenv(approvalsock.EnvApprovalSocket, "")
-	ask := func(ctx context.Context, _ []string) (string, bool, error) {
-		<-ctx.Done()
-		return "", true, ctx.Err()
-	}
-	var out, errOut bytes.Buffer
-	if err := RunPermissionHook(context.Background(), NewMessages(), strings.NewReader(bashPayload), &out, &errOut, testTarget, 50*time.Millisecond, ask); err != nil {
-		t.Fatalf("the hook could not deliver its decision: %v", err)
-	}
-	d, reason := hookDecision(t, out.String())
-	if d != "deny" || !strings.Contains(reason, "50ms") {
-		t.Fatalf("got %q/%q, want a denial naming the 50ms bound", d, reason)
-	}
+func TestTheStoredWaitIsTheWaitTheHookGateApplies(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		desk := newStoredWaitDesk(t, 30*time.Second)
+		started := time.Now()
+		decisions := make(chan approval.Decision, 1)
+		go func() {
+			decision, _ := desk.decideVerb(context.Background(), "s1", approval.Request{Tool: "Bash", Subject: "git push"})
+			decisions <- decision
+		}()
+		if decision := <-decisions; decision == approval.Allow {
+			t.Fatal("an unanswered hook question must be refused")
+		}
+		if elapsed := time.Since(started); elapsed != 30*time.Second {
+			t.Fatalf("the hook question was refused after %v, want the stored 30s", elapsed)
+		}
+	})
 }

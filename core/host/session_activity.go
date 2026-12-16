@@ -13,11 +13,8 @@ import (
 )
 
 func messageCount(ctx context.Context, folds *transcripts.Cache, path string) *int {
-	if ctx.Err() != nil {
-		return nil
-	}
-	tally := folds.Tally(path)
-	if tally.Entries == 0 {
+	tally, complete := folds.TallyWithin(ctx, path)
+	if !complete || tally.Entries == 0 {
 		return nil
 	}
 	count := tally.Messages

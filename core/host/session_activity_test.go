@@ -2,8 +2,10 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -79,8 +81,11 @@ func TestMessageCountCountsOnlyUserAndAssistantMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := messageCount(t.Context(), transcripts.NewCache(discardLogger()), path)
-	if got == nil || *got != 2 {
-		t.Fatalf("messageCount = %v, want 2 (the tool-only turn and the notice and system entries are not messages)", got)
+	if got == nil {
+		t.Fatal("messageCount = unknown, want 2 (the tool-only turn and the notice and system entries are not messages)")
+	}
+	if *got != 2 {
+		t.Fatalf("messageCount = %d, want 2 (the tool-only turn and the notice and system entries are not messages)", *got)
 	}
 }
 
@@ -88,6 +93,46 @@ func TestMessageCountUnknownWithoutTranscript(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "absent.jsonl")
 	if got := messageCount(t.Context(), transcripts.NewCache(discardLogger()), missing); got != nil {
 		t.Fatalf("messageCount = %d, want unknown", *got)
+	}
+}
+
+type expiringContext struct {
+	context.Context
+	checks int
+}
+
+func (c *expiringContext) Err() error {
+	if c.checks <= 0 {
+		return context.Canceled
+	}
+	c.checks--
+	return nil
+}
+
+func TestMessageCountIsAbsentWhenTheBudgetEndsMidReadAndResumesExactly(t *testing.T) {
+	const lines = 1000
+	var b strings.Builder
+	for i := range lines {
+		role := "user"
+		if i%2 == 1 {
+			role = "assistant"
+		}
+		fmt.Fprintf(&b, "{\"ts\":\"2026-12-16T09:00:00Z\",\"role\":%q,\"text\":\"ligne %d\"}\n", role, i)
+	}
+	path := filepath.Join(t.TempDir(), "lead.jsonl")
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cache := transcripts.NewCache(discardLogger())
+	if got := messageCount(&expiringContext{Context: t.Context(), checks: 2}, cache, path); got != nil {
+		t.Fatalf("messageCount = %d, want unknown when the budget ends mid-transcript", *got)
+	}
+	got := messageCount(t.Context(), cache, path)
+	if got == nil {
+		t.Fatalf("messageCount after the budget was lifted = unknown, want %d", lines)
+	}
+	if *got != lines {
+		t.Fatalf("messageCount after resuming = %d, want %d (no line counted twice or lost)", *got, lines)
 	}
 }
 

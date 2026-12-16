@@ -46,6 +46,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("cohort-token-cap", clitext.CmdParamSessionCreateCohortTokCap, false).
 			Do(h.sessionCreateRun),
 		contracts.New("session", "set-project").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionSetProject).
 			Param(nameParam, clitext.CmdParamSessionSetProjectName, true).
 			Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
@@ -126,15 +127,18 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
 			Do(h.projectElementRun),
 		contracts.New("session", "close").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionClose).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("force", clitext.CmdParamSessionCloseForce, false).
 			Do(h.sessionCloseRun),
 		contracts.New("session", "archive").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionArchive).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionArchiveRun),
 		contracts.New("session", "rename").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionRename).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("to", clitext.CmdParamSessionRenameTo, true).
@@ -142,25 +146,27 @@ func (h *Handler) Commands() []contracts.Cmd {
 		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
 			Help(clitext.CmdHelpSessionList).
 			Do(h.sessionListRun),
-		contracts.New("session", "who").
+		contracts.New("session", "who").Reads().
 			Help(clitext.CmdHelpSessionWho).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionWhoRun),
-		contracts.New("session", "log").
+		contracts.New("session", "log").Reads().
 			Help(clitext.CmdHelpSessionLog).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("limit", clitext.CmdParamSessionLogLimit, false).
 			Do(h.sessionLogRun),
-		contracts.New("session", "history").
+		contracts.New("session", "history").Reads().
 			Help(clitext.CmdHelpSessionHistory).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("since", clitext.CmdParamSessionHistorySince, false).
 			Do(h.sessionHistoryRun),
 		contracts.New("session", "resume").
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionResume).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionResumeRun),
 		contracts.New("session", "switch").
+			Access("session", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSessionSwitch).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("vendor", clitext.CmdParamSessionSwitchVendor, true).
@@ -169,6 +175,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("handoff", clitext.CmdParamSessionSwitchHandoff, false).
 			Do(h.sessionSwitchRun),
 		contracts.New("session", "set-budget").
+			Access("session", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSessionSetBudget).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("cost-cap", clitext.CmdParamSessionSetBudgetCostCap, false).
@@ -178,11 +185,12 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("scope", clitext.CmdParamSessionSetBudgetScope, false).
 			Do(h.sessionSetBudgetRun),
 		contracts.New("session", "set-mode").
+			Access("session", contracts.LevelAdmin).
 			Help(clitext.CmdHelpSessionSetMode).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("mode", clitext.CmdParamSessionSetModeMode, true).
 			Do(h.sessionSetModeRun),
-		contracts.New("session", "get-mode").
+		contracts.New("session", "get-mode").Reads().
 			Help(clitext.CmdHelpSessionGetMode).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionGetModeRun),

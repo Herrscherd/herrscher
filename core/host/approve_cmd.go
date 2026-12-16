@@ -76,7 +76,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 }
 
 func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "rules").
+	return contracts.New(nsApprove, "rules").Reads().
 		Help(clitext.CmdHelpApproveRules).
 		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -92,7 +92,7 @@ func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store 
 }
 
 func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "rule").
+	return contracts.New(nsApprove, "rule").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveRule).
 		ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 		ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
@@ -214,7 +214,7 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 }
 
 func approveAskVerb(desk *approvalDesk) contracts.Cmd {
-	return contracts.New(nsApprove, "ask").
+	return contracts.New(nsApprove, "ask").Access(nsApprove, contracts.LevelSend).
 		Help(clitext.CmdHelpApproveAsk).
 		ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 		ValueParam("tool", clitext.CmdParamApproveAskTool, true).
@@ -238,7 +238,7 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 }
 
 func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) contracts.Cmd {
-	return contracts.New(nsApprove, "mode").
+	return contracts.New(nsApprove, "mode").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveMode).
 		ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 		ValueParam("mode", clitext.CmdParamApproveModeMode, false).

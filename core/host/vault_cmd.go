@@ -53,7 +53,7 @@ func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secr
 }
 
 func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) contracts.Cmd {
-	return contracts.New(nsVault, "set").
+	return contracts.New(nsVault, "set").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultSet).
 		Param(paramName, clitext.CmdParamVaultName, true).
 		ValueParam(paramVaultType, clitext.CmdParamVaultType, false).
@@ -77,7 +77,7 @@ func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets se
 }
 
 func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New(nsVault, "rm").
+	return contracts.New(nsVault, "rm").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultRemove).
 		Param(paramName, clitext.CmdParamVaultName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -92,7 +92,7 @@ func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 }
 
 func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New(nsVault, "rotate").
+	return contracts.New(nsVault, "rotate").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultRotate).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
@@ -105,7 +105,7 @@ func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 }
 
 func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New(nsVault, "list").
+	return contracts.New(nsVault, "list").Reads().
 		Help(clitext.CmdHelpVaultList).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
@@ -115,7 +115,7 @@ func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts
 }
 
 func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New(nsVault, "export").
+	return contracts.New(nsVault, "export").Access(nsVault, contracts.LevelAdmin).
 		Help(clitext.CmdHelpVaultExport).
 		Param(paramVaultTo, clitext.CmdParamVaultTo, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

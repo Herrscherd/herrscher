@@ -55,7 +55,7 @@ func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 }
 
 func orgCreateVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbCreate).
+	return contracts.New(nsOrg, verbCreate).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgCreate).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(createOrg(ctx, messages, cliMessages, lang(), store, in))
@@ -78,7 +78,7 @@ func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext
 }
 
 func orgInviteVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgInvite).
+	return contracts.New(nsOrg, verbOrgInvite).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgInvite).
 		ValueParam(orgRoleParam, clitext.CmdParamOrgRole, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -201,7 +201,7 @@ func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 }
 
 func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgRemove).
+	return contracts.New(nsOrg, verbOrgRemove).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgRemove).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(removeOrgMember(ctx, messages, cliMessages, lang(), store, relay, in))
@@ -256,7 +256,7 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 }
 
 func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsConnection, verbConnMove).
+	return contracts.New(nsConnection, verbConnMove).Access(nsConnection, contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionMove).
 		ValueParam(orgToParam, clitext.CmdParamConnectionTo, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {

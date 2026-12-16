@@ -32,7 +32,7 @@ var (
 )
 
 func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) contracts.Cmd {
-	return contracts.New(nsMCP, verbMCPHeader).
+	return contracts.New(nsMCP, verbMCPHeader).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPHeader).
 		ValueParam(paramSession, clitext.CmdParamMCPHeaderSession, true).
 		ValueParam(paramName, clitext.CmdParamMCPName, true).

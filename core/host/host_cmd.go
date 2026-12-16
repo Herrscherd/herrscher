@@ -35,7 +35,7 @@ func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *cli
 }
 
 func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
-	return contracts.New("host", "add").
+	return contracts.New("host", "add").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostAdd).
 		ValueParam(paramName, clitext.CmdParamHostAddName, false).
 		Param("ssh", clitext.CmdParamHostAddSSH, true).
@@ -136,7 +136,7 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 }
 
 func hostListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("host", "list").
+	return contracts.New("host", "list").Reads().
 		Help(clitext.CmdHelpHostList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listHosts(cliMessages, lang(), store, in.JSON))
@@ -216,7 +216,7 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 }
 
 func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
-	return contracts.New("host", "provision").
+	return contracts.New("host", "provision").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostProvision).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -253,7 +253,7 @@ func recordProvisioned(provisioned state.Host) func(*state.Host) error {
 }
 
 func hostRmVerb(store *state.State) contracts.Cmd {
-	return contracts.New("host", "rm").
+	return contracts.New("host", "rm").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostRm).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {

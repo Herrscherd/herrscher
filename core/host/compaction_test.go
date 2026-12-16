@@ -200,18 +200,11 @@ func compactFrameOrQuiet(t *testing.T, f *compactFixture, answer contracts.Event
 
 func waitEmitted(t *testing.T, f *compactFixture, kind string) contracts.Event {
 	t.Helper()
-	deadline := time.After(2 * time.Second)
-	for {
-		if events := f.emittedOf(kind); len(events) > 0 {
-			return events[len(events)-1]
-		}
-		select {
-		case <-f.seen:
-		case <-deadline:
-			t.Fatalf("no %s event was emitted", kind)
-			return contracts.Event{}
-		}
-	}
+	awaitSignal(t, f.seen, fmt.Sprintf("a %s event is emitted", kind), func() bool {
+		return len(f.emittedOf(kind)) > 0
+	})
+	events := f.emittedOf(kind)
+	return events[len(events)-1]
 }
 
 func measuredAnswer(t *testing.T, after int) contracts.Event {

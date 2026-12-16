@@ -254,13 +254,14 @@ func TestHistoryReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 
 func awaitTurnFrames(t *testing.T, d *sessionDriver, count int, suffix string) {
 	t.Helper()
+	deadline := time.After(2 * time.Second)
 	for want := range count {
 		select {
 		case frame := <-d.inbox:
 			if frame.Text != strconv.Itoa(want) {
 				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
 			}
-		case <-time.After(2 * time.Second):
+		case <-deadline:
 			t.Fatalf("only %d of %d turn frames reached the inbox%s", want, count, suffix)
 		}
 	}

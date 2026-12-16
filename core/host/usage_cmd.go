@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -446,7 +447,7 @@ func limitReader(settings []contracts.Setting, read contracts.LimitReader, geten
 }
 
 func usageVerb(source *usageSource) contracts.Cmd {
-	return contracts.New(usageVerbName).Reads().
+	return declare.Cmd(contracts.New(usageVerbName).Reads().
 		Help(clitext.CmdHelpUsage).
 		Param(usageParamRange, clitext.CmdHelpUsageRange, false).
 		Param(usageParamAccount, clitext.CmdHelpUsageAccount, false).
@@ -467,7 +468,7 @@ func usageVerb(source *usageSource) contracts.Cmd {
 			snapshot := source.run(ctx, usageQuery{rng: rng, account: key, vendor: vendor})
 			raw, encodeErr := usage.Encode(snapshot)
 			return cli.Data(string(raw), encodeErr)
-		})
+		}))
 }
 
 func usageRange(input contracts.Input) (usage.Range, error) {

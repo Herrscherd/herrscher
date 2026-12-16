@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -30,7 +31,7 @@ func attachVerb(messages *hostMessages, store *state.State, journal *eventJourna
 }
 
 func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
-	return builder.
+	return declare.Cmd(builder.
 		Access(nsSession, contracts.LevelRead).
 		Help(help).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -47,7 +48,7 @@ func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, 
 			}
 			b, err := json.Marshal(events)
 			return contracts.DataResult(string(b)), err
-		})
+		}))
 }
 
 func replayRequested(input contracts.Input) bool {

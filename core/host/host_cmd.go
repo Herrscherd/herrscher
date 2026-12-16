@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -35,7 +36,7 @@ func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *cli
 }
 
 func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
-	return contracts.New("host", "add").Access("host", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("host", "add").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostAdd).
 		ValueParam(paramName, clitext.CmdParamHostAddName, false).
 		Param("ssh", clitext.CmdParamHostAddSSH, true).
@@ -47,7 +48,7 @@ func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang lan
 		ValueParam(paramWhenFull, clitext.CmdParamHostAddWhenFull, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
-		})
+		}))
 }
 
 func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (string, error) {
@@ -136,11 +137,11 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 }
 
 func hostListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("host", "list").Reads().
+	return declare.Cmd(contracts.New("host", "list").Reads().
 		Help(clitext.CmdHelpHostList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listHosts(cliMessages, lang(), store, in.JSON))
-		})
+		}))
 }
 
 func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
@@ -162,12 +163,12 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 }
 
 func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
-	return contracts.New("host", "check").Reads().
+	return declare.Cmd(contracts.New("host", "check").Reads().
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(checkRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
-		})
+		}))
 }
 
 func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
@@ -216,12 +217,12 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 }
 
 func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
-	return contracts.New("host", "provision").Access("host", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("host", "provision").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostProvision).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
-		})
+		}))
 }
 
 func provisionRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, in contracts.Input) (string, error) {
@@ -253,12 +254,12 @@ func recordProvisioned(provisioned state.Host) func(*state.Host) error {
 }
 
 func hostRmVerb(store *state.State) contracts.Cmd {
-	return contracts.New("host", "rm").Access("host", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("host", "rm").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostRm).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(forgetHost(store, in))
-		})
+		}))
 }
 
 func forgetHost(store *state.State, in contracts.Input) (string, error) {

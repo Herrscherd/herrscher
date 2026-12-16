@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -337,7 +338,7 @@ func envVerbs(cliMessages *clitext.Messages, lang languageSource, path func() st
 }
 
 func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices *noticeSlot) contracts.Cmd {
-	return contracts.New(nsEnv, "request").Access(nsEnv, contracts.LevelSend).
+	return declare.Cmd(contracts.New(nsEnv, "request").Access(nsEnv, contracts.LevelSend).
 		Help(clitext.CmdHelpEnvRequest).
 		Param(paramKey, clitext.CmdParamEnvKey, true).
 		ValueParam(paramReason, clitext.CmdParamEnvReason, false).
@@ -354,11 +355,11 @@ func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices 
 				return contracts.Result{}, errEnvRequestUnheard
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil
-		})
+		}))
 }
 
 func envGetVerb(path func() string) contracts.Cmd {
-	return contracts.New(nsEnv, "get").Reads().
+	return declare.Cmd(contracts.New(nsEnv, "get").Reads().
 		Help(clitext.CmdHelpEnvGet).
 		ValueParam(paramKey, clitext.CmdParamEnvKey, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -375,7 +376,7 @@ func envGetVerb(path func() string) contracts.Cmd {
 				return contracts.Result{}, err
 			}
 			return cli.Data(renderEnv(doc, secrets, strings.TrimSpace(firstOf(input.Get(paramKey), input.Rest))))
-		})
+		}))
 }
 
 type envMissingError struct {
@@ -416,7 +417,7 @@ func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 }
 
 func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) contracts.Cmd {
-	return contracts.New(nsEnv, "set").Access(nsEnv, contracts.LevelAdmin).
+	return declare.Cmd(contracts.New(nsEnv, "set").Access(nsEnv, contracts.LevelAdmin).
 		Help(clitext.CmdHelpEnvSet).
 		Param(paramKey, clitext.CmdParamEnvKey, true).
 		Param(paramValue, clitext.CmdParamEnvValue, true).
@@ -442,11 +443,11 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigSet, edits, func(doc *envDocument) error {
 				return doc.set(key, value)
 			}))
-		})
+		}))
 }
 
 func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) contracts.Cmd {
-	return contracts.New(nsEnv, "unset").Access(nsEnv, contracts.LevelAdmin).
+	return declare.Cmd(contracts.New(nsEnv, "unset").Access(nsEnv, contracts.LevelAdmin).
 		Help(clitext.CmdHelpEnvUnset).
 		Param(paramKey, clitext.CmdParamEnvKey, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -463,7 +464,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 				}
 				return nil
 			}))
-		})
+		}))
 }
 
 func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, key string) (string, error) {

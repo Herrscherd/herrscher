@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -94,14 +95,14 @@ func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang la
 }
 
 func devicePairVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "pair").Access("device", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("device", "pair").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDevicePair).
 		ValueParam("name", clitext.CmdParamDevicePairName, false).
 		ValueParam("role", clitext.CmdParamDevicePairRole, false).
 		ValueParam("platform", clitext.CmdParamDevicePairPlatform, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.pair(ctx, verbs.lang(), input))
-		})
+		}))
 }
 
 func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
@@ -162,13 +163,13 @@ func (v deviceVerbs) announcement(text *clitext.Translator, now time.Time) strin
 }
 
 func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "approve").Access("device", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("device", "approve").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceApprove).
 		ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
 		ValueParam("fingerprint", clitext.CmdParamDeviceApproveFingerprint, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.approve(ctx, verbs.lang(), input))
-		})
+		}))
 }
 
 func (v deviceVerbs) approve(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
@@ -245,12 +246,12 @@ func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.
 }
 
 func deviceDenyVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", verbDeny).Access("device", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("device", verbDeny).Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceDeny).
 		ValueParam("code", clitext.CmdParamDeviceDenyCode, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.deny(verbs.lang(), input))
-		})
+		}))
 }
 
 func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, error) {
@@ -274,11 +275,11 @@ func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, er
 }
 
 func deviceListVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "list").Reads().
+	return declare.Cmd(contracts.New("device", "list").Reads().
 		Help(clitext.CmdHelpDeviceList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.list(verbs.lang(), input.JSON))
-		})
+		}))
 }
 
 func (v deviceVerbs) list(lang i18n.Language, asJSON bool) (string, error) {
@@ -412,12 +413,12 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 }
 
 func deviceRevokeVerb(verbs deviceVerbs) contracts.Cmd {
-	return contracts.New("device", "revoke").Access("device", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("device", "revoke").Access("device", contracts.LevelAdmin).
 		Help(clitext.CmdHelpDeviceRevoke).
 		ValueParam("id", clitext.CmdParamDeviceRevokeID, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(verbs.revoke(verbs.lang(), input))
-		})
+		}))
 }
 
 func (v deviceVerbs) revoke(lang i18n.Language, input contracts.Input) (string, error) {

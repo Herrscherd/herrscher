@@ -15,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -199,10 +200,10 @@ func TestTheAuditedDurationIsTheTimeTheCommandTook(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1000, 0)}
 	rig := auditedRigAt(t, spans, nil, clock.Now)
 	const took = 2 * time.Second
-	timed := contracts.New("timed", "run").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	timed := declare.Cmd(contracts.New("timed", "run").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		clock.advance(took)
 		return contracts.Result{}, nil
-	})
+	}))
 	if err := addVerbs(rig.reg, timed); err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +406,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	rig := auditedRig(t, spans, nil)
 	creds, _ := rig.pairAndApprove("owner")
 	outcome := make(chan error, 1)
-	slow := contracts.New("slow", "wait").Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	slow := declare.Cmd(contracts.New("slow", "wait").Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		select {
 		case <-ctx.Done():
 			outcome <- ctx.Err()
@@ -414,7 +415,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 			outcome <- errNeverCancelled
 			return contracts.Result{}, errNeverCancelled
 		}
-	})
+	}))
 	if err := addVerbs(rig.reg, slow); err != nil {
 		t.Fatal(err)
 	}

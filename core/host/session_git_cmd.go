@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -55,7 +56,7 @@ type gitCommitView struct {
 }
 
 func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "git").Reads().Reach(contracts.UIReachAll()).
+	return declare.Cmd(contracts.New(nsSession, "git").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionGit).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -69,7 +70,7 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
-		})
+		}))
 }
 
 func sessionGitFailures() []failureCause {

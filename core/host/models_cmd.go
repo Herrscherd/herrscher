@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/envx"
 )
 
@@ -125,7 +126,7 @@ func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 // ModelsCommands returns the model catalog verbs.
 func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New("models", "list").Reads().
+		declare.Cmd(contracts.New("models", "list").Reads().
 			ValueParam("state", clitext.CmdParamModelsListState, false).
 			Param("all", clitext.CmdParamModelsListAll, false).
 			Help(clitext.CmdHelpModelsList).
@@ -138,12 +139,12 @@ func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang 
 					return cli.Data(modelsListJSON(entries))
 				}
 				return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
-			}),
-		contracts.New("models", "refresh").Access("models", contracts.LevelWrite).
+			})),
+		declare.Cmd(contracts.New("models", "refresh").Access("models", contracts.LevelWrite).
 			ValueParam("state", clitext.CmdParamModelsRefreshState, false).
 			Help(clitext.CmdHelpModelsRefresh).
 			Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 				return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
-			}),
+			})),
 	}
 }

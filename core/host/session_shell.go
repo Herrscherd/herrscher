@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -39,14 +40,14 @@ var (
 )
 
 func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
-	return contracts.New(nsSession, "shell").
+	return declare.Cmd(contracts.New(nsSession, "shell").
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionShell).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramCommand, clitext.CmdParamSessionShellCmd, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(runSessionShell(ctx, messages, lang, warn, store, agents, approvals, sessions, input.Get(paramName), input.Get(paramCommand)))
-		})
+		}))
 }
 
 func runSessionShell(ctx context.Context, messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, name, command string) (string, error) {

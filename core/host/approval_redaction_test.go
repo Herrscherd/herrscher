@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -27,9 +28,9 @@ func noopWith(path []string, required bool, params []string) contracts.Cmd {
 	for _, name := range params {
 		builder = builder.Param(name, "", required)
 	}
-	return builder.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	return declare.Cmd(builder.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
-	})
+	}))
 }
 
 func redactionHub(t *testing.T) *hub {

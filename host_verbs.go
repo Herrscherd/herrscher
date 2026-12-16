@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -81,7 +82,7 @@ func (verb selfExec) declare(params ...contracts.Param) contracts.Cmd {
 		}
 		builder = builder.Param(declared.Name, declared.Help, declared.Required)
 	}
-	return builder.Do(verb.run)
+	return declare.Cmd(builder.Do(verb.run))
 }
 
 func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {

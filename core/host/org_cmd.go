@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -55,11 +56,11 @@ func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 }
 
 func orgCreateVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbCreate).Access(nsOrg, contracts.LevelWrite).
+	return declare.Cmd(contracts.New(nsOrg, verbCreate).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgCreate).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(createOrg(ctx, messages, cliMessages, lang(), store, in))
-		})
+		}))
 }
 
 func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
@@ -78,12 +79,12 @@ func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext
 }
 
 func orgInviteVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgInvite).Access(nsOrg, contracts.LevelWrite).
+	return declare.Cmd(contracts.New(nsOrg, verbOrgInvite).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgInvite).
 		ValueParam(orgRoleParam, clitext.CmdParamOrgRole, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(inviteToOrg(ctx, messages, cliMessages, lang(), store, in))
-		})
+		}))
 }
 
 func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
@@ -121,11 +122,11 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 }
 
 func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgJoin).
+	return declare.Cmd(contracts.New(nsOrg, verbOrgJoin).
 		Help(clitext.CmdHelpOrgJoin).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(joinOrg(ctx, messages, cliMessages, lang(), store, in))
-		})
+		}))
 }
 
 func joinOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
@@ -145,11 +146,11 @@ func joinOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 }
 
 func orgMembersVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgMembers).Reads().
+	return declare.Cmd(contracts.New(nsOrg, verbOrgMembers).Reads().
 		Help(clitext.CmdHelpOrgMembers).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listOrgMembers(ctx, messages, cliMessages, lang(), store, in))
-		})
+		}))
 }
 
 func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
@@ -177,11 +178,11 @@ func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *cl
 }
 
 func orgLeaveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgLeave).
+	return declare.Cmd(contracts.New(nsOrg, verbOrgLeave).
 		Help(clitext.CmdHelpOrgLeave).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(leaveOrg(ctx, messages, cliMessages, lang(), store, relay, in))
-		})
+		}))
 }
 
 func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
@@ -201,11 +202,11 @@ func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 }
 
 func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsOrg, verbOrgRemove).Access(nsOrg, contracts.LevelWrite).
+	return declare.Cmd(contracts.New(nsOrg, verbOrgRemove).Access(nsOrg, contracts.LevelWrite).
 		Help(clitext.CmdHelpOrgRemove).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(removeOrgMember(ctx, messages, cliMessages, lang(), store, relay, in))
-		})
+		}))
 }
 
 func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
@@ -256,12 +257,12 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 }
 
 func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
-	return contracts.New(nsConnection, verbConnMove).Access(nsConnection, contracts.LevelWrite).
+	return declare.Cmd(contracts.New(nsConnection, verbConnMove).Access(nsConnection, contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionMove).
 		ValueParam(orgToParam, clitext.CmdParamConnectionTo, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(moveConnection(ctx, messages, cliMessages, lang(), store, relay, in))
-		})
+		}))
 }
 
 func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {

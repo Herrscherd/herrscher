@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -26,16 +27,16 @@ const (
 var errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
 
 func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "accounts").Reads().
+	return declare.Cmd(contracts.New(nsSession, "accounts").Reads().
 		Help(clitext.CmdHelpSessionAccounts).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(listSessionAccounts(messages, cliMessages, lang(), store, input.Get(paramName)))
-		})
+		}))
 }
 
 func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "set-account").
+	return declare.Cmd(contracts.New(nsSession, "set-account").
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSetAccount).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -43,7 +44,7 @@ func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages
 		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(setSessionAccount(messages, cliMessages, lang(), store, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
-		})
+		}))
 }
 
 func findSession(store *state.State, name string) (state.Session, bool) {

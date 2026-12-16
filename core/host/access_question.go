@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -305,7 +306,7 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	now := sessions.access.now()
 	switch scope {
 	case accessOnce:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: string(question.level), Expires: now.Add(accessOnceTTL)}, now)
+		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: question.level.String(), Expires: now.Add(accessOnceTTL)}, now)
 	case accessAlways:
 		grantor, err := grantorOf(ctx, store)
 		if err != nil {
@@ -366,7 +367,7 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 		return heldLease{}, errConnectionNotShared
 	}
 	now := ledger.sessions.access.now()
-	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
+	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, level.String(), now)
 	if err != nil {
 		return heldLease{}, err
 	}
@@ -414,7 +415,7 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 		Connection: offer.connection,
 		Kind:       state.ShareToPerson,
 		Target:     offer.person,
-		Level:      string(offer.level),
+		Level:      offer.level.String(),
 		Origin:     offer.origin,
 		GrantedBy:  offer.grantedBy,
 		CreatedAt:  offer.at,
@@ -423,13 +424,13 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 }
 
 func connectionRequestVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, sessions *sessionTable) contracts.Cmd {
-	return contracts.New("connection", "request").Access("connection", contracts.LevelSend).
+	return declare.Cmd(contracts.New("connection", "request").Access("connection", contracts.LevelSend).
 		Help(clitext.CmdHelpConnectionRequest).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(requestConnection(ctx, messages, cliMessages, lang(), store, catalog, sessions, input))
-		})
+		}))
 }
 
 func requestConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, sessions *sessionTable, input contracts.Input) (string, error) {
@@ -474,10 +475,10 @@ func requestLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contr
 	if raw == "" {
 		return accessLevel, nil
 	}
-	if level := contracts.Level(raw); slices.Contains(connectionLevels(), level) {
+	if level, err := contracts.ParseLevel(raw); err == nil {
 		return level, nil
 	}
-	return "", &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionRequestLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionRequestLevel}
+	return 0, &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionRequestLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionRequestLevel}
 }
 
 func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {

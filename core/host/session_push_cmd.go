@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -42,7 +43,7 @@ type sessionPushView struct {
 }
 
 func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "push").Access(nsSession, contracts.LevelSend).Reach(contracts.UIReachAll()).
+	return declare.Cmd(contracts.New(nsSession, "push").Access(nsSession, contracts.LevelSend).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionPush).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -63,7 +64,7 @@ func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *sta
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
-		})
+		}))
 }
 
 func sessionPushFailures() []failureCause {

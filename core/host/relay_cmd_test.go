@@ -426,7 +426,7 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *test
 
 	gateway := connectionGatewayPrefix + backendfixture.Kind
 	store := shareTestStore(t, gateway)
-	putShareTest(t, store, gateway, string(contracts.LevelWrite))
+	putShareTest(t, store, gateway, contracts.LevelWrite.String())
 	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)

@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -77,9 +78,9 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("addApproveCommands: %v", approveErr)
 	}
-	if err := addVerbs(reg, contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	if err := addVerbs(reg, declare.Cmd(contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("sent"), nil
-	})); err != nil {
+	}))); err != nil {
 		t.Fatal(err)
 	}
 	if err := addVerbs(reg, sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {

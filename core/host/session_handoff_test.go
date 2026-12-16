@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -654,14 +655,14 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	create := contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	create := declare.Cmd(contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 		name := in.Get(paramName)
 		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
 		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: make(chan queued, 4)})
 		return cli.Data("created", nil)
-	})
+	}))
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
 	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), []contracts.Cmd{create}, store, sessions, brief, func(contracts.Input) error { return nil })
 	if err != nil {

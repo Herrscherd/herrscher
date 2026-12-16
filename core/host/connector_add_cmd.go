@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -98,7 +99,7 @@ func (v *connectorVerbs) addCommand() contracts.Cmd {
 	for _, key := range v.settingKeys() {
 		builder = builder.ValueParam(key, v.settingHelp(key), false)
 	}
-	return builder.Do(v.add)
+	return declare.Cmd(builder.Do(v.add))
 }
 
 func (v *connectorVerbs) refuseUndeclaredAddFlags(args []string) error {

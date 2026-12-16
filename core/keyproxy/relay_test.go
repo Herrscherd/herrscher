@@ -92,14 +92,14 @@ func TestGrantRefusesInvalidLease(t *testing.T) {
 	cases := map[string]Lease{
 		"blank connection": {Session: "s", Level: contracts.LevelWrite, TTL: time.Hour},
 		"zero ttl":         {Connection: "provider:arbor", Level: contracts.LevelWrite},
-		"unknown level":    {Connection: "provider:arbor", Level: "bogus", TTL: time.Hour},
+		"unknown level":    {Connection: "provider:arbor", Level: contracts.Level(0), TTL: time.Hour},
 	}
 	for name, lease := range cases {
 		if _, err := proxy.Grant(route, lease); err == nil {
 			t.Fatalf("%s: Grant accepted the lease", name)
 		}
 	}
-	if _, err := proxy.Grant(route, Lease{Connection: "provider:arbor", Level: "bogus", TTL: time.Hour}); !errors.Is(err, ErrLeaseLevel) {
+	if _, err := proxy.Grant(route, Lease{Connection: "provider:arbor", Level: contracts.Level(0), TTL: time.Hour}); !errors.Is(err, ErrLeaseLevel) {
 		t.Fatalf("unknown level error %v, want ErrLeaseLevel", err)
 	}
 }
@@ -241,7 +241,7 @@ func TestLevelRefusalNamesConnectionAndLevels(t *testing.T) {
 	if status != http.StatusForbidden {
 		t.Fatalf("POST with a read lease got %d, want 403", status)
 	}
-	for _, want := range []string{"provider:" + testPool, string(contracts.LevelRead), string(contracts.LevelWrite)} {
+	for _, want := range []string{"provider:" + testPool, contracts.LevelRead.String(), contracts.LevelWrite.String()} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("refusal %q does not name %q", body, want)
 		}

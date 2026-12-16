@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -43,7 +44,7 @@ func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *
 }
 
 func TestAPluginContributedConnectionVerbIsSetAsideAndTheHostVerbKeepsItsLevel(t *testing.T) {
-	plugin := contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil)
+	plugin := declare.Cmd(contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil))
 	var warnings bytes.Buffer
 	reg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
 	if err != nil {
@@ -59,8 +60,8 @@ func TestAPluginContributedConnectionVerbIsSetAsideAndTheHostVerbKeepsItsLevel(t
 }
 
 func TestTwoPluginContributedVerbsOverlappingAreSetAsideWithANotice(t *testing.T) {
-	first := contracts.New("acme", "keyed").Do(nil)
-	second := contracts.New("acme", "keyed", "--key").Do(nil)
+	first := declare.Cmd(contracts.New("acme", "keyed").Do(nil))
+	second := declare.Cmd(contracts.New("acme", "keyed", "--key").Do(nil))
 	var warnings bytes.Buffer
 	reg, err := buildRegistryWithPluginCommands(t, &warnings, first, second)
 	if err != nil {
@@ -97,7 +98,7 @@ func TestHostVerbsRegisterBeforePluginVerbsOnEveryChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host did not start on the memory channel: %v", err)
 	}
-	plugin := contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil)
+	plugin := declare.Cmd(contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil))
 	contributedReg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
 	if err != nil {
 		t.Fatalf("the host did not start on the contributed channel: %v", err)

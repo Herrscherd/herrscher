@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -192,13 +193,13 @@ type supervisorRestarter interface {
 }
 
 func sessionMoveVerb(deps moveDeps) contracts.Cmd {
-	return contracts.New(nsSession, verbMove).
+	return declare.Cmd(contracts.New(nsSession, verbMove).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionMove).
 		Param(paramName, clitext.CmdParamSessionMoveName, true).
 		Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).
 		Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).
-		Do(cli.Handler(deps.run))
+		Do(cli.Handler(deps.run)))
 }
 
 func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {

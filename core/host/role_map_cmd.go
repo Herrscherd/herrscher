@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,13 +24,13 @@ func (e *roleMapRefusedError) Error() string {
 }
 
 func roleMapAddVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "map", "add").Access("role", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("role", "map", "add").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleMapAdd).
 		ValueParam("group", clitext.CmdParamRoleMapGroup, false).
 		ValueParam("role", clitext.CmdParamRoleMapRole, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addRoleMapping(cliMessages, lang(), store, in))
-		})
+		}))
 }
 
 func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
@@ -51,12 +52,12 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 }
 
 func roleMapRemoveVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "map", "remove").Access("role", contracts.LevelAdmin).
+	return declare.Cmd(contracts.New("role", "map", "remove").Access("role", contracts.LevelAdmin).
 		Help(clitext.CmdHelpRoleMapRemove).
 		ValueParam("group", clitext.CmdParamRoleMapGroup, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(removeRoleMapping(cliMessages, lang(), store, in))
-		})
+		}))
 }
 
 func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
@@ -76,11 +77,11 @@ func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store 
 }
 
 func roleMapListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("role", "map", "list").Reads().
+	return declare.Cmd(contracts.New("role", "map", "list").Reads().
 		Help(clitext.CmdHelpRoleMapList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(listRoleMappings(cliMessages, lang(), store, in.JSON))
-		})
+		}))
 }
 
 func listRoleMappings(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {

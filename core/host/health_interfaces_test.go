@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health"
@@ -66,7 +67,7 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 		"native verb out of reach": {
-			cmds:   []contracts.Cmd{contracts.New("health").Reads().Do(uiNoop)},
+			cmds:   []contracts.Cmd{declare.Cmd(contracts.New("health").Reads().Do(uiNoop))},
 			plugin: uiBinding(t, "album", "health"),
 			want:   contracts.CodeHealthInterfaceVerb,
 		},

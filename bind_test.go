@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -34,11 +35,11 @@ func (talker) Menu(context.Context, contracts.Conversation, contracts.MessageID,
 }
 
 func (talker) Commands() []contracts.Cmd {
-	return []contracts.Cmd{contracts.New("channel", "read").Help("fake").Do(
+	return []contracts.Cmd{declare.Cmd(contracts.New("channel", "read").Help("fake").Do(
 		func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ok"), nil
 		},
-	)}
+	))}
 }
 
 type operatorTalker struct{ talker }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -82,8 +83,8 @@ func TestSkillVerbsAreRegistered(t *testing.T) {
 
 func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := contracts.New("rawdemo", "show").Help("rawdemo.help.undeclared").
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })
+	raw := declare.Cmd(contracts.New("rawdemo", "show").Help("rawdemo.help.undeclared").
+		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
 	if err := reg.Add(raw); err != nil {
 		t.Fatal(err)
 	}
@@ -104,8 +105,8 @@ func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 
 func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := contracts.New("rawdemo", "show").Help("rawdemo.help.undeclared").
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })
+	raw := declare.Cmd(contracts.New("rawdemo", "show").Help("rawdemo.help.undeclared").
+		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
 	if err := reg.Add(raw); err != nil {
 		t.Fatal(err)
 	}

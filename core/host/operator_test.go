@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 )
 
 func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
@@ -21,14 +22,14 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 		}
 	}
 	cmds := []contracts.Cmd{
-		contracts.New("session", "close").Param("name", "session name", true).
-			Param("force", "kill it", false).Do(local("close")),
-		contracts.New("session", "seed").Param("name", "session name", true).
-			Param("task", "opening task", true).Do(local("seed")),
-		contracts.New("host", "add").Param("name", "host name", true).Do(local("host add")),
-		contracts.New("approve", "ask").Param("session", "session name", true).Do(local("approve ask")),
-		contracts.New("approve", "list").Do(local("approve list")),
-		contracts.New("memory", "record").Param("key", "node key", true).Do(local("record")),
+		declare.Cmd(contracts.New("session", "close").Param("name", "session name", true).
+			Param("force", "kill it", false).Do(local("close"))),
+		declare.Cmd(contracts.New("session", "seed").Param("name", "session name", true).
+			Param("task", "opening task", true).Do(local("seed"))),
+		declare.Cmd(contracts.New("host", "add").Param("name", "host name", true).Do(local("host add"))),
+		declare.Cmd(contracts.New("approve", "ask").Param("session", "session name", true).Do(local("approve ask"))),
+		declare.Cmd(contracts.New("approve", "list").Do(local("approve list"))),
+		declare.Cmd(contracts.New("memory", "record").Param("key", "node key", true).Do(local("record"))),
 	}
 	for index := range cmds {
 		if err := reg.Add(cmds[index]); err != nil {
@@ -164,10 +165,10 @@ func TestSeedAndOtherNamespacesAreLeftAlone(t *testing.T) {
 func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
 	var sent []string
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("session", "create").
+	if err := reg.Add(declare.Cmd(contracts.New("session", "create").
 		Param("name", "session name", true).
 		ValueParam("model", "model id", false).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })); err != nil {
+		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {

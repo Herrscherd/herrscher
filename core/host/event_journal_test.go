@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -409,9 +410,9 @@ func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	for verb, change := range verbs {
-		if err := reg.Add(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(declare.Cmd(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, change()
-		})); err != nil {
+		}))); err != nil {
 			t.Fatal(err)
 		}
 	}

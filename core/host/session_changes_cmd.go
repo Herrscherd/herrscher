@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
@@ -25,7 +26,7 @@ var (
 )
 
 func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
+	return declare.Cmd(contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionChanges).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramSummary, clitext.CmdParamSessionChangesSummary, false).
@@ -53,7 +54,7 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
 			}
 			return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
-		})
+		}))
 }
 
 func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params, remote, noDir sessionPRError) (string, error) {

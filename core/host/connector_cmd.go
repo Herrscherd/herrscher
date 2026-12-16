@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -157,27 +158,27 @@ func (v *connectorVerbs) bindPeers(families []*contracts.Connector) {
 func (v *connectorVerbs) commands() []contracts.Cmd {
 	family := v.family
 	commands := []contracts.Cmd{
-		contracts.New(family, verbList).Help(clitext.CmdHelpConnectorList).Reads().Do(v.list),
-		contracts.New(family, verbLog).Help(clitext.CmdHelpConnectorLog).
+		declare.Cmd(contracts.New(family, verbList).Help(clitext.CmdHelpConnectorList).Reads().Do(v.list)),
+		declare.Cmd(contracts.New(family, verbLog).Help(clitext.CmdHelpConnectorLog).
 			ValueParam(family, clitext.CmdParamConnectorInstance, false).
 			ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
 			ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
 			ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false).
-			Reads().Do(v.log),
-		contracts.New(family, verbGrant).Help(clitext.CmdHelpConnectorGrant).
+			Reads().Do(v.log)),
+		declare.Cmd(contracts.New(family, verbGrant).Help(clitext.CmdHelpConnectorGrant).
 			ValueParam(family, clitext.CmdParamConnectorInstance, false).
 			Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
 			Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true).
-			Do(v.grant),
-		contracts.New(family, verbRemove).Help(clitext.CmdHelpConnectorRemove).
+			Do(v.grant)),
+		declare.Cmd(contracts.New(family, verbRemove).Help(clitext.CmdHelpConnectorRemove).
 			ValueParam(family, clitext.CmdParamConnectorInstance, false).
-			Do(v.remove),
+			Do(v.remove)),
 		v.addCommand(),
-		contracts.New(family, verbUsage).Help(clitext.CmdHelpConnectorUsage).Reads().Do(v.usage),
-		contracts.New(family, verbPrune).Help(clitext.CmdHelpConnectorPrune).
+		declare.Cmd(contracts.New(family, verbUsage).Help(clitext.CmdHelpConnectorUsage).Reads().Do(v.usage)),
+		declare.Cmd(contracts.New(family, verbPrune).Help(clitext.CmdHelpConnectorPrune).
 			ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
 			Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false).
-			Do(v.prune),
+			Do(v.prune)),
 	}
 	for _, spec := range v.connector().Operations() {
 		commands = append(commands, v.operationCommand(spec))
@@ -207,9 +208,9 @@ func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contract
 	}
 	access := spec.Access()
 	builder = builder.Access(access.Resource, access.Level)
-	return builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return declare.Cmd(builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.runOperation(ctx, spec, input)
-	})
+	}))
 }
 
 func (v *connectorVerbs) operationOf(path []string) (contracts.OperationSpec, bool) {

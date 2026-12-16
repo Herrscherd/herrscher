@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -189,7 +190,7 @@ func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
 }
 
 func sessionHandoffVerb(deps handoffDeps) contracts.Cmd {
-	return contracts.New(nsSession, verbHandoff).
+	return declare.Cmd(contracts.New(nsSession, verbHandoff).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionHandoff).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
@@ -201,7 +202,7 @@ func sessionHandoffVerb(deps handoffDeps) contracts.Cmd {
 		Param("account", clitext.CmdParamSessionHandoffAccount, false).
 		Param(paramUnder, clitext.CmdParamSessionHandoffUnder, false).
 		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false).
-		Do(cli.Handler(deps.run))
+		Do(cli.Handler(deps.run)))
 }
 
 func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, error) {

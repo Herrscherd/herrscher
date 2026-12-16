@@ -11,16 +11,17 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 )
 
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
-	if err := reg.Add(contracts.New(nsMCP, verbWeight).
+	if err := reg.Add(declare.Cmd(contracts.New(nsMCP, verbWeight).
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("weighed"), nil
-		})); err != nil {
+		}))); err != nil {
 		t.Fatal(err)
 	}
 

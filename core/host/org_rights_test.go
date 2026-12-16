@@ -19,7 +19,7 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	putShareTest(t, store, shareTestConnection, string(contracts.LevelAdmin))
+	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin.String())
 	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	grant := state.AccessGrant{Connection: shareTestConnection, Person: reviewAna, Kind: state.AccessGrantOnce, Level: string(accessLevel), Expires: clock.Add(time.Hour)}
+	grant := state.AccessGrant{Connection: shareTestConnection, Person: reviewAna, Kind: state.AccessGrantOnce, Level: accessLevel.String(), Expires: clock.Add(time.Hour)}
 	if err := store.PutAccessGrant(grant, clock); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 		t.Fatalf("leave: %v", err)
 	}
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	if _, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, string(accessLevel), clock); err != nil || spent {
+	if _, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, accessLevel.String(), clock); err != nil || spent {
 		t.Fatalf("a once grant from before the departure was spent after rejoining: spent = %v, err = %v", spent, err)
 	}
 }
@@ -122,7 +122,7 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	if _, found := store.ShareOf(shareTestConnection, reviewAna); found {
 		t.Fatal("an answer created a share for an ex-member")
 	}
-	_, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, string(accessLevel), clock)
+	_, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, accessLevel.String(), clock)
 	if err != nil {
 		t.Fatalf("take: %v", err)
 	}

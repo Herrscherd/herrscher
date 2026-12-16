@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -42,13 +43,13 @@ func (p sessionPRs) endVerb(reg *cli.Registry) contracts.Cmd {
 		_, err := reg.Run(ctx, []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: name}})
 		return err
 	}
-	return contracts.New(nsSession, verbEnd).
+	return declare.Cmd(contracts.New(nsSession, verbEnd).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionEnd).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return p.end(ctx, input.Get(paramName), closeSession)
-		})
+		}))
 }
 
 func (p sessionPRs) end(ctx context.Context, name string, closeSession func(context.Context, string) error) (contracts.Result, error) {

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -55,33 +56,33 @@ type issueTarget struct {
 
 func (p sessionPRs) issueVerbs() []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New(nsSession, verbIssue, verbIssueList).Reads().
+		declare.Cmd(contracts.New(nsSession, verbIssue, verbIssueList).Reads().
 			Help(clitext.CmdHelpSessionIssueList).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramState, clitext.CmdParamSessionIssueState, false).
 			ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
 			ValueParam(paramLimit, clitext.CmdParamSessionIssueLimit, false).
-			Do(p.listIssues),
-		contracts.New(nsSession, verbIssue, verbIssueShow).Reads().
+			Do(p.listIssues)),
+		declare.Cmd(contracts.New(nsSession, verbIssue, verbIssueShow).Reads().
 			Help(clitext.CmdHelpSessionIssueShow).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
-			Do(p.showIssue),
-		contracts.New(nsSession, verbIssue, verbIssueOpen).
+			Do(p.showIssue)),
+		declare.Cmd(contracts.New(nsSession, verbIssue, verbIssueOpen).
 			Access(nsSession, contracts.LevelSend).
 			Help(clitext.CmdHelpSessionIssueOpen).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramTitle, clitext.CmdParamSessionIssueTitle, true).
 			ValueParam(paramBody, clitext.CmdParamSessionIssueBody, false).
 			ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
-			Do(p.openIssue),
-		contracts.New(nsSession, verbIssue, verbIssueComment).
+			Do(p.openIssue)),
+		declare.Cmd(contracts.New(nsSession, verbIssue, verbIssueComment).
 			Help(clitext.CmdHelpSessionIssueComment).
 			Access(nsSession, contracts.LevelSend).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
 			ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true).
-			Do(p.commentIssue),
+			Do(p.commentIssue)),
 	}
 }
 

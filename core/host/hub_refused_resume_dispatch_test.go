@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -27,9 +28,9 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 		}
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	list := contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	list := declare.Cmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("listed"), nil
-	})
+	}))
 	if err := reg.Add(list); err != nil {
 		t.Fatal(err)
 	}

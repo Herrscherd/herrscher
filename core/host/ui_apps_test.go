@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -184,13 +185,13 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	cmds := []contracts.Cmd{
-		contracts.New("album", "count").Reads().Do(noop),
-		contracts.New("ui", "prefs", "set").Do(noop),
-		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop),
-		contracts.New("memory", "list").Reads().Do(noop),
-		contracts.New("memo", "put").Reach(contracts.UIReachAll()).Do(noop),
-		contracts.New("notes", "find").Reads().Reach(contracts.UIReachPlugins("chess")).Do(noop),
-		contracts.New("notes", "probe").Reads().Reach(contracts.UIReachPlugins("*", "chess")).Do(noop),
+		declare.Cmd(contracts.New("album", "count").Reads().Do(noop)),
+		declare.Cmd(contracts.New("ui", "prefs", "set").Do(noop)),
+		declare.Cmd(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop)),
+		declare.Cmd(contracts.New("memory", "list").Reads().Do(noop)),
+		declare.Cmd(contracts.New("memo", "put").Reach(contracts.UIReachAll()).Do(noop)),
+		declare.Cmd(contracts.New("notes", "find").Reads().Reach(contracts.UIReachPlugins("chess")).Do(noop)),
+		declare.Cmd(contracts.New("notes", "probe").Reads().Reach(contracts.UIReachPlugins("*", "chess")).Do(noop)),
 	}
 	cases := []struct {
 		name    string
@@ -484,7 +485,7 @@ func TestUIAppsBindOnlyToVerbsOpenToEveryInterfaceInTheRegistry(t *testing.T) {
 	store := uiTestPeople(t, stateDir)
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	reg := cli.NewRegistry(clitext.NewMessages())
-	for _, cmd := range []contracts.Cmd{contracts.New("album", "count").Reads().Do(noop), contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop)} {
+	for _, cmd := range []contracts.Cmd{declare.Cmd(contracts.New("album", "count").Reads().Do(noop)), declare.Cmd(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop))} {
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)
 		}

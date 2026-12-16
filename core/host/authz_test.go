@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -36,9 +37,9 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 		if path[0] == "approve" {
 			cmd = cmd.ValueParam("session", "session name", false)
 		}
-		if err := reg.Add(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(declare.Cmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
-		})); err != nil {
+		}))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -291,12 +292,12 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	ran := false
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("approve", "rule").
+	if err := reg.Add(declare.Cmd(contracts.New("approve", "rule").
 		Help("test verb").
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			ran = true
 			return contracts.DataResult("ran"), nil
-		})); err != nil {
+		}))); err != nil {
 		t.Fatal(err)
 	}
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
@@ -496,12 +497,12 @@ func TestOnlyTheOwnerAnswersARequestAboutDevicesOrRoles(t *testing.T) {
 func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
 	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}}
 	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
-	pick := contracts.New(nsSession, "pick").Help("test verb").
+	pick := declare.Cmd(contracts.New(nsSession, "pick").Help("test verb").
 		Param(paramName, "session name", true).
 		ValueParam("value", "picked value", true).
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
-		})
+		}))
 	if err := h.reg.Add(pick); err != nil {
 		t.Fatal(err)
 	}
@@ -557,9 +558,9 @@ func declaredSessionHub(t *testing.T, st *state.State) *hub {
 		level contracts.Level
 	}{{"send", contracts.LevelSend}, {"close", contracts.LevelAdmin}} {
 		cmd := contracts.New(nsSession, spec.verb).Help("test verb").ValueParam("name", "session name", false).Access(nsSession, spec.level)
-		if err := reg.Add(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(declare.Cmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
-		})); err != nil {
+		}))); err != nil {
 			t.Fatal(err)
 		}
 	}

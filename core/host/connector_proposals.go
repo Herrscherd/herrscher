@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -181,20 +182,20 @@ func (v *connectorVerbs) proposedOperation(path []string) (contracts.OperationSp
 }
 
 func (v *connectorVerbs) proposeCommand(spec contracts.OperationSpec) contracts.Cmd {
-	return v.paramsBuilder(proposeVerbPrefix+spec.Name, clitext.CmdHelpConnectorPropose, spec).Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return declare.Cmd(v.paramsBuilder(proposeVerbPrefix+spec.Name, clitext.CmdHelpConnectorPropose, spec).Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.propose(ctx, spec, input)
-	})
+	}))
 }
 
 func (v *connectorVerbs) proposalCommands() []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New(v.family, verbProposals).Help(clitext.CmdHelpConnectorProposals).Reads().Do(v.listProposals),
-		contracts.New(v.family, verbKeep).Help(clitext.CmdHelpConnectorKeep).
+		declare.Cmd(contracts.New(v.family, verbProposals).Help(clitext.CmdHelpConnectorProposals).Reads().Do(v.listProposals)),
+		declare.Cmd(contracts.New(v.family, verbKeep).Help(clitext.CmdHelpConnectorKeep).
 			ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
-			Do(v.keep),
-		contracts.New(v.family, verbIgnore).Help(clitext.CmdHelpConnectorIgnore).
+			Do(v.keep)),
+		declare.Cmd(contracts.New(v.family, verbIgnore).Help(clitext.CmdHelpConnectorIgnore).
 			ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
-			Do(v.ignore),
+			Do(v.ignore)),
 	}
 }
 

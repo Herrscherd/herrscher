@@ -4,6 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -11,7 +12,7 @@ import (
 )
 
 func healthVerb(source *healthSource) contracts.Cmd {
-	return contracts.New("health").Reads().Reach(contracts.UIReachAll()).
+	return declare.Cmd(contracts.New("health").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpHealth).
 		Param(healthParamDeep, clitext.CmdHelpHealthDeep, false).
 		Param(healthParamOrigin, clitext.CmdHelpHealthRepo, false).
@@ -23,7 +24,7 @@ func healthVerb(source *healthSource) contracts.Cmd {
 			}
 			raw, encodeErr := health.Encode(snapshot)
 			return cli.Data(string(raw), encodeErr)
-		})
+		}))
 }
 
 const (

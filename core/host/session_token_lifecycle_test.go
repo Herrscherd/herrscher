@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declare"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -42,9 +43,9 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	keptSeedToken := sessionTab.seedToken(seedCtx, "kept", liveSessionAllowed(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	command := contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	command := declare.Cmd(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, remove(st)
-	})
+	}))
 	if err := reg.Add(command); err != nil {
 		t.Fatal(err)
 	}

@@ -182,6 +182,8 @@ linters:
         - wg sync.WaitGroup
   exclusions:
     rules:
+      - path: ^core/declare/declare\.go$
+        linters: [forbidigo]
       - path: _test\.go
         linters: [forbidigo, err113, gosec, goconst, mnd, varnamelen]
       - path: _test\.go

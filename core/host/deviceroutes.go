@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -83,11 +84,11 @@ func announceRoutes(listeners []*deviceListener) servedRoutes {
 }
 
 func routesVerb(cliMessages *clitext.Messages, lang languageSource, announced servedRoutes) contracts.Cmd {
-	return contracts.New("routes").Reads().
+	return declare.Cmd(contracts.New("routes").Reads().
 		Help(clitext.CmdHelpRoutes).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(announced.render(cliMessages, lang(), input.JSON))
-		})
+		}))
 }
 
 func (r servedRoutes) render(cliMessages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {

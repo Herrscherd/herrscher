@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declare"
 )
 
 const (
@@ -66,7 +67,7 @@ func fileVerbs(cliMessages *clitext.Messages, options Options, notices *noticeSl
 
 func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New(nsConfig, "get").Reads().
+		declare.Cmd(contracts.New(nsConfig, "get").Reads().
 			Help(clitext.CmdHelpConfigGet).
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false).
 			Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -75,8 +76,8 @@ func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func()
 					return contracts.Result{}, err
 				}
 				return cli.Data(doc.Get(firstOf(input.Get(paramKey), input.Rest)))
-			}),
-		contracts.New(nsConfig, "set").Access(nsConfig, contracts.LevelAdmin).
+			})),
+		declare.Cmd(contracts.New(nsConfig, "set").Access(nsConfig, contracts.LevelAdmin).
 			Help(clitext.CmdHelpConfigSet).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).
 			Param(paramValue, clitext.CmdParamConfigSetValue, true).
@@ -84,13 +85,13 @@ func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func()
 				return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigSet, edits, func(doc *config.Document, key string) error {
 					return doc.Set(key, input.Get(paramValue))
 				}))
-			}),
-		contracts.New(nsConfig, "unset").Access(nsConfig, contracts.LevelAdmin).
+			})),
+		declare.Cmd(contracts.New(nsConfig, "unset").Access(nsConfig, contracts.LevelAdmin).
 			Help(clitext.CmdHelpConfigUnset).
 			Param(paramKey, clitext.CmdParamConfigUnsetKey, true).
 			Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 				return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigUnset, edits, (*config.Document).Unset))
-			}),
+			})),
 	}
 }
 

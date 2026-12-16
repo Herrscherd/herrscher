@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/declare"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -56,7 +57,7 @@ type worktreeCandidate struct {
 }
 
 func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) contracts.Cmd {
-	return contracts.New(nsWorktree, "list").Reads().Reach(contracts.UIReachAll()).
+	return declare.Cmd(contracts.New(nsWorktree, "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdWorktreeListHelp).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			candidates, err := worktreeCandidates(store, instanceID)
@@ -69,7 +70,7 @@ func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanc
 			}
 			b, err := json.Marshal(worktreeListView{Worktrees: entries})
 			return contracts.DataResult(string(b)), err
-		})
+		}))
 }
 
 func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandidate, error) {

@@ -452,6 +452,9 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if err != nil {
 		return nil, err
 	}
+	if err := reg.Index().Check(authz.LegacyPaths()); err != nil {
+		return nil, err
+	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
 		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})

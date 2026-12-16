@@ -315,9 +315,8 @@ when more were left out). `list` leaves out the pull requests the forge also
 lists among issues, and `--limit` counts only the issues it lists. `open --json`
 adds a `linked` boolean: `true` when the session took the new issue, `false` when
 the issue was opened but the session could not take it, and the command exits 0
-in both cases. `show` on a
-number the forge does not list as an issue, a pull request for one, says that
-no issue has that number. `session pr reply --thread <id>` answers one review
+in both cases. `show` on a number the forge does not list as an issue, a pull
+request for one, says that no issue has that number. `session pr reply --thread <id>` answers one review
 thread of the session's pull request; `session pr comments --json` gives each
 thread's id. An agent runs all of these without asking, as it already opens its
 pull request with `session pr open`: what it writes there is public on the

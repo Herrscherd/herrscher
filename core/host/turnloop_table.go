@@ -193,11 +193,15 @@ func (t *sessionTable) Interrupt(session string) bool {
 }
 
 func (t *sessionTable) Seed(session, task string) bool {
+	return t.SeedFrom(session, task, handoffSender{})
+}
+
+func (t *sessionTable) SeedFrom(session, task string, sender handoffSender) bool {
 	driver := t.lookup(session)
 	if driver == nil {
 		return false
 	}
-	return driver.Seed(task)
+	return driver.SeedFrom(task, sender)
 }
 
 func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {

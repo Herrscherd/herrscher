@@ -51,8 +51,21 @@ func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
+type handoffSender struct {
+	principal bool
+	vendor    string
+}
+
 func (d *sessionDriver) Seed(task string) bool {
-	return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID()}})
+	return d.SeedFrom(task, handoffSender{})
+}
+
+func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
+	return d.enqueue(queued{ev: handoffEvent(task, sender)})
+}
+
+func handoffEvent(task string, sender handoffSender) contracts.Event {
+	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Principal: sender.principal, Vendor: sender.vendor}
 }
 
 func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, bool) {

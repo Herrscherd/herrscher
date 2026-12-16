@@ -51,7 +51,7 @@ func newCohortWorld() *cohortWorld {
 		wt:          &fakeWTC{clean: true, branches: make(map[string]bool)},
 		refusedSeed: "lead-scripter",
 	}
-	seed := func(session, task string) bool {
+	seed := func(session, task string, _ handoffSender) bool {
 		if session == world.refusedSeed {
 			return false
 		}

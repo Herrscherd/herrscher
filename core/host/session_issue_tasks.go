@@ -36,25 +36,38 @@ func (w *prWatcher) readIssueTasks(ctx context.Context) {
 		if ctx.Err() != nil || reads == maxIssueTaskReadsPerRound {
 			return
 		}
-		key := issueTaskKeyOf(claim)
-		if last, ok := w.issueReads[key]; ok && now.Sub(last) < issueTasksEvery {
+		if !w.dueIssueRead(now, claim) {
 			continue
 		}
-		if !w.liveSession(claim.Session) {
-			continue
-		}
-		w.issueReads[key] = now
+		w.issueReads[issueTaskKeyOf(claim)] = now
 		reads++
-		if err := w.readIssueTask(ctx, claim); err != nil {
-			if limited, ok := errors.AsType[*contracts.ForgeRateLimitedError](err); ok {
-				w.holdIssueReads(now, limited.Reset)
-				return
-			}
-			if ctx.Err() == nil {
-				slog.Debug("session issue tasks not read", "session", claim.Session, "issue", claim.Number, "err", err)
-			}
+		if !w.readIssueTaskOrHold(ctx, now, claim) {
+			return
 		}
 	}
+}
+
+func (w *prWatcher) dueIssueRead(now time.Time, claim state.IssueClaim) bool {
+	last, read := w.issueReads[issueTaskKeyOf(claim)]
+	if read && now.Sub(last) < issueTasksEvery {
+		return false
+	}
+	return w.liveSession(claim.Session)
+}
+
+func (w *prWatcher) readIssueTaskOrHold(ctx context.Context, now time.Time, claim state.IssueClaim) bool {
+	err := w.readIssueTask(ctx, claim)
+	if err == nil {
+		return true
+	}
+	if limited, ok := errors.AsType[*contracts.ForgeRateLimitedError](err); ok {
+		w.holdIssueReads(now, limited.Reset)
+		return false
+	}
+	if ctx.Err() == nil {
+		slog.Debug("session issue tasks not read", "session", claim.Session, "issue", claim.Number, "err", err)
+	}
+	return true
 }
 
 func (w *prWatcher) forgetIssueReads(claims []state.IssueClaim) {

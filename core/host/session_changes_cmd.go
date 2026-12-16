@@ -42,9 +42,9 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 				return contracts.Result{}, err
 			}
 			if input.Bool(paramSummary) {
-				summary, err := sessiondiff.Summarize(ctx, dir, sess.Base)
-				if err != nil {
-					return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
+				summary, summaryErr := sessiondiff.Summarize(ctx, dir, sess.Base)
+				if summaryErr != nil {
+					return contracts.Result{}, localizeFailure(messages, language, params, summaryErr, sessionChangesFailures())
 				}
 				return marshalChanges(sessionChangesSummaryView{Session: name, BaseSource: baseSource(sess), Summary: summary})
 			}

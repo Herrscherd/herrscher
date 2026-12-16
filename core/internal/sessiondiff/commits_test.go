@@ -59,7 +59,11 @@ func TestCommitsListsTheBranchCommitsNewestFirst(t *testing.T) {
 	if newest.Author != "Ada Lovelace" {
 		t.Fatalf("Author = %q, want the author name without the address", newest.Author)
 	}
-	if want, _ := time.Parse(time.RFC3339, secondCommitDate); !newest.AuthoredAt.Equal(want) {
+	want, err := time.Parse(time.RFC3339, secondCommitDate)
+	if err != nil {
+		t.Fatalf("time.Parse(%q) error = %v", secondCommitDate, err)
+	}
+	if !newest.AuthoredAt.Equal(want) {
 		t.Fatalf("AuthoredAt = %v, want %v", newest.AuthoredAt, want)
 	}
 	if len(newest.SHA) != 40 || !strings.HasPrefix(newest.SHA, newest.ShortSHA) || len(newest.ShortSHA) < 7 {

@@ -293,12 +293,8 @@ func (r *Registry) Run(ctx context.Context, path []string, input contracts.Input
 	if input.Args == nil {
 		input.Args = make(map[string]string)
 	}
-	for _, param := range cmd.Params {
-		if param.Required {
-			if _, ok := input.Args[param.Name]; !ok {
-				return contracts.Result{}, usageFailure(r.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: key(cmd.Path), clitext.ParamName: param.Name})
-			}
-		}
+	if err := r.missingRequired(cmd.Path, cmd.Params, input.Args); err != nil {
+		return contracts.Result{}, err
 	}
 	return cmd.Run(ctx, input)
 }
@@ -406,7 +402,7 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 			index += consumed
 		}
 	}
-	return input, r.checkRequired(cmd, input)
+	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
 }
 
 func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input contracts.Input) (int, error) {
@@ -431,13 +427,13 @@ func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input 
 	}
 }
 
-func (r *Registry) checkRequired(cmd contracts.Cmd, input contracts.Input) error {
-	for _, param := range cmd.Params {
+func (r *Registry) missingRequired(path []string, params []contracts.Param, args map[string]string) error {
+	for _, param := range params {
 		if !param.Required {
 			continue
 		}
-		if _, ok := input.Args[param.Name]; !ok {
-			return usageFailure(r.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: strings.Join(cmd.Path, " "), clitext.ParamName: param.Name})
+		if _, ok := args[param.Name]; !ok {
+			return usageFailure(r.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: key(path), clitext.ParamName: param.Name})
 		}
 	}
 	return nil

@@ -34,22 +34,10 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, e
 		if len(rest) > 0 {
 			return path, contracts.Input{}, true, usageFailure(x.reg.messages, errTreeArguments, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(path, " "))})
 		}
-		if name, required := requiredParam(facts.Params); required {
-			return path, contracts.Input{}, true, usageFailure(x.reg.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: strings.Join(path, " "), clitext.ParamName: name})
-		}
-		return path, contracts.Input{}, true, nil
+		return path, contracts.Input{}, true, x.reg.missingRequired(path, facts.Params, nil)
 	}
 	path, input, ok := x.reg.resolve(args)
 	return path, input, ok, nil
-}
-
-func requiredParam(params []contracts.Param) (string, bool) {
-	for _, param := range params {
-		if param.Required {
-			return param.Name, true
-		}
-	}
-	return "", false
 }
 
 // Check refuses a mounted command whose path starts with a path listed by authz, exact or as a family prefix.

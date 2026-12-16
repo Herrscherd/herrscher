@@ -9,6 +9,13 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+type swapSeams struct {
+	afterSwap      func(file string)
+	beforeSettle   func(file string)
+	beforeExchange func(file string)
+	beforeRestore  func(file string)
+}
+
 func exchangeEntries(root, parent *os.Root, first, second string) error {
 	rootDir, err := root.Open(".")
 	if err != nil {
@@ -39,13 +46,13 @@ func (t *revertTemp) place(ctx context.Context, fingerprint string) error {
 	if err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
-	if err := t.requireHeldFolder(); err != nil {
+	if err = t.requireHeldFolder(); err != nil {
 		return err
 	}
 	if t.seams.beforeExchange != nil {
 		t.seams.beforeExchange(t.file)
 	}
-	if err := exchangeEntries(t.root, t.parent, t.name, t.base); err != nil {
+	if err = exchangeEntries(t.root, t.parent, t.name, t.base); err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
 	if t.seams.afterSwap != nil {

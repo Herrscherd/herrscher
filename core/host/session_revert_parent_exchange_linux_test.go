@@ -34,9 +34,9 @@ func TestSessionRevertKeepsTheOldContentWhenTheParentIsSwappedAfterTheExchange(t
 	work, hash := parentSwapFixture(t)
 	outside := t.TempDir()
 	writeFile(t, filepath.Join(outside, revertTracked), "seen\n")
-	seams := revertSeams{afterSwap: func(string) {
+	seams := revertSeams{swapSeams: swapSeams{afterSwap: func(string) {
 		swapParentForOutsideLink(t, work, outside)
-	}}
+	}}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
 	temps := revertTempsUnder(t, work)
@@ -94,9 +94,9 @@ func TestSessionRevertRefusesAParentSwappedForALinkInsideTheExchangeWindow(t *te
 	work, hash := parentSwapFixture(t)
 	outside := t.TempDir()
 	writeFile(t, filepath.Join(outside, revertTracked), "seen\n")
-	seams := revertSeams{beforeExchange: func(string) {
+	seams := revertSeams{swapSeams: swapSeams{beforeExchange: func(string) {
 		swapParentForOutsideLink(t, work, outside)
-	}}
+	}}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
 	if got := readRevertFile(t, filepath.Join(outside, revertTracked)); got != "seen\n" {

@@ -66,10 +66,7 @@ type revertSeams struct {
 	beforeRename      func(file string)
 	beforeRootHash    func(file string)
 	beforeRootOpen    func(file string)
-	afterSwap         func(file string)
-	beforeSettle      func(file string)
-	beforeExchange    func(file string)
-	beforeRestore     func(file string)
+	swapSeams
 }
 
 type sessionRevertView struct {

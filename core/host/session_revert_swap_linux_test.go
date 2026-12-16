@@ -60,7 +60,7 @@ func TestSessionRevertKeepsAWriteMadeAfterTheSwap(t *testing.T) {
 	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
 	seams := revertSeams{
 		beforeRename: func(path string) { writeFile(t, path, "editor\n") },
-		afterSwap:    func(path string) { writeFile(t, path, "late\n") },
+		swapSeams:    swapSeams{afterSwap: func(path string) { writeFile(t, path, "late\n") }},
 	}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
@@ -78,7 +78,7 @@ func TestSessionRevertKeepsAWriteMadeAfterTheSettle(t *testing.T) {
 	file := filepath.Join(work, revertTracked)
 	writeFile(t, file, "edited\n")
 	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
-	seams := revertSeams{beforeSettle: func(path string) { writeFile(t, path, "late\n") }}
+	seams := revertSeams{swapSeams: swapSeams{beforeSettle: func(path string) { writeFile(t, path, "late\n") }}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
 	temp := requireKeptRevert(t, err, clitext.SessionRevertLateWrite, work)
@@ -97,11 +97,11 @@ func TestSessionRevertKeepsTheConcurrentWriteWhenRestoreFails(t *testing.T) {
 	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
 	seams := revertSeams{
 		beforeRename: func(path string) { writeFile(t, path, "editor\n") },
-		beforeRestore: func(path string) {
+		swapSeams: swapSeams{beforeRestore: func(path string) {
 			if err := os.Chmod(filepath.Dir(path), 0o500); err != nil {
 				t.Fatal(err)
 			}
-		},
+		}},
 	}
 	t.Cleanup(func() {
 		if err := os.Chmod(work, 0o750); err != nil {

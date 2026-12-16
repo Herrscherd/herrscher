@@ -163,8 +163,9 @@ func IsolateGoCaches(tb testing.TB) {
 }
 
 func unsetGoCaches() (map[string]string, error) {
-	dirs := map[string]string{}
-	if isSet("GOMODCACHE") && isSet("GOCACHE") {
+	names := []string{"GOMODCACHE", "GOCACHE"}
+	dirs := make(map[string]string)
+	if !slices.ContainsFunc(names, isUnset) {
 		return dirs, nil
 	}
 	out, err := exec.CommandContext(context.Background(), "go", "env", "GOMODCACHE", "GOCACHE").Output()
@@ -172,19 +173,19 @@ func unsetGoCaches() (map[string]string, error) {
 		return nil, fmt.Errorf("go env: %w", err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) != 2 {
+	if len(lines) != len(names) {
 		return nil, fmt.Errorf("go env: %w", errGoEnvOutput)
 	}
-	for i, name := range []string{"GOMODCACHE", "GOCACHE"} {
-		if !isSet(name) {
-			dirs[name] = strings.TrimSpace(lines[i])
+	for position, name := range names {
+		if isUnset(name) {
+			dirs[name] = strings.TrimSpace(lines[position])
 		}
 	}
 	return dirs, nil
 }
 
-func isSet(name string) bool {
-	return os.Getenv(name) != ""
+func isUnset(name string) bool {
+	return os.Getenv(name) == ""
 }
 
 func removeStaleHomes() {

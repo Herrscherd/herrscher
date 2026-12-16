@@ -11894,7 +11894,7 @@
   {
     "id": "cli.state.err.session_title_invalid",
     "description": "Message of the state failure ErrSessionTitle, rendered at the operator boundary",
-    "other": "the session title must be at most 80 characters, on one line, without control characters"
+    "other": "the session title must be at most 80 characters, on one line, without control, invisible or bidirectional characters"
   },
   {
     "id": "cli.state.err.abbrev_invalid",

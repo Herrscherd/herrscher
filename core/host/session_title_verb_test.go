@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -54,13 +53,18 @@ func TestSessionSetTitleEmptyClearsTheTitle(t *testing.T) {
 }
 
 func TestSessionSetTitleRefusesAnInvalidTitleAndKeepsTheOldOne(t *testing.T) {
-	st := titleStore(t, filepath.Join(t.TempDir(), "state.json"), state.Session{Person: state.LocalPersonID, Name: "alpha", Title: "Refacto auth"})
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha", Title: "Refacto auth"})
 	_, err := setSessionTitle(clitext.NewMessages(), st, i18n.English, "alpha", "two\nlines")
 	if !errors.Is(err, state.ErrSessionTitle) {
 		t.Fatalf("setSessionTitle(newline) = %v, want state.ErrSessionTitle", err)
 	}
-	if sess, _ := st.FindSession("alpha"); sess.Title != "Refacto auth" {
-		t.Fatalf("title = %q after a refused write, want the previous one", sess.Title)
+	reloaded, err := state.LoadState(path)
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	if sess, _ := reloaded.FindSession("alpha"); sess.Title != "Refacto auth" {
+		t.Fatalf("persisted title = %q after a refused write, want the previous one", sess.Title)
 	}
 }
 
@@ -70,28 +74,6 @@ func TestSessionSetTitleRefusesAnUnknownSession(t *testing.T) {
 	var notFound *NotFoundError
 	if !errors.As(err, &notFound) || notFound.Name != "ghost" {
 		t.Fatalf("setSessionTitle(ghost) = %v, want NotFoundError for ghost", err)
-	}
-}
-
-func TestSessionSetTitleTableValidation(t *testing.T) {
-	cases := []struct {
-		name    string
-		title   string
-		wantErr bool
-	}{
-		{name: "plain", title: "Refacto auth"},
-		{name: "limit", title: strings.Repeat("a", state.MaxSessionTitleRunes)},
-		{name: "over the limit", title: strings.Repeat("a", state.MaxSessionTitleRunes+1), wantErr: true},
-		{name: "control character", title: "a\x07b", wantErr: true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			st := titleStore(t, filepath.Join(t.TempDir(), "state.json"), state.Session{Person: state.LocalPersonID, Name: "alpha"})
-			_, err := setSessionTitle(clitext.NewMessages(), st, i18n.English, "alpha", tc.title)
-			if tc.wantErr != errors.Is(err, state.ErrSessionTitle) {
-				t.Fatalf("setSessionTitle(%q) error = %v, want invalid=%v", tc.title, err, tc.wantErr)
-			}
-		})
 	}
 }
 

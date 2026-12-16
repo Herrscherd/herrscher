@@ -446,6 +446,7 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
 	sessions := st.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
+	bases := newRepoBases()
 	for idx := range sessions {
 		live := sessions[idx]
 		sum := folds.Summary(state.TranscriptPath(partDir, live.Name))
@@ -474,8 +475,8 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			Host:               live.Host,
 			Branch:             branch,
 			Account:            live.Account,
-			BranchCommits:      branchCommits(ctx, live, branch),
-			MessageCount:       messageCount(folds, state.TranscriptPath(partDir, live.Name)),
+			BranchCommits:      branchCommits(ctx, live, branch, bases),
+			MessageCount:       messageCount(ctx, folds, state.TranscriptPath(partDir, live.Name)),
 		})
 	}
 	return out

@@ -71,11 +71,11 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	}
 	switch entry.Role {
 	case "assistant":
-		t.Messages++
 		if entry.Ts != "" {
 			t.LastDone = entry.Ts
 		}
 		if shown := entry.ShownText(); shown != "" {
+			t.Messages++
 			t.LastReply = clipText(shown)
 		}
 		t.foldTurnDuration(entry)

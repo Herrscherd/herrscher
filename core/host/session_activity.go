@@ -7,11 +7,15 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-func messageCount(folds *transcripts.Cache, path string) *int {
+func messageCount(ctx context.Context, folds *transcripts.Cache, path string) *int {
+	if ctx.Err() != nil {
+		return nil
+	}
 	tally := folds.Tally(path)
 	if tally.Entries == 0 {
 		return nil
@@ -20,12 +24,49 @@ func messageCount(folds *transcripts.Cache, path string) *int {
 	return &count
 }
 
-func branchCommits(ctx context.Context, sess state.Session, branch string) *int {
+type repoBases struct {
+	resolved map[string]repoBaseResolution
+}
+
+type repoBaseResolution struct {
+	base string
+	err  error
+}
+
+func newRepoBases() *repoBases {
+	return &repoBases{resolved: make(map[string]repoBaseResolution)}
+}
+
+func (bases *repoBases) sessionBase(ctx context.Context, dir string, sess state.Session) (string, error) {
+	return sessionBaseWith(sess, func() (string, error) {
+		repo, err := gitCommonDir(ctx, dir)
+		if err != nil {
+			return "", err
+		}
+		hit, ok := bases.resolved[repo]
+		if !ok {
+			base, err := sessiondiff.ResolveBase(ctx, dir)
+			hit = repoBaseResolution{base: base, err: err}
+			bases.resolved[repo] = hit
+		}
+		return hit.base, hit.err
+	})
+}
+
+func gitCommonDir(ctx context.Context, dir string) (string, error) {
+	out, err := prGit(ctx, dir, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", gitReadError(err)
+	}
+	return out, nil
+}
+
+func branchCommits(ctx context.Context, sess state.Session, branch string, bases *repoBases) *int {
 	if sess.Host != "" || branch == "" {
 		return nil
 	}
 	dir := sessionDir(sess)
-	base, err := sessionGitBase(ctx, dir, sess)
+	base, err := bases.sessionBase(ctx, dir, sess)
 	if err != nil {
 		slog.Debug("session: base unknown, branch commits omitted", "session", sess.Name, "err", err)
 		return nil

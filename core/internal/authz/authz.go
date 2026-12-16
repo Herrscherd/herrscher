@@ -10,6 +10,7 @@ package authz
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -66,6 +67,10 @@ func (r *Role) UnmarshalText(text []byte) error {
 	return nil
 }
 
+func (r Role) valid() bool {
+	return r >= RoleOwner && r <= RoleNone
+}
+
 // ParseRole is the only way in from a stored name. The empty name is RoleNone;
 // any other name that is not a role is an error, never a fallback.
 func ParseRole(name string) (Role, error) {
@@ -79,6 +84,8 @@ func ParseRole(name string) (Role, error) {
 	}
 	return 0, fmt.Errorf("%w: %q", ErrUnknownRole, name)
 }
+
+const noneName = "none"
 
 type holderKind uint8
 
@@ -96,7 +103,11 @@ type Holder struct {
 }
 
 // Human is a human holding role. Human(RoleNone) is a human with no assignment.
+// A value that is not a role is refused as the zero Holder, which runs nothing.
 func Human(role Role) Holder {
+	if !role.valid() {
+		return Holder{}
+	}
 	return Holder{kind: holdsHuman, role: role}
 }
 
@@ -110,10 +121,14 @@ func Steward() Holder {
 	return Holder{kind: holdsSteward}
 }
 
-// String is the name of the holder in messages: a role's name, agent or steward.
+// String is the name of the holder in messages: a role's name, none for a
+// human with no assignment, agent or steward.
 func (h Holder) String() string {
 	switch h.kind {
 	case holdsHuman:
+		if h.role == RoleNone {
+			return noneName
+		}
 		return h.role.String()
 	case holdsAgent:
 		return "agent"
@@ -595,14 +610,35 @@ func match(pattern, verb string) bool {
 	return false
 }
 
-// ParseAssignment is the only way in from a stored assignment. A session can
-// hold steward alone; a human holds a grantable role.
+// ParseSessionHolder is the only way in from a stored name for a session.
+func ParseSessionHolder(name string) (Holder, error) {
+	switch name {
+	case Steward().String():
+		return Steward(), nil
+	case Agent().String():
+		return Agent(), nil
+	}
+	return Holder{}, fmt.Errorf("%w: %q is not a session holder", ErrUnknownRole, name)
+}
+
+// GrantableToSession reports whether an operator may grant holder to a session:
+// steward alone. A session that holds nothing is an agent, not a grant.
+func GrantableToSession(holder Holder) bool {
+	return holder == Steward()
+}
+
+// ParseAssignment is the only way in from a stored assignment. A session holds
+// only what GrantableToSession allows; a human holds a grantable role.
 func ParseAssignment(principal, name string) (Holder, error) {
 	if strings.HasPrefix(principal, SessionPrefix) {
-		if name == Steward().String() {
-			return Steward(), nil
+		holder, err := ParseSessionHolder(name)
+		if err != nil {
+			return Holder{}, err
 		}
-		return Holder{}, fmt.Errorf("%w: a session cannot hold %q", ErrUnknownRole, name)
+		if !GrantableToSession(holder) {
+			return Holder{}, fmt.Errorf("%w: a session cannot hold %q", ErrUnknownRole, name)
+		}
+		return holder, nil
 	}
 	role, err := ParseRole(name)
 	if err != nil {
@@ -617,8 +653,8 @@ func ParseAssignment(principal, name string) (Holder, error) {
 // ParseAssignments parses the whole assignment table, failing on the first entry that is not valid.
 func ParseAssignments(raw map[string]string) (map[string]Holder, error) {
 	out := make(map[string]Holder, len(raw))
-	for principal, name := range raw {
-		holder, err := ParseAssignment(principal, name)
+	for _, principal := range slices.Sorted(maps.Keys(raw)) {
+		holder, err := ParseAssignment(principal, raw[principal])
 		if err != nil {
 			return nil, err
 		}

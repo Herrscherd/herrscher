@@ -1429,3 +1429,35 @@ func TestRoleNoneAllowsAnUnnamedReadOnlyCall(t *testing.T) {
 		t.Fatalf("a call naming no identity was refused on a read-only verb: %+v", why)
 	}
 }
+
+func TestAHumanOutsideTheRolesIsNoHolder(t *testing.T) {
+	for _, role := range []Role{0, Role(9)} {
+		if got := Human(role); got != (Holder{}) {
+			t.Fatalf("Human(%d) = %v, want the zero holder that runs nothing", role, got)
+		}
+	}
+	if Human(RoleNone) == (Holder{}) {
+		t.Fatal("a human with no assignment is the zero holder")
+	}
+}
+
+func TestTheNoneHolderIsNamedNone(t *testing.T) {
+	if got := Human(RoleNone).String(); got != "none" {
+		t.Fatalf("Human(RoleNone).String() = %q, want none", got)
+	}
+}
+
+func TestGrantableToSessionIsStewardAlone(t *testing.T) {
+	for _, name := range []string{"steward", "agent"} {
+		holder, err := ParseSessionHolder(name)
+		if err != nil {
+			t.Fatalf("ParseSessionHolder(%q): %v", name, err)
+		}
+		if got, want := GrantableToSession(holder), name == "steward"; got != want {
+			t.Fatalf("GrantableToSession(%q) = %v, want %v", name, got, want)
+		}
+	}
+	if _, err := ParseSessionHolder("owner"); !errors.Is(err, ErrUnknownRole) {
+		t.Fatalf("ParseSessionHolder(owner) = %v, want ErrUnknownRole", err)
+	}
+}

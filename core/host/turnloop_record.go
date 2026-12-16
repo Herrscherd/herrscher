@@ -125,13 +125,14 @@ func hasTurnUsage(event contracts.Event) bool {
 	return event.TokensIn != 0 || event.Tokens != 0 || event.CacheRead != 0 || event.CacheCreate != 0 || event.Cost != 0
 }
 
-func (d *sessionDriver) recordEntry(role, text, shown string, cost float64, turn turnUsage) error {
+func (d *sessionDriver) recordEntry(role, origin, text, shown string, cost float64, turn turnUsage) error {
 	if d.sink.Transcript == nil || (text == "" && shown == "" && len(turn.Tools) == 0) {
 		return nil
 	}
 	entry := state.TranscriptEntry{
 		Ts:          time.Now().UTC().Format(time.RFC3339),
 		Role:        role,
+		Origin:      origin,
 		Text:        text,
 		TurnID:      d.currentTurnID(),
 		Cost:        cost,

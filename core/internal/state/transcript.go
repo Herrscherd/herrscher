@@ -27,6 +27,7 @@ type TranscriptEntry struct {
 	Cost      float64 `json:"cost,omitempty"`
 	Kind      string  `json:"kind,omitempty"`
 	TurnID    string  `json:"turn,omitempty"`
+	Origin    string  `json:"origin,omitempty"`
 	// Per-turn usage, present on assistant entries. TokensOut is the turn's
 	// output tokens; TokensIn the input; CacheRead/CacheCreate the prompt-cache
 	// read/creation tokens; DurMs the turn's wall-clock duration in ms. All

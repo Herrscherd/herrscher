@@ -342,6 +342,19 @@ not refuse a branch checked out by a worktree created in the gap between the
 check and the delete, so the checked-out test is made just before the delete and
 is not atomic with it.
 
+## The transcript of a session
+
+`herrscher session log --name <session> --json` returns the newest entries of the session's transcript in file order, oldest first, as a JSON array. The entries of a session are capped at 200 by default, and `--limit` gives another cap.
+
+Each entry is an object with these keys:
+
+- `ts`: the time the entry was recorded, in RFC 3339 UTC.
+- `role`: `user`, `assistant` or `notice`.
+- `origin`: on a `user` entry, the gateway that brought the message, such as `discord` or `telegram`. The key is absent when the origin is not known: a message sent by `session send` without `--origin`, a handoff or a seed, and every entry written before this key existed. Assistant and notice entries never carry it.
+- `text`: the text of the entry. `displayed`: the text the human saw, present only when it differs from `text`.
+
+Transcripts written before `origin` existed stay readable: their entries simply have no `origin` key.
+
 ## The state file
 
 `state.json` is a JSON document that the daemon reads at start and writes on

@@ -92,11 +92,7 @@ func (t *sessionTable) register(name string, driver *sessionDriver) {
 	}
 }
 
-type rebindStore interface {
-	FindSession(name string) (state.Session, bool)
-}
-
-func (t *sessionTable) Rebind(store rebindStore, name string) bool {
+func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	t.rebindMu.Lock()
 	defer t.rebindMu.Unlock()
 	t.mu.Lock()

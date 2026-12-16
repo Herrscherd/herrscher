@@ -2,11 +2,10 @@ package sessiondiff
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 // Distance returns how many commits HEAD of the worktree at dir has beyond base (ahead) and how many base has beyond HEAD (behind).
@@ -45,8 +44,18 @@ func HeadTime(ctx context.Context, dir string) (int64, error) {
 	return last, nil
 }
 
-// DeleteBranch removes the local branch name from the repository at dir, and git itself refuses a branch checked out in a worktree.
-func DeleteBranch(ctx context.Context, dir, name string) error {
-	_, err := gitRaw(ctx, dir, "branch", "-D", gitenv.EndOfOptions, name)
+// ErrBranchMoved reports that a branch no longer points to the commit it was checked at, so it was kept.
+var ErrBranchMoved = errors.New("branch moved before its deletion")
+
+// DeleteBranch removes the local branch name from the repository at dir only while it still points to commit; the caller must refuse a branch checked out in a worktree, since update-ref does not.
+func DeleteBranch(ctx context.Context, dir, name, commit string) error {
+	ref := "refs/heads/" + name
+	_, err := gitRaw(ctx, dir, "update-ref", "-d", ref, commit)
+	if err == nil {
+		return nil
+	}
+	if current, exists := resolveCommit(ctx, dir, ref); !exists || current != commit {
+		return ErrBranchMoved
+	}
 	return err
 }

@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -51,9 +52,15 @@ func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, s
 }
 
 func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, error) {
+	if err := gitref.CheckBranch(name); err != nil {
+		return clitext.WorktreeDeleteBranchBadName, nil
+	}
 	base, err := sessiondiff.ResolveBase(ctx, dir)
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return clitext.WorktreeDeleteBranchNoBase, nil
+	}
+	if errors.Is(err, sessiondiff.ErrStaleBase) {
+		return clitext.WorktreeBaseStale, nil
 	}
 	if err != nil {
 		return "", err
@@ -65,13 +72,6 @@ func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, err
 	if !found {
 		return clitext.WorktreeDeleteBranchUnknown, nil
 	}
-	current, err := sessiondiff.Branch(ctx, dir)
-	if err != nil {
-		return "", err
-	}
-	if name == current {
-		return clitext.WorktreeDeleteBranchCurrent, nil
-	}
 	checkedOut, err := sessiondiff.CheckedOutBranches(ctx, dir)
 	if err != nil {
 		return "", err
@@ -82,5 +82,9 @@ func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, err
 	if !branch.IsMerged() {
 		return clitext.WorktreeDeleteBranchNotMerged, nil
 	}
-	return "", sessiondiff.DeleteBranch(ctx, dir, name)
+	err = sessiondiff.DeleteBranch(ctx, dir, name, branch.Commit)
+	if errors.Is(err, sessiondiff.ErrBranchMoved) {
+		return clitext.WorktreeDeleteBranchMoved, nil
+	}
+	return "", err
 }

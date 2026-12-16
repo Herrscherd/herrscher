@@ -6219,11 +6219,6 @@
     "other": "la branche {{.Name}} n'est pas une branche locale du dépôt"
   },
   {
-    "id": "cli.worktree.delete_branch.current",
-    "description": "Erreur : la branche est extraite dans la copie principale et ne peut pas être supprimée",
-    "other": "la branche {{.Name}} est extraite et ne peut pas être supprimée"
-  },
-  {
     "id": "cli.worktree.delete_branch.checked_out",
     "description": "Erreur : la branche est extraite dans un worktree et ne peut pas être supprimée",
     "other": "la branche {{.Name}} est extraite dans un worktree et ne peut pas être supprimée"
@@ -6237,6 +6232,21 @@
     "id": "cli.worktree.delete_branch.no_base",
     "description": "Erreur : aucune branche de base n'est connue pour vérifier la fusion",
     "other": "aucune branche de base n'est connue, {{.Name}} ne peut pas être vérifiée comme fusionnée"
+  },
+  {
+    "id": "cli.worktree.base_stale",
+    "description": "Erreur : la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée",
+    "other": "la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée ; réinitialisez-la avec git remote set-head origin -a"
+  },
+  {
+    "id": "cli.worktree.delete_branch.bad_name",
+    "description": "Erreur : le nom n'est pas un nom de branche valide, la branche est donc refusée",
+    "other": "la branche {{.Name}} n'est pas un nom de branche valide et ne peut pas être supprimée"
+  },
+  {
+    "id": "cli.worktree.delete_branch.moved",
+    "description": "Erreur : la branche a bougé entre sa vérification et sa suppression, elle est donc conservée",
+    "other": "la branche {{.Name}} a bougé pendant la vérification, elle est donc conservée"
   },
   {
     "id": "cli.help.cmd.session.pr.show",

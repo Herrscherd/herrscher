@@ -1,6 +1,7 @@
 package sessiondiff
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -8,19 +9,28 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 )
 
-func TestResolveBaseSkipsOriginHeadThatDoesNotResolve(t *testing.T) {
+func TestResolveBaseRefusesAnOriginHeadThatNamesNoCommitInsteadOfFallingBack(t *testing.T) {
 	dir := newRepo(t)
 	runGit(t, dir, "update-ref", "refs/remotes/origin/main", "refs/heads/main")
 	runGit(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
 
 	base, err := ResolveBase(t.Context(), dir)
-	if err != nil {
-		t.Fatal(err)
+	if !errors.Is(err, ErrStaleBase) {
+		t.Fatalf("base = %q, err = %v, want ErrStaleBase", base, err)
 	}
-	if base != "main" {
-		t.Fatalf("base = %q, want main", base)
+}
+
+func TestResolveBaseRefusesAnOriginHeadThatLooksLikeAFlagWithoutProbingGit(t *testing.T) {
+	dir := newRepo(t)
+	runGit(t, dir, "update-ref", "refs/heads/--output=evil", "refs/heads/main")
+	runGit(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/--output=evil")
+
+	base, err := ResolveBase(t.Context(), dir)
+	if !errors.Is(err, gitref.ErrLooksLikeFlag) {
+		t.Fatalf("base = %q, err = %v, want gitref.ErrLooksLikeFlag", base, err)
 	}
 }
 
@@ -51,6 +61,33 @@ func TestLocalBranchesComparesAgainstBaseNamedWithPrintfCharacters(t *testing.T)
 	for _, b := range branches {
 		if !b.Compared {
 			t.Fatalf("branch %s not compared against %q", b.Name, base)
+		}
+	}
+}
+
+func TestLocalBranchesFormatsTheResolvedCommitNotTheBaseName(t *testing.T) {
+	dir := newRepo(t)
+	odd := "origin/we%ird)%(refname)"
+	runGit(t, dir, "update-ref", "refs/remotes/"+odd, "refs/heads/main")
+	commit := strings.TrimSpace(runGit(t, dir, "rev-parse", "refs/heads/main"))
+
+	var formatted []string
+	original := aheadBehindAtom
+	aheadBehindAtom = func(arg string) string {
+		formatted = append(formatted, arg)
+		return original(arg)
+	}
+	t.Cleanup(func() { aheadBehindAtom = original })
+
+	if _, _, err := LocalBranches(t.Context(), dir, odd); err != nil {
+		t.Fatal(err)
+	}
+	if len(formatted) == 0 {
+		t.Fatal("the ahead-behind atom was never formatted")
+	}
+	for _, arg := range formatted {
+		if arg != commit {
+			t.Fatalf("atom formatted with %q, want the resolved commit %q", arg, commit)
 		}
 	}
 }

@@ -87,3 +87,51 @@ func TestWorktreeDeleteBranchRefusesABranchCheckedOutInAWorktree(t *testing.T) {
 		t.Fatal("checked-out branch disappeared")
 	}
 }
+
+func TestWorktreeDeleteBranchRefusesANameThatIsNotAValidRef(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	for _, name := range []string{"alpha@{0}", "alpha~1"} {
+		key, err := deleteMergedBranch(t.Context(), repo, name)
+		if err != nil || key != clitext.WorktreeDeleteBranchBadName {
+			t.Fatalf("deleteMergedBranch(%q) = %q, %v, want %q", name, key, err, clitext.WorktreeDeleteBranchBadName)
+		}
+	}
+}
+
+func TestWorktreeDeleteBranchRefusesWhenNoBaseIsKnown(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "branch", "merged")
+	gitIn(t.Context(), t, repo, "branch", "-m", "main", "trunk")
+
+	key, err := deleteMergedBranch(t.Context(), repo, "merged")
+	if err != nil || key != clitext.WorktreeDeleteBranchNoBase {
+		t.Fatalf("deleteMergedBranch = %q, %v, want %q", key, err, clitext.WorktreeDeleteBranchNoBase)
+	}
+	if !slices.Contains(localBranchNames(t, st), "merged") {
+		t.Fatal("branch deleted without any known base")
+	}
+}
+
+func TestWorktreeDeleteBranchRefusesWhenOriginHeadNamesNoCommit(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "branch", "merged")
+	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
+
+	key, err := deleteMergedBranch(t.Context(), repo, "merged")
+	if err != nil || key != clitext.WorktreeBaseStale {
+		t.Fatalf("deleteMergedBranch = %q, %v, want %q", key, err, clitext.WorktreeBaseStale)
+	}
+}
+
+func TestWorktreeDeleteBranchRefusesTheBranchOfTheMainCheckout(t *testing.T) {
+	workspace, _ := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+
+	key, err := deleteMergedBranch(t.Context(), repo, "main")
+	if err != nil || key != clitext.WorktreeDeleteBranchCheckedOut {
+		t.Fatalf("deleteMergedBranch(main) = %q, %v, want %q", key, err, clitext.WorktreeDeleteBranchCheckedOut)
+	}
+}

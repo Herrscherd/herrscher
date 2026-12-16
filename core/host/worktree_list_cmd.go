@@ -36,6 +36,8 @@ type worktreeEntry struct {
 	Dirty   bool    `json:"dirty"`
 	Merged  *bool   `json:"merged"`
 
+	BaseStale bool `json:"baseStale"`
+
 	Ahead        *int   `json:"ahead"`
 	Behind       *int   `json:"behind"`
 	Size         *int64 `json:"size"`
@@ -137,6 +139,7 @@ type describedWorktree struct {
 
 func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate, log *slog.Logger) ([]worktreeEntry, error) {
 	bases := newBaseResolver()
+	budget := worktree.NewEntryBudget(worktree.TotalUsageEntries)
 	results := make([]describedWorktree, len(candidates))
 	slots := make(chan struct{}, worktreeListParallelism)
 	var group sync.WaitGroup
@@ -144,7 +147,7 @@ func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candi
 		group.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			entry, listed, err := describeWorktree(ctx, worktrees, bases, candidate, log)
+			entry, listed, err := describeWorktree(ctx, worktrees, bases, budget, candidate, log)
 			results[index] = describedWorktree{entry: entry, listed: listed, err: err}
 		})
 	}
@@ -189,7 +192,7 @@ func (r *baseResolver) resolve(ctx context.Context, repo, path string) (string, 
 	return slot.name, slot.err
 }
 
-func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *baseResolver, candidate worktreeCandidate, log *slog.Logger) (worktreeEntry, bool, error) {
+func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *baseResolver, budget *worktree.EntryBudget, candidate worktreeCandidate, log *slog.Logger) (worktreeEntry, bool, error) {
 	_, err := os.Stat(candidate.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session, Missing: true}, true, nil
@@ -208,7 +211,7 @@ func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases 
 		}
 		return brokenEntry(candidate), true, nil
 	}
-	entry, err := fillWorktree(ctx, worktrees, bases, candidate)
+	entry, err := fillWorktree(ctx, worktrees, bases, budget, candidate)
 	if err == nil {
 		return entry, true, nil
 	}
@@ -235,7 +238,7 @@ func brokenEntry(candidate worktreeCandidate) worktreeEntry {
 	return worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session, Broken: true}
 }
 
-func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *baseResolver, candidate worktreeCandidate) (worktreeEntry, error) {
+func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *baseResolver, budget *worktree.EntryBudget, candidate worktreeCandidate) (worktreeEntry, error) {
 	entry := worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session}
 	branch, err := sessiondiff.Branch(ctx, candidate.path)
 	if err != nil {
@@ -250,7 +253,7 @@ func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *bas
 		return entry, err
 	}
 	entry.Branch, entry.Head, entry.Dirty = branch, head, !clean
-	usage, err := worktree.DiskUsage(candidate.path, worktree.DefaultUsageEntries)
+	usage, err := worktree.DiskUsage(ctx, candidate.path, worktree.DefaultUsageEntries, budget)
 	if err != nil {
 		return entry, err
 	}
@@ -263,6 +266,10 @@ func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *bas
 		entry.FreeSince = &freeSince
 	}
 	base, err := bases.resolve(ctx, candidate.repo, candidate.path)
+	if errors.Is(err, sessiondiff.ErrStaleBase) {
+		entry.BaseStale = true
+		return entry, nil
+	}
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return entry, nil
 	}

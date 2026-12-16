@@ -6234,11 +6234,6 @@
     "other": "branch {{.Name}} is not a local branch of the repository"
   },
   {
-    "id": "cli.worktree.delete_branch.current",
-    "description": "Error: the branch is checked out in the main checkout and cannot be deleted",
-    "other": "branch {{.Name}} is checked out and cannot be deleted"
-  },
-  {
     "id": "cli.worktree.delete_branch.checked_out",
     "description": "Error: the branch is checked out in a worktree and cannot be deleted",
     "other": "branch {{.Name}} is checked out in a worktree and cannot be deleted"
@@ -6252,6 +6247,21 @@
     "id": "cli.worktree.delete_branch.no_base",
     "description": "Error: no base branch is known to check that the branch is merged",
     "other": "no base branch is known, so {{.Name}} cannot be checked as merged"
+  },
+  {
+    "id": "cli.worktree.base_stale",
+    "description": "Error: origin's default branch names no commit, so no base is used",
+    "other": "origin's default branch names no commit, so no base is used; reset it with git remote set-head origin -a"
+  },
+  {
+    "id": "cli.worktree.delete_branch.bad_name",
+    "description": "Error: the name is not a valid branch name, so the branch is refused",
+    "other": "branch {{.Name}} is not a valid branch name and cannot be deleted"
+  },
+  {
+    "id": "cli.worktree.delete_branch.moved",
+    "description": "Error: the branch moved between its check and its deletion, so it is kept",
+    "other": "branch {{.Name}} moved while it was checked, so it is kept"
   },
   {
     "id": "cli.help.cmd.session.pr.show",

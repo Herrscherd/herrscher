@@ -23,6 +23,7 @@ var aheadBehindAtom = func(commit string) string {
 type LocalBranch struct {
 	Name       string
 	LastCommit int64
+	Commit     string
 	Compared   bool
 	Ahead      int
 	Behind     int
@@ -43,16 +44,17 @@ func LocalBranches(ctx context.Context, dir, base string) ([]LocalBranch, bool, 
 	return branches, truncated, err
 }
 
+// BranchDistance measures the local branch name against base at the commit it points to, which it returns, and reports whether the branch exists.
 func BranchDistance(ctx context.Context, dir, base, name string) (LocalBranch, bool, error) {
-	ref := "refs/heads/" + name
-	if _, exists := resolveCommit(ctx, dir, ref); !exists {
+	commit, exists := resolveCommit(ctx, dir, "refs/heads/"+name)
+	if !exists {
 		return LocalBranch{}, false, nil
 	}
-	ahead, behind, err := countDistance(ctx, dir, base, ref)
+	ahead, behind, err := countDistance(ctx, dir, base, commit)
 	if err != nil {
 		return LocalBranch{}, false, err
 	}
-	return LocalBranch{Name: name, Compared: true, Ahead: ahead, Behind: behind}, true, nil
+	return LocalBranch{Name: name, Commit: commit, Compared: true, Ahead: ahead, Behind: behind}, true, nil
 }
 
 func resolveCommit(ctx context.Context, dir, base string) (string, bool) {

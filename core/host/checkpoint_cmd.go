@@ -44,7 +44,7 @@ var (
 	errRewindNeedsDaemon = localized.NewSentinel(clitext.HostFaultRewindNeedsDaemon, "session rewind is only available from the running daemon")
 	errForkNeedsDaemon   = localized.NewSentinel(clitext.HostFaultForkNeedsDaemon, "session fork is only available from the running daemon")
 	errCheckpointNumber  = localized.NewSentinel(clitext.HostFaultCheckpointNumber, "checkpoint number must be a positive integer")
-	errNotCheckpointable = localized.NewSentinel(clitext.HostFaultNotCheckpointable, "has no checkpoints: it runs in no worktree of its own")
+	errNotCheckpointable = localized.NewSentinel(clitext.HostFaultNotCheckpointable, "has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host")
 	errForkNoWorktree    = localized.NewSentinel(clitext.HostFaultForkNoWorktree, "the new session has no worktree")
 )
 
@@ -97,19 +97,19 @@ type checkpointView struct {
 
 func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) []contracts.Cmd {
 	return []contracts.Cmd{
-		checkpointsVerb(sessions.messages, cliMessages, lang, sessionStore, &sessions.checkpoints),
+		checkpointsVerb(cliMessages, lang, sessionStore, &sessions.checkpoints),
 		rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions, models),
 		undoVerb(sessions.messages, cliMessages, lang, sessionStore, sessions),
 		forkVerb(),
 	}
 }
 
-func checkpointsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
+func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
 	return contracts.New(nsSession, verbCheckpoints).Reads().
 		Help(clitext.CmdHelpSessionCheckpoints).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+			sess, err := checkpointSession(sessionStore, input.Get(paramName))
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -204,7 +204,7 @@ func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang langua
 		Help(clitext.CmdHelpSessionUndo).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+			sess, err := checkpointSession(sessionStore, input.Get(paramName))
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -247,7 +247,7 @@ func (h *hub) forkSession(ctx context.Context, input contracts.Input) (string, e
 }
 
 func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *ModelDiscovery, input contracts.Input) (string, error) {
-	source, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+	source, err := checkpointSession(sessionStore, input.Get(paramName))
 	if err != nil {
 		return "", err
 	}
@@ -388,19 +388,39 @@ func checkpointable(sess state.Session) bool {
 	return sess.Worktree != "" && !sess.Scratch && sess.Host == ""
 }
 
-func checkpointSession(messages *hostMessages, sessionStore *state.State, name string) (state.Session, error) {
+func checkpointSession(sessionStore *state.State, name string) (state.Session, error) {
 	sess, ok := sessionStore.FindSession(name)
 	if !ok {
 		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if !checkpointable(sess) {
-		return state.Session{}, wrapHost(messages, errNotCheckpointable, msgSessionRefused, map[string]any{nameParam: name})
+		return state.Session{}, &sessionNotCheckpointableError{Name: name}
 	}
 	return sess, nil
 }
 
+type sessionNotCheckpointableError struct {
+	Name string
+}
+
+func (e *sessionNotCheckpointableError) Error() string {
+	return fmt.Sprintf("session %q %s", e.Name, errNotCheckpointable.Error())
+}
+
+func (e *sessionNotCheckpointableError) Unwrap() error {
+	return errNotCheckpointable
+}
+
+func (e *sessionNotCheckpointableError) Notice() contracts.Notice {
+	return namedNotice(contracts.CodeSessionNotCheckpointable, e.Name)
+}
+
+func (e *sessionNotCheckpointableError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgSessionNotCheckpointable, map[string]any{nameParam: e.Name})
+}
+
 func checkpointTarget(messages *hostMessages, sessionStore *state.State, input contracts.Input) (state.Session, int, error) {
-	sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
+	sess, err := checkpointSession(sessionStore, input.Get(paramName))
 	if err != nil {
 		return state.Session{}, 0, err
 	}

@@ -148,6 +148,11 @@
     "other": "la session \"{{.Name}}\""
   },
   {
+    "id": "session.not_checkpointable",
+    "description": "Une session qui ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte n'a pas de points de contrôle, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
+  },
+  {
     "id": "session.turn_in_flight",
     "description": "A session whose rewind is refused while one of its turns runs, Name names the session",
     "other": "la session \"{{.Name}}\" a un tour en cours : interrompez-le (échap) avant de revenir en arrière"

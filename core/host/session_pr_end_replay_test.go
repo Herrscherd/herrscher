@@ -211,7 +211,8 @@ func TestHeldEndIsAnnouncedByTheFirstRoundAfterTheBind(t *testing.T) {
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
-	watcher := &prWatcher{prs: prs, store: st}
+	watcher := newPRWatchTestWatcher(t, st, nil, &prWatchTestClock{now: time.Unix(0, 0)})
+	watcher.prs = prs
 
 	watcher.round(t.Context())
 	if held := heldEndCount(notices); held != 1 {

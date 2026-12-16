@@ -18,10 +18,14 @@ type IssueWatch struct {
 	Revision contracts.Revision `json:"revision,omitempty"`
 }
 
-// TakenIssue is an issue that already opened the session Session.
+// TakenIssue is an issue that the session Session opened at At, with its task boxes as last read.
 type TakenIssue struct {
-	Number  int    `json:"number"`
-	Session string `json:"session"`
+	Number  int       `json:"number"`
+	Session string    `json:"session"`
+	At      time.Time `json:"at,omitzero"`
+	Read    bool      `json:"read,omitempty"`
+	Checked int       `json:"checked,omitempty"`
+	Total   int       `json:"total,omitempty"`
 }
 
 // IssueTriggerState is the issue trigger record of one repository: a watch per filter
@@ -94,10 +98,31 @@ func (s *State) ClaimIssue(repo string, number int, session string) (bool, error
 }
 
 func takeIssueLocked(record *IssueTriggerState, number int, session string) {
-	record.Taken = append(record.Taken, TakenIssue{Number: number, Session: session})
+	record.Taken = append(record.Taken, TakenIssue{Number: number, Session: session, At: time.Now()})
 	if overflow := len(record.Taken) - maxTakenIssues; overflow > 0 {
 		record.Taken = slices.Delete(record.Taken, 0, overflow)
 	}
+}
+
+// SetIssueTasks records the task boxes read from the body of issue number of repo, or does nothing when no session took it.
+func (s *State) SetIssueTasks(repo string, number, checked, total int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.issueTriggerIndexLocked(repo)
+	if !ok {
+		return nil
+	}
+	takenIdx := slices.IndexFunc(s.IssueTriggers[idx].Taken, func(taken TakenIssue) bool { return taken.Number == number })
+	if takenIdx < 0 {
+		return nil
+	}
+	taken := &s.IssueTriggers[idx].Taken[takenIdx]
+	if taken.Read && taken.Checked == checked && taken.Total == total {
+		return nil
+	}
+	previous := *taken
+	taken.Read, taken.Checked, taken.Total = true, checked, total
+	return s.saveOrRevertLocked(func() { s.IssueTriggers[idx].Taken[takenIdx] = previous })
 }
 
 // ReleaseIssue forgets that issue number of repo was taken, after its session failed
@@ -142,11 +167,32 @@ func (s *State) SessionNamed(name string) bool {
 	return false
 }
 
-// IssueClaim is one issue claim: the session that the issue opened, and the repository it belongs to.
+// IssueClaim is an issue that a session opened, with its task boxes as last read when Read is set.
 type IssueClaim struct {
 	Repo    string
 	Number  int
 	Session string
+	Read    bool
+	Checked int
+	Total   int
+}
+
+// IssueClaimOf returns the most recent issue claim that session took, if any.
+func (s *State) IssueClaimOf(session string) (IssueClaim, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var latest IssueClaim
+	var latestAt time.Time
+	found := false
+	for _, record := range s.IssueTriggers {
+		for _, taken := range record.Taken {
+			if taken.Session != session || (found && taken.At.Before(latestAt)) {
+				continue
+			}
+			latest, latestAt, found = claimOf(record.Repo, taken), taken.At, true
+		}
+	}
+	return latest, found
 }
 
 // IssueClaims returns every issue claim of every repository.
@@ -156,8 +202,12 @@ func (s *State) IssueClaims() []IssueClaim {
 	var claims []IssueClaim
 	for _, record := range s.IssueTriggers {
 		for _, taken := range record.Taken {
-			claims = append(claims, IssueClaim{Repo: record.Repo, Number: taken.Number, Session: taken.Session})
+			claims = append(claims, claimOf(record.Repo, taken))
 		}
 	}
 	return claims
+}
+
+func claimOf(repo string, taken TakenIssue) IssueClaim {
+	return IssueClaim{Repo: repo, Number: taken.Number, Session: taken.Session, Read: taken.Read, Checked: taken.Checked, Total: taken.Total}
 }

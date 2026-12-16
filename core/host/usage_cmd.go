@@ -103,6 +103,7 @@ type usageSource struct {
 	mu            sync.Mutex
 	reported      map[string]bool
 	defaultVendor func() string
+	projectCounts func() []contracts.AccountProjects
 }
 
 func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
@@ -238,6 +239,7 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 	now := s.ledger.LocalNow()
 	spend, notes := s.spend(views.ranged, query, now)
 	limits := <-read
+	s.countProjects(limits)
 	tallied := usage.AttachTallies(limits, views.week)
 	if tallied && views.weekErr != nil {
 		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)
@@ -332,6 +334,19 @@ func (s *usageSource) withTranscripts(kept []usage.Record, query usageQuery, sin
 		pending:    !view.Scanned,
 		unreadable: view.Unreadable,
 		priced:     !book.Empty() || len(view.Records) == 0,
+	}
+}
+
+func (s *usageSource) countProjects(limits []usage.AccountLimits) {
+	if s.projectCounts == nil {
+		return
+	}
+	counts := make(map[usage.AccountKey]int)
+	for _, count := range s.projectCounts() {
+		counts[usage.AccountKey{Vendor: count.Vendor, Account: count.Account}] = count.ProjectCount
+	}
+	for index := range limits {
+		limits[index].ProjectCount = counts[usage.AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}]
 	}
 }
 

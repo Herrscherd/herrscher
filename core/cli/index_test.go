@@ -95,3 +95,35 @@ func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 		t.Fatalf("Index.Resolve = %v, %v, registry resolve = %v, %v", gotPath, gotOK, wantPath, wantOK)
 	}
 }
+
+func mountedLeafWithRequiredParam(t *testing.T) *Registry {
+	t.Helper()
+	reg := NewRegistry(clitext.NewMessages())
+	probe, err := contracts.ParseName("probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := contracts.ParseName("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Param("name", "probe.name", true)
+	if err := reg.Mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatalf("Mount: %v", err)
+	}
+	return reg
+}
+
+func TestIndexRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
+	reg := mountedLeafWithRequiredParam(t)
+	path, input, ok, err := reg.Index().Resolve([]string{"probe", "read"})
+	if !errors.Is(err, errMissingRequired) {
+		t.Fatalf("Resolve error = %v, want errMissingRequired", err)
+	}
+	if !ok || !slices.Equal(path, []string{"probe", "read"}) {
+		t.Fatalf("Resolve path = %v, %v, want probe read", path, ok)
+	}
+	if len(input.Args) != 0 {
+		t.Fatalf("Resolve input = %+v, want none", input)
+	}
+}

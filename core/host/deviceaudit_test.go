@@ -488,3 +488,13 @@ func TestAMalformedRequestIsAuditedWhenTheRoleTableCannotBeRead(t *testing.T) {
 		t.Fatalf("exported %+v, want one errored command", commands)
 	}
 }
+
+func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *testing.T) {
+	reg := operatorRegistryForTest(t)
+	mountProbeRead(t, reg)
+	h := authzHubOver(t, authzState(t, nil, nil), reg)
+	verb, subverb := h.commandVerb([]string{"probe", "read", "extra"})
+	if verb != "probe" || subverb != "read" {
+		t.Fatalf("commandVerb = %q %q, want probe read", verb, subverb)
+	}
+}

@@ -663,3 +663,36 @@ func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 		}
 	}
 }
+
+func mountProbeRead(t *testing.T, reg *cli.Registry) {
+	t.Helper()
+	probe, err := contracts.ParseName("probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := contracts.ParseName("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	family := contracts.Family(probe, contracts.RoleOperator, contracts.Leaf(read, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.Result{}, nil
+	}))
+	if err := reg.Mount(contracts.Native(), family); err != nil {
+		t.Fatalf("Mount: %v", err)
+	}
+}
+
+func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *testing.T) {
+	reg := operatorRegistryForTest(t)
+	mountProbeRead(t, reg)
+	h := authzHubOver(t, authzState(t, nil, nil), reg)
+	argv := []string{"probe", "read", "extra"}
+	_, _, _, want := reg.Index().Resolve(argv)
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), argv)
+	if want == nil || err == nil || err.Error() != want.Error() {
+		t.Fatalf("authorize = %v, want the tree refusal %v", err, want)
+	}
+	if errors.Is(err, errIdentityUnlinked) {
+		t.Fatal("an unlinked gateway was told its identity is unlinked instead of the tree refusal")
+	}
+}

@@ -213,7 +213,11 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		return admission{}, err
 	}
 	if unlinked != "" {
-		if h.answersPlainChoice(principal, args) {
+		answers, err := h.answersPlainChoice(principal, args)
+		if err != nil {
+			return admission{}, err
+		}
+		if answers {
 			return admission{}, nil
 		}
 		return admission{}, h.localized(errIdentityUnlinked)

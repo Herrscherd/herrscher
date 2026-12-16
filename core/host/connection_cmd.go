@@ -21,18 +21,19 @@ import (
 )
 
 const (
-	sessionParam         = "Session"
-	connRefParam         = "ref"
-	connOwnerParam       = "owner"
-	connDefaultParam     = "default"
-	connTokenParam       = "token"
-	connEntryParam       = "Entry"
-	connTimeLayout       = "2006-01-02 15:04"
-	connSessionParam     = "session"
-	connLimitParam       = "limit"
-	connGroupParam       = "group"
-	connectionLogDefault = 50
-	connectionLogMaximum = 500
+	sessionParam          = "Session"
+	connRefParam          = "ref"
+	connOwnerParam        = "owner"
+	connDefaultParam      = "default"
+	connSubscriptionParam = "subscription"
+	connTokenParam        = "token"
+	connEntryParam        = "Entry"
+	connTimeLayout        = "2006-01-02 15:04"
+	connSessionParam      = "session"
+	connLimitParam        = "limit"
+	connGroupParam        = "group"
+	connectionLogDefault  = 50
+	connectionLogMaximum  = 500
 )
 
 var (
@@ -78,7 +79,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 }
 
 func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
-	return contracts.New("connection", "revoke").
+	return contracts.New("connection", "revoke").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRevoke).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connSessionParam, clitext.CmdParamConnectionSession, false).
@@ -393,12 +394,13 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 }
 
 func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens) contracts.Cmd {
-	return contracts.New("connection", "add").
+	return contracts.New("connection", "add").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionAdd).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
 		Param(connTokenParam, clitext.CmdParamConnectionOAuth, false).
+		Param(connSubscriptionParam, clitext.CmdParamConnectionSubscription, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addConnectionWithToken(ctx, messages, cliMessages, lang(), store, catalog, secrets, tokens, in))
 		})
@@ -447,10 +449,18 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
+	if input.Bool(connSubscriptionParam) {
+		if err = store.SetConnectionSubscription(connID, true); err != nil {
+			return "", rollbackConnection(ctx, store, connID, err)
+		}
+	}
 	return connID, nil
 }
 
 func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
+	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
+		return "", localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
+	}
 	if !input.Bool(connTokenParam) {
 		return addConnection(ctx, messages, cliMessages, lang, store, catalog, input)
 	}
@@ -516,7 +526,7 @@ func declarableType(connType string, families []string) bool {
 }
 
 func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, relay *relayHub) contracts.Cmd {
-	return contracts.New("connection", "remove").
+	return contracts.New("connection", "remove").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -570,7 +580,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
-	return contracts.New("connection", "default").
+	return contracts.New("connection", "default").Access("connection", contracts.LevelWrite).
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {

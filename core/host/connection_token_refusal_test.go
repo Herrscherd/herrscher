@@ -72,6 +72,9 @@ func TestExhaustedTokenRefusesTheSessionWithItsRemedy(t *testing.T) {
 	if !errors.Is(err, errTokenExhausted) {
 		t.Fatalf("err = %v, want the exhausted refusal", err)
 	}
+	if got := noticeCode(err); got != contracts.CodeAccountTokenExhausted {
+		t.Fatalf("notice code = %v, want %v", got, contracts.CodeAccountTokenExhausted)
+	}
 	if reader.seen != tokenSentinel {
 		t.Fatalf("the limit read ran with token %q, want the stored token", reader.seen)
 	}
@@ -217,6 +220,12 @@ func TestExpiredTokenRefusesTheSessionWithItsRemedy(t *testing.T) {
 	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read))
 	if !errors.Is(err, errTokenRefused) {
 		t.Fatalf("err = %v, want the refused token", err)
+	}
+	if got := noticeCode(err); got != contracts.CodeAccountTokenRefused {
+		t.Fatalf("notice code = %v, want %v", got, contracts.CodeAccountTokenRefused)
+	}
+	if got := noticeArg(t, contracts.NoticeOf(err), commandParam); got != "testbackend setup-token" {
+		t.Fatalf("notice %s = %q, want the setup command", commandParam, got)
 	}
 	text := err.Error()
 	for _, want := range []string{"testbackend:work", "testbackend setup-token", "herrscher connection add testbackend:work --token"} {

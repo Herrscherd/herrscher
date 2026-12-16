@@ -30,7 +30,7 @@ func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	var out string
 	var err error
 	go func() {
-		out, err = cli.Plain(h.Dispatch(context.Background(), []string{nsMCP, verbWeight}))
+		out, err = cli.Plain(h.Dispatch(WithLocalOperator(context.Background()), []string{nsMCP, verbWeight}))
 		close(done)
 	}()
 

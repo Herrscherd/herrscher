@@ -1368,3 +1368,36 @@ func TestApproveGrantedIsARead(t *testing.T) {
 		t.Fatal("approve granted only reads the count of the day, it must not be a write")
 	}
 }
+
+func TestRoleNoneRefusesAnUnnamedCallOnADeclaredVerb(t *testing.T) {
+	request := req(Principal{}, "session", "close")
+	request.Access = &contracts.Access{Level: contracts.LevelAdmin}
+	ok, why := Decide(request, RoleNone)
+	if ok || why.Kind != RefusalNoPrincipal {
+		t.Fatalf("a call naming no identity ran a declared verb: ok=%v why=%+v", ok, why)
+	}
+}
+
+func TestRoleNoneStillAllowsALinkedCallerOnADeclaredVerb(t *testing.T) {
+	request := req(Principal{ID: "chat:1"}, "session", "close")
+	request.Access = &contracts.Access{Level: contracts.LevelAdmin}
+	if ok, why := Decide(request, RoleNone); !ok {
+		t.Fatalf("a linked caller with no role table was refused: %+v", why)
+	}
+}
+
+func TestRoleNoneRefusesAnUnnamedMutationEvenWithoutADeclaration(t *testing.T) {
+	ok, why := Decide(req(Principal{}, "host", "rm"), RoleNone)
+	if ok || why.Kind != RefusalNoPrincipal {
+		t.Fatalf("a call naming no identity ran a mutating verb it did not declare: ok=%v why=%+v", ok, why)
+	}
+}
+
+func TestRoleNoneAllowsAnUnnamedReadOnlyCall(t *testing.T) {
+	request := req(Principal{}, "session", "list")
+	request.Access = &contracts.Access{Level: contracts.LevelRead}
+	request.ReadOnly = true
+	if ok, why := Decide(request, RoleNone); !ok {
+		t.Fatalf("a call naming no identity was refused on a read-only verb: %+v", why)
+	}
+}

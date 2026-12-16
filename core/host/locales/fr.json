@@ -143,9 +143,14 @@
     "other": "bifurcation de \"{{.Name}}\" : conversation non reprise"
   },
   {
-    "id": "session.refused",
-    "description": "A session cannot be handled (checkpoint, turn in flight, pending choice), Name names the session and Detail gives the reason",
-    "other": "la session \"{{.Name}}\""
+    "id": "session.choice_refused",
+    "description": "Un choix fait sur une session que la session n'a pas pris, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas pris ce choix"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "Une session qui ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte n'a pas de points de contrôle, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
   },
   {
     "id": "session.turn_in_flight",
@@ -902,6 +907,11 @@
     "id": "warn.approvals_state_rule",
     "description": "A stored approval rule no longer parses and is dropped",
     "other": "approbations : règle d'état \"{{.Rule}}\" retirée, elle ne s'applique plus"
+  },
+  {
+    "id": "warn.approvals_locked_rule",
+    "description": "Une règle verrouillée par la configuration ne s'analyse plus et n'est pas appliquée",
+    "other": "approbations : règle verrouillée \"{{.Rule}}\" ignorée, elle ne s'analyse pas"
   },
   {
     "id": "warn.context_limit_env",

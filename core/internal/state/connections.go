@@ -36,12 +36,40 @@ func (e *ConnectionInUseError) Is(target error) bool {
 
 // ConnectionMark records the owner, default flag and last use that the daemon keeps about a connection, declared or computed.
 type ConnectionMark struct {
-	ID       string     `json:"id"`
-	Type     string     `json:"type"`
-	Owner    string     `json:"owner"`
-	Declared bool       `json:"declared,omitempty"`
-	Default  bool       `json:"default,omitempty"`
-	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	ID           string     `json:"id"`
+	Type         string     `json:"type"`
+	Owner        string     `json:"owner"`
+	Declared     bool       `json:"declared,omitempty"`
+	Default      bool       `json:"default,omitempty"`
+	Subscription bool       `json:"subscription,omitempty"`
+	LastUsed     *time.Time `json:"lastUsed,omitempty"`
+}
+
+// ConnectionSubscription reports whether a connection was declared as a subscription login. Anything else, including a connection the marks do not hold, counts as an API key.
+func (s *State) ConnectionSubscription(connID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.ConnectionMarks {
+		if s.ConnectionMarks[idx].ID == connID {
+			return s.ConnectionMarks[idx].Subscription
+		}
+	}
+	return false
+}
+
+// SetConnectionSubscription records whether a declared connection is a subscription login, and persists.
+func (s *State) SetConnectionSubscription(connID string, subscription bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.ConnectionMarks {
+		if s.ConnectionMarks[idx].ID != connID {
+			continue
+		}
+		previous := slices.Clone(s.ConnectionMarks)
+		s.ConnectionMarks[idx].Subscription = subscription
+		return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
+	}
+	return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 }
 
 // SnapshotConnectionMarks returns a copy of the connection marks.

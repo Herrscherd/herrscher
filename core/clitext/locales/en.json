@@ -3733,7 +3733,7 @@
   {
     "id": "cli.host.fault.not_checkpointable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
-    "other": "has no checkpoints: it runs in no worktree of its own"
+    "other": "has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",
@@ -3834,6 +3834,16 @@
     "id": "cli.host.fault.approve_rule_uses_rules",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_locked",
+    "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
+    "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"
+  },
+  {
+    "id": "cli.host.fault.connection_auth_conflict",
+    "description": "Erreur de connection add : --subscription et --token sont deux modes d authentification",
+    "other": "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription"
   },
   {
     "id": "cli.host.fault.seed_without_approval_desk",
@@ -4992,6 +5002,11 @@
     "other": "90 days"
   },
   {
+    "id": "cli.spend.range.month",
+    "description": "Usage period name: month from the first day",
+    "other": "month to date"
+  },
+  {
     "id": "cli.spend.estimate",
     "description": "Usage report note: the cost is an estimate at the API rate",
     "other": "API rate estimate"
@@ -5187,7 +5202,7 @@
   {
     "id": "cli.help.cmd.usage.range",
     "description": "Help of the usage --range parameter",
-    "other": "the period to report: 24h, 7d, 30d or 90d"
+    "other": "the period to report: 24h, 7d, 30d, month or 90d"
   },
   {
     "id": "cli.help.cmd.usage.account",
@@ -5202,7 +5217,7 @@
   {
     "id": "cli.spend.range_unknown",
     "description": "Error for a --range value that is not a period, Name is the value given",
-    "other": "unknown period {{.Name}}, use 24h, 7d, 30d or 90d"
+    "other": "unknown period {{.Name}}, use 24h, 7d, 30d, month or 90d"
   },
   {
     "id": "cli.spend.mode_unknown",
@@ -9842,6 +9857,11 @@
     "other": "herrscher: `{{.Verb}}` is not something any role may run."
   },
   {
+    "id": "cli.host.fault.refusal_no_principal",
+    "description": "Error of a host command: the call names no identity, so it may not run a verb that changes something; names the verb",
+    "other": "herrscher: `{{.Verb}}` needs a caller that names an identity, since a call without one runs no verb that changes anything."
+  },
+  {
     "id": "cli.host.fault.refusal_no_level",
     "description": "Error of a host command: the role of the caller does not reach the level the verb declares on its resource; names the verb, the level, the identity and the role it holds",
     "other": "herrscher: `{{.Verb}}` needs the `{{.Level}}` level, which the `{{.Held}}` role of {{.Principal}} does not reach."
@@ -10288,6 +10308,11 @@
     "id": "cli.help.param.connection.default",
     "description": "Help of the connection default flag",
     "other": "make the new connection the default of its owner and type"
+  },
+  {
+    "id": "cli.help.param.connection.subscription",
+    "description": "Help of the connection subscription flag: the connection is a subscription login, its usage counts as subscription",
+    "other": "declare the connection as a subscription login: its usage is valued at API price and counts toward the caps only when subscriptions are counted"
   },
   {
     "id": "cli.host.connection.default",
@@ -11809,7 +11834,7 @@
   {
     "id": "cli.help.cmd.approve.defaults",
     "description": "Help of the command approve defaults",
-    "other": "show or set the daemon's execution defaults: approval wait, default approval mode and default session cost cap"
+    "other": "show or set the daemon's execution defaults: approval wait, default approval mode, default session cost cap, day cost cap, sub-agents and subscription usage"
   },
   {
     "id": "cli.help.param.approve.defaults.wait",
@@ -11833,8 +11858,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap",
-    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap)"
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -11850,5 +11875,30 @@
     "id": "cli.host.fault.execution_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
     "other": "approve defaults is reserved to the operator: a session cannot change the daemon's defaults"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.day_cost",
+    "description": "Help of the parameter approve defaults --day-cost",
+    "other": "default spend cap over the last 24 hours of new sessions, 0 for none"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subagents",
+    "description": "Help of the parameter approve defaults --subagents",
+    "other": "on or off: whether sessions may start sub-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subscriptions",
+    "description": "Help of the parameter approve defaults --subscriptions",
+    "other": "on or off: whether usage of subscription accounts counts toward the day and session caps and toward the session and cohort token caps, valued at API prices"
+  },
+  {
+    "id": "cli.host.fault.execution_day",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond journalier hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "invalid day cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_switch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
+    "other": "invalid switch \"{{.Value}}\": it must be on or off"
   }
 ]

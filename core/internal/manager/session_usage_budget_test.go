@@ -1,33 +1,20 @@
 package manager
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
 )
-
-type usageExpiringContext struct {
-	context.Context
-	checks int
-}
-
-func (c *usageExpiringContext) Err() error {
-	if c.checks <= 0 {
-		return context.Canceled
-	}
-	c.checks--
-	return nil
-}
 
 func writeUsageReplies(t *testing.T, path string, lines int) {
 	t.Helper()
 	var body string
 	for i := range lines {
-		body += fmt.Sprintf("{\"ts\":\"2026-12-16T09:00:00Z\",\"role\":\"assistant\",\"text\":\"reponse %d\",\"cost\":0.01}\n", i)
+		body += fmt.Sprintf("{\"ts\":\"2026-12-16T09:00:00Z\",\"role\":\"assistant\",\"text\":\"réponse %d\",\"cost\":0.01}\n", i)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -54,7 +41,7 @@ func TestSessionUsageIsFlaggedIncompleteWhenItsBudgetEndsMidRead(t *testing.T) {
 
 	h.folds.Forget(path)
 	cold := sessionJSON{Name: "lead"}
-	h.attachUsage(&usageExpiringContext{Context: t.Context(), checks: 2}, &cold)
+	h.attachUsage(budgettest.After(2), &cold)
 	if cold.Usage != nil || !cold.UsageIncomplete {
 		t.Fatalf("attachUsage with the budget ending mid-read = usage %+v, incomplete %t, want no usage and incomplete", cold.Usage, cold.UsageIncomplete)
 	}

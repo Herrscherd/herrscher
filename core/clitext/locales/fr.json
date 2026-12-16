@@ -6425,13 +6425,13 @@
   },
   {
     "id": "cli.session.revert.kept",
-    "description": "Erreur : l'annulation n'a pas pu confirmer le fichier après son remplacement, et la copie conservée a reçu une écriture",
-    "other": "session {{.Name}} : {{.Path}} n'a pas pu être confirmé après l'annulation : la copie conservée dans {{.Temp}} a reçu une écriture pendant l'annulation, comparez-la avec {{.Path}} avant de la supprimer"
+    "description": "Erreur : l'annulation n'a pas pu confirmer le fichier après son remplacement, et la copie conservée a peut-être reçu une écriture",
+    "other": "session {{.Name}} : {{.Path}} n'a pas pu être confirmé après l'annulation : la copie conservée dans {{.Temp}} a peut-être reçu une écriture pendant l'annulation, comparez-la avec {{.Path}} avant de la supprimer"
   },
   {
     "id": "cli.session.revert.restore_failed",
-    "description": "Erreur : l'annulation n'a pas pu remettre l'écriture concurrente, les deux copies sont conservées",
-    "other": "session {{.Name}} : {{.Path}} contient maintenant la version du dernier commit, et l'écriture concurrente est conservée dans {{.Temp}} : comparez-les, puis supprimez {{.Temp}}"
+    "description": "Erreur : l'annulation n'a pas pu remettre l'écriture concurrente, la copie qui peut la contenir est conservée",
+    "other": "session {{.Name}} : {{.Path}} contient maintenant la version du dernier commit, et l'écriture concurrente peut être conservée dans {{.Temp}} : vérifiez {{.Temp}} avant de le supprimer"
   },
   {
     "id": "cli.session.revert.late_write",

@@ -152,6 +152,54 @@ caller that must know whether the list was cut reads the full answer.
 A member can read a session's changes. A viewer and an agent cannot, because the
 patch text is the session's own work and not a status line.
 
+## Listing a session's commits
+
+`herrscher session commits --name <session> --json` lists the commits of the
+session's branch that are not on its base. The base is resolved the same way as
+for `session changes`: the recorded base, or the repository's default branch when
+none is recorded, with the same refusals. The comparison starts at the merge base
+of `HEAD` and the base, so the list is the commits the session added on top of
+that point, newest first.
+
+Uncommitted and untracked changes are left out: only commits appear. A session
+whose branch has no new commit gets an empty list, not a null one.
+
+The JSON document:
+
+```json
+{
+  "session": "alpha",
+  "baseSource": "inferred",
+  "base": "origin/main",
+  "mergeBase": "3f2a…",
+  "head": "9c1d…",
+  "total": 2,
+  "commits": [
+    {
+      "sha": "9c1d…",
+      "shortSha": "9c1d4e2",
+      "subject": "fix: the parser",
+      "author": "Ada Lovelace",
+      "authoredAt": "2026-12-02T09:30:00+01:00"
+    }
+  ],
+  "truncated": false
+}
+```
+
+`authoredAt` is the author date in RFC 3339, and `author` is the author's name
+only, without the e-mail address. An author name longer than 256 columns is cut,
+and a subject longer than 1024 columns is cut, each ending with `..`: a long line
+never fails the whole list. `total` counts every commit between the merge
+base and `HEAD`, even when the list is cut. The list holds at most 500 commits
+(`MaxCommits`); past that, `commits` has 500 entries and `truncated` is true.
+`total` is still exact. A session on another host is refused, as for
+`session changes`.
+
+The verb only reads. It writes nothing to the state file and notifies nobody.
+Git is called without a shell, and a base starting with a dash is refused rather
+than read as an option.
+
 ## Committing and pushing a session's branch
 
 `herrscher session commit --name <session> --message <text> --all` commits the

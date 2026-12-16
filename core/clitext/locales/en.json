@@ -6404,6 +6404,36 @@
     "other": "session {{.Name}} runs on another machine, its changes cannot be read from here"
   },
   {
+    "id": "cli.help.cmd.session.commits",
+    "description": "Help of the command session commits",
+    "other": "commits of a session's branch above its merge base with the base branch, newest first, with their short sha, subject, author and author date"
+  },
+  {
+    "id": "cli.session.commits.git",
+    "description": "Error: git could not read the session commits",
+    "other": "git could not read the commits of session {{.Name}}, the session directory may be missing or not a repository"
+  },
+  {
+    "id": "cli.session.commits.shape",
+    "description": "Error: git returned output the commits reader does not understand",
+    "other": "git returned output for session {{.Name}} that the commits reader does not understand"
+  },
+  {
+    "id": "cli.session.commits.bad_base",
+    "description": "Error: the base recorded for the session starts with a dash and is refused",
+    "other": "the base recorded for session {{.Name}} starts with a dash, it is refused and the commits are not listed"
+  },
+  {
+    "id": "cli.session.commits.remote",
+    "description": "Error: the session runs on another machine, its commits cannot be listed from here",
+    "other": "session {{.Name}} runs on another machine, its commits cannot be listed from here"
+  },
+  {
+    "id": "cli.session.commits.no_dir",
+    "description": "Error: the session has no directory to list its commits from",
+    "other": "session {{.Name}} has no directory to list its commits from"
+  },
+  {
     "id": "cli.help.cmd.session.git",
     "description": "Help of the command session git",
     "other": "git state of a session's branch: commits ahead and behind its upstream and its base, and the commits not pushed yet"

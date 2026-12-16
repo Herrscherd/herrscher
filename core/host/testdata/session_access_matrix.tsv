@@ -112,6 +112,12 @@ session changes	steward	true	0
 session changes	member	true	0
 session changes	viewer	false	6
 session changes	agent	false	5
+session commits	owner	true	0
+session commits	operator	true	0
+session commits	steward	true	0
+session commits	member	true	0
+session commits	viewer	false	6
+session commits	agent	false	5
 session git	owner	true	0
 session git	operator	true	0
 session git	steward	true	0

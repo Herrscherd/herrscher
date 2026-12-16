@@ -123,6 +123,7 @@ func sessionArgs() map[string]string {
 		"session pr status":          paramName,
 		"session pr show":            paramName,
 		"session changes":            paramName,
+		"session commits":            paramName,
 		"session pr checks":          paramName,
 		"session pr comments":        paramName,
 		"session pr reply":           paramName,

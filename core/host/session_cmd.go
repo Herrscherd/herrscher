@@ -46,6 +46,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionPickVerb(cliMessages, lang, store, approvals, sessions),
 		sessionInfoVerb(store, partDir, sessions, models, folds, branches),
 		sessionChangesVerb(cliMessages, lang, store),
+		sessionCommitsVerb(cliMessages, lang, store),
 		sessionGitVerb(cliMessages, lang, store),
 		sessionCommitVerb(cliMessages, lang, store),
 		sessionRevertVerb(cliMessages, lang, store),

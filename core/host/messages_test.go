@@ -390,7 +390,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgOrgInviteExpired):                nil,
 		string(msgOrgNameInvalid):                  nil,
 		string(msgOrgNameMissing):                  nil,
-		string(msgOrgRoleInvalid):                  nil,
 		string(msgOrgNoPerson):                     nil,
 		string(msgOrgTargetInvalid):                nil,
 		string(msgOrgTokenMissing):                 nil,
@@ -533,7 +532,7 @@ func TestHostTextFallsBackToEnglishWhenFrenchDoesNotRender(t *testing.T) {
 	}
 	messages := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return i18n.NewCatalog(slog.Default(), source)
-	}, gitRefusal: clitext.NewMessages()}
+	}, cliMessages: clitext.NewMessages()}
 	params := map[string]any{detailParam: "disk full"}
 	if got := messages.text(i18n.French, "probe", params); got != "english: disk full" {
 		t.Fatalf("text in french = %q, want the english text", got)
@@ -549,7 +548,7 @@ func countingOwner() (*hostMessages, *int) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		catalogueLookups++
 		return built()
-	}, gitRefusal: clitext.NewMessages()}
+	}, cliMessages: clitext.NewMessages()}
 	return owner, &catalogueLookups
 }
 
@@ -795,7 +794,7 @@ func TestLocalizeHostErrorSurvivesATypedNilInTheChain(t *testing.T) {
 func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return nil, errors.New("catalogue indisponible")
-	}, gitRefusal: clitext.NewMessages()}
+	}, cliMessages: clitext.NewMessages()}
 	err := wrapHost(owner, errors.New("boom"), msgServeLoadState, nil)
 	if got := err.Error(); got != "catalogue indisponible" {
 		t.Fatalf("Error() = %q, want the text of its own owner's catalog", got)

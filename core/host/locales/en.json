@@ -1670,11 +1670,6 @@
     "other": "herrscher: name the organisation, for example `herrscher org create vsk`"
   },
   {
-    "id": "org.role_invalid",
-    "description": "an org verb role that is neither admin nor member",
-    "other": "herrscher: the role is admin or membre"
-  },
-  {
     "id": "org.no_person",
     "description": "an identity not linked to a person tries an org verb",
     "other": "herrscher: this identity is not linked to a person, so it cannot act for an organisation"

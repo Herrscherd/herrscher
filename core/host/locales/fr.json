@@ -1670,11 +1670,6 @@
     "other": "herrscher : nommez l'organisation, par exemple `herrscher org create vsk`"
   },
   {
-    "id": "org.role_invalid",
-    "description": "un rôle d'invitation qui n'est ni admin ni membre",
-    "other": "herrscher : le rôle est admin ou membre"
-  },
-  {
     "id": "org.no_person",
     "description": "une identité non liée à une personne tente un verbe org",
     "other": "herrscher : cette identité n'est liée à aucune personne, elle ne peut pas agir pour une organisation"

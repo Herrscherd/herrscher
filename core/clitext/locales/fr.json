@@ -11594,7 +11594,7 @@
   {
     "id": "cli.help.param.org.role",
     "description": "Aide, paramètre du rôle d'une invitation",
-    "other": "le rôle de l'invité : admin ou membre (membre par défaut)"
+    "other": "le rôle de l'invité : {{.Choices}} (membre par défaut)"
   },
   {
     "id": "cli.help.param.connection.to",
@@ -11678,8 +11678,13 @@
   },
   {
     "id": "cli.host.fault.org_role_word",
-    "description": "Erreur d'un verbe org : le mot de rôle n'est ni admin ni membre",
-    "other": "herrscher : le rôle d'organisation n'est ni admin ni membre"
+    "description": "Erreur d'un verbe org : le mot de rôle n'est pas un rôle connu",
+    "other": "herrscher : le rôle d'organisation n'est pas un rôle connu"
+  },
+  {
+    "id": "cli.host.fault.org_role_invalid",
+    "description": "Erreur d'un verbe org : le mot de rôle n'est pas l'un des rôles acceptés, listés dans le texte",
+    "other": "herrscher : le rôle d'organisation doit être {{.Choices}}"
   },
   {
     "id": "cli.host.fault.org_target_wrong",

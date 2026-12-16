@@ -16,6 +16,7 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.CmdHelpConnectorGrant, clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, whatValues(), clitext.CmdParamSessionRewindWhat)
 	setChoices(reg, clitext.ParamChoices, connectionLevelNames(), clitext.CmdParamConnectionAccess)
+	setChoices(reg, clitext.ParamChoices, orgRoleNames(), clitext.CmdParamOrgRole)
 	setChoices(reg, clitext.ParamChoices, issueStateNames(), clitext.CmdParamSessionIssueState)
 	setChoices(reg, clitext.ParamChoices, mcpToolRuleNames(), clitext.CmdParamMCPRule)
 	setChoices(reg, clitext.ParamChoices, mcpTransports(), clitext.CmdParamMCPTransport)

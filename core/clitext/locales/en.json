@@ -11594,7 +11594,7 @@
   {
     "id": "cli.help.param.org.role",
     "description": "Aide, paramètre du rôle d'une invitation",
-    "other": "the role of the invitee: admin or membre (membre by default)"
+    "other": "the role of the invitee: {{.Choices}} (membre by default)"
   },
   {
     "id": "cli.help.param.connection.to",
@@ -11678,8 +11678,13 @@
   },
   {
     "id": "cli.host.fault.org_role_word",
-    "description": "Error of an org verb: the role word is neither admin nor membre",
-    "other": "herrscher: the organisation role is neither admin nor membre"
+    "description": "Error of an org verb: the role word is not a known role",
+    "other": "herrscher: the organisation role is not a known role"
+  },
+  {
+    "id": "cli.host.fault.org_role_invalid",
+    "description": "Error of an org verb: the role word is not one of the roles the verb accepts, listed in the text",
+    "other": "herrscher: the organisation role must be {{.Choices}}"
   },
   {
     "id": "cli.host.fault.org_target_wrong",

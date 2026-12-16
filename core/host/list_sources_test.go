@@ -19,6 +19,7 @@ func TestListMessagesNameEveryValueOfTheirSource(t *testing.T) {
 		{"connection share level", clitext.HostFaultConnectionShareLevel, clitext.ParamChoices, connectionLevelNames()},
 		{"risk answer", clitext.HostFaultRiskUnreadable, clitext.ParamChoices, riskNames()},
 		{"checkpoint what", clitext.HostFaultWhatInvalid, clitext.ParamChoices, whatValues()},
+		{"org role", clitext.HostFaultOrgRoleInvalid, clitext.ParamChoices, orgRoleNames()},
 	}
 	for _, tc := range cases {
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
@@ -31,6 +32,21 @@ func TestListMessagesNameEveryValueOfTheirSource(t *testing.T) {
 					t.Fatalf("%s in %v: %q misses the value %q of its source", tc.name, lang, text, value)
 				}
 			}
+		}
+	}
+}
+
+func TestOrgRoleErrorNamesEveryWordTheVerbAccepts(t *testing.T) {
+	_, err := orgRoleOf(clitext.NewMessages(), "intrus")
+	if err == nil {
+		t.Fatal("an unknown role word must be refused")
+	}
+	for _, entry := range orgRoleWords() {
+		if _, accepted := orgRoleOf(clitext.NewMessages(), entry.word); accepted != nil {
+			t.Fatalf("the verb refuses %q, which it should accept: %v", entry.word, accepted)
+		}
+		if !strings.Contains(err.Error(), entry.word) {
+			t.Fatalf("refusal %q does not name the accepted word %q", err.Error(), entry.word)
 		}
 	}
 }

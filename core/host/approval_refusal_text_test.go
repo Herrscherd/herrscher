@@ -3,7 +3,6 @@ package host
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"net"
 	"strings"
 	"testing"
@@ -167,7 +166,7 @@ func TestAHookRefusedThroughTheTransportWithoutAnAskerWritesItsText(t *testing.T
 	backend, remote := remoteSessionOverMTLS(t)
 	ran := make(chan hookRun, 1)
 	remote.setDriver(func(ctx context.Context, asker contracts.ApprovalAsker) string {
-		ran <- runHookOverSocket(ctx, path, asker)
+		ran <- runHookOverSocket(ctx, t, path, asker)
 		return ""
 	})
 	relay, ok := lease.Unwrap(backend).(remoteBackend).Backend.(approvalRelayingBackend)
@@ -207,13 +206,14 @@ func refusalTextFor(t *testing.T, code contracts.ApprovalRefusal) refusalText {
 	return refusalText{}
 }
 
-func runHookOverSocket(ctx context.Context, path string, asker contracts.ApprovalAsker) hookRun {
+func runHookOverSocket(ctx context.Context, t *testing.T, path string, asker contracts.ApprovalAsker) hookRun {
+	t.Helper()
 	serveCtx, cancel := context.WithCancel(ctx)
 	served := make(chan error, 1)
 	go func() {
 		served <- approvalsock.Serve(serveCtx, path, asker, approvalsock.WithErrorHandler(func(error) {}))
 	}()
-	run := runHookOnServedSocket(ctx, path)
+	run := runHookOnServedSocket(ctx, t, path)
 	cancel()
 	if err := <-served; err != nil && run.err == nil {
 		run.err = err
@@ -221,8 +221,9 @@ func runHookOverSocket(ctx context.Context, path string, asker contracts.Approva
 	return run
 }
 
-func runHookOnServedSocket(ctx context.Context, path string) hookRun {
-	if err := waitForSocket(ctx, path); err != nil {
+func runHookOnServedSocket(ctx context.Context, t *testing.T, path string) hookRun {
+	t.Helper()
+	if err := waitForSocket(ctx, t, path); err != nil {
 		return hookRun{err: err}
 	}
 	var out, errOut bytes.Buffer
@@ -231,14 +232,18 @@ func runHookOnServedSocket(ctx context.Context, path string) hookRun {
 	return hookRun{out: out.String(), errOut: errOut.String(), err: err}
 }
 
-func waitForSocket(ctx context.Context, path string) error {
-	for range 500 {
-		if conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path); err == nil {
-			return conn.Close()
+func waitForSocket(ctx context.Context, t *testing.T, path string) error {
+	t.Helper()
+	var closeErr error
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the approval socket "+path+" accepts", func() bool {
+		conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
+		if err != nil {
+			return false
 		}
-		time.Sleep(time.Millisecond)
-	}
-	return fmt.Errorf("approval socket %s never appeared", path)
+		closeErr = conn.Close()
+		return true
+	})
+	return closeErr
 }
 
 func assertHookRefusal(t *testing.T, lang, want string) {

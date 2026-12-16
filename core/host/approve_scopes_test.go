@@ -67,15 +67,12 @@ func askPolicy() approval.Policy {
 
 func onlyPending(t *testing.T, approvals *approvalTable) PendingApproval {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if pending := pendingApprovals(approvals); len(pending) == 1 {
-			return pending[0]
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("no single pending approval appeared: %d", len(pendingApprovals(approvals)))
-	return PendingApproval{}
+	var pending []PendingApproval
+	awaitSignal(t, pollEvery(t, time.Millisecond), "a single approval is pending", func() bool {
+		pending = pendingApprovals(approvals)
+		return len(pending) == 1
+	})
+	return pending[0]
 }
 
 func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {

@@ -69,7 +69,7 @@ func listenApprovals(t *testing.T, asker contracts.ApprovalAsker) string {
 			t.Errorf("serve: %v", err)
 		}
 	})
-	if err := waitForSocket(t.Context(), path); err != nil {
+	if err := waitForSocket(t.Context(), t, path); err != nil {
 		t.Fatal(err)
 	}
 	return path

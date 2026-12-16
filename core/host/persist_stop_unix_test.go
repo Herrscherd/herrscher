@@ -237,11 +237,7 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 
 func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for h.persists.group.pending() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the write never entered the persist group: its caller is not wired to the write tracker")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the write enters the persist group: its caller is wired to the write tracker", func() bool {
+		return h.persists.group.pending() > 0
+	})
 }

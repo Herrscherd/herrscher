@@ -40,34 +40,37 @@ func TestCompactionIsNotSentOnceTheCeilingIsReached(t *testing.T) {
 
 func waitForCeiling(t *testing.T, d *sessionDriver) {
 	t.Helper()
-	if err := awaitCeiling(d, 2*time.Second); err != nil {
+	if err := awaitCeiling(t, d, 2*time.Second); err != nil {
 		t.Fatal(err)
 	}
 }
 
 var errCeilingWaitTimedOut = errors.New("the demux did not declare the turn queue ceiling")
 
-func awaitCeiling(d *sessionDriver, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	for {
+func awaitCeiling(t *testing.T, d *sessionDriver, timeout time.Duration) error {
+	t.Helper()
+	var failure error
+	reached := holdsWithin(t, pollEvery(t, time.Millisecond), timeout, func() bool {
 		err := d.replies.admit()
-		if errors.Is(err, errTurnQueueFull) {
-			return nil
+		switch {
+		case errors.Is(err, errTurnQueueFull):
+			return true
+		case errors.Is(err, errDemuxStopped):
+			failure = fmt.Errorf("the demux stopped before it declared the turn queue ceiling: %w", err)
+			return true
 		}
-		if errors.Is(err, errDemuxStopped) {
-			return fmt.Errorf("the demux stopped before it declared the turn queue ceiling: %w", err)
-		}
-		if time.Now().After(deadline) {
-			return errCeilingWaitTimedOut
-		}
-		time.Sleep(time.Millisecond)
+		return false
+	})
+	if !reached {
+		return errCeilingWaitTimedOut
 	}
+	return failure
 }
 
 func TestAwaitCeilingReportsAStoppedDemux(t *testing.T) {
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
 	d.replies.stop()
-	err := awaitCeiling(d, 200*time.Millisecond)
+	err := awaitCeiling(t, d, 200*time.Millisecond)
 	if !errors.Is(err, errDemuxStopped) {
 		t.Fatalf("awaitCeiling after a stop = %v, want errDemuxStopped", err)
 	}
@@ -75,7 +78,7 @@ func TestAwaitCeilingReportsAStoppedDemux(t *testing.T) {
 
 func TestAwaitCeilingTimesOutWithoutACeiling(t *testing.T) {
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
-	err := awaitCeiling(d, 20*time.Millisecond)
+	err := awaitCeiling(t, d, 20*time.Millisecond)
 	if !errors.Is(err, errCeilingWaitTimedOut) {
 		t.Fatalf("awaitCeiling without a ceiling = %v, want errCeilingWaitTimedOut", err)
 	}

@@ -62,17 +62,11 @@ func TestConcurrentCreatesOnACappedHostTakeOnePlaceEach(t *testing.T) {
 
 func waitForQueue(t *testing.T, p hostPlacer, name string, want int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("queue of %s holds %d waiters", name, want), func() bool {
 		p.queue.mu.Lock()
-		n := len(p.queue.waiting[name])
-		p.queue.mu.Unlock()
-		if n == want {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("queue of %s never reached %d waiters", name, want)
+		defer p.queue.mu.Unlock()
+		return len(p.queue.waiting[name]) == want
+	})
 }
 
 func TestWaitersAreAdmittedInArrivalOrder(t *testing.T) {

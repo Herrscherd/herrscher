@@ -162,12 +162,8 @@ func unconfirmedCount(s *warningSink) int {
 
 func waitUntil(t *testing.T, what string, condition func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(asyncWaitGuard)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, time.Millisecond), asyncWaitGuard, condition) {
+		t.Fatalf("timed out waiting for %s", what)
 	}
 }
 

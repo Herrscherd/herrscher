@@ -50,6 +50,7 @@ type issueView struct {
 
 type openedIssueView struct {
 	issueView
+
 	Linked bool `json:"linked"`
 }
 

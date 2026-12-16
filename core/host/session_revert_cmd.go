@@ -58,17 +58,6 @@ var (
 	errSessionRevertLateWrite     = sessionPRError{clitext.SessionRevertLateWrite}
 )
 
-type revertSeams struct {
-	swapSeams
-	beforeFingerprint func(file string)
-	beforeFolder      func(file string)
-	afterStage        func(file string)
-	beforeFill        func(file string)
-	beforeRename      func(file string)
-	beforeRootHash    func(file string)
-	beforeRootOpen    func(file string)
-}
-
 type sessionRevertView struct {
 	Session string `json:"session"`
 	Path    string `json:"path"`

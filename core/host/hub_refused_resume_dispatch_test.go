@@ -22,7 +22,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	other := "served-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{stuck, other} {
-		if err := st.AddSession(state.Session{Name: name, ChannelID: "c1"}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,7 +65,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	var out string
 	var dispatchErr error
 	dispatched := runInBackground(func() {
-		out, dispatchErr = cli.Plain(h.Dispatch(withLocalPrincipal(t.Context()), []string{"session", "list"}))
+		out, dispatchErr = cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), []string{"session", "list"}))
 	})
 	awaitBackground(t, dispatched, "Dispatch waited on the stopping bridge of the refused session")
 

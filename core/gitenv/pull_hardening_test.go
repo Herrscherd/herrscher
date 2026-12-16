@@ -8,7 +8,7 @@ import (
 )
 
 func TestPullDoesNotRunThePostMergeHookOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	controlOrigin, control := originAndClone(t)
 	controlMarker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, control, "config", "core.hooksPath", hooksWithHook(t, "post-merge", controlMarker))

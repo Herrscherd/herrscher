@@ -15,9 +15,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -38,16 +39,16 @@ const (
 const EnvFileLineMax = 1 << 20
 
 var (
-	errEnvKey            = errors.New("not a variable name: letters, digits and _, not starting with a digit")
-	errEnvValue          = errors.New("a value holds no line break and no NUL byte")
-	errEnvValueTooLong   = errors.New("a value this long does not fit one line of the env file")
-	errEnvNoFile         = errors.New("no settings file to edit: run `export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env`, or start serve with --env-file pointing at yours")
-	errEnvNoSuchKey      = errors.New("the settings file does not set this variable")
-	errEnvNoSuchSecret   = errors.New("the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written")
-	errEnvQuote          = errors.New("a value holding a single quote cannot also hold a double quote, a dollar, a backquote or a backslash")
-	errEnvRequestOutside = errors.New("env request is how a session asks the operator for a secret; from a terminal, run `herrscher env set`")
-	errEnvRequestUnheard = errors.New("the daemon cannot reach the session's gateways yet, so nobody would read the request")
-	errSecretSession     = errors.New("a session never writes a secret or a variable it cannot read back: ask the operator with `env request`")
+	errEnvKey            = localized.NewSentinel(clitext.HostFaultEnvKey, "not a variable name: letters, digits and _, not starting with a digit")
+	errEnvValue          = localized.NewSentinel(clitext.HostFaultEnvValue, "a value holds no line break and no NUL byte")
+	errEnvValueTooLong   = localized.NewSentinel(clitext.HostFaultEnvValueTooLong, "a value this long does not fit one line of the env file")
+	errEnvNoFile         = localized.NewSentinel(clitext.HostFaultEnvNoFile, "no settings file to edit: run `export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env`, or start serve with --env-file pointing at yours")
+	errEnvNoSuchKey      = localized.NewSentinel(clitext.HostFaultEnvNoSuchKey, "the settings file does not set this variable")
+	errEnvNoSuchSecret   = localized.NewSentinel(clitext.HostFaultEnvNoSuchSecret, "the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written")
+	errEnvQuote          = localized.NewSentinel(clitext.HostFaultEnvQuote, "a value holding a single quote cannot also hold a double quote, a dollar, a backquote or a backslash")
+	errEnvRequestOutside = localized.NewSentinel(clitext.HostFaultEnvRequestOutside, "env request is how a session asks the operator for a secret; from a terminal, run `herrscher env set`")
+	errEnvRequestUnheard = localized.NewSentinel(clitext.HostFaultEnvRequestUnheard, "the daemon cannot reach the session's gateways yet, so nobody would read the request")
+	errSecretSession     = localized.NewSentinel(clitext.HostFaultSecretFromSession, "a session never writes a secret or a variable it cannot read back: ask the operator with `env request`")
 	envKeyPattern        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
@@ -431,14 +432,14 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 				if err := checkEnvKey(key); err != nil {
 					return contracts.Result{}, err
 				}
-				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Vault) (string, error) {
+				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
 					if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
 						return "", err
 					}
 					return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
 				}))
 			}
-			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvSet, edits, func(doc *envDocument) error {
+			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigSet, edits, func(doc *envDocument) error {
 				return doc.set(key, value)
 			}))
 		})
@@ -456,7 +457,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 			if vault.IsSecretEnv(key) {
 				return cli.Data(unsetVaultEnv(ctx, cliMessages, lang(), key))
 			}
-			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvUnset, edits, func(doc *envDocument) error {
+			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigUnset, edits, func(doc *envDocument) error {
 				if !doc.unset(key) {
 					return &envMissingError{Key: key}
 				}
@@ -466,7 +467,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 }
 
 func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, key string) (string, error) {
-	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
+	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
 				return "", errEnvNoSuchSecret
@@ -486,7 +487,6 @@ func editEnv(cliMessages *clitext.Messages, lang languageSource, path, key strin
 	}
 	release := edits.hold(path)
 	defer release()
-	logCleanup(atomicfile.Sweep(path))
 	doc, err := readEnvDocument(path)
 	if err != nil {
 		return "", err

@@ -197,7 +197,7 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 	if !errors.Is(err, tailscale.ErrTimeout) || errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want ErrTimeout and not ErrUnavailable", err)
 	}
-	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || wrapped.key != "serve.device_tailscale" {
+	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || string(wrapped.Key()) != string(msgServeDeviceTailscale) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
 	}
 	if waited := time.Since(started); waited > 5*time.Second {
@@ -215,7 +215,7 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 }
 
 func TestTheStartupTimeoutTextNamesTheStartupDeadline(t *testing.T) {
-	err := wrapHost(newHostMessages(), &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, "serve.device_tailscale", nil)
+	err := wrapHost(newHostMessages(), &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, msgServeDeviceTailscale, nil)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
 		if deadline := clitext.FormatDuration(lang, tailnetStartupTimeout); !strings.Contains(text, deadline) {
@@ -610,5 +610,5 @@ func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Co
 	if err != nil {
 		return nil, err
 	}
-	return listenOnDeviceRoutes(ctx, messages, discardAnnouncer(), cfg, store, routes, client)
+	return listenOnDeviceRoutes(ctx, messages, cfg, store, routes, client)
 }

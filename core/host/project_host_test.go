@@ -55,10 +55,10 @@ func TestHubCreateForwardsTheRepo(t *testing.T) {
 
 func TestSessionInfosCarryTheRepo(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.AddSession(state.Session{Name: "demo", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "legacy", Project: "solo"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "bare", Project: "solo"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := make(map[string]string)
@@ -68,8 +68,8 @@ func TestSessionInfosCarryTheRepo(t *testing.T) {
 	if got["demo"] != "api" {
 		t.Fatalf("repo of demo = %q, want api", got["demo"])
 	}
-	if got["legacy"] != "solo" {
-		t.Fatalf("a session without its own repo reports its project, got %q", got["legacy"])
+	if got["bare"] != "" {
+		t.Fatalf("a session without a repo reports no repo, got %q", got["bare"])
 	}
 }
 

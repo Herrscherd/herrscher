@@ -152,7 +152,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	ProjectLearnedSkills(ctx, opts.Log, orch, cwd)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
-		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
+		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch, allowed: opts.CanPin, governed: opts.Governed}
 	}
 	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
@@ -203,11 +203,13 @@ func (a affordances) skillState() (*skills.Engine, error) {
 }
 
 type scopePin struct {
-	resolve ScopeResolver
-	current string
-	agent   string
-	orch    contracts.Orchestrator
-	settled bool
+	resolve  ScopeResolver
+	current  string
+	agent    string
+	orch     contracts.Orchestrator
+	allowed  func(project string) bool
+	governed func(project string) bool
+	settled  bool
 }
 
 func (p *scopePin) settle(ctx context.Context, prompt string) string {
@@ -219,12 +221,18 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 	if chosen == "" || chosen == p.current {
 		return p.current
 	}
+	if p.allowed != nil && !p.allowed(chosen) {
+		return p.current
+	}
 	if scoper, ok := p.orch.(interface{ SetScope(contracts.MemoryScope) }); ok {
 		scope := contracts.MemoryScope{Project: contracts.ProjectKey(chosen)}
 		if p.agent != "" {
 			scope.Agent = contracts.AgentKey(p.agent)
 		}
 		scoper.SetScope(scope)
+	}
+	if explicit, ok := p.orch.(interface{ SetExplicitProject(bool) }); ok && p.governed != nil {
+		explicit.SetExplicitProject(p.governed(chosen))
 	}
 	return chosen
 }

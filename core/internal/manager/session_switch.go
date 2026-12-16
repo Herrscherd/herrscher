@@ -16,7 +16,7 @@ import (
 func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	vendor := input.Get("vendor")
 	cmd, cmdSupplied := input.Lookup("cmd")
@@ -49,7 +49,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	if persistErr != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, persistErr)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, persistErr)
 	}
 	sess, _ := h.st.FindSession(name)
 	switchNote := h.switchApprovalsNote(sess)
@@ -91,14 +91,14 @@ func (h *Handler) abandonSwitch(name string, prior state.Session, cause error) e
 	if err := h.restoreTarget(name, prior.Vendor, prior.Cmd, prior.ModelID, prior.ResumeToken); err != nil {
 		return errors.Join(cause, err)
 	}
-	return h.messages.Failure(h.currentLanguage(), cause, clitext.SessionSwitchPrepareKept, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: prior.Vendor, clitext.ParamErr: cause.Error()})
+	return h.messages.CausedFailure(h.currentLanguage(), cause, clitext.SessionSwitchPrepareKept, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: prior.Vendor})
 }
 
 func (h *Handler) revertSwitch(name string, prior state.Session, restartErr error) error {
 	if rbErr := h.rollbackSwitch(name, prior.Vendor, prior.Cmd, prior.ModelID, prior.ResumeToken); rbErr != nil {
 		return restartLostError(h.messages, h.currentLanguage(), name, restartErr, rbErr)
 	}
-	return h.messages.Failure(h.currentLanguage(), restartErr, clitext.SessionSwitchRestartRestored, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: prior.Vendor, clitext.ParamErr: restartErr.Error()})
+	return h.messages.CausedFailure(h.currentLanguage(), restartErr, clitext.SessionSwitchRestartRestored, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: prior.Vendor})
 }
 
 func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switchNote string) string {

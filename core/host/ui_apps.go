@@ -19,8 +19,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -41,16 +43,16 @@ const (
 )
 
 var (
-	errUIAppTooLarge      = errors.New("the app is larger than 256 KiB")
-	errUIAppNotJSON       = errors.New("the app is not a JSON document with a declaration and a catalog")
-	errUIAppID            = errors.New("the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
-	errUIAppInvalid       = errors.New("the app is refused by the interface contract: check its declaration and its english catalog")
-	errUIAppCollides      = errors.New("the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
-	errUIAppLimit         = errors.New("this person already has 32 apps: delete one before adding another")
-	errUIAppExists        = errors.New("this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
-	errUIAppMissing       = errors.New("this person has no app with this identifier")
-	errUIAppRevisionStale = errors.New("the app changed since it was read: read it again, merge your changes, then retry")
-	errUIAppNoPerson      = errors.New("this caller is linked to no person, so it has no apps: link it with `person link`")
+	errUIAppTooLarge      = localized.NewSentinel(clitext.HostFaultUIAppTooLarge, "the app is larger than 256 KiB")
+	errUIAppNotJSON       = localized.NewSentinel(clitext.HostFaultUIAppNotJSON, "the app is not a JSON document with a declaration and a catalog")
+	errUIAppID            = localized.NewSentinel(clitext.HostFaultUIAppID, "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
+	errUIAppInvalid       = localized.NewSentinel(clitext.HostFaultUIAppInvalid, "the app is refused by the interface contract: check its declaration and its english catalog")
+	errUIAppCollides      = localized.NewSentinel(clitext.HostFaultUIAppCollides, "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
+	errUIAppLimit         = localized.NewSentinel(clitext.HostFaultUIAppLimit, "this person already has 32 apps: delete one before adding another")
+	errUIAppExists        = localized.NewSentinel(clitext.HostFaultUIAppExists, "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
+	errUIAppMissing       = localized.NewSentinel(clitext.HostFaultUIAppMissing, "this person has no app with this identifier")
+	errUIAppRevisionStale = localized.NewSentinel(clitext.HostFaultUIAppRevisionStale, "the app changed since it was read: read it again, merge your changes, then retry")
+	errUIAppNoPerson      = localized.NewSentinel(clitext.HostFaultUIAppNoPerson, "this caller is linked to no person, so it has no apps: link it with `person link`")
 )
 
 type uiApps struct {
@@ -101,7 +103,7 @@ func sweepUIAppDirs(dir string) {
 	}
 	for _, person := range people {
 		if person.IsDir() {
-			logCleanup(atomicfile.SweepDir(filepath.Join(dir, person.Name()), uiAppFileSuffix))
+			logCleanup(sweepDirStaging(filepath.Join(dir, person.Name()), uiAppFileSuffix))
 		}
 	}
 }

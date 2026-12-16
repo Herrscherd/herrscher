@@ -90,7 +90,7 @@ func TestSessionHistoryNumbersTurnsWithoutID(t *testing.T) {
 	})
 	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 2 || turns[0].TurnID != "1" || turns[1].TurnID != "2" || turns[0].Reply != "b" {
-		t.Fatalf("legacy transcript turns = %+v", turns)
+		t.Fatalf("turns = %+v", turns)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestSessionHistoryAttachesALateEntryToItsTurn(t *testing.T) {
 
 func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "quiet", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "quiet", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), lang: i18n.English, st: st}

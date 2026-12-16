@@ -2,12 +2,13 @@ package host
 
 import (
 	"context"
-	"errors"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
@@ -123,7 +124,7 @@ const turnFrameQueueLimit = 256
 
 const turnFrameHardLimit = 4096
 
-var errDemuxStopped = errors.New("the bridge reader of this session has stopped")
+var errDemuxStopped = localized.NewSentinel(clitext.HostFaultDemuxStopped, "the bridge reader of this session has stopped")
 
 func (d *sessionDriver) startDemux(ctx context.Context) error {
 	d.demuxMu.Lock()

@@ -147,7 +147,7 @@ func revueWindow() []string {
 
 func operatorDispatch(t *testing.T, rig connRig, argv ...string) (string, error) {
 	t.Helper()
-	res, err := rig.hub.Dispatch(withLocalPrincipal(t.Context()), argv)
+	res, err := rig.hub.Dispatch(WithLocalOperator(t.Context()), argv)
 	if err != nil {
 		return "", err
 	}

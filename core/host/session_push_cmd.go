@@ -1,0 +1,166 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	defaultBranchMain   = "main"
+	defaultBranchMaster = "master"
+	gitRejectedMarker   = "[rejected]"
+	sessionRemoteLimit  = time.Minute
+)
+
+var (
+	errSessionPushBase       = sessionPRError{clitext.SessionPushBase}
+	errSessionPushNoOrigin   = sessionPRError{clitext.SessionPushNoOrigin}
+	errSessionPushRejected   = sessionPRError{clitext.SessionPushRejected}
+	errSessionPushRedirected = sessionPRError{clitext.SessionPushRedirected}
+	errSessionPushFailed     = sessionPRError{clitext.SessionPushFailed}
+)
+
+type sessionPushView struct {
+	Session  string `json:"session"`
+	Branch   string `json:"branch"`
+	Upstream string `json:"upstream"`
+	Pushed   int    `json:"pushed"`
+}
+
+func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New(nsSession, "push").Access(nsSession, contracts.LevelSend).Reach(contracts.UIReachAll()).
+		Help(clitext.CmdHelpSessionPush).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			view, err := pushSession(ctx, target)
+			if err != nil {
+				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
+			}
+			b, err := json.Marshal(view)
+			return contracts.DataResult(string(b)), err
+		})
+}
+
+func sessionPushFailures() []failureCause {
+	return append(
+		sessionGitFailures(),
+		failureCause{errSessionPushBase, clitext.SessionPushBase},
+		failureCause{errSessionPushNoOrigin, clitext.SessionPushNoOrigin},
+		failureCause{errSessionPushRejected, clitext.SessionPushRejected},
+		failureCause{errSessionPushRedirected, clitext.SessionPushRedirected},
+		failureCause{errSessionPushFailed, clitext.SessionPushFailed},
+	)
+}
+
+func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView, error) {
+	branch, err := currentBranch(ctx, target.dir)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	base, baseErr := sessionGitBase(ctx, target.dir, target.session)
+	if slices.Contains(protectedBranches(ctx, target.dir, base), branch) {
+		return sessionPushView{}, errSessionPushBase
+	}
+	if baseErr != nil {
+		return sessionPushView{}, baseErr
+	}
+	err = requireOrigin(ctx, target.dir)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	remoteCtx, cancel := context.WithTimeout(ctx, sessionRemoteLimit)
+	defer cancel()
+	err = refuseRedirectedOrigin(remoteCtx, target.dir)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	remoteHead, err := remoteBranchHead(remoteCtx, target.dir, branch)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	pushed, err := pushedCommits(ctx, target.dir, base, remoteHead)
+	if err != nil {
+		return sessionPushView{}, err
+	}
+	out, err := prGit(remoteCtx, target.dir, []string{gitenv.NonInteractive}, "push", "--porcelain", "--set-upstream", originRemote, "HEAD:refs/heads/"+branch)
+	if err != nil {
+		if strings.Contains(out, gitRejectedMarker) {
+			return sessionPushView{}, errSessionPushRejected
+		}
+		return sessionPushView{}, gitFailure(errSessionPushFailed, err)
+	}
+	return sessionPushView{Session: target.name, Branch: branch, Upstream: originRemote + "/" + branch, Pushed: pushed}, nil
+}
+
+func protectedBranches(ctx context.Context, dir, base string) []string {
+	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, originRemote+"/")}
+	if resolved, err := sessiondiff.ResolveBase(ctx, dir); err == nil {
+		names = append(names, strings.TrimPrefix(resolved, originRemote+"/"))
+	}
+	return names
+}
+
+func requireOrigin(ctx context.Context, dir string) error {
+	url, err := prGit(ctx, dir, nil, "config", "--get", "remote."+originRemote+".url")
+	if err != nil {
+		if code, ok := gitExitCode(err); ok && code == gitMissingKey {
+			return errSessionPushNoOrigin
+		}
+		return gitFailure(errSessionPushFailed, err)
+	}
+	if url == "" {
+		return errSessionPushNoOrigin
+	}
+	return nil
+}
+
+func refuseRedirectedOrigin(ctx context.Context, dir string) error {
+	err := gitenv.RefuseRemoteRedirection(ctx, dir, originRemote)
+	var redirection gitenv.RemoteRedirectionError
+	switch {
+	case errors.As(err, &redirection):
+		return errSessionPushRedirected
+	case err != nil:
+		return gitFailure(errSessionPushFailed, err)
+	}
+	return nil
+}
+
+func remoteBranchHead(ctx context.Context, dir, branch string) (string, error) {
+	out, err := prGit(ctx, dir, []string{gitenv.NonInteractive}, "ls-remote", "--heads", originRemote, "refs/heads/"+branch)
+	if err != nil {
+		return "", gitFailure(errSessionPushFailed, err)
+	}
+	head, _, _ := strings.Cut(out, "\t")
+	return head, nil
+}
+
+func pushedCommits(ctx context.Context, dir, base, remoteHead string) (int, error) {
+	if remoteHead == "" {
+		return countCommits(ctx, dir, base+"..HEAD")
+	}
+	if !hasCommit(ctx, dir, remoteHead) {
+		return 0, errSessionPushRejected
+	}
+	return countCommits(ctx, dir, remoteHead+"..HEAD")
+}
+
+func hasCommit(ctx context.Context, dir, sha string) bool {
+	_, err := prGit(ctx, dir, nil, "cat-file", "-e", sha+"^{commit}")
+	return err == nil
+}

@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 var errInjectedSave = errors.New("injected save failure")
@@ -28,7 +28,7 @@ func failRestoredTokenWithoutMark(name string, data []byte, perm os.FileMode) er
 
 func TestSetResumeTokenRollsBackWhenSaveFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old"}, nil))
 	s.write = failEveryWrite
 
 	if err := s.SetResumeToken("main", "new"); !errors.Is(err, errInjectedSave) {
@@ -42,7 +42,7 @@ func TestSetResumeTokenRollsBackWhenSaveFails(t *testing.T) {
 func TestSetResumeTokenAndClearInterruptedTurnStoresBothInOneSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}, nil))
 	var writes int
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		writes++
@@ -64,7 +64,7 @@ func TestSetResumeTokenAndClearInterruptedTurnStoresBothInOneSave(t *testing.T) 
 func TestSetResumeTokenAndClearInterruptedTurnConcurrentMemoryMatchesDisk(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}, nil))
 	var calls atomic.Int64
 	s.write = func(name string, data []byte, perm os.FileMode) error {
 		if calls.Add(1) <= 3 {
@@ -105,7 +105,7 @@ func TestSetResumeTokenAndClearInterruptedTurnConcurrentMemoryMatchesDisk(t *tes
 func TestRestoreFailedSaveKeepsOldTokenAndMarkOnDiskAndInMemory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "old", InterruptedTurn: "turn-1"}, nil))
 	s.write = failRestoredTokenWithoutMark
 
 	if err := s.SetResumeTokenAndClearInterruptedTurn("main", "new"); !errors.Is(err, errInjectedSave) {

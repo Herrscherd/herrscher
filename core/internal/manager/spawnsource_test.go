@@ -18,8 +18,9 @@ func TestSessionCreateRefusesExplicitCmdUnderGatewayOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args(
-		"name", "demo", "model", "gw-banyan-opal-5", "cmd", "banyan --model opal-expensive"))
+	_, err := h.sessionCreateRun(localCtx(), args(
+		"name", "demo", "model", "gw-banyan-opal-5", "cmd", "banyan --model opal-expensive",
+	))
 	if err == nil {
 		t.Fatal("create accepted a free-form cmd under gateway-only")
 	}
@@ -42,7 +43,7 @@ func TestSessionCreateRequiresAModelUnderGatewayOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo"))
 	if err == nil {
 		t.Fatal("create accepted a modelless session under gateway-only")
 	}
@@ -65,7 +66,7 @@ func TestSessionCreateWithModelAndNoCmdIsAcceptedUnderGatewayOnly(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("the supported gateway-only shape was refused: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -84,10 +85,10 @@ func TestExplicitCmdAndNoModelStayAcceptedWithoutTheGatewayPolicy(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "a", "cmd", "banyan --model whatever")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "a", "cmd", "banyan --model whatever")); err != nil {
 		t.Fatalf("explicit cmd refused on the internal build: %v", err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "b")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "b")); err != nil {
 		t.Fatalf("modelless create refused on the internal build: %v", err)
 	}
 }
@@ -96,15 +97,16 @@ func TestSessionSwitchRefusesExplicitCmdUnderGatewayOnly(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
 	ownedModels(h, map[string]string{"gw-banyan-opal-5": "banyan"})
 	gatewayOnly(h)
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })
 
 	_, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "alpha", "cmd", "banyan --model opal-expensive", "handoff", "none"))
+		"name", "alpha", "cmd", "banyan --model opal-expensive", "handoff", "none",
+	))
 	if err == nil {
 		t.Fatal("switch accepted a free-form cmd under gateway-only")
 	}
@@ -120,15 +122,16 @@ func TestSessionSwitchWithoutCmdStaysAcceptedUnderGatewayOnly(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	ownedModels(h, map[string]string{"gw-banyan-opal-5": "banyan", "gw-banyan-spruce-5": "banyan"})
 	gatewayOnly(h)
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })
 
 	if _, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "alpha", "model", "gw-banyan-spruce-5", "handoff", "none")); err != nil {
+		"name", "alpha", "model", "gw-banyan-spruce-5", "handoff", "none",
+	)); err != nil {
 		t.Fatalf("a model-only switch was refused under gateway-only: %v", err)
 	}
 	if got, _ := st.FindSession("alpha"); got.ModelID != "gw-banyan-spruce-5" {

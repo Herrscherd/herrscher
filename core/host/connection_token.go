@@ -12,9 +12,11 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -24,11 +26,11 @@ const (
 	commandParam   = "Command"
 )
 
-var errTokenExhausted = errors.New("herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
-
-var errTokenRefused = errors.New("herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
-
-var errConnectionNoToken = errors.New("herrscher: this connection holds no token in the vault")
+var (
+	errTokenExhausted    = localized.NewSentinel(clitext.HostFaultAuthExhausted, "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
+	errTokenRefused      = localized.NewSentinel(clitext.HostFaultAuthRefused, "herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
+	errConnectionNoToken = localized.NewSentinel(clitext.HostFaultConnectionNoAuth, "herrscher: this connection holds no token in the vault")
+)
 
 type connectionTokens struct {
 	dir string
@@ -87,7 +89,7 @@ func (t connectionTokens) store(ctx context.Context, connID, token string) error
 	if !declared {
 		return errConnectionNoToken
 	}
-	return vault.Edit(ctx, t.dir, true, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, t.dir, true, func(opened *vault.Editor) error {
 		return opened.Set(tokenVaultName(decl.VaultPrefix, connID), tokenVaultKind, token)
 	})
 }
@@ -97,7 +99,7 @@ func (t connectionTokens) forget(ctx context.Context, connID string) error {
 	if !declared || !t.present() {
 		return nil
 	}
-	err := vault.Edit(ctx, t.dir, false, func(opened *vault.Vault) error {
+	err := vault.Edit(ctx, t.dir, false, func(opened *vault.Editor) error {
 		return opened.Remove(tokenVaultName(decl.VaultPrefix, connID))
 	})
 	if errors.Is(err, vault.ErrNotFound) {
@@ -126,7 +128,7 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return nil, noRelease, false, wrapHost(messages, err, "account.token_read", nil)
+		return nil, noRelease, false, wrapHost(messages, err, msgAccountTokenRead, nil)
 	}
 	if !found {
 		return nil, noRelease, false, nil
@@ -186,12 +188,12 @@ func (req BackendRequest) shareLease() (heldLease, error) {
 func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
 	grant, err := req.Keys.Grant(route, lease.Lease)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayKeyProxy, nil)
 	}
 	if !lease.stillHeld() {
 		grant.Release()
@@ -210,7 +212,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return wrapHost(messages, err, "account.token_read", nil)
+		return wrapHost(messages, err, msgAccountTokenRead, nil)
 	}
 	if !found {
 		return nil
@@ -220,12 +222,25 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	target.Credential = tokenFingerprint(token)
 	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
 	if entry.Refused() {
-		return wrapHost(messages, errTokenRefused, "account.token_refused", map[string]any{nameParam: req.Connection, commandParam: strings.Join(decl.SetupCommand, " ")})
+		return accountTokenRefusal(messages, req.Connection, strings.Join(decl.SetupCommand, " "))
 	}
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return wrapHost(messages, errTokenExhausted, "account.token_exhausted", map[string]any{nameParam: req.Connection})
+	return nameRefusal(messages, errTokenExhausted, msgAccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
+}
+
+func accountTokenRefusal(messages *hostMessages, connection, command string) error {
+	return &hostRefusalError{
+		messages: messages,
+		key:      msgAccountTokenRefused,
+		params:   map[string]any{nameParam: connection, commandParam: command},
+		notice: contracts.Notice{Code: contracts.CodeAccountTokenRefused, Args: []contracts.Arg{
+			contracts.Text(nameParam, connection),
+			contracts.Text(commandParam, command),
+		}},
+		cause: errTokenRefused,
+	}
 }
 
 func tokenFingerprint(token string) string {

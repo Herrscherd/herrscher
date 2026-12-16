@@ -17,7 +17,7 @@ import (
 func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	var out contracts.Result
 	err := GuardClose(ctx, name, func() error {
@@ -51,7 +51,7 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 		return contracts.Result{}, err
 	}
 	note := h.tidyChannel(ctx, sess)
-	if err := h.persisted(func() error { return h.st.RemoveSession(name) }); err != nil {
+	if err := h.persisted(func() error { return h.removeSession(sess) }); err != nil {
 		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
@@ -69,9 +69,8 @@ func (h *Handler) refuseSharedFolder(sess state.Session) error {
 	if !shared {
 		return nil
 	}
-	english := fmt.Sprintf("close session %q: %v: %s is also the folder %s of session %q", sess.Name, ErrWorkspaceShared, sess.Worktree, holder.Worktree, holder.Name)
 	params := clitext.Params{clitext.ParamName: strconv.Quote(sess.Name), clitext.ParamOwner: strconv.Quote(holder.Name), clitext.ParamPath: strconv.Quote(sess.Worktree), clitext.ParamFrom: strconv.Quote(holder.Worktree), clitext.ParamFile: h.st.Path()}
-	return localize(h.messages, h.currentLanguage(), english, clitext.HostErrWorkspaceShared, params, ErrWorkspaceShared)
+	return h.failure(clitext.HostErrWorkspaceShared, params, ErrWorkspaceShared)
 }
 
 func (h *Handler) removeWorkspace(ctx context.Context, worktrees Worktrees, repo string, sess state.Session, force bool) error {
@@ -99,7 +98,7 @@ func (h *Handler) keptBranch(ctx context.Context, worktrees Worktrees, path stri
 func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -110,7 +109,7 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 	}
 	note := h.tidyChannel(ctx, sess)
 	if err := h.persisted(func() error { return h.st.SetArchived(name, true) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	return contracts.DataResult(h.text(clitext.SessionArchived, clitext.Params{clitext.ParamName: name}) + note), nil
 }
@@ -118,11 +117,11 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	raw, ok := input.Lookup("to")
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingTo, clitext.HostErrMissingTo)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingTo, nil, ErrMissingTo)
 	}
 	target := slugify(raw)
 	if target == "" || !sessionNameRe.MatchString(target) {
@@ -146,19 +145,19 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 		if !unrecorded {
 			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
 		}
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	note := ""
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.TranscriptPath(h.partDir, name), state.TranscriptPath(h.partDir, target))
 	}); err != nil {
-		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name), clitext.ParamErr: err.Error()})
+		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name)}) + h.causeDetail(err)
 	}
 	h.folds.Forget(state.TranscriptPath(h.partDir, name))
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.ParticipantsPath(h.partDir, name), state.ParticipantsPath(h.partDir, target))
 	}); err != nil {
-		note += "\n" + h.text(clitext.SessionParticipantsLeft, clitext.Params{clitext.ParamName: quoted(name), clitext.ParamErr: err.Error()})
+		note += "\n" + h.text(clitext.SessionParticipantsLeft, clitext.Params{clitext.ParamName: quoted(name)}) + h.causeDetail(err)
 	}
 	if sc := scheduleOwning(h.st.SnapshotSchedules(), name); sc != "" {
 		note += "\n" + h.text(clitext.SessionScheduleOwnsSession, clitext.Params{clitext.ParamSchedule: quoted(sc), clitext.ParamName: quoted(name)})
@@ -173,6 +172,13 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
 	if !sess.Archived {
 		return state.NoHostSlot(), nil
+	}
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return nil, h.projectFault(sess.Project, err)
+	}
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite)); err != nil {
+		return nil, err
 	}
 	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {
 		return nil, err
@@ -197,7 +203,7 @@ func scheduleOwning(schedules []schedule.Schedule, session string) string {
 func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -215,7 +221,7 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	}
 	defer place.Release()
 	if err := h.persisted(func() error { return h.st.ResumeSessionInSlot(name, place) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	sess.Archived = false
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)

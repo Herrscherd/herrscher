@@ -2,7 +2,6 @@ package manager
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -21,7 +20,7 @@ type runtimeChoice struct {
 
 func (h *Handler) checkSessionAccount(input contracts.Input, runtime runtimeChoice) (string, string, error) {
 	explicitAccount, _ := input.Lookup("account")
-	hostName := h.resolveHost(input, runtime.agent)
+	hostName := normalizeHost(h.requestedHost(input, runtime.agent))
 	account := chooseSessionAccount(explicitAccount, h.agentAccount(runtime.agent))
 	err := h.checkAccountUsable(hostName, account)
 	if err == nil {
@@ -29,7 +28,7 @@ func (h *Handler) checkSessionAccount(input contracts.Input, runtime runtimeChoi
 	}
 	if err != nil {
 		if account != explicitAccount {
-			err = localize(h.messages, h.currentLanguage(), fmt.Sprintf("the account of agent %q: %v", runtime.agent, err), clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent, clitext.ParamErr: err.Error()}, err)
+			err = h.causedBy(clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent}, err)
 		}
 		return "", "", err
 	}
@@ -117,7 +116,7 @@ func (h *Handler) agentAccount(agentName string) string {
 	return ""
 }
 
-func (h *Handler) resolveHost(input contracts.Input, agentName string) string {
+func (h *Handler) requestedHost(input contracts.Input, agentName string) string {
 	hostName, _ := input.Lookup("host")
 	hostName = strings.TrimSpace(hostName)
 	if hostName == "" && agentName != "" {
@@ -125,6 +124,10 @@ func (h *Handler) resolveHost(input contracts.Input, agentName string) string {
 			hostName = a.Host
 		}
 	}
+	return hostName
+}
+
+func normalizeHost(hostName string) string {
 	if hostName == state.LocalHost {
 		return ""
 	}

@@ -113,6 +113,6 @@ func (h *hub) awaitPersists() {
 
 func (h *hub) warnPersistOverrunOnce() {
 	if h.persists.claimWarning() {
-		h.warnOverrun("warn.persist_overrun", h.persists.grace)
+		h.warnOverrun(msgWarnPersistOverrun, h.persists.grace)
 	}
 }

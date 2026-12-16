@@ -53,7 +53,7 @@ func TestASessionNeverSetsABudgetAboveItsParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sess := range []state.Session{{Name: "lead", CostCap: 5, TokenCap: 1000}, {Name: "worker", Parent: "lead"}, {Name: "free"}} {
-		if err := st.AddSession(sess); err != nil {
+		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -86,8 +86,8 @@ func TestTheSelfToolsPreparerSkipsASessionWithoutAWorktree(t *testing.T) {
 		provisioned = append(provisioned, worktree)
 		return nil
 	}, discardLogger(), newSelfToolsDrift(presentAsS1()), func(string, string) {})
-	prepare(t.Context(), state.Session{Name: "shared", Dir: "/repo"})
-	prepare(t.Context(), state.Session{Name: "isolated", Worktree: "/wt/isolated"})
+	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "shared", Dir: "/repo"})
+	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "isolated", Worktree: "/wt/isolated"})
 	if len(provisioned) != 1 || provisioned[0] != "isolated" {
 		t.Fatalf("provisioned = %q, want the isolated session alone", provisioned)
 	}

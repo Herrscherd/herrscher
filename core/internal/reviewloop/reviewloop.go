@@ -157,21 +157,6 @@ func Plan(threads []contracts.ReviewThread, marks map[string]Mark, own []Own, tr
 	return batch
 }
 
-// Initialise returns the marks of the threads of a state written with counts per thread: each
-// thread is marked at the last comment its count covers, so the comments after it are still
-// handed over. A thread whose count is zero is not marked.
-func Initialise(threads []contracts.ReviewThread, counted map[string]int) map[string]Mark {
-	marks := make(map[string]Mark, len(counted))
-	for _, thread := range threads {
-		handed := min(counted[thread.ID], len(thread.Comments))
-		if handed == 0 {
-			continue
-		}
-		marks[thread.ID] = advance(Mark{}, false, thread.Comments[:handed])
-	}
-	return marks
-}
-
 // Settle matches the pending replies with the comments the threads now hold. A pending reply
 // that matches becomes an own comment and leaves the pending list. A pending reply that no
 // comment matches stays until its age reaches PendingTTL. Both lists are bounded.

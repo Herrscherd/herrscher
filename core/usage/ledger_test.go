@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 func discardLog() *slog.Logger {
@@ -245,7 +245,16 @@ func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
 	if err := os.MkdirAll(ledger.lockDir(), dirMode); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	release, err := filelock.Acquire(t.Context(), filepath.Join(ledger.lockDir(), fileName(testNow())+lockExt))
+	lockRoot, err := os.OpenRoot(ledger.lockDir())
+	if err != nil {
+		t.Fatalf("open lock dir: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := lockRoot.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	release, err := filelock.AcquireIn(t.Context(), lockRoot, fileName(testNow())+lockExt)
 	if err != nil {
 		t.Fatalf("lock: %v", err)
 	}

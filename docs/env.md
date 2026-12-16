@@ -199,7 +199,7 @@ These settings are read by the herrscher-pixellab-backend plugin, and only when 
 The session a launch opens **learns** by default: what it distils is filed under
 the project it is standing in and under its own agent root, so the window you
 use all day feeds what the next session knows. `TERMINAL_LEARN=false` is how you
-stop it: a session that records nothing, as before.
+stop it: a session that records nothing.
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|

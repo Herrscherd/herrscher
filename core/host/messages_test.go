@@ -61,360 +61,342 @@ func TestEnglishCatalogDescriptionsAreEnglish(t *testing.T) {
 
 func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 	declared := map[string][]string{
-		"coordination.fanout_partial":            {"Count"},
-		"coordination.fanout_partial_orphan":     {"Count", "Notice"},
-		"coordination.route_refused":             nil,
-		"coordination.seal_refused":              nil,
-		"coordination.merge_refused":             nil,
-		"coordination.handoff_refused":           nil,
-		"warn.coordination_refused":              {"Detail", "Name", "Refusal"},
-		"compaction.no_effect":                   {"Percent"},
-		"delegate.role":                          {"Name", "Role", "Model", "Detail"},
-		"delegate.unknown_role":                  {"Agent", "Role"},
-		"delegate.empty_slash_role":              {"Agent"},
-		"delegate.no_agent_name":                 {},
-		"coordination.route_malformed":           {},
-		"delegate.no_vendor":                     {"Agent", "Role", "Model"},
-		"delegate.model_mismatch":                {"Agent", "Role", "Requested", "Mapped"},
-		"delegate.role_conflict":                 {"Agent", "Role", "Slash"},
-		"delegate.model_without_role":            {"Agent", "Model"},
-		"route.no_role_agent":                    {"Role"},
-		"model.unknown":                          {"Model", "Policy"},
-		"worker_models.unreadable_permission":    {"Name"},
-		"worker_models.unreadable_directory":     {"Name"},
-		"worker_models.unreadable_other":         {"Name"},
-		"worker_models.unreadable_dangling_link": {"Name"},
-		"worker_models.missing_separator":        {"Name", "Line"},
-		"worker_models.invalid_role":             {"Name", "Line"},
-		"worker_models.invalid_model":            {"Name", "Line"},
-		"worker_models.duplicate_role":           {"Name", "Line"},
-		"model.backend_mismatch":                 {"Model", "Owner", "Requested"},
-		"model.effort_none":                      {"Model"},
-		"model.effort_unsupported":               {"Model", "Effort", "Offered"},
-		"model.effort_needs_model":               {"Effort"},
-		"model.effort_set":                       nil,
-		"coordination.routed":                    {"Agent", "Session"},
-		"coordination.sealed":                    {"Node"},
-		"coordination.merged":                    {"Lead"},
-		"coordination.launched":                  {"Count", "Workers"},
-		"coordination.orphaned":                  {"Name", "Detail"},
-		"coordination.seed_timed_out":            {"Name"},
+		string(msgCoordinationFanoutPartial):          {"Count"},
+		string(msgCoordinationFanoutPartialOrphan):    {"Count", "Notice"},
+		string(msgCoordinationRouteRefused):           nil,
+		string(msgCoordinationSealRefused):            nil,
+		string(msgCoordinationMergeRefused):           nil,
+		string(msgCoordinationHandoffRefused):         nil,
+		string(msgWarnCoordinationRefused):            {"Name", "Refusal"},
+		string(msgCompactionNoEffect):                 {"Percent"},
+		string(msgDelegateRole):                       {"Name", "Role", "Model"},
+		string(msgDelegateUnknownRole):                {"Agent", "Role"},
+		string(msgDelegateEmptySlashRole):             {"Agent"},
+		string(msgDelegateNoAgentName):                {},
+		string(msgCoordinationRouteMalformed):         {},
+		string(msgDelegateNoVendor):                   {"Agent", "Role", "Model"},
+		string(msgDelegateModelMismatch):              {"Agent", "Role", "Requested", "Mapped"},
+		string(msgDelegateRoleConflict):               {"Agent", "Role", "Slash"},
+		string(msgDelegateModelWithoutRole):           {"Agent", "Model"},
+		string(msgRouteNoRoleAgent):                   {"Role"},
+		string(msgModelUnknown):                       {"Model", "Policy"},
+		string(msgWorkerModelsUnreadablePermission):   {"Name"},
+		string(msgWorkerModelsUnreadableDirectory):    {"Name"},
+		string(msgWorkerModelsUnreadableOther):        {"Name"},
+		string(msgWorkerModelsUnreadableDanglingLink): {"Name"},
+		string(msgWorkerModelsMissingSeparator):       {"Name", "Line"},
+		string(msgWorkerModelsInvalidRole):            {"Name", "Line"},
+		string(msgWorkerModelsInvalidModel):           {"Name", "Line"},
+		string(msgWorkerModelsDuplicateRole):          {"Name", "Line"},
+		string(msgModelBackendMismatch):               {"Model", "Owner", "Requested"},
+		string(msgModelEffortNone):                    {"Model"},
+		string(msgModelEffortUnsupported):             {"Model", "Effort", "Offered"},
+		string(msgModelEffortNeedsModel):              {"Effort"},
+		string(msgModelEffortSet):                     nil,
+		string(msgCoordinationRouted):                 {"Agent", "Session"},
+		string(msgCoordinationSealed):                 {"Node"},
+		string(msgCoordinationMerged):                 {"Lead"},
+		string(msgCoordinationLaunched):               {"Count", "Workers"},
+		string(msgCoordinationOrphaned):               {"Name"},
+		string(msgCoordinationSeedTimedOut):           {"Name"},
 
-		"outbound.refused":   {"Names"},
-		"outbound.unsent":    {"Names"},
-		"outbound.failed":    {"Names"},
-		"outbound.elsewhere": {"Names"},
-		"outbound.unnamed":   nil,
+		string(msgOutboundRefused):   {"Names"},
+		string(msgOutboundUnsent):    {"Names"},
+		string(msgOutboundFailed):    {"Names"},
+		string(msgOutboundElsewhere): {"Names"},
+		string(msgOutboundUnnamed):   nil,
 
-		"account.home":                       {"Detail"},
-		"account.profile_open":               {"Detail"},
-		"session.read":                       {"Detail"},
-		"gateway.model":                      {"Detail", "Model"},
-		"gateway.base_url":                   {"Detail"},
-		"gateway.key_proxy":                  {"Detail"},
-		"checkpoint.rewind_resume":           {"Detail", "Name"},
-		"fork.failed":                        {"Detail", "Name"},
-		"fork.checkpoint_not_applied":        {"Detail", "Name", "Position"},
-		"fork.not_taken":                     {"Detail", "Name", "Position"},
-		"fork.not_resumed":                   {"Detail", "Name"},
-		"session.refused":                    {"Detail", "Name"},
-		"checkpoint.index":                   {"Detail", "Got"},
-		"command.socket_decode":              {"Detail"},
-		"compaction.at":                      {"Detail"},
-		"compaction.stack":                   {"Detail"},
-		"compaction.stack_named":             {"Detail", "Name"},
-		"compaction.stage_trigger":           {"Name", "Percent"},
-		"coordination.wrap":                  {"Detail"},
-		"coordination.refused":               {"Detail"},
-		"coordination.create":                {"Detail", "Name"},
-		"handoff.wrap":                       {"Detail"},
-		"delegate.wrap":                      {"Detail"},
-		"report.wrap":                        {"Detail"},
-		"report.refused":                     {"Detail"},
-		"merge.wrap":                         {"Detail"},
-		"merge.refused":                      {"Detail"},
-		"seal.wrap":                          {"Detail"},
-		"seal.refused":                       {"Detail"},
-		"fanout.wrap":                        {"Detail"},
-		"route.wrap":                         {"Detail"},
-		"daemon.events_socket":               {"Detail", "Path"},
-		"daemon.socket_taken":                {"Detail", "Path"},
-		"daemon.instance_locked":             {"Path"},
-		"daemon.attachments":                 {"Detail"},
-		"hosts.clone":                        {"Detail", "Host", "Project"},
-		"hosts.alternatives":                 {"Detail", "Offers"},
-		"hosts.alternatives_none":            {"Detail"},
-		"hosts.offer_command":                {"Session", "Host"},
-		"hosts.offer_command_project":        {"Session", "Host", "Project"},
-		"hosts.offer_free":                   {"Command", "Count"},
-		"hosts.offer_unlimited":              {"Command"},
-		"lock.dir":                           {"Detail"},
-		"lock.state":                         {"Detail"},
-		"memory.wrap":                        {"Detail"},
-		"models.cache_read":                  {"Detail"},
-		"models.cache_decode":                {"Detail"},
-		"models.cache_encode":                {"Detail"},
-		"models.cache_dir":                   {"Detail"},
-		"models.cache_dir_open":              {"Detail"},
-		"models.cache_temp":                  {"Detail"},
-		"models.cache_write":                 {"Detail"},
-		"models.cache_replace":               {"Detail"},
-		"models.cache_lock_open":             {"Detail"},
-		"models.cache_lock":                  {"Detail"},
-		"provision.smoke":                    {"Detail", "Host"},
-		"remote.stage_agent":                 {"Detail", "Name"},
-		"remote.pack_agent":                  {"Detail", "Name"},
-		"remote.no_remote":                   {"Category", "Detail"},
-		"remote.unavailable":                 {"Attempts", "Category", "Detail", "Elapsed"},
-		"remote.extract_archive":             {"Detail", "Path"},
-		"remote.extract_member":              {"Detail", "Member"},
-		"remote.unsafe_member":               {"Member", "Root"},
-		"remote.gateway_env_unsupported":     {"Model"},
-		"remote.account_unsupported":         {"Account"},
-		"approval.prompt":                    {"Request"},
-		"access.prompt":                      {"Connection", "Person"},
-		"approval.hint":                      {"Command", "Help"},
-		"seed.consolidate":                   {"Detail", "Elapsed", "Name"},
-		"seed.late_transcript":               {"Name"},
-		"seed.late_event":                    {"Name"},
-		"seed.late_usage":                    {"Name"},
-		"seed.late_resume":                   {"Name"},
-		"serve.instance_id_mismatch":         {"Have", "Remedy", "Source", "Want"},
-		"serve.instance_id_invalid":          {"Source", "Value"},
-		"serve.instance_id_invalid_owner":    {"Derived", "Source", "Value"},
-		"serve.instance_persist":             {"Detail"},
-		"serve.load_state":                   {"Detail"},
-		"serve.resolve_instance":             {"Detail"},
-		"serve.compaction":                   {"Detail"},
-		"serve.issue_trigger":                {"Detail"},
-		"serve.webhook":                      {"Detail"},
-		"serve.issue_task":                   {"Number", "Title", "URL", "Body"},
-		"plugin.kind_reserved":               {"Name"},
-		"plugin.kind_claimed_by_connector":   {"Name"},
-		"plugin.path_overlap":                {"Path", "Existing"},
-		"plugin.memory_family_closed":        {"Path"},
-		"registry.clash":                     {"Path", "Existing"},
-		"serve.registry":                     {"Detail"},
-		"serve.scheduler_clock":              {"Detail"},
-		"serve.scheduler_tick":               {"Detail"},
-		"serve.config":                       {"Detail"},
-		"serve.key_proxy":                    {"Detail"},
-		"serve.outbox":                       {"Detail"},
-		"serve.device_listen":                {"Detail"},
-		"serve.device_tailscale":             {"Detail"},
-		"session.percent":                    {"Detail", "Raw"},
-		"session.since":                      {"Detail", "Raw"},
-		"session.go_live":                    {"Detail", "Name"},
-		"session.launch_failed":              {"Detail", "Name"},
-		"session.prepare_failed":             {"Detail", "Name"},
-		"session.workdir_gone":               {"Detail", "Name"},
-		"lock.unsafe":                        {"Detail", "Path"},
-		"runtime.unsafe_dir":                 {"Detail", "Path"},
-		"runtime.unsafe_dir.symlink":         {"Path"},
-		"runtime.unsafe_dir.foreign_owner":   {"Path"},
-		"runtime.unsafe_dir.open_access":     {"Path"},
-		"handoff.brief_from":                 {"Detail", "Source"},
-		"handoff.account_inherited":          {"Account", "Command", "Detail", "Source"},
-		"handoff.not_delivered":              {"Detail", "Name"},
-		"turn.budget_refused":                {"Reason"},
-		"turn.member_left":                   {"Name"},
-		"coordination.report_refused":        nil,
-		"coordination.report_delivered":      {"Parent"},
-		"coordination.delegate_refused":      nil,
-		"coordination.orphan_notice":         {"Name"},
-		"coordination.orphan_report_refused": {"Name"},
-		"warn.session_start":                 {"Detail", "Name"},
-		"warn.session_start_recovered":       {"Name"},
-		"warn.session_checkpoint":            {"Detail", "Name"},
-		"warn.self_tools_hand_edited":        {"Name", "Path"},
-		"warn.session_resume_token":          {"Detail", "Name"},
-		"warn.session_turn_mark_set":         {"Detail", "Name"},
-		"warn.session_turn_mark_clear":       {"Detail", "Name"},
-		"warn.session_project_pin":           {"Detail", "Name"},
-		"warn.session_transcript":            {"Detail", "Name"},
-		"warn.session_accept_failed":         {"Detail", "Name"},
-		"warn.session_teardown_overrun":      {"Grace", "Name"},
-		"warn.hub_teardown_overrun":          {"Grace"},
-		"warn.command_handler_overrun":       {"Grace"},
-		"warn.persist_overrun":               {"Grace"},
-		"warn.seed_bridge_unjoined":          {"Grace"},
-		"warn.warnings_dropped":              {"Count"},
-		"warn.write_still_running":           nil,
-		"warn.session_seed_transcript":       {"Detail", "Name"},
-		"warn.session_usage":                 {"Detail", "Name"},
-		"warn.session_compaction_notice":     {"Detail", "Name"},
-		"warn.owner_link_failed":             {"Detail", "Name"},
-		"warn.role_undefined":                {"Name", "Role"},
-		"warn.plugin_writes_unknown":         {"Name", "Value"},
-		"warn.config_ignored":                {"Fallback", "Name", "Reason", "Value"},
-		"warn.env_ignored":                   {"Fallback", "Name", "Reason", "Value"},
-		"warn.context_delta_file_ignored":    {"Name", "Path", "Value"},
-		"warn.stable_prefix_file_ignored":    {"Name", "Path", "Value"},
-		"config.fallback.unset":              nil,
-		"config.fallback.off":                nil,
-		"config.fallback.ask":                nil,
-		"warn.ssh_multiplexing_disabled":     {"Detail", "Name"},
-		"warn.health_server":                 {"Detail"},
-		"warn.approvals_unreadable":          {"Detail", "Path"},
-		"warn.approvals_file":                {"Detail", "Path"},
-		"warn.approvals_state_rule":          {"Detail", "Rule"},
-		"warn.context_limit_env":             {"Detail", "Name"},
-		"warn.context_limit_unknown_vendor":  {"Name"},
-		"warn.history_port_missing":          {"Name"},
-		"warn.compactor_port_missing":        {"Name"},
-		"hook.no_session":                    {"Variable"},
-		"hook.no_token":                      {"Variable"},
-		"approve.ask_unauthenticated":        {"Name"},
-		"mcp.header_unauthenticated":         {"Name"},
-		"mcp.header_not_yours":               {"Name"},
-		"mcp.header_unavailable":             {"Name"},
-		"mcp.header_insecure":                {"Name"},
-		"mcp.relay_status":                   {"Detail"},
-		"mcp.relay_unauthorized":             nil,
-		"mcp.relay_stalled":                  nil,
-		"mcp.relay_too_large":                nil,
-		"mcp.relay_unreachable":              {"Detail"},
-		"mcp.relay_unparsable":               {"Detail"},
-		"mcp.relay_insecure_redirect":        nil,
-		"mcp.relay_too_many_redirects":       nil,
-		"hook.payload_unreadable":            nil,
-		"hook.payload_too_large":             nil,
-		"hook.names_no_tool":                 nil,
-		"hook.no_daemon":                     {"Socket"},
-		"hook.cancelled":                     nil,
-		"hook.daemon_failed":                 nil,
-		"hook.answer_unreadable":             nil,
-		"hook.other_event":                   {"Event", "Expected"},
-		"hook.approval_socket_failed":        nil,
-		"hook.approval_answer_mismatch":      nil,
-		"hook.approval_answer_invalid":       nil,
-		"hook.approval_foreign_peer":         nil,
-		"hook.approval_request_too_large":    nil,
-		"hook.approval_answer_unreadable":    nil,
-		"hook.approval_protocol_mismatch":    nil,
-		"hook.approval_timeout":              {"Wait"},
-		"approve.wait_truncated":             {"Wait", "Bound"},
-		"approval.request_unreadable":        {"Detail"},
-		"approval.no_desk":                   nil,
-		"approval.unknown_consumer":          nil,
-		"approval.refusal.invalid":           nil,
-		"approval.refusal.too_large":         nil,
-		"approval.refusal.too_many":          nil,
-		"approval.refusal.no_asker":          nil,
-		"approval.refusal.cancelled":         nil,
-		"approval.refusal.deadline":          nil,
-		"approval.refusal.stream_closed":     nil,
-		"approval.refusal.send_failed":       nil,
-		"approval.refusal.unclassified":      nil,
-		"approval.refusal.unknown":           nil,
-		"approval.denial_without_reason":     nil,
-		"approval.timeout":                   {"Request", "Wait"},
-		"approval.ended":                     {"Request"},
-		"approval.denied":                    {"Request"},
-		"approval.plan_mode":                 {"Request"},
-		"approval.policy_denied":             {"Request"},
-		"approval.fleet_full":                {"Request", "Limit"},
-		"approval.session_full":              {"Request", "Session", "Limit"},
-		"approval.operator_refused":          {"Reason"},
-		"approval.session_not_running":       {"Request", "Session"},
-		"approval.no_exact_subject":          {"Request"},
-		"approval.no_rule_store":             {"Request"},
-		"approval.rule_not_saved":            {"Request", "Rule", "Detail"},
-		"approval.smart_no_model":            {"Request"},
-		"approval.smart_rate_failed":         {"Request", "Detail"},
-		"approval.secret_not_ruled":          {"Request"},
-		"hook.decision_unwritable":           {"Decision"},
-		"telemetry.endpoint_invalid":         nil,
-		"telemetry.protocol_unsupported":     nil,
-		"telemetry.exporter_failed":          nil,
-		"telemetry.disabled_by_config":       nil,
-		"selftools.refused":                  {"Subject", "Detail"},
-		"selftools.ran_asked":                {"Subject"},
-		"selftools.ran_steward":              {"Subject"},
-		"selftools.failed_asked":             {"Subject", "Detail"},
-		"selftools.failed_steward":           {"Subject", "Detail"},
-		"daemon.env_requested":               {"Key", "Reason"},
-		"selftools.ran_direct":               {"Subject"},
-		"selftools.failed_direct":            {"Subject", "Detail"},
-		"daemon.restart_resumed":             nil,
-		"serve.instance_id_mismatch_unused":  {"Have", "Remedy", "Source", "Want"},
-		"serve.instance_id_remedy.flag":      {"Have"},
-		"serve.instance_id_remedy.env":       {"Have"},
-		"serve.id_source.instance_flag":      nil,
-		"serve.id_source.instance_env":       nil,
-		"serve.id_source.instance_config":    nil,
-		"serve.id_source.instance_unknown":   nil,
-		"serve.id_source.owner_env":          nil,
-		"serve.id_source.owner_config":       nil,
-		"serve.id_source.owner_unknown":      nil,
-		"condense.usage":                     nil,
-		"condense.no_session":                {"Variable"},
-		"condense.failed":                    {"Detail"},
-		"condense.marker":                    {"Path"},
-		"condense.skipped":                   {"Limit"},
-		"discover.tailnet_port":              {"Value"},
-		"person.exists":                      {"Name"},
-		"person.unknown":                     {"Name"},
-		"person.identity_linked":             {"Name"},
-		"connection.unknown":                 {"Name"},
-		"connection.in_use":                  {"Name", "Session"},
-		"connection.type_unknown":            {"Name"},
-		"connection.name_invalid":            {"Name"},
-		"connection.exists":                  {"Name"},
-		"connection.token_store":             {"Name"},
-		"connection.token_forget":            {"Name", "Entry"},
-		"account.token_read":                 nil,
-		"account.token_exhausted":            {"Name"},
-		"account.token_refused":              {"Name", "Command"},
-		"account.gateway_prepare":            nil,
-		"account.gateway_apply":              nil,
-		"account.proxy_home_create":          nil,
-		"connection.unknown_owner":           {"Name"},
-		"connection.connectors_unreadable":   {"Family"},
-		"connection.limit_invalid":           {"Name"},
-		"connection.limit_too_large":         {"Name", "Max"},
-		"serve.connection_log":               {"Detail"},
-		"connector.add_requested":            {"Family", "Instance", "Kind", "Command"},
-		"connector.link_unrecorded":          nil,
-		"operator.ledger_unreadable":         {"Family"},
-		"host.name_required":                 {"Verb", "Known"},
-		"host.name_required_plain":           {"Known"},
-		"host.not_found":                     {"Name", "Known"},
-		"host.not_found_none":                {"Name"},
-		"host.carries":                       {"Name", "Commands"},
-		"org.exists":                         {"Name"},
-		"org.unknown":                        {"Name"},
-		"org.not_member":                     {"Name", "Person"},
-		"org.role":                           {"Name", "Role"},
-		"org.last_admin":                     {"Name"},
-		"org.connection_in_org":              {"ID", "Name"},
-		"org.invite_unknown":                 nil,
-		"org.invite_expired":                 nil,
-		"org.name_invalid":                   nil,
-		"org.name_missing":                   nil,
-		"org.role_invalid":                   nil,
-		"org.no_person":                      nil,
-		"org.target_invalid":                 nil,
-		"org.token_missing":                  nil,
-		"org.member_missing":                 nil,
-		"org.owns_connections":               {"Name"},
-		"access.refusal.other_person":        nil,
-		"access.refusal.needs_role":          nil,
-		"access.refusal.identity_unlinked":   nil,
-		"access.refusal.generic":             nil,
-		"access.refusal.name_taken":          nil,
+		string(msgAccountHome):                     nil,
+		string(msgAccountProfileOpen):              nil,
+		string(msgSessionRead):                     nil,
+		string(msgGatewayModel):                    {"Model"},
+		string(msgGatewayBaseURL):                  nil,
+		string(msgGatewayKeyProxy):                 nil,
+		string(msgCheckpointRewindResume):          {"Name"},
+		string(msgForkFailed):                      {"Name"},
+		string(msgForkCheckpointNotApplied):        {"Name", "Position"},
+		string(msgForkNotTaken):                    {"Name", "Position"},
+		string(msgForkNotResumed):                  {"Name"},
+		string(msgSessionRefused):                  {"Name"},
+		string(msgSessionTurnInFlight):             {"Name"},
+		string(msgCheckpointIndex):                 {"Got"},
+		string(msgCommandSocketDecode):             nil,
+		string(msgCommandSocketAbsent):             {"Path"},
+		string(msgCommandSocketDial):               {"Path", "Detail"},
+		string(msgCompactionAt):                    nil,
+		string(msgCompactionStack):                 nil,
+		string(msgCompactionStackNamed):            {"Name"},
+		string(msgCompactionStageTrigger):          {"Name", "Percent"},
+		string(msgCoordinationWrap):                nil,
+		string(msgCoordinationRefused):             nil,
+		string(msgCoordinationCreate):              {"Name"},
+		string(msgHandoffWrap):                     nil,
+		string(msgDelegateWrap):                    nil,
+		string(msgReportWrap):                      nil,
+		string(msgReportRefused):                   nil,
+		string(msgMergeWrap):                       nil,
+		string(msgMergeRefused):                    nil,
+		string(msgSealWrap):                        nil,
+		string(msgSealRefused):                     nil,
+		string(msgFanoutWrap):                      nil,
+		string(msgRouteWrap):                       nil,
+		string(msgDaemonEventsSocket):              {"Path"},
+		string(msgDaemonSocketTaken):               {"Path"},
+		string(msgDaemonInstanceLocked):            {"Path"},
+		string(msgDaemonAttachments):               nil,
+		string(msgHostsClone):                      {"Host", "Project"},
+		string(msgHostsAlternatives):               {"Offers"},
+		string(msgHostsAlternativesNone):           nil,
+		string(msgHostsOfferCommand):               {"Session", "Host"},
+		string(msgHostsOfferCommandProject):        {"Session", "Host", "Project"},
+		string(msgHostsOfferFree):                  {"Command", "Count"},
+		string(msgHostsOfferUnlimited):             {"Command"},
+		string(msgLockDir):                         nil,
+		string(msgLockState):                       nil,
+		string(msgMemoryWrap):                      nil,
+		string(msgModelsCacheRead):                 nil,
+		string(msgModelsCacheDecode):               nil,
+		string(msgModelsCacheEncode):               nil,
+		string(msgModelsCacheDir):                  nil,
+		string(msgModelsCacheDirOpen):              nil,
+		string(msgModelsCacheReplace):              nil,
+		string(msgProvisionSmoke):                  {"Host"},
+		string(msgRemoteStageAgent):                {"Name"},
+		string(msgRemotePackAgent):                 {"Name"},
+		string(msgRemoteNoRemote):                  {"Category"},
+		string(msgRemoteUnavailable):               {"Attempts", "Category", "Elapsed"},
+		string(msgRemoteExtractArchive):            {"Path"},
+		string(msgRemoteExtractMember):             {"Member"},
+		string(msgRemoteUnsafeMember):              {"Member", "Root"},
+		string(msgRemoteGatewayEnvUnsupported):     {"Model"},
+		string(msgRemoteAccountUnsupported):        {"Account"},
+		string(msgApprovalPrompt):                  {"Request"},
+		string(msgAccessPrompt):                    {"Connection", "Person"},
+		string(msgApprovalHint):                    {"Command", "Help"},
+		string(msgSeedConsolidate):                 {"Elapsed", "Name"},
+		string(msgSeedLateTranscript):              {"Name"},
+		string(msgSeedLateEvent):                   {"Name"},
+		string(msgSeedLateUsage):                   {"Name"},
+		string(msgSeedLateResume):                  {"Name"},
+		string(msgServeInstanceIDMismatch):         {"Have", "Remedy", "Source", "Want"},
+		string(msgServeInstanceIDInvalid):          {"Source", "Value"},
+		string(msgServeInstanceIDInvalidOwner):     {"Derived", "Source", "Value"},
+		string(msgServeInstancePersist):            nil,
+		string(msgServeLoadState):                  nil,
+		string(msgServeCompaction):                 nil,
+		string(msgServeIssueTrigger):               nil,
+		string(msgServeWebhook):                    nil,
+		string(msgServeIssueTask):                  {"Number", "Title", "URL", "Body"},
+		string(msgPluginKindReserved):              {"Name"},
+		string(msgPluginKindClaimedByConnector):    {"Name"},
+		string(msgPluginPathOverlap):               {"Path", "Existing"},
+		string(msgPluginMemoryFamilyClosed):        {"Path"},
+		string(msgRegistryClash):                   {"Path", "Existing"},
+		string(msgServeRegistry):                   nil,
+		string(msgServeSchedulerClock):             nil,
+		string(msgServeSchedulerTick):              nil,
+		string(msgServeConfig):                     nil,
+		string(msgServeKeyProxy):                   nil,
+		string(msgServeOutbox):                     nil,
+		string(msgServeDeviceListen):               nil,
+		string(msgServeDeviceTailscale):            nil,
+		string(msgSessionPercent):                  {"Raw"},
+		string(msgSessionSince):                    {"Raw"},
+		string(msgSessionGoLive):                   {"Name"},
+		string(msgLockUnsafe):                      {"Path"},
+		string(msgRuntimeUnsafeDir):                {"Path"},
+		string(msgRuntimeUnsafeDirSymlink):         {"Path"},
+		string(msgRuntimeUnsafeDirForeignOwner):    {"Path"},
+		string(msgRuntimeUnsafeDirOpenAccess):      {"Path"},
+		string(msgHandoffBriefFrom):                {"Source"},
+		string(msgHandoffAccountInherited):         {"Account", "Command", "Source"},
+		string(msgHandoffNotDelivered):             {"Name"},
+		string(msgTurnBudgetRefused):               nil,
+		string(msgTurnMemberLeft):                  {"Name"},
+		string(msgCoordinationReportRefused):       nil,
+		string(msgCoordinationReportDelivered):     {"Parent"},
+		string(msgCoordinationDelegateRefused):     nil,
+		string(msgCoordinationOrphanNotice):        {"Name"},
+		string(msgCoordinationOrphanReportRefused): {"Name"},
+		string(msgWarnSessionStart):                {"Name"},
+		string(msgWarnSessionStartRecovered):       {"Name"},
+		string(msgWarnSessionCheckpoint):           {"Name"},
+		string(msgWarnSelfToolsHandEdited):         {"Name", "Path"},
+		string(msgWarnSessionResumeToken):          {"Name"},
+		string(msgWarnSessionTurnMarkSet):          {"Name"},
+		string(msgWarnSessionTurnMarkClear):        {"Name"},
+		string(msgWarnSessionProjectPin):           {"Name"},
+		string(msgWarnSessionTranscript):           {"Name"},
+		string(msgWarnSessionAcceptFailed):         {"Name"},
+		string(msgWarnSessionTeardownOverrun):      {"Grace", "Name"},
+		string(msgWarnHubTeardownOverrun):          {"Grace"},
+		string(msgWarnCommandHandlerOverrun):       {"Grace"},
+		string(msgWarnPersistOverrun):              {"Grace"},
+		string(msgWarnSeedBridgeUnjoined):          {"Grace"},
+		string(msgWarnWarningsDropped):             {"Count"},
+		string(msgWarnWriteStillRunning):           nil,
+		string(msgWarnSessionSeedTranscript):       {"Name"},
+		string(msgWarnSessionUsage):                {"Name"},
+		string(msgWarnSessionCompactionNotice):     {"Name"},
+		string(msgWarnOwnerLinkFailed):             {"Name"},
+		string(msgWarnRoleUndefined):               {"Name", "Role"},
+		string(msgWarnPluginWritesUnknown):         {"Name", "Value"},
+		string(msgWarnConfigIgnored):               {"Fallback", "Name", "Value"},
+		string(msgWarnEnvIgnored):                  {"Fallback", "Name", "Value"},
+		string(msgWarnContextDeltaFileIgnored):     {"Name", "Path", "Value"},
+		string(msgWarnStablePrefixFileIgnored):     {"Name", "Path", "Value"},
+		string(msgConfigFallbackUnset):             nil,
+		string(msgConfigFallbackOff):               nil,
+		string(msgConfigFallbackAsk):               nil,
+		string(msgWarnSSHMultiplexingDisabled):     {"Name"},
+		string(msgWarnHealthServer):                nil,
+		string(msgWarnApprovalsUnreadable):         {"Path"},
+		string(msgWarnApprovalsFile):               {"Path"},
+		string(msgWarnApprovalsStateRule):          {"Rule"},
+		string(msgWarnApprovalsLockedRule):         {"Rule"},
+		string(msgWarnContextLimitEnv):             {"Name"},
+		string(msgWarnContextLimitUnknownVendor):   {"Name"},
+		string(msgWarnHistoryPortMissing):          {"Name"},
+		string(msgWarnCompactorPortMissing):        {"Name"},
+		string(msgHookNoSession):                   {"Variable"},
+		string(msgHookNoToken):                     {"Variable"},
+		string(msgApproveAskUnauthenticated):       {"Name"},
+		string(msgMcpHeaderUnauthenticated):        {"Name"},
+		string(msgMcpHeaderNotYours):               {"Name"},
+		string(msgMcpHeaderUnavailable):            {"Name"},
+		string(msgMcpHeaderInsecure):               {"Name"},
+		string(msgMcpRelayStatus):                  nil,
+		string(msgMcpRelayUnauthorized):            nil,
+		string(msgMcpRelayStalled):                 nil,
+		string(msgMcpRelayTooLarge):                nil,
+		string(msgMcpRelayUnreachable):             nil,
+		string(msgMcpRelayUnparsable):              nil,
+		string(msgMcpRelayInsecureRedirect):        nil,
+		string(msgMcpRelayTooManyRedirects):        nil,
+		string(msgHookPayloadUnreadable):           nil,
+		string(msgHookPayloadTooLarge):             nil,
+		string(msgHookNamesNoTool):                 nil,
+		string(msgHookNoDaemon):                    {"Socket"},
+		string(msgHookCancelled):                   nil,
+		string(msgHookDaemonFailed):                nil,
+		string(msgHookAnswerUnreadable):            nil,
+		string(msgHookOtherEvent):                  {"Event", "Expected"},
+		string(msgHookApprovalSocketFailed):        nil,
+		string(msgHookApprovalAnswerMismatch):      nil,
+		string(msgHookApprovalAnswerInvalid):       nil,
+		string(msgHookApprovalForeignPeer):         nil,
+		string(msgHookApprovalRequestTooLarge):     nil,
+		string(msgHookApprovalAnswerUnreadable):    nil,
+		string(msgHookApprovalProtocolMismatch):    nil,
+		string(msgHookApprovalTimeout):             {"Wait"},
+		string(msgApproveWaitTruncated):            {"Wait", "Bound"},
+		string(msgApprovalRequestUnreadable):       nil,
+		string(msgApprovalNoDesk):                  nil,
+		string(msgApprovalUnknownConsumer):         nil,
+		string(msgApprovalRefusalInvalid):          nil,
+		string(msgApprovalRefusalTooLarge):         nil,
+		string(msgApprovalRefusalTooMany):          nil,
+		string(msgApprovalRefusalNoAsker):          nil,
+		string(msgApprovalRefusalCancelled):        nil,
+		string(msgApprovalRefusalDeadline):         nil,
+		string(msgApprovalRefusalStreamClosed):     nil,
+		string(msgApprovalRefusalSendFailed):       nil,
+		string(msgApprovalRefusalUnclassified):     nil,
+		string(msgApprovalRefusalUnknown):          nil,
+		string(msgApprovalDenialWithoutReason):     nil,
+		string(msgApprovalTimeout):                 {"Request", "Wait"},
+		string(msgApprovalEnded):                   {"Request"},
+		string(msgApprovalDenied):                  {"Request"},
+		string(msgApprovalPlanMode):                {"Request"},
+		string(msgApprovalPolicyDenied):            {"Request"},
+		string(msgApprovalFleetFull):               {"Request", "Limit"},
+		string(msgApprovalSessionFull):             {"Request", "Session", "Limit"},
+		string(msgApprovalPickNotOwned):            {"Name"},
+		string(msgApprovalPickMalformed):           {"Name"},
+		string(msgApprovalRequestNotWaiting):       {"Request"},
+		string(msgApprovalOperatorRefused):         nil,
+		string(msgApprovalSessionNotRunning):       {"Request", "Session"},
+		string(msgApprovalNoExactSubject):          {"Request"},
+		string(msgApprovalNoRuleStore):             {"Request"},
+		string(msgApprovalRuleNotSaved):            {"Request", "Rule"},
+		string(msgApprovalSmartNoModel):            {"Request"},
+		string(msgApprovalSmartRateFailed):         {"Request"},
+		string(msgApprovalSecretNotRuled):          {"Request"},
+		string(msgApprovalLedgerFailed):            {"Error"},
+		string(msgHookDecisionUnwritable):          {"Decision"},
+		string(msgTelemetryEndpointInvalid):        nil,
+		string(msgTelemetryProtocolUnsupported):    nil,
+		string(msgTelemetryExporterFailed):         nil,
+		string(msgTelemetryDisabledByConfig):       nil,
+		string(msgDaemonRestartResumed):            nil,
+		string(msgServeInstanceIDMismatchUnused):   {"Have", "Remedy", "Source", "Want"},
+		string(msgServeInstanceIDRemedyFlag):       {"Have"},
+		string(msgServeInstanceIDRemedyEnv):        {"Have"},
+		string(msgServeIDSourceInstanceFlag):       nil,
+		string(msgServeIDSourceInstanceEnv):        nil,
+		string(msgServeIDSourceInstanceConfig):     nil,
+		string(msgServeIDSourceInstanceUnknown):    nil,
+		string(msgServeIDSourceOwnerEnv):           nil,
+		string(msgServeIDSourceOwnerConfig):        nil,
+		string(msgServeIDSourceOwnerUnknown):       nil,
+		string(msgCondenseUsage):                   nil,
+		string(msgCondenseNoSession):               {"Variable"},
+		string(msgCondenseFailed):                  nil,
+		string(msgCondenseMarker):                  {"Path"},
+		string(msgCondenseSkipped):                 {"Limit"},
+		string(msgDiscoverTailnetPort):             {"Value"},
+		string(msgPersonExists):                    {"Name"},
+		string(msgPersonUnknown):                   {"Name"},
+		string(msgPersonIdentityLinked):            {"Name"},
+		string(msgConnectionUnknown):               {"Name"},
+		string(msgConnectionInUse):                 {"Name", "Session"},
+		string(msgConnectionTypeUnknown):           {"Name"},
+		string(msgConnectionNameInvalid):           {"Name"},
+		string(msgConnectionExists):                {"Name"},
+		string(msgConnectionTokenStore):            {"Name"},
+		string(msgConnectionTokenForget):           {"Name", "Entry"},
+		string(msgAccountTokenRead):                nil,
+		string(msgAccountTokenExhausted):           {"Name"},
+		string(msgAccountTokenRefused):             {"Name", "Command"},
+		string(msgAccountGatewayPrepare):           nil,
+		string(msgAccountGatewayApply):             nil,
+		string(msgAccountProxyHomeCreate):          nil,
+		string(msgConnectionUnknownOwner):          {"Name"},
+		string(msgConnectionConnectorsUnreadable):  {"Family"},
+		string(msgConnectionLimitInvalid):          {"Name"},
+		string(msgConnectionLimitTooLarge):         {"Name", "Max"},
+		string(msgServeConnectionLog):              nil,
+		string(msgHostNameRequired):                {"Verb", "Known"},
+		string(msgHostNameRequiredPlain):           {"Known"},
+		string(msgHostNotFound):                    {"Name", "Known"},
+		string(msgHostNotFoundNone):                {"Name"},
+		string(msgHostCarries):                     {"Name", "Commands"},
+		string(msgOrgExists):                       {"Name"},
+		string(msgOrgUnknown):                      {"Name"},
+		string(msgOrgNotMember):                    {"Name", "Person"},
+		string(msgOrgRole):                         {"Name", "Role"},
+		string(msgOrgLastAdmin):                    {"Name"},
+		string(msgOrgConnectionInOrg):              {"ID", "Name"},
+		string(msgOrgInviteUnknown):                nil,
+		string(msgOrgInviteExpired):                nil,
+		string(msgOrgNameInvalid):                  nil,
+		string(msgOrgNameMissing):                  nil,
+		string(msgOrgRoleInvalid):                  nil,
+		string(msgOrgNoPerson):                     nil,
+		string(msgOrgTargetInvalid):                nil,
+		string(msgOrgTokenMissing):                 nil,
+		string(msgOrgMemberMissing):                nil,
+		string(msgOrgOwnsConnections):              {"Name"},
+		string(msgAccessRefusalOtherPerson):        nil,
+		string(msgAccessRefusalNeedsRole):          nil,
+		string(msgAccessRefusalIdentityUnlinked):   nil,
+		string(msgAccessRefusalGeneric):            nil,
+		string(msgAccessRefusalNameTaken):          nil,
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }
 
-func renderedHostText(lang i18n.Language, key string, params map[string]any) string {
-	if strings.HasPrefix(key, "cli.") {
-		text, err := clitext.Text(lang, clitext.Key(key), clitext.Params(params))
-		if err != nil {
-			return err.Error()
-		}
-		return text
-	}
+func renderedHostText(lang i18n.Language, key messageKey, params map[string]any) string {
 	return newHostMessages().text(lang, key, params)
 }
 
@@ -422,52 +404,40 @@ func TestHostTextRendersEachLanguage(t *testing.T) {
 	tests := []struct {
 		name   string
 		lang   i18n.Language
-		key    string
+		key    messageKey
 		params map[string]any
 		want   string
 	}{
 		{
 			name: "route refusal in french",
 			lang: i18n.French,
-			key:  "coordination.route_refused",
+			key:  msgCoordinationRouteRefused,
 			want: "routage refusé",
 		},
 		{
 			name: "route refusal in english",
 			lang: i18n.English,
-			key:  "coordination.route_refused",
+			key:  msgCoordinationRouteRefused,
 			want: "route refused",
 		},
 		{
 			name:   "no effect in french",
 			lang:   i18n.French,
-			key:    "compaction.no_effect",
+			key:    msgCompactionNoEffect,
 			params: map[string]any{"Percent": 92},
 			want:   "compaction automatique sans effet : le contexte reste au-dessus de 92 %, pas de nouvelle tentative avant qu'il repasse sous le seuil",
 		},
 		{
 			name:   "no effect in english",
 			lang:   i18n.English,
-			key:    "compaction.no_effect",
+			key:    msgCompactionNoEffect,
 			params: map[string]any{"Percent": 92},
 			want:   "automatic compaction had no effect: the context stays above 92 %, no new attempt until it drops below the threshold",
 		},
 		{
-			name: "still stopping in french",
-			lang: i18n.French,
-			key:  "cli.host.fault.still_stopping",
-			want: "l'ancien pont de cette session est encore en arrêt",
-		},
-		{
-			name: "still stopping in english",
-			lang: i18n.English,
-			key:  "cli.host.fault.still_stopping",
-			want: "the previous bridge of this session is still stopping",
-		},
-		{
 			name:   "unset language falls back to english",
 			lang:   i18n.Language(0),
-			key:    "compaction.at",
+			key:    msgCompactionAt,
 			params: map[string]any{"Detail": "disk full"},
 			want:   "compactAt: disk full",
 		},
@@ -476,6 +446,28 @@ func TestHostTextRendersEachLanguage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := renderedHostText(tt.lang, tt.key, tt.params); got != tt.want {
 				t.Fatalf("text(%v, %q) = %q, want %q", tt.lang, tt.key, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCLIHostFaultRendersEachLanguage(t *testing.T) {
+	tests := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{"still stopping in french", i18n.French, "l'ancien pont de cette session est encore en arrêt"},
+		{"still stopping in english", i18n.English, "the previous bridge of this session is still stopping"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := clitext.Text(tt.lang, clitext.HostFaultStillStopping, nil)
+			if err != nil {
+				t.Fatalf("clitext.Text: %v", err)
+			}
+			if got != tt.want {
+				t.Fatalf("text = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -526,14 +518,14 @@ func TestHostMessagesBuildTheCatalogOnce(t *testing.T) {
 
 func TestHostTextFallsBackToEnglishWhenFrenchDoesNotRender(t *testing.T) {
 	source := fstest.MapFS{
-		"en.json": {Data: []byte(`[{"id":"probe","description":"probe","other":"english {{.Detail}}"},{"id":"broken","description":"broken","other":"english {{.Detail.Nope}}"}]`)},
+		"en.json": {Data: []byte(`[{"id":"probe","description":"probe","other":"english"},{"id":"broken","description":"broken","other":"english {{.Detail.Nope}}"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"probe","description":"sonde","other":"français {{.Detail.Nope}}"},{"id":"broken","description":"cassé","other":"français {{.Detail.Nope}}"}]`)},
 	}
 	messages := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return i18n.NewCatalog(slog.Default(), source)
 	}, gitRefusal: clitext.NewMessages()}
 	params := map[string]any{detailParam: "disk full"}
-	if got := messages.text(i18n.French, "probe", params); got != "english disk full" {
+	if got := messages.text(i18n.French, "probe", params); got != "english: disk full" {
 		t.Fatalf("text in french = %q, want the english text", got)
 	}
 	if got := messages.text(i18n.French, "broken", params); got == "broken" || got == "" {
@@ -558,7 +550,7 @@ func wrapChain(owner *hostMessages, depth int) error {
 
 func wrapLevels(owner *hostMessages, err error, depth int) error {
 	for range depth {
-		err = wrapHost(owner, err, "serve.load_state", nil)
+		err = wrapHost(owner, err, msgServeLoadState, nil)
 	}
 	return err
 }
@@ -577,12 +569,12 @@ func TestOneOwnerKeepsOneCatalogueAcrossEveryRenderPath(t *testing.T) {
 	driver := newSessionDriver(owner, clitext.NewMessages(), "alpha", nil, nil, nil, io.Discard)
 	driver.operator = fixedLanguage(i18n.French)
 	expectLookups("the session driver", 1, func() {
-		driver.hostText("warn.session_start", map[string]any{nameParam: "alpha"})
+		driver.hostText(msgWarnSessionStart, map[string]any{nameParam: "alpha"})
 	})
 	expectLookups("warnTo", 1, func() {
-		warnTo(owner, io.Discard, i18n.French, "warn.session_start", map[string]any{nameParam: "alpha", detailParam: errors.New("boom")})
+		warnTo(owner, io.Discard, i18n.French, msgWarnSessionStart, map[string]any{nameParam: "alpha", detailParam: errors.New("boom")})
 	})
-	top := wrapHost(owner, wrapChain(owner, 1), "warn.session_start", map[string]any{nameParam: "digest"})
+	top := wrapHost(owner, wrapChain(owner, 1), msgWarnSessionStart, map[string]any{nameParam: "digest"})
 	var englishTop, frenchTop error
 	expectLookups("localizeHostError in English over two levels", 2, func() {
 		englishTop = localizeHostError(owner, clitext.NewMessages(), i18n.English, top)
@@ -655,7 +647,7 @@ func typedNilLocalizables() []error {
 
 func TestNilLocalizableInsideAJoinKeepsTheTextOfItsBranches(t *testing.T) {
 	owner := newHostMessages()
-	cause := wrapHost(owner, errors.New("disque plein"), "serve.load_state", nil)
+	cause := wrapHost(owner, errors.New("disque plein"), msgServeLoadState, nil)
 	var nilWrap *hostWrapError
 	err := errors.Join(fmt.Errorf("a: %w", cause), nilWrap)
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.English, err).Error(), "a: load state: disque plein\n<nil>"; got != want {
@@ -670,9 +662,9 @@ func TestErrorsIsSurvivesEveryLocalizableTypedNil(t *testing.T) {
 	owner := newHostMessages()
 	foreign := errors.New("cible")
 	params := map[string]any{nameParam: "digest"}
-	plainWrap := wrapHost(owner, errors.New("<nil>"), "warn.session_start", params)
+	plainWrap := wrapHost(owner, errors.New("<nil>"), msgWarnSessionStart, params)
 	for _, typedNil := range typedNilLocalizables() {
-		wrapped := wrapHost(owner, typedNil, "warn.session_start", params)
+		wrapped := wrapHost(owner, typedNil, msgWarnSessionStart, params)
 		assertTypedNilMatchesNothing(t, typedNil, wrapped, foreign)
 		for _, lang := range []i18n.Language{i18n.French, i18n.English} {
 			assertTypedNilRendersAsNilText(t, owner, lang, typedNil, wrapped, plainWrap)
@@ -724,7 +716,7 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 func TestLocalizeHostErrorTranslatesALocalizableAfterATypedNil(t *testing.T) {
 	owner := newHostMessages()
 	var nilWrap *hostWrapError
-	err := errors.Join(nilWrap, wrapHost(owner, errors.New("disque plein"), "serve.load_state", nil))
+	err := errors.Join(nilWrap, wrapHost(owner, errors.New("disque plein"), msgServeLoadState, nil))
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.French, err).Error(), "<nil>\nchargement de l'état impossible : disque plein"; got != want {
 		t.Fatalf("a typed nil before a localizable rendered %q in French, want %q", got, want)
 	}
@@ -736,7 +728,7 @@ func TestLocalizeHostErrorTranslatesALocalizableAfterATypedNil(t *testing.T) {
 func TestLocalizeHostErrorTranslatesANestedJoinBehindATypedNil(t *testing.T) {
 	owner := newHostMessages()
 	var nilWrap *hostWrapError
-	inner := errors.Join(nilWrap, wrapHost(owner, errors.New("disque plein"), "serve.load_state", nil))
+	inner := errors.Join(nilWrap, wrapHost(owner, errors.New("disque plein"), msgServeLoadState, nil))
 	err := errors.Join(errors.New("a"), inner)
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.French, err).Error(), "a\n<nil>\nchargement de l'état impossible : disque plein"; got != want {
 		t.Fatalf("a localizable in a nested join rendered %q in French, want %q", got, want)
@@ -763,8 +755,8 @@ func TestEveryLocalizableTypedNilRendersAsNilText(t *testing.T) {
 	params := map[string]any{nameParam: "digest"}
 	for _, typedNil := range typedNilLocalizables() {
 		for _, lang := range []i18n.Language{i18n.French, i18n.English} {
-			got := errorTextIn(owner, lang, wrapHost(owner, typedNil, "warn.session_start", params))
-			want := errorTextIn(owner, lang, wrapHost(owner, errors.New("<nil>"), "warn.session_start", params))
+			got := errorTextIn(owner, lang, wrapHost(owner, typedNil, msgWarnSessionStart, params))
+			want := errorTextIn(owner, lang, wrapHost(owner, errors.New("<nil>"), msgWarnSessionStart, params))
 			if got != want {
 				t.Fatalf("a typed nil %T rendered %q in %v, want the text of a nil cause %q", typedNil, got, lang, want)
 			}
@@ -776,8 +768,8 @@ func TestLocalizeHostErrorSurvivesATypedNilInTheChain(t *testing.T) {
 	owner := newHostMessages()
 	params := map[string]any{nameParam: "digest"}
 	var nilWrap *hostWrapError
-	nested := wrapHost(owner, nilWrap, "warn.session_start", params)
-	plain := wrapHost(owner, errors.New("<nil>"), "warn.session_start", params)
+	nested := wrapHost(owner, nilWrap, msgWarnSessionStart, params)
+	plain := wrapHost(owner, errors.New("<nil>"), msgWarnSessionStart, params)
 	for _, lang := range []i18n.Language{i18n.French, i18n.English} {
 		got := fmt.Sprint(localizeHostError(owner, clitext.NewMessages(), lang, nested))
 		want := fmt.Sprint(localizeHostError(owner, clitext.NewMessages(), lang, plain))
@@ -794,7 +786,7 @@ func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return nil, errors.New("catalogue indisponible")
 	}, gitRefusal: clitext.NewMessages()}
-	err := wrapHost(owner, errors.New("boom"), "serve.load_state", nil)
+	err := wrapHost(owner, errors.New("boom"), msgServeLoadState, nil)
 	if got := err.Error(); got != "catalogue indisponible" {
 		t.Fatalf("Error() = %q, want the text of its own owner's catalog", got)
 	}
@@ -802,7 +794,7 @@ func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 
 func TestErrorTextKeepsTheWrapperPrefix(t *testing.T) {
 	messages := newHostMessages()
-	inner := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("boom")}
+	inner := requireHostWrap(t, wrapHost(messages, errors.New("boom"), msgServeLoadState, nil))
 	err := fmt.Errorf("ctx: %w", inner)
 	want := "ctx: " + inner.render(messages, i18n.French)
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -817,8 +809,8 @@ func TestErrorTextKeepsTheWrapperPrefix(t *testing.T) {
 
 func TestErrorTextLocalisesOnlyTheFirstOfTwoSiblingErrors(t *testing.T) {
 	messages := newHostMessages()
-	first := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("premier")}
-	second := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("second")}
+	first := requireHostWrap(t, wrapHost(messages, errors.New("premier"), msgServeLoadState, nil))
+	second := requireHostWrap(t, wrapHost(messages, errors.New("second"), msgServeLoadState, nil))
 	err := fmt.Errorf("%w: %w", first, second)
 	want := first.render(messages, i18n.French) + ": " + second.Error()
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -828,7 +820,7 @@ func TestErrorTextLocalisesOnlyTheFirstOfTwoSiblingErrors(t *testing.T) {
 
 func TestErrorTextKeepsTheTextOfEveryJoinedBranch(t *testing.T) {
 	messages := newHostMessages()
-	inner := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("boom")}
+	inner := requireHostWrap(t, wrapHost(messages, errors.New("boom"), msgServeLoadState, nil))
 	err := errors.Join(inner, errors.New("close"))
 	want := inner.render(messages, i18n.French) + "\n" + "close"
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -845,4 +837,13 @@ func TestGitRefusalWrappedByCheckpointReadsInFrench(t *testing.T) {
 	if strings.Contains(text, "refused: lfs is not") {
 		t.Fatalf("the English refusal is still shown: %q", text)
 	}
+}
+
+func requireHostWrap(t *testing.T, err error) *hostWrapError {
+	t.Helper()
+	wrapped, isHostWrap := errors.AsType[*hostWrapError](err)
+	if !isHostWrap {
+		t.Fatalf("wrapHost returned %T, want *hostWrapError", err)
+	}
+	return wrapped
 }

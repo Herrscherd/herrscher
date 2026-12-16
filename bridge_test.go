@@ -51,6 +51,38 @@ func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 	}
 }
 
+func TestBuildOrchestratorMarksOnlyAGovernedProjectExplicit(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryOrchestrator},
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+			return recordingOrchestrator{config: cfg, memory: mem}, nil
+		},
+	})
+	for _, tc := range []struct {
+		name     string
+		explicit bool
+		want     string
+	}{
+		{name: "governed project", explicit: true, want: "true"},
+		{name: "personal project", explicit: false, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			orch := buildOrchestrator(context.Background(), testMessages(), host.NewMessages(), quietMemory{}, "sess", "alpha", "",
+				learnConfig{explicitProject: tc.explicit}, host.Logger(false))
+			built, ok := orch.(recordingOrchestrator)
+			if !ok {
+				t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
+			}
+			if got := built.config.Get("memory.project-explicit"); got != tc.want {
+				t.Fatalf("memory.project-explicit = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestBackendFlagsCarryModelID(t *testing.T) {
 	fs := flag.NewFlagSet("bridge", flag.ContinueOnError)
 	f := declareBackendFlags(fs, testMessages().For(i18n.English))
@@ -71,7 +103,7 @@ func TestBackendFlagsCarryModelID(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 	if got := f.request(nil, "").ModelID; got != "" {
-		t.Fatalf("legacy call with no --model produced ModelID %q", got)
+		t.Fatalf("a call with no --model produced ModelID %q", got)
 	}
 }
 

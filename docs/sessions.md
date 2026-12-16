@@ -60,13 +60,29 @@ one, the branch `HEAD` was on when the worktree was made, or its commit when
 `HEAD` was detached. `baseSource` is then `recorded`. When the requested base
 is not applied, because the session's branch or worktree already existed or the
 directory is not a git repository, nothing is recorded and the create reply says
-so. A session with no recorded base, including one created before the base was
-recorded, falls back to the repository's default branch on each call,
+so. A session with no recorded base falls back to the repository's default branch on each call,
 `origin/HEAD` when it is set, otherwise the local `main` or `master`, and
 `baseSource` is `inferred`. A base starting with a dash is refused, at creation
 and when reading, because git would read it as an option. The comparison starts
 at the merge base of `HEAD` and the base, and
-includes uncommitted and untracked files, ignored files excluded.
+includes uncommitted and untracked files, ignored files excluded. Each file that
+still exists carries its `fingerprint`, the `git hash-object` of its current
+content: the value `session revert` takes as `--hash`. For a tracked file it is
+the object id on the `index` line of the patch, so it names exactly the content
+the patch was built from. The patch is always built without textconv and without
+external diff drivers, so the text shown is the bytes the object id names. An
+untracked file's object id from its no-index patch is kept only when
+`git hash-object` on the file gives the same id, which means the file did not
+change between the two reads. Some entries carry no `fingerprint` and the field
+is absent. They stay in the list all the same: a deleted file; a truncated file,
+whose patch is cut at the file bound; a symbolic link; a gitlink, which is a
+submodule checkout and a directory; a file that vanished before it was read; a
+regular file larger than 8 MiB, the `maxFingerprintBytes` cap; an untracked file
+whose patch was not emitted because the total budget ran out; a rename with no
+content change, which has no `index` line; a mode change alone, such as
+`chmod +x`, which has no `index` line either; and an untracked file changed
+between its patch and the hash check. A tracked file that cannot be read makes
+the whole read fail with an error rather than an entry without a fingerprint.
 
 The verb only reads. It writes nothing to the state file, sends no event and
 notifies nobody. The uncommitted part is computed against a temporary copy of
@@ -119,6 +135,88 @@ does not depend on the caller's git configuration.
 A member can read a session's changes. A viewer and an agent cannot, because the
 patch text is the session's own work and not a status line.
 
+## Committing and pushing a session's branch
+
+`herrscher session commit --name <session> --message <text> --all` commits the
+changes of the session's worktree on its branch. Instead of `--all`, name the
+paths to commit as arguments, relative to the session folder:
+`herrscher session commit --name <session> --message <text> core/new.go`. Give
+either `--all` or at least one path, never both. A path that is absolute, starts
+with a dash or a colon, or leaves the session folder is refused before git runs.
+The message is trimmed, must not be empty and is at most 4096 bytes. Only the
+named paths are committed, even when other files are staged. The author is the
+git identity configured for the repository: git never invents one, so a
+repository without one refuses the commit. Nothing is committed when the chosen
+paths have no change. The answer is JSON with the session name, the short SHA
+and the subject of the new commit.
+
+`herrscher session revert --name <session> --path <file> --hash <fingerprint>`
+puts one tracked file back to its last commit, in the index and in the worktree.
+Each call covers one path: a later call that is refused leaves the reverts made
+before it in place. The fingerprint is the `git hash-object` of the file's
+current content, as the caller read it: the daemon recomputes it first and
+refuses the revert, touching nothing, when the file changed since. The file is
+then rebuilt in a temporary file in the same folder. A regular file gets the
+content git would check out for the last commit, and the permissions git gives a
+checkout under the process umask (`0644` or `0755` with a umask of `022`). A
+symbolic link is restored as a symbolic link to the target the last commit
+records. Just before that temporary file replaces the file by a rename, the verb
+checks that the path still names the folder that holds the temporary file, and
+that the file in that folder hashes to the fingerprint. The file is never
+truncated or rewritten in place: a reader that already holds the old file keeps
+its content. A write that lands before this check is detected, the revert is
+refused with the stale error, and the file keeps what was written: no restore
+and no rollback happens in silence. A temporary file never outlives the call: it
+is removed whenever it is not put in place, when the revert is refused, when the
+rename fails, and even when the folder was moved in the meantime. The index is
+reset to the last commit only after the file has been replaced, so a refused
+revert leaves the index and the worktree alone. A path whose last commit records
+a submodule is refused with its own error, since a submodule is not restored.
+
+On Windows, a rename cannot replace a file that another process holds open. The
+revert then fails with the failed error and overwrites nothing.
+
+What is not bounded is the time between that check and the rename, which runs
+one `git hash-object` process and then the rename. The verb does not hold a lock
+on the file or the folder, so a change made in that time is not detected. A
+write to the file is overwritten without a trace. A move of the folder is not
+detected either: the rename then lands in the moved folder, while the index
+reset still targets the path, so the reset may apply to another file. A write
+made after the rename goes to the old file, which is no longer at the path, so
+it is lost to whoever holds it open. If the index reset fails after the file was
+replaced, the verb reports that the file was restored but the index was not, and
+the worktree already holds the last commit.
+
+A repository whose local or worktree configuration sets `core.worktree`
+to a directory other than its own is refused by every session git command, so
+git never works in a directory other than the repository's own working tree.
+The check follows symbolic links: a `.git` that links to a git directory outside
+the working tree, whose `core.worktree` leaves the working tree, is refused the
+same way. A `.git` file that links to a target outside the working tree is refused
+as unreadable settings. A `.git` that is neither a directory nor a regular file
+(a named pipe, for example) is refused without being opened, and a `.git` file
+larger than 4 KiB is refused without being read in full.
+The path is relative to the session
+folder and must not be absolute, contain `..`, lead into `.git`, or go through
+a symbolic link. A file the last commit does not track is refused rather than
+deleted, because deleting unsaved work cannot be undone. A tracked file that is
+missing from the worktree is refused too. The verb needs the write level of the
+session, like commit. The answer is JSON with the session name and the path.
+
+`herrscher session push --name <session>` pushes the session's branch to
+`origin`. The first push creates the remote branch and sets its upstream to
+`origin/<branch>`; later pushes update it. The answer is JSON with the session,
+the branch, the upstream and the number of commits sent. The push is never forced,
+never goes to another remote, and never targets the base branch, the recorded
+base, `main` or `master`: a session on one of them is refused. A remote that
+refuses the update as a non-fast-forward is reported as rejected, with nothing
+forced: fetch and integrate the remote branch, then push again.
+
+Both verbs refuse, with a localized reason, a session on another host, a session
+with no directory or whose folder no longer exists, a detached HEAD, and a
+repository with no base branch. The push also refuses a repository with no
+`origin` remote.
+
 ## Listing worktrees
 
 `herrscher worktree list --json` lists the worktrees herrscher manages for this
@@ -170,13 +268,10 @@ workspace, so no other path is read. The verb is read-only and writes nothing.
 
 ## The state file
 
-`state.json` carries a `format` number. This build reads and writes format 1
-and no other. A file of another format, older or newer, or one with no `format`
-field, is refused by `herrscher serve` and by every command that reads the
-state, and the refusal names the file and says to delete it, then start
-`herrscher serve` again to create a new state. Nothing is converted and no copy
-is kept: the file is left as it is, and the worktrees and branches its sessions
-used stay in their repositories.
+`state.json` is a JSON document that the daemon reads at start and writes on
+each change. A file that does not decode is refused by `herrscher serve` and by
+every command that reads the state, with the JSON decoding error. The file is
+left as it is.
 
 The daemon writes the file only when its bytes change, in the order the changes
 were made, so an older state never replaces a newer one on disk. A change whose
@@ -320,8 +415,7 @@ is refused the same way, before anything is created.
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in
 `route/research`. A role route is a separate marker from the plain `route:`, which
-still takes no role, so a trailer written before roles existed keeps its exact
-meaning.
+takes no role.
 
 The other ways to cut what a session sends to the model are in
 [Context tokens](context.md#reductions).

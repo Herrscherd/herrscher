@@ -67,7 +67,7 @@ func (f *checkpointFixture) addSessionIn(name string) string {
 	f.t.Helper()
 	worktree := filepath.Join(f.t.TempDir(), name)
 	gitIn(f.t.Context(), f.t, f.repo, "worktree", "add", "-q", worktree, "-b", "work/"+name)
-	if err := f.st.AddSession(state.Session{Name: name, ChannelID: "chan-" + name, Worktree: worktree}); err != nil {
+	if err := f.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
 		f.t.Fatal(err)
 	}
 	return worktree

@@ -9,6 +9,7 @@ const (
 	CmdParamConnectionRef                 = "cli.help.param.connection.ref"
 	CmdParamConnectionOwner               = "cli.help.param.connection.owner"
 	CmdParamConnectionDefault             = "cli.help.param.connection.default"
+	CmdParamConnectionSubscription        = "cli.help.param.connection.subscription"
 	CmdParamConnectionOAuth               = "cli.help.param.connection.token"
 	CmdHelpConnectionRevoke               = "cli.help.cmd.connection.revoke"
 	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
@@ -22,6 +23,12 @@ const (
 	HostConnectionLogNone                 = "cli.host.connection.log_none"
 	HostConnectionLogTruncated            = "cli.host.connection.log_truncated"
 	HostConnectionLogRow                  = "cli.host.connection.log_row"
+	HostConnectionLogCut                  = "cli.host.connection.log_cut"
+	HostConnectionLogSkipped              = "cli.host.connection.log_skipped"
+	HostConnectionLevelRead               = "cli.host.connection.level_read"
+	HostConnectionLevelWrite              = "cli.host.connection.level_write"
+	HostConnectionLevelSend               = "cli.host.connection.level_send"
+	HostConnectionLevelAdmin              = "cli.host.connection.level_admin"
 	HostConnectionAdded                   = "cli.host.connection.added"
 	HostConnectionDefault                 = "cli.host.connection.default"
 	HostConnectionRow                     = "cli.host.connection.row"
@@ -82,6 +89,7 @@ func connectionKeys() map[Key][]string {
 		CmdParamConnectionRef:                 nil,
 		CmdParamConnectionOwner:               nil,
 		CmdParamConnectionDefault:             nil,
+		CmdParamConnectionSubscription:        nil,
 		CmdParamConnectionOAuth:               nil,
 		CmdHelpConnectionRevoke:               nil,
 		CmdHelpConnectionLog:                  nil,
@@ -95,6 +103,12 @@ func connectionKeys() map[Key][]string {
 		HostConnectionLogNone:                 nil,
 		HostConnectionLogTruncated:            nil,
 		HostConnectionLogRow:                  {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},
+		HostConnectionLogCut:                  nil,
+		HostConnectionLogSkipped:              {ParamCount},
+		HostConnectionLevelRead:               nil,
+		HostConnectionLevelWrite:              nil,
+		HostConnectionLevelSend:               nil,
+		HostConnectionLevelAdmin:              nil,
 		HostConnectionAdded:                   {ParamID},
 		HostConnectionDefault:                 {ParamID},
 		HostConnectionRow:                     {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},

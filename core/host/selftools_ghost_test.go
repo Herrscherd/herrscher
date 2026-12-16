@@ -11,7 +11,7 @@ import (
 
 func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)
@@ -22,7 +22,7 @@ func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return &agent.HandEditedError{Path: ".mcp.json"}
 	}, discardLogger(), drift, func(string, string) { warned++ })
-	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
 	if missing := drift.missing(); len(missing) != 0 {
 		t.Fatalf("missing herrscher entries of a session removed during its launch = %q, want none", missing)
 	}

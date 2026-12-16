@@ -67,7 +67,7 @@ func TestSubAgentServersInheritTheParentSet(t *testing.T) {
 	if err := store.SetMCPAgentUse("worker", "alpha", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "parent", Agent: "worker"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "parent", Agent: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	unused := unusedByName(t, store, Scope{Agent: "sub", Parent: "parent"})
@@ -84,7 +84,7 @@ func TestSessionCutMarksTheServerUnusedForThatSessionOnly(t *testing.T) {
 	if err := store.SetMCPAgentUse("worker", "beta", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "cut", Agent: "worker"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "cut", Agent: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SetSessionMCPCut("cut", "alpha", true); err != nil {

@@ -2,9 +2,12 @@ package keyproxy
 
 import (
 	"time"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
+
+const maxCallField = 1 << 10
 
 // Outcome is how one relayed call ended.
 type Outcome string
@@ -34,6 +37,7 @@ type Call struct {
 	Level      contracts.Level `json:"level"`
 	Outcome    Outcome         `json:"outcome"`
 	Status     int             `json:"status"`
+	FieldsCut  bool            `json:"fieldsCut"`
 }
 
 // Recorder keeps the calls the proxy relays or refuses, one at a time.
@@ -45,4 +49,21 @@ func (p *Proxy) record(call Call) {
 	if p.recorder != nil {
 		p.recorder.Record(call)
 	}
+}
+
+func (c *Call) bound() {
+	method, methodCut := cutField(c.Method)
+	path, pathCut := cutField(c.Path)
+	c.Method, c.Path, c.FieldsCut = method, path, methodCut || pathCut
+}
+
+func cutField(value string) (string, bool) {
+	if len(value) <= maxCallField {
+		return value, false
+	}
+	cut := maxCallField
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
+		cut--
+	}
+	return value[:cut], true
 }

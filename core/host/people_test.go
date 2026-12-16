@@ -23,7 +23,7 @@ func linkedHub(t *testing.T, sessions []state.Session) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	for idx := range sessions {
-		if err := st.AddSession(sessions[idx]); err != nil {
+		if err := st.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +130,7 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 
 func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
 	h, _ := linkedHub(t, nil)
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
 		t.Fatalf("the local owner was refused a person verb: %v", err)
 	}
 }
@@ -196,7 +196,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := whoamiDaemonOut(withLocalPrincipal(context.Background()), clitext.NewMessages(), i18n.English, false, st)
+	out, err := whoamiDaemonOut(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, false, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 			t.Fatalf("whoami %q lacks %q", out, want)
 		}
 	}
-	raw, err := whoamiDaemonOut(withLocalPrincipal(context.Background()), clitext.NewMessages(), i18n.English, true, st)
+	raw, err := whoamiDaemonOut(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, true, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestTheApprovalIsAddressedToTheSessionsPerson(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Person: "sam"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: "sam"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := addressedTo(st, "revue", approval.Request{Tool: "Bash", Subject: "ls"}); got.Person != "sam" || got.Tool != "Bash" {

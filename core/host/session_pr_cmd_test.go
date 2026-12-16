@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -146,25 +146,33 @@ func prForgeOpener(client contracts.Forge) sessionOpener {
 
 func prFixtureRepo(t *testing.T) string {
 	t.Helper()
-	var dir, bare string
 	ctx := t.Context()
-	root := t.TempDir()
-	bare = filepath.Join(root, "bare.git")
-	dir = filepath.Join(root, "work")
-	gitIn(ctx, t, root, "init", "-q", "--bare", bare)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	gitIn(ctx, t, dir, "init", "-q", "-b", "master")
+	dir := prRemoteFixture(t)
 	commitFrame(t, dir, "v1\n")
-	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
-	gitIn(ctx, t, dir, "config", "url."+bare+".insteadOf", prForgeURL)
 	gitIn(ctx, t, dir, "push", "-q", originRemote, "master")
 	gitIn(ctx, t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
 	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
 	commitFrame(t, dir, "v2\n")
 	gitIn(ctx, t, dir, "push", "-q", originRemote, "feat")
 	return dir
+}
+
+func prRemoteFixture(t *testing.T) string {
+	t.Helper()
+	ctx := t.Context()
+	root := t.TempDir()
+	bare := filepath.Join(root, "bare.git")
+	dir := filepath.Join(root, "work")
+	gitIn(ctx, t, root, "init", "-q", "--bare", bare)
+	gitIn(ctx, t, root, "init", "-q", "-b", "master", dir)
+	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
+	routeForgeGlobally(t, bare)
+	return dir
+}
+
+func routeForgeGlobally(t *testing.T, target string) {
+	t.Helper()
+	gitenvtest.IsolateGlobalConfig(t, "[url \""+target+"\"]\n\tinsteadOf = "+prForgeURL+"\n")
 }
 
 func commitFrame(t *testing.T, dir, content string) {
@@ -180,7 +188,7 @@ func prState(t *testing.T, dir, language string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Language: language}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Language: language}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -199,7 +207,7 @@ func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Regist
 
 func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(withLocalPrincipal(t.Context()), append([]string{nsSession, verbPR}, args...))
+	res, err := reg.Dispatch(WithLocalOperator(t.Context()), append([]string{nsSession, verbPR}, args...))
 	if err != nil {
 		return "", err
 	}

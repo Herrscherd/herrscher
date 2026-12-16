@@ -4,11 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -17,43 +12,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
-func TestEveryHostSentinelIsInTheErrorTable(t *testing.T) {
-	declared := sentinelNames(t)
-	listed := tableNames(t)
-	var missing, extra []string
-	for name := range declared {
-		if !listed[name] {
-			missing = append(missing, name)
-		}
-	}
-	for name := range listed {
-		if !declared[name] {
-			extra = append(extra, name)
-		}
-	}
-	slices.Sort(missing)
-	slices.Sort(extra)
-	if len(missing) > 0 || len(extra) > 0 {
-		t.Fatalf("hostErrorKeys does not match the package sentinels: missing %v, not a sentinel %v", missing, extra)
-	}
-}
-
-func TestEveryHostErrorHasItsTextInEveryLanguage(t *testing.T) {
+func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
-	for _, known := range hostErrorKeys() {
-		english, err := messages.Text(i18n.English, clitext.Key(known.key), nil)
-		if err != nil {
-			t.Fatalf("%s in english: %v", known.key, err)
+	for key, fields := range clitext.HostErrorParams() {
+		params := clitext.Params{}
+		for _, field := range fields {
+			params[field] = "x"
 		}
-		if english != known.sentinel.Error() {
-			t.Errorf("%s: english %q does not match the sentinel %q", known.key, english, known.sentinel.Error())
-		}
-		french, err := messages.Text(i18n.French, clitext.Key(known.key), nil)
+		english, err := messages.Text(i18n.English, key, params)
 		if err != nil {
-			t.Fatalf("%s in french: %v", known.key, err)
+			t.Fatalf("%s in english: %v", key, err)
+		}
+		french, err := messages.Text(i18n.French, key, params)
+		if err != nil {
+			t.Fatalf("%s in french: %v", key, err)
 		}
 		if french == "" || french == english {
-			t.Errorf("%s: french text %q is not translated", known.key, french)
+			t.Errorf("%s: french text %q is not translated", key, french)
 		}
 	}
 }
@@ -76,117 +51,6 @@ func TestHostErrorsOutsideTheTableAreUnchanged(t *testing.T) {
 	other := errors.New("boom")
 	if got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, other); !errors.Is(got, other) || got.Error() != other.Error() {
 		t.Fatalf("localizeHostError changed an unknown error into %v", got)
-	}
-}
-
-func hostFiles(t *testing.T) []*ast.File {
-	t.Helper()
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []*ast.File
-	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, file)
-	}
-	return files
-}
-
-func sentinelNames(t *testing.T) map[string]bool {
-	t.Helper()
-	names := make(map[string]bool)
-	for _, file := range hostFiles(t) {
-		for _, spec := range varSpecs(file) {
-			for index, ident := range spec.Names {
-				if index < len(spec.Values) && callsErrorsNew(spec.Values[index]) {
-					names[ident.Name] = true
-				}
-			}
-		}
-	}
-	return names
-}
-
-func varSpecs(file *ast.File) []*ast.ValueSpec {
-	var specs []*ast.ValueSpec
-	for _, decl := range file.Decls {
-		general, ok := decl.(*ast.GenDecl)
-		if !ok || general.Tok != token.VAR {
-			continue
-		}
-		for _, spec := range general.Specs {
-			if value, ok := spec.(*ast.ValueSpec); ok {
-				specs = append(specs, value)
-			}
-		}
-	}
-	return specs
-}
-
-func callsErrorsNew(expr ast.Expr) bool {
-	found := false
-	ast.Inspect(expr, func(node ast.Node) bool {
-		if isErrorsNew(node) {
-			found = true
-		}
-		return !found
-	})
-	return found
-}
-
-func isErrorsNew(node ast.Node) bool {
-	call, ok := node.(*ast.CallExpr)
-	if !ok {
-		return false
-	}
-	selector, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || selector.Sel.Name != "New" {
-		return false
-	}
-	owner, ok := selector.X.(*ast.Ident)
-	return ok && owner.Name == "errors"
-}
-
-func tableNames(t *testing.T) map[string]bool {
-	t.Helper()
-	names := make(map[string]bool)
-	for _, file := range hostFiles(t) {
-		for _, body := range hostErrorKeysBodies(file) {
-			ast.Inspect(body, func(node ast.Node) bool {
-				recordTableEntry(node, names)
-				return true
-			})
-		}
-	}
-	return names
-}
-
-func hostErrorKeysBodies(file *ast.File) []*ast.BlockStmt {
-	var bodies []*ast.BlockStmt
-	for _, decl := range file.Decls {
-		function, ok := decl.(*ast.FuncDecl)
-		if ok && function.Name.Name == "hostErrorKeys" && function.Body != nil {
-			bodies = append(bodies, function.Body)
-		}
-	}
-	return bodies
-}
-
-func recordTableEntry(node ast.Node, names map[string]bool) {
-	pair, ok := node.(*ast.CompositeLit)
-	if !ok || len(pair.Elts) != 2 {
-		return
-	}
-	if ident, ok := pair.Elts[0].(*ast.Ident); ok {
-		names[ident.Name] = true
 	}
 }
 

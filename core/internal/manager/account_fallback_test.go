@@ -21,6 +21,7 @@ type fakeAccountFallback struct {
 	balanced     []string
 	notices      []contracts.Notice
 	gateways     [][]string
+	sessions     []string
 	tokenDefault bool
 }
 
@@ -33,10 +34,11 @@ func (f *fakeAccountFallback) TokenConnection(context.Context, string, string) b
 	return f.tokenDefault
 }
 
-func (f *fakeAccountFallback) Notify(_ context.Context, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
+func (f *fakeAccountFallback) Notify(_ context.Context, session string, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
 	if notice.Code != contracts.CodeAccountFallback && notice.Code != contracts.CodeAccountNoQuota && notice.Code != contracts.CodeAgentVendorDown && notice.Code != contracts.CodeAgentFallbackDown {
 		return
 	}
+	f.sessions = append(f.sessions, session)
 	f.gateways = append(f.gateways, gateways)
 	f.notices = append(f.notices, notice)
 }
@@ -80,7 +82,7 @@ func renderedNotice(t *testing.T, notice contracts.Notice) string {
 func TestNewSessionStartsOnTheNextAccountWhenTheDefaultOneIsSpent(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -100,7 +102,7 @@ func TestATokenDefaultConnectionKeepsTheSessionOffTheSpentProfile(t *testing.T) 
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 	fallback.tokenDefault = true
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -118,7 +120,7 @@ func TestWithoutTheFallbackPortTheAccountIsUntouched(t *testing.T) {
 	st.Home = state.HomeRef{ID: "home", Type: "forum"}
 	h.validateAccount = func(_, _ string) error { return nil }
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "account", "work")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "account", "work")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -131,7 +133,7 @@ func TestWithoutTheFallbackPortTheAccountIsUntouched(t *testing.T) {
 func TestNoQuotaKeepsThePlannedAccountAndSaysSo(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 100))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -150,7 +152,7 @@ func TestNoQuotaKeepsThePlannedAccountAndSaysSo(t *testing.T) {
 func TestTheOnlySpentAccountIsAnnouncedToTheHomeGateway(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork())
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "stuck", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "stuck", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -161,6 +163,9 @@ func TestTheOnlySpentAccountIsAnnouncedToTheHomeGateway(t *testing.T) {
 	if len(fallback.notices) != 1 || fallback.notices[0].Code != contracts.CodeAccountNoQuota {
 		t.Fatalf("notices = %+v, want the only spent account announced once as no-quota", fallback.notices)
 	}
+	if fallback.sessions[0] != "stuck" {
+		t.Fatalf("notice session = %q, want the session whose creation spent the account", fallback.sessions[0])
+	}
 	if text := renderedNotice(t, fallback.notices[0]); !strings.Contains(text, "work") {
 		t.Fatalf("rendered notice %q does not name the only spent account", text)
 	}
@@ -170,7 +175,7 @@ func TestUnreadableLimitsKeepThePlannedAccountSilently(t *testing.T) {
 	unavailable := usage.AccountLimits{Vendor: "banyan", Account: "work", Default: true, Status: usage.LimitsUnavailable}
 	h, fallback, st := newFallbackHandler(t, unavailable, readOf("perso", 10))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -184,7 +189,7 @@ func TestUnavailableCandidateKeepsThePlannedAccountWithoutANoQuotaNotice(t *test
 	unavailable := usage.AccountLimits{Vendor: "banyan", Account: "perso", Status: usage.LimitsUnavailable}
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), unavailable)
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -198,7 +203,7 @@ func TestAccountWithoutAWindowIsNeverAReplacement(t *testing.T) {
 	bare := usage.AccountLimits{Vendor: "banyan", Account: "perso", Status: usage.LimitsReady}
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), bare)
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -218,7 +223,7 @@ func TestScopedWindowAtZeroPercentDoesNotMoveTheAccount(t *testing.T) {
 	}
 	h, fallback, st := newFallbackHandler(t, scopedSpent, readOf("perso", 10))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -231,7 +236,7 @@ func TestScopedWindowAtZeroPercentDoesNotMoveTheAccount(t *testing.T) {
 func TestExplicitAccountIsNeverMovedNorAnnounced(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, readOf("work", 100), readOf("perso", 10))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "account", "work")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "account", "work")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -247,7 +252,7 @@ func TestExplicitAccountIsNeverMovedNorAnnounced(t *testing.T) {
 func TestExplicitSpentAccountIsNeverMovedNorAnnounced(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, readOf("work", 100))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "account", "work")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "account", "work")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -267,7 +272,7 @@ func TestAgentAccountIsNeverMovedNorAnnounced(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "bob")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "bob")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -281,7 +286,7 @@ func TestRemoteHostAccountIsNeverMoved(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 	h.SetHosts(&fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "app")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -295,7 +300,7 @@ func TestRemoteBackendAccountIsNeverMoved(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 	h.SetRemoteBackend(true)
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -314,7 +319,7 @@ func TestRefusedTargetKeepsThePlannedAccount(t *testing.T) {
 		return nil
 	}
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -330,7 +335,7 @@ func TestLaunchVendorErrorKeepsThePlannedAccount(t *testing.T) {
 		return "", errors.New("vendor unresolved")
 	}
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatalf("session create failed on a launch vendor error: %v", err)
 	}
 
@@ -354,14 +359,14 @@ func TestPreflightNeverBalancesAnAccount(t *testing.T) {
 
 func TestResumedThenSwitchedSessionKeepsItsAccount(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
-	if err := st.AddSession(state.Session{Name: "running", Account: "work", Archived: true, ResumeToken: "resume-me"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "running", Account: "work", Archived: true, ResumeToken: "resume-me"}, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionResumeRun(t.Context(), args("name", "running")); err != nil {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "running")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionSwitchRun(t.Context(), args("name", "running", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionSwitchRun(localCtx(), args("name", "running", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -377,10 +382,10 @@ func TestResumedThenSwitchedSessionKeepsItsAccount(t *testing.T) {
 func TestTheAccountNoticeOfAnAdoptedSessionNamesItsGateway(t *testing.T) {
 	h, fallback, _ := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "tg-42", "vendor", "banyan", "channel-id", "42", "gateways", "wireless", "shared", "true")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "tg-42", "vendor", "banyan", "channel-id", "42", "gateways", "wireless", "shared", "true")); err != nil {
 		t.Fatal(err)
 	}
 

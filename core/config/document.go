@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -334,7 +334,7 @@ func (d *Document) Write(path string) (string, error) {
 		if readErr != nil {
 			return "", fmt.Errorf("read %s: %w", path, readErr)
 		}
-		if err := os.WriteFile(backup, previous, documentMode); err != nil {
+		if err := atomicfile.Write(backup, previous, documentMode); err != nil {
 			return "", fmt.Errorf("write %s: %w", backup, err)
 		}
 	}

@@ -17,34 +17,36 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
-	sessionParam         = "Session"
-	connRefParam         = "ref"
-	connOwnerParam       = "owner"
-	connDefaultParam     = "default"
-	connTokenParam       = "token"
-	connEntryParam       = "Entry"
-	connTimeLayout       = "2006-01-02 15:04"
-	connSessionParam     = "session"
-	connLimitParam       = "limit"
-	connGroupParam       = "group"
-	connectionLogDefault = 50
-	connectionLogMaximum = 500
+	sessionParam          = "Session"
+	connRefParam          = "ref"
+	connOwnerParam        = "owner"
+	connDefaultParam      = "default"
+	connSubscriptionParam = "subscription"
+	connTokenParam        = "token"
+	connEntryParam        = "Entry"
+	connTimeLayout        = "2006-01-02 15:04"
+	connSessionParam      = "session"
+	connLimitParam        = "limit"
+	connGroupParam        = "group"
+	connectionLogDefault  = 50
+	connectionLogMaximum  = 500
 )
 
 var (
-	errConnectionLimit         = errors.New("herrscher: the connection log limit must be a positive whole number")
-	errConnectionLimitMaximum  = errors.New("herrscher: the connection log limit is capped")
-	errConnectionLogNone       = errors.New("herrscher: no connection you can manage")
-	errConnectionLogRight      = errors.New("herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin")
-	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
-	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
-	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
-	errConnectionType          = errors.New("herrscher: a declared connection has a type that is neither a vendor nor a connector family")
-	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a connection whose backend takes a token: drop --token")
-	errConnectionTokenEmpty    = errors.New("herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
+	errConnectionLimit         = localized.NewSentinel(clitext.HostFaultConnectionLimit, "herrscher: the connection log limit must be a positive whole number")
+	errConnectionLimitMaximum  = localized.NewSentinel(clitext.HostFaultConnectionLimitMaximum, "herrscher: the connection log limit is capped: ask for a smaller number of calls")
+	errConnectionLogNone       = localized.NewSentinel(clitext.HostConnectionLogNone, "herrscher: no connection you can manage")
+	errConnectionLogRight      = localized.NewSentinel(clitext.HostFaultConnectionLogRight, "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin")
+	errConnectionRefMissing    = localized.NewSentinel(clitext.HostFaultConnectionRefMissing, "herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
+	errConnectionManaged       = localized.NewSentinel(clitext.HostFaultConnectionManaged, "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
+	errConnectionNeedsOperator = localized.NewSentinel(clitext.HostFaultConnectionOperator, "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
+	errConnectionType          = localized.NewSentinel(clitext.HostFaultConnectionType, "herrscher: a declared connection has a type that is neither a vendor nor a connector family")
+	errConnectionTokenVendor   = localized.NewSentinel(clitext.HostFaultConnectionAuthVendor, "herrscher: --token applies only to a connection whose backend takes a token: drop --token")
+	errConnectionTokenEmpty    = localized.NewSentinel(clitext.HostFaultConnectionBlankInput, "herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
 )
 
 type connectionRow struct {
@@ -113,6 +115,7 @@ func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 type connectionLogGroup struct {
 	Connection string            `json:"connection"`
 	Calls      []json.RawMessage `json:"calls"`
+	Skipped    int               `json:"skipped"`
 	Truncated  bool              `json:"truncated"`
 }
 
@@ -132,7 +135,7 @@ func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages 
 	if input.Bool(connGroupParam) {
 		return renderGroupedConnectionLog(input.JSON, cliMessages, lang, groups)
 	}
-	return renderConnectionLog(input.JSON, cliMessages, lang, groups[0].Calls)
+	return renderConnectionLog(input.JSON, cliMessages, lang, groups[0])
 }
 
 func connectionLogTargets(ctx context.Context, store *state.State, input contracts.Input) ([]string, error) {
@@ -168,28 +171,49 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 	remaining := connectionLogMaximum
 	for _, connID := range targets {
 		if remaining == 0 {
-			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: true})
+			hasCalls, err := journalHasCalls(relay.journalOf(), connID)
+			if err != nil {
+				return nil, err
+			}
+			skipped, err := journalSkipped(relay.journalOf(), connID)
+			if err != nil {
+				return nil, err
+			}
+			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Skipped: skipped, Truncated: hasCalls})
 			continue
 		}
-		read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
+		read, skipped, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
 		if err != nil {
 			return nil, err
 		}
 		remaining -= len(read)
-		groups = append(groups, connectionLogGroup{Connection: connID, Calls: read})
+		groups = append(groups, connectionLogGroup{Connection: connID, Calls: read, Skipped: skipped})
 	}
 	return groups, nil
 }
 
-func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
+func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
 	if asJSON {
-		body, err := json.Marshal(records)
+		body, err := json.Marshal(group.Calls)
 		return string(body), err
 	}
-	if len(records) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil), nil
+	return renderConnectionLogText(cliMessages, lang, group), nil
+}
+
+func renderConnectionLogText(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
+	text := replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil)
+	if len(group.Calls) > 0 {
+		text = formatConnectionLogRows(cliMessages, lang, group.Calls)
 	}
-	return formatConnectionLogRows(cliMessages, lang, records)
+	return withSkippedNote(text, cliMessages, lang, group.Skipped)
+}
+
+func withSkippedNote(text string, cliMessages *clitext.Messages, lang i18n.Language, skipped int) string {
+	if skipped == 0 {
+		return text
+	}
+	note := replyText(cliMessages, lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: skipped})
+	return text + "\n" + note
 }
 
 func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, groups []connectionLogGroup) (string, error) {
@@ -200,55 +224,91 @@ func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
 		header := replyText(cliMessages, lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
-		rows, err := renderGroupRows(cliMessages, lang, group)
-		if err != nil {
-			return "", err
-		}
-		sections = append(sections, header+"\n"+rows)
+		sections = append(sections, header+"\n"+renderGroupRows(cliMessages, lang, group))
 	}
 	return strings.Join(sections, "\n\n"), nil
 }
 
-func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
+func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
 	if group.Truncated {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), nil
+		return withSkippedNote(replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), cliMessages, lang, group.Skipped)
 	}
-	return renderConnectionLog(false, cliMessages, lang, group.Calls)
+	return renderConnectionLogText(cliMessages, lang, group)
 }
 
-func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
+func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) string {
 	var body strings.Builder
 	for _, raw := range records {
-		var call keyproxy.Call
-		if err := json.Unmarshal(raw, &call); err != nil {
-			return "", err
+		var call *keyproxy.Call
+		if err := json.Unmarshal(raw, &call); err != nil || call == nil {
+			continue
 		}
-		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
+		row := replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Printable(clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),
 			clitext.ParamMethod:  call.Method,
 			clitext.ParamPath:    call.Path,
 			clitext.ParamStatus:  call.Status,
 			clitext.ParamOutcome: string(call.Outcome),
-			clitext.ParamLevel:   string(call.Level),
+			clitext.ParamLevel:   levelText(cliMessages, lang, call.Level),
 			clitext.ParamPerson:  call.Person,
 			clitext.ParamSession: call.Session,
-		}) + "\n")
+		}))
+		if call.FieldsCut {
+			row += replyText(cliMessages, lang).Text(clitext.HostConnectionLogCut, nil)
+		}
+		body.WriteString(row + "\n")
 	}
-	return strings.TrimRight(body.String(), "\n"), nil
+	return strings.TrimRight(body.String(), "\n")
 }
 
-func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMessage, error) {
+func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMessage, int, error) {
 	if journal == nil {
-		return []json.RawMessage{}, nil
+		return []json.RawMessage{}, 0, nil
 	}
-	records, err := journal.Read(connID, limit)
+	records, skipped, err := journal.Read(connID, limit)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if records == nil {
-		return []json.RawMessage{}, nil
+		return []json.RawMessage{}, skipped, nil
 	}
-	return records, nil
+	return records, skipped, nil
+}
+
+func levelText(cliMessages *clitext.Messages, lang i18n.Language, level contracts.Level) string {
+	key, known := levelKey(level)
+	if !known {
+		return string(level)
+	}
+	return replyText(cliMessages, lang).Text(key, nil)
+}
+
+func levelKey(level contracts.Level) (clitext.Key, bool) {
+	switch level {
+	case contracts.LevelRead:
+		return clitext.HostConnectionLevelRead, true
+	case contracts.LevelWrite:
+		return clitext.HostConnectionLevelWrite, true
+	case contracts.LevelSend:
+		return clitext.HostConnectionLevelSend, true
+	case contracts.LevelAdmin:
+		return clitext.HostConnectionLevelAdmin, true
+	}
+	return "", false
+}
+
+func journalHasCalls(journal *connlog.Store, connID string) (bool, error) {
+	if journal == nil {
+		return false, nil
+	}
+	return journal.HasCalls(connID)
+}
+
+func journalSkipped(journal *connlog.Store, connID string) (int, error) {
+	if journal == nil {
+		return 0, nil
+	}
+	return journal.SkippedLines(connID)
 }
 
 func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
@@ -258,10 +318,10 @@ func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, wrapHost(messages, errConnectionLimit, "connection.limit_invalid", map[string]any{nameParam: value})
+		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: value})
 	}
 	if limit > connectionLogMaximum {
-		return 0, wrapHost(messages, errConnectionLimitMaximum, "connection.limit_too_large", map[string]any{nameParam: value, "Max": connectionLogMaximum})
+		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: value, "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }
@@ -340,6 +400,7 @@ func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
 		Param(connTokenParam, clitext.CmdParamConnectionOAuth, false).
+		Param(connSubscriptionParam, clitext.CmdParamConnectionSubscription, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addConnectionWithToken(ctx, messages, cliMessages, lang(), store, catalog, secrets, tokens, in))
 		})
@@ -360,20 +421,24 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	}
 	connType, name, _ := strings.Cut(ref, ":")
 	if !declarableType(connType, catalog.families) {
-		return "", wrapHost(messages, errConnectionType, "connection.type_unknown", map[string]any{nameParam: connType})
+		return "", wrapHost(messages, errConnectionType, msgConnectionTypeUnknown, map[string]any{nameParam: connType})
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
 	if owner == "" {
-		owner = state.LocalPersonID
+		caller, callerErr := requiredPersonOf(store, principalOf(ctx))
+		if callerErr != nil {
+			return "", callerErr
+		}
+		owner = caller
 	}
 	if _, found := store.FindPerson(owner); !found {
-		return "", wrapHost(messages, state.ErrUnknownPerson, "connection.unknown_owner", map[string]any{nameParam: owner})
+		return "", wrapHost(messages, state.ErrUnknownPerson, msgConnectionUnknownOwner, map[string]any{nameParam: owner})
 	}
 	if name == "" {
 		name = owner
 	}
 	if _, err = contracts.ParseProfileName(name); err != nil {
-		return "", wrapHost(messages, err, "connection.name_invalid", map[string]any{nameParam: name})
+		return "", wrapHost(messages, err, msgConnectionNameInvalid, map[string]any{nameParam: name})
 	}
 	connID := connType + ":" + name
 	unlock, err := lockConnectionIDs(ctx, store.Path())
@@ -384,10 +449,18 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
+	if input.Bool(connSubscriptionParam) {
+		if err = store.SetConnectionSubscription(connID, true); err != nil {
+			return "", rollbackConnection(ctx, store, connID, err)
+		}
+	}
 	return connID, nil
 }
 
 func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
+	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
+		return "", localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
+	}
 	if !input.Bool(connTokenParam) {
 		return addConnection(ctx, messages, cliMessages, lang, store, catalog, input)
 	}
@@ -416,7 +489,7 @@ func storeConnectionToken(ctx context.Context, messages *hostMessages, store *st
 		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
 	if err = tokens.store(ctx, connID, token); err != nil {
-		return wrapHost(messages, err, "connection.token_store", map[string]any{nameParam: connID})
+		return wrapHost(messages, err, msgConnectionTokenStore, map[string]any{nameParam: connID})
 	}
 	return nil
 }
@@ -500,7 +573,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	}
 	if _, declared := connectionTokenOf(connID); declared {
 		if err = tokens.forget(ctx, connID); err != nil {
-			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
+			return wrapHost(messages, err, msgConnectionTokenForget, map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
 		}
 	}
 	return nil
@@ -552,12 +625,12 @@ func connectionStoreError(messages *hostMessages, err error, connID string) erro
 	params := map[string]any{nameParam: connID}
 	switch {
 	case errors.Is(err, state.ErrConnectionUnknown):
-		return wrapHost(messages, err, "connection.unknown", params)
+		return wrapHost(messages, err, msgConnectionUnknown, params)
 	case errors.Is(err, state.ErrConnectionExists):
-		return wrapHost(messages, err, "connection.exists", params)
+		return wrapHost(messages, err, msgConnectionExists, params)
 	}
 	if inUse, ok := errors.AsType[*state.ConnectionInUseError](err); ok {
-		return wrapHost(messages, err, "connection.in_use", map[string]any{nameParam: connID, sessionParam: inUse.Session})
+		return wrapHost(messages, err, msgConnectionInUse, map[string]any{nameParam: connID, sessionParam: inUse.Session})
 	}
 	return err
 }

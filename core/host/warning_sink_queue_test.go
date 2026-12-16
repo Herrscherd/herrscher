@@ -55,7 +55,7 @@ func assertLostSummaryFollowsUnblock(t *testing.T, lang i18n.Language) {
 	writer := newGatedWarnings("blocked")
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, writer, func(lost int) string {
-		return newHostMessages().text(lang, "warn.warnings_dropped", map[string]any{countParam: lost})
+		return newHostMessages().text(lang, msgWarnWarningsDropped, map[string]any{countParam: lost})
 	}, discardLogger())
 	if _, err := sink.Write([]byte("blocked\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -75,7 +75,7 @@ func assertLostSummaryFollowsUnblock(t *testing.T, lang i18n.Language) {
 	if !sink.flush(window) {
 		t.Fatal("the sink did not drain once the writer unblocked")
 	}
-	want := newHostMessages().text(lang, "warn.warnings_dropped", map[string]any{countParam: lost}) + "\n"
+	want := newHostMessages().text(lang, msgWarnWarningsDropped, map[string]any{countParam: lost}) + "\n"
 	if !strings.HasPrefix(writer.out.String(), "blocked\n"+want) {
 		t.Fatalf("the summary of the %d lost warnings does not follow the write that unblocked:\n%s", lost, writer.out.String())
 	}
@@ -97,7 +97,7 @@ func TestLostSummaryUsesTheSingularForOneWarning(t *testing.T) {
 		{name: "french many", lang: i18n.French, lost: 2, want: "herrscher serve : 2 avertissements perdus"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := newHostMessages().text(c.lang, "warn.warnings_dropped", map[string]any{countParam: c.lost})
+			got := newHostMessages().text(c.lang, msgWarnWarningsDropped, map[string]any{countParam: c.lost})
 			if !strings.HasPrefix(got, c.want) {
 				t.Fatalf("summary of %d lost warnings = %q, want it to start with %q", c.lost, got, c.want)
 			}

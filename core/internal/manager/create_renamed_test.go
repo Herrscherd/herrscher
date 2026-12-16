@@ -23,7 +23,7 @@ func homedRenamedHandler(t *testing.T) (*Handler, *worktree.Worktreer, string) {
 
 func TestANewSessionDoesNotTakeTheWorktreeARenamedSessionKept(t *testing.T) {
 	h, wt, repo := homedRenamedHandler(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
 	kept := wt.Path(repo, "alpha")
@@ -33,7 +33,7 @@ func TestANewSessionDoesNotTakeTheWorktreeARenamedSessionKept(t *testing.T) {
 	}
 	renameSession(t, h, "alpha", "beta")
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "alpha"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "alpha"))
 	if !errors.Is(err, ErrWorkspaceTaken) {
 		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
 	}
@@ -58,7 +58,7 @@ func TestANewSessionDoesNotTakeTheScratchARenamedSessionKept(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "coder", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "notes", "agent", "coder")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "notes", "agent", "coder")); err != nil {
 		t.Fatalf("create notes: %v", err)
 	}
 	notes, _ := h.st.FindSession("notes")
@@ -67,7 +67,7 @@ func TestANewSessionDoesNotTakeTheScratchARenamedSessionKept(t *testing.T) {
 	}
 	renameSession(t, h, "notes", "journal")
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "notes", "agent", "coder"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "notes", "agent", "coder"))
 	if !errors.Is(err, ErrWorkspaceTaken) {
 		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
 	}
@@ -82,7 +82,7 @@ func TestClosingASessionRecordedOutsideTheRootKeepsItsOwnRefusal(t *testing.T) {
 	if err := os.MkdirAll(outside, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Name: "alpha", Worktree: outside, Dir: outside}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: outside, Dir: outside}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCloseRun(context.Background(), args("name", "alpha"))

@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"net"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"time"
@@ -18,10 +17,11 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/scope"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // DaemonEvent is one line off the events socket: a turn event tagged with the
@@ -126,7 +126,7 @@ func (e *stateUnreadableError) Unwrap() error { return e.cause }
 
 // StateUnreadableText renders in lang why StoredInstanceID could not read the state.
 func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := stateFormatText(cliMessages, lang, err); ok {
+	if text, ok := storedInstanceText(cliMessages, lang, err); ok {
 		return text
 	}
 	unreadable, ok := errors.AsType[*stateUnreadableError](err)
@@ -137,7 +137,7 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
 		detail = pathErr.Err
 	}
-	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path, clitext.ParamDetail: detail.Error()})
+	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + cliMessages.CauseDetail(i18n.Resolve(lang), detail)
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns
@@ -161,7 +161,11 @@ func IsDaemonNotRunning(err error) bool {
 }
 
 func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layout RuntimeLayout, path string, argv []string) (string, bool, error) {
-	return dispatchLiveCommand(ctx, messages, layout, path, argv)
+	out, handled, err := dispatchLiveCommand(ctx, messages, layout, path, argv)
+	if errors.Is(err, errCommandSocketAbsent) {
+		return "", false, nil
+	}
+	return out, handled, err
 }
 
 // ForwardToDaemon hands a raw argv to the daemon serving statePath and returns
@@ -184,18 +188,12 @@ func ForwardToDaemon(ctx context.Context, messages *Messages, layout RuntimeLayo
 	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, instanceID), argv)
 }
 
-// SubscribeDaemonEvents dials the daemon's events socket and streams what it
-// publishes until ctx ends or the daemon goes away. The channel is closed on
-// either, so a frontend can tell "the daemon stopped" from "I stopped".
-//
-// The daemon drops a subscriber's lines rather than block a turn on it, so a
-// consumer that falls far enough behind loses telemetry and is sent a gap
-// event with the value dropped. Read promptly.
+// SubscribeDaemonEvents streams the daemon's events; the channel closes when ctx ends or the daemon stops.
 func SubscribeDaemonEvents(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string) (<-chan DaemonEvent, error) {
 	return SubscribeSessionEvents(ctx, messages, layout, instanceID, EventCursor{})
 }
 
-// SubscribeSessionEvents is SubscribeDaemonEvents for one session: the daemon first replays what the cursor missed, ending with a caught_up event, then streams live.
+// SubscribeSessionEvents is SubscribeDaemonEvents with a replay cursor: the daemon first replays the events of cursor.Session that the cursor missed, ending with a caught_up event, then streams the live events of every session, each stamped with its session.
 func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string, cursor EventCursor) (<-chan DaemonEvent, error) {
 	line, err := json.Marshal(cursor)
 	if err != nil {
@@ -204,9 +202,9 @@ func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout Runt
 	return subscribeAt(ctx, messages.owner, layout, servedSocket(layout, instanceID, EventsSocketPathIn), append(line, '\n'))
 }
 
-var errDaemonEventsUnreachable = errors.New("the daemon does not answer on its events socket")
+var errDaemonEventsUnreachable = localized.NewSentinel(clitext.HostFaultDaemonEventsUnreachable, "the daemon does not answer on its events socket")
 
-var errDaemonInstanceUnrecorded = errors.New("the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment")
+var errDaemonInstanceUnrecorded = localized.NewSentinel(clitext.HostFaultDaemonInstanceUnrecorded, "the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment")
 
 func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, cursor []byte) (<-chan DaemonEvent, error) {
 	if path == "" {
@@ -218,11 +216,11 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, "daemon.events_socket", map[string]any{pathParam: path})
+		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
 	}
 	if err := sendCursor(conn, cursor); err != nil {
 		logCleanup(conn.Close())
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, "daemon.events_socket", map[string]any{pathParam: path})
+		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
 	}
 	out := make(chan DaemonEvent, daemonEventBuffer)
 	stopClose := closeOnDone(ctx, conn)
@@ -277,7 +275,7 @@ func parseAttachmentPaths(messages *hostMessages, raw string) ([]contracts.Attac
 	}
 	var paths []string
 	if err := json.Unmarshal([]byte(raw), &paths); err != nil {
-		return nil, wrapHost(messages, err, "daemon.attachments", nil)
+		return nil, wrapHost(messages, err, msgDaemonAttachments, nil)
 	}
 	out := make([]contracts.Attachment, 0, len(paths))
 	for _, path := range paths {
@@ -294,7 +292,7 @@ func parseAttachmentPaths(messages *hostMessages, raw string) ([]contracts.Attac
 // process has it, and is it still alive?" It does so without claiming the lock. The check
 // takes the lock only long enough to find out it was free, then drops it.
 func ServingPID(statePath string) (int, bool) {
-	lockFile, err := os.OpenFile(StateLockPath(statePath), os.O_CREATE|os.O_RDWR, ownerOnlyFileMode)
+	lockFile, err := openLockFile(StateLockPath(statePath))
 	if err != nil {
 		return 0, false
 	}

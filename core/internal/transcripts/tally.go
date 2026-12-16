@@ -21,6 +21,7 @@ const anchorBytes = 64
 // Usage is the assistant side of a transcript: what the model spent over its turns.
 type Usage struct {
 	Turns       int
+	ToolCalls   int
 	Cost        float64
 	TokensIn    int
 	TokensOut   int
@@ -30,14 +31,21 @@ type Usage struct {
 
 // Tally is the fold of a whole transcript: the spend of every entry, the assistant's usage alone, and the last things said.
 type Tally struct {
-	Entries   int
-	StartedAt string
-	Cost      float64
-	Assistant Usage
-	LastTs    string
-	LastDone  string
-	LastText  string
-	LastUser  string
+	Entries    int
+	StartedAt  string
+	Cost       float64
+	Assistant  Usage
+	Messages   int
+	LastTs     string
+	LastDone   string
+	LastText   string
+	FirstUser  string
+	LastUser   string
+	LastReply  string
+	LastTurnMs int
+	BusyMs     int
+	Status     state.AgentStatus
+	lastTurn   string
 }
 
 func (t *Tally) absorb(line []byte) {
@@ -58,15 +66,38 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	if entry.Text != "" {
 		t.LastText = clipText(entry.Text)
 	}
+	if entry.Kind == state.KindTurnInterrupted {
+		t.Status = state.AgentInterrupted
+	}
 	switch entry.Role {
 	case "assistant":
+		t.Messages++
 		if entry.Ts != "" {
 			t.LastDone = entry.Ts
 		}
+		if shown := entry.ShownText(); shown != "" {
+			t.LastReply = clipText(shown)
+		}
+		t.foldTurnDuration(entry)
+		t.BusyMs += entry.DurMs
 		t.Assistant.add(entry)
+		t.Status = state.AgentReplied
 	case "user":
+		t.Messages++
 		t.LastUser = clipText(entry.Text)
+		if t.FirstUser == "" {
+			t.FirstUser = clipText(entry.Text)
+		}
+		t.Status = state.AgentOpen
 	}
+}
+
+func (t *Tally) foldTurnDuration(entry state.TranscriptEntry) {
+	if entry.TurnID != t.lastTurn {
+		t.lastTurn = entry.TurnID
+		t.LastTurnMs = 0
+	}
+	t.LastTurnMs += entry.DurMs
 }
 
 func clipText(text string) string {
@@ -79,6 +110,7 @@ func clipText(text string) string {
 
 func (u *Usage) add(entry state.TranscriptEntry) {
 	u.Turns++
+	u.ToolCalls += len(entry.Tools)
 	u.Cost += entry.Cost
 	u.TokensIn += entry.TokensIn
 	u.TokensOut += entry.TokensOut

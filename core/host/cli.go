@@ -139,7 +139,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
 		return err
 	}
-	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
+	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
 		return err
 	}
 	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
@@ -224,6 +224,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
 	addApprovalModeHelp(reg)
+	addProjectHelp(reg)
 	return reg
 }
 
@@ -370,7 +371,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, localizeStateFormatError(cliMessages, lang, err)
+		return nil, localizeStoredInstanceError(cliMessages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = nonTerminalKinds(gws)
@@ -384,7 +385,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
 	instID, err := operatorInstanceID(messages, announcer, hostState, options)
 	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
-		return nil, localizeStateFormatError(cliMessages, lang, err)
+		return nil, localizeStoredInstanceError(cliMessages, lang, err)
 	}
 	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
 	if err != nil && !instanceUnset {
@@ -403,7 +404,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	terminal := newTerminalChannelAdmin()
-	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
+	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withLedger(hostState).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err
 	}

@@ -12,8 +12,8 @@ import (
 func TestRetryKeepsTheRetirementOfItsFirstAttempt(t *testing.T) {
 	h := newTestHub(t)
 	name := "retry-keeps-" + newTurnID()
-	sess := state.Session{Name: name, ChannelID: "c1", Incarnation: name}
-	if err := h.st.AddSession(sess); err != nil {
+	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
+	if err := h.st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	attempts := 0

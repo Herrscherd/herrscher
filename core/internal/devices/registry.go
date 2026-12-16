@@ -276,13 +276,14 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 		return Enrolment{}, err
 	}
 	device := Device{
-		ID:          deviceID,
-		Name:        window.Name,
-		Fingerprint: KeyFingerprint(cert.RawSubjectPublicKeyInfo),
-		Serial:      cert.SerialNumber.Text(serialRadix),
-		CreatedAt:   now,
-		LastSeen:    now,
-		Tailnet:     copyNode(window.Pending.Tailnet),
+		ID:            deviceID,
+		Name:          window.Name,
+		Fingerprint:   KeyFingerprint(cert.RawSubjectPublicKeyInfo),
+		Serial:        cert.SerialNumber.Text(serialRadix),
+		CertExpiresAt: cert.NotAfter,
+		CreatedAt:     now,
+		LastSeen:      now,
+		Tailnet:       copyNode(window.Pending.Tailnet),
 	}
 	enrolment := Enrolment{
 		Device:      device,

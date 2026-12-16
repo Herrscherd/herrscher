@@ -17,21 +17,21 @@ func languageStore(t *testing.T, sessions ...state.Session) *state.State {
 		t.Fatalf("LoadState: %v", err)
 	}
 	for i := range sessions {
-		if err := st.AddSession(sessions[i]); err != nil {
-			t.Fatalf("AddSession(%q): %v", sessions[i].Name, err)
+		if err := st.AddSessionInSlot(sessions[i], nil); err != nil {
+			t.Fatalf("AddSessionInSlot(%q): %v", sessions[i].Name, err)
 		}
 	}
 	return st
 }
 
 func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "fr-s", Language: "fr"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"})
 	in := contracts.Input{Args: map[string]string{paramSession: "fr-s", "mode": "bypass"}}
 	got, err := setApprovalMode(clitext.NewMessages(), st, i18n.English, in)
 	if err != nil {
 		t.Fatalf("setApprovalMode: %v", err)
 	}
-	want := clitext.For(i18n.French).Text(clitext.HostApproveModeSet, clitext.Params{clitext.ParamName: "fr-s", clitext.ParamMode: "bypass"})
+	want := clitext.For(i18n.French).Text(clitext.SessionModeSet, clitext.Params{clitext.ParamName: "fr-s", clitext.ParamMode: "bypass"})
 	if got != want {
 		t.Fatalf("reply to an english operator about a french session = %q, want %q", got, want)
 	}
@@ -40,9 +40,9 @@ func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
 func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 	st := languageStore(
 		t,
-		state.Session{Name: "fr-s", Language: "fr"},
-		state.Session{Name: "en-s", Language: "en"},
-		state.Session{Name: "bare-s"},
+		state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"},
+		state.Session{Person: state.LocalPersonID, Name: "en-s", Language: "en"},
+		state.Session{Person: state.LocalPersonID, Name: "bare-s"},
 	)
 	cases := []struct {
 		name     string
@@ -68,9 +68,9 @@ func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 func TestHandoffBriefDirectiveFollowsTheSessionLanguage(t *testing.T) {
 	st := languageStore(
 		t,
-		state.Session{Name: "fr-s", Language: "fr"},
-		state.Session{Name: "en-s", Language: "en"},
-		state.Session{Name: "bare-s"},
+		state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"},
+		state.Session{Person: state.LocalPersonID, Name: "en-s", Language: "en"},
+		state.Session{Person: state.LocalPersonID, Name: "bare-s"},
 	)
 	cases := []struct {
 		name     string

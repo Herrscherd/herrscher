@@ -9,18 +9,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-const (
-	accessRefusedOtherPersonKey = "access.refusal.other_person"
-	accessRefusedNeedsRoleKey   = "access.refusal.needs_role"
-	accessRefusedUnlinkedKey    = "access.refusal.identity_unlinked"
-	accessRefusedGenericKey     = "access.refusal.generic"
-	accessRefusedNameTakenKey   = "access.refusal.name_taken"
-)
-
-var errAccessRefusalTextUnavailable = errors.New("access refusal text is empty or absent")
+var errAccessRefusalTextUnavailable = localized.NewSentinel(clitext.HostFaultAccessRefusalTextUnavailable, "access refusal text is empty or absent")
 
 func needsRoleRefusals() []error {
 	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}
@@ -36,7 +31,7 @@ func matchesAny(err error, sentinels []error) bool {
 
 type accessRefusalAttempt struct {
 	lang i18n.Language
-	key  string
+	key  messageKey
 }
 
 func (h *hub) accessRefused(ctx context.Context, session string, err error) error {
@@ -46,7 +41,7 @@ func (h *hub) accessRefused(ctx context.Context, session string, err error) erro
 	return h.chatRefusal(ctx, session, accessRefusalKey(err), err)
 }
 
-func (h *hub) chatRefusal(ctx context.Context, session, key string, cause error) error {
+func (h *hub) chatRefusal(ctx context.Context, session string, key messageKey, cause error) error {
 	principal := principalOf(ctx).ID
 	lang := h.sessionLanguageSource(session)()
 	reason, renderErr := accessRefusalText(h.messages, lang, key)
@@ -59,27 +54,27 @@ func (h *hub) chatRefusal(ctx context.Context, session, key string, cause error)
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: cause}
 }
 
-func accessRefusalKey(err error) string {
+func accessRefusalKey(err error) messageKey {
 	if errors.Is(err, errIdentityUnlinked) {
-		return accessRefusedUnlinkedKey
+		return msgAccessRefusalIdentityUnlinked
 	}
 	if matchesAny(err, needsRoleRefusals()) {
-		return accessRefusedNeedsRoleKey
+		return msgAccessRefusalNeedsRole
 	}
 	denied, found := errors.AsType[*accessDeniedError](err)
 	if !found || denied.Reason != "" {
-		return accessRefusedGenericKey
+		return msgAccessRefusalGeneric
 	}
 	if denied.Refusal.Kind == authz.RefusalOtherPerson {
-		return accessRefusedOtherPersonKey
+		return msgAccessRefusalOtherPerson
 	}
 	if denied.Refusal.Kind == authz.RefusalNeedsRole {
-		return accessRefusedNeedsRoleKey
+		return msgAccessRefusalNeedsRole
 	}
-	return accessRefusedGenericKey
+	return msgAccessRefusalGeneric
 }
 
-func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (string, error) {
+func accessRefusalText(messages *hostMessages, lang i18n.Language, key messageKey) (string, error) {
 	var failures []error
 	for _, attempt := range accessRefusalAttempts(lang, key) {
 		text, err := messages.plain(attempt.lang, attempt.key)
@@ -91,12 +86,12 @@ func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (
 	return "", errors.Join(failures...)
 }
 
-func accessRefusalAttempts(lang i18n.Language, key string) []accessRefusalAttempt {
-	lang = effectiveLanguage(lang)
+func accessRefusalAttempts(lang i18n.Language, key messageKey) []accessRefusalAttempt {
+	lang = language.Effective(lang)
 	attempts := []accessRefusalAttempt{
 		{lang: lang, key: key},
-		{lang: lang, key: accessRefusedGenericKey},
-		{lang: i18n.English, key: accessRefusedGenericKey},
+		{lang: lang, key: msgAccessRefusalGeneric},
+		{lang: i18n.English, key: msgAccessRefusalGeneric},
 	}
 	return slices.Compact(attempts)
 }

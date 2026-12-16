@@ -21,6 +21,8 @@ func (s *lockedScheduleStore) SnapshotSchedules() []schedule.Schedule {
 	return append([]schedule.Schedule(nil), s.rows...)
 }
 
+func (s *lockedScheduleStore) RequireScheduleCreator(schedule.Schedule) error { return nil }
+
 func (s *lockedScheduleStore) StampScheduleRun(name, at string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

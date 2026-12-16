@@ -180,7 +180,7 @@ reading it without its `approvals` would widen what sessions may do. The same
 holds for a wrongly typed `instance` or `owner`, since reading them as unset could
 write a generated instance id into the state that the fixed value then refuses.
 
-A section written twice, letter case aside, is read as before: its occurrences are
+A section written twice, letter case aside, is read once: its occurrences are
 merged in file order, field by field, so a later scalar wins and a field only an
 earlier occurrence sets stays. An entry of `contextLimits`, `keys.providers` or
 `issueTriggers` written twice under the same name takes its last value. When one
@@ -227,7 +227,7 @@ broken for a file the daemon cannot start with.
 under the key they edit, its section or one of its entries, letter case aside:
 an edit of `cmd` goes through while `compactAt` holds a bad value elsewhere, and
 `config set compactAt 70` fixes it. A file the daemon cannot start with refuses
-every edit, as before.
+every edit.
 
 `env get`, `env set` and `env unset` do the same on the daemon's settings file
 (`HERRSCHER_ENV_FILE`). Comments and the other lines are kept, a variable set

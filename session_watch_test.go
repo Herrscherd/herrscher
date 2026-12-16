@@ -72,7 +72,8 @@ func TestParseWatchArgs(t *testing.T) {
 }
 
 func TestFollowSessionDropsWhatItAlreadyShowed(t *testing.T) {
-	out, err := followed(t, true,
+	out, err := followed(
+		t, true,
 		watchEvent(1, "a", contracts.Event{T: eventwire.EventHuman, Who: "shan", Text: "q"}),
 		watchEvent(3, "a", contracts.Event{T: eventwire.EventChunk, Text: "hel"}),
 		control("a", eventwire.EventCaughtUp, eventwire.CaughtUpRunning),
@@ -161,7 +162,8 @@ func TestFollowSessionBoundsTheCoordinationEventsItRemembers(t *testing.T) {
 }
 
 func TestFollowSessionFollowsARename(t *testing.T) {
-	out, err := followed(t, false,
+	out, err := followed(
+		t, false,
 		watchEvent(1, "a", contracts.Event{T: eventwire.EventClosed, Value: eventwire.ClosedRenamed, Text: "b"}),
 		watchEvent(2, "b", contracts.Event{T: eventwire.EventStatus, Text: "Read x"}),
 		watchEvent(3, "b", contracts.Event{T: eventwire.EventClosed}),
@@ -173,7 +175,8 @@ func TestFollowSessionFollowsARename(t *testing.T) {
 }
 
 func TestFollowSessionLabelsTheCatchUp(t *testing.T) {
-	out, err := followed(t, false,
+	out, err := followed(
+		t, false,
 		control("a", eventwire.EventGap, eventwire.GapExpired),
 		control("a", eventwire.EventCaughtUp, eventwire.CaughtUpIdle),
 	)
@@ -186,13 +189,6 @@ func TestFollowSessionLabelsTheCatchUp(t *testing.T) {
 	out, err = followed(t, false, control("a", eventwire.EventCaughtUp, eventwire.CaughtUpEmpty))
 	if !errors.Is(err, errWatchDaemonLost) || !strings.Contains(out, "no event of a") {
 		t.Fatalf("an empty catch-up must say so:\n%s", out)
-	}
-}
-
-func TestFollowSessionRefusesADaemonWithoutSeq(t *testing.T) {
-	_, err := followed(t, false, watchEvent(0, "a", contracts.Event{T: eventwire.EventStatus, Text: "x"}))
-	if !errors.Is(err, errWatchOldDaemon) {
-		t.Fatalf("an event without seq = %v, want the old daemon error", err)
 	}
 }
 
@@ -209,7 +205,8 @@ func TestWatchOptionsCursor(t *testing.T) {
 }
 
 func TestFollowSessionRendersATurn(t *testing.T) {
-	out, err := followed(t, false,
+	out, err := followed(
+		t, false,
 		watchEvent(1, "a", contracts.Event{T: eventwire.EventHuman, Who: "shan", Text: "fix it"}),
 		watchEvent(2, "a", contracts.Event{T: eventwire.EventStatus, Text: "Read main.go"}),
 		watchEvent(3, "a", contracts.Event{T: eventwire.EventChunk, Text: "Done"}),
@@ -226,7 +223,8 @@ func TestFollowSessionRendersATurn(t *testing.T) {
 }
 
 func TestFollowSessionPrintsAReplyThatWasNotStreamed(t *testing.T) {
-	out, err := followed(t, false,
+	out, err := followed(
+		t, false,
 		watchEvent(1, "a", contracts.Event{T: eventwire.EventHuman, Who: "shan", Text: "q"}),
 		watchEvent(2, "a", contracts.Event{T: eventwire.EventReply, Text: "whole reply", Done: true}),
 		watchEvent(3, "a", contracts.Event{T: eventwire.EventClosed}),
@@ -238,7 +236,8 @@ func TestFollowSessionPrintsAReplyThatWasNotStreamed(t *testing.T) {
 
 func TestFollowSessionPrintsAProjectChange(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "a"), contracts.Text("Project", "lib")}}
-	out, err := followed(t, false,
+	out, err := followed(
+		t, false,
 		watchEvent(1, "a", contracts.Event{T: eventwire.EventProject, Project: "lib", Notice: &notice}),
 		watchEvent(2, "a", contracts.Event{T: eventwire.EventClosed}),
 	)

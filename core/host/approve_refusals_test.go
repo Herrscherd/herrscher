@@ -35,7 +35,7 @@ func TestAnOperatorRefusalWithoutReasonIsDeniedInFrench(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	if !answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny") {
+	if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	expectRefusal(t, awaitAsk(t, out), "herrscher : Bash(git push) a été refusé par l'opérateur")
@@ -46,7 +46,7 @@ func TestAnOperatorRefusalWithAReasonIsSentToTheAgentInFrench(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	if !answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny:utilise make clean") {
+	if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny:utilise make clean"); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	expectRefusal(t, awaitAsk(t, out), "herrscher : l'opérateur a refusé : utilise make clean")
@@ -93,7 +93,7 @@ func TestASessionFullRefusalIsGivenInFrench(t *testing.T) {
 
 type failingRules struct{}
 
-func (failingRules) AddApprovalRule(string) error {
+func (failingRules) AddApprovalRuleFrom(string, string) error {
 	return errors.New("boom")
 }
 
@@ -168,7 +168,7 @@ func TestASmartModeThatCannotRateWarnsInFrench(t *testing.T) {
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	approvals.rated(context.Background(), sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, approval.Deny)
-	expectWarning(t, &buf, "approbations : le mode smart n'a pas pu évaluer Bash(git push) (boom), il est donc décidé comme en mode demande")
+	expectWarning(t, &buf, "approbations : le mode smart n'a pas pu évaluer Bash(git push), il est donc décidé comme en mode demande : boom")
 }
 
 func TestASmartModeWithoutAJudgeWarnsInFrench(t *testing.T) {

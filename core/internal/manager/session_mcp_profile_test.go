@@ -64,7 +64,7 @@ func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
 	}
 	h.agents = profiledStore(t, st, `{"worker": ["alpha"]}`)
 	st.Sessions = []state.Session{{Name: "lead-session"}}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
 	want := "Profile of role worker: loaded alpha, left out beta."
@@ -189,11 +189,11 @@ func TestProvisionUnknownProfileServerRollsBackWithLocalizedError(t *testing.T) 
 
 func requireLocalizedDetail(t *testing.T, err error, want string) {
 	t.Helper()
-	var localized *localizedError
-	if !errors.As(err, &localized) {
-		t.Fatalf("error is %T, want a localizedError", err)
+	var failure failureError
+	if !errors.As(err, &failure) {
+		t.Fatalf("error is %T, want a failureError", err)
 	}
-	if got := fmt.Sprint(localized.Notice().Args[0].Value()); !strings.Contains(got, want) {
+	if got := fmt.Sprint(failure.Notice().Args[0].Value()); !strings.Contains(got, want) {
 		t.Fatalf("localized detail = %q, want it to contain %q", got, want)
 	}
 }

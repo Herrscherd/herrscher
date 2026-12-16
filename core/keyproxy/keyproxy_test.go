@@ -110,7 +110,17 @@ func testLease(level contracts.Level) Lease {
 
 func post(t *testing.T, grant Grant, body string) (int, string) {
 	t.Helper()
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, grant.BaseURL+"/v1/messages", strings.NewReader(body))
+	return postAt(t, grant, "/v1/messages", body)
+}
+
+func postAt(t *testing.T, grant Grant, path, body string) (int, string) {
+	t.Helper()
+	return sendAt(t, grant, http.MethodPost, path, body)
+}
+
+func sendAt(t *testing.T, grant Grant, method, path, body string) (int, string) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), method, grant.BaseURL+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,6 +226,29 @@ func TestUnknownTokenIsRefusedWithoutUpstreamCall(t *testing.T) {
 	}
 	if got := upstream.calls(); len(got) != 0 {
 		t.Fatalf("upstream saw %v, want none", got)
+	}
+}
+
+func TestRefusedRequestLogsAPathBoundedToItsField(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	proxy := openProxyWithLog(t, server.URL, config.ProviderKeys{}, log, "first")
+	grant := grantFor(t, proxy)
+	grant.Token = "hsk_forged"
+
+	status, _ := sendAt(t, grant, http.MethodPost, "/"+strings.Repeat("a", 5000), `{}`)
+
+	if status != http.StatusUnauthorized {
+		t.Fatalf("status %d, want 401", status)
+	}
+	if !strings.Contains(logs.String(), "refused a request without a valid token") {
+		t.Fatalf("no refusal logged: %s", logs.String())
+	}
+	if strings.Contains(logs.String(), strings.Repeat("a", maxCallField+1)) {
+		t.Fatal("the refused path reached the log unbounded")
 	}
 }
 

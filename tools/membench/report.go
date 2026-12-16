@@ -236,7 +236,7 @@ func renderMarkdown(out io.Writer, rep report, translator *translator) error {
 	text.WriteString("# " + translator.Text(msgReportTitle, nil) + "\n\n")
 	text.WriteString(statusLine(translator, rep) + "\n")
 	if rep.SkippedLong > 0 {
-		text.WriteString(translator.Text(msgSkippedLong, params{paramCount: clitext.FormatNumber(translator.lang, float64(rep.SkippedLong), 0)}) + "\n")
+		text.WriteString(translator.Text(msgSkippedLong, params{paramCount: clitext.FormatNumber(translator.Lang(), float64(rep.SkippedLong), 0)}) + "\n")
 	}
 	for _, section := range []msgKey{msgSectionPairs, msgSectionLongMemEval} {
 		rows := rowsOf(rep.Rows, section)
@@ -260,9 +260,9 @@ func statusLine(translator *translator, rep report) string {
 	switch rep.Status {
 	case statusFailed:
 		if len(rep.Rows) == 0 {
-			return joinSentences(translator.Text(msgStatusFailedEarly, params{paramDetail: rep.Failure}), notStartedText(translator, rep))
+			return joinSentences(failureSentence(translator, msgStatusFailedEarly, rep.Failure), notStartedText(translator, rep))
 		}
-		return joinSentences(translator.Text(msgStatusFailed, params{paramDetail: rep.Failure}), notStartedText(translator, rep))
+		return joinSentences(failureSentence(translator, msgStatusFailed, rep.Failure), notStartedText(translator, rep))
 	case statusInterrupted:
 		return joinSentences(translator.Text(msgStatusInterrupted, nil), notStartedText(translator, rep))
 	case statusPartial:
@@ -290,20 +290,28 @@ func joinSentences(sentences ...string) string {
 }
 
 func notRunText(translator *translator, rep report) string {
-	return translator.Text(msgNotRun, params{paramCount: clitext.FormatNumber(translator.lang, float64(rep.NotRun), 0)})
+	return translator.Text(msgNotRun, params{paramCount: clitext.FormatNumber(translator.Lang(), float64(rep.NotRun), 0)})
+}
+
+func failureSentence(translator *translator, key msgKey, failure string) string {
+	text := translator.Text(key, nil)
+	if failure == "" {
+		return text
+	}
+	return text + causeDetail(translator, failure)
 }
 
 func notStartedText(translator *translator, rep report) string {
-	return translator.Text(msgNotStarted, params{paramCount: clitext.FormatNumber(translator.lang, float64(rep.NotRun), 0)})
+	return translator.Text(msgNotStarted, params{paramCount: clitext.FormatNumber(translator.Lang(), float64(rep.NotRun), 0)})
 }
 
 func amountText(translator *translator, limit budget, tokens int64, usd float64) string {
 	var parts []string
 	if limit.tokens > 0 {
-		parts = append(parts, translator.Text(msgAmountTokens, params{paramTokens: clitext.FormatNumber(translator.lang, float64(tokens), 0)}))
+		parts = append(parts, translator.Text(msgAmountTokens, params{paramTokens: clitext.FormatNumber(translator.Lang(), float64(tokens), 0)}))
 	}
 	if limit.usd > 0 {
-		parts = append(parts, translator.Text(msgAmountMoney, params{paramMoney: clitext.FormatNumber(translator.lang, usd, moneyDecimals)}))
+		parts = append(parts, translator.Text(msgAmountMoney, params{paramMoney: clitext.FormatNumber(translator.Lang(), usd, moneyDecimals)}))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -324,7 +332,7 @@ type column struct {
 }
 
 func columnsOf(translator *translator, section msgKey) []column {
-	lang := translator.lang
+	lang := translator.Lang()
 	columns := []column{
 		{firstColumn(section), func(item row) string { return groupText(translator, item) }},
 		{msgColSetting, func(item row) string { return item.Setting }},
@@ -391,7 +399,7 @@ func optionalSigned(translator *translator, value *float64, scale float64, decim
 	if value == nil {
 		return translator.Text(msgNoMeasure, nil)
 	}
-	return signed(translator.lang, *value*scale, decimals) + suffix
+	return signed(translator.Lang(), *value*scale, decimals) + suffix
 }
 
 func signed(lang i18n.Language, value float64, decimals int) string {

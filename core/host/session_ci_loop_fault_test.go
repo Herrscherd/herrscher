@@ -21,7 +21,7 @@ func TestAnUnwritableStateSendsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newCIHarnessOn(t, st)
@@ -58,7 +58,7 @@ func TestAFailedRefundTellsAHumanAndStopsTheLoop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newCIHarnessOn(t, st)

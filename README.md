@@ -32,9 +32,7 @@ go install github.com/Herrscherd/herrscher@latest
 ```
 
 On Arch Linux, `makepkg -si` next to the `PKGBUILD` builds the `herrscher`
-package from the `master` branch on GitHub, cloned over SSH. It replaces the older `herrscherd`
-package, whose binary was `/usr/bin/herrscherd`: a service installed from it still
-starts that path, so run `herrscher service install` again after the upgrade.
+package from the `master` branch on GitHub, cloned over SSH.
 
 A prebuilt binary carries the default stack. Changing the compiled modules
 (`herrscher plugin`, `herrscher update`, the modules screen of `setup`) rebuilds
@@ -65,7 +63,7 @@ A first task needs no daemon to start: `herrscher "read the thread and propose a
 - `herrscher setup`: choose the modules and sign-ins, and write the configuration.
 - `herrscher "<task>"`: open a session on a task and watch its turn.
 - `herrscher session create|list|close|set-budget|set-project`: create, list, close and budget sessions, and move a session to another project.
-- `herrscher project list|show|create|repo-add|repo-remove`: group the repositories of the workspace into projects, each session working in one of them.
+- `herrscher project list|show|create|repo-add|repo-remove|abbrev-set|abbrev-clear`: group the repositories of the workspace into projects, each session working in one of them.
 - `herrscher serve --health-addr :8787`: run the daemon in the foreground.
 - `herrscher service install|status|restart|update`: keep the daemon running as a boot-started service.
 

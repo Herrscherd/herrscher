@@ -20,7 +20,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("clone", clitext.CmdParamSessionCreateClone, false).
 			Param("cmd", clitext.CmdParamSessionCreateCmd, false).
 			Param("backend", clitext.CmdParamSessionCreateBackend, false).
-			Param("vendor", clitext.CmdParamSessionCreateVendor, false).
+			Param("vendor", clitext.CmdParamAgentCreateBackend, false).
 			Param("model", clitext.CmdParamSessionCreateModel, false).
 			Param("effort", clitext.CmdParamSessionCreateEffort, false).
 			Param("gateways", clitext.CmdParamSessionCreateGateways, false).
@@ -61,6 +61,15 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Help(clitext.CmdHelpProjectCreate).
 			Param(nameParam, clitext.CmdParamProjectName, true).
 			Do(h.projectCreateRun),
+		contracts.New("project", "abbrev-set").
+			Help(clitext.CmdHelpProjectAbbrevSet).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(abbrevParam, clitext.CmdParamProjectAbbrev, true).
+			Do(h.projectAbbrevSetRun),
+		contracts.New("project", "abbrev-clear").
+			Help(clitext.CmdHelpProjectAbbrevClear).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Do(h.projectAbbrevClearRun),
 		contracts.New("project", "repo-add").
 			Help(clitext.CmdHelpProjectRepoAdd).
 			Param(projectParam, clitext.CmdParamProjectProject, true).
@@ -71,18 +80,63 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(repoParam, clitext.CmdParamProjectRepo, true).
 			Do(h.projectRepoRemoveRun),
+		contracts.New("project", "add").
+			Help(clitext.CmdHelpProjectAdd).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(memberInput, clitext.CmdParamProjectMember, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectAddRun),
+		contracts.New("project", "invite").
+			Help(clitext.CmdHelpProjectInvite).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectInviteRun),
+		contracts.New("project", "invite-revoke").
+			Help(clitext.CmdHelpProjectInviteRevoke).
+			Do(h.projectInviteRevokeRun),
+		contracts.New("project", "join").
+			Help(clitext.CmdHelpProjectJoin).
+			Do(h.projectJoinRun),
+		contracts.New("project", "remove").
+			Help(clitext.CmdHelpProjectRemove).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(memberInput, clitext.CmdParamProjectMember, true).
+			Do(h.projectRemoveRun),
+		contracts.New("project", "role").
+			Help(clitext.CmdHelpProjectRole).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(memberInput, clitext.CmdParamProjectMember, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectRoleRun),
+		contracts.New("project", "host-add").
+			Help(clitext.CmdHelpProjectHostAdd).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(hostInput, clitext.CmdParamProjectHost, true).
+			Do(h.projectHostAddRun),
+		contracts.New("project", "visibility").
+			Help(clitext.CmdHelpProjectVisibility).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
+			Do(h.projectVisibilityRun),
+		contracts.New("project", "element").
+			Help(clitext.CmdHelpProjectElement).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(kindInput, clitext.CmdParamProjectKind, true).
+			Param(refInput, clitext.CmdParamProjectRef, true).
+			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
+			Do(h.projectElementRun),
 		contracts.New("session", "close").
 			Help(clitext.CmdHelpSessionClose).
-			Param("name", clitext.CmdParamSessionCloseName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("force", clitext.CmdParamSessionCloseForce, false).
 			Do(h.sessionCloseRun),
 		contracts.New("session", "archive").
 			Help(clitext.CmdHelpSessionArchive).
-			Param("name", clitext.CmdParamSessionArchiveName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionArchiveRun),
 		contracts.New("session", "rename").
 			Help(clitext.CmdHelpSessionRename).
-			Param("name", clitext.CmdParamSessionRenameName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("to", clitext.CmdParamSessionRenameTo, true).
 			Do(h.sessionRenameRun),
 		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
@@ -90,25 +144,25 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Do(h.sessionListRun),
 		contracts.New("session", "who").
 			Help(clitext.CmdHelpSessionWho).
-			Param("name", clitext.CmdParamSessionWhoName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionWhoRun),
 		contracts.New("session", "log").
 			Help(clitext.CmdHelpSessionLog).
-			Param("name", clitext.CmdParamSessionLogName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("limit", clitext.CmdParamSessionLogLimit, false).
 			Do(h.sessionLogRun),
 		contracts.New("session", "history").
 			Help(clitext.CmdHelpSessionHistory).
-			Param("name", clitext.CmdParamSessionHistoryName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("since", clitext.CmdParamSessionHistorySince, false).
 			Do(h.sessionHistoryRun),
 		contracts.New("session", "resume").
 			Help(clitext.CmdHelpSessionResume).
-			Param("name", clitext.CmdParamSessionResumeName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionResumeRun),
 		contracts.New("session", "switch").
 			Help(clitext.CmdHelpSessionSwitch).
-			Param("name", clitext.CmdParamSessionSwitchName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("vendor", clitext.CmdParamSessionSwitchVendor, true).
 			Param("cmd", clitext.CmdParamSessionSwitchCmd, true).
 			Param("model", clitext.CmdParamSessionSwitchModel, false).
@@ -116,7 +170,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Do(h.sessionSwitchRun),
 		contracts.New("session", "set-budget").
 			Help(clitext.CmdHelpSessionSetBudget).
-			Param("name", clitext.CmdParamSessionSetBudgetName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("cost-cap", clitext.CmdParamSessionSetBudgetCostCap, false).
 			Param("token-cap", clitext.CmdParamSessionSetBudgetTokCap, false).
 			Param("cohort-cost-cap", clitext.CmdParamSessionSetBudgetCohortCostCap, false).
@@ -125,12 +179,12 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Do(h.sessionSetBudgetRun),
 		contracts.New("session", "set-mode").
 			Help(clitext.CmdHelpSessionSetMode).
-			Param("name", clitext.CmdParamSessionSetModeName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Param("mode", clitext.CmdParamSessionSetModeMode, true).
 			Do(h.sessionSetModeRun),
 		contracts.New("session", "get-mode").
 			Help(clitext.CmdHelpSessionGetMode).
-			Param("name", clitext.CmdParamSessionGetModeName, true).
+			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionGetModeRun),
 		contracts.New("agent", "create").
 			Help(clitext.CmdHelpAgentCreate).
@@ -151,7 +205,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Do(h.agentShowRun),
 		contracts.New("agent", "set-soul").
 			Help(clitext.CmdHelpAgentSetSoul).
-			Param("name", clitext.CmdParamAgentSetSoulName, true).
+			Param("name", clitext.CmdParamAgentShowName, true).
 			Param("soul", clitext.CmdParamAgentSetSoulSoul, true).
 			Do(h.agentSetSoulRun),
 		contracts.New("agent", "set-reply").

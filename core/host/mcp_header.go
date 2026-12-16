@@ -15,23 +15,20 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
-	verbMCPHeader               = "header"
-	paramRenew                  = "renew"
-	renewRequested              = "true"
-	mcpHeaderUnauthenticatedKey = "mcp.header_unauthenticated"
-	mcpHeaderNotYoursKey        = "mcp.header_not_yours"
-	mcpHeaderUnavailableKey     = "mcp.header_unavailable"
-	mcpHeaderInsecureKey        = "mcp.header_insecure"
+	verbMCPHeader  = "header"
+	paramRenew     = "renew"
+	renewRequested = "true"
 )
 
 var (
-	errMCPHeaderUnauthenticated = errors.New("mcp header refused: the caller does not hold this session's token")
-	errMCPHeaderNotYours        = errors.New("mcp header refused: the server is not signed in for this session")
-	errMCPHeaderUnavailable     = errors.New("mcp header unavailable: the provider did not answer in time")
-	errMCPHeaderNoDaemon        = errors.New("herrscher mcp header: no daemon answers on the operator socket")
+	errMCPHeaderUnauthenticated = localized.NewSentinel(clitext.HostFaultMcpHeaderUnauthenticated, "mcp header refused: the caller does not hold this session's token")
+	errMCPHeaderNotYours        = localized.NewSentinel(clitext.HostFaultMcpHeaderNotYours, "mcp header refused: the server is not signed in for this session")
+	errMCPHeaderUnavailable     = localized.NewSentinel(clitext.HostFaultMcpHeaderUnavailable, "mcp header unavailable: the provider did not answer in time")
+	errMCPHeaderNoDaemon        = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
 )
 
 func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) contracts.Cmd {
@@ -43,7 +40,7 @@ func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregist
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			session := strings.TrimSpace(input.Get(paramSession))
 			if !sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-				return contracts.Result{}, wrapHost(messages, errMCPHeaderUnauthenticated, mcpHeaderUnauthenticatedKey, map[string]any{nameParam: session})
+				return contracts.Result{}, nameRefusal(messages, errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
 			}
 			renew := strings.TrimSpace(input.Get(paramRenew)) == renewRequested
 			headers, err := sessionMCPHeaders(ctx, messages, store, keeper, session, strings.TrimSpace(input.Get(paramName)), renew)
@@ -59,23 +56,23 @@ func sessionMCPHeaders(ctx context.Context, messages *hostMessages, store *state
 	sess, sessionFound := store.FindSession(session)
 	record, serverFound := store.FindMCPServer(name)
 	if !sessionFound || !serverFound || record.OAuth == nil || record.Owner == "" || record.Owner != sess.Person {
-		return nil, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name})
+		return nil, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
 	}
 	server, err := resolveHeaders(ctx, record, keeper, renew)
 	switch {
 	case mcpregistry.ProviderUnavailable(err):
-		return nil, wrapHost(messages, errMCPHeaderUnavailable, mcpHeaderUnavailableKey, map[string]any{nameParam: name})
+		return nil, nameRefusal(messages, errMCPHeaderUnavailable, msgMcpHeaderUnavailable, contracts.CodeMCPHeaderUnavailable, name)
 	case mcpregistry.NeedsSignIn(err):
 		if markErr := mcpregistry.MarkSignInNeeded(store, name); markErr != nil {
-			return nil, errors.Join(markErr, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name}))
+			return nil, errors.Join(markErr, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name))
 		}
-		return nil, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name})
+		return nil, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
 	case errors.Is(err, mcpauth.ErrInsecureServer):
-		return nil, wrapHost(messages, err, mcpHeaderInsecureKey, map[string]any{nameParam: name})
+		return nil, nameRefusal(messages, err, msgMcpHeaderInsecure, contracts.CodeMCPHeaderInsecure, name)
 	case err != nil:
 		return nil, err
 	case len(server.Headers) == 0:
-		return nil, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name})
+		return nil, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
 	}
 	return server.Headers, nil
 }

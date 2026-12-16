@@ -51,10 +51,12 @@ const (
 	personFamily      = "person *"
 	connFamily        = "connection *"
 	orgFamily         = "org *"
+	projectFamily     = "project *"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
 	approveDeny       = "approve deny"
+	approveDefaults   = "approve defaults"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -239,11 +241,12 @@ func agentVerbs() []string {
 		"session send", "session seed", "session handoff",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
+		"session pr ready", "session pr resolve", "session pr comment-line",
 		"session issue open", "session issue comment",
 		"agent list", "agent show",
 		"models list",
 		"memory search", "memory locate", "memory record", "memory unlink", "memory restore",
-		"approve ask", "approve list", "approve rules",
+		"approve ask", "approve list", "approve granted", "approve rules",
 		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 		"config get", "session issue list", "session issue show",
 		connectionRequest,
@@ -287,7 +290,7 @@ func viewerVerbs() []string {
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
-		"approve list", "approve rules",
+		"approve list", "approve granted", "approve rules",
 		"host list",
 		"schedule list",
 		"memory search", "memory locate",
@@ -295,11 +298,12 @@ func viewerVerbs() []string {
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
+		"project list", "project show", "project join",
 	}
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "settings get", "ui apps set", "ui apps delete", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "settings get", "ui apps set", "ui apps delete", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project abbrev-set", "project abbrev-clear", "project element", "project invite", "project invite-revoke"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -324,7 +328,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

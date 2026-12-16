@@ -105,7 +105,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		provisionScope(ctx, mem, *project, *agent, log)
 	}
 	orch := buildOrchestrator(ctx, messages, hostMessages, mem, *session, *project, *agent,
-		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery}, log)
+		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery, explicitProject: projectGoverned(*statePath, *project, log)}, log)
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
@@ -128,6 +128,8 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
 		MemoryBudget:     bridge.AgentMemoryBudgetReader(log, rosterRoot, *agent),
 	}
+	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }
+	opts.Governed = func(project string) bool { return projectGoverned(*statePath, project, log) }
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
 	}
@@ -285,6 +287,24 @@ type learnConfig struct {
 	extractor        string
 	journal          string
 	consolidateEvery int
+	explicitProject  bool
+}
+
+func projectGoverned(statePath, project string, log *slog.Logger) bool {
+	governed, err := host.ProjectGoverned(statePath, project)
+	if err != nil {
+		log.Debug("project governance unreadable, treating the project as governed", "err", err)
+		return true
+	}
+	return governed
+}
+
+func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
+	allowed, err := host.SessionMayPin(statePath, session, project)
+	if err != nil {
+		log.Debug("session rights unreadable, keeping the launch scope", "err", err)
+	}
+	return allowed
 }
 
 func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
@@ -311,7 +331,7 @@ func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMess
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)
 		}
-		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery)
+		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery, learn.explicitProject)
 		orch, err := plugin.Orchestrator(ctx, cfg, mem)
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)
@@ -350,7 +370,7 @@ func applyEnvFromStdin(messages *clitext.Messages, r io.Reader) error {
 	}
 	for key, v := range contracts.ParseEnvSetting(block.String()) {
 		if err := os.Setenv(key, v); err != nil {
-			return renderError(messages, clitext.ClientLanguage(), err, clitext.BridgeEnvStdinFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
+			return renderCaused(messages, clitext.ClientLanguage(), err, clitext.BridgeEnvStdinFailed, clitext.Params{clitext.ParamKey: key})
 		}
 	}
 	return nil

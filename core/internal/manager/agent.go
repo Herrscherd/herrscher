@@ -23,7 +23,7 @@ import (
 func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
@@ -31,7 +31,7 @@ func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (cont
 	}
 	soul, _ := input.Lookup("soul")
 	if mcp, _ := input.Lookup("mcp"); strings.TrimSpace(mcp) != "" {
-		return contracts.Result{}, h.localized(ErrAgentMCPRemoved, clitext.HostErrAgentMCPRemoved)
+		return contracts.Result{}, h.failure(clitext.HostErrAgentMCPRemoved, nil, ErrAgentMCPRemoved)
 	}
 	backend, _ := input.Lookup("backend")
 	cmd, _ := input.Lookup("cmd")
@@ -79,7 +79,7 @@ type agentView struct {
 func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	candidate, ok := h.agents.Get(slugify(name))
 	if !ok {
@@ -87,23 +87,23 @@ func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contra
 	}
 	soul, err := os.ReadFile(filepath.Join(candidate.Home, "SOUL.md"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return contracts.Result{}, h.labelled("read soul", clitext.HostErrReadSoul, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadSoul, clitext.Params{}, err)
 	}
 	reply, err := h.agents.Reply(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.labelled("read reply", clitext.HostErrReadVoice, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	channels, err := h.agents.Channels(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.labelled("read channels", clitext.HostErrReadVoice, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	memory, err := h.agents.MemoryBudget(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.labelled("read memory budget", clitext.HostErrReadVoice, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	skills, err := h.agents.SkillsBudget(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.labelled("read skills budget", clitext.HostErrReadVoice, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	defaultName := h.defaultAgent()
 	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name), memory: memory, skills: skills, isDefault: defaultName == candidate.Name}
@@ -238,7 +238,7 @@ func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (co
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		if len(operands) == 0 {
-			return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+			return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 		}
 		name, operands = operands[0], operands[1:]
 	}
@@ -248,7 +248,7 @@ func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (co
 	}
 	rule, err := contracts.ParseReplyRule(ruleText)
 	if err != nil {
-		return contracts.Result{}, h.localized(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule)
+		return contracts.Result{}, h.failure(clitext.HostErrUnknownReplyRule, nil, contracts.ErrUnknownReplyRule)
 	}
 	channels, err := h.parseChannels(operands)
 	if err != nil {
@@ -270,7 +270,7 @@ func (h *Handler) setReplyError(err error) error {
 	if _, typed := errors.AsType[contracts.NoticeError](err); typed {
 		return err
 	}
-	return h.labelled("set reply", clitext.HostErrSetVoice, err)
+	return h.causedBy(clitext.HostErrSetVoice, clitext.Params{}, err)
 }
 
 func (h *Handler) invalidateVoices() {
@@ -284,7 +284,7 @@ func (h *Handler) parseChannels(texts []string) ([]agent.Channel, error) {
 	for _, text := range texts {
 		channel, err := agent.ParseChannel(text)
 		if err != nil {
-			return nil, localize(h.messages, h.currentLanguage(), agent.ErrBadChannel.Error(), clitext.HostErrBadChannel, clitext.Params{clitext.ParamChannel: text}, agent.ErrBadChannel)
+			return nil, h.failure(clitext.HostErrBadChannel, clitext.Params{clitext.ParamChannel: text}, agent.ErrBadChannel)
 		}
 		channels = append(channels, channel)
 	}
@@ -294,11 +294,11 @@ func (h *Handler) parseChannels(texts []string) ([]agent.Channel, error) {
 func (h *Handler) agentSetSoulRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	soul, ok := input.Lookup("soul")
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingSoul, clitext.HostErrMissingSoul)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingSoul, nil, ErrMissingSoul)
 	}
 	if err := h.agents.SetSoul(slugify(name), soul); err != nil {
 		return contracts.Result{}, err

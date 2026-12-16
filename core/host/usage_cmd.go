@@ -62,7 +62,7 @@ func (l usageLedger) record(ctx context.Context, persists *persistWrites, lang l
 	defer end()
 	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now, Log: l.log}
 	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(ctx, connID) })); err != nil {
-		warnLive(l.messages, l.warnings, lang, "warn.session_usage", map[string]any{nameParam: sess.Name, detailParam: err})
+		warnLive(l.messages, l.warnings, lang, msgWarnSessionUsage, map[string]any{nameParam: sess.Name, detailParam: err})
 	}
 }
 
@@ -75,18 +75,21 @@ func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(context.Co
 const connectionLabelPrefix = "connection:"
 
 func stampUsage(records []usage.Record, current *state.State, sess state.Session, holdsToken func(connID string) bool) []usage.Record {
-	vendor, account, connection, person := sess.Vendor, sess.Account, sess.Connection, sess.Person
+	vendor, account, connection, person, project := sess.Vendor, sess.Account, sess.Connection, sess.Person, sess.Project
 	if live, ok := current.FindSession(sess.Name); ok {
-		vendor, account, connection, person = live.Vendor, live.Account, live.Connection, live.Person
+		vendor, account, connection, person, project = live.Vendor, live.Account, live.Connection, live.Person, live.Project
 	}
 	if account == "" && connection != "" && holdsToken(connection) {
 		account = connectionLabelPrefix + connection
 	}
+	subscription := current.ConnectionSubscription(connection)
 	for index := range records {
 		records[index].Vendor = vendor
 		records[index].Account = account
 		records[index].Person = person
 		records[index].Connection = connection
+		records[index].Project = project
+		records[index].Subscription = subscription
 	}
 	return records
 }
@@ -232,7 +235,7 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 	if views.rangedErr != nil {
 		slog.Warn("usage ledger not read whole", "err", views.rangedErr)
 	}
-	now := s.ledger.Now()
+	now := s.ledger.LocalNow()
 	spend, notes := s.spend(views.ranged, query, now)
 	limits := <-read
 	tallied := usage.AttachTallies(limits, views.week)
@@ -284,12 +287,21 @@ func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {
 func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Time) (usage.Spend, transcriptState) {
 	kept := query.filter(ledger)
 	rows := usage.SessionRows(kept)
-	records, notes := s.withTranscripts(kept, query, now.Add(-query.rng.Span()))
+	records, notes := s.withTranscripts(kept, query, query.rng.Since(now))
 	s.priceCompactions(records)
 	spend := usage.Summarize(records, query.rng, now, query.account)
 	spend.Rows = rows
 	spend.Tools = usage.ToolRows(kept)
 	return spend, notes
+}
+
+func (s *usageSource) daySpend(countSubscriptions bool) (float64, error) {
+	records, err := s.ledger.Records(usage.Range24h)
+	if s.prices != nil {
+		book := s.prices.Book()
+		book.Price(records)
+	}
+	return usage.CountedSpend(usage.ChargesOf(records), countSubscriptions).Cost, err
 }
 
 func (s *usageSource) priceCompactions(records []usage.Record) {

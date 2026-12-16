@@ -264,10 +264,10 @@ func TestSharedListJSONIsAnEmptyArrayWhenNothingIsShared(t *testing.T) {
 
 func TestRevokeBySessionAllowsThePersonOfTheSession(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	if err := store.AddSession(state.Session{Name: "s-ana", Person: "ana"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "s-ana", Person: "ana"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "s-local"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s-local"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	relay := shareTestRelay(t)

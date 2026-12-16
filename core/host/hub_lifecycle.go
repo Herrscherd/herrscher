@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 type liveSession struct {
@@ -23,7 +25,7 @@ type liveSession struct {
 	gateways    []string
 }
 
-var errHubClosed = errors.New("the daemon is shutting down and starts no session")
+var errHubClosed = localized.NewSentinel(clitext.HostFaultHubClosed, "the daemon is shutting down and starts no session")
 
 func (h *hub) goLive(ctx context.Context, sess state.Session) error {
 	h.lifecycle.Lock()
@@ -142,17 +144,17 @@ func (h *hub) journalStart(name string, err error) {
 	switch {
 	case err == nil && refused:
 		delete(h.refused, name)
-		h.deferWarning(lang, "warn.session_start_recovered", map[string]any{nameParam: name})
+		h.deferWarning(lang, msgWarnSessionStartRecovered, map[string]any{nameParam: name})
 	case err != nil && !refused:
 		if h.refused == nil {
 			h.refused = make(map[string]string)
 		}
 		h.refused[name] = incarnation
-		h.deferWarning(lang, "warn.session_start", map[string]any{nameParam: name, detailParam: err})
+		h.deferWarning(lang, msgWarnSessionStart, map[string]any{nameParam: name, detailParam: err})
 	}
 }
 
-func (h *hub) deferWarning(lang i18n.Language, key string, params map[string]any) {
+func (h *hub) deferWarning(lang i18n.Language, key messageKey, params map[string]any) {
 	line := []byte(h.messages.text(lang, key, params) + "\n")
 	h.deferred = append(h.deferred, h.sink.Enqueue(line))
 }
@@ -298,7 +300,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	}
 	listener, err := h.listen(context.WithoutCancel(ctx), controlPath)
 	if err != nil {
-		return wrapHost(h.messages, err, "session.go_live", map[string]any{nameParam: sess.Name})
+		return wrapHost(h.messages, err, msgSessionGoLive, map[string]any{nameParam: sess.Name})
 	}
 	acc := control.Serve(context.WithoutCancel(ctx), listener)
 	h.noteListened(sess.Name)
@@ -307,7 +309,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	if err != nil {
 		cancel()
 		logCleanup(acc.Close())
-		return wrapHost(h.messages, err, "session.go_live", map[string]any{nameParam: sess.Name})
+		return wrapHost(h.messages, err, msgSessionGoLive, map[string]any{nameParam: sess.Name})
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
 	terms := liveModelTerms(h.st, h.models, sess.Name)
@@ -461,7 +463,7 @@ func (h *hub) acceptFailed(name string, done <-chan struct{}, cause error) {
 	}
 	defer end()
 	h.forget(name)
-	warnLive(h.messages, h.warnings, h.sessionLanguageSource(name), "warn.session_accept_failed", map[string]any{nameParam: name, detailParam: cause})
+	warnLive(h.messages, h.warnings, h.sessionLanguageSource(name), msgWarnSessionAcceptFailed, map[string]any{nameParam: name, detailParam: cause})
 }
 
 func (h *hub) retireFailed(name string, done <-chan struct{}) (func(), bool) {
@@ -505,7 +507,7 @@ func (h *hub) withinGrace(name string, window teardownWindow, step func()) bool 
 }
 
 func (h *hub) warnSessionOverrun(name string) {
-	text := h.messages.text(h.sessionLanguageSource(name)(), "warn.session_teardown_overrun", h.overrunParams(name))
+	text := h.messages.text(h.sessionLanguageSource(name)(), msgWarnSessionTeardownOverrun, h.overrunParams(name))
 	logCleanup(h.sink.announce(text))
 }
 

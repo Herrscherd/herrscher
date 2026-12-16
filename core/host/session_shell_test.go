@@ -22,7 +22,7 @@ func shellFixture(t *testing.T, mode string) (*state.State, *approvalTable, *ses
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Dir: dir}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Dir: dir}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if mode != "" {
@@ -77,7 +77,7 @@ func TestSessionShellRefusesEmptyAndUnknown(t *testing.T) {
 
 func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 	st, approvals, sessions, dir := shellFixture(t, "bypass")
-	if err := st.AddSession(state.Session{Name: "distante", ChannelID: "c2", Dir: dir, Host: "box-distante"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "distante", ChannelID: "c2", Dir: dir, Host: "box-distante"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	marker := filepath.Join(dir, "touched")
@@ -116,7 +116,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 		}
 	}
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Dir: dir, Person: "sam"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "s1", ChannelID: "c1", Dir: dir, Person: "sam"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if err := st.SetSessionApprovals("s1", "ask"); err != nil {

@@ -10,7 +10,7 @@ import (
 func TestSessionBaseSurvivesReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := NewState(path)
-	if err := st.AddSession(Session{Name: "alpha", ChannelID: "chan-alpha", Base: "feat"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "alpha", ChannelID: "chan-alpha", Base: "feat"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Save(); err != nil {
@@ -30,7 +30,7 @@ func TestSessionBaseSurvivesReload(t *testing.T) {
 func TestSessionWithoutBaseWritesNoBaseKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := NewState(path)
-	if err := st.AddSession(Session{Name: "old", ChannelID: "chan-old"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "old", ChannelID: "chan-old"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Save(); err != nil {
@@ -57,7 +57,7 @@ func TestSessionWithoutBaseWritesNoBaseKey(t *testing.T) {
 func TestSetMovedSessionKeepsRecordedBase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := NewState(path)
-	if err := st.AddSession(Session{Name: "alpha", ChannelID: "chan-alpha", Base: "feat"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "alpha", ChannelID: "chan-alpha", Base: "feat"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetMovedSession("alpha", "remote-host", "/srv/work/alpha", "token"); err != nil {

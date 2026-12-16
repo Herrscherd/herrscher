@@ -77,7 +77,7 @@ func TestAgentSetFallbackTakesAModelAndOffClearsIt(t *testing.T) {
 func TestAgentDeleteWarnsAboutSessionsThatKeepItsName(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	createRin(t, h)
-	if err := st.AddSession(state.Session{Name: "work", Agent: "rin"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "work", Agent: "rin"}, nil); err != nil {
 		t.Fatalf("add session: %v", err)
 	}
 	res, err := h.agentDeleteRun(context.Background(), args("name", "rin"))
@@ -214,7 +214,7 @@ func TestSessionOnSpentQuotaMovesToTheFallbackModelOfAnotherVendor(t *testing.T)
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")
@@ -232,7 +232,7 @@ func TestSessionTakesTheAgentCostCapWhenTheFlagIsAbsent(t *testing.T) {
 	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("fresh"); sess.CostCap != 3 {
@@ -246,7 +246,7 @@ func TestSessionCostCapZeroLiftsTheAgentCostCap(t *testing.T) {
 	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("fresh"); sess.CostCap != 0 {

@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -298,12 +299,7 @@ func writeTranscript(target string, stream io.Reader) error {
 	if err := os.MkdirAll(filepath.Dir(target), transcriptDirMode); err != nil {
 		return err
 	}
-	file, err := openConfined(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, transcriptFileMode)
-	if err != nil {
-		return err
-	}
-	_, copyErr := io.Copy(file, stream)
-	return errors.Join(copyErr, file.Close())
+	return atomicfile.WriteStream(target, stream, transcriptFileMode)
 }
 
 // Discard removes the refs staged in the worktree, as [Discard] does.

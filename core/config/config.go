@@ -101,10 +101,15 @@ const (
 // verbs plugins contribute that are not declared read only.
 const PluginWritesKey = "approvals.pluginWrites"
 
+// LockedRulesKey is the config key of the approval rules the app cannot remove.
+const LockedRulesKey = "approvals.locked"
+
 // ApprovalsConfig configures the approvals of the daemon. PluginWrites is
-// allow, ask, or empty for the default.
+// allow, ask, or empty for the default. Locked lists rendered approval rules
+// that stay in force and cannot be removed from the app.
 type ApprovalsConfig struct {
-	PluginWrites string `json:"pluginWrites,omitempty"`
+	PluginWrites string   `json:"pluginWrites,omitempty"`
+	Locked       []string `json:"locked,omitempty"`
 }
 
 // ErrPluginWrites reports a treatment of the plugin writes that is none of
@@ -119,6 +124,20 @@ func repairPluginWrites(cfg *Config) []IgnoredValue {
 	ignored := ignore(PluginWritesKey, cfg.PluginWrites(), ErrPluginWrites, FallbackAsk)
 	cfg.Approvals.PluginWrites = pluginWritesAskValue
 	return []IgnoredValue{ignored}
+}
+
+// LockedRules is the approval rules the configuration locks, blank entries dropped.
+func (c Config) LockedRules() []string {
+	if c.Approvals == nil {
+		return nil
+	}
+	var locked []string
+	for _, raw := range c.Approvals.Locked {
+		if rule := strings.TrimSpace(raw); rule != "" {
+			locked = append(locked, rule)
+		}
+	}
+	return locked
 }
 
 // PluginWrites is the treatment of the plugin writes the configuration asks

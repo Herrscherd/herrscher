@@ -9,7 +9,7 @@ import (
 
 func TestWhileSessionPresentHoldsTheLockAgainstARemoval(t *testing.T) {
 	store := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(Session{Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, found := store.FindSession("s1")

@@ -141,7 +141,7 @@ func compactPolicy(percent int, names ...string) compactionPolicy {
 		historyEditors: make(map[string]bool),
 		warnOnce:       &sync.Once{},
 		historyOnce:    &sync.Once{},
-		warn:           func(string, map[string]any) {},
+		warn:           func(messageKey, map[string]any) {},
 	}
 }
 
@@ -449,7 +449,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 func TestNoPortWarningIsWrittenOnce(t *testing.T) {
 	policy := compactPolicy(92)
 	var warned []string
-	policy.warn = func(key string, _ map[string]any) { warned = append(warned, key) }
+	policy.warn = func(key messageKey, _ map[string]any) { warned = append(warned, string(key)) }
 	policy.warnNoPort(backendfixture.Kind)
 	policy.warnNoPort(backendfixture.Kind)
 	if len(warned) != 1 {
@@ -467,7 +467,7 @@ func TestCompactStackRefusesDuplicateStages(t *testing.T) {
 
 func TestInvalidContextLimitIsWarnedAboutOnce(t *testing.T) {
 	warnings := 0
-	warn := func(string, map[string]any) { warnings++ }
+	warn := func(messageKey, map[string]any) { warnings++ }
 	warnInvalidContextLimit(warn, "many")
 	if warnings != 1 {
 		t.Fatalf("invalid HERRSCHER_CONTEXT_LIMIT wrote %d warnings, want 1", warnings)
@@ -540,7 +540,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 
 func TestUnknownContextLimitVendorIsWarnedAboutOnce(t *testing.T) {
 	var warned []string
-	warn := func(_ string, params map[string]any) { warned = append(warned, fmt.Sprint(params[nameParam])) }
+	warn := func(_ messageKey, params map[string]any) { warned = append(warned, fmt.Sprint(params[nameParam])) }
 	warnUnknownContextLimits(warn, map[string]int{"otherkind": 400_000, "Testbackend": 300_000, "ghost": 1}, []string{"otherkind", backendfixture.Kind})
 	if len(warned) != 1 || warned[0] != "ghost" {
 		t.Fatalf("warnings = %q, want one line naming the unknown vendor ghost", warned)
@@ -552,10 +552,10 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(50)
@@ -588,7 +588,7 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	terms := func(session state.Session) modelTerms {

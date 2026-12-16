@@ -67,7 +67,7 @@ func checkpointState(t *testing.T, worktree string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: name, ChannelID: "chan-" + name, Worktree: worktree}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -168,7 +168,7 @@ func TestRewindRefusedWhileTurnInFlight(t *testing.T) {
 	reg := checkpointRegistry(st, sessions)
 
 	_, err := reg.Dispatch(ctx, []string{nsSession, verbRewind, "--name", "alpha", "--to", "1", "--what", "code"})
-	if err == nil || !strings.Contains(err.Error(), "turn in flight") {
+	if err == nil || !strings.Contains(err.Error(), "has a turn in progress") {
 		t.Fatalf("rewind during a turn must be refused, err = %v", err)
 	}
 }
@@ -201,7 +201,7 @@ func (f *fakeForkHost) RestartWithResume(name, token string) error {
 func (f *fakeForkHost) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, _, _ string) (contracts.Result, error) {
 	dir := filepath.Join(f.t.TempDir(), spec.Name)
 	gitIn(ctx, f.t, f.repo, "worktree", "add", "-q", dir, "-b", spec.Name, spec.Base)
-	if err := f.st.AddSession(state.Session{Name: spec.Name, ChannelID: "chan-" + spec.Name, Worktree: dir}); err != nil {
+	if err := f.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: spec.Name, ChannelID: "chan-" + spec.Name, Worktree: dir}, nil); err != nil {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(spec.Name), nil

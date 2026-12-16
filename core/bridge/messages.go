@@ -2,21 +2,22 @@ package bridge
 
 import (
 	"embed"
-	"io/fs"
 	"log/slog"
 	"sync"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 //go:embed locales/en.json locales/fr.json
 var bridgeLocales embed.FS
 
 const (
-	agentParam  = "Agent"
-	detailParam = "Detail"
-	nameParam   = "Name"
-	valueParam  = "Value"
+	agentParam = "Agent"
+	nameParam  = "Name"
+	valueParam = "Value"
 )
 
 type bridgeMessages struct {
@@ -29,11 +30,15 @@ func newBridgeMessages(log *slog.Logger) *bridgeMessages {
 }
 
 func loadBridgeCatalog(log *slog.Logger) (*i18n.Catalog, error) {
-	sub, err := fs.Sub(bridgeLocales, "locales")
-	if err != nil {
-		return nil, err
+	return language.LoadCatalog(log, bridgeLocales)
+}
+
+func (m *bridgeMessages) renderCaused(lang i18n.Language, key string, params map[string]any, cause string) string {
+	text := m.render(lang, key, params)
+	if cause == "" {
+		return text
 	}
-	return i18n.NewCatalog(log, sub)
+	return text + clitext.NewMessages().CauseDetail(language.Effective(lang), localized.CauseError(cause))
 }
 
 func (m *bridgeMessages) render(lang i18n.Language, key string, params map[string]any) string {
@@ -42,9 +47,7 @@ func (m *bridgeMessages) render(lang i18n.Language, key string, params map[strin
 		m.log.Error("bridge message catalog unavailable", "key", key, "err", err)
 		return key
 	}
-	if lang != i18n.English && lang != i18n.French {
-		lang = i18n.English
-	}
+	lang = language.Effective(lang)
 	text, err := catalog.Message(lang, key, params)
 	if err != nil && lang != i18n.English {
 		m.log.Error("bridge message does not render, using english", "key", key, "lang", lang.String(), "err", err)

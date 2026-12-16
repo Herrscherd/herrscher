@@ -1,8 +1,11 @@
 package state
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -41,10 +44,10 @@ func TestPutScheduleUpsertsByName(t *testing.T) {
 
 func TestScheduleMutatorsReportAnUnknownName(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if ok, err := s.RemoveSchedule("nope"); ok || err != nil {
+	if ok, err := s.RemoveSchedule("nope", PersonActor(LocalPersonID)); ok || err != nil {
 		t.Errorf("RemoveSchedule(unknown) = %v, %v, want false, nil", ok, err)
 	}
-	if ok, err := s.SetSchedulePaused("nope", true); ok || err != nil {
+	if ok, err := s.SetSchedulePaused("nope", true, PersonActor(LocalPersonID)); ok || err != nil {
 		t.Errorf("SetSchedulePaused(unknown) = %v, %v, want false, nil", ok, err)
 	}
 	if err := s.StampScheduleRun("nope", "2026-08-25T09:00:00Z"); err != nil {
@@ -58,7 +61,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 	if err := s.PutSchedule(schedule.Schedule{Name: "digest", Task: "t", CreatedAt: "2026-08-25T09:00:00Z"}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	if ok, err := s.SetSchedulePaused("digest", true); !ok || err != nil {
+	if ok, err := s.SetSchedulePaused("digest", true, PersonActor(LocalPersonID)); !ok || err != nil {
 		t.Fatalf("SetSchedulePaused = %v, %v", ok, err)
 	}
 	if err := s.StampScheduleRun("digest", "2026-08-25T10:00:00Z"); err != nil {
@@ -72,7 +75,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 	if len(got) != 1 || !got[0].Paused || got[0].LastRun != "2026-08-25T10:00:00Z" {
 		t.Fatalf("SnapshotSchedules = %+v, want it paused and stamped", got)
 	}
-	if ok, err := back.RemoveSchedule("digest"); !ok || err != nil {
+	if ok, err := back.RemoveSchedule("digest", PersonActor(LocalPersonID)); !ok || err != nil {
 		t.Fatalf("RemoveSchedule = %v, %v", ok, err)
 	}
 	if got := back.SnapshotSchedules(); len(got) != 0 {
@@ -82,7 +85,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 
 func TestAStateFileWithoutSchedulesLoadsNone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(path, []byte(`{"format":1,"home":{},"sessions":[]}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"home":{},"sessions":[]}`), 0o600); err != nil {
 		t.Fatalf("seed state.json: %v", err)
 	}
 	s, err := LoadState(path)
@@ -91,5 +94,55 @@ func TestAStateFileWithoutSchedulesLoadsNone(t *testing.T) {
 	}
 	if got := s.SnapshotSchedules(); len(got) != 0 {
 		t.Fatalf("SnapshotSchedules = %+v, want none", got)
+	}
+}
+
+func TestAScheduleReachingTwoProjectsIsManagedByWritersOfBoth(t *testing.T) {
+	st := newElementState(t)
+	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
+	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
+	must(t, st.AddSessionInSlot(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}, nil))
+	st.Schedules = append(st.Schedules, schedule.Schedule{Name: "both", Task: "t", Project: "herrscher", Session: "elsewhere"})
+	if _, err := st.SetSchedulePaused("both", true, PersonActor("bob")); !errors.Is(err, ErrProjectNotMember) {
+		t.Fatalf("a writer of one project paused a schedule reaching the other: err = %v, want ErrProjectNotMember", err)
+	}
+	if _, err := st.RemoveSchedule("both", PersonActor("bob")); !errors.Is(err, ErrProjectNotMember) {
+		t.Fatalf("a writer of one project removed a schedule reaching the other: err = %v, want ErrProjectNotMember", err)
+	}
+	if len(st.Schedules) != 1 {
+		t.Fatal("a refused removal dropped the schedule")
+	}
+}
+
+func TestAddScheduleRefusesAnExistingName(t *testing.T) {
+	st := newOrgState(t)
+	must(t, st.AddSchedule(schedule.Schedule{Name: "digest", Task: "old"}))
+	if err := st.AddSchedule(schedule.Schedule{Name: "digest", Task: "new"}); !errors.Is(err, ErrScheduleExists) {
+		t.Fatalf("err = %v, want ErrScheduleExists", err)
+	}
+	if len(st.Schedules) != 1 || st.Schedules[0].Task != "old" {
+		t.Fatalf("a refused add changed the schedules: %+v", st.Schedules)
+	}
+}
+
+func TestConcurrentAddsOfOneNameKeepOneSchedule(t *testing.T) {
+	st := newOrgState(t)
+	var wg sync.WaitGroup
+	var added atomic.Int32
+	for range 32 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := st.AddSchedule(schedule.Schedule{Name: "digest", Task: "t"}); err == nil {
+				added.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if added.Load() != 1 {
+		t.Fatalf("%d adds of one name succeeded, want 1", added.Load())
+	}
+	if len(st.SnapshotSchedules()) != 1 {
+		t.Fatalf("schedules = %d, want 1", len(st.SnapshotSchedules()))
 	}
 }

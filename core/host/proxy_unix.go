@@ -7,10 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"os"
-	"syscall"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
+)
+
+var (
+	errProxyDialFailed  = localized.NewSentinel(clitext.HostFaultProxyDialFailed, "the herrscher daemon socket cannot be opened")
+	errProxyNoHalfClose = localized.NewSentinel(clitext.HostFaultProxyNoHalfClose, "the socket cannot end its write side")
 )
 
 // RunProxy relays stdin and stdout to the daemon socket of channel, found through the instance id of the daemon
@@ -109,8 +115,4 @@ func closeWriteSide(conn net.Conn) error {
 		return errProxyNoHalfClose
 	}
 	return half.CloseWrite()
-}
-
-func socketAbsent(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }

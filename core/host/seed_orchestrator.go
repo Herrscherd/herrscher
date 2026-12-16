@@ -21,7 +21,7 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 	}
 }
 
-func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Session) (contracts.Orchestrator, contracts.Memory, error) {
+func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Session, explicitProject bool) (contracts.Orchestrator, contracts.Memory, error) {
 	memProject, memAgent := sess.MemoryRoots()
 	resolver, err := newResolverWithTLS(messages, nil, os.Getenv("HERRSCHER_NATS"), RemoteTLSFromEnv())
 	if err != nil {
@@ -40,7 +40,7 @@ func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Se
 	if orchResolved {
 		return orch, mem, nil
 	}
-	orch, found, err := buildLocalOrchestrator(ctx, sess, mem, memProject, memAgent)
+	orch, found, err := buildLocalOrchestrator(ctx, sess, mem, memProject, memAgent, explicitProject)
 	if err != nil {
 		closeMemory(mem)
 		return nil, nil, err
@@ -51,7 +51,7 @@ func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Se
 	return orch, mem, nil
 }
 
-func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contracts.Memory, memProject, memAgent string) (contracts.Orchestrator, bool, error) {
+func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool) (contracts.Orchestrator, bool, error) {
 	orchestrators := contracts.Default.Orchestrators()
 	for idx := range orchestrators {
 		plugin := orchestrators[idx]
@@ -62,7 +62,7 @@ func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contrac
 		if err != nil {
 			return nil, false, err
 		}
-		ApplyOrchestratorScope(&cfg, sess.Name, memProject, memAgent, sess.Extractor, sess.Journal, sess.ConsolidateEvery)
+		ApplyOrchestratorScope(&cfg, sess.Name, memProject, memAgent, sess.Extractor, sess.Journal, sess.ConsolidateEvery, explicitProject)
 		orch, err := plugin.Orchestrator(ctx, cfg, mem)
 		if err != nil {
 			return nil, false, err

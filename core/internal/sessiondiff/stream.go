@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 const (
@@ -54,7 +55,7 @@ func (s *gitStream) finish(stopped bool, cause error) error {
 		return cause
 	}
 	if waitErr != nil {
-		return fmt.Errorf("%w: git %s: %s", ErrGit, s.name, strings.TrimSpace(s.stderr.String()))
+		return gitFailure(s.name, strings.TrimSpace(s.stderr.String()), waitErr)
 	}
 	return nil
 }
@@ -126,7 +127,7 @@ func gitRawAllowing(ctx context.Context, dir string, benignExit int, args ...str
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil && !isExitCode(err, benignExit) {
-		return "", fmt.Errorf("%w: git %s: %s", ErrGit, args[0], strings.TrimSpace(stderr.String()))
+		return "", gitFailure(args[0], strings.TrimSpace(stderr.String()), err)
 	}
 	return string(out), nil
 }
@@ -136,9 +137,17 @@ func isExitCode(err error, code int) bool {
 	return errors.As(err, &exitErr) && exitErr.ExitCode() == code
 }
 
+func gitFailure(name, stderr string, cause error) error {
+	detail := redact.Output([]byte(stderr))
+	if detail == "" {
+		return fmt.Errorf("%w: git %s: %w", ErrGit, name, cause)
+	}
+	return fmt.Errorf("%w: git %s: %s: %w", ErrGit, name, detail, cause)
+}
+
 func gitCommand(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {
 	cmd := gitenv.Command(ctx, append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", gitenv.NonInteractive)
 	gitenv.Extend(cmd, env)
 	return cmd
 }

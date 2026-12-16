@@ -66,7 +66,7 @@ func mkReg(t *testing.T) *cli.Registry {
 func TestMemoryLocateVerb(t *testing.T) {
 	useVerbMemory(t)
 	reg := mkReg(t)
-	ctx := context.Background()
+	ctx := host.WithLocalOperator(context.Background())
 	if _, err := reg.Dispatch(ctx, []string{"memory", "record", "--key", "a/b", "--kind", "decision", "--title", "T"}); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestMemoryRecordRejectsUnknownKind(t *testing.T) {
 func TestMemoryForgetVerb(t *testing.T) {
 	useVerbMemory(t)
 	reg := mkReg(t)
-	ctx := context.Background()
+	ctx := host.WithLocalOperator(context.Background())
 	if _, err := reg.Dispatch(ctx, []string{"memory", "record", "--key", "x", "--kind", "decision"}); err != nil {
 		t.Fatal(err)
 	}

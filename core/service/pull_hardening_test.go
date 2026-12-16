@@ -13,7 +13,7 @@ import (
 )
 
 func TestPullDoesNotRunTheSmudgeOfTheSourceRepo(t *testing.T) {
-	isolateSourceGit(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	writeSourceFile(t, filepath.Join(origin, "go.mod"), "module github.com/Herrscherd/herrscher\n\ngo 1.23\n")
 	writeSourceFile(t, filepath.Join(origin, ".gitattributes"), "*.txt filter=trap\n")
@@ -42,13 +42,6 @@ func TestPullDoesNotRunTheSmudgeOfTheSourceRepo(t *testing.T) {
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("Pull ran the smudge the source repo sets")
 	}
-}
-
-func isolateSourceGit(t *testing.T) {
-	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 }
 
 func cloneWithTrapSmudge(t *testing.T, origin, marker string) string {

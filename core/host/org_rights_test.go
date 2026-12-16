@@ -113,7 +113,7 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
 		t.Fatal(err)
 	}
-	owner := withLocalPrincipal(context.Background())
+	owner := WithLocalOperator(context.Background())
 	for _, scope := range []accessScope{accessOnce, accessAlways} {
 		if err := answerAccessQuestion(owner, store, sessions, id, scope); !errors.Is(err, state.ErrConnectionNotMember) {
 			t.Fatalf("answer %v err = %v, want state.ErrConnectionNotMember", scope, err)

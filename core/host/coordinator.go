@@ -180,14 +180,14 @@ func (p spawnPlan) params(name, role string) map[string]any {
 
 func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, task string, plan spawnPlan) (string, error) {
 	if from.Worktree == "" {
-		return "", wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, "coordination.wrap", nil)
+		return "", wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, msgCoordinationWrap, nil)
 	}
 	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
+		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
 	}
 	if !clean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, "coordination.refused", nil)
+		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, msgCoordinationRefused, nil)
 	}
 
 	base := from.Name + "-" + toAgent
@@ -195,22 +195,25 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	for attempt := 2; ; attempt++ {
 		exists, existsErr := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(bName))
 		if existsErr != nil {
-			return "", wrapHost(c.messages, existsErr, "coordination.wrap", nil)
+			return "", wrapHost(c.messages, existsErr, msgCoordinationWrap, nil)
 		}
 		if !exists {
 			break
 		}
 		if attempt > maxSpawnNameProbes {
-			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, "coordination.wrap", nil)
+			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, msgCoordinationWrap, nil)
 		}
 		bName = fmt.Sprintf("%s-%d", base, attempt)
 	}
 
 	fromBranch, err := c.sessionBranch(ctx, from)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
+		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
 	}
 	c.unmarkOrphan(bName)
+	if contracts.PrincipalFrom(ctx) == "" {
+		ctx = WithLocalOperator(ctx)
+	}
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
@@ -219,7 +222,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		Base:    fromBranch,
 		Parent:  plan.parent,
 	}, plan.vendor, plan.model); err != nil {
-		return "", wrapHost(c.messages, err, "coordination.create", map[string]any{nameParam: bName})
+		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
 	if !c.seedWithRetry(ctx, bName, task) {
 		return "", c.rollbackSeed(ctx, bName)
@@ -232,9 +235,9 @@ func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
 	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
 		c.markOrphan(name)
 		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: seedErr, rollback: rollbackErr}
-		return wrapHost(c.messages, orphan, "coordination.wrap", nil)
+		return wrapHost(c.messages, orphan, msgCoordinationWrap, nil)
 	}
-	return wrapHost(c.messages, seedErr, "coordination.wrap", nil)
+	return wrapHost(c.messages, seedErr, msgCoordinationWrap, nil)
 }
 
 func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (string, error) {
@@ -246,11 +249,11 @@ func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (st
 
 func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
 	if _, ok := c.agents.Get(req.ToAgent); !ok {
-		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: req.ToAgent}, "handoff.wrap", nil)
+		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: req.ToAgent}, msgHandoffWrap, nil)
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindSession, Name: req.FromSession}, "handoff.wrap", nil)
+		return "", wrapHost(c.messages, &NotFoundError{Kind: kindSession, Name: req.FromSession}, msgHandoffWrap, nil)
 	}
 	return c.spawn(ctx, from, req.ToAgent, req.Task, spawnPlan{})
 }
@@ -258,18 +261,18 @@ func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest)
 func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "delegate.wrap", nil)
+		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
 	}
 	if role == "" && req.Model != "" {
-		return "", wrapHost(c.messages, &modelWithoutRoleError{Agent: name, Model: req.Model}, "delegate.wrap", nil)
+		return "", wrapHost(c.messages, &modelWithoutRoleError{Agent: name, Model: req.Model}, msgDelegateWrap, nil)
 	}
 	target, ok := c.agents.Get(name)
 	if !ok {
-		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, "delegate.wrap", nil)
+		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, msgDelegateWrap, nil)
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, "delegate.wrap", nil)
+		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
 	}
 	if role != "" {
 		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target)
@@ -301,18 +304,18 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 }
 
 func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent) (string, error) {
-	plan, err := c.resolveRole("delegate.wrap", from, name, role, model, target)
+	plan, err := c.resolveRole(msgDelegateWrap, from, name, role, model, target)
 	if err != nil {
 		return "", err
 	}
 	worker, err := c.spawn(ctx, from, name, task, plan)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "delegate.role", plan.params(name, role))
+		return "", wrapHost(c.messages, err, msgDelegateRole, plan.params(name, role))
 	}
 	return worker, nil
 }
 
-func (c *coordinator) resolveRole(operation string, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
+func (c *coordinator) resolveRole(operation messageKey, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
 	if target.WorkerModelsErr != nil {
 		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, operation, nil)
 	}
@@ -337,34 +340,34 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	sessions := c.sessions.SnapshotSessions()
 	from, ok := findByName(sessions, req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &UnknownError{Kind: kindWorker, Name: req.FromSession}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &UnknownError{Kind: kindWorker, Name: req.FromSession}, msgReportWrap, nil)
 	}
 	if c.isOrphan(&from) {
-		return "", wrapHost(c.messages, &orphanReportError{messages: c.messages, Session: from.Name}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &orphanReportError{messages: c.messages, Session: from.Name}, msgReportWrap, nil)
 	}
 	if from.Parent == "" {
-		return "", wrapHost(c.messages, &noParentError{Session: req.FromSession}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &noParentError{Session: req.FromSession}, msgReportWrap, nil)
 	}
 	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "report.wrap", nil)
+		return "", wrapHost(c.messages, err, msgReportWrap, nil)
 	}
 	if !clean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: req.FromSession}, "report.refused", nil)
+		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: req.FromSession}, msgReportRefused, nil)
 	}
 	_, ok = findByName(sessions, from.Parent)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: "parent", Name: from.Parent}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &NotFoundError{Kind: "parent", Name: from.Parent}, msgReportWrap, nil)
 	}
 
 	branch, err := c.sessionBranch(ctx, from)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "report.wrap", nil)
+		return "", wrapHost(c.messages, err, msgReportWrap, nil)
 	}
 
 	leave, entered := c.enterDelivery(ctx, from.Parent)
 	if !entered {
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, msgReportWrap, nil)
 	}
 	defer leave()
 
@@ -390,7 +393,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, msgReportWrap, nil)
 	}
 	return from.Parent, nil
 }
@@ -437,37 +440,37 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	sessions := c.sessions.SnapshotSessions()
 	lead, ok := findByName(sessions, req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, "merge.wrap", nil)
+		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgMergeWrap, nil)
 	}
 	worker, ok := findByName(sessions, req.Worker)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindWorker, Name: req.Worker}, "merge.wrap", nil)
+		return "", wrapHost(c.messages, &NotFoundError{Kind: kindWorker, Name: req.Worker}, msgMergeWrap, nil)
 	}
 	if worker.Parent != req.FromSession {
-		return "", wrapHost(c.messages, &notAWorkerError{Worker: req.Worker, Lead: req.FromSession}, "merge.refused", nil)
+		return "", wrapHost(c.messages, &notAWorkerError{Worker: req.Worker, Lead: req.FromSession}, msgMergeRefused, nil)
 	}
 	wClean, err := c.wt.IsCleanAt(ctx, worker.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "merge.wrap", nil)
+		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
 	}
 	if !wClean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleWorker, Name: req.Worker}, "merge.refused", nil)
+		return "", wrapHost(c.messages, &uncommittedError{Role: roleWorker, Name: req.Worker}, msgMergeRefused, nil)
 	}
 	lClean, err := c.wt.IsCleanAt(ctx, lead.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "merge.wrap", nil)
+		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
 	}
 	if !lClean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleLead, Name: req.FromSession}, "merge.refused", nil)
+		return "", wrapHost(c.messages, &uncommittedError{Role: roleLead, Name: req.FromSession}, msgMergeRefused, nil)
 	}
 
 	workerBranch, err := c.sessionBranch(ctx, worker)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "merge.wrap", nil)
+		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
 	}
 	outcome, conflicts, err := c.wt.MergeInto(ctx, lead.Worktree, workerBranch)
 	if err != nil {
-		return "", wrapHost(c.messages, err, "merge.wrap", nil)
+		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
 	}
 	var msg string
 	switch outcome {
@@ -480,7 +483,7 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 			req.Worker, strings.Join(conflicts, ", "))
 	}
 	if !c.seedWithRetry(ctx, req.FromSession, msg) {
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, "merge.wrap", nil)
+		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)
 	}
 	return req.FromSession, nil
 }
@@ -488,14 +491,14 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 func (c *coordinator) Seal(_ context.Context, req contracts.SealRequest) (string, error) {
 	sessions := c.sessions.SnapshotSessions()
 	if _, ok := findByName(sessions, req.FromSession); !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, "seal.wrap", nil)
+		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgSealWrap, nil)
 	}
 	if req.Expected <= 0 {
 		return "", errSealExpectedPositive
 	}
 	cohort := c.cohortSize(sessions, req.FromSession)
 	if req.Expected < cohort {
-		return "", wrapHost(c.messages, &sealBelowCohortError{Expected: req.Expected, Cohort: cohort}, "seal.refused", nil)
+		return "", wrapHost(c.messages, &sealBelowCohortError{Expected: req.Expected, Cohort: cohort}, msgSealRefused, nil)
 	}
 	c.mu.Lock()
 	c.expected[req.FromSession] = req.Expected
@@ -506,23 +509,23 @@ func (c *coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
-		return nil, wrapHost(c.messages, err, "fanout.wrap", nil)
+		return nil, wrapHost(c.messages, err, msgFanoutWrap, nil)
 	}
 	target, ok := c.agents.Get(name)
 	if !ok {
-		return nil, wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, "fanout.wrap", nil)
+		return nil, wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, msgFanoutWrap, nil)
 	}
 	sessions := c.sessions.SnapshotSessions()
 	lead, ok := findByName(sessions, req.FromSession)
 	if !ok {
-		return nil, wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, "fanout.wrap", nil)
+		return nil, wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgFanoutWrap, nil)
 	}
 	if len(req.Tasks) == 0 {
 		return nil, errFanoutNoTasks
 	}
 	plan := spawnPlan{parent: req.FromSession}
 	if role != "" {
-		resolved, err := c.resolveRole("fanout.wrap", lead, name, role, "", target)
+		resolved, err := c.resolveRole(msgFanoutWrap, lead, name, role, "", target)
 		if err != nil {
 			return nil, err
 		}
@@ -553,11 +556,11 @@ func (c *coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
-		return "", "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, "route.wrap", nil)
+		return "", "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgRouteWrap, nil)
 	}
 	roster, err := c.agents.List()
 	if err != nil {
-		return "", "", wrapHost(c.messages, err, "route.wrap", nil)
+		return "", "", wrapHost(c.messages, err, msgRouteWrap, nil)
 	}
 	if req.Role != "" {
 		return c.routeAsRole(ctx, from, roster, req)
@@ -588,16 +591,16 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 		chosen, ok = pickAgent(broken, req.Task)
 	}
 	if !ok {
-		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, "route.wrap", nil)
+		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, msgRouteWrap, nil)
 	}
 	target, _ := findAgent(roster, chosen)
-	plan, err := c.resolveRole("route.wrap", from, chosen, req.Role, "", target)
+	plan, err := c.resolveRole(msgRouteWrap, from, chosen, req.Role, "", target)
 	if err != nil {
 		return "", "", err
 	}
 	session, err := c.spawn(ctx, from, chosen, req.Task, plan)
 	if err != nil {
-		return "", "", wrapHost(c.messages, err, "route.wrap", plan.params(chosen, req.Role))
+		return "", "", wrapHost(c.messages, err, msgRouteWrap, plan.params(chosen, req.Role))
 	}
 	return chosen, session, nil
 }

@@ -24,9 +24,9 @@ const (
 func connectKeys() map[Key][]string {
 	return map[Key][]string{
 		ConnectUsage:         {ParamForge},
-		ConnectHostInvalid:   {ParamErr},
+		ConnectHostInvalid:   nil,
 		ConnectDone:          {ParamHost},
-		ConnectFailed:        {ParamHost, ParamErr},
+		ConnectFailed:        {ParamHost},
 		ConnectStatusLine:    {ParamHost, ParamName, ParamSource, ParamAccess},
 		ConnectNone:          {ParamName},
 		ConnectSourceNone:    nil,

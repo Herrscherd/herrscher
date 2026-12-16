@@ -12,11 +12,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -30,9 +32,9 @@ const (
 )
 
 var (
-	errIssueWebhookStopped = errors.New("issue webhook stopped")
-	errOrphanClaimRelease  = errors.New("issue trigger could not release a claim")
-	errWebhookUndeclared   = errors.New("issue webhook enabled but no forge plugin declares one")
+	errIssueWebhookStopped = localized.NewSentinel(clitext.HostFaultIssueWebhookStopped, "issue webhook stopped")
+	errOrphanClaimRelease  = localized.NewSentinel(clitext.HostFaultOrphanClaimRelease, "issue trigger could not release a claim")
+	errWebhookUndeclared   = localized.NewSentinel(clitext.HostFaultIssueWebhookUndeclared, "issue webhook enabled but no forge plugin declares one")
 )
 
 type issueOffer interface {
@@ -113,7 +115,7 @@ func (r issueWebhookRoutes) open(ctx context.Context, run func(context.Context) 
 func issueWebhookSettings(messages *hostMessages) (issuewebhook.Config, error) {
 	cfg, err := issuewebhook.ParseConfig(envx.Get(envWebhookAddr), webhookSecret())
 	if err != nil {
-		return issuewebhook.Config{}, wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
+		return issuewebhook.Config{}, wrapHost(messages, err, msgServeWebhook, nil)
 	}
 	return cfg, nil
 }
@@ -182,7 +184,7 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", cfg.Addr())
 	if err != nil {
-		return wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
+		return wrapHost(messages, err, msgServeWebhook, nil)
 	}
 	log.Info("issue webhook listening", "addr", cfg.Addr())
 	intake.background.Add(1)

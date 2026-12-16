@@ -59,7 +59,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	t.Helper()
 	layout := isolatedRuntimeDir(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: name, ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -82,7 +82,7 @@ func startAcceptFailure(t *testing.T, grace time.Duration, warnings io.Writer) (
 	name := "inflight-" + newTurnID()
 	h := newInflightHub(t, name, grace, warnings)
 	h.listen = brokenFirstListen()
-	if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	return h, name
@@ -107,15 +107,15 @@ func runInBackground(run func()) <-chan struct{} {
 }
 
 func hubOverrunText(h *hub, _ string) string {
-	return newHostMessages().text(h.textLanguage()(), "warn.hub_teardown_overrun", map[string]any{graceParam: h.teardownGrace.String()})
+	return newHostMessages().text(h.textLanguage()(), msgWarnHubTeardownOverrun, map[string]any{graceParam: h.teardownGrace.String()})
 }
 
 func commandOverrunText(h *hub, budget time.Duration) string {
-	return newHostMessages().text(h.textLanguage()(), "warn.command_handler_overrun", map[string]any{graceParam: budget.String()})
+	return newHostMessages().text(h.textLanguage()(), msgWarnCommandHandlerOverrun, map[string]any{graceParam: budget.String()})
 }
 
 func sessionOverrunText(h *hub, name string) string {
-	return newHostMessages().text(h.sessionLanguageSource(name)(), "warn.session_teardown_overrun", map[string]any{nameParam: name, graceParam: h.teardownGrace.String()})
+	return newHostMessages().text(h.sessionLanguageSource(name)(), msgWarnSessionTeardownOverrun, map[string]any{nameParam: name, graceParam: h.teardownGrace.String()})
 }
 
 func stuckStartupMarker(string) string {
@@ -173,7 +173,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
-				if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
+				if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
 				awaitGatedWrite(t, warnings)
@@ -187,7 +187,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
-				if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
+				if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
 				release := make(chan struct{})
@@ -208,7 +208,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.startBridge = func(state.Session, time.Duration) error { return errors.New("bridge refused") }
-				sess := state.Session{Name: name, ChannelID: "c1"}
+				sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}
 				sessionStart := runInBackground(func() { logCleanup(h.goLiveBridged(t.Context(), sess)) })
 				t.Cleanup(func() {
 					warnings.open()
@@ -226,7 +226,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
-				if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
+				if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
 				h.trackStartup(startupRun{name: stuckStartupName, cancel: func() {}, done: make(chan struct{})})

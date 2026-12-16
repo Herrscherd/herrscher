@@ -13,7 +13,7 @@ import (
 func TestSessionArchivedDuringReconcileStaysDown(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a", "b"} {
-		if err := st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

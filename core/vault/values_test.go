@@ -2,14 +2,13 @@ package vault
 
 import (
 	"context"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 type countingRing struct {
@@ -59,7 +58,7 @@ func seededVault(t *testing.T, names ...string) (string, *countingRing) {
 	t.Helper()
 	ring := &countingRing{secrets: make(map[string]string)}
 	dir := t.TempDir()
-	v, err := openVault(context.Background(), dir, true, &ringGate{backend: ring, wait: time.Second})
+	v, err := openVault(context.Background(), rootAt(t, dir), true, &ringGate{backend: ring, wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +110,7 @@ func TestValuesLeavesOutANameWithNoEntry(t *testing.T) {
 func TestValuesDoesNotWaitForAnotherReaderOfTheVault(t *testing.T) {
 	names := []string{"server-a-TOKEN"}
 	dir, ring := seededVault(t, names...)
-	release, err := filelock.AcquireShared(t.Context(), filepath.Join(dir, lockFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	release := holdVaultLock(t.Context(), t, dir, filelock.AcquireSharedIn)
 	defer release()
 	type result struct {
 		values map[string]string

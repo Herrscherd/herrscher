@@ -97,8 +97,7 @@ Gérer right on.
 
 Each share records its origin: `command` for a share made with `connection share`,
 `always` for an answer of "always" to an access question, and `chat` for an
-answer to a `connection request`. A share read from a state written before
-origins existed reads as `command`. `connection list --shared`
+answer to a `connection request`. `connection list --shared`
 prints the origin in its text and JSON forms, and never a token.
 
 A share belongs to the connection it names. Removing the connection, or a
@@ -190,7 +189,7 @@ offers is therefore this same list, for every connection type.
 | `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
 | `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
 | `connection request <type:name> [--access <level>]` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
-| `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
+| `connection log <type:name> [--limit N] [--json]`, `connection log --group [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). With `--group` and no connection, shows the calls of each connection you manage, within a cap of 500 calls in all. | Gérer right on the connection |
 | `connection move <type:name> --to org:<name>` | Moves the connection into an organisation, keeping its shares. Refused unless the caller is an admin of that organisation (see [Organisations](organisations.md)). | Gérer right on the connection, and admin of the organisation |
 
 A computed connection is created by the verb of its source:
@@ -305,7 +304,7 @@ A session bound to a token connection receives the token through the relayed
 calls described below, never in its environment, when the key proxy runs and the
 backend declares its upstream. Without the proxy, the session receives
 `CLAUDE_CODE_OAUTH_TOKEN` in its process environment. A session without a token
-connection keeps the local profile, as before. `connection remove` deletes the connection, then its token from
+connection keeps the local profile. `connection remove` deletes the connection, then its token from
 the vault; a refused removal keeps both. If the token cannot be deleted, the
 connection stays removed, the token stays in the vault, and the error prints the
 `herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
@@ -375,7 +374,7 @@ and the proxy substitutes the stored OAuth token as `Authorization: Bearer` on t
 way to the upstream. The journal names the connection, never the token. This
 applies when the key proxy runs and the backend declares both its upstream and its
 gateway; without the proxy, or for a backend that declares no upstream, the token
-goes into the session environment as before, and only for the owner or an
+goes into the session environment, and only for the owner or an
 `administrer` share: the proxy cannot narrow a raw token, so a narrower share is
 refused there with a message naming the connection. `connection remove` ends the grants
 of the connection, so a session that still holds the old grant is refused with a
@@ -402,15 +401,34 @@ of the connection, so a session that still holds the old grant is refused with a
 - **Journal.** Every admitted call, every refused one and every call with an
   expired or revoked token is written as one JSON line. A line holds `time`,
   `connection`, `person`, `session`, `method`, `path`, `level` (the level the
-  request needed), `outcome` and `status`. The outcome is `done`, `failed` (the
+  request needed), `outcome`, `status` and `fieldsCut`. The outcome is `done`, `failed` (the
   vendor answered 5xx or the call broke), `refused-level`, `expired` or `revoked`.
+  The `method` and `path` come from the client, so each is cut to at most 1024
+  bytes, on a character boundary, when longer, and `fieldsCut` is then `true`; the record is still written.
   A call whose token the daemon does not know is refused without a journal line.
 - **Storage.** The journal lives in `connlog/` next to the daemon state file.
   The directory is `0700`, the files are `0600`, and each connection has its own
   file, named with its identifier escaped for the file system. A file grows to
   1 MiB, then moves to a single `.1` generation that the next rotation replaces.
+  Since the client fields are bounded, every record of a relayed call fits in a
+  line of 2 MiB, so the store never refuses one; a line that would exceed 2 MiB
+  is refused anyway and the daemon logs a warning, so the journal stays readable.
+  A line longer than 2 MiB that a file holds anyway (damaged) is skipped when reading, without loading it in memory: the other lines
+  are still read, and `connection log` notes how many were skipped.
 - **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
-  records as a JSON array, and `--limit N` keeps only the last `N`.
+  records as a JSON array, and `--limit N` keeps only the last `N`. The text view
+  prints one line per call: the method, path, person and session are shown with
+  their control characters and bidirectional formatting characters escaped (a
+  newline in a path cannot start a new row, and a right-to-left override cannot
+  reverse the rest of the line), and the level is shown in the language of the
+  reply (`lire`, `écrire`, `envoyer` or `administrer` in French, `read`, `write`,
+  `send` or `administer` in English). The `--json` output keeps the stored values
+  unchanged.
+- **Skipped lines.** The number of lines that were not read is given by the text
+  view as a note under the calls, and by `--group --json` as a `skipped` field of
+  each group. The plain `--json` output stays a bare array of calls, with no
+  `skipped` field, so the readers of that output keep working: read the count with
+  `--group --json`.
 
 Not covered yet:
 

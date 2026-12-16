@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testing.T) {
@@ -22,7 +22,16 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	release, err := filelock.Acquire(t.Context(), lockPath)
+	lockRoot, err := os.OpenRoot(filepath.Dir(lockPath))
+	if err != nil {
+		t.Fatalf("open lock dir: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := lockRoot.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	release, err := filelock.AcquireIn(t.Context(), lockRoot, filepath.Base(lockPath))
 	if err != nil {
 		t.Fatalf("lock: %v", err)
 	}
@@ -32,7 +41,7 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ledger.record(cancelled, newPersistWrites(), lang, state.Session{Name: "solo"}, []usage.Record{{Time: now, In: 3}})
+		ledger.record(cancelled, newPersistWrites(), lang, state.Session{Person: state.LocalPersonID, Name: "solo"}, []usage.Record{{Time: now, In: 3}})
 	}()
 	select {
 	case <-done:

@@ -532,9 +532,10 @@ func (p *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		Path:       request.URL.Path,
 		Level:      result.required,
 	}
+	call.bound()
 	switch result.standing {
 	case standingUnknown:
-		p.log.Warn("key proxy refused a request without a valid token", "path", request.URL.Path)
+		p.log.Warn("key proxy refused a request without a valid token", "path", call.Path)
 		http.Error(writer, unknownGrantMessage, http.StatusUnauthorized)
 	case standingDead:
 		call.Outcome, call.Status = result.outcome, http.StatusUnauthorized

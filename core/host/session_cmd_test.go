@@ -19,7 +19,7 @@ import (
 func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable, chan queued) {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "api", Vendor: vendor}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Vendor: vendor}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	queue := make(chan queued, 1)
@@ -41,7 +41,7 @@ func TestCompactQueuesAManualCompactionWithItsInstruction(t *testing.T) {
 	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
 	input := contracts.Input{Args: map[string]string{paramName: "api", "instruction": "garde les décisions", "origin": "terminal"}}
 
-	if _, err := compactSession(withLocalPrincipal(context.Background()), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
+	if _, err := compactSession(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
 		t.Fatalf("compactSession: %v", err)
 	}
 	got := <-queue

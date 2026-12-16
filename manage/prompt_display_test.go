@@ -8,8 +8,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 func colouredStyle() style {
@@ -76,7 +74,7 @@ func TestWarnListsEscapedFindingsWithoutColour(t *testing.T) {
 	if strings.Contains(out, "\x1b]") || strings.Contains(out, "\a") {
 		t.Fatalf("output = %q, want no raw control from the finding", out)
 	}
-	if !strings.Contains(out, termpaint.Escape(hostile).String()) {
+	if !strings.Contains(out, `risque \x1b]0;pwn\a`) {
 		t.Fatalf("output = %q, want the escaped finding", out)
 	}
 }

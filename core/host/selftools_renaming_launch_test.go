@@ -15,7 +15,7 @@ import (
 
 func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, found := store.FindSession("s1")
@@ -43,7 +43,7 @@ func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testin
 
 func TestAFailedLaunchLogsTheSessionUnderTheNameItHasNow(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, found := store.FindSession("s1")

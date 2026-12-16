@@ -15,7 +15,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -123,13 +122,13 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.endVerb(reg))...)
+	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.readyVerb(), p.resolveVerb(), p.commentLineVerb(), p.endVerb(reg), p.approveVerb(), p.requestChangesVerb(), p.mergeVerb())...)
 }
 
 func (p sessionPRs) openVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPROpen).
 		Help(clitext.CmdHelpSessionPROpen).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTitle, clitext.CmdParamSessionPRTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRBody, false).
 		ValueParam(paramBase, clitext.CmdParamSessionPRBase, false).
@@ -142,28 +141,28 @@ func (p sessionPRs) openVerb() contracts.Cmd {
 func (p sessionPRs) statusVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRStatus).
 		Help(clitext.CmdHelpSessionPRStatus).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.status)
 }
 
 func (p sessionPRs) showVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRShow).
 		Help(clitext.CmdHelpSessionPRShow).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.show)
 }
 
 func (p sessionPRs) checksVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRChecks).
 		Help(clitext.CmdHelpSessionPRChecks).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.checks)
 }
 
 func (p sessionPRs) commentsVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRComments).
 		Help(clitext.CmdHelpSessionPRComments).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.comments)
 }
 
@@ -171,7 +170,7 @@ func (p sessionPRs) replyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReply).
 		Help(clitext.CmdHelpSessionPRReply).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true).
 		Do(p.reply)
@@ -259,8 +258,11 @@ func (p sessionPRs) observeAfterReply(ctx context.Context, target prTarget) {
 }
 
 func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, dir string, repo contracts.ForgeRepoRef, credentials contracts.ForgeCredentials) (string, error) {
-	branch, err := prGit(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || branch == "" {
+	branch, detached, err := p.currentBranch(ctx, dir)
+	if err != nil {
+		return "", p.failure(language, err)
+	}
+	if detached {
 		return "", p.messages.Failure(language, errPRBranchUnpushed, errPRBranchUnpushed.key, clitext.Params{clitext.ParamBranch: "HEAD"})
 	}
 	env, err := forge.GitEnvironment(ctx, credentials, repo.Host())
@@ -300,11 +302,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	if err != nil {
 		return "", err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return "", p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, contracts.EffectSend)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectSend)
 	if err != nil {
 		return "", err
 	}
@@ -330,11 +328,10 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	number := opened.Ref.Number()
 	record := state.NewPullRequestRecord(number, opened)
 	if err := p.store.RecordPullRequest(name, record); err != nil {
-		return "", p.messages.Failure(language, err, clitext.SessionPROpenedUnrecorded, clitext.Params{
+		return "", p.messages.CausedFailure(language, lineError{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
 			clitext.ParamName:   escapeLine(name),
 			clitext.ParamNumber: number,
 			clitext.ParamURL:    escapeLine(opened.URL),
-			clitext.ParamErr:    escapeLine(err.Error()),
 		})
 	}
 	return p.messages.Text(language, clitext.SessionPROpened, clitext.Params{clitext.ParamName: escapeLine(name), clitext.ParamNumber: number, clitext.ParamURL: escapeLine(opened.URL)})
@@ -424,7 +421,7 @@ func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contra
 }
 
 func (p sessionPRs) threadText(language i18n.Language, thread contracts.ReviewThread) (string, error) {
-	resolution := clitext.Key(clitext.SessionPRUnresolved)
+	var resolution clitext.Key = clitext.SessionPRUnresolved
 	if thread.Resolved {
 		resolution = clitext.SessionPRResolved
 	}
@@ -493,11 +490,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 	if err != nil {
 		return prTarget{}, err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return prTarget{}, p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, effect)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, effect)
 	if err != nil {
 		return prTarget{}, err
 	}
@@ -513,38 +506,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 }
 
 func (p sessionPRs) failure(language i18n.Language, err error) error {
-	var limited *contracts.ForgeRateLimitedError
-	var origin prOriginError
-	switch {
-	case errors.Is(err, errPRReplyRefused):
-		return p.messages.Failure(language, err, errPRReplyRefused.key, nil)
-	case errors.Is(err, context.DeadlineExceeded):
-		return p.messages.Failure(language, err, clitext.SessionPRTimedOut, nil)
-	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return p.messages.Failure(language, err, clitext.SessionPRNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	case errors.Is(err, contracts.ErrForgeUnauthorized):
-		return p.messages.Failure(language, err, clitext.SessionPRUnauthorized, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	case errors.As(err, &limited):
-		return p.messages.Failure(language, err, clitext.SessionPRRateLimited, clitext.Params{clitext.ParamReset: resetText(limited.Reset)})
-	case errors.Is(err, contracts.ErrForgeWrongHost):
-		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, clitext.Params{clitext.ParamHost: forgeport.DefaultHost()})
-	case errors.Is(err, forgeport.ErrNoPlugin):
-		return p.messages.Failure(language, err, clitext.SessionPRForgeMissing, nil)
-	case errors.Is(err, forge.ErrTooManyPages):
-		return p.messages.Failure(language, err, clitext.SessionPRPagesExceeded, clitext.Params{clitext.ParamPages: forge.MaxPages})
-	case errors.Is(err, errPRNoBase):
-		return p.messages.Failure(language, err, errPRNoBase.key, nil)
-	case errors.As(err, &origin):
-		return p.originFailure(language, origin)
-	}
-	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
-}
-
-func (p sessionPRs) originFailure(language i18n.Language, origin prOriginError) error {
-	if errors.Is(origin.cause, errPRNoOrigin) {
-		return p.messages.Failure(language, origin, clitext.SessionPRNoOrigin, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
-	}
-	return p.messages.Failure(language, origin, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.cause.Error())})
+	return p.faultError(language, err, prFacts{})
 }
 
 func compareThreads(a, b contracts.ReviewThread) int {
@@ -580,4 +542,16 @@ func escapeLine(text string) string {
 
 func escapeLines(text string) string {
 	return termpaint.EscapeLines(text).String()
+}
+
+type lineError struct {
+	err error
+}
+
+func (c lineError) Error() string {
+	return escapeLine(c.err.Error())
+}
+
+func (c lineError) Unwrap() error {
+	return c.err
 }

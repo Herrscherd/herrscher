@@ -27,7 +27,7 @@ func TestSessionListJSONGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 		h.wt = hangingWT{wt}
 		for i := range 4 {
 			name := fmt.Sprintf("s%d", i)
-			if err := st.AddSession(state.Session{Name: name, Worktree: filepath.Join(t.TempDir(), name)}); err != nil {
+			if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Worktree: filepath.Join(t.TempDir(), name)}, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

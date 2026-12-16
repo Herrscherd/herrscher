@@ -26,7 +26,7 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
-	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
 	if len(warned) != 1 || warned[0] != "s1 .mcp.json" {
 		t.Fatalf("operator warnings = %q, want the hand-edited .mcp.json of s1", warned)
 	}
@@ -44,7 +44,7 @@ func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
 		}
 		return nil
 	}, discardLogger(), drift, func(string, string) {})
-	sess := state.Session{Name: "s1", Worktree: "/wt/s1"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sess)
 	edited = false
 	prepare(t.Context(), sess)
@@ -63,7 +63,7 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer
-		warnLive(newHostMessages(), &out, fixedLanguageSource(tc.lang), "warn.self_tools_hand_edited", map[string]any{nameParam: "s1", pathParam: ".mcp.json"})
+		warnLive(newHostMessages(), &out, fixedLanguageSource(tc.lang), msgWarnSelfToolsHandEdited, map[string]any{nameParam: "s1", pathParam: ".mcp.json"})
 		for _, want := range tc.want {
 			if !strings.Contains(out.String(), want) {
 				t.Fatalf("the %s warning = %q, want it to contain %q", tc.lang, out.String(), want)

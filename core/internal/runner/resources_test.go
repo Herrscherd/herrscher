@@ -57,3 +57,23 @@ func TestParseResourcesRefusesAnOutputMissingAFigure(t *testing.T) {
 		}
 	}
 }
+
+func TestParseResourcesReadsTheAvailableMemory(t *testing.T) {
+	got, err := ParseResources("cpus 4\nmemory_kb 8388608\nmemory_available_kb 4194304\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.AvailableBytes == nil || *got.AvailableBytes != 4<<30 {
+		t.Fatalf("ParseResources = %+v, want 4 GiB available", got)
+	}
+}
+
+func TestParseResourcesLeavesTheAvailableMemoryUnknownWhenAbsent(t *testing.T) {
+	got, err := ParseResources("cpus 4\nmemory_kb 8388608\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.AvailableBytes != nil {
+		t.Fatalf("ParseResources = %+v, want no available memory", got)
+	}
+}

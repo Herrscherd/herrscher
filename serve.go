@@ -158,22 +158,20 @@ type gatewayStatus interface {
 	Refused() []string
 }
 
-func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Key, clitext.Params)) {
+func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Key, clitext.Params, string)) {
 	for _, f := range hub.Unconfigured() {
-		emit(clitext.ServeGatewaySkipped, escapedParam(clitext.ParamFailure, f))
+		emit(clitext.ServeGatewaySkipped, nil, f)
 	}
 	for _, kind := range hub.Refused() {
-		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind))
+		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind), "")
 	}
 	hub.AwaitPending(ctx, host.GatewayRetryWindow, func(failures []string, wait time.Duration) {
 		for _, f := range failures {
-			params := escapedParam(clitext.ParamFailure, f)
-			params[clitext.ParamWait] = wait.String()
-			emit(clitext.ServeGatewayRetrying, params)
+			emit(clitext.ServeGatewayRetrying, clitext.Params{clitext.ParamWait: wait.String()}, f)
 		}
 	})
 	for _, f := range hub.Failures() {
-		emit(clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, f))
+		emit(clitext.ServeGatewayUnavailable, nil, f)
 	}
 }
 
@@ -204,8 +202,8 @@ func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18
 		reportGatewayLine(stderr, gatewayUnavailableLine(messages, lang, err))
 		return startedGateways{live: func() []host.Deps { return nil }}, nil
 	}
-	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
-		reportGatewayLine(stderr, render(messages, lang, key, params))
+	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params, cause string) {
+		reportGatewayLine(stderr, renderCausedLine(messages, lang, key, params, cause))
 	})
 	return startedFrom(messages, hub, lang)
 }
@@ -252,7 +250,7 @@ func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *host.
 func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Language) ([]host.Deps, []contracts.Gateway, []contracts.Cmd, error) {
 	extra, err := host.CollectCommands(sets)
 	if err != nil {
-		return nil, nil, nil, renderError(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{clitext.ParamErr: err.Error()})
+		return nil, nil, nil, renderCaused(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{})
 	}
 	gws := make([]host.Deps, 0, len(sets))
 	closers := make([]contracts.Gateway, 0, len(sets))
@@ -315,7 +313,7 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
+	return dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, append([]string{verb}, args...), langs.Client)
 }
 
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
@@ -346,7 +344,7 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	return runPromptWith(ctx, messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
+	return runPromptWith(host.WithLocalOperator(ctx), messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
@@ -383,7 +381,7 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 			}
 		}
 		localized := cli.Localize(messages, err, lang)
-		return renderError(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name, clitext.ParamErr: localized.Error()})
+		return renderCaused(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
 	}
 	reply, err := cli.Text(res, lang)
 	if err != nil {
@@ -558,5 +556,5 @@ func gatewayUnavailableLine(messages *clitext.Messages, lang i18n.Language, err 
 	if host.IsNoGateway(err) {
 		return render(messages, lang, clitext.ServeGatewayNone, clitext.Params{clitext.ParamCommand: setupCommand()})
 	}
-	return render(messages, lang, clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, err.Error()))
+	return renderCausedLine(messages, lang, clitext.ServeGatewayUnavailable, nil, err.Error())
 }

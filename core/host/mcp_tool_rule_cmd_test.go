@@ -88,7 +88,7 @@ func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "plain", ChannelID: "c1", Approvals: "strict"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "c1", Approvals: "strict"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	pol, _ := sessionPolicy(newHostMessages(), testLanguage(), io.Discard, store, nil, "plain")

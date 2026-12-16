@@ -11,7 +11,7 @@ import (
 func TestRecordPullRequestRollsBackWhenSaveFails(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	s.write = failEveryWrite
 
 	if err := s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); !errors.Is(err, errInjectedSave) {
@@ -29,7 +29,7 @@ func TestRecordPullRequestRollsBackWhenSaveFails(t *testing.T) {
 
 func TestRecordPullRequestRefusesASecondNumber(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
 	if err := s.RecordPullRequest("main", PullRequestRecord{Number: 8, State: contracts.PullRequestOpen}); !errors.Is(err, ErrPullRequestRecorded) {
@@ -42,7 +42,7 @@ func TestRecordPullRequestRefusesASecondNumber(t *testing.T) {
 
 func TestReservePullRequestRefusesASecondReservationUntilRelease(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 
 	must(t, s.ReservePullRequest("main"))
 	if err := s.ReservePullRequest("main"); !errors.Is(err, ErrPullRequestOpening) {

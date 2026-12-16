@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -15,7 +14,7 @@ func TestSessionCreateUsesGatewayChannelRef(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +28,7 @@ func TestSessionCreateText(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
 	if len(d.created) != 1 || d.created[0] != "inst__demo" {
@@ -55,7 +54,7 @@ func TestSessionCreatePassesBaseToWorktree(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta", "base", "session/alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if wt.createdBase != "session/alpha" {
@@ -68,7 +67,7 @@ func TestSessionCreateCapturesProjectLabelInCwdMode(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "aaa", "project", "aaa")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "aaa", "project", "aaa")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("aaa")
@@ -88,7 +87,7 @@ func TestSessionCreatePersistsParent(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "worker", "parent", "lead")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "worker", "parent", "lead")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("worker")
@@ -105,7 +104,7 @@ func TestSessionCreateShared(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "shared", "true")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "shared", "true")); err != nil {
 		t.Fatal(err)
 	}
 	if len(wt.created) != 0 {
@@ -122,7 +121,7 @@ func TestSessionCreateStoresLanguage(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta", "lang", "fr")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "lang", "fr")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("beta")
@@ -142,7 +141,7 @@ func TestSessionCreateTrimsTheLanguageValue(t *testing.T) {
 			t.Fatal(err)
 		}
 		name := "gamma" + strings.TrimSpace(raw)
-		if _, err := h.sessionCreateRun(context.Background(), args("name", name, "lang", raw)); err != nil {
+		if _, err := h.sessionCreateRun(localCtx(), args("name", name, "lang", raw)); err != nil {
 			t.Fatalf("create with lang %q: %v", raw, err)
 		}
 		sess, ok := st.FindSession(name)
@@ -160,7 +159,7 @@ func TestSessionCreateRejectsUnknownLanguage(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.sessionCreateRun(context.Background(), args("name", "beta", "lang", "klingon"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "beta", "lang", "klingon"))
 	var invalid *InvalidValueError
 	if !errors.As(err, &invalid) || invalid.Field != langParam {
 		t.Fatalf("err %v, want InvalidValueError on %s", err, langParam)
@@ -176,7 +175,7 @@ func TestSessionCreateRejectsUnsafeName(t *testing.T) {
 		if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.sessionCreateRun(context.Background(), args("name", name)); err == nil {
+		if _, err := h.sessionCreateRun(localCtx(), args("name", name)); err == nil {
 			t.Fatalf("name %q: expected rejection", name)
 		}
 		if len(wt.created) != 0 || len(d.created) != 0 {
@@ -202,7 +201,7 @@ func TestSessionCreateSlugifiesName(t *testing.T) {
 		if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.sessionCreateRun(context.Background(), args("name", raw)); err != nil {
+		if _, err := h.sessionCreateRun(localCtx(), args("name", raw)); err != nil {
 			t.Fatalf("name %q: %v", raw, err)
 		}
 		if _, ok := st.FindSession(want); !ok {
@@ -216,7 +215,7 @@ func TestSessionCreateAcceptsSafeName(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "feat_login-2")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "feat_login-2")); err != nil {
 		t.Fatalf("safe name should be accepted: %v", err)
 	}
 	if len(d.created) != 1 {
@@ -226,7 +225,7 @@ func TestSessionCreateAcceptsSafeName(t *testing.T) {
 
 func TestSessionCreateRequiresHome(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err == nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err == nil {
 		t.Fatal("expected error when home unset")
 	}
 }
@@ -236,7 +235,7 @@ func TestSessionCreateForum(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "forum1", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "topic")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "topic")); err != nil {
 		t.Fatal(err)
 	}
 	if len(d.created) != 1 || d.created[0] != "forum:inst__topic" {
@@ -253,7 +252,7 @@ func TestSessionCreateTerminalHome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "alpha", "terminal-only", "true", "shared", "true")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "alpha", "terminal-only", "true", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -279,7 +278,7 @@ func TestSessionCreateUnderOverridesTheHome(t *testing.T) {
 	}
 	d.kinds = map[string]string{"other-cat": "category"}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "here", "under", "other-cat", "shared", "true")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "here", "under", "other-cat", "shared", "true")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if len(d.parents) != 1 || d.parents[0] != "other-cat" {
@@ -297,7 +296,7 @@ func TestSessionCreateUnderAForum(t *testing.T) {
 	}
 	d.kinds = map[string]string{"a-forum": "forum"}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "post", "under", "a-forum", "shared", "true")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "post", "under", "a-forum", "shared", "true")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if len(d.created) != 1 || d.created[0] != "forum:inst__post" {
@@ -315,7 +314,7 @@ func TestSessionCreateUnderRejectsAPlainChannel(t *testing.T) {
 	}
 	d.kinds = map[string]string{"a-chan": "text"}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "nope", "under", "a-chan", "shared", "true"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "nope", "under", "a-chan", "shared", "true"))
 	if err == nil {
 		t.Fatal("expected a plain text channel to be refused")
 	}
@@ -333,7 +332,7 @@ func TestSessionCreateRefusesUnderWithTerminalOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "clash", "under", "a-cat", "terminal-only", "true", "shared", "true"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "clash", "under", "a-cat", "terminal-only", "true", "shared", "true"))
 	if err == nil || !strings.Contains(err.Error(), "terminal-only") {
 		t.Fatalf("err = %v, want the contradiction named", err)
 	}
@@ -346,7 +345,7 @@ func TestSessionCreateRefusesUnderWithChannelID(t *testing.T) {
 	}
 	d.kinds = map[string]string{"a-cat": "category"}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "both", "under", "a-cat", "channel-id", "c1", "shared", "true"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "both", "under", "a-cat", "channel-id", "c1", "shared", "true"))
 	if err == nil {
 		t.Fatal("expected under + channel-id to be refused")
 	}
@@ -358,7 +357,7 @@ func TestSessionCreateSendFailureDoesNotFail(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo")))
+	reply, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo")))
 	if err != nil {
 		t.Fatalf("create must still succeed when Send fails: %v", err)
 	}

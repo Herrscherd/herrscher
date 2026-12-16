@@ -13,7 +13,7 @@ func goneFolderState(t *testing.T) *state.State {
 	t.Helper()
 	gone := filepath.Join(t.TempDir(), "gone")
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "gone", ChannelID: "c1", Incarnation: "gone", Worktree: gone}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gone", ChannelID: "c1", Incarnation: "gone", Worktree: gone}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st

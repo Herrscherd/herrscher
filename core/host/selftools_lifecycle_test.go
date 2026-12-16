@@ -13,7 +13,7 @@ import (
 
 func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)
@@ -24,7 +24,7 @@ func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
 	if missing := drift.missing(); len(missing) != 0 {
 		t.Fatalf("missing herrscher entries of a deleted session = %q, want none", missing)
 	}
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if missing := drift.missing(); len(missing) != 0 {
@@ -42,7 +42,7 @@ func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
 		}
 		return &agent.HandEditedError{Path: ".mcp.json"}
 	}, discardLogger(), drift, func(string, string) { warnings++ })
-	sess := state.Session{Name: "s1", Worktree: "/wt/s1"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sess)
 	failure = errors.New("symbolic link refused")
 	prepare(t.Context(), sess)
@@ -66,7 +66,7 @@ func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
-	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
 	if len(warned) != 2 || warned[0] != "s1 .mcp.json" || warned[1] != "s1 .cypress/mcp.json" {
 		t.Fatalf("operator warnings = %q, want the two hand-edited files of the joined error", warned)
 	}

@@ -44,7 +44,7 @@ func applyBudget(session state.Session, patch budgetPatch, curCost float64, curT
 func (h *Handler) sessionSetBudgetRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, ok := h.st.FindSession(name)
 	if !ok {
@@ -110,15 +110,15 @@ func setCountCap(input contracts.Input, key string, dst **uint64) error {
 }
 
 func (h *Handler) applyBudgetTo(target state.Session, patch budgetPatch) error {
-	usageFor := h.usageOf
-	usage := usageFor(target)
-	cohort := cohortTotals(target, h.st.SnapshotSessions(), usageFor)
+	countSubscriptions := h.st.ExecutionDefaults().Subscriptions
+	usage := countedUsage(h.usageOf(target), countSubscriptions)
+	cohort := cohortTotals(target, h.st.SnapshotSessions(), h.usageOf, countSubscriptions)
 	updated := applyBudget(target, patch, usage.cost, usage.tokens)
 	releaseCohortPause(&updated, cohort)
 	if err := h.persisted(func() error {
 		return h.st.SetBudget(updated.Name, updated.CostCap, updated.TokenCap, updated.CohortCostCap, updated.CohortTokenCap, updated.PausedReason)
 	}); err != nil {
-		return h.keyed(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name, clitext.ParamErr: err.Error()}, err)
+		return h.causedBy(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name}, err)
 	}
 	return nil
 }

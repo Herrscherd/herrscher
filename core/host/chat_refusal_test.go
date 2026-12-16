@@ -32,7 +32,7 @@ func takenNameHub(t *testing.T, sessions ...state.Session) *hub {
 		return contracts.Result{}, &manager.SessionExistsError{Name: "revue"}
 	})
 	for idx := range sessions {
-		if err := h.st.AddSession(sessions[idx]); err != nil {
+		if err := h.st.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -94,7 +94,7 @@ func TestRefusedDispatchKeepsTheErrorOfTheLocalCommandLine(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	boom := &accessDeniedError{Reason: "the full text names revue and sam"}
-	ctx := withLocalPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity))
+	ctx := WithLocalOperator(contracts.WithPrincipal(context.Background(), linkedChatIdentity))
 	got := h.refusedDispatch(ctx, []string{"session", "send", "--name=revue"}, boom)
 	if errors.Is(got, contracts.ErrAccessRefused) || !errors.Is(got, boom) {
 		t.Fatalf("the local command line got %v, want its own error unchanged", got)
@@ -238,7 +238,7 @@ func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
 		{name: "a device", principal: func(ctx context.Context) context.Context {
 			return withDevicePrincipal(ctx, authz.DevicePrincipal("laptop"))
 		}},
-		{name: "the local command line", principal: withLocalPrincipal},
+		{name: "the local command line", principal: WithLocalOperator},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

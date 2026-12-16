@@ -28,7 +28,7 @@ func TestHealthWatchPicksUpTheInstanceIDTheDaemonRecordsAfterTheWatchStarted(t *
 	done := make(chan error, 1)
 	go func() { done <- watchServedInstance(t.Context(), statePath, ticks, check) }()
 	<-firstChecked
-	state := []byte(`{"format": 1, "instanceID": "work", "home": {"id": "h", "type": "category"}, "sessions": []}`)
+	state := []byte(`{"instanceID": "work", "home": {"id": "h", "type": "category"}, "sessions": []}`)
 	if err := os.WriteFile(statePath, state, 0o600); err != nil {
 		t.Fatal(err)
 	}

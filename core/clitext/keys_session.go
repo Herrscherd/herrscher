@@ -29,7 +29,6 @@ const (
 	SessionWatchEmpty             = "cli.session.watch.empty"
 	SessionWatchRenamed           = "cli.session.watch.renamed"
 	SessionWatchBadSince          = "cli.session.watch.bad_since"
-	SessionWatchOldDaemon         = "cli.session.watch.old_daemon"
 	SessionWatchBadHistory        = "cli.session.watch.bad_history"
 	SessionWatchConflict          = "cli.session.watch.conflict"
 	SessionWatchUnknownTurn       = "cli.session.watch.unknown_turn"
@@ -112,7 +111,6 @@ func sessionKeys() map[Key][]string {
 		SessionWatchEmpty:             {ParamName},
 		SessionWatchRenamed:           {ParamName, ParamTo},
 		SessionWatchBadSince:          {ParamArg},
-		SessionWatchOldDaemon:         nil,
 		SessionWatchBadHistory:        {ParamArg},
 		SessionWatchConflict:          nil,
 		SessionWatchUnknownTurn:       {ParamArg},
@@ -121,28 +119,28 @@ func sessionKeys() map[Key][]string {
 		SessionWatchBadTranscript:     nil,
 		SessionClosed:                 {ParamName},
 		SessionCloseBranchKept:        {ParamBranch},
-		SessionCloseUnsaved:           {ParamName, ParamErr},
+		SessionCloseUnsaved:           {ParamName},
 		SessionWorkdirGone:            {ParamName},
 		SessionArchived:               {ParamName},
 		SessionRenamed:                {ParamName, ParamTo},
 		SessionRenameSameName:         {ParamName},
-		SessionChannelLeftOpen:        {ParamErr},
-		SessionTranscriptLeft:         {ParamName, ParamErr},
-		SessionParticipantsLeft:       {ParamName, ParamErr},
+		SessionChannelLeftOpen:        nil,
+		SessionTranscriptLeft:         {ParamName},
+		SessionParticipantsLeft:       {ParamName},
 		SessionScheduleOwnsSession:    {ParamSchedule, ParamName},
 		SessionBudgetUpdated:          {ParamCount},
 		SessionSwitchedNoResume:       {ParamName, ParamVendor, ParamNote},
 		SessionSwitchUnconfirmed:      {ParamName, ParamVendor, ParamHandoff, ParamNote},
 		SessionSwitchedResumed:        {ParamName, ParamVendor, ParamHandoff, ParamNote},
-		SessionSwitchRestartRestored:  {ParamName, ParamVendor, ParamErr},
-		SessionSwitchPrepareKept:      {ParamName, ParamVendor, ParamErr},
-		SessionSwitchRestartLost:      {ParamName, ParamErr, ParamRollbackErr},
+		SessionSwitchRestartRestored:  {ParamName, ParamVendor},
+		SessionSwitchPrepareKept:      {ParamName, ParamVendor},
+		SessionSwitchRestartLost:      {ParamName},
 		SessionApprovalsUnenforced:    {ParamVendor, ParamWhy, ParamName},
 		SessionApprovalsUnenforcedNow: {ParamVendor, ParamWhy, ParamName},
 		SessionApprovalsNoChannel:     nil,
 		SessionApprovalsShared:        {ParamName},
 		SessionApprovalsRemoteNoAgent: {ParamName},
-		SessionApprovalsHookFailed:    {ParamErr, ParamName},
+		SessionApprovalsHookFailed:    {ParamName},
 		SessionBannerReady:            {ParamName},
 		SessionBannerProjectCwd:       nil,
 		SessionBannerProject:          {ParamName, ParamRepo},

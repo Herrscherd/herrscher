@@ -371,14 +371,7 @@ func hasPrefix(args, path []string) bool {
 //
 // parse takes the token after a flag as that flag's value only when it does not
 // itself begin with "--", so a value that does needs the inline "--name=value"
-// form. Free text is where this happens: a task, a typed message, anything an
-// operator or an agent wrote rather than chose.
-//
-// The inline form is used only where it is needed, and that restraint is the
-// point. The two-token form is what every released daemon parses, and an
-// attached CLI dials a daemon it may predate; switching every argv to a shape an
-// older parser reads as one unknown flag would break every message to buy back
-// the one that was already broken.
+// form. The two-token form is used for every other value.
 func FlagArg(name, value string) []string {
 	if strings.HasPrefix(value, "--") {
 		return []string{"--" + name + "=" + value}
@@ -479,7 +472,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 	out := make([]Spec, 0, len(r.cmds))
 	for index := range r.cmds {
 		cmd := r.cmds[index]
-		help, err := r.helpText(translator, cmd.Help)
+		help, err := r.helpText(translator, cmd.Path, cmd.Help)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
@@ -510,11 +503,19 @@ func (r *Registry) AccessOf(path []string) *contracts.Access {
 	return nil
 }
 
-func (r *Registry) helpText(translator *clitext.Translator, helpKey string) (string, error) {
+func (r *Registry) helpText(translator *clitext.Translator, path []string, helpKey string) (string, error) {
 	if helpKey == "" {
 		return "", nil
 	}
-	return translator.Render(clitext.Key(helpKey), r.helpParams[clitext.Key(helpKey)])
+	key := clitext.ExternalKey(helpKey)
+	if !r.Contributed(path) {
+		declared, err := clitext.DeclaredKey(helpKey)
+		if err != nil {
+			return "", err
+		}
+		key = declared
+	}
+	return translator.Render(key, r.helpParams[key])
 }
 
 func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.Param, error) {
@@ -524,7 +525,7 @@ func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts
 	var failures []error
 	out := make([]contracts.Param, 0, len(cmd.Params))
 	for _, param := range cmd.Params {
-		help, err := r.helpText(translator, param.Help)
+		help, err := r.helpText(translator, cmd.Path, param.Help)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("param %q: %w", param.Name, err))
 		}
@@ -556,7 +557,7 @@ func (r *Registry) Help(lang i18n.Language) (string, error) {
 				line.WriteString(" [--" + param.Name + "]")
 			}
 		}
-		help, err := r.helpText(translator, cmd.Help)
+		help, err := r.helpText(translator, cmd.Path, cmd.Help)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}

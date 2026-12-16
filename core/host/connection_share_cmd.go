@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -22,9 +23,9 @@ const (
 )
 
 var (
-	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
-	errConnectionShareTarget = errors.New("herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
+	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
+	errConnectionShareTarget = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
+	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are lire, écrire, envoyer and "+string(contracts.LevelAdmin))
 )
 
 type connectionRightError struct {
@@ -51,13 +52,19 @@ func (h *hub) connectionRightRefusal(ctx context.Context, err error) error {
 }
 
 func localizedConnectionRight(messages *clitext.Messages, lang i18n.Language, err error) error {
+	return refuseConnectionRight(err, func(key clitext.Key) (string, error) {
+		return messages.Text(i18n.Resolve(lang), key, nil)
+	})
+}
+
+func refuseConnectionRight(err error, text func(clitext.Key) (string, error)) error {
 	refusal, found := errors.AsType[connectionRightError](err)
 	if !found {
 		return err
 	}
-	reason, textErr := messages.Text(i18n.Resolve(lang), refusal.textKey(), nil)
+	reason, textErr := text(refusal.textKey())
 	if textErr != nil {
-		return err
+		reason = refusal.Error()
 	}
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
 }
@@ -105,12 +112,8 @@ func requireRevoke(ctx context.Context, store *state.State, connID, session stri
 	return connectionRightError{sentinel: errConnectionRight}
 }
 
-func grantorOf(ctx context.Context, store *state.State) string {
-	principal := principalOf(ctx)
-	if person := personOf(store, principal); person != "" {
-		return person
-	}
-	return state.LocalPersonID
+func grantorOf(ctx context.Context, store *state.State) (string, error) {
+	return requiredPersonOf(store, principalOf(ctx))
 }
 
 const shareArgCount = 2
@@ -169,13 +172,17 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
+	grantor, err := grantorOf(ctx, store)
+	if err != nil {
+		return "", err
+	}
 	share := state.Share{
 		Connection: connID,
 		Kind:       state.ShareToPerson,
 		Target:     person,
 		Level:      string(level),
 		Origin:     state.ShareOriginCommand,
-		GrantedBy:  grantorOf(ctx, store),
+		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
 	}
 	previous, held := store.ShareOf(connID, person)

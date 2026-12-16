@@ -124,7 +124,7 @@ func TestSessionChangesRefusesUnknownSession(t *testing.T) {
 func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSession(state.Session{Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -137,7 +137,7 @@ func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 
 func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSession(state.Session{Name: "bare", ChannelID: "chan-bare"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "bare", ChannelID: "chan-bare"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -151,7 +151,7 @@ func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 	plain := t.TempDir()
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSession(state.Session{Name: "plain", ChannelID: "chan-plain", Dir: plain}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "chan-plain", Dir: plain}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -159,5 +159,34 @@ func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 	_, err := runChanges(t, reg, "--name=plain", "--json")
 	if err == nil || !strings.Contains(err.Error(), "git could not read") {
 		t.Fatalf("err = %v, want keyed git failure", err)
+	}
+}
+
+func TestSessionChangesFingerprintIsTheHashRevertAccepts(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+
+	out, err := runChanges(t, changesRegistry(t, st), "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Files []struct {
+			Path        string `json:"path"`
+			Fingerprint string `json:"fingerprint"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if len(view.Files) != 1 || view.Files[0].Path != "frame.go" {
+		t.Fatalf("files = %+v", view.Files)
+	}
+	fingerprint := view.Files[0].Fingerprint
+	if want := gitOutput(t, dir, "hash-object", "--", "frame.go"); fingerprint != want {
+		t.Fatalf("fingerprint = %q, want %q", fingerprint, want)
+	}
+	if _, err := runSessionRevert(t, st, "frame.go", fingerprint); err != nil {
+		t.Fatalf("revert refused the reported fingerprint: %v", err)
 	}
 }

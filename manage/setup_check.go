@@ -87,7 +87,7 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 	section := SectionCheck{Section: msg(messages, clitext.SetupSectionConfig, nil)}
 	cfg, err := config.Load(path)
 	if err != nil {
-		section.Tone, section.State = checkBad, msg(messages, clitext.SetupConfigUnreadable, clitext.Params{clitext.ParamDetail: err.Error()})
+		section.Tone, section.State = checkBad, msgCaused(messages, clitext.SetupConfigUnreadable, nil, err)
 		return section, true
 	}
 	if len(cfg.Ignored) == 0 {
@@ -95,12 +95,11 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 	}
 	values := make([]string, 0, len(cfg.Ignored))
 	for _, ignored := range cfg.Ignored {
-		values = append(values, msg(messages, clitext.HealthConfigIgnored, clitext.Params{
-			clitext.ParamName:   ignored.Key,
-			clitext.ParamValue:  ignored.Shown(),
-			clitext.ParamReason: ignored.Reason.Error(),
-			clitext.ParamMode:   msg(messages, clitext.ConfigFallbackKey(ignored.Fallback.String()), nil),
-		}))
+		values = append(values, msgCaused(messages, clitext.HealthConfigIgnored, clitext.Params{
+			clitext.ParamName:  ignored.Key,
+			clitext.ParamValue: ignored.Shown(),
+			clitext.ParamMode:  msg(messages, clitext.ConfigFallbackKey(ignored.Fallback.String()), nil),
+		}, ignored.Reason))
 	}
 	section.Tone, section.State = checkWarning, strings.Join(values, "; ")
 	return section, true

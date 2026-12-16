@@ -26,7 +26,6 @@ const (
 	CmdParamConnectorKind                   = "cli.help.param.connector.kind"
 	CmdParamConnectorFolders                = "cli.help.param.connector.folders"
 	CmdParamConnectorAgents                 = "cli.help.param.connector.agents"
-	CmdParamConnectorDefault                = "cli.help.param.connector.default"
 	HostConnectorNone                       = "cli.host.connector.none"
 	HostConnectorNeedsReconnect             = "cli.host.connector.needs_reconnect"
 	HostConnectorTokensUnreadable           = "cli.host.connector.tokens_unreadable"
@@ -41,12 +40,48 @@ const (
 	HostConnectorLogEmpty                   = "cli.host.connector.log_empty"
 	HostConnectorLogUnreadable              = "cli.host.connector.log_unreadable"
 	HostConnectorLogSuppressed              = "cli.host.connector.log_suppressed"
+	HostConnectorReasonRefused              = "cli.host.connector.reason.refused"
+	HostConnectorReasonOperatorOnly         = "cli.host.connector.reason.operator_only"
+	HostConnectorReasonJournalFull          = "cli.host.connector.reason.journal_full"
+	HostConnectorReasonFailed               = "cli.host.connector.reason.failed"
+	HostConnectorReasonCopyNotPlaced        = "cli.host.connector.reason.copy_not_placed"
+	HostConnectorReasonPruned               = "cli.host.connector.reason.pruned"
+	HostConnectorReasonPathNotUTF8          = "cli.host.connector.reason.path_not_utf8"
+	HostConnectorReasonPathControl          = "cli.host.connector.reason.path_control"
+	HostConnectorReasonPathInvisible        = "cli.host.connector.reason.path_invisible"
+	HostConnectorReasonUnknownOperation     = "cli.host.connector.reason.unknown_operation"
+	HostConnectorReasonLocalSymlink         = "cli.host.connector.reason.local_symlink"
+	HostConnectorReasonLocalShortName       = "cli.host.connector.reason.local_short_name"
+	HostConnectorReasonLocalPathProtected   = "cli.host.connector.reason.local_path_protected"
+	HostConnectorReasonLocalPathOutside     = "cli.host.connector.reason.local_path_outside"
+	HostConnectorOutcomeDone                = "cli.host.connector.outcome.done"
+	HostConnectorOutcomeRefused             = "cli.host.connector.outcome.refused"
+	HostConnectorOutcomeFailed              = "cli.host.connector.outcome.failed"
+	HostConnectorOutcomeUnsent              = "cli.host.connector.outcome.unsent"
+	HostConnectorOutcomeRequested           = "cli.host.connector.outcome.requested"
+	HostConnectorOutcomeUnknown             = "cli.host.connector.outcome.unknown"
 	HostConnectorUsageTree                  = "cli.host.connector.usage_tree"
 	HostConnectorUsageTotal                 = "cli.host.connector.usage_total"
 	HostConnectorPruned                     = "cli.host.connector.pruned"
 	HostConnectorProposed                   = "cli.host.connector.proposed"
 	HostConnectorIgnored                    = "cli.host.connector.ignored"
 	HostConnectorNoProposals                = "cli.host.connector.no_proposals"
+	HostFaultConnectorNameMissing           = "cli.host.fault.connector_name_missing"
+	HostFaultConnectorMixedForms            = "cli.host.fault.connector_mixed_forms"
+	HostFaultConnectorPruneTarget           = "cli.host.fault.connector_prune_target"
+	HostFaultConnectorAgentMissing          = "cli.host.fault.connector_agent_missing"
+	HostFaultConnectorLocalForbidden        = "cli.host.fault.connector_local_forbidden"
+	HostFaultConnectorAddOutside            = "cli.host.fault.connector_add_outside"
+	HostFaultConnectorAddParameter          = "cli.host.fault.connector_add_parameter"
+	HostFaultConnectorAddKind               = "cli.host.fault.connector_add_kind"
+	HostFaultConnectorAddValue              = "cli.host.fault.connector_add_value"
+	HostFaultConnectorAddFolder             = "cli.host.fault.connector_add_folder"
+	HostFaultConnectorSignInBusy            = "cli.host.fault.connector_sign_in_busy"
+	HostFaultConnectorSignInLate            = "cli.host.fault.connector_sign_in_late"
+	HostFaultConnectorSignInNowhere         = "cli.host.fault.connector_sign_in_nowhere"
+	HostFaultConnectorSignInUnconfirmed     = "cli.host.fault.connector_sign_in_unconfirmed"
+	HostFaultNoticeWithdrawPending          = "cli.host.fault.notice_withdraw_pending"
+	HostFaultConnectorAddSetting            = "cli.host.fault.connector_add_setting"
 	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
 	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
 	HostFaultConnectorProposalOperation     = "cli.host.fault.connector_proposal_operation"
@@ -89,6 +124,8 @@ const (
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
 	HostFaultUnknownPrincipal               = "cli.host.fault.unknown_principal"
 	HostFaultNoIncarnation                  = "cli.host.fault.no_incarnation"
+	HostFaultJournalUnwritten               = "cli.host.fault.journal_unwritten"
+	HostFaultJournalAfterWrite              = "cli.host.fault.journal_after_write"
 	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
 	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
 	HostFaultSessionWorkdirGone             = "cli.host.fault.session_workdir_gone"
@@ -112,113 +149,134 @@ const (
 
 func connectorKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpConnectorList:                           nil,
-		CmdHelpConnectorLog:                            nil,
-		CmdHelpConnectorGrant:                          nil,
-		CmdHelpConnectorRemove:                         nil,
-		CmdHelpConnectorAdd:                            nil,
-		CmdHelpConnectorUsage:                          nil,
-		CmdHelpConnectorPrune:                          nil,
-		CmdHelpConnectorPropose:                        nil,
-		CmdHelpConnectorProposals:                      nil,
-		CmdHelpConnectorKeep:                           nil,
-		CmdHelpConnectorIgnore:                         nil,
-		CmdParamConnectorProposal:                      nil,
-		CmdParamConnectorPruneSession:                  nil,
-		CmdParamConnectorPruneGone:                     nil,
-		CmdParamConnectorInstance:                      nil,
-		CmdParamConnectorAgent:                         nil,
-		CmdParamConnectorAccess:                        nil,
-		CmdParamConnectorSession:                       nil,
-		CmdParamConnectorLimit:                         nil,
-		CmdParamConnectorNew:                           nil,
-		CmdParamConnectorKind:                          nil,
-		CmdParamConnectorFolders:                       nil,
-		CmdParamConnectorAgents:                        nil,
-		CmdParamConnectorDefault:                       nil,
-		HostConnectorNone:                              {ParamFamily},
-		HostConnectorNeedsReconnect:                    nil,
-		HostConnectorTokensUnreadable:                  nil,
-		HostConnectorCopied:                            {ParamBytes, ParamInstance, ParamPath, ParamTo},
-		HostConnectorWrote:                             {ParamBytes, ParamInstance, ParamPath},
-		HostConnectorDone:                              {ParamFamily, ParamOperation, ParamInstance},
-		HostConnectorGranted:                           {ParamInstance, ParamAgent, ParamAccess},
-		HostConnectorRemoved:                           {ParamInstance},
-		HostConnectorRemovedUnconfirmed:                {ParamInstance},
-		HostConnectorAddRequested:                      {ParamInstance, ParamKind},
-		HostConnectorSignedIn:                          {ParamInstance, ParamKind, ParamAccess},
-		HostConnectorLogEmpty:                          {ParamFamily},
-		HostConnectorLogUnreadable:                     {ParamCount},
-		HostConnectorLogSuppressed:                     {ParamCount},
-		HostConnectorUsageTree:                         {ParamName, ParamBytes},
-		HostConnectorUsageTotal:                        {ParamBytes, ParamLimit},
-		HostConnectorPruned:                            {ParamCount, ParamBytes},
-		HostConnectorProposed:                          {ParamID, ParamInstance},
-		HostConnectorIgnored:                           {ParamID},
-		HostConnectorNoProposals:                       {ParamFamily},
-		HostFaultConnectorProposalMissing:              nil,
-		HostFaultConnectorProposalName:                 nil,
-		HostFaultConnectorProposalOperation:            nil,
-		HostFaultConnectorProposalBusy:                 nil,
-		HostFaultConnectorProposalsRead:                nil,
-		HostFaultConnectorProposalsWrite:               nil,
-		HostFaultConnectorProposalsFull:                {ParamCount},
-		HostFaultConnectorCreateFromSession:            {ParamOperation},
-		ConnectorUsage:                                 {ParamFamily, ParamKind, ParamUsage},
-		ConnectorAdded:                                 {ParamInstance, ParamKind, ParamAccess, ParamFamily},
-		ConnectorDefaultNotSet:                         {ParamID},
-		ConnectorSecretMissing:                         {ParamName},
-		ConnectorOAuthLink:                             {ParamLink},
-		ConnectorOAuthPageSuccess:                      nil,
-		ConnectorOAuthPageFailure:                      nil,
-		ConnectorSettingMissing:                        {ParamKind, ParamFamily, ParamName},
-		ConnectorSettingValue:                          {ParamName},
-		ConnectorPrompt:                                {ParamHelp},
-		HealthConnectorFacts:                           {ParamVersion, ParamName, ParamCount},
-		HealthConnectorNoTool:                          {ParamCommand, ParamName, ParamCount},
-		HealthConnectorCount:                           {ParamName, ParamCount},
-		"cli.host.fault.connector_name_missing":        nil,
-		"cli.host.fault.connector_mixed_forms":         nil,
-		"cli.host.fault.connector_prune_target":        nil,
-		"cli.host.fault.connector_agent_missing":       nil,
-		"cli.host.fault.connector_local_forbidden":     nil,
-		"cli.host.fault.connector_add_outside":         nil,
-		"cli.host.fault.connector_add_parameter":       nil,
-		"cli.host.fault.connector_add_kind":            nil,
-		"cli.host.fault.connector_add_value":           nil,
-		"cli.host.fault.connector_add_folder":          nil,
-		"cli.host.fault.connector_sign_in_busy":        nil,
-		"cli.host.fault.connector_sign_in_late":        nil,
-		"cli.host.fault.connector_sign_in_nowhere":     nil,
-		"cli.host.fault.connector_sign_in_unconfirmed": nil,
-		"cli.host.fault.notice_withdraw_pending":       nil,
-		HostFaultOAuthReconnect:                        nil,
-		HostFaultOAuthNoTokens:                         nil,
-		HostFaultOAuthLate:                             nil,
-		HostFaultOAuthRefused:                          nil,
-		HostFaultOAuthLoopback:                         nil,
-		HostFaultOAuthBusy:                             nil,
-		HostFaultConnectorForgetStalled:                nil,
-		HostFaultConnectorRevocationUnconfirmed:        {ParamInstance},
-		HostFaultConnectorSyncBusy:                     nil,
-		HostFaultOAuthUnavailable:                      nil,
-		HostFaultOAuthNameBusy:                         nil,
-		HostFaultOAuthClientID:                         nil,
-		HostFaultOAuthUnnamed:                          nil,
-		HostFaultOAuthNeedsSignIn:                      nil,
-		HostFaultOAuthTokensBusy:                       nil,
-		HostFaultRemoveAgain:                           nil,
-		HostFaultUnknownEffect:                         nil,
-		HostFaultLedgerWithoutToken:                    nil,
-		HostFaultLinkUnrecorded:                        nil,
-		HostFaultUnknownPrincipal:                      nil,
-		HostFaultNoIncarnation:                         nil,
-		HostFaultSessionCloseUnrecorded:                nil,
-		HostFaultSessionCloseInProgress:                nil,
-		HostFaultSessionWorkdirGone:                    nil,
-		HostFaultSessionWatchLocalOnly:                 nil,
-		HostFaultPeerAbsent:                            nil,
-		HostFaultPeerNotPermitted:                      nil,
-		"cli.host.fault.connector_add_setting":         nil,
+		CmdHelpConnectorList:                    nil,
+		CmdHelpConnectorLog:                     nil,
+		CmdHelpConnectorGrant:                   nil,
+		CmdHelpConnectorRemove:                  nil,
+		CmdHelpConnectorAdd:                     nil,
+		CmdHelpConnectorUsage:                   nil,
+		CmdHelpConnectorPrune:                   nil,
+		CmdHelpConnectorPropose:                 nil,
+		CmdHelpConnectorProposals:               nil,
+		CmdHelpConnectorKeep:                    nil,
+		CmdHelpConnectorIgnore:                  nil,
+		CmdParamConnectorProposal:               nil,
+		CmdParamConnectorPruneSession:           nil,
+		CmdParamConnectorPruneGone:              nil,
+		CmdParamConnectorInstance:               nil,
+		CmdParamConnectorAgent:                  nil,
+		CmdParamConnectorAccess:                 nil,
+		CmdParamConnectorSession:                nil,
+		CmdParamConnectorLimit:                  nil,
+		CmdParamConnectorNew:                    nil,
+		CmdParamConnectorKind:                   nil,
+		CmdParamConnectorFolders:                nil,
+		CmdParamConnectorAgents:                 nil,
+		HostConnectorNone:                       {ParamFamily},
+		HostConnectorNeedsReconnect:             nil,
+		HostConnectorTokensUnreadable:           nil,
+		HostConnectorCopied:                     {ParamBytes, ParamInstance, ParamPath, ParamTo},
+		HostConnectorWrote:                      {ParamBytes, ParamInstance, ParamPath},
+		HostConnectorDone:                       {ParamFamily, ParamOperation, ParamInstance},
+		HostConnectorGranted:                    {ParamInstance, ParamAgent, ParamAccess},
+		HostConnectorRemoved:                    {ParamInstance},
+		HostConnectorRemovedUnconfirmed:         {ParamInstance},
+		HostConnectorAddRequested:               {ParamInstance, ParamKind},
+		HostConnectorSignedIn:                   {ParamInstance, ParamKind, ParamAccess},
+		HostConnectorLogEmpty:                   {ParamFamily},
+		HostConnectorLogUnreadable:              {ParamCount},
+		HostConnectorLogSuppressed:              {ParamCount},
+		HostConnectorReasonRefused:              nil,
+		HostConnectorReasonOperatorOnly:         nil,
+		HostConnectorReasonJournalFull:          nil,
+		HostConnectorReasonFailed:               nil,
+		HostConnectorReasonCopyNotPlaced:        nil,
+		HostConnectorReasonPruned:               {ParamCount},
+		HostConnectorReasonPathNotUTF8:          nil,
+		HostConnectorReasonPathControl:          nil,
+		HostConnectorReasonPathInvisible:        nil,
+		HostConnectorReasonUnknownOperation:     nil,
+		HostConnectorReasonLocalSymlink:         nil,
+		HostConnectorReasonLocalShortName:       nil,
+		HostConnectorReasonLocalPathProtected:   nil,
+		HostConnectorReasonLocalPathOutside:     nil,
+		HostConnectorOutcomeDone:                nil,
+		HostConnectorOutcomeRefused:             nil,
+		HostConnectorOutcomeFailed:              nil,
+		HostConnectorOutcomeUnsent:              nil,
+		HostConnectorOutcomeRequested:           nil,
+		HostConnectorOutcomeUnknown:             nil,
+		HostConnectorUsageTree:                  {ParamName, ParamBytes},
+		HostConnectorUsageTotal:                 {ParamBytes, ParamLimit},
+		HostConnectorPruned:                     {ParamCount, ParamBytes},
+		HostConnectorProposed:                   {ParamID, ParamInstance},
+		HostConnectorIgnored:                    {ParamID},
+		HostConnectorNoProposals:                {ParamFamily},
+		HostFaultConnectorProposalMissing:       nil,
+		HostFaultConnectorProposalName:          nil,
+		HostFaultConnectorProposalOperation:     nil,
+		HostFaultConnectorProposalBusy:          nil,
+		HostFaultConnectorProposalsRead:         nil,
+		HostFaultConnectorProposalsWrite:        nil,
+		HostFaultConnectorProposalsFull:         {ParamCount},
+		HostFaultConnectorCreateFromSession:     {ParamOperation},
+		ConnectorUsage:                          {ParamFamily, ParamKind, ParamUsage},
+		ConnectorAdded:                          {ParamInstance, ParamKind, ParamAccess, ParamFamily},
+		ConnectorDefaultNotSet:                  {ParamID},
+		ConnectorSecretMissing:                  {ParamName},
+		ConnectorOAuthLink:                      {ParamLink},
+		ConnectorOAuthPageSuccess:               nil,
+		ConnectorOAuthPageFailure:               nil,
+		ConnectorSettingMissing:                 {ParamKind, ParamFamily, ParamName},
+		ConnectorSettingValue:                   {ParamName},
+		ConnectorPrompt:                         {ParamHelp},
+		HealthConnectorFacts:                    {ParamVersion, ParamName, ParamCount},
+		HealthConnectorNoTool:                   {ParamCommand, ParamName, ParamCount},
+		HealthConnectorCount:                    {ParamName, ParamCount},
+		HostFaultConnectorNameMissing:           nil,
+		HostFaultConnectorMixedForms:            nil,
+		HostFaultConnectorPruneTarget:           nil,
+		HostFaultConnectorAgentMissing:          nil,
+		HostFaultConnectorLocalForbidden:        nil,
+		HostFaultConnectorAddOutside:            nil,
+		HostFaultConnectorAddParameter:          nil,
+		HostFaultConnectorAddKind:               nil,
+		HostFaultConnectorAddValue:              nil,
+		HostFaultConnectorAddFolder:             nil,
+		HostFaultConnectorSignInBusy:            nil,
+		HostFaultConnectorSignInLate:            nil,
+		HostFaultConnectorSignInNowhere:         nil,
+		HostFaultConnectorSignInUnconfirmed:     nil,
+		HostFaultNoticeWithdrawPending:          nil,
+		HostFaultOAuthReconnect:                 nil,
+		HostFaultOAuthNoTokens:                  nil,
+		HostFaultOAuthLate:                      nil,
+		HostFaultOAuthRefused:                   nil,
+		HostFaultOAuthLoopback:                  nil,
+		HostFaultOAuthBusy:                      nil,
+		HostFaultConnectorForgetStalled:         nil,
+		HostFaultConnectorRevocationUnconfirmed: {ParamInstance},
+		HostFaultConnectorSyncBusy:              nil,
+		HostFaultOAuthUnavailable:               nil,
+		HostFaultOAuthNameBusy:                  nil,
+		HostFaultOAuthClientID:                  nil,
+		HostFaultOAuthUnnamed:                   nil,
+		HostFaultOAuthNeedsSignIn:               nil,
+		HostFaultOAuthTokensBusy:                nil,
+		HostFaultRemoveAgain:                    nil,
+		HostFaultUnknownEffect:                  nil,
+		HostFaultLedgerWithoutToken:             nil,
+		HostFaultLinkUnrecorded:                 nil,
+		HostFaultUnknownPrincipal:               nil,
+		HostFaultNoIncarnation:                  nil,
+		HostFaultJournalUnwritten:               nil,
+		HostFaultJournalAfterWrite:              nil,
+		HostFaultSessionCloseUnrecorded:         nil,
+		HostFaultSessionCloseInProgress:         nil,
+		HostFaultSessionWorkdirGone:             nil,
+		HostFaultSessionWatchLocalOnly:          nil,
+		HostFaultPeerAbsent:                     nil,
+		HostFaultPeerNotPermitted:               nil,
+		HostFaultConnectorAddSetting:            nil,
 	}
 }

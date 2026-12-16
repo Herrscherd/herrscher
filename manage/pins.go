@@ -6,9 +6,10 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-var errNotModulePath = clitext.SentinelError("not a module path")
+var errNotModulePath = localized.CauseError("not a module path")
 
 const pinFile = ".herrscher-pins"
 

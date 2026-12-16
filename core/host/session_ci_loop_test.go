@@ -52,11 +52,6 @@ func (f *ciTestForge) OpenPullRequest(ctx context.Context, draft contracts.PullR
 	return f.fakePRForge.OpenPullRequest(ctx, draft)
 }
 
-func (f *ciTestForge) MergePullRequest(context.Context, contracts.PullRequestRef, contracts.MergeMethod) error {
-	f.writes++
-	return nil
-}
-
 func (f *ciTestForge) ReplyToThread(context.Context, contracts.ThreadRef, string) error {
 	f.writes++
 	return nil
@@ -93,7 +88,7 @@ type ciHarness struct {
 
 func newCIHarness(t *testing.T) *ciHarness {
 	t.Helper()
-	return newCIHarnessOn(t, prStateWith(t, state.Session{Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}))
+	return newCIHarnessOn(t, prStateWith(t, state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}))
 }
 
 func newCIHarnessOn(t *testing.T, st *state.State) *ciHarness {

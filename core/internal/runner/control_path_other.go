@@ -12,8 +12,8 @@ import (
 )
 
 // ControlPathFor names the multiplexing socket for a target under the system temp
-// directory. Multiplexing is kept on this platform as it was before the private
-// runtime directory existed, so the layout is not used here.
+// directory. This platform keeps its sockets outside the private runtime directory,
+// so the layout is not used here.
 func ControlPathFor(_ runtimedir.Layout, target string) (string, error) {
 	sum := sha256.Sum256([]byte(target))
 	return filepath.Join(os.TempDir(), "hs-ssh-"+hex.EncodeToString(sum[:])[:12]+".sock"), nil

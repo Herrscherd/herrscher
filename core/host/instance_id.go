@@ -78,7 +78,7 @@ func persistInstanceID(messages *hostMessages, announcer stateAnnouncer, hostSta
 		return nil
 	}
 	if err := hostState.SetInstanceID(instID); err != nil {
-		return wrapHost(messages, err, "serve.instance_persist", nil)
+		return wrapHost(messages, err, msgServeInstancePersist, nil)
 	}
 	if origin == instanceGenerated {
 		announcer.announce(clitext.InstanceGenerated, clitext.Params{clitext.ParamValue: instID})

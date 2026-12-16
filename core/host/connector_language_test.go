@@ -18,7 +18,7 @@ func TestAFamilyAnswersInTheCallersLanguage(t *testing.T) {
 	fake := connectorstest.New(t, "alpha")
 	partDir := t.TempDir()
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
-	french := clitext.WithCallerLanguage(withLocalPrincipal(t.Context()), "fr")
+	french := clitext.WithCallerLanguage(WithLocalOperator(t.Context()), "fr")
 	empty, err := verbs.list(french, contracts.Input{})
 	if out := resultText(t, empty, err); !strings.HasPrefix(out, "Aucun alpha") {
 		t.Fatalf("alpha list for a French caller = %q, want French", out)

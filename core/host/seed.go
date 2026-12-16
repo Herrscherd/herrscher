@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -26,7 +26,7 @@ const seedTurnTimeout = 120 * time.Second
 
 const seedJoinGrace = 2 * time.Second
 
-var errSeedWithoutApprovalDesk = errors.New("the seed runtime has no approval desk")
+var errSeedWithoutApprovalDesk = localized.NewSentinel(clitext.HostFaultSeedWithoutApprovalDesk, "the seed runtime has no approval desk")
 
 type oneShotSeedRuntime struct {
 	messages        *hostMessages
@@ -112,7 +112,8 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if runtime.shares == nil {
 		runtime.shares = newShareLedger(store)
 	}
-	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess)
+	memProject, _ := sess.MemoryRoots()
+	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject))
 	if err != nil {
 		return "", localizeHostError(runtime.messages, runtime.cliMessages, runtime.languageOf(sess)(), err)
 	}
@@ -188,7 +189,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	stopSeedWork()
 	joined, bridgeRunErr := endBridge(seedCtx, bridgeErr, grace, stopBridge)
 	if !joined {
-		warnLive(runtime.messages, runtime.warnings, runtime.languageOf(sess), "warn.seed_bridge_unjoined", map[string]any{graceParam: grace.String()})
+		warnLive(runtime.messages, runtime.warnings, runtime.languageOf(sess), msgWarnSeedBridgeUnjoined, map[string]any{graceParam: grace.String()})
 		go closeWhenBridgeEnds(bridgeErr, owned)
 		if !ok {
 			return "", errSeedTimeout
@@ -245,7 +246,7 @@ func awaitOneShotWrites(messages *hostMessages, persists *persistWrites, warning
 	select {
 	case <-persists.group.settled():
 	case <-time.After(persists.grace):
-		warnLive(messages, warnings, lang, "warn.persist_overrun", map[string]any{graceParam: persists.grace.String()})
+		warnLive(messages, warnings, lang, msgWarnPersistOverrun, map[string]any{graceParam: persists.grace.String()})
 	}
 }
 
@@ -261,7 +262,7 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 	if runtime.record != nil {
 		driver.sink.Transcript = func(entry state.TranscriptEntry) error {
 			var err error
-			gate.admit(lateTranscriptKey, func() { err = runtime.record(sess.Name, entry) })
+			gate.admit(msgSeedLateTranscript, func() { err = runtime.record(sess.Name, entry) })
 			return err
 		}
 	}
@@ -271,17 +272,17 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 				runtime.publish(sess.Name, event)
 				return
 			}
-			gate.admit(lateEventKey, func() { runtime.publish(sess.Name, event) })
+			gate.admit(msgSeedLateEvent, func() { runtime.publish(sess.Name, event) })
 		}
 	}
 	if runtime.recordUsage != nil {
 		driver.sink.Usage = func(turnCtx context.Context, records []usage.Record) {
-			gate.admit(lateUsageKey, func() { runtime.recordUsage(turnCtx, sess, records) })
+			gate.admit(msgSeedLateUsage, func() { runtime.recordUsage(turnCtx, sess, records) })
 		}
 	}
 	if runtime.resume != nil {
 		driver.sink.Resume = func(token string) {
-			gate.admit(lateResumeKey, func() { runtime.resume(sess.Name, token) })
+			gate.admit(msgSeedLateResume, func() { runtime.resume(sess.Name, token) })
 		}
 	}
 	return gate
@@ -377,6 +378,6 @@ func consolidateOneShot(ctx context.Context, orch contracts.Orchestrator, gate *
 	err := orch.Consolidate(consCtx)
 	consCancel()
 	if err != nil {
-		warnTo(messages, warn, lang(), "seed.consolidate", map[string]any{nameParam: sess.Name, "Elapsed": time.Since(started).Round(time.Millisecond).String(), detailParam: fmt.Sprint(err)})
+		warnTo(messages, warn, lang(), msgSeedConsolidate, map[string]any{nameParam: sess.Name, "Elapsed": time.Since(started).Round(time.Millisecond).String(), detailParam: err})
 	}
 }

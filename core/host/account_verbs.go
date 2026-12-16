@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -23,12 +23,12 @@ const (
 	noProfileChoice = ""
 )
 
-var errConversationAccount = errors.New("the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
+var errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
 
 func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "accounts").Reads().
 		Help(clitext.CmdHelpSessionAccounts).
-		Param(paramName, clitext.CmdParamSessionAccountsName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(listSessionAccounts(messages, cliMessages, lang(), store, input.Get(paramName)))
 		})
@@ -37,7 +37,7 @@ func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, 
 func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "set-account").
 		Help(clitext.CmdHelpSessionSetAccount).
-		Param(paramName, clitext.CmdParamSessionSetAccountName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
 		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -82,7 +82,7 @@ func listSessionAccounts(messages *hostMessages, cliMessages *clitext.Messages, 
 func profileLine(text *clitext.Translator, profile accounts.Profile, chosen string) string {
 	line := profile.Name
 	if profile.Default {
-		line += " " + text.Text(clitext.AccountDefaultMarker, nil)
+		line += " " + text.Text(clitext.DefaultMarker, nil)
 	}
 	if chosen == profile.Name {
 		line += " " + text.Text(clitext.SessionAccountThis, nil)

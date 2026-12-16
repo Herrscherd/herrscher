@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"time"
 
@@ -15,14 +14,14 @@ import (
 func placerWithSession(t *testing.T, h state.Host) hostPlacer {
 	t.Helper()
 	p := placerWith(t, h, "")
-	if err := p.st.AddSession(state.Session{Name: h.Name + "-run-a", Host: h.Name}); err != nil {
+	if err := p.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: h.Name + "-run-a", Host: h.Name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return p
 }
 
 func TestPlacerRefusesAChangedHostKeyBeforeAnyConnection(t *testing.T) {
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: "SHA256:old", KnownHosts: "/nowhere", KeyChanged: "SHA256:new"}, "")
+	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: "SHA256:old", KnownHosts: "/nowhere", KeyChanged: "SHA256:new"}, "")
 	_, err := p.Ready(t.Context(), "build1")
 	if !errors.Is(err, errHostKeyChanged) {
 		t.Fatalf("a host whose key changed must refuse new sessions, got %v", err)
@@ -30,21 +29,21 @@ func TestPlacerRefusesAChangedHostKeyBeforeAnyConnection(t *testing.T) {
 }
 
 func TestPlacerRefusesAFullHostUnderRefuse(t *testing.T) {
-	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1})
+	p := placerWithSession(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1})
 	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostFull) {
 		t.Fatalf("a host at its cap must refuse under the default policy, got %v", err)
 	}
 }
 
 func TestPlacerAdmitsBelowTheCap(t *testing.T) {
-	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 2})
+	p := placerWithSession(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 2})
 	if _, err := p.Ready(t.Context(), "build1"); err != nil {
 		t.Fatalf("a host below its cap must take a session, got %v", err)
 	}
 }
 
 func TestPlacerWaitsForARoomWhenAskedTo(t *testing.T) {
-	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
+	p := placerWithSession(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
 	p.pollInterval = 5 * time.Millisecond
 	p.waitLimit = 5 * time.Second
 	go func() {
@@ -59,7 +58,7 @@ func TestPlacerWaitsForARoomWhenAskedTo(t *testing.T) {
 }
 
 func TestPlacerGivesUpWaitingAtTheLimit(t *testing.T) {
-	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
+	p := placerWithSession(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
 	p.pollInterval = 5 * time.Millisecond
 	p.waitLimit = 30 * time.Millisecond
 	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostWaitLimit) || !errors.Is(err, errHostFull) {
@@ -68,7 +67,7 @@ func TestPlacerGivesUpWaitingAtTheLimit(t *testing.T) {
 }
 
 func TestPlacerWaitStopsWithItsContext(t *testing.T) {
-	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
+	p := placerWithSession(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
 	p.pollInterval = 5 * time.Millisecond
 	p.waitLimit = time.Minute
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
@@ -85,12 +84,15 @@ func TestPlacerRefusesAProjectOffTheHostList(t *testing.T) {
 	}
 }
 
-func TestProjectAllowedWhenTheListIsEmpty(t *testing.T) {
-	if !projectAllowed(state.Host{}, "anything") {
-		t.Fatal("a host with no project list keeps its behaviour: every project is allowed")
+func TestCheckProjectFollowsTheListOrTheAllFlag(t *testing.T) {
+	if err := checkProject(state.Host{AllProjects: true}, "anything"); err != nil {
+		t.Fatalf("a host recorded for all projects refused one: %v", err)
 	}
-	if projectAllowed(state.Host{Projects: []string{"app"}}, "other") {
-		t.Fatal("a project outside a non-empty list must be refused")
+	if err := checkProject(state.Host{Projects: []string{"app"}}, "other"); !errors.Is(err, errProjectNotAllowed) {
+		t.Fatalf("a project outside the list = %v, want errProjectNotAllowed", err)
+	}
+	if err := checkProject(state.Host{Projects: []string{"app"}}, ""); !errors.Is(err, errProjectMissing) {
+		t.Fatalf("no project on a host with a list = %v, want errProjectMissing", err)
 	}
 }
 
@@ -133,15 +135,13 @@ func TestApplySettingsAllowAllClearsTheList(t *testing.T) {
 	}
 }
 
-func TestHostKeyStateNamesTheBlockedAndUnpinnedHosts(t *testing.T) {
+func TestHostKeyStateNamesThePinnedAndBlockedHosts(t *testing.T) {
 	cases := map[string]struct {
 		host state.Host
 		want clitext.Key
 	}{
-		"pinned":    {state.Host{HostKey: "SHA256:a"}, clitext.HostKeyStatePinned},
-		"unpinned":  {state.Host{}, clitext.HostKeyStateNotPinned},
-		"blocked":   {state.Host{HostKey: "SHA256:a", KeyChanged: "SHA256:b"}, clitext.HostKeyStateBlocked},
-		"no record": {state.Host{Name: "x"}, clitext.HostKeyStateNotPinned},
+		"pinned":  {state.Host{HostKey: "SHA256:a"}, clitext.HostKeyStatePinned},
+		"blocked": {state.Host{HostKey: "SHA256:a", KeyChanged: "SHA256:b"}, clitext.HostKeyStateBlocked},
 	}
 	for name, c := range cases {
 		if got := hostKeyStateKey(c.host); got != c.want {
@@ -150,10 +150,9 @@ func TestHostKeyStateNamesTheBlockedAndUnpinnedHosts(t *testing.T) {
 	}
 }
 
-func TestPlacerNamesAnUnpinnedHostAndStillAdmitsIt(t *testing.T) {
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
-	p.warn = io.Discard
-	if _, err := p.Ready(t.Context(), "build1"); err != nil {
-		t.Fatalf("a host registered before pinning stays usable, got %v", err)
+func TestPlacerRefusesAnUnpinnedHost(t *testing.T) {
+	p := placerWithLayout(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "", testRuntime(t))
+	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyPinMissing) {
+		t.Fatalf("a host without a pinned key must be refused with errHostKeyPinMissing, got %v", err)
 	}
 }

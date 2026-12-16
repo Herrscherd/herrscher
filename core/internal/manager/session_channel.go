@@ -16,7 +16,8 @@ import (
 func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shared bool) contracts.Notice {
 	args := []contracts.Arg{contracts.Text(noticeNameParam, name)}
 	if repo != "" {
-		args = append(args,
+		args = append(
+			args,
 			contracts.Text(noticeProjectParam, filepath.Base(repo)),
 			contracts.Text(noticeRepoParam, " ("+fmt.Sprintf("%#q", repo)+")"),
 		)
@@ -93,19 +94,19 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 		return channelSlot{id: req.adopted, typ: "text"}, nil
 	}
 	if req.admin == nil {
-		return channelSlot{}, h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin)
+		return channelSlot{}, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
 	switch req.home.Type {
 	case categoryKind, terminalPlace:
 		chID, err := req.admin.CreateUnder(ctx, req.home.ID, title)
 		if err != nil {
-			return channelSlot{}, h.labelled("create channel", clitext.HostErrCreateChannel, err)
+			return channelSlot{}, h.causedBy(clitext.HostErrCreateChannel, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
 	case forumKind:
 		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
-			return channelSlot{}, h.labelled("create forum post", clitext.HostErrCreateForumPost, err)
+			return channelSlot{}, h.causedBy(clitext.HostErrCreateForumPost, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: forumKind}, nil
 	default:
@@ -156,10 +157,10 @@ func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
 	}
 	admin := h.adminFor(sess)
 	if admin == nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin).Error()})
+		return "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin))
 	}
 	if err := admin.Archive(ctx, sess.ChannelID); err != nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: err.Error()})
+		return "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err)
 	}
 	return ""
 }

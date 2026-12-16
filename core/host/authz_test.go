@@ -42,6 +42,11 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 			t.Fatal(err)
 		}
 	}
+	return authzHubOver(t, st, reg)
+}
+
+func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
+	t.Helper()
 	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
@@ -53,7 +58,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 	}
 	for idx := range sessions {
 		s := sessions[idx]
-		if err := st.AddSession(s); err != nil {
+		if err := st.AddSessionInSlot(s, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +92,7 @@ func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := authzHub(t, st, []string{"approve", "rule"}, []string{"role", "grant"})
 	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"role", "grant"}} {
-		if _, err := h.authorize(withLocalPrincipal(context.Background()), argv); err != nil {
+		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}
 	}
@@ -301,7 +306,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	if ran {
 		t.Fatal("the handler ran, so the refusal decided nothing")
 	}
-	if _, err := h.Dispatch(withLocalPrincipal(context.Background()), []string{"approve", "rule", "allow Bash(*)"}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(context.Background()), []string{"approve", "rule", "allow Bash(*)"}); err != nil {
 		t.Fatalf("the operator socket was refused: %v", err)
 	}
 	if !ran {
@@ -377,7 +382,12 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 		{"session", "pr", "checks"},
 		{"session", "pr", "comments"},
 	}
-	h := authzHub(t, st, verbs...)
+	verdicts := [][]string{
+		{"session", "pr", "approve"},
+		{"session", "pr", "request-changes"},
+		{"session", "pr", "merge"},
+	}
+	h := authzHub(t, st, append(slices.Clone(verbs), verdicts...)...)
 	ctx := withSessionPrincipal(context.Background(), "revue")
 	for _, verb := range verbs {
 		own := append(slices.Clone(verb), "--name", "revue")
@@ -388,7 +398,20 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 		if _, err := h.authorize(ctx, other); err == nil {
 			t.Fatalf("a session may not run %v on another session", verb)
 		}
-		if _, err := h.authorize(withLocalPrincipal(context.Background()), other); err != nil {
+		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
+			t.Fatalf("the operator socket was refused %v: %v", verb, err)
+		}
+	}
+	for _, verb := range verdicts {
+		own := append(slices.Clone(verb), "--name", "revue")
+		if _, err := h.authorize(ctx, own); err == nil {
+			t.Fatalf("a session was admitted to %v on its own pull request, which the agent role does not reach", verb)
+		}
+		other := append(slices.Clone(verb), "--name", "release")
+		if _, err := h.authorize(ctx, other); err == nil {
+			t.Fatalf("a session was admitted to %v on another session", verb)
+		}
+		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", verb, err)
 		}
 	}
@@ -413,7 +436,7 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDevice
 	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
 	}
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"device", "list"}); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"device", "list"}); err != nil {
 		t.Fatalf("the local operator must run a device verb with no role table: %v", err)
 	}
 }
@@ -441,7 +464,7 @@ func TestOnlyOwnerAndOperatorLeaveAStandingAnswer(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 		t.Fatalf("an owner may leave a standing answer: %v", err)
 	}
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), args); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
 		t.Fatalf("the local operator may leave a standing answer: %v", err)
 	}
 }
@@ -510,7 +533,7 @@ func TestTheRoleVerbsNeedTheLocalOperatorWhileNoRoleTableExists(t *testing.T) {
 	if _, err := h.authorize(gateway, []string{"role", "list"}); err == nil {
 		t.Fatal("with no role table a gateway must not list roles either")
 	}
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"role", "grant"}); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"role", "grant"}); err != nil {
 		t.Fatalf("the local operator grants the first role: %v", err)
 	}
 }

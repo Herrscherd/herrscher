@@ -41,7 +41,7 @@ func TestStuckBridgesDoNotAddAGracePerSessionToAnUnrelatedCommand(t *testing.T) 
 			return nil
 		}
 		for _, name := range names {
-			if err := st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+			if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := st.SetArchived(name, true); err != nil {
@@ -53,7 +53,7 @@ func TestStuckBridgesDoNotAddAGracePerSessionToAnUnrelatedCommand(t *testing.T) 
 		}
 
 		started := time.Now()
-		out, err := cli.Plain(h.Dispatch(withLocalPrincipal(t.Context()), []string{"session", "list"}))
+		out, err := cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), []string{"session", "list"}))
 		elapsed := time.Since(started)
 		if err != nil {
 			t.Fatalf("Dispatch beside three stuck bridges: %v", err)
@@ -80,7 +80,7 @@ func TestStuckStopsOfArchivedSessionsShareOneGraceInReconcile(t *testing.T) {
 			return nil
 		}
 		for _, name := range names {
-			if err := st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+			if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := st.SetArchived(name, true); err != nil {

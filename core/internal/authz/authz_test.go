@@ -82,6 +82,48 @@ func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
 	}
 }
 
+func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
+	human := Principal{ID: "chat:ana"}
+	cases := []struct {
+		path   []string
+		viewer bool
+		member bool
+	}{
+		{[]string{"project", "list"}, true, true},
+		{[]string{"project", "show"}, true, true},
+		{[]string{"project", "add"}, false, true},
+		{[]string{"project", "remove"}, false, true},
+		{[]string{"project", "role"}, false, true},
+		{[]string{"project", "host-add"}, false, true},
+		{[]string{"project", "visibility"}, false, true},
+		{[]string{"project", "element"}, false, true},
+		{[]string{"project", "abbrev-set"}, false, true},
+		{[]string{"project", "abbrev-clear"}, false, true},
+	}
+	for _, tc := range cases {
+		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
+			t.Errorf("viewer %v = %v, want %v", tc.path, ok, tc.viewer)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleMember); ok != tc.member {
+			t.Errorf("member %v = %v, want %v", tc.path, ok, tc.member)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleOwner); !ok {
+			t.Errorf("owner refused %v", tc.path)
+		}
+	}
+}
+
+func TestNoSessionReachesAProjectVerb(t *testing.T) {
+	session := SessionPrincipal("s1")
+	for _, path := range [][]string{{"project", "list"}, {"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
+		for _, role := range []Role{RoleAgent, RoleSteward} {
+			if ok, _ := Decide(req(session, path...), role); ok {
+				t.Errorf("session as %v reached %v", role, path)
+			}
+		}
+	}
+}
+
 func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Role{RoleViewer, RoleAgent} {
@@ -547,7 +589,7 @@ func TestAgentIsNotGrantable(t *testing.T) {
 func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 	writes := []string{
 		"session send", "session seed", "session handoff",
-		"session pr open", "session pr reply", "session issue open", "session issue comment",
+		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
 		"memory record", "memory unlink", "memory restore",
 		"session close", "session archive", "session interrupt",
 		"connection request",
@@ -1295,5 +1337,34 @@ func TestNoSessionSetsAPluginSettingEvenBySteward(t *testing.T) {
 	session := SessionPrincipal("revue")
 	if ok, _ := Decide(req(session, "settings", "set"), RoleSteward); ok {
 		t.Error("steward runs settings set")
+	}
+}
+
+func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
+	own := Request{Principal: SessionPrincipal("revue"), Subject: Subject{Session: "revue", InSubtree: true}}
+	operatorOnly := [][]string{
+		{"session", "pr", "approve"},
+		{"session", "pr", "request-changes"},
+		{"session", "pr", "merge"},
+	}
+	for _, path := range operatorOnly {
+		request := own
+		request.Path = path
+		ok, why := Decide(request, RoleAgent)
+		if ok {
+			t.Fatalf("an agent was admitted to %v on its own session: approve, request-changes and merge belong to the operator", path)
+		}
+		if why.Kind != RefusalSessionAlone {
+			t.Fatalf("refusal of %v = %+v, want the session reason RefusalSessionAlone", path, why)
+		}
+		if ok, why := Decide(Request{Path: path}, RoleOwner); !ok {
+			t.Fatalf("the operator socket was refused %v: %+v", path, why)
+		}
+	}
+}
+
+func TestApproveGrantedIsARead(t *testing.T) {
+	if Writes([]string{"approve", "granted"}, false, false) {
+		t.Fatal("approve granted only reads the count of the day, it must not be a write")
 	}
 }

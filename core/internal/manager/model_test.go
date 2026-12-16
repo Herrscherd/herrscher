@@ -42,8 +42,9 @@ func TestSessionCreateRejectsVendorModelMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args(
-		"name", "demo", "vendor", "cedar", "model", "gw-banyan-opal-5"))
+	_, err := h.sessionCreateRun(localCtx(), args(
+		"name", "demo", "vendor", "cedar", "model", "gw-banyan-opal-5",
+	))
 	if err == nil {
 		t.Fatal("create accepted a cedar session carrying a banyan model")
 	}
@@ -61,15 +62,16 @@ func TestSessionCreateRejectsVendorModelMismatch(t *testing.T) {
 func TestSessionSwitchRejectsVendorMismatchOnRetainedModel(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
 	ownedModels(h, map[string]string{"gw-banyan-opal-5": "banyan"})
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })
 
 	_, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "alpha", "vendor", "cedar", "cmd", "cedar", "handoff", "none"))
+		"name", "alpha", "vendor", "cedar", "cmd", "cedar", "handoff", "none",
+	))
 	if err == nil {
 		t.Fatal("switch to cedar kept a banyan model: the session would silently run on the local login")
 	}
@@ -87,9 +89,9 @@ func TestSessionSwitchRejectsVendorMismatchOnRetainedModel(t *testing.T) {
 func TestSessionSwitchAcceptsMatchingVendorAndModel(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	ownedModels(h, map[string]string{"gw-banyan-opal-5": "banyan", "gum-5.5": "cedar"})
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })
@@ -111,7 +113,7 @@ func TestSessionCreatePersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -130,7 +132,7 @@ func TestSessionCreateAdoptedChannelPersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "channel-id", "123", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "channel-id", "123", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create with an adopted channel: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -152,7 +154,7 @@ func TestSessionCreateForumPersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -174,7 +176,7 @@ func TestSessionCreateRejectsUnknownModel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-4"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-4"))
 	if err == nil {
 		t.Fatal("create accepted an unknown model id")
 	}
@@ -196,8 +198,8 @@ func TestSessionCreateWithoutModelIsAccepted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
-		t.Fatalf("legacy create (no model) refused: %v", err)
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
+		t.Fatalf("create without a model refused: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {
 		t.Fatalf("ModelID = %q, want empty", sess.ModelID)
@@ -207,9 +209,9 @@ func TestSessionCreateWithoutModelIsAccepted(t *testing.T) {
 func TestSessionSwitchWithoutModelKeepsCurrentModel(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })
@@ -231,9 +233,9 @@ func TestSessionSwitchWithoutModelKeepsCurrentModel(t *testing.T) {
 func TestSessionSwitchEmptyModelClearsIt(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })
@@ -251,9 +253,9 @@ func TestSessionSwitchEmptyModelClearsIt(t *testing.T) {
 func TestSessionSwitchRejectsUnknownModel(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "alpha", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -274,9 +276,9 @@ func TestSessionSwitchRejectsUnknownModel(t *testing.T) {
 func TestSessionSwitchRollbackRestoresModelID(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
 	knownModels(h, "gw-banyan-opal-5", "native-gum")
-	if err := st.AddSession(state.Session{
+	if err := st.AddSessionInSlot(state.Session{
 		Name: "gamma", Vendor: "banyan", Cmd: "banyan", ModelID: "gw-banyan-opal-5", ResumeToken: "tok-old",
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(string, string) bool { return true })

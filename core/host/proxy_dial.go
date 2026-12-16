@@ -4,9 +4,10 @@ import (
 	"context"
 	"io"
 	"os/exec"
-	"sync"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
@@ -24,7 +25,7 @@ type ProxyConn struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
 	stdout io.ReadCloser
-	stderr *syncBuffer
+	stderr *boundedBuffer
 	cancel context.CancelFunc
 	killed *atomic.Bool
 }
@@ -55,7 +56,7 @@ func DialProxy(ctx context.Context, target, bin string, channel ProxyChannel) (*
 		cancel()
 		return nil, err
 	}
-	stderr := &syncBuffer{}
+	stderr := newBoundedBuffer(proxyStderrLimit)
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		cancel()
@@ -79,10 +80,25 @@ func (c *ProxyConn) CloseWrite() error {
 	return c.stdin.Close()
 }
 
-// Stderr is what the remote proxy wrote to its standard error, such as the reason it could not reach the daemon.
-// It may be read while the ssh process still runs.
+// Stderr is the tail of the remote proxy's standard error, at most proxyStderrLimit bytes with control bytes written as Go escapes like \x1b, readable while ssh runs.
 func (c *ProxyConn) Stderr() string {
-	return c.stderr.String()
+	return tailWithin(escapeLines(c.stderr.String()), proxyStderrLimit)
+}
+
+func tailWithin(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	tail := text[len(text)-limit:]
+	if newline := strings.IndexByte(tail, '\n'); newline >= 0 && newline < len(tail)-1 {
+		return tail[newline+1:]
+	}
+	for start := range len(tail) {
+		if utf8.RuneStart(tail[start]) {
+			return tail[start:]
+		}
+	}
+	return ""
 }
 
 // Close waits briefly for the ssh process to exit on its own, reporting its status,
@@ -108,25 +124,4 @@ func (c *ProxyConn) Close() error {
 		return err
 	}
 	return nil
-}
-
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf []byte
-}
-
-func (b *syncBuffer) Write(data []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.buf = append(b.buf, data...)
-	if excess := len(b.buf) - proxyStderrLimit; excess > 0 {
-		b.buf = b.buf[excess:]
-	}
-	return len(data), nil
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return string(b.buf)
 }

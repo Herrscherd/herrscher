@@ -55,7 +55,7 @@ func prStateWith(t *testing.T, sess state.Session) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -82,7 +82,7 @@ func prRegistryWithCredentials(t *testing.T, st *state.State, opener sessionOpen
 
 func TestPRVerbsRefuseARemoteSession(t *testing.T) {
 	dir := prFixtureRepo(t)
-	st := prStateWith(t, state.Session{Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Host: "vps"})
+	st := prStateWith(t, state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Host: "vps"})
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestPROpenReportsAPullRequestThatCouldNotBeRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.AddSession(state.Session{Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = os.RemoveAll(stateDir); err != nil {
@@ -209,7 +209,7 @@ func TestPROpenWithoutAnOriginHeadNamesTheBaseFlag(t *testing.T) {
 func TestPRVerbsKeepTheTokenOutOfOutputAndErrors(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSession(state.Session{Name: "beta", ChannelID: "chan-beta", Dir: dir}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "chan-beta", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	token, err := contracts.NewForgeToken(prTestSecret, "bot", contracts.TokenSourceEnv)

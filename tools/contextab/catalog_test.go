@@ -13,11 +13,12 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func declaredMessageKeys(t *testing.T) []msgKey {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "keys.go", nil, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(token.NewFileSet(), "keys_contextab.go", nil, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +97,7 @@ func TestEveryDeclaredKeyRendersEveryPlaceholder(t *testing.T) {
 	for _, key := range declaredMessageKeys(t) {
 		args := sampleParams(key)
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			text, err := msgs.text(lang, key, args)
+			text, err := msgs.Text(lang, key, args)
 			if err != nil {
 				t.Errorf("%s in %v: %v", key, lang, err)
 				continue
@@ -120,11 +121,11 @@ func TestFrenchWordingDiffersFromEnglish(t *testing.T) {
 			continue
 		}
 		args := sampleParams(key)
-		english, err := msgs.text(i18n.English, key, args)
+		english, err := msgs.Text(i18n.English, key, args)
 		if err != nil {
 			t.Fatalf("%s in English: %v", key, err)
 		}
-		french, err := msgs.text(i18n.French, key, args)
+		french, err := msgs.Text(i18n.French, key, args)
 		if err != nil {
 			t.Fatalf("%s in French: %v", key, err)
 		}
@@ -136,11 +137,11 @@ func TestFrenchWordingDiffersFromEnglish(t *testing.T) {
 
 func TestTextRefusesParamsThatDoNotMatchTheKey(t *testing.T) {
 	msgs := loadCatalogue()
-	if _, err := msgs.text(i18n.English, msgErrRequired, params{"Other": "x"}); !errors.Is(err, errParamsMismatch) {
-		t.Fatalf("text with a foreign param = %v, want errParamsMismatch", err)
+	if _, err := msgs.Text(i18n.English, msgErrRequired, params{"Other": "x"}); !errors.Is(err, localized.ErrParamsMismatch) {
+		t.Fatalf("text with a foreign param = %v, want localized.ErrParamsMismatch", err)
 	}
-	if _, err := msgs.text(i18n.English, msgErrRequired, params{}); !errors.Is(err, errParamsMismatch) {
-		t.Fatalf("text without its param = %v, want errParamsMismatch", err)
+	if _, err := msgs.Text(i18n.English, msgErrRequired, params{}); !errors.Is(err, localized.ErrParamsMismatch) {
+		t.Fatalf("text without its param = %v, want localized.ErrParamsMismatch", err)
 	}
 }
 
@@ -235,7 +236,7 @@ func (c messageSiteChecker) requireCoverage() {
 
 func declaredConstants(t *testing.T, fset *token.FileSet) (map[string]msgKey, map[string]string) {
 	t.Helper()
-	file, err := parser.ParseFile(fset, "keys.go", nil, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(fset, "keys_contextab.go", nil, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}

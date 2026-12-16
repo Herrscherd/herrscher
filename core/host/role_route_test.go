@@ -33,7 +33,8 @@ func routeCoordinator(cr sessionCreator, roster []agent.Agent, lead state.Sessio
 	for idx := range roster {
 		profiles[roster[idx].Name] = roster[idx]
 	}
-	return newCoordinator(newHostMessages(),
+	return newCoordinator(
+		newHostMessages(),
 		cr,
 		fakeAgents{profiles: profiles, roster: roster},
 		&fakeWTC{clean: true},
@@ -299,7 +300,7 @@ func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
 func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
-	lead := state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"}
+	lead := state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"}
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
 		lead, &seeded)
@@ -677,7 +678,7 @@ func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
 		if len(rc.routes) != 0 {
 			t.Fatalf("%q: Route calls = %d, want 0", reply, len(rc.routes))
 		}
-		if !statusTextIs(shown, d.hostText("coordination.route_malformed", nil)) {
+		if !statusTextIs(shown, d.hostText(msgCoordinationRouteMalformed, nil)) {
 			t.Fatalf("%q: no visible route_malformed status in %+v", reply, shown)
 		}
 	}

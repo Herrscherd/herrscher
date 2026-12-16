@@ -3,10 +3,8 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
@@ -27,7 +25,7 @@ var (
 func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionChanges).
-		Param(paramName, clitext.CmdParamSessionChangesName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			name := in.Get(paramName)
 			sess, ok := store.FindSession(name)
@@ -45,25 +43,19 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			}
 			changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
 			if err != nil {
-				return contracts.Result{}, sessionChangesFailure(messages, language, params, err)
+				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
 			}
 			b, err := json.Marshal(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
 			return contracts.DataResult(string(b)), err
 		})
 }
 
-func sessionChangesFailure(messages *clitext.Messages, language i18n.Language, params clitext.Params, err error) error {
-	switch {
-	case errors.Is(err, sessiondiff.ErrNoBase):
-		return messages.Failure(language, err, clitext.SessionChangesNoBase, params)
-	case errors.Is(err, sessiondiff.ErrDiffShape):
-		return messages.Failure(language, err, clitext.SessionChangesShape, params)
-	case errors.Is(err, sessiondiff.ErrGit):
-		return messages.Failure(language, err, clitext.SessionChangesGit, params)
-	case errors.Is(err, gitref.ErrLooksLikeFlag):
-		return messages.Failure(language, err, clitext.SessionChangesBadBase, params)
-	default:
-		return err
+func sessionChangesFailures() []failureCause {
+	return []failureCause{
+		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
+		{sessiondiff.ErrGit, clitext.SessionChangesGit},
+		{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
 	}
 }
 

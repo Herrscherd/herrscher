@@ -54,7 +54,8 @@ func TestConnectorListJSONCarriesEveryAccessLevel(t *testing.T) {
 }
 
 func TestConnectorListJSONKeepsTheCatalogueOrder(t *testing.T) {
-	got := listedAs(t,
+	got := listedAs(
+		t,
 		connectors.Instance{Name: "delta", Kind: connectorstest.KindLinked, Default: connectors.AccessRead},
 		connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead},
 	)
@@ -75,7 +76,7 @@ func listedAs(t *testing.T, instances ...connectors.Instance) string {
 	}
 	fake := connectorstest.New(t, "alpha")
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
-	res, err := verbs.list(withLocalPrincipal(t.Context()), contracts.Input{JSON: true})
+	res, err := verbs.list(WithLocalOperator(t.Context()), contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("alpha list --json: %v", err)
 	}

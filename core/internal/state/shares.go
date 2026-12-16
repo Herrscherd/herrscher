@@ -184,17 +184,6 @@ func (s *State) checkShareTargetLocked(kind, target string) error {
 	return nil
 }
 
-func (s *State) ensureShareOriginsLocked() bool {
-	dirty := false
-	for idx := range s.Shares {
-		if s.Shares[idx].Origin == "" {
-			s.Shares[idx].Origin = ShareOriginCommand
-			dirty = true
-		}
-	}
-	return dirty
-}
-
 func (s *State) dropSharesOfLocked(connID string) {
 	kept := s.Shares[:0]
 	for idx := range s.Shares {

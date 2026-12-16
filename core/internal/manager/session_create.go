@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -35,8 +34,15 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if projectErr := h.checkHostProject(req.hostName, input); projectErr != nil {
-		return contracts.Result{}, projectErr
+	actor, actorErr := h.actorOfCaller(ctx)
+	if actorErr != nil {
+		return contracts.Result{}, actorErr
+	}
+	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
+		return contracts.Result{}, writerErr
+	}
+	if hostErr := h.assignCreateHost(input, &req); hostErr != nil {
+		return contracts.Result{}, hostErr
 	}
 	project, _ := input.Lookup("project")
 	placeSlot, readyErr := h.checkHostReadyForSession(ctx, req.hostName, req.name, project)
@@ -54,8 +60,8 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		runDir = place.repo
 	}
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
-	sess.Person = h.personOfCaller(ctx)
-	sess.Guest = h.openedByGuest(ctx)
+	sess.Guest = actor.Guest
+	sess.Person = actor.SessionOwner()
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
@@ -71,20 +77,32 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
-	h.registerProject(place.project)
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
-	if req.admin != nil {
-		for _, notice := range notices {
-			h.notifyChannel(ctx, req, sess.ChannelID, notice)
-		}
-	} else {
-		h.log.Warn("session banner not sent, no running gateway owns its conversation", "session", req.name, "gateways", req.options.gateways)
-	}
+	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)
 	h.announceAccount(ctx, req, sess.ChannelID)
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: h.renderNotices(h.noticeLanguage(req.lang), notices), clitext.ParamApprovals: approvalsNote})), nil
+}
+
+func (h *Handler) assignCreateHost(input contracts.Input, req *createRequest) error {
+	host, err := h.projectHostFor(input, h.requestedHost(input, req.runtime.agent))
+	if err != nil {
+		return err
+	}
+	req.hostName = normalizeHost(host)
+	return h.checkHostProject(req.hostName, input)
+}
+
+func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, channelID string, notices []contracts.Notice) {
+	if req.admin == nil {
+		h.log.Warn("session banner not sent, no running gateway owns its conversation", "session", req.name, "gateways", req.options.gateways)
+		return
+	}
+	for _, notice := range notices {
+		h.notifyChannel(ctx, "", req, channelID, notice)
+	}
 }
 
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
@@ -98,20 +116,16 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 	return notices
 }
 
-func (h *Handler) openedByGuest(ctx context.Context) bool {
-	principal := contracts.PrincipalFrom(ctx)
-	if principal == "" || principal == authz.LocalPrincipal || strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
-		return false
-	}
-	_, linked := h.st.PersonOf(principal)
-	return !linked
+func (h *Handler) actorOfCaller(ctx context.Context) (state.Actor, error) {
+	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
-func (h *Handler) personOfCaller(ctx context.Context) string {
-	if person, linked := h.st.PersonOf(contracts.PrincipalFrom(ctx)); linked {
-		return person
+func (h *Handler) viewerOf(ctx context.Context) string {
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return ""
 	}
-	return state.LocalPersonID
+	return actor.Person
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
@@ -120,26 +134,69 @@ func (h *Handler) checkHostProject(hostName string, input contracts.Input) error
 }
 
 func (h *Handler) checkProjectOn(hostName, project string) error {
-	if hostName == "" || h.hs == nil {
+	if hostName == "" {
+		_, err := h.st.ProjectHostFor(project, state.LocalHost)
+		return h.projectFault(project, err)
+	}
+	if h.hs == nil {
 		return nil
 	}
 	return h.hs.CheckProject(hostName, project)
 }
 
-func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
+type createChoices struct {
+	mode, base, lang string
+}
+
+func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return createRequest{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return "", h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return createRequest{}, &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
+		return "", &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	if _, exists := h.st.FindSession(name); exists {
-		return createRequest{}, &SessionExistsError{Name: name}
+		return "", &SessionExistsError{Name: name}
 	}
 	if n := len(h.st.SnapshotSessions()); n >= maxSessions {
-		return createRequest{}, NewSessionLimitError(h.messages, maxSessions)
+		return "", NewSessionLimitError(h.messages, maxSessions)
+	}
+	return name, nil
+}
+
+func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, error) {
+	mode := strings.TrimSpace(input.Get("approvals"))
+	if mode == "" {
+		mode = h.defaultApprovalMode()
+	}
+	if modeErr := validateApprovalsMode(mode); modeErr != nil {
+		return createChoices{}, modeErr
+	}
+	base, _ := input.Lookup("base")
+	if baseErr := h.checkCreateBase(base); baseErr != nil {
+		return createChoices{}, baseErr
+	}
+	lang, err := parseSessionLanguage(input)
+	if err != nil {
+		return createChoices{}, err
+	}
+	return createChoices{mode: mode, base: base, lang: lang}, nil
+}
+
+func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
+	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
+	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	local := hostName == "" && !h.remoteBackend
+	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
+	return runtime, account, accountNotice, outageNotice
+}
+
+func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
+	name, err := h.parseCreateName(input)
+	if err != nil {
+		return createRequest{}, err
 	}
 	terminalOnly := input.Bool("terminal-only")
 	adopted, _ := input.Lookup("channel-id")
@@ -165,28 +222,17 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if cycleErr := checkParentCycle(name, options.parent, h.st.SnapshotSessions()); cycleErr != nil {
 		return createRequest{}, cycleErr
 	}
-	mode := strings.TrimSpace(input.Get("approvals"))
-	if modeErr := validateApprovalsMode(mode); modeErr != nil {
-		return createRequest{}, modeErr
-	}
-	base, _ := input.Lookup("base")
-	if baseErr := h.checkCreateBase(base); baseErr != nil {
-		return createRequest{}, baseErr
-	}
-	lang, err := parseSessionLanguage(input)
+	choices, err := h.parseCreateChoices(input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
-	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	local := hostName == "" && !h.remoteBackend
-	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
+	runtime, account, accountNotice, outageNotice := h.settleCreateAccount(ctx, runtime, hostName, planned, explicitAccount)
 	repo, _ := input.Lookup(repoParam)
 	return createRequest{
 		repo:     repo,
-		lang:     lang,
+		lang:     choices.lang,
 		name:     name,
-		base:     base,
+		base:     choices.base,
 		home:     home,
 		admin:    admin,
 		adopted:  adopted,
@@ -196,7 +242,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		account:  account,
 		notice:   accountNotice,
 		outage:   outageNotice,
-		mode:     mode,
+		mode:     choices.mode,
 		shared:   input.Bool("shared"),
 	}, nil
 }
@@ -215,17 +261,17 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 		return home, admin, nil
 	}
 	if adopted != "" {
-		return state.HomeRef{}, nil, h.localized(ErrConflictingChannel, clitext.HostErrConflictingChannel)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrConflictingChannel, nil, ErrConflictingChannel)
 	}
 	if terminalOnly {
-		return state.HomeRef{}, nil, h.localized(ErrConflictingPlacement, clitext.HostErrConflictingPlacement)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrConflictingPlacement, nil, ErrConflictingPlacement)
 	}
 	if admin == nil {
-		return state.HomeRef{}, nil, h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
 	kind, err := admin.Kind(ctx, under)
 	if err != nil {
-		return state.HomeRef{}, nil, h.labelled("inspect channel", clitext.HostErrInspectChannel, err)
+		return state.HomeRef{}, nil, h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
 	}
 	if kind != categoryKind && kind != forumKind {
 		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel-id)"}
@@ -248,7 +294,7 @@ func newSessionRecord(req createRequest, space workspace, project, repo, runDir 
 
 func (h *Handler) checkCreateBase(base string) error {
 	if err := gitref.CheckBase(base); err != nil {
-		return localize(h.messages, h.currentLanguage(), err.Error(), clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
+		return h.failure(clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
 	}
 	return nil
 }

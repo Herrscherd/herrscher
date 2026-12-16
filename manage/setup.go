@@ -15,14 +15,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 var (
-	errUnknownSection      = clitext.SentinelError("unknown setup section")
-	errNeedsTerminal       = clitext.SentinelError("setup needs an interactive terminal")
-	errStackTakesNoSection = clitext.SentinelError("setup composing a stack takes no section")
-	errStackFlagNeedsYes   = clitext.SentinelError("flag only applies when setup composes a stack")
+	errUnknownSection      = localized.CauseError("unknown setup section")
+	errNeedsTerminal       = localized.CauseError("setup needs an interactive terminal")
+	errStackTakesNoSection = localized.CauseError("setup composing a stack takes no section")
+	errStackFlagNeedsYes   = localized.CauseError("flag only applies when setup composes a stack")
 )
 
 const (
@@ -184,7 +185,7 @@ func runSetup(ctx context.Context, messages *clitext.Messages, errOut *errwriter
 	_, err := tea.NewProgram(model, tea.WithContext(ctx)).Run()
 	model.abandon()
 	if err != nil && !errors.Is(err, tea.ErrProgramKilled) {
-		errOut.Println(failure(messages, err, clitext.SetupFailed, clitext.Params{clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.SetupFailed, clitext.Params{}))
 		return 1
 	}
 	if model.install.cleanupErr != nil {

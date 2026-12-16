@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
 const (
@@ -54,7 +53,7 @@ func LoadConfig(messages *Messages, path string) (config.Config, error) {
 func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
 	if err != nil {
-		return config.Config{}, wrapHost(messages, err, "serve.config", nil)
+		return config.Config{}, wrapHost(messages, err, msgServeConfig, nil)
 	}
 	return configured, nil
 }
@@ -99,7 +98,6 @@ func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey
 	key := strings.TrimSpace(rawKey)
 	release := edits.hold(path)
 	defer release()
-	logCleanup(atomicfile.Sweep(path))
 	doc, err := config.ReadDocument(path)
 	if err != nil {
 		return "", err

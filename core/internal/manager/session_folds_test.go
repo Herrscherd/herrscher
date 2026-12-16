@@ -39,7 +39,7 @@ func TestSessionCloseForgetsTheTranscriptFold(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	path := state.TranscriptPath(h.PartDir(), "demo")
@@ -66,7 +66,7 @@ func TestSessionRenameForgetsTheOldTranscriptFold(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "avant")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "avant")); err != nil {
 		t.Fatal(err)
 	}
 	old := state.TranscriptPath(h.PartDir(), "avant")

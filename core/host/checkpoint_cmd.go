@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -36,17 +36,16 @@ const (
 )
 
 var (
-	errConversationRestore = errors.New("conversation restore is not available at this checkpoint: " +
+	errConversationRestore = localized.NewSentinel(clitext.HostFaultConversationRestore, "conversation restore is not available at this checkpoint: "+
 		"its backend keeps no message position to return to; nothing was changed")
-	errConversationFork = errors.New("fork refused: the conversation cannot be taken to this checkpoint " +
+	errConversationFork = localized.NewSentinel(clitext.HostFaultConversationFork, "fork refused: the conversation cannot be taken to this checkpoint "+
 		"(its backend keeps no message position); nothing was created")
-	errWhatInvalid       = errors.New("--what must be code, conversation or both")
-	errRewindNeedsDaemon = errors.New("session rewind is only available from the running daemon")
-	errForkNeedsDaemon   = errors.New("session fork is only available from the running daemon")
-	errTurnInFlight      = errors.New("has a turn in flight: interrupt it (esc) before rewinding")
-	errCheckpointNumber  = errors.New("checkpoint number must be a positive integer")
-	errNotCheckpointable = errors.New("has no checkpoints: it runs in no worktree of its own")
-	errForkNoWorktree    = errors.New("the new session has no worktree")
+	errWhatInvalid       = localized.NewSentinel(clitext.HostFaultWhatInvalid, "--what must be code, conversation or both")
+	errRewindNeedsDaemon = localized.NewSentinel(clitext.HostFaultRewindNeedsDaemon, "session rewind is only available from the running daemon")
+	errForkNeedsDaemon   = localized.NewSentinel(clitext.HostFaultForkNeedsDaemon, "session fork is only available from the running daemon")
+	errCheckpointNumber  = localized.NewSentinel(clitext.HostFaultCheckpointNumber, "checkpoint number must be a positive integer")
+	errNotCheckpointable = localized.NewSentinel(clitext.HostFaultNotCheckpointable, "has no checkpoints: it runs in no worktree of its own")
+	errForkNoWorktree    = localized.NewSentinel(clitext.HostFaultForkNoWorktree, "the new session has no worktree")
 )
 
 type sessionRestarter interface {
@@ -108,7 +107,7 @@ func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sess
 func checkpointsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
 	return contracts.New(nsSession, verbCheckpoints).
 		Help(clitext.CmdHelpSessionCheckpoints).
-		Param(paramName, clitext.CmdParamSessionCheckpointsName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
 			if err != nil {
@@ -133,7 +132,7 @@ func marshalJSON[T any](value T) (string, error) {
 func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
 	return contracts.New(nsSession, verbRewind).
 		Help(clitext.CmdHelpSessionRewind).
-		Param(paramName, clitext.CmdParamSessionRewindName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
 		ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -193,7 +192,7 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 		return errRewindNeedsDaemon
 	}
 	if err := restarter.RestartWithResume(name, token); err != nil {
-		return wrapHost(messages, err, "checkpoint.rewind_resume", map[string]any{nameParam: name})
+		return wrapHost(messages, err, msgCheckpointRewindResume, map[string]any{nameParam: name})
 	}
 	return nil
 }
@@ -201,7 +200,7 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, verbUndo).
 		Help(clitext.CmdHelpSessionUndo).
-		Param(paramName, clitext.CmdParamSessionUndoName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			sess, err := checkpointSession(messages, sessionStore, input.Get(paramName))
 			if err != nil {
@@ -223,7 +222,7 @@ func forkVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbFork).
 		Help(clitext.CmdHelpSessionFork).
 		Param(paramName, clitext.CmdParamSessionForkName, true).
-		ValueParam(paramTo, clitext.CmdParamSessionForkTo, true).
+		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
 		ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			fork, ok := forkerFrom(ctx)
@@ -277,26 +276,26 @@ func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, 
 		Base:         head,
 		TerminalOnly: true,
 	}, source.Vendor, ""); err != nil {
-		return "", wrapHost(messages, err, "fork.failed", map[string]any{nameParam: source.Name})
+		return "", wrapHost(messages, err, msgForkFailed, map[string]any{nameParam: source.Name})
 	}
 	fork, ok := sessionStore.FindSession(forkName)
 	if !ok || fork.Worktree == "" {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, errForkNoWorktree, "fork.failed", map[string]any{nameParam: forkName})
+		return "", wrapHost(messages, errForkNoWorktree, msgForkFailed, map[string]any{nameParam: forkName})
 	}
 	if err = checkpoints.Materialize(ctx, fork.Worktree, entry.Commit); err != nil {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, err, "fork.checkpoint_not_applied", map[string]any{nameParam: forkName, "Position": index})
+		return "", wrapHost(messages, err, msgForkCheckpointNotApplied, map[string]any{nameParam: forkName, "Position": index})
 	}
 	token, err := forkConversation(models, source, entry, fork)
 	if err != nil {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, err, "fork.not_taken", map[string]any{nameParam: forkName, "Position": index})
+		return "", wrapHost(messages, err, msgForkNotTaken, map[string]any{nameParam: forkName, "Position": index})
 	}
 	if token != "" {
 		if err = host.RestartWithResume(forkName, token); err != nil {
 			rollbackFork(ctx, host, forkName)
-			return "", wrapHost(messages, err, "fork.not_resumed", map[string]any{nameParam: forkName})
+			return "", wrapHost(messages, err, msgForkNotResumed, map[string]any{nameParam: forkName})
 		}
 	}
 	if input.JSON {
@@ -321,7 +320,7 @@ func (h *hub) takeCheckpoint(ctx context.Context, sess state.Session, turnID, te
 	defer end()
 	meta := checkpoint.Meta{Turn: turnID, Text: text, Conversation: conversationPosition(h.models, current)}
 	if _, err := h.checkpoints.Take(context.WithoutCancel(ctx), sess.Worktree, sess.Incarnation, meta); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), "warn.session_checkpoint", map[string]any{nameParam: sess.Name, detailParam: err})
+		warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), msgWarnSessionCheckpoint, map[string]any{nameParam: sess.Name, detailParam: err})
 	}
 }
 
@@ -392,7 +391,7 @@ func checkpointSession(messages *hostMessages, sessionStore *state.State, name s
 		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if !checkpointable(sess) {
-		return state.Session{}, wrapHost(messages, errNotCheckpointable, "session.refused", map[string]any{nameParam: name})
+		return state.Session{}, wrapHost(messages, errNotCheckpointable, msgSessionRefused, map[string]any{nameParam: name})
 	}
 	return sess, nil
 }
@@ -409,13 +408,13 @@ func checkpointTarget(messages *hostMessages, sessionStore *state.State, input c
 func checkpointIndex(messages *hostMessages, raw string) (int, error) {
 	index, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || index < 1 {
-		return 0, wrapHost(messages, errCheckpointNumber, "checkpoint.index", map[string]any{"Got": raw})
+		return 0, wrapHost(messages, errCheckpointNumber, msgCheckpointIndex, map[string]any{"Got": raw})
 	}
 	return index, nil
 }
 
 func busyRewindError(messages *hostMessages, name string) error {
-	return wrapHost(messages, errTurnInFlight, "session.refused", map[string]any{nameParam: name})
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, nil, catalogKey(msgSessionTurnInFlight), localized.Params{nameParam: name})}
 }
 
 func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktree, key string) ([]checkpointView, error) {

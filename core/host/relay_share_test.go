@@ -42,7 +42,7 @@ func putShareTest(t *testing.T, store *state.State, connection, level string) {
 
 func TestTheOwnerLeasesAsAdministrator(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	lease, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Shares: newShareLedger(store)})
+	lease, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: state.LocalPersonID, Shares: newShareLedger(store)})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestIssuingALeaseUpdatesTheLastUseOfItsShare(t *testing.T) {
 }
 
 func TestANilLedgerKnowsOnlyTheLocalOwner(t *testing.T) {
-	if _, err := relayLease(shareTestConnection, relayOwner{Session: "s1"}); err != nil {
+	if _, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: state.LocalPersonID}); err != nil {
 		t.Fatalf("local person without ledger: %v", err)
 	}
 	if _, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: "ana"}); !errors.Is(err, errConnectionNotShared) {

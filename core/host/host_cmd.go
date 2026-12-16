@@ -17,10 +17,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout) error {
-	return addVerbs(reg,
+	return addVerbs(
+		reg,
 		hostAddVerb(messages, cliMessages, lang, warn, hostState, layout),
 		hostListVerb(cliMessages, lang, hostState),
 		hostCheckVerb(messages, cliMessages, lang, warn, hostState, layout),
@@ -82,15 +84,15 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if err != nil {
 		return "", err
 	}
-	host.HostKey, host.KnownHosts = key.Fingerprint, staged
+	host.HostKey, host.KnownHosts = key.Fingerprint, staged.Path()
 	run, err := runnerFor(messages, lang, warn, layout, host)
 	if err != nil {
-		runner.DiscardPin(staged)
+		staged.Abort()
 		return "", err
 	}
 	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, hostState.SourceDir())
 	if err != nil {
-		runner.DiscardPin(staged)
+		staged.Abort()
 		return "", err
 	}
 	provisioned.KnownHosts = final
@@ -100,12 +102,12 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", provisioned.Name, provisioned.SSH, provisioned.GOOS, provisioned.GOARCH, provisioned.Version), nil
 }
 
-func commitHost(store *state.State, host state.Host, staged string) error {
-	defer runner.DiscardPin(staged)
+func commitHost(store *state.State, host state.Host, staged *atomicfile.Staged) error {
+	defer staged.Abort()
 	if err := store.AddHost(host); err != nil {
 		return err
 	}
-	if err := runner.CommitPin(staged, host.KnownHosts); err != nil {
+	if err := staged.Commit(); err != nil {
 		if _, removeErr := store.RemoveHost(host.Name); removeErr != nil {
 			return errors.Join(err, removeErr)
 		}
@@ -155,9 +157,6 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
 		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, store.SessionsOn(host.Name)))
 		fmt.Fprintf(&body, "  %s\n", resourcesText(cliMessages, lang, host.Cores, host.MemoryBytes))
-		if projectsUnset(*host) {
-			fmt.Fprintf(&body, "  %s\n", projectsUnsetText(cliMessages, lang, host.Name))
-		}
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
@@ -181,12 +180,12 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	if err != nil {
 		return "", err
 	}
-	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store))
+	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store), checkNotes{messages: cliMessages, lang: lang()})
 	var answering hostRunner
 	if rep.Reachable {
 		answering = run
 	}
-	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, store.SessionsOn(name))
+	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHost(name, probe.apply)
 	if err != nil {
@@ -194,23 +193,12 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
-	rep.Cores, rep.MemoryBytes = host.Cores, host.MemoryBytes
-	if projectsUnset(host) {
-		rep.Notes = append(rep.Notes, projectsUnsetText(cliMessages, lang(), name))
-	}
+	rep.Cores, rep.MemoryBytes, rep.MemoryUsed = host.Cores, host.MemoryBytes, host.MemoryUsedBytes
 	if input.JSON {
 		b, err := json.Marshal(rep)
 		return string(b), err
 	}
 	return formatHostReport(cliMessages, lang(), rep), nil
-}
-
-func projectsUnset(host state.Host) bool {
-	return len(host.Projects) == 0 && !host.AllProjects
-}
-
-func projectsUnsetText(cliMessages *clitext.Messages, lang i18n.Language, name string) string {
-	return textOrError(cliMessages.Text(lang, clitext.HostProjectsUnset, clitext.Params{clitext.ParamHost: name}))
 }
 
 func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hostReport) string {
@@ -230,7 +218,7 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
 	return contracts.New("host", "provision").
 		Help(clitext.CmdHelpHostProvision).
-		ValueParam(paramName, clitext.CmdParamHostProvisionName, false).
+		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
 		})
@@ -267,7 +255,7 @@ func recordProvisioned(provisioned state.Host) func(*state.Host) error {
 func hostRmVerb(store *state.State) contracts.Cmd {
 	return contracts.New("host", "rm").
 		Help(clitext.CmdHelpHostRm).
-		ValueParam(paramName, clitext.CmdParamHostRmName, false).
+		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(forgetHost(store, in))
 		})

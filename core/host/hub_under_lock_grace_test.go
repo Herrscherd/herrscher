@@ -28,7 +28,7 @@ func TestUnderLockRetirementsShareOneGraceInReconcile(t *testing.T) {
 			return st.SetArchived(sess.Name, true)
 		}
 		for _, name := range names {
-			if err := st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+			if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 				t.Fatal(err)
 			}
 			finished := make(chan struct{})

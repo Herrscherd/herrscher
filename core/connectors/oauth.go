@@ -5,19 +5,21 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"path/filepath"
+	"os"
 	"strings"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const reserveSuffix = ".reserve"
 
 // ErrSignInNameBusy reports a sign in of a name that another connection holds now, before it has recorded the instance.
-var ErrSignInNameBusy = errors.New("another sign in of this name is in progress: try again once it ends")
+var ErrSignInNameBusy = localized.NewSentinel(clitext.HostFaultOAuthNameBusy, "another sign in of this name is in progress: try again once it ends")
 
 // OAuthPages are the texts of the page the browser gets after the provider redirects to the host.
 type OAuthPages struct {
@@ -26,10 +28,10 @@ type OAuthPages struct {
 }
 
 // ErrRemoveAgain reports a remove whose tokens were already dropped when the connector failed to forget its own files: running remove again finishes it.
-var ErrRemoveAgain = errors.New("the tokens of this instance are already dropped: run remove again to finish")
+var ErrRemoveAgain = localized.NewSentinel(clitext.HostFaultRemoveAgain, "the tokens of this instance are already dropped: run remove again to finish")
 
 // ErrClientIDMissing reports a browser sign in or a token refresh of an instance whose client ID setting is empty: the operator fills it in.
-var ErrClientIDMissing = errors.New("the client ID of this instance is missing: fill in its client_id setting")
+var ErrClientIDMissing = localized.NewSentinel(clitext.HostFaultOAuthClientID, "the client ID of this instance is missing: fill in its client_id setting")
 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
@@ -139,22 +141,31 @@ func (s Service) endpointOf(instance Instance) (contracts.OAuthEndpoint, error) 
 	return endpoint, nil
 }
 
-func (s Service) reservePath(name contracts.ConnectorName) string {
-	return filepath.Join(s.catalog.dir, s.catalog.family+"."+name.String()+reserveSuffix)
+func (s Service) reserveFile(name contracts.ConnectorName) string {
+	return s.catalog.family + "." + name.String() + reserveSuffix
 }
 
 func (s Service) reserveName(name contracts.ConnectorName) (func(), error) {
 	if err := s.catalog.Ensure(); err != nil {
 		return nil, err
 	}
-	release, reserved, err := filelock.TryAcquireAndRemove(s.reservePath(name))
+	root, err := os.OpenRoot(s.catalog.dir)
 	if err != nil {
 		return nil, err
 	}
-	if !reserved {
-		return nil, ErrSignInNameBusy
+	release, reserved, err := filelock.TryAcquireAndRemoveIn(root, s.reserveFile(name))
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
 	}
-	return release, nil
+	if !reserved {
+		return nil, errors.Join(ErrSignInNameBusy, root.Close())
+	}
+	return func() {
+		release()
+		if closeErr := root.Close(); closeErr != nil {
+			slog.Warn("close the sign in reservation root", "err", closeErr)
+		}
+	}, nil
 }
 
 func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool) {

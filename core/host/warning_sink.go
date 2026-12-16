@@ -2,7 +2,6 @@ package host
 
 import (
 	"bytes"
-	"errors"
 	"io"
 	"log/slog"
 	"slices"
@@ -10,6 +9,8 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -21,8 +22,8 @@ const (
 )
 
 var (
-	errWarningAbandoned = errors.New("the warning writer stayed blocked: the warning was lost")
-	errWarningLate      = errors.New("the warning writer stayed blocked: the warning is not confirmed")
+	errWarningAbandoned = localized.NewSentinel(clitext.HostFaultWarningAbandoned, "the warning writer stayed blocked: the warning was lost")
+	errWarningLate      = localized.NewSentinel(clitext.HostFaultWarningLate, "the warning writer stayed blocked: the warning is not confirmed")
 )
 
 type warningAwait func(budget <-chan struct{}) error
@@ -101,7 +102,7 @@ func newWarningSink(messages *hostMessages, out io.Writer, lostLine func(lost in
 		commands:     make(chan func(), warningCommandLimit),
 		finished:     make(chan struct{}),
 		budget:       warningWriteBudget,
-		stillRunning: func() string { return messages.text(i18n.English, "warn.write_still_running", nil) },
+		stillRunning: func() string { return messages.text(i18n.English, msgWarnWriteStillRunning, nil) },
 		log:          boundedLog{logger: logger},
 	}
 	created.idleWait = created.budget

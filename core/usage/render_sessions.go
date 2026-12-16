@@ -34,7 +34,7 @@ func sessionTokenTable(rows []SessionRow, text *renderer) []string {
 	estimated := false
 	for _, row := range shownSessions(rows) {
 		injected := perTurnCell(text, row.Injection, clitext.SpendInjectedTokens)
-		outputs := perTurnCell(text, row.Outputs, clitext.SpendToolOutputEstimate)
+		outputs := perTurnCell(text, row.Outputs, clitext.SpendInjectedTokens)
 		estimated = estimated || injected.sized || outputs.sized
 		table.Add("  "+termpaint.Escape(row.Session).String(), formatTokens(text.lang, row.Tokens.Total(), text), injected.text, outputs.text)
 	}
@@ -64,7 +64,7 @@ func sessionToolTable(tools []ToolRow, text *renderer) []string {
 		return nil
 	}
 	table := &termpaint.Table{Right: map[int]bool{1: true, 2: true}}
-	table.Add(text.dimRow(text.text(clitext.SpendColTool, nil), text.text(clitext.SpendColCalls, nil), text.text(clitext.SpendColToolSize, nil))...)
+	table.Add(text.dimRow(text.text(clitext.SpendColTool, nil), text.text(clitext.SpendColCalls, nil), text.text(clitext.SpendColVolume, nil))...)
 	for _, tool := range tools[:min(len(tools), shownToolRows)] {
 		table.Add("  "+termpaint.Escape(tool.Tool).String(), toolCallsCell(tool, text), toolSizeCell(tool, text))
 	}
@@ -86,7 +86,7 @@ func toolSizeCell(tool ToolRow, text *renderer) string {
 	if tool.Calls == 0 {
 		return text.text(clitext.SpendNotSized, nil)
 	}
-	return text.text(clitext.SpendToolOutputEstimate, clitext.Params{clitext.ParamTokens: formatTokens(text.lang, tool.Tokens, text)})
+	return text.text(clitext.SpendInjectedTokens, clitext.Params{clitext.ParamTokens: formatTokens(text.lang, tool.Tokens, text)})
 }
 
 func shownSessions(rows []SessionRow) []SessionRow {

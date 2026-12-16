@@ -7,10 +7,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -63,12 +62,12 @@ func (l lineage) treeName(root string) string {
 
 func (s Service) lineage(ctx context.Context) (lineage, error) {
 	journal := s.catalog.Journal()
-	release, err := journal.lock(ctx)
+	dir, release, err := journal.lock(ctx)
 	if err != nil {
 		return lineage{}, err
 	}
 	defer release()
-	records, err := journal.loadLineage()
+	records, err := journal.loadLineage(dir)
 	if err != nil {
 		return lineage{}, err
 	}
@@ -92,7 +91,7 @@ func (s Service) lineage(ctx context.Context) (lineage, error) {
 		}
 	}
 	if changed {
-		if err := journal.saveLineage(records); err != nil {
+		if err := journal.saveLineage(dir, records); err != nil {
 			return lineage{}, err
 		}
 	}
@@ -109,9 +108,9 @@ func parentIdentity(parent string, byName map[string]string) string {
 	return goneParentPrefix + parent
 }
 
-func (j Journal) loadLineage() (map[string]lineageRecord, error) {
+func (j Journal) loadLineage(root *os.Root) (map[string]lineageRecord, error) {
 	records := make(map[string]lineageRecord)
-	raw, err := os.ReadFile(filepath.Clean(filepath.Join(j.dir, lineageFile)))
+	raw, err := root.ReadFile(lineageFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return records, nil
 	}
@@ -125,10 +124,10 @@ func (j Journal) loadLineage() (map[string]lineageRecord, error) {
 	return records, nil
 }
 
-func (j Journal) saveLineage(records map[string]lineageRecord) error {
+func (j Journal) saveLineage(root *os.Root, records map[string]lineageRecord) error {
 	raw, err := json.Marshal(records)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(filepath.Join(j.dir, lineageFile), raw, fileMode)
+	return atomicfile.WriteIn(root, lineageFile, raw, fileMode)
 }

@@ -4,9 +4,9 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -14,6 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 //go:embed locales/en.json locales/fr.json
@@ -36,6 +38,8 @@ const (
 )
 
 const nilErrorText = "<nil>"
+
+type messageKey string
 
 type hostMessages struct {
 	catalog    func() (*i18n.Catalog, error)
@@ -65,33 +69,82 @@ func (m *Messages) Localize(cliMessages *clitext.Messages, lang i18n.Language, e
 }
 
 func buildHostCatalog() (*i18n.Catalog, error) {
-	sub, err := fs.Sub(hostLocales, "locales")
-	if err != nil {
-		return nil, err
-	}
-	return i18n.NewCatalog(slog.Default(), sub)
+	return language.LoadCatalog(slog.Default(), hostLocales)
 }
 
-func effectiveLanguage(lang i18n.Language) i18n.Language {
-	if lang != i18n.English && lang != i18n.French {
-		return i18n.English
-	}
-	return lang
-}
-
-func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {
-	lang = effectiveLanguage(lang)
-	params = renderableParams(m, lang, params)
+func (m *hostMessages) Text(lang i18n.Language, key localized.Key, params localized.Params) (string, error) {
+	lang = language.Effective(lang)
+	phrase, causes := splitCauses(params)
 	catalog, err := m.catalog()
 	if err != nil {
-		slog.Error("host message catalog unavailable", "key", key, "err", err)
-		return err.Error()
+		return "", err
 	}
-	text, err := catalog.Message(lang, key, params)
+	rendered := lang
+	text, err := catalog.Message(lang, string(key), phrase)
 	if err != nil && lang != i18n.English {
 		slog.Error("host message does not render, using english", "key", key, "lang", lang.String(), "err", err)
-		text, err = catalog.Message(i18n.English, key, params)
+		rendered = i18n.English
+		text, err = catalog.Message(rendered, string(key), phrase)
 	}
+	if err != nil {
+		return text, err
+	}
+	return text + m.causesDetail(rendered, lang, causes), nil
+}
+
+func splitCauses(params localized.Params) (localized.Params, []any) {
+	phrase := make(localized.Params, len(params))
+	var causes []any
+	for _, name := range slices.Sorted(maps.Keys(params)) {
+		value := params[name]
+		if isCauseValue(name, value) {
+			causes = append(causes, value)
+			continue
+		}
+		phrase[name] = value
+	}
+	return phrase, causes
+}
+
+func isCauseValue(name string, value any) bool {
+	switch typed := value.(type) {
+	case error:
+		return true
+	case string:
+		return name == detailParam && typed != ""
+	}
+	return false
+}
+
+func (m *hostMessages) causesDetail(phraseLang, causeLang i18n.Language, causes []any) string {
+	var detail strings.Builder
+	for _, cause := range causes {
+		detail.WriteString(m.causeSeparator(phraseLang))
+		detail.WriteString(causeDetailText(m, causeLang, cause))
+	}
+	return detail.String()
+}
+
+func causeDetailText(messages *hostMessages, lang i18n.Language, cause any) string {
+	switch typed := cause.(type) {
+	case string:
+		return typed
+	case error:
+		return errorTextIn(messages, lang, typed)
+	}
+	return ""
+}
+
+func (m *hostMessages) causeSeparator(lang i18n.Language) string {
+	text, err := m.gitRefusal.Text(lang, clitext.DetailCause, nil)
+	if err != nil {
+		return ": "
+	}
+	return text
+}
+
+func (m *hostMessages) text(lang i18n.Language, key messageKey, params map[string]any) string {
+	text, err := m.Text(lang, catalogKey(key), params)
 	if err != nil {
 		slog.Error("host message does not render in english", "key", key, "err", err)
 		return err.Error()
@@ -99,51 +152,53 @@ func (m *hostMessages) text(lang i18n.Language, key string, params map[string]an
 	return text
 }
 
-func (m *hostMessages) plain(lang i18n.Language, key string) (string, error) {
+func (m *hostMessages) plain(lang i18n.Language, key messageKey) (string, error) {
 	catalog, err := m.catalog()
 	if err != nil {
 		return "", err
 	}
-	text, err := catalog.Message(effectiveLanguage(lang), key, nil)
+	text, err := catalog.Message(language.Effective(lang), string(key), nil)
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(text) == "" || text == key {
+	if strings.TrimSpace(text) == "" || text == string(key) {
 		return "", errAccessRefusalTextUnavailable
 	}
 	return text, nil
 }
 
-func (d *sessionDriver) hostText(key string, params map[string]any) string {
+func (d *sessionDriver) hostText(key messageKey, params map[string]any) string {
 	return d.messages.text(d.textLanguage()(), key, params)
 }
 
 type hostWrapError struct {
-	messages *hostMessages
-	key      string
-	params   map[string]any
-	cause    error
+	failure *localized.Error
 }
 
-func (e *hostWrapError) Error() string {
-	if e == nil {
+func (w *hostWrapError) Error() string {
+	if w == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return w.failure.Error()
 }
 
-func (e *hostWrapError) Unwrap() error {
-	if e == nil {
+func (w *hostWrapError) Unwrap() error {
+	if w == nil {
 		return nil
 	}
-	return e.cause
+	return w.failure.Unwrap()
 }
 
-func (e *hostWrapError) render(messages *hostMessages, lang i18n.Language) string {
-	params := make(map[string]any, len(e.params)+1)
-	maps.Copy(params, e.params)
-	params[detailParam] = errorTextIn(messages, lang, e.cause)
-	return messages.text(lang, e.key, params)
+func (w *hostWrapError) Key() localized.Key {
+	return w.failure.Key()
+}
+
+func (w *hostWrapError) render(_ *hostMessages, lang i18n.Language) string {
+	text, err := w.failure.Render(lang)
+	if err != nil {
+		return err.Error()
+	}
+	return text
 }
 
 type localizableError interface {
@@ -185,6 +240,8 @@ func localizedPart(messages *hostMessages, lang i18n.Language, err error) (strin
 func isNilLocalizable(localizable localizableError) bool {
 	switch typed := localizable.(type) {
 	case *hostWrapError:
+		return typed == nil
+	case *hostRefusalError:
 		return typed == nil
 	case *hostNameRequiredError:
 		return typed == nil
@@ -248,24 +305,17 @@ func isLocalized(err error) bool {
 	return found
 }
 
-func wrapHost(messages *hostMessages, cause error, key string, params map[string]any) error {
-	return &hostWrapError{messages: messages, key: key, params: params, cause: cause}
+func wrapHost(messages *hostMessages, cause error, key messageKey, params localized.Params) error {
+	detailed := make(localized.Params, len(params)+1)
+	maps.Copy(detailed, params)
+	if cause == nil {
+		detailed[detailParam] = ""
+	} else {
+		detailed[detailParam] = cause
+	}
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, catalogKey(key), detailed)}
 }
 
-func renderableParams(messages *hostMessages, lang i18n.Language, params map[string]any) map[string]any {
-	var out map[string]any
-	for key, value := range params {
-		err, isErr := value.(error)
-		if !isErr {
-			continue
-		}
-		if out == nil {
-			out = maps.Clone(params)
-		}
-		out[key] = errorTextIn(messages, lang, err)
-	}
-	if out == nil {
-		return params
-	}
-	return out
+func catalogKey(key messageKey) localized.Key {
+	return localized.Key(key)
 }

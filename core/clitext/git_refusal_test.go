@@ -20,6 +20,7 @@ func TestGitRefusalIsRenderedInEveryDeclaredLanguage(t *testing.T) {
 		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
 		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
 		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
+		gitenv.GlobalRedirectRefusalError{Option: "--git-dir"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	}
 	for _, refusal := range refusals {
@@ -53,6 +54,7 @@ func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
 		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
 		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
 		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
+		gitenv.GlobalRedirectRefusalError{Option: "--git-dir"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	} {
 		_, english, found := messages.GitRefusal(i18n.English, refusal)
@@ -65,5 +67,31 @@ func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
 func TestGitRefusalIgnoresAnErrorThatIsNotARefusal(t *testing.T) {
 	if _, _, found := NewMessages().GitRefusal(i18n.French, errors.New("plain")); found {
 		t.Fatal("a plain error was taken for a git refusal")
+	}
+}
+
+func TestGitRefusalNamesTheKeyOfEachRefusalType(t *testing.T) {
+	cases := []struct {
+		refusal error
+		key     Key
+	}{
+		{gitenv.UploadPackRefusalError{Key: "remote.origin.uploadpack"}, GitUploadPackRefused},
+		{gitenv.ConfigRefusalError{Key: "core.hooksPath"}, GitConfigRefused},
+		{gitenv.RecursionRefusalError{Option: "--recurse-submodules"}, GitRecursionRefused},
+		{gitenv.CommandConfigRefusalError{Verb: "fetch", Key: "remote.origin.uploadpack"}, GitCommandConfigRefused},
+		{gitenv.ProgramOptionRefusalError{Option: "--upload-pack"}, GitProgramOptionRefused},
+		{gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"}, GitOriginRefused},
+		{gitenv.UnknownGlobalOptionError{Option: "--future-opt"}, GitGlobalOptionRefused},
+		{gitenv.GlobalRedirectRefusalError{Option: "--git-dir"}, GitRedirectRefused},
+		{gitenv.UnknownVerbError{Verb: "frobnicate"}, GitVerbRefused},
+		{gitenv.EnvironmentConfigRefusalError{Key: "GIT_CONFIG_PARAMETERS"}, GitEnvironmentRefused},
+		{gitenv.WorktreeRedirectError{}, GitWorktreeRefused},
+		{gitenv.SettingsError{Err: errors.New("boom")}, GitSettingsUnreadable},
+	}
+	for _, c := range cases {
+		found, ok := findGitRefusal(fmt.Errorf("git commit: %w", c.refusal))
+		if !ok || found.key != c.key {
+			t.Fatalf("%T key = %q, want %q", c.refusal, found.key, c.key)
+		}
 	}
 }

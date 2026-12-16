@@ -33,13 +33,13 @@ func TestWarningFollowsALiveLanguageChange(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
 	params := map[string]any{nameParam: "digest", detailParam: "boom"}
 	var printed bytes.Buffer
-	warnLive(newHostMessages(), &printed, live.Get, "warn.session_start", params)
+	warnLive(newHostMessages(), &printed, live.Get, msgWarnSessionStart, params)
 	english := printed.String()
 	printed.Reset()
 	live.set(i18n.French)
-	warnLive(newHostMessages(), &printed, live.Get, "warn.session_start", params)
+	warnLive(newHostMessages(), &printed, live.Get, msgWarnSessionStart, params)
 	french := printed.String()
-	wantFrench := newHostMessages().text(i18n.French, "warn.session_start", params)
+	wantFrench := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
 	if english == french {
 		t.Fatalf("the warning did not change after the operator switched to french: %q", french)
 	}
@@ -62,7 +62,7 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 		t.Fatalf("PutSchedule: %v", err)
 	}
 	live.set(i18n.French)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"schedule", "rm", "--name", "digest"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "rm", "--name", "digest"}))
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	options := Options{DefaultCmd: "banyan", live: live}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
-	if _, err := setLang.Run(t.Context(), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
+	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
@@ -94,7 +94,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"schedule", "rm", "--name", "digest"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "rm", "--name", "digest"}))
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
 	}
@@ -117,10 +117,10 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 		t.Fatal(err)
 	}
 	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
-	if _, err := setLang.Run(t.Context(), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
+	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"commands"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(t.Context()), []string{"commands"}))
 	if err != nil {
 		t.Fatalf("commands: %v", err)
 	}
@@ -159,8 +159,8 @@ func TestHubWarningFollowsALiveLanguageChange(t *testing.T) {
 	h.roleNames()
 	french := printed.String()
 	params := map[string]any{nameParam: "bob", roleParam: "other-ghost"}
-	wantFrench := newHostMessages().text(i18n.French, "warn.role_undefined", params)
-	wantEnglish := newHostMessages().text(i18n.English, "warn.role_undefined", params)
+	wantFrench := newHostMessages().text(i18n.French, msgWarnRoleUndefined, params)
+	wantEnglish := newHostMessages().text(i18n.English, msgWarnRoleUndefined, params)
 	if english == "" {
 		t.Fatalf("no warning for an undefined role before the language change")
 	}
@@ -174,7 +174,7 @@ func TestHubWarningFollowsALiveLanguageChange(t *testing.T) {
 
 func missingScheduleRemoval(t *testing.T, disp dispatcher, name string) string {
 	t.Helper()
-	_, err := disp.Dispatch(t.Context(), []string{"schedule", "rm", "--name", name})
+	_, err := disp.Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "rm", "--name", name})
 	if err == nil {
 		t.Fatalf("schedule rm %s succeeded, want a not-found error", name)
 	}
@@ -213,7 +213,7 @@ func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"s1", "s2"} {
-		if err := st.AddSession(state.Session{Name: name}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name}, nil); err != nil {
 			t.Fatalf("AddSession %s: %v", name, err)
 		}
 	}
@@ -249,7 +249,7 @@ func compactNoticeLine(t *testing.T, lang i18n.Language) string {
 	if err == nil {
 		t.Fatal("the malformed compaction frame decoded without error")
 	}
-	return newHostMessages().text(lang, "warn.session_compaction_notice", map[string]any{nameParam: "s1", detailParam: err}) + "\n"
+	return newHostMessages().text(lang, msgWarnSessionCompactionNotice, map[string]any{nameParam: "s1", detailParam: err}) + "\n"
 }
 
 func decodeMalformedCompactFrame(t *testing.T, d *sessionDriver) {
@@ -261,7 +261,7 @@ func decodeMalformedCompactFrame(t *testing.T, d *sessionDriver) {
 
 func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "s1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
@@ -287,7 +287,7 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 
 func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "s1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
@@ -312,9 +312,9 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 func TestWrappedErrorDetailRendersInFrench(t *testing.T) {
 	wrapped := fmt.Errorf("reprise refusée: %w", errors.New("disque plein"))
 	params := map[string]any{nameParam: "digest", detailParam: wrapped}
-	french := newHostMessages().text(i18n.French, "warn.session_start", params)
-	english := newHostMessages().text(i18n.English, "warn.session_start", params)
-	want := newHostMessages().text(i18n.French, "warn.session_start", map[string]any{nameParam: "digest", detailParam: wrapped.Error()})
+	french := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
+	english := newHostMessages().text(i18n.English, msgWarnSessionStart, params)
+	want := newHostMessages().text(i18n.French, msgWarnSessionStart, map[string]any{nameParam: "digest", detailParam: wrapped.Error()})
 	if french != want {
 		t.Fatalf("a wrapped error printed %q in french, want %q", french, want)
 	}
@@ -324,14 +324,14 @@ func TestWrappedErrorDetailRendersInFrench(t *testing.T) {
 }
 
 func TestWrapHostErrorRendersInFrench(t *testing.T) {
-	wrapped := wrapHost(newHostMessages(), errors.New("disque plein"), "session.go_live", map[string]any{nameParam: "digest"})
+	wrapped := wrapHost(newHostMessages(), errors.New("disque plein"), msgSessionGoLive, map[string]any{nameParam: "digest"})
 	if errorTextIn(newHostMessages(), i18n.French, wrapped) == errorTextIn(newHostMessages(), i18n.English, wrapped) {
 		t.Fatalf("the wrapped error renders the same in both languages: %q", errorTextIn(newHostMessages(), i18n.French, wrapped))
 	}
 	params := map[string]any{nameParam: "digest", detailParam: wrapped}
-	french := newHostMessages().text(i18n.French, "warn.session_start", params)
-	english := newHostMessages().text(i18n.English, "warn.session_start", params)
-	want := newHostMessages().text(i18n.French, "warn.session_start", map[string]any{nameParam: "digest", detailParam: errorTextIn(newHostMessages(), i18n.French, wrapped)})
+	french := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
+	english := newHostMessages().text(i18n.English, msgWarnSessionStart, params)
+	want := newHostMessages().text(i18n.French, msgWarnSessionStart, map[string]any{nameParam: "digest", detailParam: errorTextIn(newHostMessages(), i18n.French, wrapped)})
 	if french != want {
 		t.Fatalf("a wrapHost error printed %q in french, want %q", french, want)
 	}
@@ -350,8 +350,8 @@ func TestTypedNilErrorParamRendersAsNil(t *testing.T) {
 	for _, typedNil := range []error{nilErr, nilWrap} {
 		params := map[string]any{nameParam: "digest", detailParam: typedNil}
 		for _, lang := range []i18n.Language{i18n.French, i18n.English} {
-			got := newHostMessages().text(lang, "warn.session_start", params)
-			want := newHostMessages().text(lang, "warn.session_start", map[string]any{nameParam: "digest", detailParam: "<nil>"})
+			got := newHostMessages().text(lang, msgWarnSessionStart, params)
+			want := newHostMessages().text(lang, msgWarnSessionStart, map[string]any{nameParam: "digest", detailParam: "<nil>"})
 			if got != want {
 				t.Fatalf("a typed nil %T printed %q in %v, want %q", typedNil, got, lang, want)
 			}
@@ -362,7 +362,7 @@ func TestTypedNilErrorParamRendersAsNil(t *testing.T) {
 func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := st.AddSession(state.Session{Name: name, Incarnation: name}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
 			t.Fatalf("AddSession: %v", err)
 		}
 	}
@@ -386,7 +386,7 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 
 func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "revue", Incarnation: "incarnation", Language: "en"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Incarnation: "incarnation", Language: "en"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.French)
@@ -395,8 +395,8 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	h.language = live.Get
 	h.reconcile(context.Background())
 	params := map[string]any{nameParam: "revue", detailParam: errNoRuntimeLayout}
-	want := newHostMessages().text(i18n.English, "warn.session_start", params)
-	french := newHostMessages().text(i18n.French, "warn.session_start", params)
+	want := newHostMessages().text(i18n.English, msgWarnSessionStart, params)
+	french := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
 	if want == french {
 		t.Fatal("the french and english session_start warnings are identical, the test proves nothing")
 	}

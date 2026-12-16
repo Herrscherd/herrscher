@@ -37,6 +37,7 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 
 	const sent = turnFrameHardLimit + 500
 	var accepted atomic.Int64
+	taken := make(chan struct{}, sent)
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {
@@ -44,12 +45,13 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 			select {
 			case fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}:
 				accepted.Add(1)
+				taken <- struct{}{}
 			case <-stop:
 				return
 			}
 		}
 	}()
-	awaitReaderState(t, "the reader to take the frames up to the ceiling", func() bool {
+	awaitSignal(t, taken, "the reader took the frames up to the ceiling", func() bool {
 		return accepted.Load() >= int64(turnFrameHardLimit)
 	})
 	select {
@@ -60,22 +62,11 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("the compaction stayed blocked at the turn queue ceiling")
 	}
-	awaitReaderState(t, "the reader to stop on the full channel", func() bool {
+	awaitSignal(t, taken, "the reader stopped on the full channel", func() bool {
 		return len(fromBridge) == cap(fromBridge)
 	})
 	if got := accepted.Load(); got > int64(turnFrameHardLimit+cap(fromBridge)) {
 		t.Fatalf("%d frames accepted during an unanswered compaction, want at most %d: the backlog has no ceiling", got, turnFrameHardLimit+cap(fromBridge))
-	}
-}
-
-func awaitReaderState(t *testing.T, what string, condition func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(time.Millisecond)
 	}
 }
 

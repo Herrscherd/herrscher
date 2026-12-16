@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/route"
 )
@@ -139,7 +141,8 @@ func commandGolden(t *testing.T) string {
 		fmt.Fprintln(&b, goldenDecisionLine(reg, key, paths[key], holders))
 	}
 	for _, role := range goldenRoleNames() {
-		fmt.Fprintf(&b, "describe\t%s\t%s\n", goldenRoleName(role), strings.ReplaceAll(authz.Describe(role), "\n", " | "))
+		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role))
+		fmt.Fprintf(&b, "describe\t%s\t%s\n", goldenRoleName(role), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDaemonLine(key, paths[key]))

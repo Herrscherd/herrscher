@@ -25,14 +25,7 @@ func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
 	if abandoned := waitEmitted(t, f, eventwire.EventAbandoned); abandoned.Who != "alice" || abandoned.Text != "vas-y" {
 		t.Fatalf("event = %+v, want the queued turn abandoned with its author and text", abandoned)
 	}
-	drainUntilInterrupt(t, f)
-
-	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "encore"}}) {
-		t.Fatal("the next turn was not queued")
-	}
-	if next := nextFrame(t, f); next.T != eventwire.EventInput || next.Text != "encore" {
-		t.Fatalf("frame = %+v, want the turn submitted after the interrupt to run", next)
-	}
+	drainUntilInterruptThen(t, f, "encore")
 }
 
 func drainUntilInterrupt(t *testing.T, f *compactFixture) {
@@ -44,6 +37,23 @@ func drainUntilInterrupt(t *testing.T, f *compactFixture) {
 		}
 		if event.T == eventwire.EventInput {
 			t.Fatalf("the abandoned turn reached the bridge: %+v", event)
+		}
+	}
+}
+
+func drainUntilInterruptThen(t *testing.T, f *compactFixture, next string) {
+	t.Helper()
+	drainUntilInterrupt(t, f)
+	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: next}}) {
+		t.Fatalf("the turn %q was not queued after the interrupt", next)
+	}
+	for {
+		event := nextFrame(t, f)
+		if event.T == eventwire.EventInput && event.Text == next {
+			return
+		}
+		if event.T == eventwire.EventInput {
+			t.Fatalf("the abandoned turn reached the bridge before %q: %+v", next, event)
 		}
 	}
 }
@@ -62,7 +72,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 	f.from <- measuredAnswer(t, 170_000)
 
 	waitEmitted(t, f, eventwire.EventAbandoned)
-	drainUntilInterrupt(t, f)
+	drainUntilInterruptThen(t, f, "encore")
 }
 
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {

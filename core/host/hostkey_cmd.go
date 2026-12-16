@@ -28,7 +28,7 @@ const (
 )
 
 func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("host", "trust").
+	return contracts.New("host", "trust").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostTrust).
 		ValueParam(paramName, clitext.CmdParamHostSetName, false).
 		ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false).
@@ -38,7 +38,7 @@ func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 }
 
 func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("host", "set").
+	return contracts.New("host", "set").Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostSet).
 		ValueParam(paramName, clitext.CmdParamHostSetName, false).
 		ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).

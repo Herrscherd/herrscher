@@ -18,7 +18,7 @@ import (
 )
 
 func approveListVerb(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
-	return contracts.New(nsApprove, "list").
+	return contracts.New(nsApprove, "list").Reads().
 		Help(clitext.CmdHelpApproveList).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			visible := func(string) bool { return true }
@@ -53,7 +53,7 @@ func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []
 }
 
 func approveAllowVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) contracts.Cmd {
-	return contracts.New(nsApprove, verbAllow).
+	return contracts.New(nsApprove, verbAllow).Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveAllow).
 		ValueParam("id", clitext.CmdParamApproveAllowID, false).
 		Param(paramSession, clitext.CmdParamApproveAllowSession, false).
@@ -77,7 +77,7 @@ func approveAllowVerb(cliMessages *clitext.Messages, lang languageSource, approv
 }
 
 func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) contracts.Cmd {
-	return contracts.New(nsApprove, verbDeny).
+	return contracts.New(nsApprove, verbDeny).Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveDeny).
 		ValueParam("id", clitext.CmdParamApproveAllowID, false).
 		ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false).

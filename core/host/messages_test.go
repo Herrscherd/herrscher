@@ -118,7 +118,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgForkNotTaken):                    {"Name", "Position"},
 		string(msgForkNotResumed):                  {"Name"},
 		string(msgSessionNotCheckpointable):        {"Name"},
-		string(msgSessionRefused):                  {"Name"},
 		string(msgSessionTurnInFlight):             {"Name"},
 		string(msgCheckpointIndex):                 {"Got"},
 		string(msgCommandSocketDecode):             nil,
@@ -393,6 +392,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgAccessRefusalIdentityUnlinked):   nil,
 		string(msgAccessRefusalGeneric):            nil,
 		string(msgAccessRefusalNameTaken):          nil,
+		string(msgSessionChoiceRefused):            {"Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

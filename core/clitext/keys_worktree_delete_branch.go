@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the worktree delete-branch command.
 const (
 	CmdWorktreeDeleteBranchHelp      = "cli.help.cmd.worktree.delete_branch"
 	CmdParamWorktreeDeleteBranchName = "cli.help.param.worktree.delete_branch.branch"

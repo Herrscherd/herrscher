@@ -72,14 +72,12 @@ func TestLocalBranchesFormatsTheResolvedCommitNotTheBaseName(t *testing.T) {
 	commit := strings.TrimSpace(runGit(t, dir, "rev-parse", "refs/heads/main"))
 
 	var formatted []string
-	original := aheadBehindAtom
-	aheadBehindAtom = func(arg string) string {
+	recordAtom := func(arg string) string {
 		formatted = append(formatted, arg)
-		return original(arg)
+		return aheadBehindAtom(arg)
 	}
-	t.Cleanup(func() { aheadBehindAtom = original })
 
-	if _, _, err := LocalBranches(t.Context(), dir, odd); err != nil {
+	if _, _, err := localBranches(t.Context(), dir, odd, recordAtom); err != nil {
 		t.Fatal(err)
 	}
 	if len(formatted) == 0 {
@@ -105,11 +103,8 @@ func TestLocalBranchesFallsBackToRevListWhenAheadBehindIsUnavailable(t *testing.
 		t.Fatal(err)
 	}
 
-	original := aheadBehindAtom
-	aheadBehindAtom = func(string) string { return "%(no-such-atom)" }
-	t.Cleanup(func() { aheadBehindAtom = original })
-
-	fallback, fallbackTruncated, err := LocalBranches(t.Context(), dir, "main")
+	noSuchAtom := func(string) string { return "%(no-such-atom)" }
+	fallback, fallbackTruncated, err := localBranches(t.Context(), dir, "main", noSuchAtom)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,11 +9,11 @@ import (
 )
 
 // Distance returns how many commits HEAD of the worktree at dir has beyond base (ahead) and how many base has beyond HEAD (behind).
-func Distance(ctx context.Context, dir, base string) (ahead, behind int, err error) {
+func Distance(ctx context.Context, dir, base string) (int, int, error) {
 	return countDistance(ctx, dir, base, "HEAD")
 }
 
-func countDistance(ctx context.Context, dir, base, head string) (ahead, behind int, err error) {
+func countDistance(ctx context.Context, dir, base, head string) (int, int, error) {
 	out, err := gitRaw(ctx, dir, "rev-list", "--left-right", "--count", base+"..."+head)
 	if err != nil {
 		return 0, 0, err
@@ -22,10 +22,12 @@ func countDistance(ctx context.Context, dir, base, head string) (ahead, behind i
 	if len(counts) != distanceFields {
 		return 0, 0, fmt.Errorf("%w: distance from %s: %q", ErrGit, base, out)
 	}
-	if behind, err = strconv.Atoi(counts[0]); err != nil {
+	behind, err := strconv.Atoi(counts[0])
+	if err != nil {
 		return 0, 0, fmt.Errorf("%w: behind of %s: %w", ErrGit, base, err)
 	}
-	if ahead, err = strconv.Atoi(counts[1]); err != nil {
+	ahead, err := strconv.Atoi(counts[1])
+	if err != nil {
 		return 0, 0, fmt.Errorf("%w: ahead of %s: %w", ErrGit, base, err)
 	}
 	return ahead, behind, nil

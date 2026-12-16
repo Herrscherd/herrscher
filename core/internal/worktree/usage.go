@@ -2,7 +2,6 @@ package worktree
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"path/filepath"
 	"sync/atomic"
@@ -26,9 +25,9 @@ type EntryBudget struct {
 }
 
 // NewEntryBudget returns a budget of n entries.
-func NewEntryBudget(n int64) *EntryBudget {
+func NewEntryBudget(size int64) *EntryBudget {
 	budget := &EntryBudget{}
-	budget.left.Store(n)
+	budget.left.Store(size)
 	return budget
 }
 
@@ -38,37 +37,56 @@ func (b *EntryBudget) take() bool {
 
 // DiskUsage sums the sizes of the regular files under root, without following symbolic links. It stops after maxEntries entries of its own or once budget is spent, and then reports an incomplete size; it stops with the context's error when ctx is done.
 func DiskUsage(ctx context.Context, root string, maxEntries int, budget *EntryBudget) (Usage, error) {
-	usage := Usage{Complete: true}
-	visited := 0
+	walk := &usageWalk{root: root, maxEntries: maxEntries, budget: budget, usage: Usage{Complete: true}}
 	err := filepath.WalkDir(root, func(path string, dirent fs.DirEntry, err error) error {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
-		if err != nil {
-			if path == root {
-				return err
-			}
-			usage.Complete = false
-			return nil
-		}
-		visited++
-		if visited > maxEntries || !budget.take() {
-			usage.Complete = false
-			return fs.SkipAll
-		}
-		if !dirent.Type().IsRegular() {
-			return nil
-		}
-		info, err := dirent.Info()
-		if err != nil {
-			usage.Complete = false
-			return nil
-		}
-		usage.Bytes += info.Size()
-		return nil
+		return walk.visit(ctx, path, dirent, err)
 	})
-	if err != nil && !errors.Is(err, fs.SkipAll) {
-		return usage, err
+	return walk.usage, err
+}
+
+type usageWalk struct {
+	root       string
+	maxEntries int
+	budget     *EntryBudget
+	visited    int
+	usage      Usage
+}
+
+func (walk *usageWalk) visit(ctx context.Context, path string, dirent fs.DirEntry, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
 	}
-	return usage, nil
+	if err != nil {
+		return walk.unreadable(path, err)
+	}
+	if !walk.admit() {
+		walk.usage.Complete = false
+		return fs.SkipAll
+	}
+	if dirent.Type().IsRegular() {
+		walk.addSize(dirent)
+	}
+	return nil
+}
+
+func (walk *usageWalk) unreadable(path string, err error) error {
+	if path == walk.root {
+		return err
+	}
+	walk.usage.Complete = false
+	return nil
+}
+
+func (walk *usageWalk) admit() bool {
+	walk.visited++
+	return walk.visited <= walk.maxEntries && walk.budget.take()
+}
+
+func (walk *usageWalk) addSize(dirent fs.DirEntry) {
+	info, err := dirent.Info()
+	if err != nil {
+		walk.usage.Complete = false
+		return
+	}
+	walk.usage.Bytes += info.Size()
 }

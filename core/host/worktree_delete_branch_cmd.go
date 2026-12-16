@@ -39,6 +39,9 @@ func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, s
 			if refusal.key != "" {
 				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
 			}
+			if err := gitref.CheckBranch(branch); err != nil {
+				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeDeleteBranchBadName}, clitext.WorktreeDeleteBranchBadName, clitext.Params{clitext.ParamName: escapeLine(branch)})
+			}
 			key, err := deleteMergedBranch(ctx, dir, branch)
 			if err != nil {
 				return contracts.Result{}, err
@@ -52,9 +55,6 @@ func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, s
 }
 
 func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, error) {
-	if err := gitref.CheckBranch(name); err != nil {
-		return clitext.WorktreeDeleteBranchBadName, nil
-	}
 	base, err := sessiondiff.ResolveBase(ctx, dir)
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return clitext.WorktreeDeleteBranchNoBase, nil

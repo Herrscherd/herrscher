@@ -258,7 +258,8 @@ func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *bas
 	}
 	entry.Size, entry.SizeComplete = &usage.Bytes, &usage.Complete
 	if candidate.session == nil {
-		freeSince, err := sessiondiff.HeadTime(ctx, candidate.path)
+		var freeSince int64
+		freeSince, err = sessiondiff.HeadTime(ctx, candidate.path)
 		if err != nil {
 			return entry, err
 		}

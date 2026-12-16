@@ -93,13 +93,9 @@ func TestWorktreeDeleteBranchRefusesABranchCheckedOutInAWorktree(t *testing.T) {
 }
 
 func TestWorktreeDeleteBranchRefusesANameThatIsNotAValidRef(t *testing.T) {
-	workspace, _ := branchesFixture(t)
-	repo := filepath.Join(workspace, "work")
-	for _, name := range []string{"alpha@{0}", "alpha~1"} {
-		key, err := deleteMergedBranch(t.Context(), repo, name)
-		if err != nil || key != clitext.WorktreeDeleteBranchBadName {
-			t.Fatalf("deleteMergedBranch(%q) = %q, %v, want %q", name, key, err, clitext.WorktreeDeleteBranchBadName)
-		}
+	_, st := branchesFixture(t)
+	for _, name := range []string{"alpha@{0}", "alpha~1", "HEAD"} {
+		assertLocalizedRefusal(t, deleteBranch(t, deleteBranchRegistry(t, st), name), clitext.WorktreeDeleteBranchBadName, name)
 	}
 }
 
@@ -137,16 +133,6 @@ func TestWorktreeDeleteBranchRefusesTheBranchOfTheMainCheckout(t *testing.T) {
 	key, err := deleteMergedBranch(t.Context(), repo, "main")
 	if err != nil || key != clitext.WorktreeDeleteBranchCheckedOut {
 		t.Fatalf("deleteMergedBranch(main) = %q, %v, want %q", key, err, clitext.WorktreeDeleteBranchCheckedOut)
-	}
-}
-
-func TestWorktreeDeleteBranchRefusesHEADAsABranchName(t *testing.T) {
-	workspace, _ := branchesFixture(t)
-	repo := filepath.Join(workspace, "work")
-
-	key, err := deleteMergedBranch(t.Context(), repo, "HEAD")
-	if err != nil || key != clitext.WorktreeDeleteBranchBadName {
-		t.Fatalf("deleteMergedBranch(HEAD) = %q, %v, want %q", key, err, clitext.WorktreeDeleteBranchBadName)
 	}
 }
 

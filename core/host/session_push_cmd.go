@@ -55,9 +55,9 @@ func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *sta
 				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
 			}
 			if view.staleOriginHead {
-				warning, err := messages.Text(target.language, clitext.SessionPushStaleOriginHead, nil)
-				if err != nil {
-					return contracts.Result{}, err
+				warning, textErr := messages.Text(target.language, clitext.SessionPushStaleOriginHead, nil)
+				if textErr != nil {
+					return contracts.Result{}, textErr
 				}
 				view.Warnings = append(view.Warnings, warning)
 			}

@@ -17,10 +17,15 @@ func markOriginHeadStale(t *testing.T, repo string) {
 
 func assertBaseStaleRefusal(t *testing.T, err error, name string) {
 	t.Helper()
+	assertLocalizedRefusal(t, err, clitext.WorktreeBaseStale, name)
+}
+
+func assertLocalizedRefusal(t *testing.T, err error, key clitext.Key, name string) {
+	t.Helper()
 	if err == nil {
-		t.Fatal("verb succeeded, want the base_stale refusal")
+		t.Fatalf("verb succeeded, want the %s refusal", key)
 	}
-	want, textErr := clitext.NewMessages().Text(i18n.English, clitext.WorktreeBaseStale, clitext.Params{clitext.ParamName: name})
+	want, textErr := clitext.NewMessages().Text(i18n.English, key, clitext.Params{clitext.ParamName: name})
 	if textErr != nil {
 		t.Fatal(textErr)
 	}

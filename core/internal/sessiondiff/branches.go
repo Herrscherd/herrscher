@@ -15,7 +15,7 @@ const (
 	maxLocalBranches     = 500
 )
 
-var aheadBehindAtom = func(commit string) string {
+func aheadBehindAtom(commit string) string {
 	return "%(ahead-behind:" + commit + ")"
 }
 
@@ -36,8 +36,12 @@ func (b LocalBranch) IsMerged() bool {
 
 // LocalBranches returns up to maxLocalBranches local branches of the repository at dir, most recently committed first, each compared with base when base resolves to a commit, and whether the list was truncated.
 func LocalBranches(ctx context.Context, dir, base string) ([]LocalBranch, bool, error) {
+	return localBranches(ctx, dir, base, aheadBehindAtom)
+}
+
+func localBranches(ctx context.Context, dir, base string, atom func(string) string) ([]LocalBranch, bool, error) {
 	commit, resolved := resolveCommit(ctx, dir, base)
-	branches, truncated, err := listBranches(ctx, dir, commit, resolved)
+	branches, truncated, err := listBranches(ctx, dir, commit, resolved, atom)
 	if err != nil && resolved {
 		branches, truncated, err = listBranchesByRevList(ctx, dir, commit)
 	}
@@ -68,10 +72,10 @@ func resolveCommit(ctx context.Context, dir, base string) (string, bool) {
 	return commit, true
 }
 
-func listBranches(ctx context.Context, dir, commit string, compared bool) ([]LocalBranch, bool, error) {
+func listBranches(ctx context.Context, dir, commit string, compared bool, atom func(string) string) ([]LocalBranch, bool, error) {
 	format := "%(refname:lstrip=2)" + branchFieldSeparator + "%(committerdate:unix)"
 	if compared {
-		format += branchFieldSeparator + aheadBehindAtom(commit)
+		format += branchFieldSeparator + atom(commit)
 	}
 	out, err := gitRaw(ctx, dir, "for-each-ref",
 		"--sort=refname", "--sort=-committerdate", "--count="+strconv.Itoa(maxLocalBranches+1),
@@ -96,16 +100,16 @@ func listBranches(ctx context.Context, dir, commit string, compared bool) ([]Loc
 }
 
 func listBranchesByRevList(ctx context.Context, dir, commit string) ([]LocalBranch, bool, error) {
-	branches, truncated, err := listBranches(ctx, dir, "", false)
+	branches, truncated, err := listBranches(ctx, dir, "", false, aheadBehindAtom)
 	if err != nil {
 		return nil, false, err
 	}
-	for i := range branches {
-		ahead, behind, err := countDistance(ctx, dir, commit, "refs/heads/"+branches[i].Name)
+	for index := range branches {
+		ahead, behind, err := countDistance(ctx, dir, commit, "refs/heads/"+branches[index].Name)
 		if err != nil {
 			return nil, false, err
 		}
-		branches[i].Compared, branches[i].Ahead, branches[i].Behind = true, ahead, behind
+		branches[index].Compared, branches[index].Ahead, branches[index].Behind = true, ahead, behind
 	}
 	return branches, truncated, nil
 }

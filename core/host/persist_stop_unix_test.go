@@ -234,3 +234,10 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 		t.Fatalf("the writes started after the deadline left %d entries in the transcript, want 2: they are performed, not cut", len(landed))
 	}
 }
+
+func awaitPersistWriteInFlight(t *testing.T, h *hub) {
+	t.Helper()
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the write enters the persist group: its caller is wired to the write tracker", func() bool {
+		return h.persists.group.pending() > 0
+	})
+}

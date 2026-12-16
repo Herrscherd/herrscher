@@ -285,12 +285,10 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 	if err := <-done; err == nil {
 		t.Fatal("a call withdrawn by its client reported success")
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for len(pendingApprovals(rig.approvals)) != 0 {
-		if time.Now().After(deadline) {
-			t.Fatalf("pending = %+v: the question outlived the call that asked it", pendingApprovals(rig.approvals))
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 10*time.Millisecond), 5*time.Second, func() bool {
+		return len(pendingApprovals(rig.approvals)) == 0
+	}) {
+		t.Fatalf("pending = %+v: the question outlived the call that asked it", pendingApprovals(rig.approvals))
 	}
 	if got := rig.store.ApprovalRules(); len(got) != 0 {
 		t.Fatalf("rules = %v, want none: the call was withdrawn", got)

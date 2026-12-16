@@ -190,12 +190,8 @@ func newDeviceKey(t *testing.T) *ecdsa.PrivateKey {
 
 func waitForDevice(t *testing.T, ready func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(deviceTestTimeout)
-	for !ready() {
-		if time.Now().After(deadline) {
-			t.Fatal("the state the test waits for never came")
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 20*time.Millisecond), deviceTestTimeout, ready) {
+		t.Fatal("the state the test waits for never came")
 	}
 }
 

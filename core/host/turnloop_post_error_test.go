@@ -22,6 +22,7 @@ type privateErrorGateway struct {
 	calls          int
 	refuseWithdraw bool
 	withdrawn      []contracts.MessageID
+	posts          chan struct{}
 }
 
 func (g *privateErrorGateway) Manifest() contracts.Manifest {
@@ -30,6 +31,10 @@ func (g *privateErrorGateway) Manifest() contracts.Manifest {
 
 func (g *privateErrorGateway) PostNoticeForOperator(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
 	g.calls++
+	select {
+	case g.posts <- struct{}{}:
+	default:
+	}
 	return g.id, g.err
 }
 
@@ -114,13 +119,19 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 }
 
 func TestAnIdentifierReturnedWithAnErrorIsNotAcknowledgedOnTheReminderPath(t *testing.T) {
-	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), posts: make(chan struct{}, 1)}
 	acknowledged := make(chan []string, 8)
-	runNoticeHost(t, operatorThrough(sessionOwning(gateway)), []string{"alpha"}, acknowledged)
+	_, halt := runNoticeHost(t, operatorThrough(sessionOwning(gateway)), []string{"alpha"}, acknowledged)
+	select {
+	case <-gateway.posts:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the notice was never posted, so the acknowledgement is not tested")
+	}
+	halt()
 	select {
 	case ids := <-acknowledged:
 		t.Fatalf("acknowledged %v although the only post returned an identifier with an error", ids)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }
 

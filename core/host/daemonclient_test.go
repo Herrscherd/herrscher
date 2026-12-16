@@ -47,7 +47,8 @@ func serveDaemonEventLines(ln net.Listener) {
 	}
 	logWriteFailure(c.Write([]byte("{not json\n")))
 	writeDaemonEventLine(c, DaemonEvent{Session: "alpha", Event: contracts.Event{T: eventwire.EventReply, Text: "still here", Done: true}})
-	<-time.After(200 * time.Millisecond)
+	_, readErr := io.Copy(io.Discard, c)
+	logCleanup(readErr)
 }
 
 func writeDaemonEventLine(w io.Writer, e DaemonEvent) {

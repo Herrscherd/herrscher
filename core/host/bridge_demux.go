@@ -64,17 +64,17 @@ func (r *replyRouter) forget(call string) {
 	close(waiter.gone)
 }
 
-func (r *replyRouter) observe(queued int) {
+func (r *replyRouter) wantsFrames(queued int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.ceiling = queued >= turnFrameHardLimit
-	if !r.ceiling {
-		return
+	if r.ceiling {
+		for call, waiter := range r.calls {
+			close(waiter.full)
+			delete(r.calls, call)
+		}
 	}
-	for call, waiter := range r.calls {
-		close(waiter.full)
-		delete(r.calls, call)
-	}
+	return queued < turnFrameQueueLimit || len(r.calls) > 0
 }
 
 func (r *replyRouter) admit() error {
@@ -93,12 +93,6 @@ func (r *replyRouter) stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.stopped = true
-}
-
-func (r *replyRouter) awaiting() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.calls) > 0
 }
 
 func (r *replyRouter) lookup(frame contracts.Event) (replyWaiter, bool) {
@@ -155,9 +149,11 @@ func (d *sessionDriver) demux(ctx context.Context) {
 	}
 	var queued []contracts.Event
 	for from != nil || len(queued) > 0 {
-		d.replies.observe(len(queued))
+		var incoming <-chan contracts.Event
+		if d.replies.wantsFrames(len(queued)) {
+			incoming = from
+		}
 		out, next := d.outbound(queued)
-		incoming := d.bridgeSource(from, queued)
 		select {
 		case <-ctx.Done():
 			return
@@ -184,20 +180,6 @@ func (d *sessionDriver) outbound(queued []contracts.Event) (chan<- contracts.Eve
 		return nil, contracts.Event{}
 	}
 	return d.inbox, queued[0]
-}
-
-func (d *sessionDriver) bridgeSource(from <-chan contracts.Event, queued []contracts.Event) <-chan contracts.Event {
-	if d.backlogFull(queued) {
-		return nil
-	}
-	return from
-}
-
-func (d *sessionDriver) backlogFull(queued []contracts.Event) bool {
-	if len(queued) >= turnFrameHardLimit {
-		return true
-	}
-	return len(queued) >= turnFrameQueueLimit && !d.replies.awaiting()
 }
 
 func (d *sessionDriver) acceptBridgeFrame(ctx context.Context, event contracts.Event, queued []contracts.Event) ([]contracts.Event, bool) {

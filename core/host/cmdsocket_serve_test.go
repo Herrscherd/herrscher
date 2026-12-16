@@ -22,5 +22,16 @@ func openTestCommandSocket(ctx context.Context, t *testing.T, layout runtimedir.
 
 func serveTestCommandSocket(ctx context.Context, t *testing.T, layout runtimedir.Layout, path string, disp dispatcher, readTimeout time.Duration) {
 	t.Helper()
-	acceptCommands(ctx, openTestCommandSocket(ctx, t, layout, path), disp, readTimeout, serverJoinBudget, func(time.Duration) {})
+	ctx, cancel := context.WithCancel(ctx)
+	served := acceptCommands(ctx, openTestCommandSocket(ctx, t, layout, path), disp, readTimeout, serverJoinBudget, func(budget time.Duration) {
+		t.Errorf("command handler overran its join budget of %v", budget)
+	})
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-served.released:
+		case <-time.After(2 * serverJoinBudget):
+			t.Fatal("command socket was never released")
+		}
+	})
 }

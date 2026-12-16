@@ -203,15 +203,11 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 		t.Fatalf("config mode = %v, want 0600", info.Mode().Perm())
 	}
 	endSession()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("config file %s still there after the session ended", path)
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !holdsWithin(t, pollEvery(t, 10*time.Millisecond), 2*time.Second, func() bool {
+		_, err := os.Stat(path)
+		return errors.Is(err, os.ErrNotExist)
+	}) {
+		t.Fatalf("config file %s still there after the session ended", path)
 	}
 }
 

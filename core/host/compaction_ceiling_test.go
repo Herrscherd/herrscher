@@ -45,6 +45,7 @@ func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 
 	fromBridge <- contracts.Event{T: compactwire.EventResult, Text: "late", Done: true}
 	fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: "after"}
+	deadline := time.After(2 * time.Second)
 	for want := range turnFrameHardLimit + 1 {
 		wanted := "after"
 		if want < turnFrameHardLimit {
@@ -55,7 +56,7 @@ func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 			if frame.Text != wanted {
 				t.Fatalf("turn frame %d = %q, want %q: frames reordered or the late answer leaked", want, frame.Text, wanted)
 			}
-		case <-time.After(2 * time.Second):
+		case <-deadline:
 			t.Fatalf("only %d of %d turn frames reached the inbox after the ceiling", want, turnFrameHardLimit+1)
 		}
 	}

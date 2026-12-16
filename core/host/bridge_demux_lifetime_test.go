@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -106,59 +107,56 @@ func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
 	for i := range frames {
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: strconv.Itoa(i)}
 	}
+	deadline := time.After(2 * time.Second)
 	for want := range frames {
 		select {
 		case frame := <-d.inbox:
 			if frame.Text != strconv.Itoa(want) {
 				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
 			}
-		case <-time.After(2 * time.Second):
+		case <-deadline:
 			t.Fatalf("only %d of %d turn frames reached the inbox", want, frames)
 		}
 	}
 }
 
 func TestDemuxBacklogIsBoundedUntilTheTurnReadsIt(t *testing.T) {
-	toBridge := make(chan contracts.Event, 4)
-	fromBridge := make(chan contracts.Event, 8)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		toBridge := make(chan contracts.Event, 4)
+		fromBridge := make(chan contracts.Event, 8)
+		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+		mustStartDemux(ctx, t, d)
 
-	const total = turnFrameQueueLimit + 100
-	var sent atomic.Int64
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		for i := range total {
-			fromBridge <- contracts.Event{T: eventwire.EventReply, Text: strconv.Itoa(i)}
-			sent.Add(1)
-		}
-	}()
-
-	select {
-	case <-finished:
-		t.Fatal("the sender passed the backlog limit with no turn reader: the demux buffers without bound")
-	case <-time.After(200 * time.Millisecond):
-	}
-	if got, limit := sent.Load(), int64(turnFrameQueueLimit+cap(fromBridge)); got > limit {
-		t.Fatalf("%d frames accepted with no turn reader, want at most %d", got, limit)
-	}
-
-	for want := range total {
-		select {
-		case frame := <-d.inbox:
-			if frame.Text != strconv.Itoa(want) {
-				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
+		const total = turnFrameQueueLimit + 100
+		var sent atomic.Int64
+		finished := make(chan struct{})
+		go func() {
+			defer close(finished)
+			for i := range total {
+				fromBridge <- contracts.Event{T: eventwire.EventReply, Text: strconv.Itoa(i)}
+				sent.Add(1)
 			}
-		case <-time.After(2 * time.Second):
-			t.Fatalf("only %d of %d turn frames reached the inbox", want, total)
+		}()
+
+		synctest.Wait()
+		select {
+		case <-finished:
+			t.Fatal("the sender passed the backlog limit with no turn reader: the demux buffers without bound")
+		default:
 		}
-	}
-	select {
-	case <-finished:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the sender stayed blocked after the turn reader drained the backlog")
-	}
+		if got, limit := sent.Load(), int64(turnFrameQueueLimit+cap(fromBridge)); got > limit {
+			t.Fatalf("%d frames accepted with no turn reader, want at most %d", got, limit)
+		}
+
+		awaitTurnFrames(t, d, total, "")
+		select {
+		case <-finished:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the sender stayed blocked after the turn reader drained the backlog")
+		}
+	})
 }
 
 func TestDemuxRefusesARestartOnceItsContextEnded(t *testing.T) {
@@ -176,89 +174,95 @@ func TestDemuxRefusesARestartOnceItsContextEnded(t *testing.T) {
 }
 
 func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
-	toBridge := make(chan contracts.Event, 4)
-	fromBridge := make(chan contracts.Event, 1024)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		toBridge := make(chan contracts.Event, 4)
+		fromBridge := make(chan contracts.Event, 1024)
+		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+		mustStartDemux(ctx, t, d)
 
-	const backlog = turnFrameQueueLimit + 1
-	for i := range backlog {
-		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
-	}
-	time.Sleep(100 * time.Millisecond)
-
-	compacted := make(chan struct{})
-	go func() {
-		defer close(compacted)
-		if _, err := d.compactThroughBridge(t.Context(), contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {}); err != nil {
-			t.Errorf("compaction error = %v, want its result", err)
+		const backlog = turnFrameQueueLimit + 1
+		for i := range backlog {
+			fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
 		}
-	}()
-	var request contracts.Event
-	select {
-	case request = <-toBridge:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the compaction request never reached the bridge")
-	}
-	fromBridge <- compactwire.Answer(request, contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true})
-	select {
-	case <-compacted:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the compaction result stayed behind the full turn backlog")
-	}
+		synctest.Wait()
 
-	for want := range backlog {
+		compacted := make(chan error, 1)
+		go func() {
+			_, err := d.compactThroughBridge(ctx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
+			compacted <- err
+		}()
+		var request contracts.Event
 		select {
-		case frame := <-d.inbox:
-			if frame.Text != strconv.Itoa(want) {
-				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
+		case request = <-toBridge:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the compaction request never reached the bridge")
+		}
+		fromBridge <- compactwire.Answer(request, contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true})
+		select {
+		case err := <-compacted:
+			if err != nil {
+				t.Fatalf("compaction error = %v, want its result", err)
 			}
 		case <-time.After(2 * time.Second):
-			t.Fatalf("only %d of %d turn frames reached the inbox after the compaction", want, backlog)
+			t.Fatal("the compaction result stayed behind the full turn backlog")
 		}
-	}
+
+		awaitTurnFrames(t, d, backlog, " after the compaction")
+	})
 }
 
 func TestHistoryReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
-	toBridge := make(chan contracts.Event, 4)
-	fromBridge := make(chan contracts.Event, 1024)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		toBridge := make(chan contracts.Event, 4)
+		fromBridge := make(chan contracts.Event, 1024)
+		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+		mustStartDemux(ctx, t, d)
 
-	const backlog = turnFrameQueueLimit + 1
-	for i := range backlog {
-		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
-	}
-	time.Sleep(100 * time.Millisecond)
-
-	request := contracts.Event{T: historywire.EventRead, Who: "h1"}
-	historied := make(chan error, 1)
-	go func() {
-		historied <- d.historyThroughBridge(t.Context(), request, func(contracts.Event) (bool, error) { return true, nil })
-	}()
-	select {
-	case <-toBridge:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the history request never reached the bridge")
-	}
-	fromBridge <- contracts.Event{T: historywire.EventHistory, Who: "h1", Done: true}
-	select {
-	case err := <-historied:
-		if err != nil {
-			t.Fatalf("history error = %v", err)
+		const backlog = turnFrameQueueLimit + 1
+		for i := range backlog {
+			fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the history answer stayed behind the full turn backlog")
-	}
+		synctest.Wait()
 
-	for want := range backlog {
+		request := contracts.Event{T: historywire.EventRead, Who: "h1"}
+		historied := make(chan error, 1)
+		go func() {
+			historied <- d.historyThroughBridge(ctx, request, func(contracts.Event) (bool, error) { return true, nil })
+		}()
+		select {
+		case <-toBridge:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the history request never reached the bridge")
+		}
+		fromBridge <- contracts.Event{T: historywire.EventHistory, Who: "h1", Done: true}
+		select {
+		case err := <-historied:
+			if err != nil {
+				t.Fatalf("history error = %v", err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("the history answer stayed behind the full turn backlog")
+		}
+
+		awaitTurnFrames(t, d, backlog, " after the history call")
+	})
+}
+
+func awaitTurnFrames(t *testing.T, d *sessionDriver, count int, suffix string) {
+	t.Helper()
+	deadline := time.After(2 * time.Second)
+	for want := range count {
 		select {
 		case frame := <-d.inbox:
 			if frame.Text != strconv.Itoa(want) {
 				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
 			}
-		case <-time.After(2 * time.Second):
-			t.Fatalf("only %d of %d turn frames reached the inbox after the history call", want, backlog)
+		case <-deadline:
+			t.Fatalf("only %d of %d turn frames reached the inbox%s", want, count, suffix)
 		}
 	}
 }

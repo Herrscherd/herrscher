@@ -129,13 +129,14 @@ func startMTLSRemote(t *testing.T) mtlsRemote {
 		InstanceID: "backend-0",
 	}
 	stop := make(chan struct{})
+	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
 			logCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
-			case <-time.After(100 * time.Millisecond):
+			case <-tick:
 			}
 		}
 	}()

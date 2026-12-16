@@ -56,12 +56,10 @@ func TestSentCallWithoutOverflowReportsAfterSend(t *testing.T) {
 			answer:  func(contracts.Event) (bool, error) { return false, nil },
 		})
 	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for len(toBridge) != 1 {
-		if time.Now().After(deadline) {
-			t.Fatal("the request was not handed to the bridge")
-		}
-		time.Sleep(time.Millisecond)
+	select {
+	case <-toBridge:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the request was not handed to the bridge")
 	}
 	close(full)
 	select {

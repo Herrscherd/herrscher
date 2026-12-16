@@ -645,7 +645,7 @@ func TestFailureFromAnotherSurfaceTapsOnceAndReachesNoGateway(t *testing.T) {
 
 	d.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
 
-	got := drainEmitted(emitted)
+	got := drainReady(emitted)
 	requireSingleTap(t, tapped)
 	if len(got) != 0 || len(notified) != 0 {
 		t.Fatalf("gateway received %d events and %d notices for a turn said elsewhere, want none", len(got), len(notified))
@@ -678,15 +678,13 @@ func (g *noticeCounter) Notify(_ context.Context, _ contracts.Conversation, _ i1
 	return "", nil
 }
 
-func drainEmitted(events chan contracts.Event) []contracts.Event {
+func drainReady(events chan contracts.Event) []contracts.Event {
 	var out []contracts.Event
-	idle := time.After(300 * time.Millisecond)
 	for {
 		select {
 		case event := <-events:
 			out = append(out, event)
-			idle = time.After(300 * time.Millisecond)
-		case <-idle:
+		default:
 			return out
 		}
 	}
@@ -745,9 +743,32 @@ func runFailureOutcome(t *testing.T, outcome failureOutcome) {
 	var tapped []contracts.Event
 	d := newOutcomeDriver(t, outcome, outcomeGateway(outcome, emitted, notified), &tapped)
 	d.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
-	got := drainEmitted(emitted)
+	if !outcome.full {
+		drainNotices(t, d)
+	}
+	got := drainBehindRelays(t, d, emitted)
 	requireSingleTap(t, tapped)
 	checkGatewayOutcome(t, outcome, got, len(notified))
+}
+
+const relaySentinel = "test.relay.sentinel"
+
+func drainBehindRelays(t *testing.T, d *sessionDriver, emitted chan contracts.Event) []contracts.Event {
+	t.Helper()
+	d.relays <- relayedEvent{gateway: d.gateways[0], event: contracts.Event{T: relaySentinel}}
+	var got []contracts.Event
+	guard := time.After(10 * time.Second)
+	for {
+		select {
+		case event := <-emitted:
+			if event.T == relaySentinel {
+				return got
+			}
+			got = append(got, event)
+		case <-guard:
+			t.Fatal("the gateway never received the sentinel queued behind the relays")
+		}
+	}
 }
 
 func outcomeGateway(outcome failureOutcome, emitted chan contracts.Event, notified chan contracts.Notice) contracts.GatewaySet {

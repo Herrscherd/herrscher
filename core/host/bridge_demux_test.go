@@ -45,9 +45,13 @@ func TestTurnFrameDuringAProbeReachesTheTurnReader(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the probe did not receive its answer")
 	}
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "après la sonde", Done: true}
 	select {
 	case frame := <-d.inbox:
-		t.Fatalf("the probe answer leaked to the turn reader: %+v", frame)
-	case <-time.After(50 * time.Millisecond):
+		if frame.Text != "après la sonde" {
+			t.Fatalf("the probe answer leaked to the turn reader: %+v", frame)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the turn reader never received the frame sent after the probe")
 	}
 }

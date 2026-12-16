@@ -94,11 +94,7 @@ func TestEveryRouteIsAnnouncedInPreferenceOrder(t *testing.T) {
 	fixture := newDeviceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
-	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, newFakeTailscaled().client(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	listeners, _ := listenOnAFreeTailnetPort(ctx, t, fixture.st, newFakeTailscaled().client(t))
 	announced := announceRoutes(listeners)
 	want := []routeKind{routeDirect, routeTailscale}
 	if sshRouteServed {

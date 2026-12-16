@@ -111,7 +111,7 @@ func TestSessionCommitsRefusesRemoteSession(t *testing.T) {
 	reg := commitsRegistry(t, st)
 
 	_, err := runCommits(t, reg, "--name=remote", "--json")
-	if err == nil || !strings.Contains(err.Error(), "another machine") {
+	if err == nil || !strings.Contains(err.Error(), "its commits cannot be listed from here") {
 		t.Fatalf("err = %v, want refusal for a remote session", err)
 	}
 }

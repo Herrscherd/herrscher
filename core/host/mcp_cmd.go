@@ -39,7 +39,7 @@ type mcpWeightRequest struct {
 }
 
 func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) contracts.Cmd {
-	return contracts.New(nsMCP, verbWeight).
+	return contracts.New(nsMCP, verbWeight).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpToolWeight).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
 		Param(paramMCPDeep, clitext.CmdParamToolWeightDeep, false).

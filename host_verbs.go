@@ -61,10 +61,19 @@ type selfExec struct {
 	wait          time.Duration
 	argv          func(contracts.Input) ([]string, error)
 	exitIsVerdict bool
+	reads         bool
+	resource      contracts.Resource
+	level         contracts.Level
 }
 
 func (verb selfExec) declare(params ...contracts.Param) contracts.Cmd {
 	builder := contracts.New(verb.path...).Help(verb.help)
+	if verb.reads {
+		builder = builder.Reads()
+	}
+	if verb.resource != "" {
+		builder = builder.Access(verb.resource, verb.level)
+	}
 	for _, declared := range params {
 		if declared.ValueRequired {
 			builder = builder.ValueParam(declared.Name, declared.Help, declared.Required)
@@ -154,19 +163,19 @@ func noBuildFlag(input contracts.Input) []string {
 
 func hostVerbs() []contracts.Cmd {
 	return []contracts.Cmd{
-		selfExec{path: []string{familySetup, verbCheck}, help: clitext.CmdHelpSetupCheck, wait: hostVerbReadWait, exitIsVerdict: true, argv: func(input contracts.Input) ([]string, error) {
+		selfExec{path: []string{familySetup, verbCheck}, help: clitext.CmdHelpSetupCheck, wait: hostVerbReadWait, exitIsVerdict: true, reads: true, argv: func(input contracts.Input) ([]string, error) {
 			return append(append([]string{familySetup, verbCheck}, flagIf(input, paramProbe, "--probe")...), jsonIf(input)...), nil
 		}}.declare(contracts.Param{Name: paramProbe, Help: clitext.ManageFlagSetupProbe}),
-		selfExec{path: []string{familyConnect, verbStatus}, help: clitext.CmdHelpConnectStatus, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
+		selfExec{path: []string{familyConnect, verbStatus}, help: clitext.CmdHelpConnectStatus, wait: hostVerbReadWait, reads: true, argv: func(contracts.Input) ([]string, error) {
 			return []string{familyConnect, verbStatus}, nil
 		}}.declare(),
-		selfExec{path: []string{familyPlugin, verbList}, help: clitext.CmdHelpPluginList, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
+		selfExec{path: []string{familyPlugin, verbList}, help: clitext.CmdHelpPluginList, wait: hostVerbReadWait, reads: true, argv: func(contracts.Input) ([]string, error) {
 			return []string{familyPlugin, verbList}, nil
 		}}.declare(),
-		selfExec{path: []string{familyPlugin, verbAdd}, help: clitext.CmdHelpPluginAdd, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
+		selfExec{path: []string{familyPlugin, verbAdd}, help: clitext.CmdHelpPluginAdd, wait: hostVerbBuildWait, resource: familyPlugin, level: contracts.LevelAdmin, argv: func(input contracts.Input) ([]string, error) {
 			return pluginArgv(input, verbAdd)
 		}}.declare(pluginParams()...),
-		selfExec{path: []string{familyPlugin, verbRm}, help: clitext.CmdHelpPluginRemove, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
+		selfExec{path: []string{familyPlugin, verbRm}, help: clitext.CmdHelpPluginRemove, wait: hostVerbBuildWait, resource: familyPlugin, level: contracts.LevelAdmin, argv: func(input contracts.Input) ([]string, error) {
 			return pluginArgv(input, verbRemove)
 		}}.declare(pluginParams()...),
 	}

@@ -115,7 +115,7 @@ func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) cont
 }
 
 func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) contracts.Cmd {
-	return contracts.New(nsSettings, verbSettingsSet).
+	return contracts.New(nsSettings, verbSettingsSet).Access(nsSettings, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSettingsSet).
 		Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
 		Param(paramKey, clitext.CmdParamSettingsKey, true).

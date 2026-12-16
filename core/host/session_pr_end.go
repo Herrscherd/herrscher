@@ -43,6 +43,7 @@ func (p sessionPRs) endVerb(reg *cli.Registry) contracts.Cmd {
 		return err
 	}
 	return contracts.New(nsSession, verbEnd).
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionEnd).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

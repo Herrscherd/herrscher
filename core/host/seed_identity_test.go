@@ -259,7 +259,7 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 		return delegateSeedBackend{}, nil
 	}
 
-	reply, err := cli.Plain(h.Dispatch(ctx, []string{
+	reply, err := cli.Plain(h.Dispatch(WithLocalOperator(ctx), []string{
 		"session", "seed",
 		"--name", "orchestrator",
 		"--task", "Délègue une inspection strictement en lecture seule.",

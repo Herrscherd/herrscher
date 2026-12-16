@@ -42,7 +42,7 @@ func approvalWaitCeiling() time.Duration {
 }
 
 func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsApprove, "defaults").
+	return contracts.New(nsApprove, "defaults").Access(nsApprove, contracts.LevelAdmin).
 		Help(clitext.CmdHelpApproveDefaults).
 		ValueParam("wait", clitext.CmdParamApproveDefaultsWait, false).
 		ValueParam("mode", clitext.CmdParamApproveDefaultsMode, false).

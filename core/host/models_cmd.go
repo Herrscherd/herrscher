@@ -125,7 +125,7 @@ func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 // ModelsCommands returns the model catalog verbs.
 func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New("models", "list").
+		contracts.New("models", "list").Reads().
 			ValueParam("state", clitext.CmdParamModelsListState, false).
 			Param("all", clitext.CmdParamModelsListAll, false).
 			Help(clitext.CmdHelpModelsList).
@@ -139,7 +139,7 @@ func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang 
 				}
 				return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
 			}),
-		contracts.New("models", "refresh").
+		contracts.New("models", "refresh").Access("models", contracts.LevelWrite).
 			ValueParam("state", clitext.CmdParamModelsRefreshState, false).
 			Help(clitext.CmdHelpModelsRefresh).
 			Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

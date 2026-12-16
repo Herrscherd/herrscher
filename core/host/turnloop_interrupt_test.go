@@ -1,6 +1,7 @@
 package host
 
 import (
+	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -123,6 +124,43 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 	f.from <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
 	if abandoned := f.emittedOf(eventwire.EventAbandoned); len(abandoned) != 0 {
 		t.Fatalf("abandoned events = %+v, want none: the interrupt came after the compaction", abandoned)
+	}
+}
+
+func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T) {
+	var f *compactFixture
+	release := make(chan struct{})
+	releaseAnnouncement := sync.OnceFunc(func() { close(release) })
+	f = newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
+		d.emitTap = func(event contracts.Event) {
+			f.tap(event)
+			if event.T == eventwire.EventCompactionDone {
+				<-release
+			}
+		}
+	})
+	t.Cleanup(releaseAnnouncement)
+	if _, queuedOK := f.driver.requestCompaction("", contracts.Conversation{}); !queuedOK {
+		t.Fatal("the compaction was not queued")
+	}
+	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+		t.Fatalf("frame = %+v, want the compaction request", req)
+	}
+	f.from <- measuredAnswer(t, 4_000)
+	awaitCompactionDone(t, f)
+
+	if !f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) {
+		t.Fatal("the turn was not queued during the announcement")
+	}
+	f.driver.Interrupt()
+	releaseAnnouncement()
+
+	if in := nextInputFrame(t, f); in.Text != "apres" {
+		t.Fatalf("frame = %+v, want the turn queued during the announcement to run", in)
+	}
+	f.from <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
+	if abandoned := f.emittedOf(eventwire.EventAbandoned); len(abandoned) != 0 {
+		t.Fatalf("abandoned events = %+v, want none: the interrupt came after the compaction ended", abandoned)
 	}
 }
 

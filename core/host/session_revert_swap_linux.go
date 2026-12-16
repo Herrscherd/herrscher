@@ -46,14 +46,14 @@ func (t *revertTemp) place(ctx context.Context, fingerprint string) error {
 	if err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
-	if err = t.requireHeldFolder(); err != nil {
-		return err
+	if heldErr := t.requireHeldFolder(); heldErr != nil {
+		return heldErr
 	}
 	if t.seams.beforeExchange != nil {
 		t.seams.beforeExchange(t.file)
 	}
-	if err = exchangeEntries(t.root, t.parent, t.name, t.base); err != nil {
-		return gitFailure(errSessionRevertFailed, err)
+	if swapErr := exchangeEntries(t.root, t.parent, t.name, t.base); swapErr != nil {
+		return gitFailure(errSessionRevertFailed, swapErr)
 	}
 	if t.seams.afterSwap != nil {
 		t.seams.afterSwap(t.file)

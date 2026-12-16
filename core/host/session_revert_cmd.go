@@ -59,6 +59,7 @@ var (
 )
 
 type revertSeams struct {
+	swapSeams
 	beforeFingerprint func(file string)
 	beforeFolder      func(file string)
 	afterStage        func(file string)
@@ -66,7 +67,6 @@ type revertSeams struct {
 	beforeRename      func(file string)
 	beforeRootHash    func(file string)
 	beforeRootOpen    func(file string)
-	swapSeams
 }
 
 type sessionRevertView struct {

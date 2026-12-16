@@ -150,16 +150,7 @@ func TestDemuxBacklogIsBoundedUntilTheTurnReadsIt(t *testing.T) {
 			t.Fatalf("%d frames accepted with no turn reader, want at most %d", got, limit)
 		}
 
-		for want := range total {
-			select {
-			case frame := <-d.inbox:
-				if frame.Text != strconv.Itoa(want) {
-					t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
-				}
-			case <-time.After(2 * time.Second):
-				t.Fatalf("only %d of %d turn frames reached the inbox", want, total)
-			}
-		}
+		awaitTurnFrames(t, d, total, "")
 		select {
 		case <-finished:
 		case <-time.After(2 * time.Second):
@@ -218,16 +209,7 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 			t.Fatal("the compaction result stayed behind the full turn backlog")
 		}
 
-		for want := range backlog {
-			select {
-			case frame := <-d.inbox:
-				if frame.Text != strconv.Itoa(want) {
-					t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
-				}
-			case <-time.After(2 * time.Second):
-				t.Fatalf("only %d of %d turn frames reached the inbox after the compaction", want, backlog)
-			}
-		}
+		awaitTurnFrames(t, d, backlog, " after the compaction")
 	})
 }
 
@@ -266,15 +248,20 @@ func TestHistoryReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 			t.Fatal("the history answer stayed behind the full turn backlog")
 		}
 
-		for want := range backlog {
-			select {
-			case frame := <-d.inbox:
-				if frame.Text != strconv.Itoa(want) {
-					t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
-				}
-			case <-time.After(2 * time.Second):
-				t.Fatalf("only %d of %d turn frames reached the inbox after the history call", want, backlog)
-			}
-		}
+		awaitTurnFrames(t, d, backlog, " after the history call")
 	})
+}
+
+func awaitTurnFrames(t *testing.T, d *sessionDriver, count int, suffix string) {
+	t.Helper()
+	for want := range count {
+		select {
+		case frame := <-d.inbox:
+			if frame.Text != strconv.Itoa(want) {
+				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("only %d of %d turn frames reached the inbox%s", want, count, suffix)
+		}
+	}
 }

@@ -253,6 +253,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runServe(ctx, layout, messages, hostMessages, args, serveDaemon)
 	case "session":
 		return runSession(ctx, layout, messages, hostMessages, args)
+	case attachVerbName:
+		return runSessionWatch(ctx, layout, messages, hostMessages, args)
 	case "agent":
 		return runAgent(ctx, layout, messages, hostMessages, args)
 	case "account":

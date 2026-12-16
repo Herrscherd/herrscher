@@ -49,9 +49,9 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	hint := d.hostText(msgApprovalHint, map[string]any{commandParam: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
 	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
 	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
-	for _, gateway := range d.gateways {
+	d.eachGatewayFor(deliveryAgreement, func(_ int, gateway contracts.GatewaySet) {
 		d.announceApproval(ctx, gateway, announcements, prompt, hint, opts)
-	}
+	})
 }
 
 func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.GatewaySet, announcements []contracts.Event, prompt, hint string, opts []contracts.Choice) {

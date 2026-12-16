@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -37,15 +38,40 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	startDriver(ctx, t, d)
+	stop := startDriver(ctx, t, d)
 
 	awaitRefusalAcknowledged(t, tap)
+	stop()
 	select {
 	case ev := <-toBridge:
 		if ev.T == eventwire.EventInput {
 			t.Fatalf("driver opened a turn while paused: wrote %+v", ev)
 		}
 	default:
+	}
+}
+
+func TestDispatchProceedsWhenNotPaused(t *testing.T) {
+	a := &fanRecorder{}
+	a.feed("hello")
+
+	toBridge := make(chan contracts.Event, 4)
+	fromBridge := make(chan contracts.Event, 4)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+
+	d.gate = fixedGate{reason: ""}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	startDriver(ctx, t, d)
+
+	select {
+	case in := <-toBridge:
+		if in.T != eventwire.EventInput || in.Text != "hello" {
+			t.Fatalf("driver wrote %+v, want input/hello", in)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("driver did not open a turn when not paused")
 	}
 }
 

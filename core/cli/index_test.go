@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -166,6 +167,15 @@ func TestCheckRefusesAMountedLeafWithoutAKey(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "", clitext.CmdParamMCPName)
 	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, errMissingKey) {
 		t.Fatalf("Check = %v, want errMissingKey", err)
+	}
+}
+
+func TestCheckRefusesAMountedLeafWhoseKeyHasNoTextInALanguage(t *testing.T) {
+	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, clitext.CmdParamMCPName)
+	texts := loadHostTexts(t)
+	delete(texts[i18n.French], string(clitext.CmdHelpMCPList))
+	if err := reg.Index().Check(nil, texts); !errors.Is(err, errUntextKey) {
+		t.Fatalf("Check = %v, want errUntextKey for a declared key without its French text", err)
 	}
 }
 

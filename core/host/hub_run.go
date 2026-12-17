@@ -279,7 +279,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	notices := newGatewayNotices(gws, sessions.notices)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)
-	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: sessions.tellGateways})
+	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: sessions.tellGateways, relay: sessions.relayToGateways})
 	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}

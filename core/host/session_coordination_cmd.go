@@ -78,15 +78,15 @@ func (d coordinationVerbDeps) report(from, text string) string {
 	return text
 }
 
-func (d coordinationVerbDeps) refused(from string, key messageKey, params map[string]any, err error) string {
-	refusal := coordinationRefusal(d.messages, d.callerLanguage(from), key, params, err)
+func (d coordinationVerbDeps) refused(from string, key messageKey, err error) string {
+	refusal := coordinationRefusal(d.messages, d.callerLanguage(from), key, nil, err)
 	d.publish(from, statusEvent(refusal))
 	return refusal
 }
 
 func (d coordinationVerbDeps) publish(from string, events ...contracts.Event) {
-	for _, event := range events {
-		d.notices.emit(from, event)
+	for i := range events {
+		d.notices.emit(from, events[i])
 	}
 }
 
@@ -135,7 +135,7 @@ func sessionDelegateVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 					FromSession: from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
 				})
 				if err != nil {
-					refusal := deps.refused(from, msgCoordinationDelegateRefused, nil, err)
+					refusal := deps.refused(from, msgCoordinationDelegateRefused, err)
 					deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 						Kind: "delegate_failed", SourceSession: from, Agent: agent, Summary: refusal,
 					}))
@@ -183,7 +183,7 @@ func sessionRouteVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 					FromSession: from, Task: input.Get(paramTask), Role: input.Get(paramRole),
 				})
 				if err != nil {
-					deps.refused(from, msgCoordinationRouteRefused, nil, err)
+					deps.refused(from, msgCoordinationRouteRefused, err)
 					return "", wrapHost(deps.messages, err, msgCoordinationRouteRefused, nil)
 				}
 				return deps.report(from, deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session})), nil
@@ -203,7 +203,7 @@ func sessionSealVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 			}
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				if _, err := coord.Seal(ctx, contracts.SealRequest{FromSession: from, Expected: expected}); err != nil {
-					deps.refused(from, msgCoordinationSealRefused, nil, err)
+					deps.refused(from, msgCoordinationSealRefused, err)
 					return "", wrapHost(deps.messages, err, msgCoordinationSealRefused, nil)
 				}
 				return deps.report(from, deps.text(from, msgCoordinationSealed, map[string]any{"Node": expected})), nil
@@ -222,7 +222,7 @@ func sessionMergeVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 				lead, err := coord.Merge(ctx, contracts.MergeRequest{FromSession: from, Worker: input.Get(paramWorker)})
 				deps.mergeMu.Unlock()
 				if err != nil {
-					deps.refused(from, msgCoordinationMergeRefused, nil, err)
+					deps.refused(from, msgCoordinationMergeRefused, err)
 					return "", wrapHost(deps.messages, err, msgCoordinationMergeRefused, nil)
 				}
 				return deps.report(from, deps.text(from, msgCoordinationMerged, map[string]any{"Lead": lead})), nil
@@ -240,7 +240,7 @@ func sessionDoneVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 				summary := input.Get(paramSummary)
 				parent, err := coord.Report(ctx, contracts.ReportRequest{FromSession: from, Summary: summary})
 				if err != nil {
-					refusal := deps.refused(from, msgCoordinationReportRefused, nil, err)
+					refusal := deps.refused(from, msgCoordinationReportRefused, err)
 					deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 						Kind: "report_failed", SourceSession: from, Summary: refusal,
 					}))
@@ -268,7 +268,7 @@ func sessionRelayVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 					FromSession: from, ToAgent: agent, Task: input.Get(paramTask),
 				})
 				if err != nil {
-					deps.refused(from, msgCoordinationHandoffRefused, nil, err)
+					deps.refused(from, msgCoordinationHandoffRefused, err)
 					return "", wrapHost(deps.messages, err, msgCoordinationHandoffRefused, nil)
 				}
 				return deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session}), nil

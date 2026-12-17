@@ -20,6 +20,8 @@ import (
 
 const seedConsolidateTimeout = 60 * time.Second
 
+const seedMaxTurnTimeout = 10 * time.Minute
+
 const oneShotTurns = 1
 
 const seedTurnTimeout = 120 * time.Second

@@ -623,6 +623,11 @@
     "other": "resolver: no remote {{.Category}} announced"
   },
   {
+    "id": "seed.timeout_above_cap",
+    "description": "Refusal of a seed timeout above the cap of one turn, Source names the flag or variable, Value the timeout given, Max the cap",
+    "other": "the seed timeout {{.Value}} from {{.Source}} is above the {{.Max}} cap"
+  },
+  {
     "id": "seed.consolidate",
     "description": "Consolidating a session after its seed fails, Name, Elapsed and Detail",
     "other": "herrscher: session \"{{.Name}}\": consolidate after {{.Elapsed}}"

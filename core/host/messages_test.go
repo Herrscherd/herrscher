@@ -176,6 +176,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgAccessPrompt):                    {"Connection", "Person"},
 		string(msgApprovalHint):                    {"Command", "Help"},
 		string(msgSeedConsolidate):                 {"Elapsed", "Name"},
+		string(msgSeedTimeoutAboveCap):             {"Max", "Source", "Value"},
 		string(msgSeedLateTranscript):              {"Name"},
 		string(msgSeedLateEvent):                   {"Name"},
 		string(msgSeedLateUsage):                   {"Name"},

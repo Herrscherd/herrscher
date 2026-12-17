@@ -95,7 +95,7 @@ func localUsageLedger(partDir string, store *state.State, messages *hostMessages
 }
 
 func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbSeed).Bound(seedTurnTimeout+seedConsolidateTimeout).
+	return contracts.New(nsSession, verbSeed).Bound(seedMaxTurnTimeout+seedConsolidateTimeout).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeed).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -113,7 +113,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err != nil {
 		return "", err
 	}
-	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv)
+	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv, messages)
 	if err != nil {
 		return "", err
 	}

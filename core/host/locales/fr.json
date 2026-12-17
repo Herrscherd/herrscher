@@ -623,6 +623,11 @@
     "other": "résolveur : aucun distant {{.Category}} n'a annoncé son adresse"
   },
   {
+    "id": "seed.timeout_above_cap",
+    "description": "Refusal of a seed timeout above the cap of one turn, Source names the flag or variable, Value the timeout given, Max the cap",
+    "other": "le délai du seed {{.Value}} venant de {{.Source}} dépasse le plafond de {{.Max}}"
+  },
+  {
     "id": "seed.consolidate",
     "description": "Consolidating a session after its seed fails, Name, Elapsed and Detail",
     "other": "herrscher : session \"{{.Name}}\" : consolidation après {{.Elapsed}}"

@@ -131,13 +131,15 @@ func marshalJSON[T any](value T) (string, error) {
 }
 
 func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbRewind).
+	return contracts.New(nsSession, verbRewind).Bound(sessionGitLimit).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionRewind).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
 		ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
+			defer cancel()
 			return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, models, input))
 		})
 }
@@ -226,7 +228,7 @@ func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang langua
 }
 
 func forkVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbFork).
+	return contracts.New(nsSession, verbFork).Bound(sessionSpawnLimit).
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionFork).
 		Param(paramName, clitext.CmdParamSessionForkName, true).
@@ -237,6 +239,8 @@ func forkVerb() (contracts.Cmd, error) {
 			if !ok {
 				return contracts.Result{}, errForkNeedsDaemon
 			}
+			ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
+			defer cancel()
 			return cli.Data(fork(ctx, input))
 		})
 }

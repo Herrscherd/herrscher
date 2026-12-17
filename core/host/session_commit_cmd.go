@@ -41,12 +41,14 @@ type sessionCommitView struct {
 }
 
 func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "commit").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
+	return contracts.New(nsSession, "commit").Bound(sessionGitLimit).Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionCommit).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).
 		Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
+			defer cancel()
 			target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
 			if err != nil {
 				return contracts.Result{}, err

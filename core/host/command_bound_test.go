@@ -46,15 +46,23 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	}
 
 	want := map[string]time.Duration{
-		"session shell":   state.MaxApprovalWait + shellTimeout,
-		"session move":    moveWaitLimit + moveRunLimit,
-		"session pr open": sessionPRForgeLimit,
-		"whoami":          contracts.DefaultBound,
-		"approve ask":     state.MaxApprovalWait,
-		"host provision":  manager.ServiceBuildTimeout + 5*time.Minute,
-		"usage":           maxLimitsTimeout,
-		"session create":  manager.HostRoomWait + manager.CloneTimeout,
-		"session resume":  manager.HostRoomWait + 5*time.Second,
+		"session shell":    state.MaxApprovalWait + shellTimeout,
+		"session move":     moveWaitLimit + moveRunLimit,
+		"session pr open":  sessionPRForgeLimit,
+		"whoami":           contracts.DefaultBound,
+		"approve ask":      state.MaxApprovalWait,
+		"host provision":   manager.ServiceBuildTimeout + 5*time.Minute,
+		"usage":            maxLimitsTimeout,
+		"session create":   manager.HostRoomWait + manager.CloneTimeout,
+		"session resume":   manager.HostRoomWait + 5*time.Second,
+		"session commit":   sessionGitLimit,
+		"session rewind":   sessionGitLimit,
+		"session merge":    sessionMergeLimit,
+		"session delegate": sessionSpawnLimit,
+		"session fanout":   sessionSpawnLimit,
+		"session fork":     sessionSpawnLimit,
+		"models refresh":   modelsRefreshLimit,
+		"mcp restart":      mcpRestartLimit,
 	}
 	for path, d := range want {
 		got := bounds[path]

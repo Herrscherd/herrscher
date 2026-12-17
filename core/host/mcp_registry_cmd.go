@@ -137,10 +137,12 @@ func (r mcpRegistry) removeVerb() (contracts.Cmd, error) {
 }
 
 func (r mcpRegistry) restartVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPRestart).Access(nsMCP, contracts.LevelAdmin).
+	return contracts.New(nsMCP, verbMCPRestart).Bound(mcpRestartLimit).Access(nsMCP, contracts.LevelAdmin).
 		Help(clitext.CmdHelpMCPRestart).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			ctx, cancel := context.WithTimeout(ctx, mcpRestartLimit)
+			defer cancel()
 			return cli.Data(r.restart(ctx, input))
 		})
 }

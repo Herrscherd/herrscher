@@ -139,10 +139,12 @@ func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang 
 			}
 			return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
 		}))
-	decls.Add(contracts.New("models", "refresh").Access("models", contracts.LevelWrite).
+	decls.Add(contracts.New("models", "refresh").Bound(modelsRefreshLimit).Access("models", contracts.LevelWrite).
 		ValueParam("state", clitext.CmdParamModelsRefreshState, false).
 		Help(clitext.CmdHelpModelsRefresh).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			ctx, cancel := context.WithTimeout(ctx, modelsRefreshLimit)
+			defer cancel()
 			return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
 		}))
 	return decls.Result()

@@ -300,9 +300,9 @@ agent's home, one `role=model` per line:
 research=claude-haiku-5-5
 ```
 
-The lead then delegates with `⟢ delegate: <agent>/<role> -> <mission>`. The worker starts
-with the role's model as `--model`, on the agent's backend, or on the lead's
-backend if the agent has none. It does not inherit the lead's command.
+The lead then delegates with `⟢ delegate: <agent>/<role> -> <mission>`. The
+worker starts with the role's model as `--model`, on the agent's backend, or on
+the lead's backend if the agent has none. It does not inherit the lead's command.
 
 **Cost and risk.**
 
@@ -310,8 +310,9 @@ backend if the agent has none. It does not inherit the lead's command.
 - A role that is not declared is refused the same way.
 - A malformed line is refused with the agent's name and the line number.
   Delegation to any role of that agent is refused until the line is fixed.
-- `⟢ fanout: <agent>/<role> -> <task> ;; <task>` runs each of its tasks on the role's model, and the
-  same refusals apply to the whole request, before the first session is created.
+- `⟢ fanout: <agent>/<role> -> <task> ;; <task>` runs each of its tasks on the
+  role's model, and the same refusals apply to the whole request, before the
+  first session is created.
 - `⟢ route/<role>:` picks, among the agents that declare the role with a readable
   `worker-models` file, the best match for the mission. When none matches, nothing
   is created. The plain `⟢ route:` ignores roles and is unchanged.

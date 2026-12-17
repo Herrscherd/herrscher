@@ -526,9 +526,9 @@ default, and then nothing changes: delegations run on the agent's usual model.
 With roles configured, the delegation block lists them next to the agent
 (`roles: research=claude-haiku-5-5, summary=claude-haiku-5-5`) and names the
 trailer form that selects one: the role follows the agent name after the
-`delegate:` keyword, as in `⟢ delegate: scripter/research -> <mission>`. An agent whose file cannot be read is still listed, with a
-warning line in place of its roles that gives the cause, and a delegation to it is
-refused. The worker then starts with the role's model as its explicit `--model`,
+`delegate:` keyword, as in `⟢ delegate: scripter/research -> <mission>`. An agent
+whose file cannot be read is still listed, with a warning line in place of its
+roles that gives the cause, and a delegation to it is refused. The worker then starts with the role's model as its explicit `--model`,
 on the agent's backend, or the lead's backend when the agent has none, and does
 not inherit the lead's command. The model is checked like any `--model`: a model
 of another vendor than that backend is refused, and so is a role the agent does
@@ -563,8 +563,8 @@ model without a role is refused too, because a model is only ever the one mapped
 role. The trailer never sets the role field nor the model, so these two refusals
 concern only callers of the coordinator. An empty role after the slash (`⟢ delegate:
 scripter/`) is refused both in the trailer and for callers, before anything is created.
-A request with no agent before the slash (`⟢ delegate: /research`, `⟢ fanout: /research`)
-is refused the same way, before anything is created.
+A request with no agent before the slash (`⟢ delegate: /research -> <mission>`,
+`⟢ fanout: /research -> <task>`) is refused the same way, before anything is created.
 
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in

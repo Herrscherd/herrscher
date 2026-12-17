@@ -2,9 +2,10 @@ package bridge
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
-	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +14,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/skills"
+)
+
+const (
+	memoryBytes       = len("MEM")
+	capabilitiesBytes = len("<capabilities>\n") + len(capabilitiesIntro) + len("\nVerbs you may run:\n") + len("session: list") + len("\n</capabilities>")
+	delegationBytes   = len("<delegation>\n") + len(delegationIntro) + len("\nAvailable agents:\n") + len("  - cedar (backend: cedar)\n") + len("</delegation>")
+	skillsBytes       = 198
+	identityBytes     = len("<user>\n") + len(identityIntro) + len("\n") + len("Jane Doe") + len("\n</user>")
 )
 
 type stubMemory struct {
@@ -65,10 +74,10 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 	aff := affordances{log: testLogger(), caps: "  session: list"}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).sizes()
 	want := []contracts.InjectedPart{
-		{Part: contracts.ContextMemory, Tokens: (3 + 3) / 4},
+		{Part: contracts.ContextMemory, Tokens: (memoryBytes + 3) / 4},
 		{Part: contracts.ContextSkills, Tokens: 0},
 		{Part: contracts.ContextDelegation, Tokens: 0},
-		{Part: contracts.ContextCapabilities, Tokens: (1167 + 3) / 4},
+		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
 	if !slices.Equal(got, want) {
@@ -128,15 +137,40 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 	reply := sink.events[len(sink.events)-1]
 	memoryItems := 3
 	want := []contracts.InjectedPart{
-		{Part: contracts.ContextMemory, Tokens: 640 / 4, Items: &memoryItems},
-		{Part: contracts.ContextSkills, Tokens: (198 + 3) / 4},
-		{Part: contracts.ContextDelegation, Tokens: (638 + 3) / 4},
-		{Part: contracts.ContextCapabilities, Tokens: (1167 + 3) / 4},
-		{Part: contracts.ContextIdentity, Tokens: (292 + 3) / 4},
+		{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems},
+		{Part: contracts.ContextSkills, Tokens: (skillsBytes + 3) / 4},
+		{Part: contracts.ContextDelegation, Tokens: (delegationBytes + 3) / 4},
+		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
+		{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
 	}
-	if !reply.Done || !reflect.DeepEqual(reply.Injected, want) {
-		t.Fatalf("reply injected = %+v (done %v), want %+v", reply.Injected, reply.Done, want)
+	if !reply.Done || !sameInjected(reply.Injected, want) {
+		t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
 	}
+}
+
+func sameInjected(got, want []contracts.InjectedPart) bool {
+	return slices.EqualFunc(got, want, func(a, b contracts.InjectedPart) bool {
+		return a.Part == b.Part && a.Tokens == b.Tokens && sameItems(a.Items, b.Items)
+	})
+}
+
+func sameItems(got, want *int) bool {
+	if got == nil || want == nil {
+		return got == want
+	}
+	return *got == *want
+}
+
+func describeInjected(parts []contracts.InjectedPart) string {
+	described := make([]string, 0, len(parts))
+	for _, part := range parts {
+		items := "none"
+		if part.Items != nil {
+			items = strconv.Itoa(*part.Items)
+		}
+		described = append(described, fmt.Sprintf("%s tokens=%d items=%s", part.Part, part.Tokens, items))
+	}
+	return "[" + strings.Join(described, "; ") + "]"
 }
 
 func nothingInjected() []contracts.InjectedPart {

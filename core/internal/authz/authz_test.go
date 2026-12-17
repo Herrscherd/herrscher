@@ -593,6 +593,7 @@ func TestAgentIsNotGrantable(t *testing.T) {
 func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 	writes := []string{
 		"session send", "session seed", "session handoff",
+		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
 		"memory record", "memory unlink", "memory restore",
 		"session close", "session archive", "session interrupt", "session set-title",

@@ -12155,5 +12155,90 @@
     "id": "cli.host.fault.execution_switch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
     "other": "invalid switch \"{{.Value}}\": it must be on or off"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_caller",
+    "description": "Erreur d'une commande de coordination lancée hors session agent",
+    "other": "this command runs from an agent session: the session that calls it is the lead or the worker it speaks for"
+  },
+  {
+    "id": "cli.host.fault.coordination_unavailable",
+    "description": "Erreur d'une commande de coordination sans coordinateur câblé",
+    "other": "session coordination is not available on this host"
+  },
+  {
+    "id": "cli.host.fault.coordination_expect",
+    "description": "Erreur de --expected non numérique dans session seal",
+    "other": "--expected must be a whole number of workers"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_coordinator",
+    "description": "Erreur d'une commande de coordination quand le coordinateur n'est pas câblé",
+    "other": "no coordinator is wired on this host"
+  },
+  {
+    "id": "cli.help.cmd.session.delegate",
+    "description": "Aide de la commande session delegate",
+    "other": "hand a task to a worker of the given agent, branched off this session's committed tip"
+  },
+  {
+    "id": "cli.help.cmd.session.fanout",
+    "description": "Aide de la commande session fanout",
+    "other": "spawn one worker of the given agent per task given as a positional argument, all off this session's committed tip"
+  },
+  {
+    "id": "cli.help.cmd.session.route",
+    "description": "Aide de la commande session route",
+    "other": "hand a task to the agent the host picks by capability, without naming it"
+  },
+  {
+    "id": "cli.help.cmd.session.seal",
+    "description": "Aide de la commande session seal",
+    "other": "declare how many workers this session's cohort expects, so the merge waits for all of them"
+  },
+  {
+    "id": "cli.help.cmd.session.merge",
+    "description": "Aide de la commande session merge",
+    "other": "merge a worker's committed branch into this session's worktree"
+  },
+  {
+    "id": "cli.help.cmd.session.done",
+    "description": "Aide de la commande session done",
+    "other": "report the summary of this session's work to its lead"
+  },
+  {
+    "id": "cli.help.cmd.session.relay",
+    "description": "Aide de la commande session relay",
+    "other": "start a new session of the given agent with a task, without a parent"
+  },
+  {
+    "id": "cli.help.param.session.coord.agent",
+    "description": "Aide du param --agent des commandes session de coordination",
+    "other": "agent that runs the task"
+  },
+  {
+    "id": "cli.help.param.session.coord.task",
+    "description": "Aide du param --task des commandes session de coordination",
+    "other": "the task to hand over"
+  },
+  {
+    "id": "cli.help.param.session.coord.role",
+    "description": "Aide du param --role des commandes session de coordination",
+    "other": "role the agent takes for the task (optional)"
+  },
+  {
+    "id": "cli.help.param.session.coord.expected",
+    "description": "Aide du param --expected de session seal",
+    "other": "number of workers the cohort expects"
+  },
+  {
+    "id": "cli.help.param.session.coord.worker",
+    "description": "Aide du param --worker de session merge",
+    "other": "worker session whose branch is merged"
+  },
+  {
+    "id": "cli.help.param.session.coord.summary",
+    "description": "Aide du param --summary de session done",
+    "other": "summary of the work done"
   }
 ]

@@ -42,6 +42,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 	{
 		var verbs cli.Declared
 		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
+		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, seedCoord)
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
 		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))

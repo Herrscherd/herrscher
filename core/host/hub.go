@@ -262,7 +262,7 @@ func selfFailedCode(how string) contracts.Code {
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
 	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
 
-	if isSessionSeedCommand(args) || isSessionHandoffCommand(args) {
+	if isSessionSeedCommand(args) || isSessionHandoffCommand(args) || isSessionCoordinationCommand(args) {
 		return h.reg.Dispatch(withOneShotSeedRuntime(ctx, h.daemonSeedRuntime()), args)
 	}
 

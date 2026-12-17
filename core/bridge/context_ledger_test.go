@@ -101,7 +101,7 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 	}
 }
 
-func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
+func TestContextDeltaSizesAnOmittedBlockAsNotInjected(t *testing.T) {
 	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), caps: "  session: list"}, "", i18n.English)
 	turn.blocks[1].omitted = true
 	turn.blocks[3].omitted = true
@@ -109,11 +109,11 @@ func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
 	if len(sizes) != len(turn.blocks) {
 		t.Fatalf("sizes = %+v, want every block reported so the parts stay measured", sizes)
 	}
-	if want := contextwindow.EstimateTokens(turn.blocks[3].text); sizes[3].Tokens != want || want == 0 {
-		t.Fatalf("sizes = %+v, want the omitted capabilities at its full %d tokens: the model still holds it", sizes, want)
+	if sizes[3].Tokens != 0 || sizes[3].Items != nil {
+		t.Fatalf("sizes = %+v, want the omitted capabilities at 0 tokens: the prompt does not carry them this turn", sizes)
 	}
-	if sizes[0].Tokens == 0 {
-		t.Fatalf("sizes = %+v, want the memory still sized", sizes)
+	if want := contextwindow.EstimateTokens("MEM"); sizes[0].Tokens != want {
+		t.Fatalf("sizes = %+v, want the memory still sized at %d", sizes, want)
 	}
 	if strings.Contains(turn.String(), "session: list") {
 		t.Fatalf("turn context = %q, want the omitted block left out of the prompt", turn.String())

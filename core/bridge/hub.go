@@ -374,8 +374,8 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn := beginTurnOutbox(aff.log, backend, aff.outbox)
 	defer turn.discard()
 	composed := composeTurnContext(memCtx, eng, aff, event.Text, lang).withMemoryItems(memItems).withTurn(event.Turn)
-	aff.lastTurn.remember(composed.sizes())
 	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composed)
+	aff.lastTurn.remember(injected.sizes())
 	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
 	var usage turnUsage
 	var streamed []string

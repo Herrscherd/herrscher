@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type countingRecallOrch struct {
@@ -83,6 +84,10 @@ func TestMemoryContextLeavesTheCountUnknownWithoutTheCapability(t *testing.T) {
 	if digest != "a digest" || digestItems != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the digest with an unknown count", digest, digestItems)
 	}
+	empty, emptyItems := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "hello", 300, i18n.English)
+	if empty != "" || emptyItems != nil {
+		t.Fatalf("memoryContext() = %q, %v, want the empty recall with an unknown count", empty, emptyItems)
+	}
 }
 
 func TestMemoryContextWithoutAnOrchestratorCountsNothing(t *testing.T) {
@@ -112,4 +117,69 @@ func TestMemoryItemsReachTheMemoryPartOnly(t *testing.T) {
 			t.Fatalf("probe %s part carries items, want unknown", part.Part)
 		}
 	}
+}
+
+func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
+	cases := []struct {
+		name string
+		orch contracts.Orchestrator
+		want int
+	}{
+		{name: "an orchestrator that counts its nodes", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, want: 3},
+		{name: "no orchestrator", orch: nil, want: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sink := &recordSink{}
+			event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
+			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, &turnController{}, nil, affordances{log: testLogger()}, nil, i18n.English); err != nil {
+				t.Fatalf("turn failed: %v", err)
+			}
+			memory := memoryPartOf(t, sink.events[len(sink.events)-1].Injected)
+			if memory.Items == nil || *memory.Items != tc.want {
+				t.Fatalf("reply memory items = %v, want %d", memory.Items, tc.want)
+			}
+		})
+	}
+}
+
+func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+	aff := deltaAffordances(newContextLedger(true))
+	aff.lastTurn = &turnSizes{}
+	orch := countingRecallOrch{recall: "## one\nfirst", count: 2}
+
+	runCountedTurn(t, backend, aff, orch)
+	sent := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
+	if sent.Items == nil || *sent.Items != 2 || sent.Tokens == 0 {
+		t.Fatalf("probe after the first turn = %+v, want the 2 items of the prompt sent", sent)
+	}
+
+	runCountedTurn(t, backend, aff, orch)
+	if contexts := backend.contexts(); contexts[1] != "" {
+		t.Fatalf("second turn context = %q, want the unchanged memory omitted", contexts[1])
+	}
+	omitted := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
+	if omitted.Tokens != 0 || omitted.Items != nil {
+		t.Fatalf("probe after an omitted memory = %+v, want 0 tokens and no items", omitted)
+	}
+}
+
+func runCountedTurn(t *testing.T, backend contracts.Backend, aff affordances, orch contracts.Orchestrator) {
+	t.Helper()
+	event := contracts.Event{T: eventwire.EventInput, Text: "hello", SessionIncarnation: "inc-1"}
+	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
+		t.Fatalf("turn failed: %v", err)
+	}
+}
+
+func memoryPartOf(t *testing.T, parts []contracts.InjectedPart) contracts.InjectedPart {
+	t.Helper()
+	for _, part := range parts {
+		if part.Part == contracts.ContextMemory {
+			return part
+		}
+	}
+	t.Fatal("no memory part")
+	return contracts.InjectedPart{}
 }

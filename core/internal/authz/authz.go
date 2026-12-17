@@ -634,7 +634,7 @@ func ParseSessionHolder(name string) (Holder, error) {
 // GrantableToSession reports whether an operator may grant holder to a session:
 // steward alone. A session that holds nothing is an agent, not a grant.
 func GrantableToSession(holder Holder) bool {
-	return holder == Steward()
+	return slices.Contains(SessionGrantableHolders(), holder)
 }
 
 // ParseAssignment is the only way in from a stored assignment. A session holds

@@ -17,8 +17,8 @@ import (
 const EnvCapabilities = "HERRSCHER_CAPABILITIES"
 
 // CapabilityEnvPair renders the KEY=VALUE entry for a registry's summary, or ""
-// when there is nothing to say. class names the connector class of a verb, nil
-// when the registry holds no connector.
+// when there is nothing to say. verbOf gives the facts of a verb at a path, the
+// same facts the hub authorizes it with.
 func CapabilityEnvPair(specs []cli.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) string {
 	summary := CapabilitySummary(agentVerbs(specs, verbOf, contributed))
 	if summary == "" {

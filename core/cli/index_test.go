@@ -67,25 +67,22 @@ func TestCheckAcceptsDisjointPaths(t *testing.T) {
 	}
 }
 
-func TestIndexRefusesAMountedLeafGivenArgumentsItCannotParse(t *testing.T) {
+func TestIndexKeepsTheArgumentsOfAMountedLeafAsPositionals(t *testing.T) {
 	reg := mountedSessionList(t)
-	path, input, ok, err := reg.Index().Resolve([]string{"session", "list", "extra"})
-	if !errors.Is(err, errTreeArguments) {
-		t.Fatalf("Resolve error = %v, want errTreeArguments", err)
-	}
+	path, input, ok := reg.Index().Resolve([]string{"session", "list", "extra"})
 	if !ok || !slices.Equal(path, []string{"session", "list"}) {
 		t.Fatalf("Resolve path = %v, %v, want session list", path, ok)
 	}
-	if _, found := input.Lookup("extra"); found || len(input.Args) != 0 || len(input.Rest) != 0 {
-		t.Fatalf("Resolve input = %+v, want none", input)
+	if !slices.Equal(input.Rest, []string{"extra"}) {
+		t.Fatalf("Resolve input.Rest = %v, want [extra]", input.Rest)
 	}
 }
 
 func TestIndexResolvesAMountedLeafGivenNoArgumentsToAnEmptyInput(t *testing.T) {
 	reg := mountedSessionList(t)
-	path, input, ok, err := reg.Index().Resolve([]string{"session", "list"})
-	if err != nil || !ok || !slices.Equal(path, []string{"session", "list"}) {
-		t.Fatalf("Resolve = %v, %v, %v, want session list without error", path, ok, err)
+	path, input, ok := reg.Index().Resolve([]string{"session", "list"})
+	if !ok || !slices.Equal(path, []string{"session", "list"}) {
+		t.Fatalf("Resolve = %v, %v, want session list", path, ok)
 	}
 	if len(input.Args) != 0 || len(input.Rest) != 0 {
 		t.Fatalf("Resolve input = %+v, want empty", input)
@@ -132,10 +129,7 @@ func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 	}
 	args := []string{"chat", "post", "hello"}
 	wantPath, _, wantOK := reg.resolve(args)
-	gotPath, _, gotOK, err := reg.Index().Resolve(args)
-	if err != nil {
-		t.Fatalf("Index.Resolve error = %v, want nil for a registry command", err)
-	}
+	gotPath, _, gotOK := reg.Index().Resolve(args)
 	if gotOK != wantOK || !slices.Equal(gotPath, wantPath) {
 		t.Fatalf("Index.Resolve = %v, %v, registry resolve = %v, %v", gotPath, gotOK, wantPath, wantOK)
 	}
@@ -159,17 +153,14 @@ func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 	return reg
 }
 
-func TestIndexRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
+func TestDispatchRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
 	reg := mountedLeafWithRequiredParam(t)
-	path, input, ok, err := reg.Index().Resolve([]string{"probe", "read"})
-	if !errors.Is(err, errMissingRequired) {
-		t.Fatalf("Resolve error = %v, want errMissingRequired", err)
-	}
+	path, _, ok := reg.Index().Resolve([]string{"probe", "read"})
 	if !ok || !slices.Equal(path, []string{"probe", "read"}) {
 		t.Fatalf("Resolve path = %v, %v, want probe read", path, ok)
 	}
-	if len(input.Args) != 0 {
-		t.Fatalf("Resolve input = %+v, want none", input)
+	if _, err := reg.Dispatch(t.Context(), []string{"probe", "read"}); !errors.Is(err, errMissingRequired) {
+		t.Fatalf("Dispatch error = %v, want errMissingRequired", err)
 	}
 }
 

@@ -26,7 +26,7 @@ var (
 	errMissingRequired  = errors.New("missing required")
 	errUnknownFlag      = errors.New("unknown flag")
 	errFlagNeedsValue   = errors.New("needs a value")
-	errTreeArguments    = errors.New("cli: arguments of a mounted command cannot be parsed yet")
+	errMountOverlap     = localized.NewSentinel(clitext.CliTreeFaultOverlap, "a mounted command overlaps a registered command")
 	errMissingKey       = localized.NewSentinel(clitext.CliTreeFaultKeyMissing, "a mounted command has no declared help key")
 	errUntextKey        = localized.NewSentinel(clitext.CliTreeFaultKeyText, "a help key of a mounted command has no text in every language")
 )
@@ -35,6 +35,7 @@ var (
 type Registry struct {
 	cmds        []contracts.Cmd
 	tree        contracts.Tree
+	runners     map[string]Runner
 	helpParams  map[clitext.Key]clitext.Params
 	messages    *clitext.Messages
 	secrets     map[string]map[string]bool
@@ -59,9 +60,10 @@ func (r *Registry) Contributed(path []string) bool {
 
 // Overlap returns the registered path that path extends, or that extends path, when one exists.
 func (r *Registry) Overlap(path []string) ([]string, bool) {
-	for index := range r.cmds {
-		if overlapping(r.cmds[index].Path, path) {
-			return r.cmds[index].Path, true
+	commands := r.Commands()
+	for index := range commands {
+		if overlapping(commands[index].Path, path) {
+			return commands[index].Path, true
 		}
 	}
 	return nil, false
@@ -184,6 +186,31 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 	return &Registry{messages: messages}
 }
 
+// Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
+// the node, or when a mounted path overlaps a registered command.
+func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
+	candidate := r.tree
+	if err := candidate.Insert(root, node); err != nil {
+		return err
+	}
+	for _, spec := range candidate.Specs() {
+		if path, overlap := r.registeredOverlap(spec.Path); overlap {
+			return fmt.Errorf("%w %q %q", errMountOverlap, key(spec.Path), key(path))
+		}
+	}
+	r.tree = candidate
+	return nil
+}
+
+func (r *Registry) registeredOverlap(path []string) ([]string, bool) {
+	for index := range r.cmds {
+		if overlapping(r.cmds[index].Path, path) {
+			return r.cmds[index].Path, true
+		}
+	}
+	return nil, false
+}
+
 // SetHelpParams sets the parameters that a help key takes when the registry renders it,
 // such as the roles that a grant can name.
 func (r *Registry) SetHelpParams(key clitext.Key, params clitext.Params) {
@@ -210,17 +237,22 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 			return &ContributedClashError{Path: cmd.Path, Existing: r.cmds[index].Path}
 		}
 	}
+	for _, spec := range r.tree.Specs() {
+		if overlapping(spec.Path, cmd.Path) {
+			return fmt.Errorf("%w %q %q", errMountOverlap, key(cmd.Path), key(spec.Path))
+		}
+	}
 	r.cmds = append(r.cmds, cmd)
 	return nil
 }
 
 // Families returns the first word of every registered path.
 func (r *Registry) Families() map[string]bool {
-	families := make(map[string]bool, len(r.cmds))
-	for index := range r.cmds {
-		cmd := r.cmds[index]
-		if len(cmd.Path) > 0 {
-			families[cmd.Path[0]] = true
+	commands := r.Commands()
+	families := make(map[string]bool, len(commands))
+	for index := range commands {
+		if len(commands[index].Path) > 0 {
+			families[commands[index].Path[0]] = true
 		}
 	}
 	return families
@@ -228,15 +260,62 @@ func (r *Registry) Families() map[string]bool {
 
 // Dispatch runs the command named by args and returns its result unrendered.
 func (r *Registry) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
-	cmd, rest := r.match(args)
-	if cmd == nil {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
 		return contracts.Result{}, usageFailure(r.messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
 	}
-	input, err := r.parse(*cmd, rest)
+	input, err := r.parse(cmd, rest)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return cmd.Run(ctx, input)
+}
+
+func (r *Registry) lookup(args []string) (contracts.Cmd, []string, bool) {
+	if leaf, rest, ok := r.tree.Lookup(args); ok {
+		return r.mountedCmd(leaf.Facts()), rest, true
+	}
+	cmd, rest := r.match(args)
+	if cmd == nil {
+		return contracts.Cmd{}, nil, false
+	}
+	return *cmd, rest, true
+}
+
+// Commands returns every command the registry runs: the registered ones and the mounted leaves, each once.
+func (r *Registry) Commands() []contracts.Cmd {
+	commands := slices.Clone(r.cmds)
+	for _, spec := range r.tree.Specs() {
+		if leaf, _, ok := r.tree.Lookup(spec.Path); ok {
+			commands = append(commands, r.mountedCmd(leaf.Facts()))
+		}
+	}
+	return commands
+}
+
+func (r *Registry) mountedCmd(facts contracts.Facts) contracts.Cmd {
+	cmd := contracts.Cmd{Path: facts.Path, Params: facts.Params, Help: facts.Help, Run: r.runnerAt(facts.Path), ReadOnly: facts.Effect == contracts.EffectRead, UIReach: facts.Reach}
+	if access := mountedAccess(facts); access != nil {
+		cmd.Access = *access
+	}
+	return cmd
+}
+
+func mountedAccess(facts contracts.Facts) *contracts.Access {
+	if facts.Resource == "" {
+		return nil
+	}
+	return &contracts.Access{Resource: facts.Resource, Level: facts.Effect.Level()}
+}
+
+func (r *Registry) runnerAt(path []string) Runner {
+	if run, wrapped := r.runners[key(path)]; wrapped {
+		return run
+	}
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		leaf, _, _ := r.tree.Lookup(path)
+		return leaf.Exec(ctx, input)
+	}
 }
 
 // Text renders result in lang: its notice when it has one, otherwise its data.
@@ -266,11 +345,11 @@ func Render(messages *clitext.Messages, res contracts.Result, err error, lang i1
 }
 
 func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
-	cmd, rest := r.match(args)
-	if cmd == nil {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
 		return nil, contracts.Input{}, false
 	}
-	input, err := r.parse(*cmd, rest)
+	input, err := r.parse(cmd, rest)
 	if err != nil {
 		return cmd.Path, contracts.Input{}, true
 	}
@@ -283,14 +362,8 @@ func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 // could silently drift from the declared params. Required params are still
 // checked, so a typed caller gets the same validation as the CLI.
 func (r *Registry) Run(ctx context.Context, path []string, input contracts.Input) (contracts.Result, error) {
-	var cmd *contracts.Cmd
-	for index := range r.cmds {
-		if key(r.cmds[index].Path) == key(path) {
-			cmd = &r.cmds[index]
-			break
-		}
-	}
-	if cmd == nil {
+	cmd, found := r.commandAt(path)
+	if !found {
 		return contracts.Result{}, usageFailure(r.messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(key(path))})
 	}
 	if input.Args == nil {
@@ -302,14 +375,20 @@ func (r *Registry) Run(ctx context.Context, path []string, input contracts.Input
 	return cmd.Run(ctx, input)
 }
 
-// ReadOnly reports whether the command at path declared itself read only.
-func (r *Registry) ReadOnly(path []string) bool {
-	for index := range r.cmds {
-		if key(r.cmds[index].Path) == key(path) {
-			return r.cmds[index].ReadOnly
+func (r *Registry) commandAt(path []string) (contracts.Cmd, bool) {
+	commands := r.Commands()
+	for index := range commands {
+		if key(commands[index].Path) == key(path) {
+			return commands[index], true
 		}
 	}
-	return false
+	return contracts.Cmd{}, false
+}
+
+// ReadOnly reports whether the command at path declared itself read only.
+func (r *Registry) ReadOnly(path []string) bool {
+	cmd, _ := r.commandAt(path)
+	return cmd.ReadOnly
 }
 
 // Runner is a command's handler, named so a caller can wrap one.
@@ -327,6 +406,16 @@ func (r *Registry) Intercept(prefix []string, wrap func(cmd contracts.Cmd, next 
 			continue
 		}
 		cmd.Run = wrap(*cmd, cmd.Run)
+	}
+	for _, spec := range r.tree.Specs() {
+		if len(spec.Path) < len(prefix) || !hasPrefix(spec.Path, prefix) {
+			continue
+		}
+		if r.runners == nil {
+			r.runners = make(map[string]Runner)
+		}
+		cmd, _ := r.commandAt(spec.Path)
+		r.runners[key(spec.Path)] = wrap(cmd, r.runnerAt(spec.Path))
 	}
 }
 
@@ -460,9 +549,10 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		return nil, err
 	}
 	var failures []error
-	out := make([]Spec, 0, len(r.cmds))
-	for index := range r.cmds {
-		cmd := r.cmds[index]
+	commands := r.Commands()
+	out := make([]Spec, 0, len(commands))
+	for index := range commands {
+		cmd := commands[index]
 		help, err := r.helpText(translator, cmd.Path, cmd.Help)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
@@ -486,12 +576,8 @@ func accessPointer(access contracts.Access) *contracts.Access {
 
 // AccessOf returns the declared access of the command at path, or nil when it declares none.
 func (r *Registry) AccessOf(path []string) *contracts.Access {
-	for index := range r.cmds {
-		if key(r.cmds[index].Path) == key(path) {
-			return accessPointer(r.cmds[index].Access)
-		}
-	}
-	return nil
+	cmd, _ := r.commandAt(path)
+	return accessPointer(cmd.Access)
 }
 
 func (r *Registry) helpText(translator *clitext.Translator, path []string, helpKey string) (string, error) {
@@ -533,9 +619,10 @@ func (r *Registry) Help(lang i18n.Language) (string, error) {
 		return "", err
 	}
 	var failures []error
-	lines := make([]string, 0, len(r.cmds))
-	for index := range r.cmds {
-		cmd := r.cmds[index]
+	commands := r.Commands()
+	lines := make([]string, 0, len(commands))
+	for index := range commands {
+		cmd := commands[index]
 		var line strings.Builder
 		line.WriteString("  " + strings.Join(cmd.Path, " "))
 		for _, param := range cmd.Params {
@@ -649,9 +736,4 @@ func Plain(res contracts.Result, err error) (string, error) {
 		return "", Localize(messages, err, i18n.English)
 	}
 	return Text(res, i18n.English)
-}
-
-// Commands returns a copy of the commands the registry holds, in registration order.
-func (r *Registry) Commands() []contracts.Cmd {
-	return slices.Clone(r.cmds)
 }

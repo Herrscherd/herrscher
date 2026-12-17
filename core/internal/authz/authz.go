@@ -252,9 +252,52 @@ type Request struct {
 	ReadOnly     bool
 	Access       *contracts.Access
 	Connector    ConnectorClass
+	Rule         Rule
 	Subject      Subject
 	Person       string
 	AccessAnswer bool
+}
+
+// Rule is the access a mounted command declares in the command tree. A Request whose Rule is mounted is decided by it, not by
+// the lists of this package.
+type Rule struct {
+	Mounted  bool
+	Role     contracts.Role
+	Sessions contracts.SessionAccess
+	Stewards contracts.SessionAccess
+	Read     bool
+}
+
+func (rule Rule) reaches(holder Holder) bool {
+	switch holder {
+	case Agent():
+		return rule.Sessions == contracts.SessionAll || rule.Sessions == contracts.SessionReads && rule.Read
+	case Steward():
+		return rule.Stewards == contracts.SessionAll
+	}
+	return holder.kind == holdsHuman && contractRole(holder.role).Covers(rule.Role)
+}
+
+func contractRole(role Role) contracts.Role {
+	switch role {
+	case RoleOwner:
+		return contracts.RoleOwner
+	case RoleOperator:
+		return contracts.RoleOperator
+	case RoleMember:
+		return contracts.RoleMember
+	case RoleViewer:
+		return contracts.RoleViewer
+	case RoleNone:
+	}
+	return contracts.RoleNone
+}
+
+func (rule Rule) sessionAccess(holder Holder) contracts.SessionAccess {
+	if holder == Steward() {
+		return rule.Stewards
+	}
+	return rule.Sessions
 }
 
 func (req Request) class() ConnectorClass {
@@ -262,6 +305,11 @@ func (req Request) class() ConnectorClass {
 		return ConnectorOperatorOnly
 	}
 	return req.Connector
+}
+
+func (req Request) classed() Request {
+	req.Connector = req.class()
+	return req
 }
 
 // Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
@@ -349,7 +397,7 @@ func roleMapVerbs() []string {
 
 func agentVerbs() []string {
 	return []string{
-		"commands", "whoami", "ui contributions", "ui catalog", "settings describe",
+		"commands", "whoami", "settings describe",
 		"session send", "session seed", "session handoff",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
@@ -395,14 +443,14 @@ func isUnnamedRefused(verb string) bool {
 }
 
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
-func StewardAct(holder Holder, path []string, contributed bool, class ConnectorClass) bool {
-	return holder == Steward() && (!AgentRuns(path, contributed, class) || isSessionLifecycle(strings.Join(path, " ")))
+func StewardAct(holder Holder, req Request) bool {
+	return holder == Steward() && (!AgentRuns(req) || isSessionLifecycle(strings.Join(req.Path, " ")))
 }
 
 func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
-		"ui contributions", "ui catalog", "ui prefs get", "settings describe", "ui apps list", "ui apps get",
+		"settings describe",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
@@ -419,7 +467,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "session commits", "ui prefs set", "ui prefs reset", "settings get", "ui apps set", "ui apps delete", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project abbrev-set", "project abbrev-clear", "project element", "project invite", "project invite-revoke"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "session commits", "settings get", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project abbrev-set", "project abbrev-clear", "project element", "project invite", "project invite-revoke"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -431,7 +479,7 @@ func levelRefused(req Request, holder Holder) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (
@@ -453,10 +501,14 @@ func stewardAsks() []string {
 	return append([]string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset"}, mcpWrites()...)
 }
 
-func isNeverForSessions(verb string, class ConnectorClass) bool {
-	if class == ConnectorOperatorOnly {
+func isNeverForSessions(req Request, holder Holder) bool {
+	if req.Connector == ConnectorOperatorOnly {
 		return true
 	}
+	if req.Rule.Mounted {
+		return req.Rule.sessionAccess(holder) == contracts.SessionNever
+	}
+	verb := strings.Join(req.Path, " ")
 	for _, pattern := range neverForSessions() {
 		if match(pattern, verb) {
 			return true
@@ -483,7 +535,8 @@ func Escalable(req Request, holder Holder) bool {
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return isSessionLifecycle(verb) && !req.Contributed && !otherPerson(req)
 	}
-	return !permits(holder, verb, req.Contributed, req.class()) && !isNeverForSessions(verb, req.class())
+	classed := req.classed()
+	return !permits(holder, classed) && !isNeverForSessions(classed, holder)
 }
 
 func otherPerson(req Request) bool {
@@ -508,7 +561,7 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if req.Principal.Session != "" && isUnnamedRefused(verb) && req.Subject.Session == "" {
 		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
-	if !permits(holder, verb, req.Contributed, req.class()) {
+	if !permits(holder, req.classed()) {
 		return false, refusal(req, holder, verb)
 	}
 	if levelRefused(req, holder) {
@@ -538,21 +591,25 @@ func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	return true, Refusal{}
 }
 
-func permits(holder Holder, verb string, contributed bool, class ConnectorClass) bool {
+func permits(holder Holder, req Request) bool {
+	if req.Connector != NotConnector {
+		return connectorPermits(holder, req.Connector)
+	}
+	if req.Rule.Mounted {
+		return req.Rule.reaches(holder)
+	}
 	def, ok := definitionOf(holder)
 	if !ok {
 		return false
 	}
-	if class != NotConnector {
-		return connectorPermits(holder, class)
-	}
+	verb := strings.Join(req.Path, " ")
 	if forbidden(def, verb) {
 		return false
 	}
 	if def.allowAll {
 		return true
 	}
-	if contributed && def.plugins {
+	if req.Contributed && def.plugins {
 		return true
 	}
 	for _, p := range def.allow {
@@ -590,18 +647,19 @@ func isSessionCreate(verb string) bool {
 
 func refusal(req Request, holder Holder, verb string) Refusal {
 	if holder.isSession() {
-		return sessionRefusal(verb, req.class())
+		return sessionRefusal(req.classed(), holder)
 	}
 	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
-		if permits(Human(candidate), verb, req.Contributed, req.class()) {
+		if permits(Human(candidate), req.classed()) {
 			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: holder, Needed: candidate}
 		}
 	}
 	return Refusal{Kind: RefusalNoRole, Verb: verb}
 }
 
-func sessionRefusal(verb string, class ConnectorClass) Refusal {
-	if isNeverForSessions(verb, class) {
+func sessionRefusal(req Request, holder Holder) Refusal {
+	verb := strings.Join(req.Path, " ")
+	if isNeverForSessions(req, holder) {
 		return Refusal{Kind: RefusalNeverForSession, Verb: verb}
 	}
 	if isSessionCreate(verb) {
@@ -821,12 +879,13 @@ type Verb struct {
 	ReadOnly    bool
 	Access      *contracts.Access
 	Connector   ConnectorClass
+	Rule        Rule
 }
 
 // RequestOf is the one construction of the Request a verb is judged by. authorize adds the caller's principal, subject and
 // person to it; Describe judges the bare verb.
 func RequestOf(verb Verb) Request {
-	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Connector: verb.Connector}
+	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Connector: verb.Connector, Rule: verb.Rule}
 }
 
 // Describe returns what a holder runs among verbs, for `role show`. A verb is in Allow when Decide allows RequestOf(verb) for
@@ -861,22 +920,23 @@ func readWords() []string {
 // A verb that declared itself read only is a read. Among the daemon's own verbs, so is what a viewer runs and a verb whose
 // last word names a read; a plugin's verb is a read only when it declared it. approve ask and env request say so on their own.
 // A connector verb is declared read only exactly when its class is a read.
-func Writes(path []string, contributed, declaredRead bool) bool {
-	verb := strings.Join(path, " ")
-	if declaredRead || verb == "approve ask" || verb == "env request" || len(path) == 0 {
+func Writes(req Request) bool {
+	verb := strings.Join(req.Path, " ")
+	if req.ReadOnly || verb == "approve ask" || verb == "env request" || len(req.Path) == 0 {
 		return false
 	}
-	if contributed {
+	if req.Contributed {
 		return true
 	}
-	last, _, _ := strings.Cut(path[len(path)-1], "-")
+	last, _, _ := strings.Cut(req.Path[len(req.Path)-1], "-")
 	if slices.Contains(readWords(), last) {
 		return false
 	}
-	return !permits(Human(RoleViewer), verb, contributed, NotConnector)
+	req.Connector = NotConnector
+	return !permits(Human(RoleViewer), req)
 }
 
 // AgentRuns reports whether a plain session runs the verb without asking, which is what tells a read from a configuration change.
-func AgentRuns(path []string, contributed bool, class ConnectorClass) bool {
-	return permits(Agent(), strings.Join(path, " "), contributed, class)
+func AgentRuns(req Request) bool {
+	return permits(Agent(), req)
 }

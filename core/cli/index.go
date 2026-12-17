@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -8,6 +9,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+var (
+	errMissingKey = errors.New("cli: mounted command without a declared help key")
+	errUntextKey  = errors.New("cli: mounted command key without text")
 )
 
 // CommandIndex is the one resolver of the host: it reads the mounted tree, then the registry.
@@ -48,11 +54,6 @@ func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
 	return facts, true
 }
 
-// Specs returns the catalog of the mounted commands, with the help keys their leaves declare.
-func (x CommandIndex) Specs() []contracts.Spec {
-	return x.reg.tree.Specs()
-}
-
 func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, bool) {
 	leaf, rest, ok := x.reg.tree.Lookup(args)
 	if !ok {
@@ -61,14 +62,43 @@ func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, boo
 	return leaf.Facts(), rest, true
 }
 
-// Check refuses a mounted command whose path starts with a path listed by authz, exact or as a family prefix.
+// Check refuses, at startup, a mounted command whose path starts with a path listed by authz, exact or as a family
+// prefix, and a mounted command whose help key or parameter key is not declared, or has no text in a language of the
+// catalog.
 func (x CommandIndex) Check(legacy [][]string) error {
 	for _, spec := range x.reg.tree.Specs() {
+		name := strings.Join(spec.Path, " ")
 		for _, listed := range legacy {
 			if len(listed) <= len(spec.Path) && slices.Equal(spec.Path[:len(listed)], listed) {
-				return fmt.Errorf("%w %q", errDuplicateCommand, strings.Join(spec.Path, " "))
+				return fmt.Errorf("%w %q", errDuplicateCommand, name)
 			}
 		}
+		if err := checkKeyText(spec.Help); err != nil {
+			return fmt.Errorf("command %q: %w", name, err)
+		}
+		for _, param := range spec.Params {
+			if err := checkKeyText(param.Help); err != nil {
+				return fmt.Errorf("command %q, param %s: %w", name, param.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func checkKeyText(raw string) error {
+	if raw == "" {
+		return errMissingKey
+	}
+	key, err := clitext.DeclaredKey(raw)
+	if err != nil {
+		return err
+	}
+	missing, err := clitext.UntextedLanguages(key)
+	if err != nil {
+		return err
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%w %q in %v", errUntextKey, raw, missing)
 	}
 	return nil
 }

@@ -59,14 +59,36 @@ var (
 )
 
 // Declared returns every message key a keys file declares, with the parameter names it takes.
-func Declared() map[Key][]string {
-	return declaredKeys()
+// UntextedLanguages returns the languages of the host catalog in which key has no text.
+func UntextedLanguages(key Key) ([]i18n.Language, error) {
+	texts, err := hostTexts()
+	if err != nil {
+		return nil, err
+	}
+	var missing []i18n.Language
+	for _, lang := range i18n.Languages() {
+		if _, found := texts[lang][string(key)]; !found {
+			missing = append(missing, lang)
+		}
+	}
+	return missing, nil
 }
 
-// Locales returns the catalogs of the host messages, one file per language.
-func Locales() (fs.FS, error) {
-	return fs.Sub(locales, "locales")
-}
+var hostTexts = sync.OnceValues(func() (map[i18n.Language]map[string]i18n.Plurals, error) {
+	host, err := fs.Sub(locales, "locales")
+	if err != nil {
+		return nil, fmt.Errorf("command line locales: %w", err)
+	}
+	texts := make(map[i18n.Language]map[string]i18n.Plurals, len(i18n.Languages()))
+	for _, lang := range i18n.Languages() {
+		messages, err := i18n.Messages(lang, host)
+		if err != nil {
+			return nil, fmt.Errorf("command line messages in %s: %w", lang, err)
+		}
+		texts[lang] = messages
+	}
+	return texts, nil
+})
 
 func declaredKeys() map[Key][]string {
 	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys())

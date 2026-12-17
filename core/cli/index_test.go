@@ -25,7 +25,7 @@ func mountedSessionList(t *testing.T) *Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler))
+	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpMCPList))
 	if err := reg.Mount(contracts.Native(), family); err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
@@ -107,7 +107,7 @@ func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Param("name", "probe.name", true)
+	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpMCPList).Param("name", clitext.CmdParamMCPName, true)
 	if err := reg.Mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
@@ -125,5 +125,51 @@ func TestIndexRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
 	}
 	if len(input.Args) != 0 {
 		t.Fatalf("Resolve input = %+v, want none", input)
+	}
+}
+
+func mountedLeafWithKeys(t *testing.T, help, param string) *Registry {
+	t.Helper()
+	reg := NewRegistry(clitext.NewMessages())
+	probe, err := contracts.ParseName("probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := contracts.ParseName("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(help).Param("name", param, false)
+	if err := reg.Mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatalf("Mount: %v", err)
+	}
+	return reg
+}
+
+func TestCheckAcceptsAMountedLeafWhoseKeysHaveTheirText(t *testing.T) {
+	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, clitext.CmdParamMCPName)
+	if err := reg.Index().Check(nil); err != nil {
+		t.Fatalf("Check = %v, want nil", err)
+	}
+}
+
+func TestCheckRefusesAMountedLeafWithoutAKey(t *testing.T) {
+	reg := mountedLeafWithKeys(t, "", clitext.CmdParamMCPName)
+	if err := reg.Index().Check(nil); !errors.Is(err, errMissingKey) {
+		t.Fatalf("Check = %v, want errMissingKey", err)
+	}
+}
+
+func TestCheckRefusesAMountedLeafWhoseKeyIsNotDeclared(t *testing.T) {
+	reg := mountedLeafWithKeys(t, "cli.help.cmd.probe.read", clitext.CmdParamMCPName)
+	if err := reg.Index().Check(nil); !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
+	}
+}
+
+func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
+	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, "cli.help.param.probe.name")
+	if err := reg.Index().Check(nil); !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
 	}
 }

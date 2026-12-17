@@ -4,26 +4,122 @@ import (
 	"context"
 	"errors"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func coordinationRegistry(t *testing.T, coord contracts.Coordinator) (*cli.Registry, context.Context) {
+type coordinationNotices struct {
+	mu     sync.Mutex
+	events []contracts.Event
+}
+
+func (r *coordinationNotices) notices() *sessionNotices {
+	return &sessionNotices{publish: func(_ string, event contracts.Event) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.events = append(r.events, event)
+	}}
+}
+
+func (r *coordinationNotices) all() []contracts.Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.events)
+}
+
+type coordinationHarness struct {
+	reg    *cli.Registry
+	ctx    context.Context
+	events *coordinationNotices
+}
+
+func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions sessionFinder, operator languageSource) coordinationHarness {
 	t.Helper()
+	events := &coordinationNotices{}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, newHostMessages(), clitext.NewMessages(), &coordinatorSlot{coord: coord})
+	addSessionCoordinationVerbs(&verbs, newHostMessages(), sessions, operator, events.notices(), &coordinatorSlot{coord: coord})
 	if err := verbs.AddTo(reg); err != nil {
 		t.Fatal(err)
 	}
-	return reg, context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("lead"))
+	ctx := context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("lead"))
+	return coordinationHarness{reg: reg, ctx: ctx, events: events}
+}
+
+func coordinationRegistry(t *testing.T, coord contracts.Coordinator) (*cli.Registry, context.Context) {
+	t.Helper()
+	h := newCoordinationHarness(t, coord, nil, fixedLanguageSource(i18n.English))
+	return h.reg, h.ctx
+}
+
+type frenchCallerSessions struct{}
+
+func (frenchCallerSessions) FindSession(name string) (state.Session, bool) {
+	return state.Session{Name: name, Language: "fr"}, true
+}
+
+type failingCoord struct {
+	*recordingCoord
+	spawned []string
+	err     error
+}
+
+func (f failingCoord) Delegate(context.Context, contracts.DelegateRequest) (string, error) {
+	return "", f.err
+}
+
+func (f failingCoord) FanOut(context.Context, contracts.FanOutRequest) ([]string, error) {
+	return f.spawned, f.err
+}
+
+func (f failingCoord) Route(context.Context, contracts.RouteRequest) (string, string, error) {
+	return "", "", f.err
+}
+
+func (f failingCoord) Seal(context.Context, contracts.SealRequest) (string, error) {
+	return "", f.err
+}
+
+func (f failingCoord) Merge(context.Context, contracts.MergeRequest) (string, error) {
+	return "", f.err
+}
+
+func (f failingCoord) Report(context.Context, contracts.ReportRequest) (string, error) {
+	return "", f.err
+}
+
+func (f failingCoord) Handoff(context.Context, contracts.HandoffRequest) (string, error) {
+	return "", f.err
+}
+
+type overlapMergeCoord struct {
+	*recordingCoord
+	active atomic.Int32
+	peak   atomic.Int32
+}
+
+func (o *overlapMergeCoord) Merge(context.Context, contracts.MergeRequest) (string, error) {
+	now := o.active.Add(1)
+	defer o.active.Add(-1)
+	for peak := o.peak.Load(); now > peak; peak = o.peak.Load() {
+		if o.peak.CompareAndSwap(peak, now) {
+			break
+		}
+	}
+	time.Sleep(20 * time.Millisecond)
+	return "lead", nil
 }
 
 func TestSessionDelegateForwardsTheCallerAndReportsTheWorker(t *testing.T) {
@@ -43,6 +139,159 @@ func TestSessionDelegateForwardsTheCallerAndReportsTheWorker(t *testing.T) {
 	}
 }
 
+func TestSessionDelegateReportsInTheCallerLanguage(t *testing.T) {
+	h := newCoordinationHarness(t, &recordingCoord{}, frenchCallerSessions{}, fixedLanguageSource(i18n.English))
+	res, err := h.reg.Run(h.ctx, []string{nsSession, verbDelegate}, contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "lis le dépôt"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply, _ := res.Data().(string); reply != "routé vers scripter : scripter-w" {
+		t.Fatalf("reply = %q, want the French success text of the caller session", reply)
+	}
+}
+
+func TestSessionCoordinationPublishesTheCommandEvents(t *testing.T) {
+	orphan := &orphanedSessionError{messages: newHostMessages(), Session: "w", rollback: errors.New("rollback refused")}
+	tests := []struct {
+		name    string
+		coord   contracts.Coordinator
+		verb    string
+		input   contracts.Input
+		wantErr bool
+		want    []contracts.Event
+	}{
+		{
+			name:  "delegate success publishes only the delegated outcome",
+			coord: &recordingCoord{},
+			verb:  verbDelegate,
+			input: contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}},
+			want: []contracts.Event{coordinationEvent(contracts.CoordinationEvent{
+				Kind: "delegated", SourceSession: "lead", TargetSession: "scripter-w", Agent: "scripter",
+			})},
+		},
+		{
+			name:    "delegate failure publishes the refusal and delegate_failed",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no agent")},
+			verb:    verbDelegate,
+			input:   contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}},
+			wantErr: true,
+			want: []contracts.Event{
+				statusEvent("delegate refused"),
+				coordinationEvent(contracts.CoordinationEvent{Kind: "delegate_failed", SourceSession: "lead", Agent: "scripter", Summary: "delegate refused"}),
+			},
+		},
+		{
+			name:  "fanout success publishes the launched status",
+			coord: &recordingCoord{},
+			verb:  verbFanout,
+			input: contracts.Input{Args: map[string]string{paramAgent: "scripter"}, Rest: []string{"module A", "module B"}},
+			want:  []contracts.Event{statusEvent("cohort launched: 2 workers (scripter-w, scripter-w)")},
+		},
+		{
+			name:    "fanout partial failure publishes the partial status",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, spawned: []string{"scripter-w"}, err: errors.New("boom")},
+			verb:    verbFanout,
+			input:   contracts.Input{Args: map[string]string{paramAgent: "scripter"}, Rest: []string{"module A", "module B"}},
+			wantErr: true,
+			want:    []contracts.Event{statusEvent("partial fan-out: 1 launched")},
+		},
+		{
+			name:  "route success publishes the routed status",
+			coord: &recordingCoord{},
+			verb:  verbRoute,
+			input: contracts.Input{Args: map[string]string{paramTask: "t"}},
+			want:  []contracts.Event{statusEvent("routed to netter: lead-netter")},
+		},
+		{
+			name:    "route failure publishes the refusal",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no route")},
+			verb:    verbRoute,
+			input:   contracts.Input{Args: map[string]string{paramTask: "t"}},
+			wantErr: true,
+			want:    []contracts.Event{statusEvent("route refused")},
+		},
+		{
+			name:  "seal success publishes the sealed status",
+			coord: &recordingCoord{},
+			verb:  verbSeal,
+			input: contracts.Input{Args: map[string]string{paramExpect: "3"}},
+			want:  []contracts.Event{statusEvent("cohort sealed at 3")},
+		},
+		{
+			name:    "seal failure with an orphan publishes the orphan notice",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, err: orphan},
+			verb:    verbSeal,
+			input:   contracts.Input{Args: map[string]string{paramExpect: "3"}},
+			wantErr: true,
+			want: []contracts.Event{
+				statusEvent(`session "w" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close w`),
+			},
+		},
+		{
+			name:  "merge success publishes the merged status",
+			coord: &recordingCoord{},
+			verb:  verbMerge,
+			input: contracts.Input{Args: map[string]string{paramWorker: "w"}},
+			want:  []contracts.Event{statusEvent("merge handled for lead")},
+		},
+		{
+			name:    "merge failure publishes the refusal",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("conflict")},
+			verb:    verbMerge,
+			input:   contracts.Input{Args: map[string]string{paramWorker: "w"}},
+			wantErr: true,
+			want:    []contracts.Event{statusEvent("merge refused")},
+		},
+		{
+			name:  "done success publishes the delivery status then reported",
+			coord: &recordingCoord{},
+			verb:  verbDone,
+			input: contracts.Input{Args: map[string]string{paramSummary: "fini"}},
+			want: []contracts.Event{
+				statusEvent("report delivered to lead"),
+				coordinationEvent(contracts.CoordinationEvent{Kind: "reported", SourceSession: "lead", ParentSession: "lead", Summary: "fini"}),
+			},
+		},
+		{
+			name:    "done failure publishes the refusal and report_failed",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no parent")},
+			verb:    verbDone,
+			input:   contracts.Input{Args: map[string]string{paramSummary: "fini"}},
+			wantErr: true,
+			want: []contracts.Event{
+				statusEvent("report refused"),
+				coordinationEvent(contracts.CoordinationEvent{Kind: "report_failed", SourceSession: "lead", Summary: "report refused"}),
+			},
+		},
+		{
+			name:  "relay success publishes no status",
+			coord: &recordingCoord{},
+			verb:  verbRelay,
+			input: contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}},
+		},
+		{
+			name:    "relay failure publishes the refusal",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no agent")},
+			verb:    verbRelay,
+			input:   contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}},
+			wantErr: true,
+			want:    []contracts.Event{statusEvent("handoff refused")},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newCoordinationHarness(t, tc.coord, nil, fixedLanguageSource(i18n.English))
+			_, err := h.reg.Run(h.ctx, []string{nsSession, tc.verb}, tc.input)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want an error: %t", err, tc.wantErr)
+			}
+			if got := h.events.all(); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("events = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSessionFanoutSpawnsOneWorkerPerPositionalTask(t *testing.T) {
 	rc := &recordingCoord{}
 	reg, ctx := coordinationRegistry(t, rc)
@@ -52,6 +301,94 @@ func TestSessionFanoutSpawnsOneWorkerPerPositionalTask(t *testing.T) {
 	}
 	if len(rc.fanouts) != 1 || !slices.Equal(rc.fanouts[0].Tasks, []string{"module A", "module B"}) || rc.fanouts[0].FromSession != "lead" {
 		t.Fatalf("FanOut requests = %+v, want the two tasks from lead", rc.fanouts)
+	}
+}
+
+func TestSessionRouteSendsTheCallerAsFromSession(t *testing.T) {
+	rc := &recordingCoord{}
+	reg, ctx := coordinationRegistry(t, rc)
+	_, err := reg.Run(ctx, []string{nsSession, verbRoute}, contracts.Input{Args: map[string]string{paramTask: "lis", paramRole: "research"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := contracts.RouteRequest{FromSession: "lead", Task: "lis", Role: "research"}
+	if len(rc.routes) != 1 || rc.routes[0] != want {
+		t.Fatalf("Route requests = %+v, want [%+v]", rc.routes, want)
+	}
+}
+
+func TestSessionRelaySendsTheCallerAsFromSession(t *testing.T) {
+	rc := &recordingCoord{}
+	reg, ctx := coordinationRegistry(t, rc)
+	_, err := reg.Run(ctx, []string{nsSession, verbRelay}, contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "lis"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := contracts.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"}
+	if len(rc.reqs) != 1 || rc.reqs[0] != want {
+		t.Fatalf("Handoff requests = %+v, want [%+v]", rc.reqs, want)
+	}
+}
+
+func TestSessionSealSendsTheCallerAndTheExpectedCount(t *testing.T) {
+	rc := &recordingCoord{}
+	reg, ctx := coordinationRegistry(t, rc)
+	_, err := reg.Run(ctx, []string{nsSession, verbSeal}, contracts.Input{Args: map[string]string{paramExpect: "3"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := contracts.SealRequest{FromSession: "lead", Expected: 3}
+	if len(rc.seals) != 1 || rc.seals[0] != want {
+		t.Fatalf("Seal requests = %+v, want [%+v]", rc.seals, want)
+	}
+}
+
+func TestSessionMergeSendsTheCallerAndTheWorkerAndReportsTheLead(t *testing.T) {
+	rc := &recordingCoord{}
+	reg, ctx := coordinationRegistry(t, rc)
+	res, err := reg.Run(ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := contracts.MergeRequest{FromSession: "lead", Worker: "w"}
+	if len(rc.merges) != 1 || rc.merges[0] != want {
+		t.Fatalf("Merge requests = %+v, want [%+v]", rc.merges, want)
+	}
+	if reply, _ := res.Data().(string); reply != "merge handled for lead" {
+		t.Fatalf("reply = %q, want the merged text naming the lead", reply)
+	}
+}
+
+func TestSessionDoneSendsTheCallerAndTheSummaryAndReportsTheParent(t *testing.T) {
+	rc := &recordingCoord{}
+	reg, ctx := coordinationRegistry(t, rc)
+	res, err := reg.Run(ctx, []string{nsSession, verbDone}, contracts.Input{Args: map[string]string{paramSummary: "fini"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := contracts.ReportRequest{FromSession: "lead", Summary: "fini"}
+	if len(rc.reports) != 1 || rc.reports[0] != want {
+		t.Fatalf("Report requests = %+v, want [%+v]", rc.reports, want)
+	}
+	if reply, _ := res.Data().(string); reply != "report delivered to lead" {
+		t.Fatalf("reply = %q, want the delivery text naming the parent", reply)
+	}
+}
+
+func TestSessionMergeVerbsNeverOverlap(t *testing.T) {
+	coord := &overlapMergeCoord{recordingCoord: &recordingCoord{}}
+	h := newCoordinationHarness(t, coord, nil, fixedLanguageSource(i18n.English))
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			if _, err := h.reg.Run(h.ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if peak := coord.peak.Load(); peak != 1 {
+		t.Fatalf("concurrent merges peaked at %d, want 1", peak)
 	}
 }
 
@@ -69,13 +406,8 @@ func TestSessionSealRefusesACountThatIsNotANumber(t *testing.T) {
 
 func TestSessionCoordinationNeedsACallerSession(t *testing.T) {
 	rc := &recordingCoord{}
-	reg := cli.NewRegistry(clitext.NewMessages())
-	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, newHostMessages(), clitext.NewMessages(), &coordinatorSlot{coord: rc})
-	if err := verbs.AddTo(reg); err != nil {
-		t.Fatal(err)
-	}
-	_, err := reg.Run(t.Context(), []string{nsSession, verbDone}, contracts.Input{Args: map[string]string{paramSummary: "fini"}})
+	h := newCoordinationHarness(t, rc, nil, fixedLanguageSource(i18n.English))
+	_, err := h.reg.Run(t.Context(), []string{nsSession, verbDone}, contracts.Input{Args: map[string]string{paramSummary: "fini"}})
 	if !errors.Is(err, errCoordinationNoCaller) {
 		t.Fatalf("err = %v, want errCoordinationNoCaller", err)
 	}
@@ -136,7 +468,7 @@ func (r *reentrantSealCoord) Seal(ctx context.Context, req contracts.SealRequest
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
 	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, h.messages, h.cliMessages, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}})
+	addSessionCoordinationVerbs(&verbs, h.messages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}})
 	if err := verbs.AddTo(h.reg); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -87,31 +88,34 @@ func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) 
 }
 
 func (d *sessionDriver) refusedStatus(key messageKey, params map[string]any, err error) string {
-	refusal := d.hostText(key, params)
-	d.logRefusal(refusal, err)
+	d.logRefusal(d.hostText(key, params), err)
+	return coordinationRefusal(d.messages, d.textLanguage()(), key, params, err)
+}
+
+func coordinationRefusal(messages *hostMessages, lang i18n.Language, key messageKey, params map[string]any, err error) string {
 	if orphan, found := errors.AsType[*orphanedSessionError](err); found {
-		return d.hostText(msgCoordinationOrphanNotice, map[string]any{nameParam: orphan.Session})
+		return messages.text(lang, msgCoordinationOrphanNotice, map[string]any{nameParam: orphan.Session})
 	}
 	if orphan, found := errors.AsType[*orphanReportError](err); found {
-		return d.hostText(msgCoordinationOrphanReportRefused, map[string]any{nameParam: orphan.Session})
+		return messages.text(lang, msgCoordinationOrphanReportRefused, map[string]any{nameParam: orphan.Session})
 	}
-	return refusal
+	return messages.text(lang, key, params)
 }
 
 func (d *sessionDriver) logRefusal(refusal string, err error) {
-	warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnCoordinationRefused, map[string]any{
-		nameParam:   d.name,
-		"Refusal":   refusal,
-		detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err),
-	})
+	warnCoordinationRefusal(d.messages, d.cliMessages, d.warnings, d.textLanguage()(), d.name, refusal, err)
 }
 
 func (d *sessionDriver) partialFanOutStatus(launched int, err error) string {
 	status := d.refusedStatus(msgCoordinationFanoutPartial, map[string]any{countParam: launched}, err)
+	return coordinationPartialFanOut(d.messages, d.textLanguage()(), launched, status, err)
+}
+
+func coordinationPartialFanOut(messages *hostMessages, lang i18n.Language, launched int, status string, err error) string {
 	if _, found := errors.AsType[*orphanedSessionError](err); !found {
 		return status
 	}
-	return d.hostText(msgCoordinationFanoutPartialOrphan, map[string]any{countParam: launched, "Notice": status})
+	return messages.text(lang, msgCoordinationFanoutPartialOrphan, map[string]any{countParam: launched, "Notice": status})
 }
 
 func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks []string) {

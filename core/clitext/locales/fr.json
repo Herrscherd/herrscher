@@ -12170,5 +12170,85 @@
     "id": "cli.host.fault.execution_switch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
     "other": "interrupteur « {{.Value}} » invalide : il doit valoir on ou off"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_caller",
+    "description": "Erreur d'une commande de coordination lancée hors session agent",
+    "other": "cette commande s'exécute depuis une session agent : la session qui l'appelle est le lead ou le worker qu'elle représente"
+  },
+  {
+    "id": "cli.host.fault.coordination_expect",
+    "description": "Erreur de --expected non numérique dans session seal",
+    "other": "--expected doit être un nombre entier de workers"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_coordinator",
+    "description": "Erreur d'une commande de coordination quand le coordinateur n'est pas câblé",
+    "other": "aucun coordinateur n'est câblé sur cet hôte"
+  },
+  {
+    "id": "cli.help.cmd.session.delegate",
+    "description": "Aide de la commande session delegate",
+    "other": "confier une tâche à un worker de l'agent donné, branché sur le dernier commit de cette session"
+  },
+  {
+    "id": "cli.help.cmd.session.fanout",
+    "description": "Aide de la commande session fanout",
+    "other": "lancer un worker de l'agent donné par tâche passée en argument positionnel, tous branchés sur le dernier commit de cette session"
+  },
+  {
+    "id": "cli.help.cmd.session.route",
+    "description": "Aide de la commande session route",
+    "other": "confier une tâche à l'agent que l'hôte choisit par capacité, sans le nommer"
+  },
+  {
+    "id": "cli.help.cmd.session.seal",
+    "description": "Aide de la commande session seal",
+    "other": "déclarer combien de workers attend la cohorte de cette session, pour que la fusion les attende tous"
+  },
+  {
+    "id": "cli.help.cmd.session.merge",
+    "description": "Aide de la commande session merge",
+    "other": "fusionner la branche commitée d'un worker dans le worktree de cette session"
+  },
+  {
+    "id": "cli.help.cmd.session.done",
+    "description": "Aide de la commande session done",
+    "other": "remettre le résumé du travail de cette session à son lead"
+  },
+  {
+    "id": "cli.help.cmd.session.relay",
+    "description": "Aide de la commande session relay",
+    "other": "démarrer une nouvelle session de l'agent donné avec une tâche, sans parent"
+  },
+  {
+    "id": "cli.help.param.session.coord.agent",
+    "description": "Aide du param --agent des commandes session de coordination",
+    "other": "agent qui exécute la tâche"
+  },
+  {
+    "id": "cli.help.param.session.coord.task",
+    "description": "Aide du param --task des commandes session de coordination",
+    "other": "la tâche à confier"
+  },
+  {
+    "id": "cli.help.param.session.coord.role",
+    "description": "Aide du param --role des commandes session de coordination",
+    "other": "rôle que prend l'agent pour la tâche (facultatif)"
+  },
+  {
+    "id": "cli.help.param.session.coord.expected",
+    "description": "Aide du param --expected de session seal",
+    "other": "nombre de workers attendus par la cohorte"
+  },
+  {
+    "id": "cli.help.param.session.coord.worker",
+    "description": "Aide du param --worker de session merge",
+    "other": "session worker dont la branche est fusionnée"
+  },
+  {
+    "id": "cli.help.param.session.coord.summary",
+    "description": "Aide du param --summary de session done",
+    "other": "résumé du travail accompli"
   }
 ]

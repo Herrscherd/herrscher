@@ -73,7 +73,11 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	creds, err := verbs.service.ForgeCredentials(ctx, connectorCallerOf(verbs.store, principalOf(ctx)), repo, contracts.EffectRead)
+	caller, err := connectorCallerOf(verbs.store, principalOf(ctx))
+	if err != nil {
+		return "", err
+	}
+	creds, err := verbs.service.ForgeCredentials(ctx, caller, repo, contracts.EffectRead)
 	if err != nil {
 		return "", err
 	}

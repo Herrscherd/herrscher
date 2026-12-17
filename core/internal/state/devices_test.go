@@ -178,7 +178,7 @@ func TestAFailedWriteAfterARefusedPairingRestoresTheFailureCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, roleErr := st.SetRole("local", string(authz.RoleOperator), "local"); roleErr != nil {
+	if _, roleErr := st.SetRole("local", authz.RoleOperator.String(), "local"); roleErr != nil {
 		t.Fatal(roleErr)
 	}
 	if openErr := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {

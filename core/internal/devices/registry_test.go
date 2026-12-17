@@ -106,8 +106,8 @@ func TestAWindowRefusesANameThatIsTooLongOrNotPrintable(t *testing.T) {
 
 func TestAWindowRefusesARoleThatIsNotGrantable(t *testing.T) {
 	var registry devices.Registry
-	if _, err := registry.OpenWindow(epochInstant(), "phone", authz.RoleAgent, rand.Reader); !errors.Is(err, devices.ErrUngrantableRole) {
-		t.Fatalf("agent window = %v, want ErrUngrantableRole", err)
+	if _, err := registry.OpenWindow(epochInstant(), "phone", authz.RoleNone, rand.Reader); !errors.Is(err, devices.ErrUngrantableRole) {
+		t.Fatalf("none window = %v, want ErrUngrantableRole", err)
 	}
 }
 

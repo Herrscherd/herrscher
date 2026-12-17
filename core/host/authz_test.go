@@ -47,7 +47,7 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func authzState(t *testing.T, sessions []state.Session, roles map[string]string) *state.State {
@@ -299,7 +299,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 		}))); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	if _, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), []string{"approve", "rule", "allow Bash(*)"}); err == nil {
 		t.Fatal("Dispatch must refuse")
 	}
@@ -329,7 +329,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 	return reg
 }
 
-func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, *connectorHost) {
+func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -343,12 +343,12 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reg, deps.connectors
+	return reg, deps
 }
 
 func TestEverySessionNamingVerbIsClassified(t *testing.T) {
-	reg, hosted := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
-	if len(hosted.families) == 0 {
+	reg, deps := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
+	if len(deps.connectors.families) == 0 {
 		t.Fatal("the registry hosts no connector, so its verbs go unclassified")
 	}
 	specs, specsErr := reg.Specs(i18n.English)
@@ -358,7 +358,7 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	for _, spec := range specs {
 		verb := strings.Join(spec.Path, " ")
 		for _, p := range spec.Params {
-			if !classifiedArg(hosted, spec.Path, p.Name) {
+			if !classifiedArg(deps.connectors, spec.Path, p.Name) {
 				t.Errorf("`%s --%s` names something. Add it to sessionArg if that is a session "+
 					"the caller acts on, or to notASession with the reason if it is not.", verb, p.Name)
 			}
@@ -541,10 +541,10 @@ func TestTheRoleVerbsNeedTheLocalOperatorWhileNoRoleTableExists(t *testing.T) {
 func TestAGuestSessionActsWithViewerRights(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "support", Guest: true}, {Name: "revue"}}, nil)
 	h := authzHub(t, st)
-	if got := h.roleOf(authz.SessionPrincipal("support")); got != authz.RoleViewer {
+	if got := roleOfHub(t, h, authz.SessionPrincipal("support")); got != authz.Human(authz.RoleViewer) {
 		t.Fatalf("guest session role = %q, want viewer", got)
 	}
-	if got := h.roleOf(authz.SessionPrincipal("revue")); got != authz.RoleAgent {
+	if got := roleOfHub(t, h, authz.SessionPrincipal("revue")); got != authz.Agent() {
 		t.Fatalf("owned session role = %q, want agent", got)
 	}
 }

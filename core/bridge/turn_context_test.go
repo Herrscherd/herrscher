@@ -25,6 +25,36 @@ const (
 	identityBytes            = 292
 )
 
+type blockKind struct {
+	opening string
+	closing string
+	bytes   int
+}
+
+func kindCapabilities() blockKind {
+	return blockKind{opening: "<capabilities>", closing: "</capabilities>", bytes: capabilitiesBytes}
+}
+
+func kindDelegation() blockKind {
+	return blockKind{opening: "<delegation>", closing: "</delegation>", bytes: delegationBytes}
+}
+
+func kindIdentity() blockKind {
+	return blockKind{opening: "<user>", closing: "</user>", bytes: identityBytes}
+}
+
+func kindSkills() blockKind {
+	return blockKind{opening: "<skills data-only=\"true\">", closing: "</skills>", bytes: skillsBytes}
+}
+
+func (k blockKind) holds(text string) bool {
+	return len(text) == k.bytes && strings.HasPrefix(text, k.opening) && strings.HasSuffix(text, k.closing)
+}
+
+func splitBlocks(text string) []string {
+	return strings.Split(text, "\n\n")
+}
+
 type stubMemory struct {
 	contracts.Orchestrator
 

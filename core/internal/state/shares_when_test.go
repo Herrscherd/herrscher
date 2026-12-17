@@ -3,6 +3,8 @@ package state
 import (
 	"errors"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
@@ -13,7 +15,7 @@ func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: "lire", Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
 	permit := func(Right) bool {
 		if s.mu.TryLock() {
 			s.mu.Unlock()
@@ -34,7 +36,7 @@ func TestPutShareWhenRefusedWritesNothing(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: "lire", Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
 	refused := func(Right) bool { return false }
 	if err := s.PutShareWhen(share, computed("banyan:max-1"), "sam", refused); !errors.Is(err, ErrSharePermission) {
 		t.Fatalf("err = %v, want ErrSharePermission", err)
@@ -52,7 +54,7 @@ func TestPutShareWhenPassesTheRightOfTheActor(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: "lire", Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
 	var seen Right
 	capture := func(right Right) bool {
 		seen = right

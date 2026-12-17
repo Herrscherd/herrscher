@@ -160,6 +160,11 @@
     "other": "unknown command {{.Name}}"
   },
   {
+    "id": "cli.command.arguments_unparsed",
+    "description": "Error for a mounted command given arguments that the command tree cannot parse yet",
+    "other": "the arguments of {{.Name}} cannot be parsed yet"
+  },
+  {
     "id": "cli.param.missing",
     "description": "Error for a required parameter that a command was given without",
     "other": "{{.Command}}: missing required --{{.Name}}"
@@ -10060,6 +10065,16 @@
     "id": "cli.help.param.person.identity",
     "description": "Help of the identity parameters",
     "other": "an identity such as chat:189234, chat:5521, device:laptop-7f2c or local"
+  },
+  {
+    "id": "cli.tree.fault.key_missing",
+    "description": "Error of the command tree: a mounted command has no declared help key",
+    "other": "a mounted command has no declared help key"
+  },
+  {
+    "id": "cli.tree.fault.key_text",
+    "description": "Error of the command tree: a help key of a mounted command has no text in every language",
+    "other": "a help key of a mounted command has no text in every language"
   },
   {
     "id": "cli.host.fault.identity_unlinked",

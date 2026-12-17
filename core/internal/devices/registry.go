@@ -160,7 +160,7 @@ func (r *Registry) OpenWindow(now time.Time, name string, role authz.Role, rnd i
 
 // OpenWindowOn is OpenWindow for a device of the given platform.
 func (r *Registry) OpenWindowOn(now time.Time, name string, role authz.Role, platform Platform, rnd io.Reader) (PairingCode, error) {
-	if !authz.Grantable(string(role)) {
+	if !authz.Grantable(role) {
 		return PairingCode{}, ErrUngrantableRole
 	}
 	if !validName(name) {

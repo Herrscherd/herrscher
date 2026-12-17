@@ -57,18 +57,18 @@ func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *te
 func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 	cases := map[string]struct {
 		stable bool
-		want   func(aff affordances) string
+		layout func(parts []string) bool
 	}{
 		"off keeps memory first": {
 			stable: false,
-			want: func(aff affordances) string {
-				return "MEM ONE" + blockSeparator + capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user)
+			layout: func(parts []string) bool {
+				return len(parts) == 3 && parts[0] == "MEM ONE" && kindCapabilities().holds(parts[1]) && kindIdentity().holds(parts[2])
 			},
 		},
 		"on leads with the stable blocks": {
 			stable: true,
-			want: func(aff affordances) string {
-				return capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator + "MEM ONE"
+			layout: func(parts []string) bool {
+				return len(parts) == 3 && kindCapabilities().holds(parts[0]) && kindIdentity().holds(parts[1]) && parts[2] == "MEM ONE"
 			},
 		},
 	}
@@ -80,8 +80,8 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 			if len(backend.prompts) != 1 {
 				t.Fatalf("backend received %d prompts, want 1", len(backend.prompts))
 			}
-			if got, want := backend.prompts[0].Context, tc.want(aff); got != want {
-				t.Fatalf("prompt context:\n got %q\nwant %q", got, want)
+			if got := backend.prompts[0].Context; !tc.layout(splitBlocks(got)) {
+				t.Fatalf("prompt context = %q, want the layout of the case", got)
 			}
 		})
 	}
@@ -123,9 +123,8 @@ func TestStablePrefixWithContextDeltaResendsOnlyTheChangedMemory(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	full := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
-	if contexts[0] != full {
-		t.Fatalf("first turn context = %q, want the stable full context %q", contexts[0], full)
+	if parts := splitBlocks(contexts[0]); len(parts) != 3 || !kindCapabilities().holds(parts[0]) || !kindIdentity().holds(parts[1]) || parts[2] != "MEM ONE" {
+		t.Fatalf("first turn context = %q, want the capabilities, the identity, then the memory", contexts[0])
 	}
 	if contexts[1] != "" {
 		t.Fatalf("second turn context = %q, want nothing resent when every block is unchanged", contexts[1])

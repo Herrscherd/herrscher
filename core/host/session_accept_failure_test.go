@@ -57,6 +57,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		nil,
 		newApprovalTable(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		noConnectorVerbs,
 		withWarnings(warnings),
 	)
 	h.runtime = layout
@@ -108,6 +109,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 				nil,
 				newApprovalTable(io.Discard),
 				newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+				noConnectorVerbs,
 				withWarnings(warnings),
 			)
 			h.runtime = layout
@@ -129,7 +131,7 @@ func TestStaleAcceptFailureLeavesTheReplacementLive(t *testing.T) {
 	current := make(chan struct{})
 	stale := make(chan struct{})
 	var warnings lockedBuffer
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
 
 	h.acceptFailed(name, stale, errTerminalAccept)
 

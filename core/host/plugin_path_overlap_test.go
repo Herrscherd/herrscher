@@ -48,7 +48,7 @@ func TestAPluginKeyedMemoryVerbCannotCaptureTheAdminVerbFromASteward(t *testing.
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{keyed}); err == nil {
 		t.Fatal("the overlapping keyed verb was registered")
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	ctx := withSessionPrincipal(context.Background(), "revue")
 	if _, err := h.authorize(ctx, []string{"memory", "probe", "--key", "x"}); err == nil {
 		t.Fatal("a steward ran the admin memory verb through a keyed verb")

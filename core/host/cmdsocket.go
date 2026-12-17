@@ -33,7 +33,7 @@ type dispatcher interface {
 const defaultCommandReadTimeout = 10 * time.Second
 
 type malformedAuditor interface {
-	auditMalformed(context.Context)
+	auditMalformed(context.Context) error
 }
 
 type cmdRequest = protocol.CommandRequest
@@ -313,7 +313,7 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		msg := "command socket: malformed request"
 		resp.Err = &msg
 		resp.Code = protocol.ErrorMalformedRequest
-		auditMalformedRequest(ctx, disp)
+		logCleanup(auditMalformedRequest(ctx, disp))
 	default:
 		callCtx, stopWatching := watchHangUp(ctx, conn, reader, disp)
 		out, derr := disp.Dispatch(clitext.WithCallerLanguage(withCallerToken(callCtx, req.Token), req.Lang), req.Argv)
@@ -349,10 +349,11 @@ func encodeCommandFailure() []byte {
 	return payload
 }
 
-func auditMalformedRequest(ctx context.Context, disp dispatcher) {
+func auditMalformedRequest(ctx context.Context, disp dispatcher) error {
 	if audit, ok := disp.(malformedAuditor); ok {
-		audit.auditMalformed(ctx)
+		return audit.auditMalformed(ctx)
 	}
+	return nil
 }
 
 type hangUpCancels interface {

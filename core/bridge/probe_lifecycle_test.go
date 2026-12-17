@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
@@ -50,7 +49,7 @@ func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
 	if !found {
 		t.Fatal("the seeded session did not answer the probe")
 	}
-	want := contextwindow.EstimateTokens("remembered fact")
+	want := (len("remembered fact") + 3) / 4
 	if got := partTokens(answer.Injected, contracts.ContextMemory); got != want {
 		t.Fatalf("seeded session probe memory = %d tokens, want %d: the turn's recall was not kept as its last sizes", got, want)
 	}

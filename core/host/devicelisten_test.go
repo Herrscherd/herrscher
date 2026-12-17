@@ -100,7 +100,7 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = registerVerbs(reg, mustCmds(envVerbs(clitext.NewMessages(), lang, func() string { return envFile }, newEditLock(), &noticeSlot{}))...); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, envFile: envFile}
 }
@@ -427,7 +427,7 @@ func TestTheListenerStopsAndClosesItsConnections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: cli.NewRegistry(clitext.NewMessages()), live: make(map[string]liveSession)})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: cli.NewRegistry(clitext.NewMessages()), live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	ctx, cancel := context.WithCancel(t.Context())
 	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", st, time.Now)

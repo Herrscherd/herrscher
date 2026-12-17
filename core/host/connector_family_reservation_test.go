@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing.T) {
@@ -148,5 +149,27 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 		if strings.Contains(warn.String(), "{{") {
 			t.Fatalf("the notice in %v was not rendered: %q", tc.lang, warn.String())
 		}
+	}
+}
+
+func TestTheLocalRegistryClassesEveryVerbOfAHostedConnector(t *testing.T) {
+	healthy := connectorstest.New(t, "alpha").Connector()
+	var warnings bytes.Buffer
+	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, nil)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	var classed int
+	for _, verb := range reg.Index().Verbs() {
+		if verb.Path[0] != "alpha" {
+			continue
+		}
+		classed++
+		if class := deps.classOf(verb.Path); class == authz.NotConnector {
+			t.Fatalf("the local registry leaves the connector verb %q unclassed", strings.Join(verb.Path, " "))
+		}
+	}
+	if classed == 0 {
+		t.Fatal("the hosted connector alpha exposes no verb on the local registry")
 	}
 }

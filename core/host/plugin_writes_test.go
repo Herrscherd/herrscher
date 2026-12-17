@@ -31,7 +31,7 @@ type chatVerbs struct {
 
 func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
-	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
+	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
 	verbs := &chatVerbs{}
 	post := mustCmd(contracts.New("chat", "channel", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
@@ -44,8 +44,6 @@ func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs)
 	if err := registerVerbs(rig.hub.reg, post, read); err != nil {
 		t.Fatal(err)
 	}
-	rig.hub.contributedKinds = map[string]bool{"chat": true}
-	rig.hub.pluginWrites = policy
 	return rig, verbs
 }
 

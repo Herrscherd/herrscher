@@ -248,7 +248,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgWarnSessionUsage):                {"Name"},
 		string(msgWarnSessionCompactionNotice):     {"Name"},
 		string(msgWarnOwnerLinkFailed):             {"Name"},
-		string(msgWarnRoleUndefined):               {"Name", "Role"},
 		string(msgWarnPluginWritesUnknown):         {"Name", "Value"},
 		string(msgWarnConfigIgnored):               {"Fallback", "Name", "Value"},
 		string(msgWarnEnvIgnored):                  {"Fallback", "Name", "Value"},

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -101,7 +102,7 @@ func TestASharedConnectionComesBeforeTheOrgConnection(t *testing.T) {
 	if err := st.AttachConnection(choiceShared, backendfixture.Kind, state.LocalPersonID, false); err != nil {
 		t.Fatal(err)
 	}
-	share := state.Share{Connection: choiceShared, Kind: state.ShareToPerson, Target: choiceAlice}
+	share := state.Share{Connection: choiceShared, Kind: state.ShareToPerson, Target: choiceAlice, Level: contracts.LevelRead}
 	if err := st.PutShare(share, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}

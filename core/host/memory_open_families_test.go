@@ -17,7 +17,7 @@ import (
 
 func hubOverRegistry(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func assertDeclaredAdminLevel(t *testing.T, reg *cli.Registry, path []string) {
@@ -43,7 +43,11 @@ func TestAMemoryVerbInTheOpenMemoryFamilyIsAdmittedAndKeepsItsDeclaredLevel(t *t
 	if warnings.Len() != 0 {
 		t.Fatalf("a verb in an open family was set aside: %q", warnings.String())
 	}
-	if path, _, taken := reg.Resolve([]string{"memory", "probe"}); !taken || !slices.Equal(path, probePath) || !reg.Contributed(path) {
+	path, _, taken, err := reg.Index().Resolve([]string{"memory", "probe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !taken || !slices.Equal(path, probePath) || !reg.Contributed(path) {
 		t.Fatalf("the plugin memory verb in the open family is not the verb that runs: path %v, taken %v", path, taken)
 	}
 	assertDeclaredAdminLevel(t, reg, probePath)
@@ -72,7 +76,10 @@ func TestAPluginMemoryVerbExtendingAHostMemoryVerbIsSetAsideAndTheHostStarts(t *
 	if !strings.Contains(warnings.String(), "overlaps") {
 		t.Fatalf("no notice for the memory verb extending a host verb: %q", warnings.String())
 	}
-	path, _, taken := reg.Resolve([]string{"memory", "locate", "--key", "x"})
+	path, _, taken, err := reg.Index().Resolve([]string{"memory", "locate", "--key", "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !taken || !slices.Equal(path, []string{"memory", "locate"}) || reg.Contributed(path) {
 		t.Fatalf("the host memory locate is not the verb that runs: path %v, taken %v", path, taken)
 	}

@@ -7,7 +7,7 @@ import (
 
 func TestMCPWritesAreRefusedForSessionsWithoutReachingTheDesk(t *testing.T) {
 	session := SessionPrincipal("revue")
-	for _, role := range []Role{RoleAgent, RoleSteward} {
+	for _, role := range []Holder{Agent(), Steward()} {
 		for _, verb := range mcpWrites() {
 			request := Request{Principal: session, Path: strings.Fields(verb)}
 			if ok, _ := Decide(request, role); ok {
@@ -23,7 +23,7 @@ func TestMCPWritesAreRefusedForSessionsWithoutReachingTheDesk(t *testing.T) {
 func TestMCPHeaderIsRefusedOutrightToEverySessionRole(t *testing.T) {
 	session := SessionPrincipal("revue")
 	request := Request{Principal: session, Path: []string{"mcp", "header"}}
-	for _, role := range []Role{RoleAgent, RoleSteward, RoleMember, RoleViewer} {
+	for _, role := range []Holder{Agent(), Steward(), Human(RoleMember), Human(RoleViewer)} {
 		if ok, _ := Decide(request, role); ok {
 			t.Fatalf("%v may run mcp header from a session", role)
 		}

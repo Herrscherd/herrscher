@@ -42,7 +42,7 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 		}
 		reg.MarkContributed(verb.path)
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestASessionAgentReachesAGatewayVerbAsItsSession(t *testing.T) {

@@ -266,22 +266,22 @@ func TestGovernedDecisionsOnTheRealRegistry(t *testing.T) {
 	reg := realRegistry(t)
 	cases := []struct {
 		verb string
-		role authz.Role
+		role authz.Holder
 		want bool
 	}{
-		{"agent set-soul", authz.RoleOwner, true},
-		{"agent set-soul", authz.RoleMember, false},
-		{"vault export", authz.RoleOwner, true},
-		{"vault export", authz.RoleOperator, false},
-		{"set home", authz.RoleOperator, true},
-		{"service restart", authz.RoleOperator, true},
-		{"service restart", authz.RoleMember, false},
-		{"project remove", authz.RoleMember, true},
-		{"connection share", authz.RoleMember, true},
-		{"project list", authz.RoleViewer, true},
-		{"project join", authz.RoleViewer, true},
-		{"org join", authz.RoleViewer, true},
-		{"device list", authz.RoleViewer, false},
+		{"agent set-soul", authz.Human(authz.RoleOwner), true},
+		{"agent set-soul", authz.Human(authz.RoleMember), false},
+		{"vault export", authz.Human(authz.RoleOwner), true},
+		{"vault export", authz.Human(authz.RoleOperator), false},
+		{"set home", authz.Human(authz.RoleOperator), true},
+		{"service restart", authz.Human(authz.RoleOperator), true},
+		{"service restart", authz.Human(authz.RoleMember), false},
+		{"project remove", authz.Human(authz.RoleMember), true},
+		{"connection share", authz.Human(authz.RoleMember), true},
+		{"project list", authz.Human(authz.RoleViewer), true},
+		{"project join", authz.Human(authz.RoleViewer), true},
+		{"org join", authz.Human(authz.RoleViewer), true},
+		{"device list", authz.Human(authz.RoleViewer), false},
 	}
 	for _, tc := range cases {
 		path := strings.Fields(tc.verb)

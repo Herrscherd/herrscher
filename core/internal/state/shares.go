@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // The kind of target a share names, and the origins a share can carry: a command, an answer of "always" to an access question, or an accepted chat request.
@@ -28,15 +30,15 @@ var (
 
 // Share lets a target use a connection at a level, within a scope. It is not a secret: it lives beside the connection marks.
 type Share struct {
-	ID         string     `json:"id"`
-	Connection string     `json:"connection"`
-	Kind       string     `json:"kind"`
-	Target     string     `json:"target"`
-	Level      string     `json:"level"`
-	Origin     string     `json:"origin"`
-	GrantedBy  string     `json:"grantedBy"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	LastUsed   *time.Time `json:"lastUsed,omitempty"`
+	ID         string          `json:"id"`
+	Connection string          `json:"connection"`
+	Kind       string          `json:"kind"`
+	Target     string          `json:"target"`
+	Level      contracts.Level `json:"level"`
+	Origin     string          `json:"origin"`
+	GrantedBy  string          `json:"grantedBy"`
+	CreatedAt  time.Time       `json:"createdAt"`
+	LastUsed   *time.Time      `json:"lastUsed,omitempty"`
 }
 
 // ShareID is the identifier of the share of a connection toward one target.

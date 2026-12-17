@@ -366,20 +366,24 @@ func (v *connectorVerbs) instanceOf(input contracts.Input) (string, error) {
 	return instance, nil
 }
 
-func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
+func (v *connectorVerbs) caller(ctx context.Context) (connectors.Caller, error) {
 	return connectorCallerOf(v.store, principalOf(ctx))
 }
 
-func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {
-	if isOperatorPrincipal(store, principal) {
-		return connectors.Operator()
+func connectorCallerOf(store *state.State, principal authz.Principal) (connectors.Caller, error) {
+	operator, err := isOperatorPrincipal(store, principal)
+	if err != nil {
+		return connectors.Caller{}, err
+	}
+	if operator {
+		return connectors.Operator(), nil
 	}
 	if principal.Session == "" {
-		return connectors.Caller{}
+		return connectors.Caller{}, nil
 	}
 	caller := connectors.Caller{Session: principal.Session}
 	if store == nil {
-		return caller
+		return caller, nil
 	}
 	if sess, ok := store.FindSession(principal.Session); ok {
 		caller.Agent = sess.Agent
@@ -388,16 +392,18 @@ func connectorCallerOf(store *state.State, principal authz.Principal) connectors
 			caller.Worktree = sess.Worktree
 		}
 	}
-	return caller
+	return caller, nil
 }
 
-func isOperatorPrincipal(store *state.State, principal authz.Principal) bool {
-	var names map[string]string
-	if store != nil {
-		names = store.RoleNames()
+func isOperatorPrincipal(store *state.State, principal authz.Principal) (bool, error) {
+	if principal.Session != "" {
+		return false, nil
 	}
-	role := authz.RoleOf(principal, names)
-	return principal.Session == "" && (role == authz.RoleOwner || role == authz.RoleOperator)
+	holder, err := heldBy(principal, store)
+	if err != nil {
+		return false, err
+	}
+	return holder == authz.Human(authz.RoleOwner) || holder == authz.Human(authz.RoleOperator), nil
 }
 
 func (v *connectorVerbs) localCaller(ctx context.Context) (connectors.Caller, error) {
@@ -405,7 +411,7 @@ func (v *connectorVerbs) localCaller(ctx context.Context) (connectors.Caller, er
 	if principal.Session == "" && principal.ID != authz.LocalPrincipal {
 		return connectors.Caller{}, errConnectorLocalForbidden
 	}
-	return v.caller(ctx), nil
+	return v.caller(ctx)
 }
 
 func (v *connectorVerbs) language(ctx context.Context) i18n.Language {
@@ -429,7 +435,10 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 		return contracts.Result{}, err
 	}
 	request = v.withOccupations(spec, request)
-	caller := v.caller(ctx)
+	caller, err := v.caller(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	if len(request.Local) > 0 {
 		if caller, err = v.localCaller(ctx); err != nil {
 			return contracts.Result{}, err
@@ -525,7 +534,11 @@ func localOf(spec contracts.OperationSpec, request connectors.Request, role cont
 }
 
 func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	visible, err := v.service.Visible(ctx, v.caller(ctx))
+	caller, err := v.caller(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	visible, err := v.service.Visible(ctx, caller)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -568,7 +581,10 @@ func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contra
 		limit = min(parsed, connectorLogMaximum)
 	}
 	filter := connectors.Filter{Instance: firstOf(input.Get(v.family), input.Rest), Agent: strings.TrimSpace(input.Get(paramConnectorAgent))}
-	caller := v.caller(ctx)
+	caller, err := v.caller(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	switch named := strings.TrimSpace(input.Get(paramSession)); {
 	case caller.Session != "" && caller.Incarnation == "":
 		return contracts.Result{}, connectors.ErrNoIncarnation
@@ -797,7 +813,11 @@ func (v *connectorVerbs) guard(ctx context.Context, session string, path []strin
 	if err != nil {
 		return err
 	}
-	return v.service.Admit(ctx, connectorCallerOf(v.store, authz.SessionPrincipal(session)), request)
+	caller, err := connectorCallerOf(v.store, authz.SessionPrincipal(session))
+	if err != nil {
+		return err
+	}
+	return v.service.Admit(ctx, caller, request)
 }
 
 func terminalText(text string) string {

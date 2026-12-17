@@ -100,12 +100,16 @@ func TestMemoryContextWithoutAnOrchestratorCountsNothing(t *testing.T) {
 
 func TestMemoryItemsReachTheMemoryPartOnly(t *testing.T) {
 	aff := affordances{log: testLogger(), messages: testMessages()}
+	const memoryTokens = (len("## one\nfirst") + 3) / 4
 	counted := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).withMemoryItems(countOf(2)).sizes()
 	probe := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).sizes()
 	for _, part := range counted {
 		if part.Part == contracts.ContextMemory {
 			if part.Items == nil || *part.Items != 2 {
 				t.Fatalf("memory part items = %v, want 2", part.Items)
+			}
+			if part.Tokens != memoryTokens {
+				t.Fatalf("memory part = %d tokens, want %d", part.Tokens, memoryTokens)
 			}
 			continue
 		}

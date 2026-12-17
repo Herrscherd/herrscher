@@ -302,7 +302,8 @@ research=claude-haiku-5-5
 
 The lead then delegates with `⟢ delegate: <agent>/<role> -> <mission>`. The
 worker starts with the role's model as `--model`, on the agent's backend, or on
-the lead's backend if the agent has none. It does not inherit the lead's command.
+the lead's backend if the agent has none. It does not inherit the lead's
+command.
 
 **Cost and risk.**
 

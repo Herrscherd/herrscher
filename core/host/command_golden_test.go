@@ -149,7 +149,7 @@ func commandGolden(t *testing.T) string {
 	}
 	fmt.Fprintf(&b, "decide\twatch\tdeclared-owner-unlinked=%t\n", declaredOwnerMayWatch(t))
 	for _, role := range goldenRoleNames() {
-		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role))
+		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, reg.Index().Verbs()))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {

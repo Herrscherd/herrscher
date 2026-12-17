@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 // CommandIndex is the one resolver of the host: it reads the mounted tree, then the registry.
@@ -32,6 +33,50 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, e
 	}
 	path, input, ok := x.reg.resolve(args)
 	return path, input, ok, nil
+}
+
+// Verbs lists every command the host knows, once each: the mounted leaves, the natives and the paths authz still lists.
+// A family an authz list names is dropped when a command of that family is listed too.
+func (x CommandIndex) Verbs() []authz.Verb {
+	var verbs []authz.Verb
+	seen := make(map[string]bool)
+	add := func(path []string) {
+		key := strings.Join(path, " ")
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		verbs = append(verbs, authz.Verb{Path: path, Contributed: x.reg.Contributed(path)})
+	}
+	for _, spec := range x.reg.tree.Specs() {
+		add(spec.Path)
+	}
+	for i := range x.reg.cmds {
+		add(x.reg.cmds[i].Path)
+	}
+	for _, path := range authz.LegacyPaths() {
+		add(path)
+	}
+	return withoutFamilyPrefixes(verbs)
+}
+
+func withoutFamilyPrefixes(verbs []authz.Verb) []authz.Verb {
+	var kept []authz.Verb
+	for _, verb := range verbs {
+		if !isFamilyOfAnother(verb.Path, verbs) {
+			kept = append(kept, verb)
+		}
+	}
+	return kept
+}
+
+func isFamilyOfAnother(path []string, verbs []authz.Verb) bool {
+	for _, other := range verbs {
+		if len(other.Path) > len(path) && slices.Equal(other.Path[:len(path)], path) {
+			return true
+		}
+	}
+	return false
 }
 
 // Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.

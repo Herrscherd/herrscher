@@ -813,20 +813,37 @@ type Scope struct {
 	ConnectorReads bool
 }
 
-// Describe returns what a holder runs, for `role show` and `role list`; the caller puts it in words.
-func Describe(holder Holder) Scope {
+// Verb is one command a description judges: its path, and whether a plugin contributed it.
+type Verb struct {
+	Path        []string
+	Contributed bool
+}
+
+// Describe returns what a holder runs among verbs, for `role show`: each verb is judged by the rule Decide applies to it,
+// so the description cannot drift from the decision. The caller puts it in words.
+func Describe(holder Holder, verbs []Verb) Scope {
 	def, ok := definitionOf(holder)
 	if !ok {
 		return Scope{}
 	}
-	return Scope{
+	scope := Scope{
 		Defined:        true,
 		AllowAll:       def.allowAll,
-		Allow:          def.allow,
-		Deny:           def.deny,
 		Plugins:        def.plugins && !def.allowAll,
 		ConnectorReads: !def.allowAll,
 	}
+	for _, verb := range verbs {
+		name := strings.Join(verb.Path, " ")
+		switch {
+		case permits(holder, name, verb.Contributed, NotConnector):
+			scope.Allow = append(scope.Allow, name)
+		case forbidden(def, name):
+			scope.Deny = append(scope.Deny, name)
+		}
+	}
+	slices.Sort(scope.Allow)
+	slices.Sort(scope.Deny)
+	return scope
 }
 
 func readWords() []string {

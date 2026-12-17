@@ -22,7 +22,7 @@ func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(roleListVerb(cliMessages, lang, hostState))
 		verbs.Add(roleGrantVerb(cliMessages, lang, hostState))
 		verbs.Add(roleRevokeVerb(cliMessages, lang, hostState))
-		verbs.Add(roleShowVerb(cliMessages, lang, hostState))
+		verbs.Add(roleShowVerb(cliMessages, lang, hostState, reg))
 		verbs.Add(roleMapAddVerb(cliMessages, lang, hostState))
 		verbs.Add(roleMapRemoveVerb(cliMessages, lang, hostState))
 		verbs.Add(roleMapListVerb(cliMessages, lang, hostState))
@@ -149,16 +149,16 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
 }
 
-func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, reg *cli.Registry) (contracts.Cmd, error) {
 	return contracts.New("role", "show").Reads().
 		Help(clitext.CmdHelpRoleShow).
 		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(showRole(cliMessages, lang(), store, in))
+			return cli.Data(showRole(cliMessages, lang(), store, reg.Index(), in))
 		})
 }
 
-func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, in contracts.Input) (string, error) {
 	principal := strings.TrimSpace(firstOf(in.Get("principal"), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
@@ -167,7 +167,7 @@ func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.St
 	if err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder)), nil
+	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder, index.Verbs())), nil
 }
 
 func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {

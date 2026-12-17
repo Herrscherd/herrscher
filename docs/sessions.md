@@ -526,16 +526,15 @@ default, and then nothing changes: delegations run on the agent's usual model.
 With roles configured, the delegation block lists them next to the agent
 (`roles: research=claude-haiku-5-5, summary=claude-haiku-5-5`) and names the
 trailer form that selects one: the role follows the agent name after the
-`delegate:` keyword, as in `⟢ delegate: scripter/research`, and the mission keeps
-its usual separator. An agent whose file cannot be read is still listed, with a
-warning line in place of its roles that gives the cause, and a delegation to it is
-refused. The worker then starts with the role's model as its explicit `--model`,
-on the agent's backend, or the lead's backend when the agent has none, and does
-not inherit the lead's command. The model is checked like any `--model`: a model
-of another vendor than that backend is refused, and so is a role the agent does
-not declare, and so is a role whose backend cannot be resolved at all. All these
-refusals happen before any session is created and are reported in the session's
-language.
+`delegate:` keyword, as in `⟢ delegate: scripter/research -> <mission>`. An agent
+whose file cannot be read is still listed, with a warning line in place of its
+roles that gives the cause, and a delegation to it is refused. The worker then
+starts with the role's model as its explicit `--model`, on the agent's backend,
+or the lead's backend when the agent has none, and does not inherit the lead's
+command. The model is checked like any `--model`: a model of another vendor than
+that backend is refused, and so is a role the agent does not declare, and so is
+a role whose backend cannot be resolved at all. All these refusals happen before
+any session is created and are reported in the session's language.
 
 Fan-out and routing take roles too. `⟢ fanout:` with `scripter/research` runs each
 of its tasks on the role's model, and `⟢ route/research:` lets the host pick, among
@@ -556,16 +555,17 @@ method of the host roster instead of through `AgentInfo`. When the agents root c
 be listed at all, no agent is offered for that block and the daemon logs a warning
 in the journal.
 
-The role can be named in one place only. A caller of the coordinator that sets the
-role field on a request whose agent already names a role after a slash
-(`scripter/research` with the role field set to `audit`) is refused, in a delegation
-and in a fan-out, while the same value twice is accepted. A request that carries a
-model without a role is refused too, because a model is only ever the one mapped to a
-role. The trailer never sets the role field nor the model, so these two refusals
-concern only callers of the coordinator. An empty role after the slash (`⟢ delegate:
-scripter/`) is refused both in the trailer and for callers, before anything is created.
-A request with no agent before the slash (`⟢ delegate: /research`, `⟢ fanout: /research`)
-is refused the same way, before anything is created.
+The role can be named in one place only. A caller of the coordinator that sets
+the role field on a request whose agent already names a role after a slash
+(`scripter/research` with the role field set to `audit`) is refused, in a
+delegation and in a fan-out, while the same value twice is accepted. A request
+that carries a model without a role is refused too, because a model is only ever
+the one mapped to a role. The trailer never sets the role field nor the model,
+so these two refusals concern only callers of the coordinator. An empty role
+after the slash (`⟢ delegate: scripter/`) is refused both in the trailer and for
+callers, before anything is created. A request with no agent before the slash
+(`⟢ delegate: /research -> <mission>`, `⟢ fanout: /research -> <task>`) is
+refused the same way, before anything is created.
 
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in

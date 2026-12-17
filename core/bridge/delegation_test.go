@@ -15,7 +15,7 @@ func (s stubRoster) Agents() []contracts.AgentInfo { return s.agents }
 func TestDelegationBlockListsAgentsAndMarkers(t *testing.T) {
 	r := stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar", Tags: []string{"refactor", "tests"}}}}
 	got := delegationBlock(testLogger(), r, i18n.English)
-	for _, want := range []string{"<delegation>", "⟢ delegate:", "⟢ route:", "cedar", "refactor"} {
+	for _, want := range []string{"<delegation>", "⟢ delegate: <agent> -> <mission>", "⟢ route:", "cedar", "refactor"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("delegation block missing %q in:\n%s", want, got)
 		}
@@ -131,8 +131,8 @@ func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 	}}
 	got := delegationBlock(testLogger(), r, i18n.English)
 	for _, want := range []string{
-		"⟢ delegate: <agent>/<role>",
-		"⟢ fanout: <agent>/<role>",
+		"⟢ delegate: <agent>/<role> -> <mission>",
+		"⟢ fanout: <agent>/<role> -> <task> ;; <task>",
 		"⟢ route/<role>: <mission>",
 		"Use only the roles listed for an agent",
 		"  - cedar (backend: cedar): writes code roles: research=banyan-hazel-5-5, summary=gum-mini\n",

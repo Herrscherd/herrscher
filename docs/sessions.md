@@ -19,6 +19,16 @@ make its own turn's reply go unposted, with `discord user dm` and
 `discord turn quiet`, with the limits described in
 [Self tools](self-tools.md#discord-a-direct-message-and-a-quiet-turn).
 
+A session created without a project (no `--project` and no clone) works in a
+neutral scratch folder under the daemon's workspace: it has no git worktree and no
+repository checked out, and its banner says so. The agent attaches it to a project
+later with `herrscher session open-project --name <session> --project <project>`,
+which creates the worktree of the repository (`--repo` when the project holds several,
+`--base` for the starting ref), removes the scratch folder, restarts the agent and
+re-delivers the conversation. The change is refused on a session that already has a
+project. On a [remote host](remote.md), a session without a project is refused,
+because a remote host has no scratch folder to give it.
+
 A session that adopts a conversation of its one gateway (`--gateways telegram`)
 is announced in that conversation: its banner and its account notice go through
 that gateway, never through the home's. A gateway that manages no channels gets

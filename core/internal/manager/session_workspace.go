@@ -33,6 +33,7 @@ type placement struct {
 	repo     string
 	project  string
 	repoName string
+	home     bool
 	space    workspace
 	mcp      agent.MCPSelection
 }
@@ -51,12 +52,13 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		return placement{}, err
 	}
 	repo := RepoFor(wtRoot, repoName)
-	if h.hs != nil {
+	home := project == "" && wtRoot != "" && !req.shared
+	if h.hs != nil && !home {
 		if projectErr := h.hs.EnsureProject(ctx, req.hostName, project, repo); projectErr != nil {
 			return placement{}, projectErr
 		}
 	}
-	space, err := h.ensureWorkspace(ctx, worktrees, repo, *req)
+	space, err := h.placeWorkspace(ctx, worktrees, repo, home, *req)
 	if err != nil {
 		return placement{}, err
 	}
@@ -65,14 +67,34 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		if provisionErr != nil {
 			return placement{}, provisionErr
 		}
-		return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, space: space, mcp: selection}, nil
+		return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space, mcp: selection}, nil
 	}
 	selection, err := h.provisionSessionMCP(ctx, req, &space)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
 		return placement{}, err
 	}
-	return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, space: space, mcp: selection}, nil
+	return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space, mcp: selection}, nil
+}
+
+func (h *Handler) placeWorkspace(ctx context.Context, worktrees Worktrees, repo string, home bool, req createRequest) (workspace, error) {
+	if home {
+		return h.ensureHomeWorkspace(worktrees, repo, req)
+	}
+	return h.ensureWorkspace(ctx, worktrees, repo, req)
+}
+
+func (h *Handler) ensureHomeWorkspace(worktrees Worktrees, root string, req createRequest) (workspace, error) {
+	path := worktrees.ScratchPath(root, req.name)
+	if err := h.claimFolder(req.name, req.hostName, path); err != nil {
+		return workspace{}, err
+	}
+	_, statErr := os.Stat(path)
+	created, err := worktrees.Scratch(root, req.name)
+	if err != nil {
+		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+	}
+	return workspace{path: created, reused: statErr == nil, scratch: true}, nil
 }
 
 func (h *Handler) rollbackPlacement(ctx context.Context, place placement, name string) {
@@ -119,8 +141,12 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	if err := h.claimWorkspace(req, worktrees.Path(repo, req.name)); err != nil {
 		return workspace{}, err
 	}
-	reused := worktrees.PreExisting(ctx, repo, req.name)
-	checkout, err := worktrees.Checkout(ctx, repo, req.name, req.base)
+	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.base)
+}
+
+func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, base string) (workspace, error) {
+	reused := worktrees.PreExisting(ctx, repo, name)
+	checkout, err := worktrees.Checkout(ctx, repo, name, base)
 	if err != nil {
 		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
 	}
@@ -128,9 +154,13 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 }
 
 func (h *Handler) claimWorkspace(req createRequest, path string) error {
-	sess, taken := h.folderHolder(req.name, worktree.Placement{Host: req.hostName, Path: path})
+	return h.claimFolder(req.name, req.hostName, path)
+}
+
+func (h *Handler) claimFolder(name, hostName, path string) error {
+	sess, taken := h.folderHolder(name, worktree.Placement{Host: hostName, Path: path})
 	if taken {
-		params := clitext.Params{clitext.ParamName: strconv.Quote(req.name), clitext.ParamOwner: strconv.Quote(sess.Name), clitext.ParamPath: strconv.Quote(path)}
+		params := clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamOwner: strconv.Quote(sess.Name), clitext.ParamPath: strconv.Quote(path)}
 		return h.failure(clitext.HostErrWorkspaceTaken, params, ErrWorkspaceTaken)
 	}
 	return nil

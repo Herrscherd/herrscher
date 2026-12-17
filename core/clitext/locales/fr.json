@@ -11237,6 +11237,41 @@
     "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"
   },
   {
+    "id": "cli.help.cmd.session.open_project",
+    "description": "Aide de la commande session open-project",
+    "other": "rattacher une session sans projet à un projet de son hôte, en créant le worktree de son dépôt"
+  },
+  {
+    "id": "cli.help.param.session.open_project.name",
+    "description": "Aide du paramètre name de la commande session open-project",
+    "other": "la session à rattacher"
+  },
+  {
+    "id": "cli.help.param.session.open_project.base",
+    "description": "Aide du paramètre base de la commande session open-project",
+    "other": "la référence git dont part le nouveau worktree"
+  },
+  {
+    "id": "cli.session.project_opened",
+    "description": "Sortie de session open-project",
+    "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}, dans son propre worktree"
+  },
+  {
+    "id": "cli.session.has_project",
+    "description": "Erreur quand session open-project vise une session qui a déjà un projet",
+    "other": "la session {{.Name}} appartient déjà au projet {{.Project}}"
+  },
+  {
+    "id": "cli.session.open_project_restart",
+    "description": "Erreur quand l'agent d'une session ne redémarre pas dans son dossier de projet, après annulation du rattachement",
+    "other": "la session {{.Name}} n'a pas pu redémarrer dans son dossier de projet, elle reste sans projet"
+  },
+  {
+    "id": "cli.session.banner.no_project",
+    "description": "Ligne annonçant une session créée sans projet, affichée avant la bannière de la session",
+    "other": "aucun projet pour l'instant : la session travaille dans un dossier neutre, rattachez-la avec herrscher session open-project"
+  },
+  {
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
     "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation"

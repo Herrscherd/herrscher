@@ -11,6 +11,9 @@ const (
 	CmdHelpSessionSetProject         = "cli.help.cmd.session.set_project"
 	CmdParamSessionSetProjectName    = "cli.help.param.session.set_project.name"
 	CmdParamSessionSetProjectProject = "cli.help.param.session.set_project.project"
+	CmdHelpSessionOpenProject        = "cli.help.cmd.session.open_project"
+	CmdParamSessionOpenProjectName   = "cli.help.param.session.open_project.name"
+	CmdParamSessionOpenProjectBase   = "cli.help.param.session.open_project.base"
 	CmdParamSessionCreateRepo        = "cli.help.param.session.create.repo"
 	CmdHelpProjectList               = "cli.help.cmd.project.list"
 	CmdHelpProjectShow               = "cli.help.cmd.project.show"
@@ -88,6 +91,10 @@ const (
 	ProjectNotGoverned      = "cli.project.not_governed"
 	ProjectCallerUnlinked   = "cli.project.caller_unlinked"
 	SessionProjectSet       = "cli.session.project_set"
+	SessionProjectOpened    = "cli.session.project_opened"
+	SessionHasProject       = "cli.session.has_project"
+	SessionOpenRestart      = "cli.session.open_project_restart"
+	SessionNoProjectBanner  = "cli.session.banner.no_project"
 )
 
 func projectKeys() map[Key][]string {
@@ -95,6 +102,9 @@ func projectKeys() map[Key][]string {
 		CmdHelpSessionSetProject:         nil,
 		CmdParamSessionSetProjectName:    nil,
 		CmdParamSessionSetProjectProject: nil,
+		CmdHelpSessionOpenProject:        nil,
+		CmdParamSessionOpenProjectName:   nil,
+		CmdParamSessionOpenProjectBase:   nil,
 		CmdParamSessionCreateRepo:        nil,
 		CmdHelpProjectList:               nil,
 		CmdHelpProjectShow:               nil,
@@ -171,5 +181,9 @@ func projectKeys() map[Key][]string {
 		ProjectNotGoverned:               nil,
 		ProjectCallerUnlinked:            nil,
 		SessionProjectSet:                {ParamName, ParamProject},
+		SessionProjectOpened:             {ParamName, ParamProject},
+		SessionHasProject:                {ParamName, ParamProject},
+		SessionOpenRestart:               {ParamName},
+		SessionNoProjectBanner:           nil,
 	}
 }

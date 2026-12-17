@@ -11262,6 +11262,41 @@
     "other": "session {{.Name}} now belongs to project {{.Project}}"
   },
   {
+    "id": "cli.help.cmd.session.open_project",
+    "description": "Help of the session open-project command",
+    "other": "attach a session that has no project yet to a project of its host, creating its repository worktree"
+  },
+  {
+    "id": "cli.help.param.session.open_project.name",
+    "description": "Help of the name parameter of the session open-project command",
+    "other": "the session to attach"
+  },
+  {
+    "id": "cli.help.param.session.open_project.base",
+    "description": "Help of the base parameter of the session open-project command",
+    "other": "the git ref the new worktree starts from"
+  },
+  {
+    "id": "cli.session.project_opened",
+    "description": "Output of session open-project",
+    "other": "session {{.Name}} now belongs to project {{.Project}}, in its own worktree"
+  },
+  {
+    "id": "cli.session.has_project",
+    "description": "Error when session open-project targets a session that already has a project",
+    "other": "session {{.Name}} already belongs to project {{.Project}}"
+  },
+  {
+    "id": "cli.session.open_project_restart",
+    "description": "Error when the agent of a session cannot restart in its new project folder, after the attach was undone",
+    "other": "session {{.Name}} could not restart in its project folder, so it stays without a project"
+  },
+  {
+    "id": "cli.session.banner.no_project",
+    "description": "Line announcing a session created without a project, shown before the session banner",
+    "other": "no project yet: the session works in a neutral folder, attach it with herrscher session open-project"
+  },
+  {
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook",
     "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook"

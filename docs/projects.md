@@ -100,6 +100,7 @@ every project is taken as governed, so the stricter rule applies.
 | `project abbrev-set <project> --abbrev <abbrev>` | Sets the short abbreviation of the project, one to three ASCII letters such as `HR`, stored in uppercase. | Admin of the project |
 | `project abbrev-clear <project>` | Removes the abbreviation of the project. | Admin of the project |
 | `session set-project <session> --project <project>` | Moves the session to another project, to the repository the session already works on. | `write` on the session's current project and on the target project when they are governed; a guest session is refused on a governed project |
+| `session open-project --name <session> --project <project> [--repo <repo>] [--base <ref>]` | Attaches a session that has no project yet to a project of its host: creates the worktree of the repository, removes the neutral folder, restarts the agent. | `write` on the session and on the target project when they are governed; a guest session is refused on a governed project |
 
 An abbreviation is chosen by hand and is not derived from the name. Lowercase letters are accepted and stored in uppercase, so `hr` is kept as `HR`. Anything other than one to three ASCII letters is refused. `project list --json` and `project show --json` carry it as `abbrev`, which is absent when the project has none.
 

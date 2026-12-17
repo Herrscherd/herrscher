@@ -4,6 +4,12 @@ session create	steward	false	4
 session create	member	false	6
 session create	viewer	false	6
 session create	agent	false	4
+session open-project	owner	true	0
+session open-project	operator	true	0
+session open-project	steward	true	0
+session open-project	member	false	6
+session open-project	viewer	false	6
+session open-project	agent	false	5
 session set-project	owner	true	0
 session set-project	operator	true	0
 session set-project	steward	true	0

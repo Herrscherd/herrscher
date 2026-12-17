@@ -40,6 +40,8 @@ github.com/Herrscherd/herrscher-orchestrator v0.10.0 h1:4gHvNdCXQ/SbL/9kfX37FGLs
 github.com/Herrscherd/herrscher-orchestrator v0.10.0/go.mod h1:etVBYG15W+uHAezyakYvj7+5nltPObEE1xTmapaS1to=
 github.com/Herrscherd/herrscher-orchestrator v0.10.1-0.20261217084243-1f1053c3fd1a h1:pSCv8fTAyngZTMyzmV1PK204OFT5Ob+GvpiD2ORuvW0=
 github.com/Herrscherd/herrscher-orchestrator v0.10.1-0.20261217084243-1f1053c3fd1a/go.mod h1:etVBYG15W+uHAezyakYvj7+5nltPObEE1xTmapaS1to=
+github.com/Herrscherd/herrscher-orchestrator v0.10.1-0.20261217084752-f97c1450b2d6 h1:eNcEYKl+KOPNwZeFayObPETzahvY65j7L08npHe1dfs=
+github.com/Herrscherd/herrscher-orchestrator v0.10.1-0.20261217084752-f97c1450b2d6/go.mod h1:etVBYG15W+uHAezyakYvj7+5nltPObEE1xTmapaS1to=
 github.com/Herrscherd/herrscher-pixellab-backend v0.2.0 h1:lj5gdOvLy4j6yWqbXIcCS58AZm2xaRv6e1wkquOEZ1w=
 github.com/Herrscherd/herrscher-pixellab-backend v0.2.0/go.mod h1:tlmX8I7BC3r4Cw+h9PIvX608yScgr8Ue3foDwd3+pIs=
 github.com/Herrscherd/herrscher-rclone-drive v0.4.0 h1:ADnbiOrUxwfbGPB+wxxVVTlc7yFTTdKDc1udAu/b958=

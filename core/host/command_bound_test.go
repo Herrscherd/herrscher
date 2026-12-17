@@ -52,6 +52,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"whoami":          contracts.DefaultBound,
 		"approve ask":     state.MaxApprovalWait,
 		"host provision":  manager.ServiceBuildTimeout + 5*time.Minute,
+		"usage":           maxLimitsTimeout,
 		"session create":  manager.HostRoomWait + manager.CloneTimeout,
 		"session resume":  manager.HostRoomWait + 5*time.Second,
 	}

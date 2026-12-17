@@ -182,17 +182,39 @@ func goldenHelpLines(t *testing.T, reg *cli.Registry) []string {
 
 const goldenCanary = "golden-canary-value"
 
+func goldenCanaryShapes() []string {
+	return []string{
+		goldenCanary,
+		"https://user:" + goldenCanary + "@example.test/r.git",
+		"TOKEN=" + goldenCanary + " ./run",
+	}
+}
+
 func goldenShownLines(reg *cli.Registry, keys []string, byKey map[string]contracts.Cmd) []string {
 	var lines []string
 	for _, key := range keys {
 		path := strings.Fields(key)
 		for _, param := range byKey[key].Params {
-			input := contracts.Input{Args: map[string]string{param.Name: goldenCanary}}
-			shown := strings.Join(reg.Redacted(path, input), " ")
-			lines = append(lines, fmt.Sprintf("shown\t%s\t%s\tmasked=%t\tcanary=%t", key, param.Name, reg.Masks(path, input), strings.Contains(shown, goldenCanary)))
+			masked, shown := goldenProbeShape(reg, path, param.Name)
+			lines = append(lines, fmt.Sprintf("shown\t%s\t%s\tmasked=%t\tcanary=%t", key, param.Name, masked, strings.Contains(shown, goldenCanary)))
 		}
 	}
 	return lines
+}
+
+func goldenProbeShape(reg *cli.Registry, path []string, name string) (bool, string) {
+	var firstShown string
+	for i, candidate := range goldenCanaryShapes() {
+		input := contracts.Input{Args: map[string]string{name: candidate}}
+		shown := strings.Join(reg.Redacted(path, input), " ")
+		if i == 0 {
+			firstShown = shown
+		}
+		if reg.Masks(path, input) {
+			return true, shown
+		}
+	}
+	return false, firstShown
 }
 
 type dispatchProbe struct {

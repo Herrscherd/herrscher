@@ -1163,7 +1163,7 @@ shown	agent create	name	masked=false	canary=true
 shown	agent create	soul	masked=false	canary=true
 shown	agent create	mcp	masked=true	canary=false
 shown	agent create	backend	masked=false	canary=true
-shown	agent create	cmd	masked=false	canary=true
+shown	agent create	cmd	masked=true	canary=false
 shown	agent create	host	masked=false	canary=true
 shown	agent create	tags	masked=false	canary=true
 shown	agent delete	name	masked=false	canary=true
@@ -1204,7 +1204,7 @@ shown	approve allow	session	masked=false	canary=true
 shown	approve allow	always	masked=false	canary=true
 shown	approve ask	session	masked=false	canary=true
 shown	approve ask	tool	masked=false	canary=true
-shown	approve ask	subject	masked=false	canary=true
+shown	approve ask	subject	masked=true	canary=false
 shown	approve defaults	wait	masked=false	canary=true
 shown	approve defaults	mode	masked=false	canary=true
 shown	approve defaults	session-cost	masked=false	canary=true
@@ -1393,8 +1393,8 @@ shown	session create	name	masked=false	canary=true
 shown	session create	channel-id	masked=false	canary=true
 shown	session create	under	masked=false	canary=true
 shown	session create	project	masked=false	canary=true
-shown	session create	clone	masked=false	canary=true
-shown	session create	cmd	masked=false	canary=true
+shown	session create	clone	masked=true	canary=false
+shown	session create	cmd	masked=true	canary=false
 shown	session create	backend	masked=false	canary=true
 shown	session create	vendor	masked=false	canary=true
 shown	session create	model	masked=false	canary=true
@@ -1529,10 +1529,10 @@ shown	session set-project	project	masked=false	canary=true
 shown	session set-title	name	masked=false	canary=true
 shown	session set-title	title	masked=false	canary=true
 shown	session shell	name	masked=false	canary=true
-shown	session shell	cmd	masked=false	canary=true
+shown	session shell	cmd	masked=true	canary=false
 shown	session switch	name	masked=false	canary=true
 shown	session switch	vendor	masked=false	canary=true
-shown	session switch	cmd	masked=false	canary=true
+shown	session switch	cmd	masked=true	canary=false
 shown	session switch	model	masked=false	canary=true
 shown	session switch	handoff	masked=false	canary=true
 shown	session undo	name	masked=false	canary=true

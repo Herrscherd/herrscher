@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +14,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/route"
 )
 
@@ -162,6 +166,9 @@ func commandGolden(t *testing.T) string {
 		fmt.Fprintln(&b, line)
 	}
 	for _, line := range goldenParseLines(t, reg, keys, paths, byKey) {
+		fmt.Fprintln(&b, line)
+	}
+	for _, line := range goldenRenderLines(t, reg) {
 		fmt.Fprintln(&b, line)
 	}
 	for _, line := range goldenHelpLines(t, reg) {
@@ -517,4 +524,141 @@ func goldenExportArgvs() [][]string {
 		{"import", "--to=golden", "--out=/golden/out"},
 		{},
 	}
+}
+
+type goldenPartialError struct {
+	output string
+	cause  error
+}
+
+func (e goldenPartialError) Error() string { return e.cause.Error() }
+
+func (e goldenPartialError) PartialOutput() string { return e.output }
+
+func goldenRenderLines(t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	var lines []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		specs, err := reg.Specs(lang)
+		if err != nil {
+			lines = append(lines, fmt.Sprintf("specs-json\t%s\terr=%s", lang, goldenErrorType(err)))
+			continue
+		}
+		for _, spec := range specs {
+			raw, marshalErr := json.Marshal(commandSpecsJSON([]cli.Spec{spec}))
+			if marshalErr != nil {
+				t.Fatal(marshalErr)
+			}
+			lines = append(lines, fmt.Sprintf("specs-json\t%s\t%s", lang, raw))
+		}
+	}
+	lines = append(lines, goldenConnectorSubjectLines(t)...)
+	lines = append(lines, goldenDisplayedSubjectLines()...)
+	lines = append(lines, goldenNoticeLines()...)
+	lines = append(lines, goldenPartialLines()...)
+	lines = append(lines, goldenRefusalLines(t)...)
+	return lines
+}
+
+func goldenConnectorSubjectLines(t *testing.T) []string {
+	t.Helper()
+	connector := connectorstest.New(t, "alpha").Connector()
+	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	cmds, err := verbs.commands()
+	if err != nil {
+		return []string{fmt.Sprintf("connector-subject\terr=%s", goldenErrorType(err))}
+	}
+	var lines []string
+	for _, cmd := range cmds {
+		args := make(map[string]string, len(cmd.Params))
+		for _, param := range cmd.Params {
+			args[param.Name] = "golden-value"
+		}
+		subject, ok := verbs.subject(cmd.Path, contracts.Input{Args: args})
+		lines = append(lines, fmt.Sprintf("connector-subject\t%s\tok=%t\t%s", strings.Join(cmd.Path, " "), ok, subject))
+	}
+	return lines
+}
+
+func goldenDisplayedSubjectLines() []string {
+	cases := []struct {
+		name string
+		req  approval.Request
+	}{
+		{name: "verb-unshown", req: approval.Request{Tool: approval.VerbTool, Subject: "golden verb"}},
+		{name: "verb-shown", req: approval.Request{Tool: approval.VerbTool, Subject: "golden verb", Shown: "golden shown"}},
+		{name: "command", req: approval.Request{Tool: "shell", Subject: "curl -H 'Authorization: Bearer " + goldenCanary + "' https://example.test"}},
+	}
+	var lines []string
+	for _, c := range cases {
+		lines = append(lines, fmt.Sprintf("displayed\t%s\t%s", c.name, displayedSubject(c.req)))
+	}
+	return lines
+}
+
+type goldenKeptError struct {
+	notice contracts.Notice
+	kept   string
+}
+
+func (e goldenKeptError) Error() string { return "golden notice" }
+
+func (e goldenKeptError) Notice() contracts.Notice { return e.notice }
+
+func (e goldenKeptError) KeptBranch() string { return e.kept }
+
+func goldenNoticeLines() []string {
+	messages := clitext.NewMessages()
+	notice := contracts.Notice{Code: contracts.CodeSessionCloseDirty, Args: []contracts.Arg{contracts.Text("Name", "golden")}}
+	var lines []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		for _, kept := range []string{"", "golden-branch"} {
+			rendered := cli.Localize(messages, goldenKeptError{notice: notice, kept: kept}, lang)
+			lines = append(lines, fmt.Sprintf("notice\t%s\tkept=%s\t%s", lang, kept, strings.ReplaceAll(rendered.Error(), "\n", " | ")))
+		}
+	}
+	return lines
+}
+
+func goldenPartialLines() []string {
+	cause := errors.New("golden cause")
+	cases := []struct {
+		name string
+		err  error
+	}{
+		{name: "partial", err: goldenPartialError{output: "golden output", cause: cause}},
+		{name: "wrapped-partial", err: fmt.Errorf("wrap: %w", goldenPartialError{output: "golden output", cause: cause})},
+		{name: "no-output", err: goldenPartialError{cause: cause}},
+		{name: "plain", err: cause},
+		{name: "nil"},
+	}
+	var lines []string
+	for _, c := range cases {
+		lines = append(lines, fmt.Sprintf("partial\t%s\t%q", c.name, cli.PartialOutputOf(c.err)))
+	}
+	return lines
+}
+
+func goldenRefusalLines(t *testing.T) []string {
+	t.Helper()
+	samples := []struct {
+		name string
+		err  error
+	}{
+		{name: "unlinked", err: errIdentityUnlinked},
+		{name: "other-person", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}},
+		{name: "needs-role", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole}}},
+		{name: "generic", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole}}},
+		{name: "reasoned", err: &accessDeniedError{Reason: "golden reason"}},
+	}
+	var lines []string
+	messages := newHostMessages()
+	for _, sample := range samples {
+		key := accessRefusalKey(sample.err)
+		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+			text, err := accessRefusalText(messages, lang, key)
+			lines = append(lines, fmt.Sprintf("refusal\t%s\t%s\t%s\t%s\terr=%s", sample.name, key, lang, text, goldenErrorType(err)))
+		}
+	}
+	return lines
 }

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -114,6 +115,20 @@ func TestSessionOpenProjectRefusesAReadOnlyMember(t *testing.T) {
 	}
 	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
 		t.Fatalf("refused open-project changed the session to project %q", sess.Project)
+	}
+}
+
+func TestSessionOpenProjectRefusesAnAgentWhosePersonReadsTheProject(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddSessionInSlot(state.Session{Person: "lea", Name: "alpha", Scratch: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "shop"))
+	if !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("an agent must open a project with the role of its person, who only reads it: got %v", err)
+	}
+	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
+		t.Fatalf("refused open-project by an agent changed the session to project %q", sess.Project)
 	}
 }
 

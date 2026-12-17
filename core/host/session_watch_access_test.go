@@ -11,7 +11,7 @@ func TestSessionWatchDeclaresReadOnSessionAndAdmitsEveryRoleThatReadsIt(t *testi
 	reg := operatorRegistryForTest(t)
 	argv := []string{"session", "watch", "--name=alpha"}
 	requireDeclaredLevel(t, reg, argv, contracts.LevelRead)
-	for _, role := range []authz.Role{authz.RoleViewer, authz.RoleMember, authz.RoleAgent, authz.RoleOperator, authz.RoleOwner} {
+	for _, role := range []authz.Holder{authz.Human(authz.RoleViewer), authz.Human(authz.RoleMember), authz.Agent(), authz.Human(authz.RoleOperator), authz.Human(authz.RoleOwner)} {
 		requireDecision(t, reg, argv, role, true)
 	}
 }

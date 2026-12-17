@@ -275,16 +275,9 @@ func newPeople() []Person {
 
 func (s *State) checkRolesLocked(path string) error {
 	for principal, assignment := range s.Roles {
-		if !assignableTo(principal, assignment.Role) {
+		if _, err := authz.ParseAssignment(principal, assignment.Role); err != nil {
 			return &UnknownRoleError{Path: path, Principal: principal, Role: assignment.Role}
 		}
 	}
 	return nil
-}
-
-func assignableTo(principal, name string) bool {
-	if strings.HasPrefix(principal, authz.SessionPrefix) {
-		return authz.Known(name)
-	}
-	return authz.Grantable(name)
 }

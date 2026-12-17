@@ -4,13 +4,15 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func accessGrantsNow() time.Time { return time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC) }
 
 func TestAOnceGrantOfAnotherLevelDoesNotReplaceIt(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	for _, level := range []string{"lire", "écrire"} {
+	for _, level := range []contracts.Level{contracts.LevelRead, contracts.LevelWrite} {
 		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: level, Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
 			t.Fatal(err)
 		}
@@ -18,10 +20,10 @@ func TestAOnceGrantOfAnotherLevelDoesNotReplaceIt(t *testing.T) {
 	if len(s.AccessGrants) != 2 {
 		t.Fatalf("grants = %+v, want one once grant per level", s.AccessGrants)
 	}
-	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", "lire", accessGrantsNow()); err != nil || !spent {
+	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", contracts.LevelRead, accessGrantsNow()); err != nil || !spent {
 		t.Fatalf("the read grant was replaced: spent=%v err=%v", spent, err)
 	}
-	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", "écrire", accessGrantsNow()); err != nil || !spent {
+	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", contracts.LevelWrite, accessGrantsNow()); err != nil || !spent {
 		t.Fatalf("the write grant was lost: spent=%v err=%v", spent, err)
 	}
 }
@@ -29,7 +31,7 @@ func TestAOnceGrantOfAnotherLevelDoesNotReplaceIt(t *testing.T) {
 func TestAOnceGrantOfTheSameLevelReplacesTheEarlierOne(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, expires := range []time.Duration{time.Hour, 2 * time.Hour} {
-		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: "lire", Expires: accessGrantsNow().Add(expires)}, accessGrantsNow()); err != nil {
+		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: contracts.LevelRead, Expires: accessGrantsNow().Add(expires)}, accessGrantsNow()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -41,7 +43,7 @@ func TestAOnceGrantOfTheSameLevelReplacesTheEarlierOne(t *testing.T) {
 func TestExpiredGrantsAreDroppedWhenGrantsAreWrittenAndWhenLoaded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: "lire", Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
+	if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: contracts.LevelRead, Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
 		t.Fatal(err)
 	}
 	later := accessGrantsNow().Add(2 * time.Hour)
@@ -70,17 +72,17 @@ func TestADenialDropsThePersonsPendingOnceGrantOnly(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	expires := accessGrantsNow().Add(time.Hour)
 	for _, person := range []string{"ana", "bob"} {
-		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: person, Kind: AccessGrantOnce, Level: "lire", Expires: expires}, accessGrantsNow()); err != nil {
+		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: person, Kind: AccessGrantOnce, Level: contracts.LevelRead, Expires: expires}, accessGrantsNow()); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantDenied, Expires: expires}, accessGrantsNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", "lire", accessGrantsNow()); err != nil || spent {
+	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", contracts.LevelRead, accessGrantsNow()); err != nil || spent {
 		t.Fatal("a denial left the once grant spendable")
 	}
-	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "bob", "lire", accessGrantsNow()); err != nil || !spent {
+	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "bob", contracts.LevelRead, accessGrantsNow()); err != nil || !spent {
 		t.Fatal("a denial of ana dropped the once grant of bob")
 	}
 	if !s.AccessDenied("banyan:max-1", "ana", accessGrantsNow()) {

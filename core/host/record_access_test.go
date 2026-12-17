@@ -117,9 +117,6 @@ func TestAnUndeclaredConnectorReadIsBoundedByTheInstanceGrant(t *testing.T) {
 	} {
 		t.Run(tc.access.String(), func(t *testing.T) {
 			rig := newRecordRig(t, tc.access)
-			if _, err := rig.store.SetRole("session:s1", "member", ""); err != nil {
-				t.Fatal(err)
-			}
 			out, err := rig.dispatch(t, "record", "peek", "mbox")
 			if tc.runs != (err == nil) {
 				t.Fatalf("peek under %v = %q, %v, want it run %v", tc.access, out, err, tc.runs)

@@ -250,7 +250,11 @@ func (v *connectorVerbs) guardAdd(ctx context.Context, session string, input con
 	if err != nil {
 		return err
 	}
-	if caller := connectorCallerOf(v.store, authz.SessionPrincipal(session)); caller.Incarnation == "" {
+	caller, err := connectorCallerOf(v.store, authz.SessionPrincipal(session))
+	if err != nil {
+		return err
+	}
+	if caller.Incarnation == "" {
 		return connectors.ErrNoIncarnation
 	}
 	if interactiveSignIn(request.kind) {
@@ -265,7 +269,10 @@ func (v *connectorVerbs) guardAdd(ctx context.Context, session string, input con
 }
 
 func (v *connectorVerbs) add(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	caller := v.caller(ctx)
+	caller, err := v.caller(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	if caller.Session == "" {
 		return contracts.Result{}, errConnectorAddOutside
 	}

@@ -9,6 +9,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+func (h *hub) identified(principal authz.Principal) authz.Principal {
+	h.linkDeclaredOwner(principal)
+	return principal
+}
+
 func (h *hub) linkDeclaredOwner(principal authz.Principal) {
 	if h.st == nil || principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal {
 		return
@@ -30,28 +35,65 @@ func (h *hub) declaresOwner(identity string) bool {
 	return false
 }
 
-func (h *hub) roleOf(principal authz.Principal) authz.Role {
+func (h *hub) holderOf(principal authz.Principal) (authz.Holder, error) {
 	if h.actsAsDeclaredOwner(principal) {
-		return authz.RoleOwner
+		return authz.Human(authz.RoleOwner), nil
 	}
 	if principal.Session != "" && h.st != nil && h.st.IsGuestSession(principal.Session) {
-		return authz.RoleViewer
+		return authz.Human(authz.RoleViewer), nil
 	}
-	held := authz.RoleOf(principal, h.roleNames())
-	if mapped, ok := h.mappedRole(principal); ok {
-		return authz.Highest(held, mapped)
+	assignments, err := h.assignments()
+	if err != nil {
+		return authz.Holder{}, err
 	}
-	return held
+	held := authz.HolderOf(principal, assignments)
+	mapped, ok, err := h.mappedRole(principal)
+	if err != nil {
+		return authz.Holder{}, err
+	}
+	if ok {
+		return authz.Highest(held, mapped), nil
+	}
+	return held, nil
 }
 
-func (h *hub) mappedRole(principal authz.Principal) (authz.Role, bool) {
+func (h *hub) assignments() (map[string]authz.Holder, error) {
+	return assignmentsOf(h.st)
+}
+
+func heldBy(principal authz.Principal, store *state.State) (authz.Holder, error) {
+	assignments, err := assignmentsOf(store)
+	if err != nil {
+		return authz.Holder{}, err
+	}
+	return authz.HolderOf(principal, assignments), nil
+}
+
+func isOwner(principal authz.Principal, store *state.State) (bool, error) {
+	holder, err := heldBy(principal, store)
+	return holder == authz.Human(authz.RoleOwner), err
+}
+
+func assignmentsOf(store *state.State) (map[string]authz.Holder, error) {
+	if store == nil {
+		return make(map[string]authz.Holder), nil
+	}
+	return authz.ParseAssignments(store.RoleNames())
+}
+
+func (h *hub) mappedRole(principal authz.Principal) (authz.Role, bool, error) {
 	if h.st == nil || principal.ID == "" || principal.Session != "" || len(principal.Groups) == 0 {
-		return "", false
+		return authz.RoleNone, false, nil
 	}
 	if _, linked := h.st.PersonOf(principal.ID); linked {
-		return "", false
+		return authz.RoleNone, false, nil
 	}
-	return authz.MappedRole(principal.Groups, h.st.RoleMappingTable())
+	mappings, err := authz.ParseMappings(h.st.RoleMappingTable())
+	if err != nil {
+		return authz.RoleNone, false, err
+	}
+	role, ok := authz.MappedRole(principal.Groups, mappings)
+	return role, ok, nil
 }
 
 func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
@@ -62,12 +104,15 @@ func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
 	return linked && person == state.LocalPersonID
 }
 
-func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool {
+func (h *hub) answersPlainChoice(principal authz.Principal, args []string) (bool, error) {
 	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) || strings.HasPrefix(principal.ID, unverifiedPrefix) {
-		return false
+		return false, nil
 	}
-	path, input, ok := h.reg.Resolve(args)
-	return ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName))
+	path, input, ok, err := h.reg.Index().Resolve(args)
+	if err != nil {
+		return false, err
+	}
+	return ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName)), nil
 }
 
 func isPlainChoice(path []string, input contracts.Input) bool {

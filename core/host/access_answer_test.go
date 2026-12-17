@@ -22,7 +22,7 @@ func addManagerOfConnection(t *testing.T, store *state.State, person string) {
 		t.Fatal(err)
 	}
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	share := state.Share{Connection: shareTestConnection, Kind: state.ShareToPerson, Target: person, Level: contracts.LevelAdmin.String(), Origin: state.ShareOriginCommand, GrantedBy: state.LocalPersonID}
+	share := state.Share{Connection: shareTestConnection, Kind: state.ShareToPerson, Target: person, Level: contracts.LevelAdmin, Origin: state.ShareOriginCommand, GrantedBy: state.LocalPersonID}
 	if err := store.PutShare(share, live); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestARefusedPersonGetsNoOnceGrantBack(t *testing.T) {
 	if err := memoized.refundOnceGrant(); err != nil {
 		t.Fatalf("refund: %v", err)
 	}
-	_, spent, err := store.TakeOnceGrant(shareTestConnection, req.Person, accessLevel.String(), clock)
+	_, spent, err := store.TakeOnceGrant(shareTestConnection, req.Person, accessLevel, clock)
 	if err != nil {
 		t.Fatalf("take: %v", err)
 	}

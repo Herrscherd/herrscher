@@ -39,9 +39,9 @@ func refusalMessage(refusal authz.Refusal) (clitext.Key, clitext.Params, bool) {
 	case authz.RefusalNeedsRole:
 		return clitext.HostFaultRefusalNeedsRole, clitext.Params{
 			clitext.ParamVerb:      refusal.Verb,
-			clitext.ParamNeeded:    string(refusal.Needed),
+			clitext.ParamNeeded:    refusal.Needed.String(),
 			clitext.ParamPrincipal: refusal.Principal,
-			clitext.ParamHeld:      string(refusal.Held),
+			clitext.ParamHeld:      refusal.Held.String(),
 		}, true
 	case authz.RefusalNoRole:
 		return clitext.HostFaultRefusalNoRole, clitext.Params{clitext.ParamVerb: refusal.Verb}, true
@@ -50,7 +50,7 @@ func refusalMessage(refusal authz.Refusal) (clitext.Key, clitext.Params, bool) {
 			clitext.ParamVerb:      refusal.Verb,
 			clitext.ParamLevel:     refusal.Level.String(),
 			clitext.ParamPrincipal: refusal.Principal,
-			clitext.ParamHeld:      string(refusal.Held),
+			clitext.ParamHeld:      refusal.Held.String(),
 		}, true
 	case authz.RefusalNeverForSession:
 		return clitext.HostFaultRefusalNeverForSession, clitext.Params{clitext.ParamVerb: refusal.Verb}, true

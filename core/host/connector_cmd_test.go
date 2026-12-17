@@ -42,8 +42,13 @@ type connRig struct {
 
 func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 	t.Helper()
+	return newConnRigClassed(t, entry, pluginWritesAllow, nil)
+}
+
+func newConnRigClassed(t *testing.T, entry connectors.Instance, policy pluginWrites, kinds map[string]bool) connRig {
+	t.Helper()
 	fake := connectorstest.New(t, "alpha")
-	rig := newConnectorRig(t, fake.Connector(), entry)
+	rig := newConnectorRigClassed(t, fake.Connector(), entry, state.LocalPersonID, policy, kinds)
 	rig.fake = fake
 	return rig
 }
@@ -54,6 +59,11 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connect
 }
 
 func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
+	t.Helper()
+	return newConnectorRigClassed(t, connector, entry, person, pluginWritesAllow, nil)
+}
+
+func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites, kinds map[string]bool) connRig {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -95,7 +105,8 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
+	classOf := verbClasses(hosted, policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, classOf: classOf, contributedKinds: kinds, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")

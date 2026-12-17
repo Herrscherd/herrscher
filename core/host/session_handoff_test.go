@@ -429,10 +429,11 @@ func TestOperatorIsNotBoundedByTheAgentLimits(t *testing.T) {
 }
 
 func TestAgentReceivesTheHandoffCapability(t *testing.T) {
-	specs := agentVerbs([]cli.Spec{
+	sessionSpecs := []cli.Spec{
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
-	}, nil, nil)
+	}
+	specs := agentVerbs(sessionSpecs, specVerbs(sessionSpecs, nil), nil)
 	summary := CapabilitySummary(specs)
 	if !strings.Contains(summary, "session: handoff") {
 		t.Fatalf("the agent must see session handoff in its native capabilities, got %q", summary)
@@ -580,7 +581,10 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokens := strings.Fields(strings.TrimSuffix(cmd, ` --account ""`))[1:]
-	_, parsed, ok := reg.Resolve(tokens)
+	_, parsed, ok, err := reg.Index().Resolve(tokens)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok {
 		t.Fatalf("the retry command %q must resolve to the handoff verb", cmd)
 	}

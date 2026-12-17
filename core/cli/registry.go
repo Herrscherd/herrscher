@@ -16,6 +16,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
@@ -25,11 +26,15 @@ var (
 	errMissingRequired  = errors.New("missing required")
 	errUnknownFlag      = errors.New("unknown flag")
 	errFlagNeedsValue   = errors.New("needs a value")
+	errTreeArguments    = errors.New("cli: arguments of a mounted command cannot be parsed yet")
+	errMissingKey       = localized.NewSentinel(clitext.CliTreeFaultKeyMissing, "a mounted command has no declared help key")
+	errUntextKey        = localized.NewSentinel(clitext.CliTreeFaultKeyText, "a help key of a mounted command has no text in every language")
 )
 
 // Registry holds the commands a process can run, keyed by their verb path.
 type Registry struct {
 	cmds        []contracts.Cmd
+	tree        contracts.Tree
 	helpParams  map[clitext.Key]clitext.Params
 	messages    *clitext.Messages
 	secrets     map[string]map[string]bool
@@ -260,17 +265,7 @@ func Render(messages *clitext.Messages, res contracts.Result, err error, lang i1
 	return Text(res, lang)
 }
 
-// Resolve reports the command args address and the Input parsed for it, without
-// running anything. It exists so a caller that must decide something ABOUT an
-// invocation, rather than perform it, reads the same command path and the same
-// parsed flags Dispatch would. The alternative is re-reading argv beside
-// Dispatch, which is how a check ends up disagreeing with what actually runs.
-//
-// A parse failure still yields the path and ok: what the caller asked for is
-// already known, and the error itself is Dispatch's to report a moment later.
-// The Input is empty there, so a decision that reads a flag sees no flag rather
-// than a stale one.
-func (r *Registry) Resolve(args []string) ([]string, contracts.Input, bool) {
+func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 	cmd, rest := r.match(args)
 	if cmd == nil {
 		return nil, contracts.Input{}, false
@@ -301,12 +296,8 @@ func (r *Registry) Run(ctx context.Context, path []string, input contracts.Input
 	if input.Args == nil {
 		input.Args = make(map[string]string)
 	}
-	for _, param := range cmd.Params {
-		if param.Required {
-			if _, ok := input.Args[param.Name]; !ok {
-				return contracts.Result{}, usageFailure(r.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: key(cmd.Path), clitext.ParamName: param.Name})
-			}
-		}
+	if err := r.missingRequired(cmd.Path, cmd.Params, input.Args); err != nil {
+		return contracts.Result{}, err
 	}
 	return cmd.Run(ctx, input)
 }
@@ -414,7 +405,7 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 			index += consumed
 		}
 	}
-	return input, r.checkRequired(cmd, input)
+	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
 }
 
 func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input contracts.Input) (int, error) {
@@ -439,13 +430,13 @@ func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input 
 	}
 }
 
-func (r *Registry) checkRequired(cmd contracts.Cmd, input contracts.Input) error {
-	for _, param := range cmd.Params {
+func (r *Registry) missingRequired(path []string, params []contracts.Param, args map[string]string) error {
+	for _, param := range params {
 		if !param.Required {
 			continue
 		}
-		if _, ok := input.Args[param.Name]; !ok {
-			return usageFailure(r.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: strings.Join(cmd.Path, " "), clitext.ParamName: param.Name})
+		if _, ok := args[param.Name]; !ok {
+			return usageFailure(r.messages, errMissingRequired, clitext.Params{clitext.ParamCommand: key(path), clitext.ParamName: param.Name})
 		}
 	}
 	return nil

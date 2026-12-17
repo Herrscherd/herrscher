@@ -70,7 +70,10 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 	logCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	principal := principalOf(ctx)
-	role := authz.RoleOf(principal, roleNamesOf(store))
+	holder, err := heldBy(principal, store)
+	if err != nil {
+		return "", err
+	}
 	person, name := whoamiPersonOf(store, principal)
 	orgs := whoamiOrgsOf(store, person)
 	if asJSON {
@@ -81,7 +84,7 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 			PersonName    string   `json:"personName,omitempty"`
 			Role          string   `json:"role"`
 			Organisations []string `json:"organisations"`
-		}{Identity: who, Person: person, PersonName: name, Role: string(role), Organisations: orgs})
+		}{Identity: who, Person: person, PersonName: name, Role: holder.String(), Organisations: orgs})
 		return string(body), err
 	}
 	var builder strings.Builder
@@ -89,11 +92,7 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if person != "" {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiPerson, clitext.Params{clitext.ParamID: person, clitext.ParamName: name})))
 	}
-	roleLabel := string(role)
-	if role == authz.RoleNone {
-		roleLabel = "none"
-	}
-	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiRole, clitext.Params{clitext.ParamRole: roleLabel})))
+	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiRole, clitext.Params{clitext.ParamRole: holder.String()})))
 	if len(orgs) == 0 {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgs, nil)))
 	} else {
@@ -111,13 +110,6 @@ func whoamiOrgsOf(store *state.State, person string) []string {
 		return []string{}
 	}
 	return orgs
-}
-
-func roleNamesOf(store *state.State) map[string]string {
-	if store == nil {
-		return nil
-	}
-	return store.RoleNames()
 }
 
 func whoamiPersonOf(store *state.State, principal authz.Principal) (string, string) {

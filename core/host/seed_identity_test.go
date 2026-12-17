@@ -245,7 +245,7 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab)
+	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	coord := &reentrantSeedCoordinator{recordingCoord: &recordingCoord{}, hub: h}
 	h.coordinator = coord

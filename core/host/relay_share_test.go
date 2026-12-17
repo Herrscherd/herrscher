@@ -31,7 +31,7 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 	return store
 }
 
-func putShareTest(t *testing.T, store *state.State, connection, level string) {
+func putShareTest(t *testing.T, store *state.State, connection string, level contracts.Level) {
 	t.Helper()
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	share := state.Share{Connection: connection, Kind: state.ShareToPerson, Target: "ana", Level: level, Origin: state.ShareOriginCommand, GrantedBy: state.LocalPersonID}
@@ -61,7 +61,7 @@ func TestANonOwnerWithoutShareIsRefused(t *testing.T) {
 
 func TestANonOwnerLeasesAtTheLevelOfItsShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead)
 	lease, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
@@ -73,7 +73,7 @@ func TestANonOwnerLeasesAtTheLevelOfItsShare(t *testing.T) {
 
 func TestIssuingALeaseUpdatesTheLastUseOfItsShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	putShareTest(t, store, shareTestConnection, contracts.LevelSend.String())
+	putShareTest(t, store, shareTestConnection, contracts.LevelSend)
 	when := time.Date(2026, 12, 12, 9, 30, 0, 0, time.UTC)
 	ledger := newShareLedger(store)
 	ledger.now = func() time.Time { return when }

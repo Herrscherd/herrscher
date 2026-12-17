@@ -26,7 +26,7 @@ type deviceIdentity struct {
 type deviceCall struct {
 	who     deviceIdentity
 	name    string
-	role    authz.Role
+	role    authz.Holder
 	verb    string
 	subverb string
 	started time.Time
@@ -46,25 +46,26 @@ func (h *hub) instant() time.Time {
 	return h.now()
 }
 
-func (h *hub) beginDeviceCall(who deviceIdentity, args []string) deviceCall {
+func (h *hub) beginDeviceCall(who deviceIdentity, args []string) (deviceCall, error) {
 	verb, subverb := h.commandVerb(args)
+	role, err := heldBy(who.principal, h.st)
 	return deviceCall{
 		who:     who,
 		name:    h.deviceName(who.id),
-		role:    authz.RoleOf(who.principal, h.roleNames()),
+		role:    role,
 		verb:    verb,
 		subverb: subverb,
 		started: h.instant(),
-	}
+	}, err
 }
 
 func (h *hub) commandVerb(args []string) (string, string) {
 	if h.reg == nil {
 		return unknownVerb, ""
 	}
-	path, _, ok := h.reg.Resolve(args)
+	path, _, ok, err := h.reg.Index().Resolve(args)
 	switch {
-	case !ok || len(path) == 0:
+	case err == nil && !ok:
 		return unknownVerb, ""
 	case len(path) == 1:
 		return path[0], ""
@@ -91,7 +92,7 @@ func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
 
 func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome otelexport.CommandOutcome) {
 	ended := h.instant()
-	role := roleLabel(call.role)
+	role := call.role.String()
 	slog.Info(
 		"device command",
 		"device", call.who.id.String(),
@@ -120,8 +121,10 @@ func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome ote
 	})
 }
 
-func (a asDevice) auditMalformed(ctx context.Context) {
-	a.hub.recordDeviceCall(ctx, a.hub.beginDeviceCall(a.who, nil), otelexport.CommandErrored)
+func (a asDevice) auditMalformed(ctx context.Context) error {
+	call, err := a.hub.beginDeviceCall(a.who, nil)
+	a.hub.recordDeviceCall(ctx, call, otelexport.CommandErrored)
+	return err
 }
 
 func commandOutcomeOf(err error) otelexport.CommandOutcome {
@@ -140,11 +143,4 @@ func isRoleRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
 	_, notAddressed := errors.AsType[*approvalPersonError](err)
 	return denied || notAddressed || errors.Is(err, errDeviceNeedsRoles) || errors.Is(err, errRoleNeedsLocal) || errors.Is(err, errScopedAnswerRole)
-}
-
-func roleLabel(role authz.Role) string {
-	if role == authz.RoleNone {
-		return "none"
-	}
-	return string(role)
 }

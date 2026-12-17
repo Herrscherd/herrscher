@@ -8,7 +8,7 @@ import (
 func TestApproveDefaultsIsRefusedToEverySessionRole(t *testing.T) {
 	session := SessionPrincipal("revue")
 	request := Request{Principal: session, Path: strings.Fields(approveDefaults)}
-	for _, role := range []Role{RoleAgent, RoleSteward} {
+	for _, role := range []Holder{Agent(), Steward()} {
 		if ok, _ := Decide(request, role); ok {
 			t.Fatalf("%v may run %q from a session", role, approveDefaults)
 		}

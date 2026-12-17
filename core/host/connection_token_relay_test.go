@@ -196,7 +196,7 @@ func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) 
 	if err := fx.store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
-	putShareTest(t, fx.store, relayConnection, level.String())
+	putShareTest(t, fx.store, relayConnection, level)
 	return BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
 }
 

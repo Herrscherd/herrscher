@@ -39,7 +39,11 @@ func openForgeSession(ctx context.Context, forgeHost contracts.ForgeHost, creden
 }
 
 func (p sessionPRs) grant(ctx context.Context, language i18n.Language, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
-	credentials, err := p.gate.ForgeCredentials(ctx, connectorCallerOf(p.store, principalOf(ctx)), repo, effect)
+	caller, err := connectorCallerOf(p.store, principalOf(ctx))
+	if err != nil {
+		return nil, p.failure(language, err)
+	}
+	credentials, err := p.gate.ForgeCredentials(ctx, caller, repo, effect)
 	if err != nil {
 		return nil, p.failure(language, err)
 	}

@@ -39,7 +39,10 @@ func TestPluginKindReusingACoreFamilyIsSetAsideWithANotice(t *testing.T) {
 	if warnings.Len() == 0 {
 		t.Fatal("no notice for the plugin Kind reusing the core family session")
 	}
-	path, _, _ := reg.Resolve(plugin.Path)
+	path, _, _, err := reg.Index().Resolve(plugin.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if reg.Contributed(path) {
 		t.Fatalf("the refused plugin verb is registered: path %v", path)
 	}
@@ -53,7 +56,10 @@ func TestPluginKindWithAFreshFamilyIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a plugin Kind with its own family was refused: %v", err)
 	}
-	path, _, taken := reg.Resolve(plugin.Path)
+	path, _, taken, err := reg.Index().Resolve(plugin.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !taken || !slices.Equal(path, plugin.Path) || !reg.Contributed(path) {
 		t.Fatalf("the plugin verb of its own family is not registered: path %v, taken %v", path, taken)
 	}

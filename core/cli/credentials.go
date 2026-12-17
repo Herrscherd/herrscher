@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-const redactedQuery = "…"
-
 func isURL(value string) bool {
 	return strings.Contains(value, "://")
 }
@@ -27,10 +25,28 @@ func redactCredentials(value string) string {
 		return value
 	}
 	parsed.User = nil
-	if parsed.RawQuery != "" {
-		parsed.RawQuery = redactedQuery
-	}
+	parsed.RawQuery = redactQuery(parsed.RawQuery)
 	parsed.Fragment = ""
 	parsed.RawFragment = ""
 	return parsed.String()
+}
+
+func redactQuery(raw string) string {
+	pairs := strings.Split(raw, "&")
+	redacted := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		redacted = append(redacted, redactQueryPair(pair))
+	}
+	return strings.Join(redacted, "&")
+}
+
+func redactQueryPair(pair string) string {
+	if pair == "" {
+		return pair
+	}
+	name, _, hasValue := strings.Cut(pair, "=")
+	if !hasValue {
+		return RedactedValue
+	}
+	return name + "=" + RedactedValue
 }

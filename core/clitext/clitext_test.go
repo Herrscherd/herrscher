@@ -291,3 +291,24 @@ func TestTextFacadeRendersLikeAnOwner(t *testing.T) {
 		t.Fatalf("the façade rendered %q, the owner rendered %q", got, want)
 	}
 }
+
+func TestUntextedNamesEveryLanguageWithoutText(t *testing.T) {
+	texts, err := LoadHostTexts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := texts.Untexted("cli.help.cmd.nothing.here")
+	if len(missing) != len(i18n.Languages()) {
+		t.Fatalf("Untexted = %v, want every language", missing)
+	}
+}
+
+func TestUntextedIsEmptyForADeclaredKeyWithItsText(t *testing.T) {
+	texts, err := LoadHostTexts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing := texts.Untexted(CmdHelpMCPList); len(missing) != 0 {
+		t.Fatalf("Untexted = %v, want none", missing)
+	}
+}

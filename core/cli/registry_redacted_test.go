@@ -54,6 +54,21 @@ func TestRedactedKeepsTheHostOfAPositionalCloneURLAndDropsItsToken(t *testing.T)
 	}
 }
 
+func TestRedactedDropsTheUserPasswordAndQueryOfANamedCredentialURL(t *testing.T) {
+	reg := NewRegistry(nil)
+	reg.MarkCredentialURL([]string{"mcp", "add"}, "url")
+	input := contracts.Input{Args: map[string]string{"url": "https://user:hunter2@host.example/r.git?token=hunter3"}}
+	got := strings.Join(reg.Redacted([]string{"mcp", "add"}, input), " ")
+	if !strings.Contains(got, "host.example/r.git") {
+		t.Fatalf("Redacted = %q, want the host and path shown", got)
+	}
+	for _, secret := range []string{"user", "hunter2", "hunter3"} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("Redacted = %q, want %q dropped", got, secret)
+		}
+	}
+}
+
 func TestRedactedLeavesAPositionalTokenOfAnUnmarkedCommandAsItIs(t *testing.T) {
 	reg := NewRegistry(nil)
 	input := contracts.Input{Rest: []string{"hunter2"}}

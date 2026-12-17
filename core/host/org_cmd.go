@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -246,7 +245,11 @@ func revokeOrgLeases(relay *relayHub, store *state.State, org, person string) {
 }
 
 func requireMove(ctx context.Context, store *state.State, connID string) error {
-	if authz.RoleOf(principalOf(ctx), store.RoleNames()) == authz.RoleOwner {
+	owner, err := isOwner(principalOf(ctx), store)
+	if err != nil {
+		return err
+	}
+	if owner {
 		return nil
 	}
 	person := personOf(store, principalOf(ctx))

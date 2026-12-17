@@ -12,7 +12,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -80,7 +79,11 @@ func connectionLevelNames() []string {
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {
 	principal := principalOf(ctx)
-	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
+	owner, err := isOwner(principal, store)
+	if err != nil {
+		return err
+	}
+	if owner {
 		return nil
 	}
 	person := personOf(store, principal)
@@ -93,13 +96,17 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	return connectionRightError{sentinel: errConnectionRight}
 }
 
-func managePermit(ctx context.Context, store *state.State) (string, func(state.Right) bool) {
+func managePermit(ctx context.Context, store *state.State) (string, func(state.Right) bool, error) {
 	principal := principalOf(ctx)
-	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
-		return "", func(state.Right) bool { return true }
+	owner, err := isOwner(principal, store)
+	if err != nil {
+		return "", nil, err
+	}
+	if owner {
+		return "", func(state.Right) bool { return true }, nil
 	}
 	person := personOf(store, principal)
-	return person, func(right state.Right) bool { return person != "" && managesConnection(right) }
+	return person, func(right state.Right) bool { return person != "" && managesConnection(right) }, nil
 }
 
 func managesConnection(right state.Right) bool {
@@ -109,8 +116,7 @@ func managesConnection(right state.Right) bool {
 	if !right.Shared {
 		return false
 	}
-	level, err := contracts.ParseLevel(right.Share.Level)
-	return err == nil && level == contracts.LevelAdmin
+	return right.Share.Level == contracts.LevelAdmin
 }
 
 func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
@@ -118,7 +124,11 @@ func requireRevoke(ctx context.Context, store *state.State, connID, session stri
 		return requireManage(ctx, store, connID)
 	}
 	principal := principalOf(ctx)
-	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
+	owner, err := isOwner(principal, store)
+	if err != nil {
+		return err
+	}
+	if owner {
 		return nil
 	}
 	person := personOf(store, principal)
@@ -178,7 +188,10 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
-	actor, permit := managePermit(ctx, store)
+	actor, permit, err := managePermit(ctx, store)
+	if err != nil {
+		return "", err
+	}
 	person, err := sharePersonOf(input)
 	if err != nil {
 		return "", err
@@ -195,7 +208,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 		Connection: connID,
 		Kind:       state.ShareToPerson,
 		Target:     person,
-		Level:      level.String(),
+		Level:      level,
 		Origin:     state.ShareOriginCommand,
 		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
@@ -247,7 +260,10 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 	if len(input.Rest) > 0 {
 		connID = strings.TrimSpace(input.Rest[0])
 	}
-	visible := visibleShares(ctx, store)
+	visible, err := visibleShares(ctx, store)
+	if err != nil {
+		return "", err
+	}
 	shares := []state.Share{}
 	snapshot := store.SnapshotShares()
 	for idx := range snapshot {
@@ -272,7 +288,7 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionShareRow, clitext.Params{
 			clitext.ParamID:        share.Connection,
 			clitext.ParamTarget:    share.Kind + ":" + share.Target,
-			clitext.ParamLevel:     share.Level,
+			clitext.ParamLevel:     share.Level.String(),
 			clitext.ParamOrigin:    share.Origin,
 			clitext.ParamGrantedBy: share.GrantedBy,
 			clitext.ParamCreated:   share.CreatedAt.Format(connTimeLayout),
@@ -282,10 +298,14 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func visibleShares(ctx context.Context, store *state.State) func(connID string) bool {
+func visibleShares(ctx context.Context, store *state.State) (func(connID string) bool, error) {
 	principal := principalOf(ctx)
-	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
-		return func(string) bool { return true }
+	owner, err := isOwner(principal, store)
+	if err != nil {
+		return nil, err
+	}
+	if owner {
+		return func(string) bool { return true }, nil
 	}
 	person := personOf(store, principal)
 	return func(connID string) bool {
@@ -293,5 +313,5 @@ func visibleShares(ctx context.Context, store *state.State) func(connID string) 
 			return false
 		}
 		return managesConnection(store.RightOn(connID, person))
-	}
+	}, nil
 }

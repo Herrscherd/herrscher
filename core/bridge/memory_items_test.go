@@ -121,18 +121,21 @@ func TestMemoryItemsReachTheMemoryPartOnly(t *testing.T) {
 
 func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 	cases := []struct {
-		name string
-		orch contracts.Orchestrator
-		want int
+		name   string
+		orch   contracts.Orchestrator
+		budget MemoryBudgetReader
+		want   int
 	}{
 		{name: "an orchestrator that counts its nodes", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, want: 3},
+		{name: "a message recall under the budget", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, budget: func() (int, error) { return 300, nil }, want: 3},
 		{name: "no orchestrator", orch: nil, want: 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			sink := &recordSink{}
 			event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
-			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, &turnController{}, nil, affordances{log: testLogger()}, nil, i18n.English); err != nil {
+			aff := affordances{log: testLogger(), memoryBudget: tc.budget}
+			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
 			}
 			memory := memoryPartOf(t, sink.events[len(sink.events)-1].Injected)

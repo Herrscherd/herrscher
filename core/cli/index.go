@@ -57,26 +57,24 @@ func (x CommandIndex) Verbs() []authz.Verb {
 	for _, path := range authz.LegacyPaths() {
 		add(path)
 	}
-	return withoutFamilyPrefixes(verbs)
+	return withoutExtendedFamilies(verbs, authz.LegacyFamilies())
 }
 
-func withoutFamilyPrefixes(verbs []authz.Verb) []authz.Verb {
+func withoutExtendedFamilies(verbs []authz.Verb, families [][]string) []authz.Verb {
 	var kept []authz.Verb
 	for _, verb := range verbs {
-		if !isFamilyOfAnother(verb.Path, verbs) {
+		if !isExtendedFamily(verb.Path, verbs, families) {
 			kept = append(kept, verb)
 		}
 	}
 	return kept
 }
 
-func isFamilyOfAnother(path []string, verbs []authz.Verb) bool {
-	for _, other := range verbs {
-		if len(other.Path) > len(path) && slices.Equal(other.Path[:len(path)], path) {
-			return true
-		}
+func isExtendedFamily(path []string, verbs []authz.Verb, families [][]string) bool {
+	if !slices.ContainsFunc(families, func(family []string) bool { return slices.Equal(family, path) }) {
+		return false
 	}
-	return false
+	return slices.ContainsFunc(verbs, func(other authz.Verb) bool { return strictPrefix(path, other.Path) })
 }
 
 // Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.

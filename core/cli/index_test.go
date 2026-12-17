@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -223,5 +224,21 @@ func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
 	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, "cli.help.param.probe.name")
 	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
+	}
+}
+
+func TestVerbsKeepANativeCommandThatPrefixesAnother(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	for _, cmd := range []contracts.Cmd{mustCmd(contracts.New("probe").Do(noopHandler)), mustCmd(contracts.New("probe", "read").Do(noopHandler))} {
+		if err := reg.Add(cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var listed []string
+	for _, verb := range reg.Index().Verbs() {
+		listed = append(listed, strings.Join(verb.Path, " "))
+	}
+	if !slices.Contains(listed, "probe") || !slices.Contains(listed, "probe read") {
+		t.Fatalf("Verbs = %v, want both probe and probe read", listed)
 	}
 }

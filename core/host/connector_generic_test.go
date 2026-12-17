@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -13,10 +15,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -169,20 +174,62 @@ func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *test
 	}
 }
 
-func TestDescribeListsAConnectorVerbExactlyWhenDecideAllowsIt(t *testing.T) {
-	rig, _ := newNotesRig(t, connectors.AccessRead)
-	verbs := classedVerbs(rig.hub.reg.Index(), rig.hub.classOf)
-	sessionChanges := slices.IndexFunc(verbs, func(verb authz.Verb) bool { return strings.Join(verb.Path, " ") == "session changes" })
-	verbs[sessionChanges].Access = &contracts.Access{Level: contracts.LevelAdmin}
-	holders := []authz.Holder{authz.Human(authz.RoleNone), authz.Human(authz.RoleOwner), authz.Human(authz.RoleOperator), authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer), authz.Agent(), authz.Steward()}
-	for _, holder := range holders {
-		scope := authz.Describe(holder, verbs)
-		for _, verb := range verbs {
-			name := strings.Join(verb.Path, " ")
-			allowed, _ := authz.Decide(authz.RequestOf(verb), holder)
-			if listed := slices.Contains(scope.Allow, name); listed != allowed {
-				t.Errorf("%s: %s Decide allows %v, Describe lists it %v", holder, name, allowed, listed)
-			}
+func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
+	verbs := []authz.Verb{
+		{Path: []string{"notes", "read"}, Connector: authz.ConnectorRead, Access: &contracts.Access{Level: contracts.LevelRead}},
+		{Path: []string{"notes", "write"}, Connector: authz.ConnectorPropose, Access: &contracts.Access{Level: contracts.LevelWrite}},
+		{Path: []string{"notes", "send"}, Connector: authz.ConnectorSend, Access: &contracts.Access{Level: contracts.LevelSend}},
+		{Path: []string{"notes", "change"}, Connector: authz.ConnectorAsk, Access: &contracts.Access{Level: contracts.LevelWrite}},
+		{Path: []string{"notes", "grant"}, Connector: authz.ConnectorOperatorOnly, Access: &contracts.Access{Level: contracts.LevelAdmin}},
+	}
+	everything := []string{"notes change", "notes grant", "notes read", "notes send", "notes write"}
+	readOnly := []string{"notes read"}
+	agentReach := []string{"notes read", "notes send", "notes write"}
+	cases := []struct {
+		holder authz.Holder
+		allow  []string
+	}{
+		{authz.Human(authz.RoleOwner), everything},
+		{authz.Human(authz.RoleOperator), everything},
+		{authz.Human(authz.RoleMember), readOnly},
+		{authz.Human(authz.RoleViewer), readOnly},
+		{authz.Agent(), agentReach},
+		{authz.Steward(), agentReach},
+		{authz.Human(authz.RoleNone), nil},
+	}
+	for _, tc := range cases {
+		scope := authz.Describe(tc.holder, verbs)
+		if !slices.Equal(scope.Allow, tc.allow) {
+			t.Errorf("%s runs %v, want %v", tc.holder, scope.Allow, tc.allow)
 		}
+	}
+}
+
+func TestRoleShowOnTheLocalPathClassesAHostedReadVerb(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	statePath := filepath.Join(dir, "state.json")
+	notes := notesConnector(&memoryNotes{texts: make(map[string]string)})
+	if err := connectors.Open(dir, notes.Family()).Add(ctx, connectors.Instance{Name: "mine", Kind: "memory", Default: connectors.AccessRead}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	st := state.NewState(statePath)
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*contracts.Connector{notes}}
+	reg, _, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = reg.Dispatch(ctx, []string{"role", "grant", "--principal", "chat:1", "--role", "member"}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cli.Plain(reg.Dispatch(ctx, []string{"role", "show", "--principal", "chat:1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := out[:strings.LastIndex(out, "\n")]
+	if !strings.Contains(runs, "notes get") {
+		t.Fatalf("role show lists %q as not run by a member, want the hosted read verb among the runs:\n%s", "notes get", out)
 	}
 }

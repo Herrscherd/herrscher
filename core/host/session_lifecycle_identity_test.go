@@ -87,6 +87,7 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 		nil,
 		approvalTab,
 		sessionTab,
+		noConnectorVerbs,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -135,6 +136,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		nil,
 		newApprovalTable(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		noConnectorVerbs,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -189,6 +191,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		nil,
 		newApprovalTable(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		noConnectorVerbs,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -220,6 +223,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		nil,
 		newApprovalTable(io.Discard),
 		sessionTab,
+		noConnectorVerbs,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0
@@ -303,6 +307,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		nil,
 		newApprovalTable(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		noConnectorVerbs,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0

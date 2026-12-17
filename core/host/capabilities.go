@@ -38,13 +38,9 @@ func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class fu
 		if class != nil {
 			connector = class(spec.Path)
 		}
-		ok, _ := authz.Decide(authz.Request{
-			Principal:   authz.SessionPrincipal("any"),
-			Path:        spec.Path,
-			Contributed: isPlugin,
-			Access:      spec.Access,
-			Connector:   connector,
-		}, authz.Agent())
+		req := authz.RequestOf(authz.Verb{Path: spec.Path, Contributed: isPlugin, Access: spec.Access, Connector: connector})
+		req.Principal = authz.SessionPrincipal("any")
+		ok, _ := authz.Decide(req, authz.Agent())
 		if ok {
 			out = append(out, spec)
 		}

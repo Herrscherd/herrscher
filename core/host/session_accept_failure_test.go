@@ -57,6 +57,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		nil,
 		newApprovalTable(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		noConnectorVerbs,
 		withWarnings(warnings),
 	)
 	h.runtime = layout
@@ -108,6 +109,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 				nil,
 				newApprovalTable(io.Discard),
 				newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+				noConnectorVerbs,
 				withWarnings(warnings),
 			)
 			h.runtime = layout

@@ -59,10 +59,6 @@ func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTool
 
 type connectorClassOf func(path []string) authz.ConnectorClass
 
-func noConnectorVerbs([]string) authz.ConnectorClass {
-	return authz.NotConnector
-}
-
 func verbClasses(connectors *connectorHost, policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) connectorClassOf {
 	return func(path []string) authz.ConnectorClass {
 		if class := connectors.class(path); class != authz.NotConnector {

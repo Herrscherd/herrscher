@@ -607,7 +607,9 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, holder)
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.classOf, []string{nsSession, "watch"}))
+	req.Principal = principal
+	allowed, _ := authz.Decide(req, holder)
 	return allowed
 }
 

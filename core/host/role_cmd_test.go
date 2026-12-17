@@ -162,7 +162,7 @@ func TestRoleGrantHelpListsTheGrantableRolesInEachLanguage(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		help := roleGrantParamHelp(t, reg, lang, "role")
-		want := clitext.Choices(authz.GrantableRoles()).Text(lang)
+		want := clitext.Choices(roleNames(authz.GrantableRoles())).Text(lang)
 		if !strings.Contains(help, want) {
 			t.Fatalf("the role help in %s says %q, without the grantable roles %q", lang, help, want)
 		}

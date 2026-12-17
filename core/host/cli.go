@@ -273,6 +273,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkSecret([]string{nsMCP, verbMCPAdd}, paramMCPEnv)
 	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPCmd)
 	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPArgs)
+	reg.MarkCredentialURL([]string{nsMCP, verbMCPAdd}, paramMCPURL)
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
 	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)

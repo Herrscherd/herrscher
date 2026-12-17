@@ -185,7 +185,7 @@ const goldenCanary = "golden-canary-value"
 func goldenCanaryShapes() []string {
 	return []string{
 		goldenCanary,
-		"https://user:" + goldenCanary + "@example.test/r.git",
+		"https://user:" + goldenCanary + "@example.test/r.git?token=" + goldenCanary,
 		"TOKEN=" + goldenCanary + " ./run",
 		"--token=" + goldenCanary,
 	}

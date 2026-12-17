@@ -2397,7 +2397,7 @@ shown	host trust	host-key	masked=false	canary=true
 shown	mcp add	name	masked=false	canary=true
 shown	mcp add	command	masked=true	canary=false
 shown	mcp add	args	masked=true	canary=false
-shown	mcp add	url	masked=false	canary=true
+shown	mcp add	url	masked=true	canary=false
 shown	mcp add	transport	masked=false	canary=true
 shown	mcp add	env	masked=true	canary=false
 shown	mcp connect	name	masked=false	canary=true

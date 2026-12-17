@@ -96,6 +96,11 @@
     "other": "Certains agents ci-dessous listent des rôles de worker. Un rôle exécute son worker sur un modèle réglé pour ce rôle, parfois plus petit et moins coûteux. Passez un rôle avec `--role <rôle>` : `herrscher session delegate --agent <agent> --task <mission> --role <rôle>` pour un seul worker, `herrscher session fanout --agent <agent> --role <rôle> \"<tâche>\" \"<tâche>\"` pour une cohorte de workers sur ce rôle (un par tâche), et `herrscher session route --task <mission> --role <rôle>` pour laisser l'hôte choisir, parmi les agents qui déclarent ce rôle, le meilleur. N'utilisez que les rôles listés pour un agent."
   },
   {
+    "id": "capabilities.verbs",
+    "description": "Introduit la liste des verbes que le modèle peut lancer depuis son shell, dans le bloc des capacités",
+    "other": "Verbes que vous pouvez lancer :"
+  },
+  {
     "id": "capabilities.intro",
     "description": "Présente les verbes que le modèle peut lancer depuis son shell : ce qu'est le démon, comment le joindre, et quels verbes terminent, réécrivent ou traversent des sessions",
     "other": "Vous êtes une session d'un démon Herrscher en cours d'exécution : il supervise cette session et tient ouvertes les passerelles (plateformes de discussion) auxquelles ce déploiement est connecté. Ce démon est joignable depuis votre shell par `herrscher <verbe>`, le même binaire, déjà lancé, donc un verbe ci-dessous agit sur le système en direct, cette session comprise, avec les identifiants du démon. N'y passez pas par un jeton ou une API à vous. `herrscher commands` affiche chaque verbe que le démon exécute, avec ses paramètres ; la liste ci-dessous est la part que vous pouvez lancer, et le démon refuse le reste à une session. Un verbe qui termine une session, réécrit la politique d'approbation, ou agit sur une session autre que la vôtre relève de l'opérateur, et le lui demander est la voie. Une transmission (`session handoff`) ouvre une nouvelle session avec un brief de celle-ci : ne la lancez que si l'opérateur le demande. Sa limite par arborescence de sessions est une garde locale qui se réinitialise au redémarrage du démon, et une transmission dont le brief a démarré compte même si elle échoue. Quand l'opérateur ferme une session, ses enfants directs deviennent des racines et leur quota repart."

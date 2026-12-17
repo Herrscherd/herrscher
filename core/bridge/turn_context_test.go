@@ -46,7 +46,7 @@ func (stubMemory) Observe(context.Context, contracts.Prompt, string) error { ret
 func TestTurnContextJoinsTheBlocksInTheirOrder(t *testing.T) {
 	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).String()
-	want := "MEM" + blockSeparator + capabilitiesBlock(testLogger(), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user)
+	want := "MEM" + blockSeparator + capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user)
 	if got != want {
 		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
 	}
@@ -64,7 +64,7 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 		skillMessages: newBridgeMessages(testLogger()),
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()
-	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)), delegationBlock(testLogger(), aff.roster, i18n.English), capabilitiesBlock(testLogger(), i18n.English, aff.caps), identityBlock(aff.user)}, blockSeparator)
+	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)), delegationBlock(newBridgeMessages(testLogger()), aff.roster, i18n.English), capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps), identityBlock(aff.user)}, blockSeparator)
 	if eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)) == "" || got != want {
 		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
 	}

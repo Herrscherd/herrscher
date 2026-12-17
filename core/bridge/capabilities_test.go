@@ -11,7 +11,7 @@ import (
 )
 
 func TestCapabilitiesBlockNamesTheDaemonAndItsVerbs(t *testing.T) {
-	got := capabilitiesBlock(testLogger(), i18n.English, "  gateway: channel post, channel read\n  session: close, list")
+	got := capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, "  gateway: channel post, channel read\n  session: close, list")
 	for _, want := range []string{"<capabilities>", "herrscher <verb>", "herrscher commands", "channel read", "session: close, list", "</capabilities>"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("capabilities block missing %q in:\n%s", want, got)
@@ -32,15 +32,17 @@ func TestTurnPromptCarriesTheCapabilities(t *testing.T) {
 
 func TestCapabilitiesBlockIsEmptyForAnEmptySummary(t *testing.T) {
 	for _, summary := range []string{"", "   \n\t"} {
-		if got := capabilitiesBlock(testLogger(), i18n.English, summary); got != "" {
+		if got := capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, summary); got != "" {
 			t.Fatalf("summary %q must write no block, got %q", summary, got)
 		}
 	}
 }
 
 func TestCapabilitiesBlockSpeaksTheCallerLanguage(t *testing.T) {
-	got := capabilitiesBlock(testLogger(), i18n.French, "  session: close, list")
-	if !strings.Contains(got, "Vous êtes une session d'un démon Herrscher") {
-		t.Fatalf("French capabilities block missing its introduction:\n%s", got)
+	got := capabilitiesBlock(newBridgeMessages(testLogger()), i18n.French, "  session: close, list")
+	for _, want := range []string{"Vous êtes une session d'un démon Herrscher", "Verbes que vous pouvez lancer :"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("French capabilities block missing %q:\n%s", want, got)
+		}
 	}
 }

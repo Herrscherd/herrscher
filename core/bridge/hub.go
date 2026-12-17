@@ -156,7 +156,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	}
 	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -182,10 +182,18 @@ type affordances struct {
 	ledger        *contextLedger
 	skillSess     *skillSession
 	skillMessages *bridgeMessages
+	messages      *bridgeMessages
 	skillErr      error
 	memoryBudget  MemoryBudgetReader
 	stable        bool
 	lastTurn      *turnSizes
+}
+
+func (a affordances) textMessages() *bridgeMessages {
+	if a.messages != nil {
+		return a.messages
+	}
+	return newBridgeMessages(a.log)
 }
 
 func (a affordances) recallBudget() (int, error) {
@@ -238,7 +246,7 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 }
 
 func runHubTurns(ctx context.Context, log *slog.Logger, in <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend) {
-	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{log: log}, nil)
+	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{log: log, messages: newBridgeMessages(log)}, nil)
 }
 
 func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, aff affordances, pin *scopePin) {

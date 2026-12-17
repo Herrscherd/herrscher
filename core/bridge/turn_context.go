@@ -34,8 +34,8 @@ func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, mess
 	memoryBlock := injectedBlock{part: contracts.ContextMemory, text: memCtx}
 	skillBlock := injectedBlock{part: contracts.ContextSkills, text: skillsBlock(eng, message, lang, aff.skillMessages)}
 	stable := []injectedBlock{
-		{part: contracts.ContextDelegation, text: delegationBlock(aff.log, aff.roster, lang)},
-		{part: contracts.ContextCapabilities, text: capabilitiesBlock(aff.log, lang, aff.caps)},
+		{part: contracts.ContextDelegation, text: delegationBlock(aff.textMessages(), aff.roster, lang)},
+		{part: contracts.ContextCapabilities, text: capabilitiesBlock(aff.textMessages(), lang, aff.caps)},
 		{part: contracts.ContextIdentity, text: identityBlock(aff.user)},
 	}
 	if aff.stable {

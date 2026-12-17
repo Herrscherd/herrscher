@@ -1,7 +1,6 @@
 package bridge
 
 import (
-	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -25,7 +24,7 @@ type rosterSnapshot interface {
 	AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]string)
 }
 
-func delegationBlock(log *slog.Logger, roster contracts.RosterProvider, lang i18n.Language) string {
+func delegationBlock(messages *bridgeMessages, roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
@@ -34,7 +33,6 @@ func delegationBlock(log *slog.Logger, roster contracts.RosterProvider, lang i18
 	if len(agents) == 0 {
 		return ""
 	}
-	messages := newBridgeMessages(log)
 	var out strings.Builder
 	out.WriteString("<delegation>\n")
 	out.WriteString(messages.render(lang, delegationIntroKey, nil))

@@ -45,7 +45,7 @@ func TestStablePrefixOptionReachesTheBackendPromptThroughRun(t *testing.T) {
 			stable: true,
 			check: func(t *testing.T, got string) {
 				t.Helper()
-				if !strings.HasPrefix(got, capabilitiesBlock(testLogger(), i18n.English, runCapabilities)) || !strings.HasSuffix(got, "MEM ONE") {
+				if !strings.HasPrefix(got, capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, runCapabilities)) || !strings.HasSuffix(got, "MEM ONE") {
 					t.Fatalf("prompt context = %q, want the capabilities first and the memory last with the option on", got)
 				}
 			},

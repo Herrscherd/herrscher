@@ -20,12 +20,12 @@ func (o countingRecallOrch) ContextFor(context.Context, string, int) string {
 	return o.recall
 }
 
-func (o countingRecallOrch) ContextForWithItems(context.Context, string, int) (string, int) {
-	return o.recall, o.count
+func (o countingRecallOrch) ContextForWithItems(context.Context, string, int) (string, []contracts.Node) {
+	return o.recall, make([]contracts.Node, o.count)
 }
 
-func (o countingRecallOrch) ContextWithItems(context.Context) (string, int) {
-	return o.recall, o.count
+func (o countingRecallOrch) ContextWithItems(context.Context) (string, []contracts.Node) {
+	return o.recall, make([]contracts.Node, o.count)
 }
 
 func TestMemoryContextCountsEachInjectedRecall(t *testing.T) {

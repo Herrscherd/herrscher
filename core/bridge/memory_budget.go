@@ -117,8 +117,8 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 }
 
 type itemCountingOrchestrator interface {
-	ContextWithItems(context.Context) (string, int)
-	ContextForWithItems(context.Context, string, int) (string, int)
+	ContextWithItems(context.Context) (string, []contracts.Node)
+	ContextForWithItems(context.Context, string, int) (string, []contracts.Node)
 }
 
 func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) (string, *int) {
@@ -142,16 +142,16 @@ func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchest
 
 func messageRecall(ctx context.Context, orch contracts.Orchestrator, targeted contracts.MessageContext, message string, recallTokens int) (string, *int) {
 	if counting, ok := orch.(itemCountingOrchestrator); ok {
-		recall, items := counting.ContextForWithItems(ctx, message, recallTokens)
-		return recall, &items
+		recall, nodes := counting.ContextForWithItems(ctx, message, recallTokens)
+		return recall, countOf(len(nodes))
 	}
 	return targeted.ContextFor(ctx, message, recallTokens), nil
 }
 
 func contextRecall(ctx context.Context, orch contracts.Orchestrator) (string, *int) {
 	if counting, ok := orch.(itemCountingOrchestrator); ok {
-		recall, items := counting.ContextWithItems(ctx)
-		return recall, &items
+		recall, nodes := counting.ContextWithItems(ctx)
+		return recall, countOf(len(nodes))
 	}
 	return orch.Context(ctx), nil
 }

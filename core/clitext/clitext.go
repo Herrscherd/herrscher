@@ -58,6 +58,16 @@ var (
 	ErrParamsMismatch = localized.ErrParamsMismatch
 )
 
+// Declared returns every message key a keys file declares, with the parameter names it takes.
+func Declared() map[Key][]string {
+	return declaredKeys()
+}
+
+// Locales returns the catalogs of the host messages, one file per language.
+func Locales() (fs.FS, error) {
+	return fs.Sub(locales, "locales")
+}
+
 func declaredKeys() map[Key][]string {
 	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys())
 }

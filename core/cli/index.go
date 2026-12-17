@@ -48,6 +48,11 @@ func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
 	return facts, true
 }
 
+// Specs returns the catalog of the mounted commands, with the help keys their leaves declare.
+func (x CommandIndex) Specs() []contracts.Spec {
+	return x.reg.tree.Specs()
+}
+
 func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, bool) {
 	leaf, rest, ok := x.reg.tree.Lookup(args)
 	if !ok {

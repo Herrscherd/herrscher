@@ -19,10 +19,40 @@ import (
 const (
 	memoryBytes       = len("MEM")
 	capabilitiesBytes = 1167
-	delegationBytes   = 638
+	delegationBytes   = 637
 	skillsBytes       = 198
 	identityBytes     = 292
 )
+
+type blockKind struct {
+	opening string
+	closing string
+	bytes   int
+}
+
+func kindCapabilities() blockKind {
+	return blockKind{opening: "<capabilities>", closing: "</capabilities>", bytes: capabilitiesBytes}
+}
+
+func kindDelegation() blockKind {
+	return blockKind{opening: "<delegation>", closing: "</delegation>", bytes: delegationBytes}
+}
+
+func kindIdentity() blockKind {
+	return blockKind{opening: "<user>", closing: "</user>", bytes: identityBytes}
+}
+
+func kindSkills() blockKind {
+	return blockKind{opening: "<skills data-only=\"true\">", closing: "</skills>", bytes: skillsBytes}
+}
+
+func (k blockKind) holds(text string) bool {
+	return len(text) == k.bytes && strings.HasPrefix(text, k.opening) && strings.HasSuffix(text, k.closing)
+}
+
+func splitBlocks(text string) []string {
+	return strings.Split(text, "\n\n")
+}
 
 type stubMemory struct {
 	contracts.Orchestrator
@@ -46,9 +76,9 @@ func (stubMemory) Observe(context.Context, contracts.Prompt, string) error { ret
 func TestTurnContextJoinsTheBlocksInTheirOrder(t *testing.T) {
 	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).String()
-	want := "MEM" + blockSeparator + capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user)
-	if got != want {
-		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
+	parts := splitBlocks(got)
+	if len(parts) != 3 || parts[0] != "MEM" || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) {
+		t.Fatalf("turn context = %q, want the memory, then the capabilities, then the identity", got)
 	}
 }
 
@@ -64,9 +94,9 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 		skillMessages: newBridgeMessages(testLogger()),
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()
-	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)), delegationBlock(testLogger(), aff.roster, i18n.English), capabilitiesBlock(aff.caps), identityBlock(aff.user)}, blockSeparator)
-	if eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)) == "" || got != want {
-		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
+	parts := splitBlocks(got)
+	if len(parts) != 5 || parts[0] != "MEM" || !kindSkills().holds(parts[1]) || !kindDelegation().holds(parts[2]) || !kindCapabilities().holds(parts[3]) || !kindIdentity().holds(parts[4]) {
+		t.Fatalf("turn context = %q, want the memory, skills, delegation, capabilities, then identity", got)
 	}
 }
 

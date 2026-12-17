@@ -187,7 +187,11 @@ the same token and only for github.com:
   last values as the daemon stored them at the last refresh. Use `session pr status` to read
   the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
-  commit, reading every page up to a fixed bound.
+  commit, reading every page up to a fixed bound. Its `--json` gives, for each check,
+  `name`, `status`, `conclusion` and `url`, then `startedAt` and `completedAt` in RFC 3339
+  and `durationSeconds` in whole seconds, each present only when the forge reports it
+  (a check that has started but not ended has `startedAt` alone). `durationSeconds` is
+  present only when both instants are known and the end is not before the start.
 - `herrscher session pr comments --name <session>` lists the review threads, the
   unresolved ones first, with their comments. Forge text is sanitized before it
   is printed.

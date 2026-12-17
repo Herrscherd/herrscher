@@ -547,10 +547,8 @@ func permits(holder Holder, verb string, contributed bool, class ConnectorClass)
 	if class != NotConnector {
 		return connectorPermits(holder, class)
 	}
-	for _, p := range def.deny {
-		if match(p, verb) && !slices.Contains(def.exempt, verb) {
-			return false
-		}
+	if forbidden(def, verb) {
+		return false
 	}
 	if def.allowAll {
 		return true
@@ -560,6 +558,15 @@ func permits(holder Holder, verb string, contributed bool, class ConnectorClass)
 	}
 	for _, p := range def.allow {
 		if match(p, verb) {
+			return true
+		}
+	}
+	return false
+}
+
+func forbidden(def definition, verb string) bool {
+	for _, p := range def.deny {
+		if match(p, verb) && !slices.Contains(def.exempt, verb) {
 			return true
 		}
 	}

@@ -1159,6 +1159,1344 @@ dispatch	worktree delete-branch	ran=false	restarter=false	forker=false	seed_runt
 usage	worktree delete-branch	ran=false	en=worktree delete-branch: unknown flag --golden-unknown-flag	fr=worktree delete-branch : option inconnue --golden-unknown-flag
 dispatch	worktree list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
 usage	worktree list	ran=false	en=worktree list: unknown flag --golden-unknown-flag	fr=worktree list : option inconnue --golden-unknown-flag
+caller	account	session	ran=false	err=cli.renderedError
+caller	account	operator	ran=false	err=cli.renderedError
+caller	account	device	ran=false	err=host.localizedHostError
+caller	account	anonymous	ran=false	err=cli.usageError
+caller	agent create	session	ran=false	err=host.localizedHostError
+caller	agent create	operator	ran=false	err=cli.renderedError
+caller	agent create	device	ran=false	err=host.localizedHostError
+caller	agent create	anonymous	ran=false	err=host.localizedHostError
+caller	agent delete	session	ran=false	err=host.localizedHostError
+caller	agent delete	operator	ran=false	err=cli.renderedError
+caller	agent delete	device	ran=false	err=host.localizedHostError
+caller	agent delete	anonymous	ran=false	err=host.localizedHostError
+caller	agent list	session	ran=true	err=-
+caller	agent list	operator	ran=true	err=-
+caller	agent list	device	ran=false	err=host.localizedHostError
+caller	agent list	anonymous	ran=true	err=-
+caller	agent rename	session	ran=false	err=host.localizedHostError
+caller	agent rename	operator	ran=false	err=cli.renderedError
+caller	agent rename	device	ran=false	err=host.localizedHostError
+caller	agent rename	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-account	session	ran=false	err=host.localizedHostError
+caller	agent set-account	operator	ran=false	err=cli.renderedError
+caller	agent set-account	device	ran=false	err=host.localizedHostError
+caller	agent set-account	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-avatar	session	ran=false	err=host.localizedHostError
+caller	agent set-avatar	operator	ran=false	err=cli.renderedError
+caller	agent set-avatar	device	ran=false	err=host.localizedHostError
+caller	agent set-avatar	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-budget	session	ran=false	err=host.localizedHostError
+caller	agent set-budget	operator	ran=false	err=cli.renderedError
+caller	agent set-budget	device	ran=false	err=host.localizedHostError
+caller	agent set-budget	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-color	session	ran=false	err=host.localizedHostError
+caller	agent set-color	operator	ran=false	err=cli.renderedError
+caller	agent set-color	device	ran=false	err=host.localizedHostError
+caller	agent set-color	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-default	session	ran=false	err=host.localizedHostError
+caller	agent set-default	operator	ran=true	err=-
+caller	agent set-default	device	ran=false	err=host.localizedHostError
+caller	agent set-default	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-description	session	ran=false	err=host.localizedHostError
+caller	agent set-description	operator	ran=false	err=cli.renderedError
+caller	agent set-description	device	ran=false	err=host.localizedHostError
+caller	agent set-description	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-fallback	session	ran=false	err=host.localizedHostError
+caller	agent set-fallback	operator	ran=false	err=cli.renderedError
+caller	agent set-fallback	device	ran=false	err=host.localizedHostError
+caller	agent set-fallback	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-host	session	ran=false	err=host.localizedHostError
+caller	agent set-host	operator	ran=false	err=cli.renderedError
+caller	agent set-host	device	ran=false	err=host.localizedHostError
+caller	agent set-host	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-language	session	ran=false	err=host.localizedHostError
+caller	agent set-language	operator	ran=false	err=cli.renderedError
+caller	agent set-language	device	ran=false	err=host.localizedHostError
+caller	agent set-language	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-memory-budget	session	ran=false	err=host.localizedHostError
+caller	agent set-memory-budget	operator	ran=false	err=cli.renderedError
+caller	agent set-memory-budget	device	ran=false	err=host.localizedHostError
+caller	agent set-memory-budget	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-model	session	ran=false	err=host.localizedHostError
+caller	agent set-model	operator	ran=false	err=cli.renderedError
+caller	agent set-model	device	ran=false	err=host.localizedHostError
+caller	agent set-model	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-reply	session	ran=false	err=host.localizedHostError
+caller	agent set-reply	operator	ran=true	err=-
+caller	agent set-reply	device	ran=false	err=host.localizedHostError
+caller	agent set-reply	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-soul	session	ran=false	err=host.localizedHostError
+caller	agent set-soul	operator	ran=false	err=cli.renderedError
+caller	agent set-soul	device	ran=false	err=host.localizedHostError
+caller	agent set-soul	anonymous	ran=false	err=host.localizedHostError
+caller	agent set-tags	session	ran=false	err=host.localizedHostError
+caller	agent set-tags	operator	ran=false	err=cli.renderedError
+caller	agent set-tags	device	ran=false	err=host.localizedHostError
+caller	agent set-tags	anonymous	ran=false	err=host.localizedHostError
+caller	agent show	session	ran=false	err=cli.renderedError
+caller	agent show	operator	ran=false	err=cli.renderedError
+caller	agent show	device	ran=false	err=host.localizedHostError
+caller	agent show	anonymous	ran=false	err=cli.usageError
+caller	approve allow	session	ran=false	err=host.localizedHostError
+caller	approve allow	operator	ran=true	err=-
+caller	approve allow	device	ran=false	err=host.localizedHostError
+caller	approve allow	anonymous	ran=false	err=localized.SentinelError
+caller	approve ask	session	ran=false	err=cli.renderedError
+caller	approve ask	operator	ran=false	err=cli.renderedError
+caller	approve ask	device	ran=false	err=host.localizedHostError
+caller	approve ask	anonymous	ran=false	err=host.localizedHostError
+caller	approve defaults	session	ran=false	err=host.localizedHostError
+caller	approve defaults	operator	ran=true	err=-
+caller	approve defaults	device	ran=false	err=host.localizedHostError
+caller	approve defaults	anonymous	ran=false	err=host.localizedHostError
+caller	approve deny	session	ran=false	err=host.localizedHostError
+caller	approve deny	operator	ran=true	err=-
+caller	approve deny	device	ran=false	err=host.localizedHostError
+caller	approve deny	anonymous	ran=false	err=host.localizedHostError
+caller	approve granted	session	ran=true	err=-
+caller	approve granted	operator	ran=true	err=-
+caller	approve granted	device	ran=false	err=host.localizedHostError
+caller	approve granted	anonymous	ran=true	err=-
+caller	approve list	session	ran=true	err=-
+caller	approve list	operator	ran=true	err=-
+caller	approve list	device	ran=false	err=host.localizedHostError
+caller	approve list	anonymous	ran=true	err=-
+caller	approve mode	session	ran=false	err=host.localizedHostError
+caller	approve mode	operator	ran=true	err=-
+caller	approve mode	device	ran=false	err=host.localizedHostError
+caller	approve mode	anonymous	ran=false	err=host.localizedHostError
+caller	approve rule	session	ran=false	err=localized.SentinelError
+caller	approve rule	operator	ran=false	err=localized.SentinelError
+caller	approve rule	device	ran=false	err=host.localizedHostError
+caller	approve rule	anonymous	ran=false	err=localized.SentinelError
+caller	approve rules	session	ran=true	err=-
+caller	approve rules	operator	ran=true	err=-
+caller	approve rules	device	ran=false	err=host.localizedHostError
+caller	approve rules	anonymous	ran=true	err=-
+caller	attach	session	ran=false	err=host.localizedHostError
+caller	attach	operator	ran=false	err=cli.renderedError
+caller	attach	device	ran=false	err=host.localizedHostError
+caller	attach	anonymous	ran=false	err=host.localizedHostError
+caller	commands	session	ran=true	err=-
+caller	commands	operator	ran=true	err=-
+caller	commands	device	ran=false	err=host.localizedHostError
+caller	commands	anonymous	ran=true	err=-
+caller	condense	session	ran=false	err=cli.renderedError
+caller	condense	operator	ran=false	err=cli.renderedError
+caller	condense	device	ran=false	err=host.localizedHostError
+caller	condense	anonymous	ran=false	err=cli.usageError
+caller	config get	session	ran=true	err=-
+caller	config get	operator	ran=true	err=-
+caller	config get	device	ran=false	err=host.localizedHostError
+caller	config get	anonymous	ran=true	err=-
+caller	config set	session	ran=false	err=host.localizedHostError
+caller	config set	operator	ran=false	err=cli.renderedError
+caller	config set	device	ran=false	err=host.localizedHostError
+caller	config set	anonymous	ran=false	err=host.localizedHostError
+caller	config unset	session	ran=false	err=host.localizedHostError
+caller	config unset	operator	ran=false	err=cli.renderedError
+caller	config unset	device	ran=false	err=host.localizedHostError
+caller	config unset	anonymous	ran=false	err=host.localizedHostError
+caller	connect login	session	ran=false	err=cli.renderedError
+caller	connect login	operator	ran=false	err=cli.renderedError
+caller	connect login	device	ran=false	err=host.localizedHostError
+caller	connect login	anonymous	ran=false	err=cli.usageError
+caller	connect logout	session	ran=false	err=cli.renderedError
+caller	connect logout	operator	ran=false	err=cli.renderedError
+caller	connect logout	device	ran=false	err=host.localizedHostError
+caller	connect logout	anonymous	ran=false	err=cli.usageError
+caller	connect status	session	ran=false	err=cli.renderedError
+caller	connect status	operator	ran=false	err=cli.renderedError
+caller	connect status	device	ran=false	err=host.localizedHostError
+caller	connect status	anonymous	ran=false	err=cli.usageError
+caller	connection add	session	ran=false	err=host.localizedHostError
+caller	connection add	operator	ran=true	err=-
+caller	connection add	device	ran=false	err=host.localizedHostError
+caller	connection add	anonymous	ran=false	err=host.localizedHostError
+caller	connection default	session	ran=false	err=host.localizedHostError
+caller	connection default	operator	ran=true	err=-
+caller	connection default	device	ran=false	err=host.localizedHostError
+caller	connection default	anonymous	ran=false	err=host.localizedHostError
+caller	connection list	session	ran=false	err=host.localizedHostError
+caller	connection list	operator	ran=true	err=-
+caller	connection list	device	ran=false	err=host.localizedHostError
+caller	connection list	anonymous	ran=false	err=host.localizedHostError
+caller	connection log	session	ran=false	err=host.localizedHostError
+caller	connection log	operator	ran=true	err=-
+caller	connection log	device	ran=false	err=host.localizedHostError
+caller	connection log	anonymous	ran=false	err=host.localizedHostError
+caller	connection move	session	ran=false	err=host.localizedHostError
+caller	connection move	operator	ran=true	err=-
+caller	connection move	device	ran=false	err=host.localizedHostError
+caller	connection move	anonymous	ran=false	err=host.localizedHostError
+caller	connection remove	session	ran=false	err=host.localizedHostError
+caller	connection remove	operator	ran=true	err=-
+caller	connection remove	device	ran=false	err=host.localizedHostError
+caller	connection remove	anonymous	ran=false	err=host.localizedHostError
+caller	connection request	session	ran=true	err=-
+caller	connection request	operator	ran=true	err=-
+caller	connection request	device	ran=false	err=host.localizedHostError
+caller	connection request	anonymous	ran=false	err=host.localizedHostError
+caller	connection revoke	session	ran=false	err=host.localizedHostError
+caller	connection revoke	operator	ran=true	err=-
+caller	connection revoke	device	ran=false	err=host.localizedHostError
+caller	connection revoke	anonymous	ran=false	err=host.localizedHostError
+caller	connection share	session	ran=false	err=host.localizedHostError
+caller	connection share	operator	ran=true	err=-
+caller	connection share	device	ran=false	err=host.localizedHostError
+caller	connection share	anonymous	ran=false	err=host.localizedHostError
+caller	connection unshare	session	ran=false	err=host.localizedHostError
+caller	connection unshare	operator	ran=true	err=-
+caller	connection unshare	device	ran=false	err=host.localizedHostError
+caller	connection unshare	anonymous	ran=false	err=host.localizedHostError
+caller	device approve	session	ran=false	err=host.localizedHostError
+caller	device approve	operator	ran=true	err=-
+caller	device approve	device	ran=false	err=host.localizedHostError
+caller	device approve	anonymous	ran=false	err=host.localizedHostError
+caller	device deny	session	ran=false	err=host.localizedHostError
+caller	device deny	operator	ran=true	err=-
+caller	device deny	device	ran=false	err=host.localizedHostError
+caller	device deny	anonymous	ran=false	err=host.localizedHostError
+caller	device list	session	ran=false	err=host.localizedHostError
+caller	device list	operator	ran=true	err=-
+caller	device list	device	ran=false	err=host.localizedHostError
+caller	device list	anonymous	ran=false	err=host.localizedHostError
+caller	device pair	session	ran=false	err=host.localizedHostError
+caller	device pair	operator	ran=true	err=-
+caller	device pair	device	ran=false	err=host.localizedHostError
+caller	device pair	anonymous	ran=false	err=host.localizedHostError
+caller	device revoke	session	ran=false	err=host.localizedHostError
+caller	device revoke	operator	ran=true	err=-
+caller	device revoke	device	ran=false	err=host.localizedHostError
+caller	device revoke	anonymous	ran=false	err=host.localizedHostError
+caller	env get	session	ran=true	err=-
+caller	env get	operator	ran=true	err=-
+caller	env get	device	ran=false	err=host.localizedHostError
+caller	env get	anonymous	ran=true	err=-
+caller	env request	session	ran=false	err=cli.renderedError
+caller	env request	operator	ran=false	err=cli.renderedError
+caller	env request	device	ran=false	err=host.localizedHostError
+caller	env request	anonymous	ran=false	err=host.localizedHostError
+caller	env set	session	ran=false	err=*host.accessDeniedError
+caller	env set	operator	ran=false	err=cli.renderedError
+caller	env set	device	ran=false	err=host.localizedHostError
+caller	env set	anonymous	ran=false	err=host.localizedHostError
+caller	env unset	session	ran=false	err=*host.accessDeniedError
+caller	env unset	operator	ran=false	err=cli.renderedError
+caller	env unset	device	ran=false	err=host.localizedHostError
+caller	env unset	anonymous	ran=false	err=host.localizedHostError
+caller	health	session	ran=true	err=-
+caller	health	operator	ran=true	err=-
+caller	health	device	ran=false	err=host.localizedHostError
+caller	health	anonymous	ran=true	err=-
+caller	host add	session	ran=false	err=host.localizedHostError
+caller	host add	operator	ran=false	err=cli.renderedError
+caller	host add	device	ran=false	err=host.localizedHostError
+caller	host add	anonymous	ran=false	err=host.localizedHostError
+caller	host check	session	ran=false	err=host.localizedHostError
+caller	host check	operator	ran=true	err=-
+caller	host check	device	ran=false	err=host.localizedHostError
+caller	host check	anonymous	ran=true	err=-
+caller	host discover	session	ran=false	err=host.localizedHostError
+caller	host discover	operator	ran=true	err=-
+caller	host discover	device	ran=false	err=host.localizedHostError
+caller	host discover	anonymous	ran=true	err=-
+caller	host list	session	ran=true	err=-
+caller	host list	operator	ran=true	err=-
+caller	host list	device	ran=false	err=host.localizedHostError
+caller	host list	anonymous	ran=true	err=-
+caller	host provision	session	ran=false	err=host.localizedHostError
+caller	host provision	operator	ran=true	err=-
+caller	host provision	device	ran=false	err=host.localizedHostError
+caller	host provision	anonymous	ran=false	err=host.localizedHostError
+caller	host rm	session	ran=false	err=host.localizedHostError
+caller	host rm	operator	ran=true	err=-
+caller	host rm	device	ran=false	err=host.localizedHostError
+caller	host rm	anonymous	ran=false	err=host.localizedHostError
+caller	host set	session	ran=false	err=host.localizedHostError
+caller	host set	operator	ran=true	err=-
+caller	host set	device	ran=false	err=host.localizedHostError
+caller	host set	anonymous	ran=false	err=host.localizedHostError
+caller	host trust	session	ran=false	err=host.localizedHostError
+caller	host trust	operator	ran=true	err=-
+caller	host trust	device	ran=false	err=host.localizedHostError
+caller	host trust	anonymous	ran=false	err=host.localizedHostError
+caller	install	session	ran=false	err=cli.renderedError
+caller	install	operator	ran=false	err=cli.renderedError
+caller	install	device	ran=false	err=host.localizedHostError
+caller	install	anonymous	ran=false	err=cli.usageError
+caller	mcp add	session	ran=false	err=host.localizedHostError
+caller	mcp add	operator	ran=true	err=-
+caller	mcp add	device	ran=false	err=host.localizedHostError
+caller	mcp add	anonymous	ran=false	err=host.localizedHostError
+caller	mcp connect	session	ran=false	err=host.localizedHostError
+caller	mcp connect	operator	ran=true	err=-
+caller	mcp connect	device	ran=false	err=host.localizedHostError
+caller	mcp connect	anonymous	ran=false	err=host.localizedHostError
+caller	mcp disable	session	ran=false	err=host.localizedHostError
+caller	mcp disable	operator	ran=true	err=-
+caller	mcp disable	device	ran=false	err=host.localizedHostError
+caller	mcp disable	anonymous	ran=false	err=host.localizedHostError
+caller	mcp enable	session	ran=false	err=host.localizedHostError
+caller	mcp enable	operator	ran=true	err=-
+caller	mcp enable	device	ran=false	err=host.localizedHostError
+caller	mcp enable	anonymous	ran=false	err=host.localizedHostError
+caller	mcp header	session	ran=false	err=host.localizedHostError
+caller	mcp header	operator	ran=false	err=cli.renderedError
+caller	mcp header	device	ran=false	err=host.localizedHostError
+caller	mcp header	anonymous	ran=false	err=host.localizedHostError
+caller	mcp import	session	ran=false	err=host.localizedHostError
+caller	mcp import	operator	ran=false	err=cli.renderedError
+caller	mcp import	device	ran=false	err=host.localizedHostError
+caller	mcp import	anonymous	ran=false	err=host.localizedHostError
+caller	mcp list	session	ran=false	err=host.localizedHostError
+caller	mcp list	operator	ran=true	err=-
+caller	mcp list	device	ran=false	err=host.localizedHostError
+caller	mcp list	anonymous	ran=true	err=-
+caller	mcp remove	session	ran=false	err=host.localizedHostError
+caller	mcp remove	operator	ran=true	err=-
+caller	mcp remove	device	ran=false	err=host.localizedHostError
+caller	mcp remove	anonymous	ran=false	err=host.localizedHostError
+caller	mcp restart	session	ran=false	err=host.localizedHostError
+caller	mcp restart	operator	ran=true	err=-
+caller	mcp restart	device	ran=false	err=host.localizedHostError
+caller	mcp restart	anonymous	ran=false	err=host.localizedHostError
+caller	mcp rule	session	ran=false	err=host.localizedHostError
+caller	mcp rule	operator	ran=true	err=-
+caller	mcp rule	device	ran=false	err=host.localizedHostError
+caller	mcp rule	anonymous	ran=false	err=host.localizedHostError
+caller	mcp weight	session	ran=false	err=host.localizedHostError
+caller	mcp weight	operator	ran=false	err=cli.renderedError
+caller	mcp weight	device	ran=false	err=host.localizedHostError
+caller	mcp weight	anonymous	ran=false	err=host.localizedHostError
+caller	memory forget	session	ran=false	err=host.localizedHostError
+caller	memory forget	operator	ran=false	err=cli.renderedError
+caller	memory forget	device	ran=false	err=host.localizedHostError
+caller	memory forget	anonymous	ran=false	err=host.localizedHostError
+caller	memory locate	session	ran=false	err=cli.renderedError
+caller	memory locate	operator	ran=false	err=cli.renderedError
+caller	memory locate	device	ran=false	err=host.localizedHostError
+caller	memory locate	anonymous	ran=false	err=cli.usageError
+caller	memory record	session	ran=false	err=cli.renderedError
+caller	memory record	operator	ran=false	err=cli.renderedError
+caller	memory record	device	ran=false	err=host.localizedHostError
+caller	memory record	anonymous	ran=false	err=host.localizedHostError
+caller	memory search	session	ran=false	err=cli.renderedError
+caller	memory search	operator	ran=false	err=cli.renderedError
+caller	memory search	device	ran=false	err=host.localizedHostError
+caller	memory search	anonymous	ran=false	err=cli.usageError
+caller	memory unlink	session	ran=false	err=cli.renderedError
+caller	memory unlink	operator	ran=false	err=cli.renderedError
+caller	memory unlink	device	ran=false	err=host.localizedHostError
+caller	memory unlink	anonymous	ran=false	err=host.localizedHostError
+caller	models list	session	ran=true	err=-
+caller	models list	operator	ran=true	err=-
+caller	models list	device	ran=false	err=host.localizedHostError
+caller	models list	anonymous	ran=true	err=-
+caller	models refresh	session	ran=false	err=host.localizedHostError
+caller	models refresh	operator	ran=true	err=-
+caller	models refresh	device	ran=false	err=host.localizedHostError
+caller	models refresh	anonymous	ran=false	err=host.localizedHostError
+caller	org create	session	ran=false	err=host.localizedHostError
+caller	org create	operator	ran=true	err=-
+caller	org create	device	ran=false	err=host.localizedHostError
+caller	org create	anonymous	ran=false	err=host.localizedHostError
+caller	org invite	session	ran=false	err=host.localizedHostError
+caller	org invite	operator	ran=true	err=-
+caller	org invite	device	ran=false	err=host.localizedHostError
+caller	org invite	anonymous	ran=false	err=host.localizedHostError
+caller	org join	session	ran=false	err=host.localizedHostError
+caller	org join	operator	ran=true	err=-
+caller	org join	device	ran=false	err=host.localizedHostError
+caller	org join	anonymous	ran=false	err=host.localizedHostError
+caller	org leave	session	ran=false	err=host.localizedHostError
+caller	org leave	operator	ran=true	err=-
+caller	org leave	device	ran=false	err=host.localizedHostError
+caller	org leave	anonymous	ran=false	err=host.localizedHostError
+caller	org members	session	ran=false	err=host.localizedHostError
+caller	org members	operator	ran=true	err=-
+caller	org members	device	ran=false	err=host.localizedHostError
+caller	org members	anonymous	ran=true	err=-
+caller	org remove	session	ran=false	err=host.localizedHostError
+caller	org remove	operator	ran=true	err=-
+caller	org remove	device	ran=false	err=host.localizedHostError
+caller	org remove	anonymous	ran=false	err=host.localizedHostError
+caller	org usage	session	ran=false	err=host.localizedHostError
+caller	org usage	operator	ran=true	err=-
+caller	org usage	device	ran=false	err=host.localizedHostError
+caller	org usage	anonymous	ran=true	err=-
+caller	person add	session	ran=false	err=host.localizedHostError
+caller	person add	operator	ran=true	err=-
+caller	person add	device	ran=false	err=host.localizedHostError
+caller	person add	anonymous	ran=false	err=host.localizedHostError
+caller	person link	session	ran=false	err=host.localizedHostError
+caller	person link	operator	ran=true	err=-
+caller	person link	device	ran=false	err=host.localizedHostError
+caller	person link	anonymous	ran=false	err=host.localizedHostError
+caller	person list	session	ran=false	err=host.localizedHostError
+caller	person list	operator	ran=true	err=-
+caller	person list	device	ran=false	err=host.localizedHostError
+caller	person list	anonymous	ran=false	err=host.localizedHostError
+caller	plugin add	session	ran=false	err=cli.renderedError
+caller	plugin add	operator	ran=false	err=cli.renderedError
+caller	plugin add	device	ran=false	err=host.localizedHostError
+caller	plugin add	anonymous	ran=false	err=cli.usageError
+caller	plugin list	session	ran=false	err=cli.renderedError
+caller	plugin list	operator	ran=false	err=cli.renderedError
+caller	plugin list	device	ran=false	err=host.localizedHostError
+caller	plugin list	anonymous	ran=false	err=cli.usageError
+caller	plugin rm	session	ran=false	err=cli.renderedError
+caller	plugin rm	operator	ran=false	err=cli.renderedError
+caller	plugin rm	device	ran=false	err=host.localizedHostError
+caller	plugin rm	anonymous	ran=false	err=cli.usageError
+caller	project abbrev-clear	session	ran=false	err=host.localizedHostError
+caller	project abbrev-clear	operator	ran=false	err=cli.renderedError
+caller	project abbrev-clear	device	ran=false	err=host.localizedHostError
+caller	project abbrev-clear	anonymous	ran=false	err=host.localizedHostError
+caller	project abbrev-set	session	ran=false	err=host.localizedHostError
+caller	project abbrev-set	operator	ran=false	err=cli.renderedError
+caller	project abbrev-set	device	ran=false	err=host.localizedHostError
+caller	project abbrev-set	anonymous	ran=false	err=host.localizedHostError
+caller	project add	session	ran=false	err=host.localizedHostError
+caller	project add	operator	ran=false	err=cli.renderedError
+caller	project add	device	ran=false	err=host.localizedHostError
+caller	project add	anonymous	ran=false	err=host.localizedHostError
+caller	project create	session	ran=false	err=host.localizedHostError
+caller	project create	operator	ran=false	err=cli.renderedError
+caller	project create	device	ran=false	err=host.localizedHostError
+caller	project create	anonymous	ran=false	err=host.localizedHostError
+caller	project element	session	ran=false	err=host.localizedHostError
+caller	project element	operator	ran=false	err=cli.renderedError
+caller	project element	device	ran=false	err=host.localizedHostError
+caller	project element	anonymous	ran=false	err=host.localizedHostError
+caller	project host-add	session	ran=false	err=host.localizedHostError
+caller	project host-add	operator	ran=false	err=cli.renderedError
+caller	project host-add	device	ran=false	err=host.localizedHostError
+caller	project host-add	anonymous	ran=false	err=host.localizedHostError
+caller	project invite	session	ran=false	err=host.localizedHostError
+caller	project invite	operator	ran=false	err=cli.renderedError
+caller	project invite	device	ran=false	err=host.localizedHostError
+caller	project invite	anonymous	ran=false	err=host.localizedHostError
+caller	project invite-revoke	session	ran=false	err=host.localizedHostError
+caller	project invite-revoke	operator	ran=true	err=-
+caller	project invite-revoke	device	ran=false	err=host.localizedHostError
+caller	project invite-revoke	anonymous	ran=false	err=host.localizedHostError
+caller	project join	session	ran=false	err=host.localizedHostError
+caller	project join	operator	ran=true	err=-
+caller	project join	device	ran=false	err=host.localizedHostError
+caller	project join	anonymous	ran=false	err=host.localizedHostError
+caller	project list	session	ran=false	err=host.localizedHostError
+caller	project list	operator	ran=true	err=-
+caller	project list	device	ran=false	err=host.localizedHostError
+caller	project list	anonymous	ran=true	err=-
+caller	project remove	session	ran=false	err=host.localizedHostError
+caller	project remove	operator	ran=false	err=cli.renderedError
+caller	project remove	device	ran=false	err=host.localizedHostError
+caller	project remove	anonymous	ran=false	err=host.localizedHostError
+caller	project repo-add	session	ran=false	err=host.localizedHostError
+caller	project repo-add	operator	ran=false	err=cli.renderedError
+caller	project repo-add	device	ran=false	err=host.localizedHostError
+caller	project repo-add	anonymous	ran=false	err=host.localizedHostError
+caller	project repo-remove	session	ran=false	err=host.localizedHostError
+caller	project repo-remove	operator	ran=false	err=cli.renderedError
+caller	project repo-remove	device	ran=false	err=host.localizedHostError
+caller	project repo-remove	anonymous	ran=false	err=host.localizedHostError
+caller	project role	session	ran=false	err=host.localizedHostError
+caller	project role	operator	ran=false	err=cli.renderedError
+caller	project role	device	ran=false	err=host.localizedHostError
+caller	project role	anonymous	ran=false	err=host.localizedHostError
+caller	project show	session	ran=false	err=host.localizedHostError
+caller	project show	operator	ran=false	err=cli.renderedError
+caller	project show	device	ran=false	err=host.localizedHostError
+caller	project show	anonymous	ran=false	err=cli.usageError
+caller	project visibility	session	ran=false	err=host.localizedHostError
+caller	project visibility	operator	ran=false	err=cli.renderedError
+caller	project visibility	device	ran=false	err=host.localizedHostError
+caller	project visibility	anonymous	ran=false	err=host.localizedHostError
+caller	proxy	session	ran=false	err=cli.renderedError
+caller	proxy	operator	ran=false	err=cli.renderedError
+caller	proxy	device	ran=false	err=host.localizedHostError
+caller	proxy	anonymous	ran=false	err=cli.usageError
+caller	role grant	session	ran=false	err=host.localizedHostError
+caller	role grant	operator	ran=true	err=-
+caller	role grant	device	ran=false	err=host.localizedHostError
+caller	role grant	anonymous	ran=false	err=host.localizedHostError
+caller	role list	session	ran=false	err=host.localizedHostError
+caller	role list	operator	ran=true	err=-
+caller	role list	device	ran=false	err=host.localizedHostError
+caller	role list	anonymous	ran=false	err=host.localizedHostError
+caller	role map add	session	ran=false	err=host.localizedHostError
+caller	role map add	operator	ran=true	err=-
+caller	role map add	device	ran=false	err=host.localizedHostError
+caller	role map add	anonymous	ran=false	err=host.localizedHostError
+caller	role map list	session	ran=false	err=host.localizedHostError
+caller	role map list	operator	ran=true	err=-
+caller	role map list	device	ran=false	err=host.localizedHostError
+caller	role map list	anonymous	ran=false	err=host.localizedHostError
+caller	role map remove	session	ran=false	err=host.localizedHostError
+caller	role map remove	operator	ran=true	err=-
+caller	role map remove	device	ran=false	err=host.localizedHostError
+caller	role map remove	anonymous	ran=false	err=host.localizedHostError
+caller	role revoke	session	ran=false	err=host.localizedHostError
+caller	role revoke	operator	ran=true	err=-
+caller	role revoke	device	ran=false	err=host.localizedHostError
+caller	role revoke	anonymous	ran=false	err=host.localizedHostError
+caller	role show	session	ran=false	err=host.localizedHostError
+caller	role show	operator	ran=true	err=-
+caller	role show	device	ran=false	err=host.localizedHostError
+caller	role show	anonymous	ran=false	err=host.localizedHostError
+caller	routes	session	ran=false	err=host.localizedHostError
+caller	routes	operator	ran=true	err=-
+caller	routes	device	ran=false	err=host.localizedHostError
+caller	routes	anonymous	ran=true	err=-
+caller	schedule add	session	ran=false	err=host.localizedHostError
+caller	schedule add	operator	ran=false	err=cli.renderedError
+caller	schedule add	device	ran=false	err=host.localizedHostError
+caller	schedule add	anonymous	ran=false	err=host.localizedHostError
+caller	schedule list	session	ran=true	err=-
+caller	schedule list	operator	ran=true	err=-
+caller	schedule list	device	ran=false	err=host.localizedHostError
+caller	schedule list	anonymous	ran=true	err=-
+caller	schedule pause	session	ran=false	err=host.localizedHostError
+caller	schedule pause	operator	ran=false	err=cli.renderedError
+caller	schedule pause	device	ran=false	err=host.localizedHostError
+caller	schedule pause	anonymous	ran=false	err=host.localizedHostError
+caller	schedule resume	session	ran=false	err=host.localizedHostError
+caller	schedule resume	operator	ran=false	err=cli.renderedError
+caller	schedule resume	device	ran=false	err=host.localizedHostError
+caller	schedule resume	anonymous	ran=false	err=host.localizedHostError
+caller	schedule rm	session	ran=false	err=host.localizedHostError
+caller	schedule rm	operator	ran=false	err=cli.renderedError
+caller	schedule rm	device	ran=false	err=host.localizedHostError
+caller	schedule rm	anonymous	ran=false	err=host.localizedHostError
+caller	schedule run	session	ran=false	err=host.localizedHostError
+caller	schedule run	operator	ran=false	err=cli.renderedError
+caller	schedule run	device	ran=false	err=host.localizedHostError
+caller	schedule run	anonymous	ran=false	err=host.localizedHostError
+caller	service restart	session	ran=false	err=host.localizedHostError
+caller	service restart	operator	ran=true	err=-
+caller	service restart	device	ran=false	err=host.localizedHostError
+caller	service restart	anonymous	ran=false	err=host.localizedHostError
+caller	service update	session	ran=false	err=host.localizedHostError
+caller	service update	operator	ran=true	err=-
+caller	service update	device	ran=false	err=host.localizedHostError
+caller	service update	anonymous	ran=false	err=host.localizedHostError
+caller	session accounts	session	ran=false	err=host.localizedHostError
+caller	session accounts	operator	ran=false	err=cli.renderedError
+caller	session accounts	device	ran=false	err=host.localizedHostError
+caller	session accounts	anonymous	ran=false	err=cli.usageError
+caller	session archive	session	ran=false	err=host.localizedHostError
+caller	session archive	operator	ran=false	err=cli.renderedError
+caller	session archive	device	ran=false	err=host.localizedHostError
+caller	session archive	anonymous	ran=false	err=host.localizedHostError
+caller	session changes	session	ran=false	err=host.localizedHostError
+caller	session changes	operator	ran=false	err=cli.renderedError
+caller	session changes	device	ran=false	err=host.localizedHostError
+caller	session changes	anonymous	ran=false	err=cli.usageError
+caller	session checkpoints	session	ran=false	err=cli.renderedError
+caller	session checkpoints	operator	ran=false	err=cli.renderedError
+caller	session checkpoints	device	ran=false	err=host.localizedHostError
+caller	session checkpoints	anonymous	ran=false	err=cli.usageError
+caller	session close	session	ran=false	err=host.localizedHostError
+caller	session close	operator	ran=false	err=cli.renderedError
+caller	session close	device	ran=false	err=host.localizedHostError
+caller	session close	anonymous	ran=false	err=host.localizedHostError
+caller	session commit	session	ran=false	err=host.localizedHostError
+caller	session commit	operator	ran=false	err=cli.renderedError
+caller	session commit	device	ran=false	err=host.localizedHostError
+caller	session commit	anonymous	ran=false	err=host.localizedHostError
+caller	session commits	session	ran=false	err=host.localizedHostError
+caller	session commits	operator	ran=false	err=cli.renderedError
+caller	session commits	device	ran=false	err=host.localizedHostError
+caller	session commits	anonymous	ran=false	err=cli.usageError
+caller	session compact	session	ran=false	err=host.localizedHostError
+caller	session compact	operator	ran=false	err=cli.renderedError
+caller	session compact	device	ran=false	err=host.localizedHostError
+caller	session compact	anonymous	ran=false	err=host.localizedHostError
+caller	session context	session	ran=false	err=cli.renderedError
+caller	session context	operator	ran=false	err=cli.renderedError
+caller	session context	device	ran=false	err=host.localizedHostError
+caller	session context	anonymous	ran=false	err=cli.usageError
+caller	session create	session	ran=false	err=host.localizedHostError
+caller	session create	operator	ran=false	err=cli.renderedError
+caller	session create	device	ran=false	err=host.localizedHostError
+caller	session create	anonymous	ran=false	err=host.localizedHostError
+caller	session end	session	ran=false	err=host.localizedHostError
+caller	session end	operator	ran=false	err=cli.renderedError
+caller	session end	device	ran=false	err=host.localizedHostError
+caller	session end	anonymous	ran=false	err=host.localizedHostError
+caller	session follow	session	ran=false	err=host.localizedHostError
+caller	session follow	operator	ran=false	err=cli.renderedError
+caller	session follow	device	ran=false	err=host.localizedHostError
+caller	session follow	anonymous	ran=false	err=host.localizedHostError
+caller	session fork	session	ran=false	err=host.localizedHostError
+caller	session fork	operator	ran=false	err=cli.renderedError
+caller	session fork	device	ran=false	err=host.localizedHostError
+caller	session fork	anonymous	ran=false	err=host.localizedHostError
+caller	session gateways	session	ran=false	err=cli.renderedError
+caller	session gateways	operator	ran=false	err=cli.renderedError
+caller	session gateways	device	ran=false	err=host.localizedHostError
+caller	session gateways	anonymous	ran=false	err=cli.usageError
+caller	session get-mode	session	ran=false	err=host.localizedHostError
+caller	session get-mode	operator	ran=false	err=cli.renderedError
+caller	session get-mode	device	ran=false	err=host.localizedHostError
+caller	session get-mode	anonymous	ran=false	err=cli.usageError
+caller	session git	session	ran=false	err=host.localizedHostError
+caller	session git	operator	ran=false	err=cli.renderedError
+caller	session git	device	ran=false	err=host.localizedHostError
+caller	session git	anonymous	ran=false	err=cli.usageError
+caller	session handoff	session	ran=true	err=-
+caller	session handoff	operator	ran=true	err=-
+caller	session handoff	device	ran=false	err=host.localizedHostError
+caller	session handoff	anonymous	ran=false	err=host.localizedHostError
+caller	session history	session	ran=false	err=cli.renderedError
+caller	session history	operator	ran=false	err=cli.renderedError
+caller	session history	device	ran=false	err=host.localizedHostError
+caller	session history	anonymous	ran=false	err=cli.usageError
+caller	session info	session	ran=true	err=-
+caller	session info	operator	ran=true	err=-
+caller	session info	device	ran=false	err=host.localizedHostError
+caller	session info	anonymous	ran=true	err=-
+caller	session interrupt	session	ran=false	err=host.localizedHostError
+caller	session interrupt	operator	ran=false	err=cli.renderedError
+caller	session interrupt	device	ran=false	err=host.localizedHostError
+caller	session interrupt	anonymous	ran=false	err=host.localizedHostError
+caller	session issue comment	session	ran=false	err=cli.renderedError
+caller	session issue comment	operator	ran=false	err=cli.renderedError
+caller	session issue comment	device	ran=false	err=host.localizedHostError
+caller	session issue comment	anonymous	ran=false	err=host.localizedHostError
+caller	session issue list	session	ran=false	err=cli.renderedError
+caller	session issue list	operator	ran=false	err=cli.renderedError
+caller	session issue list	device	ran=false	err=host.localizedHostError
+caller	session issue list	anonymous	ran=false	err=cli.usageError
+caller	session issue open	session	ran=false	err=cli.renderedError
+caller	session issue open	operator	ran=false	err=cli.renderedError
+caller	session issue open	device	ran=false	err=host.localizedHostError
+caller	session issue open	anonymous	ran=false	err=host.localizedHostError
+caller	session issue show	session	ran=false	err=cli.renderedError
+caller	session issue show	operator	ran=false	err=cli.renderedError
+caller	session issue show	device	ran=false	err=host.localizedHostError
+caller	session issue show	anonymous	ran=false	err=cli.usageError
+caller	session lang	session	ran=false	err=host.localizedHostError
+caller	session lang	operator	ran=false	err=cli.renderedError
+caller	session lang	device	ran=false	err=host.localizedHostError
+caller	session lang	anonymous	ran=false	err=host.localizedHostError
+caller	session list	session	ran=true	err=-
+caller	session list	operator	ran=true	err=-
+caller	session list	device	ran=false	err=host.localizedHostError
+caller	session list	anonymous	ran=true	err=-
+caller	session log	session	ran=false	err=cli.renderedError
+caller	session log	operator	ran=false	err=cli.renderedError
+caller	session log	device	ran=false	err=host.localizedHostError
+caller	session log	anonymous	ran=false	err=cli.usageError
+caller	session move	session	ran=false	err=host.localizedHostError
+caller	session move	operator	ran=false	err=cli.renderedError
+caller	session move	device	ran=false	err=host.localizedHostError
+caller	session move	anonymous	ran=false	err=host.localizedHostError
+caller	session overview	session	ran=false	err=host.localizedHostError
+caller	session overview	operator	ran=true	err=-
+caller	session overview	device	ran=false	err=host.localizedHostError
+caller	session overview	anonymous	ran=true	err=-
+caller	session pick	session	ran=false	err=host.localizedHostError
+caller	session pick	operator	ran=false	err=cli.renderedError
+caller	session pick	device	ran=false	err=cli.renderedError
+caller	session pick	anonymous	ran=false	err=host.localizedHostError
+caller	session pr approve	session	ran=false	err=host.localizedHostError
+caller	session pr approve	operator	ran=false	err=cli.renderedError
+caller	session pr approve	device	ran=false	err=host.localizedHostError
+caller	session pr approve	anonymous	ran=false	err=host.localizedHostError
+caller	session pr checks	session	ran=false	err=cli.renderedError
+caller	session pr checks	operator	ran=false	err=cli.renderedError
+caller	session pr checks	device	ran=false	err=host.localizedHostError
+caller	session pr checks	anonymous	ran=false	err=cli.usageError
+caller	session pr comment-line	session	ran=false	err=cli.renderedError
+caller	session pr comment-line	operator	ran=false	err=cli.renderedError
+caller	session pr comment-line	device	ran=false	err=host.localizedHostError
+caller	session pr comment-line	anonymous	ran=false	err=host.localizedHostError
+caller	session pr comments	session	ran=false	err=cli.renderedError
+caller	session pr comments	operator	ran=false	err=cli.renderedError
+caller	session pr comments	device	ran=false	err=host.localizedHostError
+caller	session pr comments	anonymous	ran=false	err=cli.usageError
+caller	session pr merge	session	ran=false	err=host.localizedHostError
+caller	session pr merge	operator	ran=false	err=cli.renderedError
+caller	session pr merge	device	ran=false	err=host.localizedHostError
+caller	session pr merge	anonymous	ran=false	err=host.localizedHostError
+caller	session pr open	session	ran=false	err=cli.renderedError
+caller	session pr open	operator	ran=false	err=cli.renderedError
+caller	session pr open	device	ran=false	err=host.localizedHostError
+caller	session pr open	anonymous	ran=false	err=host.localizedHostError
+caller	session pr ready	session	ran=false	err=cli.renderedError
+caller	session pr ready	operator	ran=false	err=cli.renderedError
+caller	session pr ready	device	ran=false	err=host.localizedHostError
+caller	session pr ready	anonymous	ran=false	err=host.localizedHostError
+caller	session pr reply	session	ran=false	err=cli.renderedError
+caller	session pr reply	operator	ran=false	err=cli.renderedError
+caller	session pr reply	device	ran=false	err=host.localizedHostError
+caller	session pr reply	anonymous	ran=false	err=host.localizedHostError
+caller	session pr request-changes	session	ran=false	err=host.localizedHostError
+caller	session pr request-changes	operator	ran=false	err=cli.renderedError
+caller	session pr request-changes	device	ran=false	err=host.localizedHostError
+caller	session pr request-changes	anonymous	ran=false	err=host.localizedHostError
+caller	session pr resolve	session	ran=false	err=cli.renderedError
+caller	session pr resolve	operator	ran=false	err=cli.renderedError
+caller	session pr resolve	device	ran=false	err=host.localizedHostError
+caller	session pr resolve	anonymous	ran=false	err=host.localizedHostError
+caller	session pr show	session	ran=false	err=host.localizedHostError
+caller	session pr show	operator	ran=false	err=cli.renderedError
+caller	session pr show	device	ran=false	err=host.localizedHostError
+caller	session pr show	anonymous	ran=false	err=cli.usageError
+caller	session pr status	session	ran=false	err=cli.renderedError
+caller	session pr status	operator	ran=false	err=cli.renderedError
+caller	session pr status	device	ran=false	err=host.localizedHostError
+caller	session pr status	anonymous	ran=false	err=cli.usageError
+caller	session push	session	ran=false	err=host.localizedHostError
+caller	session push	operator	ran=false	err=cli.renderedError
+caller	session push	device	ran=false	err=host.localizedHostError
+caller	session push	anonymous	ran=false	err=host.localizedHostError
+caller	session rename	session	ran=false	err=host.localizedHostError
+caller	session rename	operator	ran=false	err=cli.renderedError
+caller	session rename	device	ran=false	err=host.localizedHostError
+caller	session rename	anonymous	ran=false	err=host.localizedHostError
+caller	session resume	session	ran=false	err=host.localizedHostError
+caller	session resume	operator	ran=false	err=cli.renderedError
+caller	session resume	device	ran=false	err=host.localizedHostError
+caller	session resume	anonymous	ran=false	err=host.localizedHostError
+caller	session revert	session	ran=false	err=host.localizedHostError
+caller	session revert	operator	ran=false	err=cli.renderedError
+caller	session revert	device	ran=false	err=host.localizedHostError
+caller	session revert	anonymous	ran=false	err=host.localizedHostError
+caller	session rewind	session	ran=false	err=host.localizedHostError
+caller	session rewind	operator	ran=false	err=cli.renderedError
+caller	session rewind	device	ran=false	err=host.localizedHostError
+caller	session rewind	anonymous	ran=false	err=host.localizedHostError
+caller	session scrollback	session	ran=false	err=cli.renderedError
+caller	session scrollback	operator	ran=false	err=cli.renderedError
+caller	session scrollback	device	ran=false	err=host.localizedHostError
+caller	session scrollback	anonymous	ran=false	err=cli.usageError
+caller	session seed	session	ran=false	err=cli.renderedError
+caller	session seed	operator	ran=false	err=cli.renderedError
+caller	session seed	device	ran=false	err=host.localizedHostError
+caller	session seed	anonymous	ran=false	err=host.localizedHostError
+caller	session seen	session	ran=false	err=host.localizedHostError
+caller	session seen	operator	ran=false	err=cli.renderedError
+caller	session seen	device	ran=false	err=host.localizedHostError
+caller	session seen	anonymous	ran=false	err=host.localizedHostError
+caller	session send	session	ran=false	err=cli.renderedError
+caller	session send	operator	ran=false	err=cli.renderedError
+caller	session send	device	ran=false	err=host.localizedHostError
+caller	session send	anonymous	ran=false	err=host.localizedHostError
+caller	session set-account	session	ran=false	err=host.localizedHostError
+caller	session set-account	operator	ran=false	err=cli.renderedError
+caller	session set-account	device	ran=false	err=host.localizedHostError
+caller	session set-account	anonymous	ran=false	err=host.localizedHostError
+caller	session set-budget	session	ran=false	err=host.localizedHostError
+caller	session set-budget	operator	ran=false	err=cli.renderedError
+caller	session set-budget	device	ran=false	err=host.localizedHostError
+caller	session set-budget	anonymous	ran=false	err=host.localizedHostError
+caller	session set-compact	session	ran=false	err=host.localizedHostError
+caller	session set-compact	operator	ran=false	err=cli.renderedError
+caller	session set-compact	device	ran=false	err=host.localizedHostError
+caller	session set-compact	anonymous	ran=false	err=host.localizedHostError
+caller	session set-mode	session	ran=false	err=host.localizedHostError
+caller	session set-mode	operator	ran=false	err=cli.renderedError
+caller	session set-mode	device	ran=false	err=host.localizedHostError
+caller	session set-mode	anonymous	ran=false	err=host.localizedHostError
+caller	session set-project	session	ran=false	err=host.localizedHostError
+caller	session set-project	operator	ran=false	err=cli.renderedError
+caller	session set-project	device	ran=false	err=host.localizedHostError
+caller	session set-project	anonymous	ran=false	err=host.localizedHostError
+caller	session set-title	session	ran=false	err=cli.renderedError
+caller	session set-title	operator	ran=false	err=cli.renderedError
+caller	session set-title	device	ran=false	err=host.localizedHostError
+caller	session set-title	anonymous	ran=false	err=host.localizedHostError
+caller	session shell	session	ran=false	err=host.localizedHostError
+caller	session shell	operator	ran=false	err=cli.renderedError
+caller	session shell	device	ran=false	err=host.localizedHostError
+caller	session shell	anonymous	ran=false	err=host.localizedHostError
+caller	session switch	session	ran=false	err=host.localizedHostError
+caller	session switch	operator	ran=false	err=cli.renderedError
+caller	session switch	device	ran=false	err=host.localizedHostError
+caller	session switch	anonymous	ran=false	err=host.localizedHostError
+caller	session undo	session	ran=false	err=host.localizedHostError
+caller	session undo	operator	ran=false	err=cli.renderedError
+caller	session undo	device	ran=false	err=host.localizedHostError
+caller	session undo	anonymous	ran=false	err=host.localizedHostError
+caller	session unfollow	session	ran=false	err=host.localizedHostError
+caller	session unfollow	operator	ran=false	err=cli.renderedError
+caller	session unfollow	device	ran=false	err=host.localizedHostError
+caller	session unfollow	anonymous	ran=false	err=host.localizedHostError
+caller	session watch	session	ran=false	err=cli.renderedError
+caller	session watch	operator	ran=false	err=cli.renderedError
+caller	session watch	device	ran=false	err=host.localizedHostError
+caller	session watch	anonymous	ran=false	err=host.localizedHostError
+caller	session who	session	ran=false	err=cli.renderedError
+caller	session who	operator	ran=false	err=cli.renderedError
+caller	session who	device	ran=false	err=host.localizedHostError
+caller	session who	anonymous	ran=false	err=cli.usageError
+caller	set home	session	ran=false	err=host.localizedHostError
+caller	set home	operator	ran=false	err=cli.renderedError
+caller	set home	device	ran=false	err=host.localizedHostError
+caller	set home	anonymous	ran=false	err=host.localizedHostError
+caller	set lang	session	ran=false	err=host.localizedHostError
+caller	set lang	operator	ran=true	err=-
+caller	set lang	device	ran=false	err=host.localizedHostError
+caller	set lang	anonymous	ran=false	err=host.localizedHostError
+caller	set source	session	ran=false	err=host.localizedHostError
+caller	set source	operator	ran=false	err=cli.renderedError
+caller	set source	device	ran=false	err=host.localizedHostError
+caller	set source	anonymous	ran=false	err=host.localizedHostError
+caller	settings describe	session	ran=true	err=-
+caller	settings describe	operator	ran=true	err=-
+caller	settings describe	device	ran=false	err=host.localizedHostError
+caller	settings describe	anonymous	ran=true	err=-
+caller	settings get	session	ran=false	err=host.localizedHostError
+caller	settings get	operator	ran=true	err=-
+caller	settings get	device	ran=false	err=host.localizedHostError
+caller	settings get	anonymous	ran=true	err=-
+caller	settings set	session	ran=false	err=host.localizedHostError
+caller	settings set	operator	ran=false	err=cli.renderedError
+caller	settings set	device	ran=false	err=host.localizedHostError
+caller	settings set	anonymous	ran=false	err=host.localizedHostError
+caller	setup	session	ran=false	err=cli.renderedError
+caller	setup	operator	ran=false	err=cli.renderedError
+caller	setup	device	ran=false	err=host.localizedHostError
+caller	setup	anonymous	ran=false	err=cli.usageError
+caller	setup check	session	ran=false	err=cli.renderedError
+caller	setup check	operator	ran=false	err=cli.renderedError
+caller	setup check	device	ran=false	err=host.localizedHostError
+caller	setup check	anonymous	ran=false	err=cli.usageError
+caller	skill list	session	ran=true	err=-
+caller	skill list	operator	ran=true	err=-
+caller	skill list	device	ran=false	err=host.localizedHostError
+caller	skill list	anonymous	ran=true	err=-
+caller	ui apps delete	session	ran=false	err=host.localizedHostError
+caller	ui apps delete	operator	ran=false	err=cli.renderedError
+caller	ui apps delete	device	ran=false	err=host.localizedHostError
+caller	ui apps delete	anonymous	ran=false	err=host.localizedHostError
+caller	ui apps get	session	ran=false	err=host.localizedHostError
+caller	ui apps get	operator	ran=false	err=cli.renderedError
+caller	ui apps get	device	ran=false	err=host.localizedHostError
+caller	ui apps get	anonymous	ran=false	err=cli.usageError
+caller	ui apps list	session	ran=false	err=host.localizedHostError
+caller	ui apps list	operator	ran=true	err=-
+caller	ui apps list	device	ran=false	err=host.localizedHostError
+caller	ui apps list	anonymous	ran=true	err=-
+caller	ui apps set	session	ran=false	err=host.localizedHostError
+caller	ui apps set	operator	ran=false	err=cli.renderedError
+caller	ui apps set	device	ran=false	err=host.localizedHostError
+caller	ui apps set	anonymous	ran=false	err=host.localizedHostError
+caller	ui catalog	session	ran=true	err=-
+caller	ui catalog	operator	ran=true	err=-
+caller	ui catalog	device	ran=false	err=host.localizedHostError
+caller	ui catalog	anonymous	ran=true	err=-
+caller	ui contributions	session	ran=true	err=-
+caller	ui contributions	operator	ran=true	err=-
+caller	ui contributions	device	ran=false	err=host.localizedHostError
+caller	ui contributions	anonymous	ran=true	err=-
+caller	ui prefs get	session	ran=false	err=host.localizedHostError
+caller	ui prefs get	operator	ran=true	err=-
+caller	ui prefs get	device	ran=false	err=host.localizedHostError
+caller	ui prefs get	anonymous	ran=true	err=-
+caller	ui prefs reset	session	ran=false	err=host.localizedHostError
+caller	ui prefs reset	operator	ran=true	err=-
+caller	ui prefs reset	device	ran=false	err=host.localizedHostError
+caller	ui prefs reset	anonymous	ran=false	err=host.localizedHostError
+caller	ui prefs set	session	ran=false	err=host.localizedHostError
+caller	ui prefs set	operator	ran=false	err=cli.renderedError
+caller	ui prefs set	device	ran=false	err=host.localizedHostError
+caller	ui prefs set	anonymous	ran=false	err=host.localizedHostError
+caller	update	session	ran=false	err=cli.renderedError
+caller	update	operator	ran=false	err=cli.renderedError
+caller	update	device	ran=false	err=host.localizedHostError
+caller	update	anonymous	ran=false	err=cli.usageError
+caller	usage	session	ran=true	err=-
+caller	usage	operator	ran=true	err=-
+caller	usage	device	ran=false	err=host.localizedHostError
+caller	usage	anonymous	ran=true	err=-
+caller	vault export	session	ran=false	err=host.localizedHostError
+caller	vault export	operator	ran=false	err=cli.renderedError
+caller	vault export	device	ran=false	err=host.localizedHostError
+caller	vault export	anonymous	ran=false	err=host.localizedHostError
+caller	vault list	session	ran=false	err=host.localizedHostError
+caller	vault list	operator	ran=true	err=-
+caller	vault list	device	ran=false	err=host.localizedHostError
+caller	vault list	anonymous	ran=true	err=-
+caller	vault rm	session	ran=false	err=host.localizedHostError
+caller	vault rm	operator	ran=false	err=cli.renderedError
+caller	vault rm	device	ran=false	err=host.localizedHostError
+caller	vault rm	anonymous	ran=false	err=host.localizedHostError
+caller	vault rotate	session	ran=false	err=host.localizedHostError
+caller	vault rotate	operator	ran=true	err=-
+caller	vault rotate	device	ran=false	err=host.localizedHostError
+caller	vault rotate	anonymous	ran=false	err=host.localizedHostError
+caller	vault set	session	ran=false	err=host.localizedHostError
+caller	vault set	operator	ran=false	err=cli.renderedError
+caller	vault set	device	ran=false	err=host.localizedHostError
+caller	vault set	anonymous	ran=false	err=host.localizedHostError
+caller	whoami	session	ran=true	err=-
+caller	whoami	operator	ran=true	err=-
+caller	whoami	device	ran=false	err=host.localizedHostError
+caller	whoami	anonymous	ran=true	err=-
+caller	worktree branches	session	ran=false	err=host.localizedHostError
+caller	worktree branches	operator	ran=false	err=cli.renderedError
+caller	worktree branches	device	ran=false	err=host.localizedHostError
+caller	worktree branches	anonymous	ran=false	err=cli.usageError
+caller	worktree delete-branch	session	ran=false	err=host.localizedHostError
+caller	worktree delete-branch	operator	ran=false	err=cli.renderedError
+caller	worktree delete-branch	device	ran=false	err=host.localizedHostError
+caller	worktree delete-branch	anonymous	ran=false	err=host.localizedHostError
+caller	worktree list	session	ran=false	err=host.localizedHostError
+caller	worktree list	operator	ran=true	err=-
+caller	worktree list	device	ran=false	err=host.localizedHostError
+caller	worktree list	anonymous	ran=true	err=-
+argv	account	json=false	
+argv	account	json=true	--json
+argv	agent create	json=false	agent create --name golden-value --soul golden-value --mcp golden-value --backend golden-value --cmd golden-value --host golden-value --tags golden-value
+argv	agent create	json=true	agent create --name golden-value --soul golden-value --mcp golden-value --backend golden-value --cmd golden-value --host golden-value --tags golden-value --json
+argv	agent delete	json=false	agent delete --name golden-value
+argv	agent delete	json=true	agent delete --name golden-value --json
+argv	agent list	json=false	agent list
+argv	agent list	json=true	agent list --json
+argv	agent rename	json=false	agent rename --name golden-value --new-name golden-value
+argv	agent rename	json=true	agent rename --name golden-value --new-name golden-value --json
+argv	agent set-account	json=false	agent set-account --name golden-value --value golden-value
+argv	agent set-account	json=true	agent set-account --name golden-value --value golden-value --json
+argv	agent set-avatar	json=false	agent set-avatar --name golden-value --value golden-value
+argv	agent set-avatar	json=true	agent set-avatar --name golden-value --value golden-value --json
+argv	agent set-budget	json=false	agent set-budget --name golden-value --session-cost golden-value
+argv	agent set-budget	json=true	agent set-budget --name golden-value --session-cost golden-value --json
+argv	agent set-color	json=false	agent set-color --name golden-value --value golden-value
+argv	agent set-color	json=true	agent set-color --name golden-value --value golden-value --json
+argv	agent set-default	json=false	agent set-default --name golden-value
+argv	agent set-default	json=true	agent set-default --name golden-value --json
+argv	agent set-description	json=false	agent set-description --name golden-value --value golden-value
+argv	agent set-description	json=true	agent set-description --name golden-value --value golden-value --json
+argv	agent set-fallback	json=false	agent set-fallback --name golden-value --value golden-value
+argv	agent set-fallback	json=true	agent set-fallback --name golden-value --value golden-value --json
+argv	agent set-host	json=false	agent set-host --name golden-value --value golden-value
+argv	agent set-host	json=true	agent set-host --name golden-value --value golden-value --json
+argv	agent set-language	json=false	agent set-language --name golden-value --value golden-value
+argv	agent set-language	json=true	agent set-language --name golden-value --value golden-value --json
+argv	agent set-memory-budget	json=false	agent set-memory-budget --name golden-value --memory-recall golden-value --skills-menu golden-value --skills-expansion golden-value
+argv	agent set-memory-budget	json=true	agent set-memory-budget --name golden-value --memory-recall golden-value --skills-menu golden-value --skills-expansion golden-value --json
+argv	agent set-model	json=false	agent set-model --name golden-value --value golden-value
+argv	agent set-model	json=true	agent set-model --name golden-value --value golden-value --json
+argv	agent set-reply	json=false	agent set-reply --name golden-value --rule golden-value
+argv	agent set-reply	json=true	agent set-reply --name golden-value --rule golden-value --json
+argv	agent set-soul	json=false	agent set-soul --name golden-value --soul golden-value
+argv	agent set-soul	json=true	agent set-soul --name golden-value --soul golden-value --json
+argv	agent set-tags	json=false	agent set-tags --name golden-value --value golden-value
+argv	agent set-tags	json=true	agent set-tags --name golden-value --value golden-value --json
+argv	agent show	json=false	agent show --name golden-value
+argv	agent show	json=true	agent show --name golden-value --json
+argv	approve allow	json=false	approve allow --id golden-value --session golden-value --always golden-value
+argv	approve allow	json=true	approve allow --id golden-value --session golden-value --always golden-value --json
+argv	approve ask	json=false	approve ask --session golden-value --tool golden-value --subject golden-value
+argv	approve ask	json=true	approve ask --session golden-value --tool golden-value --subject golden-value --json
+argv	approve defaults	json=false	approve defaults --wait golden-value --mode golden-value --session-cost golden-value --day-cost golden-value --subagents golden-value --subscriptions golden-value
+argv	approve defaults	json=true	approve defaults --wait golden-value --mode golden-value --session-cost golden-value --day-cost golden-value --subagents golden-value --subscriptions golden-value --json
+argv	approve deny	json=false	approve deny --id golden-value --reason golden-value
+argv	approve deny	json=true	approve deny --id golden-value --reason golden-value --json
+argv	approve granted	json=false	approve granted
+argv	approve granted	json=true	approve granted --json
+argv	approve list	json=false	approve list
+argv	approve list	json=true	approve list --json
+argv	approve mode	json=false	approve mode --session golden-value --mode golden-value
+argv	approve mode	json=true	approve mode --session golden-value --mode golden-value --json
+argv	approve rule	json=false	approve rule --rule golden-value --rm golden-value --session golden-value
+argv	approve rule	json=true	approve rule --rule golden-value --rm golden-value --session golden-value --json
+argv	approve rules	json=false	approve rules --session golden-value
+argv	approve rules	json=true	approve rules --session golden-value --json
+argv	attach	json=false	attach --name golden-value --since golden-value --history golden-value --since-turn golden-value
+argv	attach	json=true	attach --name golden-value --since golden-value --history golden-value --since-turn golden-value --json
+argv	commands	json=false	commands
+argv	commands	json=true	commands --json
+argv	condense	json=false	
+argv	condense	json=true	--json
+argv	config get	json=false	config get --key golden-value
+argv	config get	json=true	config get --key golden-value --json
+argv	config set	json=false	config set --key golden-value --value golden-value
+argv	config set	json=true	config set --key golden-value --value golden-value --json
+argv	config unset	json=false	config unset --key golden-value
+argv	config unset	json=true	config unset --key golden-value --json
+argv	connect login	json=false	
+argv	connect login	json=true	--json
+argv	connect logout	json=false	
+argv	connect logout	json=true	--json
+argv	connect status	json=false	
+argv	connect status	json=true	--json
+argv	connection add	json=false	connection add --ref golden-value --owner golden-value --default golden-value --token golden-value --subscription golden-value
+argv	connection add	json=true	connection add --ref golden-value --owner golden-value --default golden-value --token golden-value --subscription golden-value --json
+argv	connection default	json=false	connection default --ref golden-value
+argv	connection default	json=true	connection default --ref golden-value --json
+argv	connection list	json=false	connection list --shared golden-value
+argv	connection list	json=true	connection list --shared golden-value --json
+argv	connection log	json=false	connection log --ref golden-value --limit golden-value --group golden-value
+argv	connection log	json=true	connection log --ref golden-value --limit golden-value --group golden-value --json
+argv	connection move	json=false	connection move --to golden-value
+argv	connection move	json=true	connection move --to golden-value --json
+argv	connection remove	json=false	connection remove --ref golden-value
+argv	connection remove	json=true	connection remove --ref golden-value --json
+argv	connection request	json=false	connection request --ref golden-value --access golden-value
+argv	connection request	json=true	connection request --ref golden-value --access golden-value --json
+argv	connection revoke	json=false	connection revoke --ref golden-value --session golden-value
+argv	connection revoke	json=true	connection revoke --ref golden-value --session golden-value --json
+argv	connection share	json=false	connection share --access golden-value
+argv	connection share	json=true	connection share --access golden-value --json
+argv	connection unshare	json=false	connection unshare
+argv	connection unshare	json=true	connection unshare --json
+argv	device approve	json=false	device approve --code golden-value --fingerprint golden-value
+argv	device approve	json=true	device approve --code golden-value --fingerprint golden-value --json
+argv	device deny	json=false	device deny --code golden-value
+argv	device deny	json=true	device deny --code golden-value --json
+argv	device list	json=false	device list
+argv	device list	json=true	device list --json
+argv	device pair	json=false	device pair --name golden-value --role golden-value --platform golden-value
+argv	device pair	json=true	device pair --name golden-value --role golden-value --platform golden-value --json
+argv	device revoke	json=false	device revoke --id golden-value
+argv	device revoke	json=true	device revoke --id golden-value --json
+argv	env get	json=false	env get --key golden-value
+argv	env get	json=true	env get --key golden-value --json
+argv	env request	json=false	env request --key golden-value --reason golden-value
+argv	env request	json=true	env request --key golden-value --reason golden-value --json
+argv	env set	json=false	env set --key golden-value --value golden-value
+argv	env set	json=true	env set --key golden-value --value golden-value --json
+argv	env unset	json=false	env unset --key golden-value
+argv	env unset	json=true	env unset --key golden-value --json
+argv	health	json=false	health --deep golden-value --repo golden-value --watch golden-value
+argv	health	json=true	health --deep golden-value --repo golden-value --watch golden-value --json
+argv	host add	json=false	host add --name golden-value --ssh golden-value --workspace golden-value --host-key golden-value --allow-project golden-value --allow-all-projects golden-value --max-sessions golden-value --when-full golden-value
+argv	host add	json=true	host add --name golden-value --ssh golden-value --workspace golden-value --host-key golden-value --allow-project golden-value --allow-all-projects golden-value --max-sessions golden-value --when-full golden-value --json
+argv	host check	json=false	host check --name golden-value
+argv	host check	json=true	host check --name golden-value --json
+argv	host discover	json=false	host discover --tailnet-port golden-value
+argv	host discover	json=true	host discover --tailnet-port golden-value --json
+argv	host list	json=false	host list
+argv	host list	json=true	host list --json
+argv	host provision	json=false	host provision --name golden-value
+argv	host provision	json=true	host provision --name golden-value --json
+argv	host rm	json=false	host rm --name golden-value
+argv	host rm	json=true	host rm --name golden-value --json
+argv	host set	json=false	host set --name golden-value --allow-project golden-value --allow-all-projects golden-value --max-sessions golden-value --when-full golden-value
+argv	host set	json=true	host set --name golden-value --allow-project golden-value --allow-all-projects golden-value --max-sessions golden-value --when-full golden-value --json
+argv	host trust	json=false	host trust --name golden-value --host-key golden-value
+argv	host trust	json=true	host trust --name golden-value --host-key golden-value --json
+argv	install	json=false	
+argv	install	json=true	--json
+argv	mcp add	json=false	mcp add --name golden-value --command golden-value --args golden-value --url golden-value --transport golden-value --env golden-value
+argv	mcp add	json=true	mcp add --name golden-value --command golden-value --args golden-value --url golden-value --transport golden-value --env golden-value --json
+argv	mcp connect	json=false	mcp connect --name golden-value
+argv	mcp connect	json=true	mcp connect --name golden-value --json
+argv	mcp disable	json=false	mcp disable --name golden-value --agent golden-value --session golden-value --default golden-value
+argv	mcp disable	json=true	mcp disable --name golden-value --agent golden-value --session golden-value --default golden-value --json
+argv	mcp enable	json=false	mcp enable --name golden-value --agent golden-value --session golden-value --default golden-value
+argv	mcp enable	json=true	mcp enable --name golden-value --agent golden-value --session golden-value --default golden-value --json
+argv	mcp header	json=false	mcp header --session golden-value --name golden-value --renew golden-value
+argv	mcp header	json=true	mcp header --session golden-value --name golden-value --renew golden-value --json
+argv	mcp import	json=false	mcp import --from golden-value --trust-tracked golden-value
+argv	mcp import	json=true	mcp import --from golden-value --trust-tracked golden-value --json
+argv	mcp list	json=false	mcp list
+argv	mcp list	json=true	mcp list --json
+argv	mcp remove	json=false	mcp remove --name golden-value
+argv	mcp remove	json=true	mcp remove --name golden-value --json
+argv	mcp restart	json=false	mcp restart --name golden-value
+argv	mcp restart	json=true	mcp restart --name golden-value --json
+argv	mcp rule	json=false	mcp rule --name golden-value --tool golden-value --rule golden-value
+argv	mcp rule	json=true	mcp rule --name golden-value --tool golden-value --rule golden-value --json
+argv	mcp weight	json=false	mcp weight --agent golden-value --deep golden-value --role golden-value
+argv	mcp weight	json=true	mcp weight --agent golden-value --deep golden-value --role golden-value --json
+argv	memory forget	json=false	memory forget --key golden-value
+argv	memory forget	json=true	memory forget --key golden-value --json
+argv	memory locate	json=false	memory locate --key golden-value
+argv	memory locate	json=true	memory locate --key golden-value --json
+argv	memory record	json=false	memory record --key golden-value --kind golden-value --title golden-value --body golden-value
+argv	memory record	json=true	memory record --key golden-value --kind golden-value --title golden-value --body golden-value --json
+argv	memory search	json=false	memory search --text golden-value --raw golden-value --limit golden-value
+argv	memory search	json=true	memory search --text golden-value --raw golden-value --limit golden-value --json
+argv	memory unlink	json=false	memory unlink --from golden-value --to golden-value
+argv	memory unlink	json=true	memory unlink --from golden-value --to golden-value --json
+argv	models list	json=false	models list --state golden-value --all golden-value
+argv	models list	json=true	models list --state golden-value --all golden-value --json
+argv	models refresh	json=false	models refresh --state golden-value
+argv	models refresh	json=true	models refresh --state golden-value --json
+argv	org create	json=false	org create
+argv	org create	json=true	org create --json
+argv	org invite	json=false	org invite --role golden-value
+argv	org invite	json=true	org invite --role golden-value --json
+argv	org join	json=false	org join
+argv	org join	json=true	org join --json
+argv	org leave	json=false	org leave
+argv	org leave	json=true	org leave --json
+argv	org members	json=false	org members
+argv	org members	json=true	org members --json
+argv	org remove	json=false	org remove
+argv	org remove	json=true	org remove --json
+argv	org usage	json=false	org usage --member golden-value --range golden-value
+argv	org usage	json=true	org usage --member golden-value --range golden-value --json
+argv	person add	json=false	person add --id golden-value
+argv	person add	json=true	person add --id golden-value --json
+argv	person link	json=false	person link --id golden-value
+argv	person link	json=true	person link --id golden-value --json
+argv	person list	json=false	person list
+argv	person list	json=true	person list --json
+argv	plugin add	json=false	
+argv	plugin add	json=true	--json
+argv	plugin list	json=false	
+argv	plugin list	json=true	--json
+argv	plugin rm	json=false	
+argv	plugin rm	json=true	--json
+argv	project abbrev-clear	json=false	project abbrev-clear --project golden-value
+argv	project abbrev-clear	json=true	project abbrev-clear --project golden-value --json
+argv	project abbrev-set	json=false	project abbrev-set --project golden-value --abbrev golden-value
+argv	project abbrev-set	json=true	project abbrev-set --project golden-value --abbrev golden-value --json
+argv	project add	json=false	project add --project golden-value --member golden-value --role golden-value
+argv	project add	json=true	project add --project golden-value --member golden-value --role golden-value --json
+argv	project create	json=false	project create --name golden-value
+argv	project create	json=true	project create --name golden-value --json
+argv	project element	json=false	project element --project golden-value --kind golden-value --ref golden-value --visibility golden-value
+argv	project element	json=true	project element --project golden-value --kind golden-value --ref golden-value --visibility golden-value --json
+argv	project host-add	json=false	project host-add --project golden-value --host golden-value
+argv	project host-add	json=true	project host-add --project golden-value --host golden-value --json
+argv	project invite	json=false	project invite --project golden-value --role golden-value
+argv	project invite	json=true	project invite --project golden-value --role golden-value --json
+argv	project invite-revoke	json=false	project invite-revoke
+argv	project invite-revoke	json=true	project invite-revoke --json
+argv	project join	json=false	project join
+argv	project join	json=true	project join --json
+argv	project list	json=false	project list
+argv	project list	json=true	project list --json
+argv	project remove	json=false	project remove --project golden-value --member golden-value
+argv	project remove	json=true	project remove --project golden-value --member golden-value --json
+argv	project repo-add	json=false	project repo-add --project golden-value --repo golden-value
+argv	project repo-add	json=true	project repo-add --project golden-value --repo golden-value --json
+argv	project repo-remove	json=false	project repo-remove --project golden-value --repo golden-value
+argv	project repo-remove	json=true	project repo-remove --project golden-value --repo golden-value --json
+argv	project role	json=false	project role --project golden-value --member golden-value --role golden-value
+argv	project role	json=true	project role --project golden-value --member golden-value --role golden-value --json
+argv	project show	json=false	project show --name golden-value
+argv	project show	json=true	project show --name golden-value --json
+argv	project visibility	json=false	project visibility --project golden-value --visibility golden-value
+argv	project visibility	json=true	project visibility --project golden-value --visibility golden-value --json
+argv	proxy	json=false	
+argv	proxy	json=true	--json
+argv	role grant	json=false	role grant --principal golden-value --role golden-value --label golden-value
+argv	role grant	json=true	role grant --principal golden-value --role golden-value --label golden-value --json
+argv	role list	json=false	role list
+argv	role list	json=true	role list --json
+argv	role map add	json=false	role map add --group golden-value --role golden-value
+argv	role map add	json=true	role map add --group golden-value --role golden-value --json
+argv	role map list	json=false	role map list
+argv	role map list	json=true	role map list --json
+argv	role map remove	json=false	role map remove --group golden-value
+argv	role map remove	json=true	role map remove --group golden-value --json
+argv	role revoke	json=false	role revoke --principal golden-value
+argv	role revoke	json=true	role revoke --principal golden-value --json
+argv	role show	json=false	role show --principal golden-value
+argv	role show	json=true	role show --principal golden-value --json
+argv	routes	json=false	routes
+argv	routes	json=true	routes --json
+argv	schedule add	json=false	schedule add --name golden-value --session golden-value --agent golden-value --project golden-value --every golden-value --cron golden-value --task golden-value --grace golden-value
+argv	schedule add	json=true	schedule add --name golden-value --session golden-value --agent golden-value --project golden-value --every golden-value --cron golden-value --task golden-value --grace golden-value --json
+argv	schedule list	json=false	schedule list
+argv	schedule list	json=true	schedule list --json
+argv	schedule pause	json=false	schedule pause --name golden-value
+argv	schedule pause	json=true	schedule pause --name golden-value --json
+argv	schedule resume	json=false	schedule resume --name golden-value
+argv	schedule resume	json=true	schedule resume --name golden-value --json
+argv	schedule rm	json=false	schedule rm --name golden-value
+argv	schedule rm	json=true	schedule rm --name golden-value --json
+argv	schedule run	json=false	schedule run --name golden-value
+argv	schedule run	json=true	schedule run --name golden-value --json
+argv	service restart	json=false	service restart
+argv	service restart	json=true	service restart --json
+argv	service update	json=false	service update --no-pull golden-value
+argv	service update	json=true	service update --no-pull golden-value --json
+argv	session accounts	json=false	session accounts --name golden-value
+argv	session accounts	json=true	session accounts --name golden-value --json
+argv	session archive	json=false	session archive --name golden-value
+argv	session archive	json=true	session archive --name golden-value --json
+argv	session changes	json=false	session changes --name golden-value --summary golden-value
+argv	session changes	json=true	session changes --name golden-value --summary golden-value --json
+argv	session checkpoints	json=false	session checkpoints --name golden-value
+argv	session checkpoints	json=true	session checkpoints --name golden-value --json
+argv	session close	json=false	session close --name golden-value --force golden-value
+argv	session close	json=true	session close --name golden-value --force golden-value --json
+argv	session commit	json=false	session commit --name golden-value --message golden-value --all golden-value
+argv	session commit	json=true	session commit --name golden-value --message golden-value --all golden-value --json
+argv	session commits	json=false	session commits --name golden-value
+argv	session commits	json=true	session commits --name golden-value --json
+argv	session compact	json=false	session compact --name golden-value --instruction golden-value --origin golden-value
+argv	session compact	json=true	session compact --name golden-value --instruction golden-value --origin golden-value --json
+argv	session context	json=false	session context --name golden-value
+argv	session context	json=true	session context --name golden-value --json
+argv	session create	json=false	session create --name golden-value --channel-id golden-value --under golden-value --project golden-value --clone golden-value --cmd golden-value --backend golden-value --vendor golden-value --model golden-value --effort golden-value --gateways golden-value --terminal-only golden-value --shared golden-value --agent golden-value --account golden-value --host golden-value --approvals golden-value --memory-project golden-value --memory-agent golden-value --project-pinned golden-value --extractor golden-value --journal golden-value --consolidate-every golden-value --lang golden-value --base golden-value --repo golden-value --parent golden-value --cost-cap golden-value --token-cap golden-value --cohort-cost-cap golden-value --cohort-token-cap golden-value
+argv	session create	json=true	session create --name golden-value --channel-id golden-value --under golden-value --project golden-value --clone golden-value --cmd golden-value --backend golden-value --vendor golden-value --model golden-value --effort golden-value --gateways golden-value --terminal-only golden-value --shared golden-value --agent golden-value --account golden-value --host golden-value --approvals golden-value --memory-project golden-value --memory-agent golden-value --project-pinned golden-value --extractor golden-value --journal golden-value --consolidate-every golden-value --lang golden-value --base golden-value --repo golden-value --parent golden-value --cost-cap golden-value --token-cap golden-value --cohort-cost-cap golden-value --cohort-token-cap golden-value --json
+argv	session end	json=false	session end --name golden-value
+argv	session end	json=true	session end --name golden-value --json
+argv	session follow	json=false	session follow --name golden-value --gateway golden-value --mode golden-value --level golden-value
+argv	session follow	json=true	session follow --name golden-value --gateway golden-value --mode golden-value --level golden-value --json
+argv	session fork	json=false	session fork --name golden-value --to golden-value --as golden-value
+argv	session fork	json=true	session fork --name golden-value --to golden-value --as golden-value --json
+argv	session gateways	json=false	
+argv	session gateways	json=true	--json
+argv	session get-mode	json=false	session get-mode --name golden-value
+argv	session get-mode	json=true	session get-mode --name golden-value --json
+argv	session git	json=false	session git --name golden-value
+argv	session git	json=true	session git --name golden-value --json
+argv	session handoff	json=false	session handoff --name golden-value --to golden-value --project golden-value --model golden-value --vendor golden-value --host golden-value --account golden-value --under golden-value --channel-id golden-value
+argv	session handoff	json=true	session handoff --name golden-value --to golden-value --project golden-value --model golden-value --vendor golden-value --host golden-value --account golden-value --under golden-value --channel-id golden-value --json
+argv	session history	json=false	session history --name golden-value --since golden-value
+argv	session history	json=true	session history --name golden-value --since golden-value --json
+argv	session info	json=false	session info
+argv	session info	json=true	session info --json
+argv	session interrupt	json=false	session interrupt --name golden-value
+argv	session interrupt	json=true	session interrupt --name golden-value --json
+argv	session issue comment	json=false	session issue comment --name golden-value --number golden-value --body golden-value
+argv	session issue comment	json=true	session issue comment --name golden-value --number golden-value --body golden-value --json
+argv	session issue list	json=false	session issue list --name golden-value --state golden-value --labels golden-value --limit golden-value
+argv	session issue list	json=true	session issue list --name golden-value --state golden-value --labels golden-value --limit golden-value --json
+argv	session issue open	json=false	session issue open --name golden-value --title golden-value --body golden-value --labels golden-value
+argv	session issue open	json=true	session issue open --name golden-value --title golden-value --body golden-value --labels golden-value --json
+argv	session issue show	json=false	session issue show --name golden-value --number golden-value
+argv	session issue show	json=true	session issue show --name golden-value --number golden-value --json
+argv	session lang	json=false	session lang --name golden-value --lang golden-value
+argv	session lang	json=true	session lang --name golden-value --lang golden-value --json
+argv	session list	json=false	session list
+argv	session list	json=true	session list --json
+argv	session log	json=false	session log --name golden-value --limit golden-value
+argv	session log	json=true	session log --name golden-value --limit golden-value --json
+argv	session move	json=false	session move --name golden-value --host golden-value --wait golden-value
+argv	session move	json=true	session move --name golden-value --host golden-value --wait golden-value --json
+argv	session overview	json=false	session overview
+argv	session overview	json=true	session overview --json
+argv	session pick	json=false	session pick --name golden-value --value golden-value
+argv	session pick	json=true	session pick --name golden-value --value golden-value --json
+argv	session pr approve	json=false	session pr approve --name golden-value --body golden-value
+argv	session pr approve	json=true	session pr approve --name golden-value --body golden-value --json
+argv	session pr checks	json=false	session pr checks --name golden-value
+argv	session pr checks	json=true	session pr checks --name golden-value --json
+argv	session pr comment-line	json=false	session pr comment-line --name golden-value --path golden-value --line golden-value --side golden-value --body golden-value
+argv	session pr comment-line	json=true	session pr comment-line --name golden-value --path golden-value --line golden-value --side golden-value --body golden-value --json
+argv	session pr comments	json=false	session pr comments --name golden-value
+argv	session pr comments	json=true	session pr comments --name golden-value --json
+argv	session pr merge	json=false	session pr merge --name golden-value --confirm golden-value
+argv	session pr merge	json=true	session pr merge --name golden-value --confirm golden-value --json
+argv	session pr open	json=false	session pr open --name golden-value --title golden-value --body golden-value --base golden-value --draft golden-value
+argv	session pr open	json=true	session pr open --name golden-value --title golden-value --body golden-value --base golden-value --draft golden-value --json
+argv	session pr ready	json=false	session pr ready --name golden-value
+argv	session pr ready	json=true	session pr ready --name golden-value --json
+argv	session pr reply	json=false	session pr reply --name golden-value --thread golden-value --body golden-value
+argv	session pr reply	json=true	session pr reply --name golden-value --thread golden-value --body golden-value --json
+argv	session pr request-changes	json=false	session pr request-changes --name golden-value --body golden-value
+argv	session pr request-changes	json=true	session pr request-changes --name golden-value --body golden-value --json
+argv	session pr resolve	json=false	session pr resolve --name golden-value --thread golden-value
+argv	session pr resolve	json=true	session pr resolve --name golden-value --thread golden-value --json
+argv	session pr show	json=false	session pr show --name golden-value
+argv	session pr show	json=true	session pr show --name golden-value --json
+argv	session pr status	json=false	session pr status --name golden-value
+argv	session pr status	json=true	session pr status --name golden-value --json
+argv	session push	json=false	session push --name golden-value
+argv	session push	json=true	session push --name golden-value --json
+argv	session rename	json=false	session rename --name golden-value --to golden-value
+argv	session rename	json=true	session rename --name golden-value --to golden-value --json
+argv	session resume	json=false	session resume --name golden-value
+argv	session resume	json=true	session resume --name golden-value --json
+argv	session revert	json=false	session revert --name golden-value --path golden-value --hash golden-value
+argv	session revert	json=true	session revert --name golden-value --path golden-value --hash golden-value --json
+argv	session rewind	json=false	session rewind --name golden-value --to golden-value --what golden-value
+argv	session rewind	json=true	session rewind --name golden-value --to golden-value --what golden-value --json
+argv	session scrollback	json=false	session scrollback --name golden-value
+argv	session scrollback	json=true	session scrollback --name golden-value --json
+argv	session seed	json=false	session seed --name golden-value --task golden-value --turn-id golden-value --timeout golden-value
+argv	session seed	json=true	session seed --name golden-value --task golden-value --turn-id golden-value --timeout golden-value --json
+argv	session seen	json=false	session seen --name golden-value
+argv	session seen	json=true	session seen --name golden-value --json
+argv	session send	json=false	session send --name golden-value --text golden-value --author golden-value --attachments golden-value --origin golden-value
+argv	session send	json=true	session send --name golden-value --text golden-value --author golden-value --attachments golden-value --origin golden-value --json
+argv	session set-account	json=false	session set-account --name golden-value --profile golden-value --fresh golden-value
+argv	session set-account	json=true	session set-account --name golden-value --profile golden-value --fresh golden-value --json
+argv	session set-budget	json=false	session set-budget --name golden-value --cost-cap golden-value --token-cap golden-value --cohort-cost-cap golden-value --cohort-token-cap golden-value --scope golden-value
+argv	session set-budget	json=true	session set-budget --name golden-value --cost-cap golden-value --token-cap golden-value --cohort-cost-cap golden-value --cohort-token-cap golden-value --scope golden-value --json
+argv	session set-compact	json=false	session set-compact --name golden-value --percent golden-value
+argv	session set-compact	json=true	session set-compact --name golden-value --percent golden-value --json
+argv	session set-mode	json=false	session set-mode --name golden-value --mode golden-value
+argv	session set-mode	json=true	session set-mode --name golden-value --mode golden-value --json
+argv	session set-project	json=false	session set-project --name golden-value --project golden-value
+argv	session set-project	json=true	session set-project --name golden-value --project golden-value --json
+argv	session set-title	json=false	session set-title --name golden-value --title golden-value
+argv	session set-title	json=true	session set-title --name golden-value --title golden-value --json
+argv	session shell	json=false	session shell --name golden-value --cmd golden-value
+argv	session shell	json=true	session shell --name golden-value --cmd golden-value --json
+argv	session switch	json=false	session switch --name golden-value --vendor golden-value --cmd golden-value --model golden-value --handoff golden-value
+argv	session switch	json=true	session switch --name golden-value --vendor golden-value --cmd golden-value --model golden-value --handoff golden-value --json
+argv	session undo	json=false	session undo --name golden-value
+argv	session undo	json=true	session undo --name golden-value --json
+argv	session unfollow	json=false	session unfollow --name golden-value --gateway golden-value
+argv	session unfollow	json=true	session unfollow --name golden-value --gateway golden-value --json
+argv	session watch	json=false	session watch --name golden-value --since golden-value --history golden-value --since-turn golden-value
+argv	session watch	json=true	session watch --name golden-value --since golden-value --history golden-value --since-turn golden-value --json
+argv	session who	json=false	session who --name golden-value
+argv	session who	json=true	session who --name golden-value --json
+argv	set home	json=false	set home --channel golden-value
+argv	set home	json=true	set home --channel golden-value --json
+argv	set lang	json=false	set lang --lang golden-value
+argv	set lang	json=true	set lang --lang golden-value --json
+argv	set source	json=false	set source --path golden-value
+argv	set source	json=true	set source --path golden-value --json
+argv	settings describe	json=false	settings describe --plugin golden-value
+argv	settings describe	json=true	settings describe --plugin golden-value --json
+argv	settings get	json=false	settings get --plugin golden-value
+argv	settings get	json=true	settings get --plugin golden-value --json
+argv	settings set	json=false	settings set --plugin golden-value --key golden-value --value golden-value
+argv	settings set	json=true	settings set --plugin golden-value --key golden-value --value golden-value --json
+argv	setup	json=false	
+argv	setup	json=true	--json
+argv	setup check	json=false	
+argv	setup check	json=true	--json
+argv	skill list	json=false	skill list --limit golden-value
+argv	skill list	json=true	skill list --limit golden-value --json
+argv	ui apps delete	json=false	ui apps delete --id golden-value --if-revision golden-value
+argv	ui apps delete	json=true	ui apps delete --id golden-value --if-revision golden-value --json
+argv	ui apps get	json=false	ui apps get --id golden-value
+argv	ui apps get	json=true	ui apps get --id golden-value --json
+argv	ui apps list	json=false	ui apps list
+argv	ui apps list	json=true	ui apps list --json
+argv	ui apps set	json=false	ui apps set --id golden-value --app golden-value --if-revision golden-value
+argv	ui apps set	json=true	ui apps set --id golden-value --app golden-value --if-revision golden-value --json
+argv	ui catalog	json=false	ui catalog
+argv	ui catalog	json=true	ui catalog --json
+argv	ui contributions	json=false	ui contributions
+argv	ui contributions	json=true	ui contributions --json
+argv	ui prefs get	json=false	ui prefs get --revision golden-value
+argv	ui prefs get	json=true	ui prefs get --revision golden-value --json
+argv	ui prefs reset	json=false	ui prefs reset --if-revision golden-value
+argv	ui prefs reset	json=true	ui prefs reset --if-revision golden-value --json
+argv	ui prefs set	json=false	ui prefs set --profile golden-value --if-revision golden-value
+argv	ui prefs set	json=true	ui prefs set --profile golden-value --if-revision golden-value --json
+argv	update	json=false	
+argv	update	json=true	--json
+argv	usage	json=false	usage --range golden-value --account golden-value --vendor golden-value
+argv	usage	json=true	usage --range golden-value --account golden-value --vendor golden-value --json
+argv	vault export	json=false	vault export --to golden-value
+argv	vault export	json=true	vault export --to golden-value --json
+argv	vault list	json=false	vault list
+argv	vault list	json=true	vault list --json
+argv	vault rm	json=false	vault rm --name golden-value
+argv	vault rm	json=true	vault rm --name golden-value --json
+argv	vault rotate	json=false	vault rotate
+argv	vault rotate	json=true	vault rotate --json
+argv	vault set	json=false	vault set --name golden-value --type golden-value
+argv	vault set	json=true	vault set --name golden-value --type golden-value --json
+argv	whoami	json=false	whoami
+argv	whoami	json=true	whoami --json
+argv	worktree branches	json=false	worktree branches --project golden-value --repo golden-value
+argv	worktree branches	json=true	worktree branches --project golden-value --repo golden-value --json
+argv	worktree delete-branch	json=false	worktree delete-branch --project golden-value --repo golden-value --branch golden-value
+argv	worktree delete-branch	json=true	worktree delete-branch --project golden-value --repo golden-value --branch golden-value --json
+argv	worktree list	json=false	worktree list
+argv	worktree list	json=true	worktree list --json
 shown	agent create	name	masked=false	canary=true
 shown	agent create	soul	masked=false	canary=true
 shown	agent create	mcp	masked=true	canary=false
@@ -1574,6 +2912,564 @@ shown	worktree branches	repo	masked=false	canary=true
 shown	worktree delete-branch	project	masked=false	canary=true
 shown	worktree delete-branch	repo	masked=false	canary=true
 shown	worktree delete-branch	branch	masked=false	canary=true
+missing	account	en=unknown command "account"	fr=commande inconnue "account"
+missing	agent create	en=agent create: missing required --name	fr=agent create : --name est obligatoire
+novalue	agent create	name	en=agent create: flag --name needs a value	fr=agent create : l'option --name attend une valeur
+missing	agent delete	en=agent delete: missing required --name	fr=agent delete : --name est obligatoire
+novalue	agent delete	name	en=agent delete: flag --name needs a value	fr=agent delete : l'option --name attend une valeur
+missing	agent list	en=-	fr=-
+missing	agent rename	en=agent rename: missing required --name	fr=agent rename : --name est obligatoire
+novalue	agent rename	name	en=agent rename: flag --name needs a value	fr=agent rename : l'option --name attend une valeur
+novalue	agent rename	new-name	en=agent rename: flag --new-name needs a value	fr=agent rename : l'option --new-name attend une valeur
+missing	agent set-account	en=agent set-account: missing required --name	fr=agent set-account : --name est obligatoire
+novalue	agent set-account	name	en=agent set-account: flag --name needs a value	fr=agent set-account : l'option --name attend une valeur
+novalue	agent set-account	value	en=agent set-account: flag --value needs a value	fr=agent set-account : l'option --value attend une valeur
+missing	agent set-avatar	en=agent set-avatar: missing required --name	fr=agent set-avatar : --name est obligatoire
+novalue	agent set-avatar	name	en=agent set-avatar: flag --name needs a value	fr=agent set-avatar : l'option --name attend une valeur
+novalue	agent set-avatar	value	en=agent set-avatar: flag --value needs a value	fr=agent set-avatar : l'option --value attend une valeur
+missing	agent set-budget	en=agent set-budget: missing required --name	fr=agent set-budget : --name est obligatoire
+novalue	agent set-budget	name	en=agent set-budget: flag --name needs a value	fr=agent set-budget : l'option --name attend une valeur
+missing	agent set-color	en=agent set-color: missing required --name	fr=agent set-color : --name est obligatoire
+novalue	agent set-color	name	en=agent set-color: flag --name needs a value	fr=agent set-color : l'option --name attend une valeur
+novalue	agent set-color	value	en=agent set-color: flag --value needs a value	fr=agent set-color : l'option --value attend une valeur
+missing	agent set-default	en=-	fr=-
+missing	agent set-description	en=agent set-description: missing required --name	fr=agent set-description : --name est obligatoire
+novalue	agent set-description	name	en=agent set-description: flag --name needs a value	fr=agent set-description : l'option --name attend une valeur
+novalue	agent set-description	value	en=agent set-description: flag --value needs a value	fr=agent set-description : l'option --value attend une valeur
+missing	agent set-fallback	en=agent set-fallback: missing required --name	fr=agent set-fallback : --name est obligatoire
+novalue	agent set-fallback	name	en=agent set-fallback: flag --name needs a value	fr=agent set-fallback : l'option --name attend une valeur
+novalue	agent set-fallback	value	en=agent set-fallback: flag --value needs a value	fr=agent set-fallback : l'option --value attend une valeur
+missing	agent set-host	en=agent set-host: missing required --name	fr=agent set-host : --name est obligatoire
+novalue	agent set-host	name	en=agent set-host: flag --name needs a value	fr=agent set-host : l'option --name attend une valeur
+novalue	agent set-host	value	en=agent set-host: flag --value needs a value	fr=agent set-host : l'option --value attend une valeur
+missing	agent set-language	en=agent set-language: missing required --name	fr=agent set-language : --name est obligatoire
+novalue	agent set-language	name	en=agent set-language: flag --name needs a value	fr=agent set-language : l'option --name attend une valeur
+novalue	agent set-language	value	en=agent set-language: flag --value needs a value	fr=agent set-language : l'option --value attend une valeur
+missing	agent set-memory-budget	en=agent set-memory-budget: missing required --name	fr=agent set-memory-budget : --name est obligatoire
+novalue	agent set-memory-budget	name	en=agent set-memory-budget: flag --name needs a value	fr=agent set-memory-budget : l'option --name attend une valeur
+missing	agent set-model	en=agent set-model: missing required --name	fr=agent set-model : --name est obligatoire
+novalue	agent set-model	name	en=agent set-model: flag --name needs a value	fr=agent set-model : l'option --name attend une valeur
+novalue	agent set-model	value	en=agent set-model: flag --value needs a value	fr=agent set-model : l'option --value attend une valeur
+missing	agent set-reply	en=-	fr=-
+missing	agent set-soul	en=agent set-soul: missing required --name	fr=agent set-soul : --name est obligatoire
+novalue	agent set-soul	name	en=agent set-soul: flag --name needs a value	fr=agent set-soul : l'option --name attend une valeur
+novalue	agent set-soul	soul	en=agent set-soul: flag --soul needs a value	fr=agent set-soul : l'option --soul attend une valeur
+missing	agent set-tags	en=agent set-tags: missing required --name	fr=agent set-tags : --name est obligatoire
+novalue	agent set-tags	name	en=agent set-tags: flag --name needs a value	fr=agent set-tags : l'option --name attend une valeur
+novalue	agent set-tags	value	en=agent set-tags: flag --value needs a value	fr=agent set-tags : l'option --value attend une valeur
+missing	agent show	en=agent show: missing required --name	fr=agent show : --name est obligatoire
+novalue	agent show	name	en=agent show: flag --name needs a value	fr=agent show : l'option --name attend une valeur
+missing	approve allow	en=-	fr=-
+novalue	approve allow	id	en=approve allow: flag --id needs a value	fr=approve allow : l'option --id attend une valeur
+missing	approve ask	en=approve ask: missing required --session	fr=approve ask : --session est obligatoire
+novalue	approve ask	session	en=approve ask: flag --session needs a value	fr=approve ask : l'option --session attend une valeur
+novalue	approve ask	tool	en=approve ask: flag --tool needs a value	fr=approve ask : l'option --tool attend une valeur
+novalue	approve ask	subject	en=approve ask: flag --subject needs a value	fr=approve ask : l'option --subject attend une valeur
+missing	approve defaults	en=-	fr=-
+novalue	approve defaults	wait	en=approve defaults: flag --wait needs a value	fr=approve defaults : l'option --wait attend une valeur
+novalue	approve defaults	mode	en=approve defaults: flag --mode needs a value	fr=approve defaults : l'option --mode attend une valeur
+novalue	approve defaults	session-cost	en=approve defaults: flag --session-cost needs a value	fr=approve defaults : l'option --session-cost attend une valeur
+novalue	approve defaults	day-cost	en=approve defaults: flag --day-cost needs a value	fr=approve defaults : l'option --day-cost attend une valeur
+novalue	approve defaults	subagents	en=approve defaults: flag --subagents needs a value	fr=approve defaults : l'option --subagents attend une valeur
+novalue	approve defaults	subscriptions	en=approve defaults: flag --subscriptions needs a value	fr=approve defaults : l'option --subscriptions attend une valeur
+missing	approve deny	en=-	fr=-
+novalue	approve deny	id	en=approve deny: flag --id needs a value	fr=approve deny : l'option --id attend une valeur
+novalue	approve deny	reason	en=approve deny: flag --reason needs a value	fr=approve deny : l'option --reason attend une valeur
+missing	approve granted	en=-	fr=-
+missing	approve list	en=-	fr=-
+missing	approve mode	en=-	fr=-
+novalue	approve mode	session	en=approve mode: flag --session needs a value	fr=approve mode : l'option --session attend une valeur
+novalue	approve mode	mode	en=approve mode: flag --mode needs a value	fr=approve mode : l'option --mode attend une valeur
+missing	approve rule	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
+novalue	approve rule	rule	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
+novalue	approve rule	rm	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
+novalue	approve rule	session	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
+missing	approve rules	en=-	fr=-
+novalue	approve rules	session	en=approve rules: flag --session needs a value	fr=approve rules : l'option --session attend une valeur
+missing	attach	en=attach: missing required --name	fr=attach : --name est obligatoire
+novalue	attach	name	en=attach: flag --name needs a value	fr=attach : l'option --name attend une valeur
+novalue	attach	since	en=attach: flag --since needs a value	fr=attach : l'option --since attend une valeur
+novalue	attach	history	en=attach: flag --history needs a value	fr=attach : l'option --history attend une valeur
+novalue	attach	since-turn	en=attach: flag --since-turn needs a value	fr=attach : l'option --since-turn attend une valeur
+missing	commands	en=-	fr=-
+missing	condense	en=unknown command "condense"	fr=commande inconnue "condense"
+missing	config get	en=-	fr=-
+novalue	config get	key	en=config get: flag --key needs a value	fr=config get : l'option --key attend une valeur
+missing	config set	en=config set: missing required --key	fr=config set : --key est obligatoire
+novalue	config set	key	en=config set: flag --key needs a value	fr=config set : l'option --key attend une valeur
+novalue	config set	value	en=config set: flag --value needs a value	fr=config set : l'option --value attend une valeur
+missing	config unset	en=config unset: missing required --key	fr=config unset : --key est obligatoire
+novalue	config unset	key	en=config unset: flag --key needs a value	fr=config unset : l'option --key attend une valeur
+missing	connect login	en=unknown command "connect login"	fr=commande inconnue "connect login"
+missing	connect logout	en=unknown command "connect logout"	fr=commande inconnue "connect logout"
+missing	connect status	en=unknown command "connect status"	fr=commande inconnue "connect status"
+missing	connection add	en=-	fr=-
+novalue	connection add	ref	en=connection add: flag --ref needs a value	fr=connection add : l'option --ref attend une valeur
+novalue	connection add	owner	en=connection add: flag --owner needs a value	fr=connection add : l'option --owner attend une valeur
+missing	connection default	en=-	fr=-
+novalue	connection default	ref	en=connection default: flag --ref needs a value	fr=connection default : l'option --ref attend une valeur
+missing	connection list	en=-	fr=-
+missing	connection log	en=-	fr=-
+novalue	connection log	ref	en=connection log: flag --ref needs a value	fr=connection log : l'option --ref attend une valeur
+novalue	connection log	limit	en=connection log: flag --limit needs a value	fr=connection log : l'option --limit attend une valeur
+missing	connection move	en=-	fr=-
+novalue	connection move	to	en=connection move: flag --to needs a value	fr=connection move : l'option --to attend une valeur
+missing	connection remove	en=-	fr=-
+novalue	connection remove	ref	en=connection remove: flag --ref needs a value	fr=connection remove : l'option --ref attend une valeur
+missing	connection request	en=-	fr=-
+novalue	connection request	ref	en=connection request: flag --ref needs a value	fr=connection request : l'option --ref attend une valeur
+novalue	connection request	access	en=connection request: flag --access needs a value	fr=connection request : l'option --access attend une valeur
+missing	connection revoke	en=-	fr=-
+novalue	connection revoke	ref	en=connection revoke: flag --ref needs a value	fr=connection revoke : l'option --ref attend une valeur
+novalue	connection revoke	session	en=connection revoke: flag --session needs a value	fr=connection revoke : l'option --session attend une valeur
+missing	connection share	en=-	fr=-
+novalue	connection share	access	en=connection share: flag --access needs a value	fr=connection share : l'option --access attend une valeur
+missing	connection unshare	en=-	fr=-
+missing	device approve	en=-	fr=-
+novalue	device approve	code	en=device approve: flag --code needs a value	fr=device approve : l'option --code attend une valeur
+novalue	device approve	fingerprint	en=device approve: flag --fingerprint needs a value	fr=device approve : l'option --fingerprint attend une valeur
+missing	device deny	en=-	fr=-
+novalue	device deny	code	en=device deny: flag --code needs a value	fr=device deny : l'option --code attend une valeur
+missing	device list	en=-	fr=-
+missing	device pair	en=-	fr=-
+novalue	device pair	name	en=device pair: flag --name needs a value	fr=device pair : l'option --name attend une valeur
+novalue	device pair	role	en=device pair: flag --role needs a value	fr=device pair : l'option --role attend une valeur
+novalue	device pair	platform	en=device pair: flag --platform needs a value	fr=device pair : l'option --platform attend une valeur
+missing	device revoke	en=-	fr=-
+novalue	device revoke	id	en=device revoke: flag --id needs a value	fr=device revoke : l'option --id attend une valeur
+missing	env get	en=-	fr=-
+novalue	env get	key	en=env get: flag --key needs a value	fr=env get : l'option --key attend une valeur
+missing	env request	en=env request: missing required --key	fr=env request : --key est obligatoire
+novalue	env request	key	en=env request: flag --key needs a value	fr=env request : l'option --key attend une valeur
+novalue	env request	reason	en=env request: flag --reason needs a value	fr=env request : l'option --reason attend une valeur
+missing	env set	en=env set: missing required --key	fr=env set : --key est obligatoire
+novalue	env set	key	en=env set: flag --key needs a value	fr=env set : l'option --key attend une valeur
+novalue	env set	value	en=env set: flag --value needs a value	fr=env set : l'option --value attend une valeur
+missing	env unset	en=env unset: missing required --key	fr=env unset : --key est obligatoire
+novalue	env unset	key	en=env unset: flag --key needs a value	fr=env unset : l'option --key attend une valeur
+missing	health	en=-	fr=-
+missing	host add	en=host add: missing required --ssh	fr=host add : --ssh est obligatoire
+novalue	host add	name	en=host add: flag --name needs a value	fr=host add : l'option --name attend une valeur
+novalue	host add	ssh	en=host add: flag --ssh needs a value	fr=host add : l'option --ssh attend une valeur
+novalue	host add	workspace	en=host add: flag --workspace needs a value	fr=host add : l'option --workspace attend une valeur
+novalue	host add	host-key	en=host add: flag --host-key needs a value	fr=host add : l'option --host-key attend une valeur
+novalue	host add	allow-project	en=host add: flag --allow-project needs a value	fr=host add : l'option --allow-project attend une valeur
+novalue	host add	max-sessions	en=host add: flag --max-sessions needs a value	fr=host add : l'option --max-sessions attend une valeur
+novalue	host add	when-full	en=host add: flag --when-full needs a value	fr=host add : l'option --when-full attend une valeur
+missing	host check	en=-	fr=-
+novalue	host check	name	en=host check: flag --name needs a value	fr=host check : l'option --name attend une valeur
+missing	host discover	en=-	fr=-
+novalue	host discover	tailnet-port	en=host discover: flag --tailnet-port needs a value	fr=host discover : l'option --tailnet-port attend une valeur
+missing	host list	en=-	fr=-
+missing	host provision	en=-	fr=-
+novalue	host provision	name	en=host provision: flag --name needs a value	fr=host provision : l'option --name attend une valeur
+missing	host rm	en=-	fr=-
+novalue	host rm	name	en=host rm: flag --name needs a value	fr=host rm : l'option --name attend une valeur
+missing	host set	en=-	fr=-
+novalue	host set	name	en=host set: flag --name needs a value	fr=host set : l'option --name attend une valeur
+novalue	host set	allow-project	en=host set: flag --allow-project needs a value	fr=host set : l'option --allow-project attend une valeur
+novalue	host set	max-sessions	en=host set: flag --max-sessions needs a value	fr=host set : l'option --max-sessions attend une valeur
+novalue	host set	when-full	en=host set: flag --when-full needs a value	fr=host set : l'option --when-full attend une valeur
+missing	host trust	en=-	fr=-
+novalue	host trust	name	en=host trust: flag --name needs a value	fr=host trust : l'option --name attend une valeur
+novalue	host trust	host-key	en=host trust: flag --host-key needs a value	fr=host trust : l'option --host-key attend une valeur
+missing	install	en=unknown command "install"	fr=commande inconnue "install"
+missing	mcp add	en=-	fr=-
+novalue	mcp add	name	en=mcp add: flag --name needs a value	fr=mcp add : l'option --name attend une valeur
+novalue	mcp add	command	en=mcp add: flag --command needs a value	fr=mcp add : l'option --command attend une valeur
+novalue	mcp add	args	en=mcp add: flag --args needs a value	fr=mcp add : l'option --args attend une valeur
+novalue	mcp add	url	en=mcp add: flag --url needs a value	fr=mcp add : l'option --url attend une valeur
+novalue	mcp add	transport	en=mcp add: flag --transport needs a value	fr=mcp add : l'option --transport attend une valeur
+novalue	mcp add	env	en=mcp add: flag --env needs a value	fr=mcp add : l'option --env attend une valeur
+missing	mcp connect	en=-	fr=-
+novalue	mcp connect	name	en=mcp connect: flag --name needs a value	fr=mcp connect : l'option --name attend une valeur
+missing	mcp disable	en=-	fr=-
+novalue	mcp disable	name	en=mcp disable: flag --name needs a value	fr=mcp disable : l'option --name attend une valeur
+novalue	mcp disable	agent	en=mcp disable: flag --agent needs a value	fr=mcp disable : l'option --agent attend une valeur
+novalue	mcp disable	session	en=mcp disable: flag --session needs a value	fr=mcp disable : l'option --session attend une valeur
+missing	mcp enable	en=-	fr=-
+novalue	mcp enable	name	en=mcp enable: flag --name needs a value	fr=mcp enable : l'option --name attend une valeur
+novalue	mcp enable	agent	en=mcp enable: flag --agent needs a value	fr=mcp enable : l'option --agent attend une valeur
+novalue	mcp enable	session	en=mcp enable: flag --session needs a value	fr=mcp enable : l'option --session attend une valeur
+missing	mcp header	en=mcp header: missing required --session	fr=mcp header : --session est obligatoire
+novalue	mcp header	session	en=mcp header: flag --session needs a value	fr=mcp header : l'option --session attend une valeur
+novalue	mcp header	name	en=mcp header: flag --name needs a value	fr=mcp header : l'option --name attend une valeur
+novalue	mcp header	renew	en=mcp header: flag --renew needs a value	fr=mcp header : l'option --renew attend une valeur
+missing	mcp import	en=mcp import: missing required --from	fr=mcp import : --from est obligatoire
+novalue	mcp import	from	en=mcp import: flag --from needs a value	fr=mcp import : l'option --from attend une valeur
+missing	mcp list	en=-	fr=-
+missing	mcp remove	en=-	fr=-
+novalue	mcp remove	name	en=mcp remove: flag --name needs a value	fr=mcp remove : l'option --name attend une valeur
+missing	mcp restart	en=-	fr=-
+novalue	mcp restart	name	en=mcp restart: flag --name needs a value	fr=mcp restart : l'option --name attend une valeur
+missing	mcp rule	en=-	fr=-
+novalue	mcp rule	name	en=mcp rule: flag --name needs a value	fr=mcp rule : l'option --name attend une valeur
+novalue	mcp rule	tool	en=mcp rule: flag --tool needs a value	fr=mcp rule : l'option --tool attend une valeur
+novalue	mcp rule	rule	en=mcp rule: flag --rule needs a value	fr=mcp rule : l'option --rule attend une valeur
+missing	mcp weight	en=mcp weight: missing required --agent	fr=mcp weight : --agent est obligatoire
+novalue	mcp weight	agent	en=mcp weight: flag --agent needs a value	fr=mcp weight : l'option --agent attend une valeur
+novalue	mcp weight	role	en=mcp weight: flag --role needs a value	fr=mcp weight : l'option --role attend une valeur
+missing	memory forget	en=memory forget: missing required --key	fr=memory forget : --key est obligatoire
+novalue	memory forget	key	en=memory forget: flag --key needs a value	fr=memory forget : l'option --key attend une valeur
+missing	memory locate	en=memory locate: missing required --key	fr=memory locate : --key est obligatoire
+novalue	memory locate	key	en=memory locate: flag --key needs a value	fr=memory locate : l'option --key attend une valeur
+missing	memory record	en=memory record: missing required --key	fr=memory record : --key est obligatoire
+novalue	memory record	key	en=memory record: flag --key needs a value	fr=memory record : l'option --key attend une valeur
+novalue	memory record	kind	en=memory record: flag --kind needs a value	fr=memory record : l'option --kind attend une valeur
+missing	memory search	en=memory search: missing required --text	fr=memory search : --text est obligatoire
+novalue	memory search	text	en=memory search: flag --text needs a value	fr=memory search : l'option --text attend une valeur
+missing	memory unlink	en=memory unlink: missing required --from	fr=memory unlink : --from est obligatoire
+novalue	memory unlink	from	en=memory unlink: flag --from needs a value	fr=memory unlink : l'option --from attend une valeur
+novalue	memory unlink	to	en=memory unlink: flag --to needs a value	fr=memory unlink : l'option --to attend une valeur
+missing	models list	en=-	fr=-
+novalue	models list	state	en=models list: flag --state needs a value	fr=models list : l'option --state attend une valeur
+missing	models refresh	en=-	fr=-
+novalue	models refresh	state	en=models refresh: flag --state needs a value	fr=models refresh : l'option --state attend une valeur
+missing	org create	en=-	fr=-
+missing	org invite	en=-	fr=-
+novalue	org invite	role	en=org invite: flag --role needs a value	fr=org invite : l'option --role attend une valeur
+missing	org join	en=-	fr=-
+missing	org leave	en=-	fr=-
+missing	org members	en=-	fr=-
+missing	org remove	en=-	fr=-
+missing	org usage	en=-	fr=-
+missing	person add	en=-	fr=-
+novalue	person add	id	en=person add: flag --id needs a value	fr=person add : l'option --id attend une valeur
+missing	person link	en=-	fr=-
+novalue	person link	id	en=person link: flag --id needs a value	fr=person link : l'option --id attend une valeur
+missing	person list	en=-	fr=-
+missing	plugin add	en=unknown command "plugin add"	fr=commande inconnue "plugin add"
+missing	plugin list	en=unknown command "plugin list"	fr=commande inconnue "plugin list"
+missing	plugin rm	en=unknown command "plugin rm"	fr=commande inconnue "plugin rm"
+missing	project abbrev-clear	en=project abbrev-clear: missing required --project	fr=project abbrev-clear : --project est obligatoire
+novalue	project abbrev-clear	project	en=project abbrev-clear: flag --project needs a value	fr=project abbrev-clear : l'option --project attend une valeur
+missing	project abbrev-set	en=project abbrev-set: missing required --project	fr=project abbrev-set : --project est obligatoire
+novalue	project abbrev-set	project	en=project abbrev-set: flag --project needs a value	fr=project abbrev-set : l'option --project attend une valeur
+novalue	project abbrev-set	abbrev	en=project abbrev-set: flag --abbrev needs a value	fr=project abbrev-set : l'option --abbrev attend une valeur
+missing	project add	en=project add: missing required --project	fr=project add : --project est obligatoire
+novalue	project add	project	en=project add: flag --project needs a value	fr=project add : l'option --project attend une valeur
+novalue	project add	member	en=project add: flag --member needs a value	fr=project add : l'option --member attend une valeur
+novalue	project add	role	en=project add: flag --role needs a value	fr=project add : l'option --role attend une valeur
+missing	project create	en=project create: missing required --name	fr=project create : --name est obligatoire
+novalue	project create	name	en=project create: flag --name needs a value	fr=project create : l'option --name attend une valeur
+missing	project element	en=project element: missing required --project	fr=project element : --project est obligatoire
+novalue	project element	project	en=project element: flag --project needs a value	fr=project element : l'option --project attend une valeur
+novalue	project element	kind	en=project element: flag --kind needs a value	fr=project element : l'option --kind attend une valeur
+novalue	project element	ref	en=project element: flag --ref needs a value	fr=project element : l'option --ref attend une valeur
+novalue	project element	visibility	en=project element: flag --visibility needs a value	fr=project element : l'option --visibility attend une valeur
+missing	project host-add	en=project host-add: missing required --project	fr=project host-add : --project est obligatoire
+novalue	project host-add	project	en=project host-add: flag --project needs a value	fr=project host-add : l'option --project attend une valeur
+novalue	project host-add	host	en=project host-add: flag --host needs a value	fr=project host-add : l'option --host attend une valeur
+missing	project invite	en=project invite: missing required --project	fr=project invite : --project est obligatoire
+novalue	project invite	project	en=project invite: flag --project needs a value	fr=project invite : l'option --project attend une valeur
+novalue	project invite	role	en=project invite: flag --role needs a value	fr=project invite : l'option --role attend une valeur
+missing	project invite-revoke	en=-	fr=-
+missing	project join	en=-	fr=-
+missing	project list	en=-	fr=-
+missing	project remove	en=project remove: missing required --project	fr=project remove : --project est obligatoire
+novalue	project remove	project	en=project remove: flag --project needs a value	fr=project remove : l'option --project attend une valeur
+novalue	project remove	member	en=project remove: flag --member needs a value	fr=project remove : l'option --member attend une valeur
+missing	project repo-add	en=project repo-add: missing required --project	fr=project repo-add : --project est obligatoire
+novalue	project repo-add	project	en=project repo-add: flag --project needs a value	fr=project repo-add : l'option --project attend une valeur
+novalue	project repo-add	repo	en=project repo-add: flag --repo needs a value	fr=project repo-add : l'option --repo attend une valeur
+missing	project repo-remove	en=project repo-remove: missing required --project	fr=project repo-remove : --project est obligatoire
+novalue	project repo-remove	project	en=project repo-remove: flag --project needs a value	fr=project repo-remove : l'option --project attend une valeur
+novalue	project repo-remove	repo	en=project repo-remove: flag --repo needs a value	fr=project repo-remove : l'option --repo attend une valeur
+missing	project role	en=project role: missing required --project	fr=project role : --project est obligatoire
+novalue	project role	project	en=project role: flag --project needs a value	fr=project role : l'option --project attend une valeur
+novalue	project role	member	en=project role: flag --member needs a value	fr=project role : l'option --member attend une valeur
+novalue	project role	role	en=project role: flag --role needs a value	fr=project role : l'option --role attend une valeur
+missing	project show	en=project show: missing required --name	fr=project show : --name est obligatoire
+novalue	project show	name	en=project show: flag --name needs a value	fr=project show : l'option --name attend une valeur
+missing	project visibility	en=project visibility: missing required --project	fr=project visibility : --project est obligatoire
+novalue	project visibility	project	en=project visibility: flag --project needs a value	fr=project visibility : l'option --project attend une valeur
+novalue	project visibility	visibility	en=project visibility: flag --visibility needs a value	fr=project visibility : l'option --visibility attend une valeur
+missing	proxy	en=unknown command "proxy"	fr=commande inconnue "proxy"
+missing	role grant	en=-	fr=-
+novalue	role grant	principal	en=role grant: flag --principal needs a value	fr=role grant : l'option --principal attend une valeur
+novalue	role grant	role	en=role grant: flag --role needs a value	fr=role grant : l'option --role attend une valeur
+novalue	role grant	label	en=role grant: flag --label needs a value	fr=role grant : l'option --label attend une valeur
+missing	role list	en=-	fr=-
+missing	role map add	en=-	fr=-
+novalue	role map add	group	en=role map add: flag --group needs a value	fr=role map add : l'option --group attend une valeur
+novalue	role map add	role	en=role map add: flag --role needs a value	fr=role map add : l'option --role attend une valeur
+missing	role map list	en=-	fr=-
+missing	role map remove	en=-	fr=-
+novalue	role map remove	group	en=role map remove: flag --group needs a value	fr=role map remove : l'option --group attend une valeur
+missing	role revoke	en=-	fr=-
+novalue	role revoke	principal	en=role revoke: flag --principal needs a value	fr=role revoke : l'option --principal attend une valeur
+missing	role show	en=-	fr=-
+novalue	role show	principal	en=role show: flag --principal needs a value	fr=role show : l'option --principal attend une valeur
+missing	routes	en=-	fr=-
+missing	schedule add	en=schedule add: missing required --name	fr=schedule add : --name est obligatoire
+novalue	schedule add	name	en=schedule add: flag --name needs a value	fr=schedule add : l'option --name attend une valeur
+novalue	schedule add	task	en=schedule add: flag --task needs a value	fr=schedule add : l'option --task attend une valeur
+missing	schedule list	en=-	fr=-
+missing	schedule pause	en=schedule pause: missing required --name	fr=schedule pause : --name est obligatoire
+novalue	schedule pause	name	en=schedule pause: flag --name needs a value	fr=schedule pause : l'option --name attend une valeur
+missing	schedule resume	en=schedule resume: missing required --name	fr=schedule resume : --name est obligatoire
+novalue	schedule resume	name	en=schedule resume: flag --name needs a value	fr=schedule resume : l'option --name attend une valeur
+missing	schedule rm	en=schedule rm: missing required --name	fr=schedule rm : --name est obligatoire
+novalue	schedule rm	name	en=schedule rm: flag --name needs a value	fr=schedule rm : l'option --name attend une valeur
+missing	schedule run	en=schedule run: missing required --name	fr=schedule run : --name est obligatoire
+novalue	schedule run	name	en=schedule run: flag --name needs a value	fr=schedule run : l'option --name attend une valeur
+missing	service restart	en=-	fr=-
+missing	service update	en=-	fr=-
+missing	session accounts	en=session accounts: missing required --name	fr=session accounts : --name est obligatoire
+novalue	session accounts	name	en=session accounts: flag --name needs a value	fr=session accounts : l'option --name attend une valeur
+missing	session archive	en=session archive: missing required --name	fr=session archive : --name est obligatoire
+novalue	session archive	name	en=session archive: flag --name needs a value	fr=session archive : l'option --name attend une valeur
+missing	session changes	en=session changes: missing required --name	fr=session changes : --name est obligatoire
+novalue	session changes	name	en=session changes: flag --name needs a value	fr=session changes : l'option --name attend une valeur
+missing	session checkpoints	en=session checkpoints: missing required --name	fr=session checkpoints : --name est obligatoire
+novalue	session checkpoints	name	en=session checkpoints: flag --name needs a value	fr=session checkpoints : l'option --name attend une valeur
+missing	session close	en=session close: missing required --name	fr=session close : --name est obligatoire
+novalue	session close	name	en=session close: flag --name needs a value	fr=session close : l'option --name attend une valeur
+missing	session commit	en=session commit: missing required --name	fr=session commit : --name est obligatoire
+novalue	session commit	name	en=session commit: flag --name needs a value	fr=session commit : l'option --name attend une valeur
+novalue	session commit	message	en=session commit: flag --message needs a value	fr=session commit : l'option --message attend une valeur
+missing	session commits	en=session commits: missing required --name	fr=session commits : --name est obligatoire
+novalue	session commits	name	en=session commits: flag --name needs a value	fr=session commits : l'option --name attend une valeur
+missing	session compact	en=session compact: missing required --name	fr=session compact : --name est obligatoire
+novalue	session compact	name	en=session compact: flag --name needs a value	fr=session compact : l'option --name attend une valeur
+missing	session context	en=session context: missing required --name	fr=session context : --name est obligatoire
+novalue	session context	name	en=session context: flag --name needs a value	fr=session context : l'option --name attend une valeur
+missing	session create	en=session create: missing required --name	fr=session create : --name est obligatoire
+novalue	session create	name	en=session create: flag --name needs a value	fr=session create : l'option --name attend une valeur
+missing	session end	en=session end: missing required --name	fr=session end : --name est obligatoire
+novalue	session end	name	en=session end: flag --name needs a value	fr=session end : l'option --name attend une valeur
+missing	session follow	en=session follow: missing required --name	fr=session follow : --name est obligatoire
+novalue	session follow	name	en=session follow: flag --name needs a value	fr=session follow : l'option --name attend une valeur
+novalue	session follow	gateway	en=session follow: flag --gateway needs a value	fr=session follow : l'option --gateway attend une valeur
+novalue	session follow	mode	en=session follow: flag --mode needs a value	fr=session follow : l'option --mode attend une valeur
+novalue	session follow	level	en=session follow: flag --level needs a value	fr=session follow : l'option --level attend une valeur
+missing	session fork	en=session fork: missing required --name	fr=session fork : --name est obligatoire
+novalue	session fork	name	en=session fork: flag --name needs a value	fr=session fork : l'option --name attend une valeur
+novalue	session fork	to	en=session fork: flag --to needs a value	fr=session fork : l'option --to attend une valeur
+novalue	session fork	as	en=session fork: flag --as needs a value	fr=session fork : l'option --as attend une valeur
+missing	session gateways	en=unknown command "session gateways"	fr=commande inconnue "session gateways"
+missing	session get-mode	en=session get-mode: missing required --name	fr=session get-mode : --name est obligatoire
+novalue	session get-mode	name	en=session get-mode: flag --name needs a value	fr=session get-mode : l'option --name attend une valeur
+missing	session git	en=session git: missing required --name	fr=session git : --name est obligatoire
+novalue	session git	name	en=session git: flag --name needs a value	fr=session git : l'option --name attend une valeur
+missing	session handoff	en=-	fr=-
+missing	session history	en=session history: missing required --name	fr=session history : --name est obligatoire
+novalue	session history	name	en=session history: flag --name needs a value	fr=session history : l'option --name attend une valeur
+missing	session info	en=-	fr=-
+missing	session interrupt	en=session interrupt: missing required --name	fr=session interrupt : --name est obligatoire
+novalue	session interrupt	name	en=session interrupt: flag --name needs a value	fr=session interrupt : l'option --name attend une valeur
+missing	session issue comment	en=session issue comment: missing required --name	fr=session issue comment : --name est obligatoire
+novalue	session issue comment	name	en=session issue comment: flag --name needs a value	fr=session issue comment : l'option --name attend une valeur
+novalue	session issue comment	number	en=session issue comment: flag --number needs a value	fr=session issue comment : l'option --number attend une valeur
+novalue	session issue comment	body	en=session issue comment: flag --body needs a value	fr=session issue comment : l'option --body attend une valeur
+missing	session issue list	en=session issue list: missing required --name	fr=session issue list : --name est obligatoire
+novalue	session issue list	name	en=session issue list: flag --name needs a value	fr=session issue list : l'option --name attend une valeur
+novalue	session issue list	state	en=session issue list: flag --state needs a value	fr=session issue list : l'option --state attend une valeur
+novalue	session issue list	labels	en=session issue list: flag --labels needs a value	fr=session issue list : l'option --labels attend une valeur
+novalue	session issue list	limit	en=session issue list: flag --limit needs a value	fr=session issue list : l'option --limit attend une valeur
+missing	session issue open	en=session issue open: missing required --name	fr=session issue open : --name est obligatoire
+novalue	session issue open	name	en=session issue open: flag --name needs a value	fr=session issue open : l'option --name attend une valeur
+novalue	session issue open	title	en=session issue open: flag --title needs a value	fr=session issue open : l'option --title attend une valeur
+novalue	session issue open	body	en=session issue open: flag --body needs a value	fr=session issue open : l'option --body attend une valeur
+novalue	session issue open	labels	en=session issue open: flag --labels needs a value	fr=session issue open : l'option --labels attend une valeur
+missing	session issue show	en=session issue show: missing required --name	fr=session issue show : --name est obligatoire
+novalue	session issue show	name	en=session issue show: flag --name needs a value	fr=session issue show : l'option --name attend une valeur
+novalue	session issue show	number	en=session issue show: flag --number needs a value	fr=session issue show : l'option --number attend une valeur
+missing	session lang	en=session lang: missing required --name	fr=session lang : --name est obligatoire
+novalue	session lang	name	en=session lang: flag --name needs a value	fr=session lang : l'option --name attend une valeur
+novalue	session lang	lang	en=session lang: flag --lang needs a value	fr=session lang : l'option --lang attend une valeur
+missing	session list	en=-	fr=-
+missing	session log	en=session log: missing required --name	fr=session log : --name est obligatoire
+novalue	session log	name	en=session log: flag --name needs a value	fr=session log : l'option --name attend une valeur
+missing	session move	en=session move: missing required --name	fr=session move : --name est obligatoire
+novalue	session move	name	en=session move: flag --name needs a value	fr=session move : l'option --name attend une valeur
+novalue	session move	host	en=session move: flag --host needs a value	fr=session move : l'option --host attend une valeur
+missing	session overview	en=-	fr=-
+missing	session pick	en=session pick: missing required --name	fr=session pick : --name est obligatoire
+novalue	session pick	name	en=session pick: flag --name needs a value	fr=session pick : l'option --name attend une valeur
+novalue	session pick	value	en=session pick: flag --value needs a value	fr=session pick : l'option --value attend une valeur
+missing	session pr approve	en=session pr approve: missing required --name	fr=session pr approve : --name est obligatoire
+novalue	session pr approve	name	en=session pr approve: flag --name needs a value	fr=session pr approve : l'option --name attend une valeur
+novalue	session pr approve	body	en=session pr approve: flag --body needs a value	fr=session pr approve : l'option --body attend une valeur
+missing	session pr checks	en=session pr checks: missing required --name	fr=session pr checks : --name est obligatoire
+novalue	session pr checks	name	en=session pr checks: flag --name needs a value	fr=session pr checks : l'option --name attend une valeur
+missing	session pr comment-line	en=session pr comment-line: missing required --name	fr=session pr comment-line : --name est obligatoire
+novalue	session pr comment-line	name	en=session pr comment-line: flag --name needs a value	fr=session pr comment-line : l'option --name attend une valeur
+novalue	session pr comment-line	path	en=session pr comment-line: flag --path needs a value	fr=session pr comment-line : l'option --path attend une valeur
+novalue	session pr comment-line	line	en=session pr comment-line: flag --line needs a value	fr=session pr comment-line : l'option --line attend une valeur
+novalue	session pr comment-line	side	en=session pr comment-line: flag --side needs a value	fr=session pr comment-line : l'option --side attend une valeur
+novalue	session pr comment-line	body	en=session pr comment-line: flag --body needs a value	fr=session pr comment-line : l'option --body attend une valeur
+missing	session pr comments	en=session pr comments: missing required --name	fr=session pr comments : --name est obligatoire
+novalue	session pr comments	name	en=session pr comments: flag --name needs a value	fr=session pr comments : l'option --name attend une valeur
+missing	session pr merge	en=session pr merge: missing required --name	fr=session pr merge : --name est obligatoire
+novalue	session pr merge	name	en=session pr merge: flag --name needs a value	fr=session pr merge : l'option --name attend une valeur
+novalue	session pr merge	confirm	en=session pr merge: flag --confirm needs a value	fr=session pr merge : l'option --confirm attend une valeur
+missing	session pr open	en=session pr open: missing required --name	fr=session pr open : --name est obligatoire
+novalue	session pr open	name	en=session pr open: flag --name needs a value	fr=session pr open : l'option --name attend une valeur
+novalue	session pr open	title	en=session pr open: flag --title needs a value	fr=session pr open : l'option --title attend une valeur
+novalue	session pr open	body	en=session pr open: flag --body needs a value	fr=session pr open : l'option --body attend une valeur
+novalue	session pr open	base	en=session pr open: flag --base needs a value	fr=session pr open : l'option --base attend une valeur
+missing	session pr ready	en=session pr ready: missing required --name	fr=session pr ready : --name est obligatoire
+novalue	session pr ready	name	en=session pr ready: flag --name needs a value	fr=session pr ready : l'option --name attend une valeur
+missing	session pr reply	en=session pr reply: missing required --name	fr=session pr reply : --name est obligatoire
+novalue	session pr reply	name	en=session pr reply: flag --name needs a value	fr=session pr reply : l'option --name attend une valeur
+novalue	session pr reply	thread	en=session pr reply: flag --thread needs a value	fr=session pr reply : l'option --thread attend une valeur
+novalue	session pr reply	body	en=session pr reply: flag --body needs a value	fr=session pr reply : l'option --body attend une valeur
+missing	session pr request-changes	en=session pr request-changes: missing required --name	fr=session pr request-changes : --name est obligatoire
+novalue	session pr request-changes	name	en=session pr request-changes: flag --name needs a value	fr=session pr request-changes : l'option --name attend une valeur
+novalue	session pr request-changes	body	en=session pr request-changes: flag --body needs a value	fr=session pr request-changes : l'option --body attend une valeur
+missing	session pr resolve	en=session pr resolve: missing required --name	fr=session pr resolve : --name est obligatoire
+novalue	session pr resolve	name	en=session pr resolve: flag --name needs a value	fr=session pr resolve : l'option --name attend une valeur
+novalue	session pr resolve	thread	en=session pr resolve: flag --thread needs a value	fr=session pr resolve : l'option --thread attend une valeur
+missing	session pr show	en=session pr show: missing required --name	fr=session pr show : --name est obligatoire
+novalue	session pr show	name	en=session pr show: flag --name needs a value	fr=session pr show : l'option --name attend une valeur
+missing	session pr status	en=session pr status: missing required --name	fr=session pr status : --name est obligatoire
+novalue	session pr status	name	en=session pr status: flag --name needs a value	fr=session pr status : l'option --name attend une valeur
+missing	session push	en=session push: missing required --name	fr=session push : --name est obligatoire
+novalue	session push	name	en=session push: flag --name needs a value	fr=session push : l'option --name attend une valeur
+missing	session rename	en=session rename: missing required --name	fr=session rename : --name est obligatoire
+novalue	session rename	name	en=session rename: flag --name needs a value	fr=session rename : l'option --name attend une valeur
+novalue	session rename	to	en=session rename: flag --to needs a value	fr=session rename : l'option --to attend une valeur
+missing	session resume	en=session resume: missing required --name	fr=session resume : --name est obligatoire
+novalue	session resume	name	en=session resume: flag --name needs a value	fr=session resume : l'option --name attend une valeur
+missing	session revert	en=session revert: missing required --name	fr=session revert : --name est obligatoire
+novalue	session revert	name	en=session revert: flag --name needs a value	fr=session revert : l'option --name attend une valeur
+novalue	session revert	path	en=session revert: flag --path needs a value	fr=session revert : l'option --path attend une valeur
+novalue	session revert	hash	en=session revert: flag --hash needs a value	fr=session revert : l'option --hash attend une valeur
+missing	session rewind	en=session rewind: missing required --name	fr=session rewind : --name est obligatoire
+novalue	session rewind	name	en=session rewind: flag --name needs a value	fr=session rewind : l'option --name attend une valeur
+novalue	session rewind	to	en=session rewind: flag --to needs a value	fr=session rewind : l'option --to attend une valeur
+novalue	session rewind	what	en=session rewind: flag --what needs a value	fr=session rewind : l'option --what attend une valeur
+missing	session scrollback	en=session scrollback: missing required --name	fr=session scrollback : --name est obligatoire
+novalue	session scrollback	name	en=session scrollback: flag --name needs a value	fr=session scrollback : l'option --name attend une valeur
+missing	session seed	en=session seed: missing required --name	fr=session seed : --name est obligatoire
+novalue	session seed	name	en=session seed: flag --name needs a value	fr=session seed : l'option --name attend une valeur
+novalue	session seed	task	en=session seed: flag --task needs a value	fr=session seed : l'option --task attend une valeur
+novalue	session seed	turn-id	en=session seed: flag --turn-id needs a value	fr=session seed : l'option --turn-id attend une valeur
+novalue	session seed	timeout	en=session seed: flag --timeout needs a value	fr=session seed : l'option --timeout attend une valeur
+missing	session seen	en=session seen: missing required --name	fr=session seen : --name est obligatoire
+novalue	session seen	name	en=session seen: flag --name needs a value	fr=session seen : l'option --name attend une valeur
+missing	session send	en=session send: missing required --name	fr=session send : --name est obligatoire
+novalue	session send	name	en=session send: flag --name needs a value	fr=session send : l'option --name attend une valeur
+novalue	session send	text	en=session send: flag --text needs a value	fr=session send : l'option --text attend une valeur
+missing	session set-account	en=session set-account: missing required --name	fr=session set-account : --name est obligatoire
+novalue	session set-account	name	en=session set-account: flag --name needs a value	fr=session set-account : l'option --name attend une valeur
+missing	session set-budget	en=session set-budget: missing required --name	fr=session set-budget : --name est obligatoire
+novalue	session set-budget	name	en=session set-budget: flag --name needs a value	fr=session set-budget : l'option --name attend une valeur
+missing	session set-compact	en=session set-compact: missing required --name	fr=session set-compact : --name est obligatoire
+novalue	session set-compact	name	en=session set-compact: flag --name needs a value	fr=session set-compact : l'option --name attend une valeur
+missing	session set-mode	en=session set-mode: missing required --name	fr=session set-mode : --name est obligatoire
+novalue	session set-mode	name	en=session set-mode: flag --name needs a value	fr=session set-mode : l'option --name attend une valeur
+novalue	session set-mode	mode	en=session set-mode: flag --mode needs a value	fr=session set-mode : l'option --mode attend une valeur
+missing	session set-project	en=session set-project: missing required --name	fr=session set-project : --name est obligatoire
+novalue	session set-project	name	en=session set-project: flag --name needs a value	fr=session set-project : l'option --name attend une valeur
+novalue	session set-project	project	en=session set-project: flag --project needs a value	fr=session set-project : l'option --project attend une valeur
+missing	session set-title	en=session set-title: missing required --name	fr=session set-title : --name est obligatoire
+novalue	session set-title	name	en=session set-title: flag --name needs a value	fr=session set-title : l'option --name attend une valeur
+novalue	session set-title	title	en=session set-title: flag --title needs a value	fr=session set-title : l'option --title attend une valeur
+missing	session shell	en=session shell: missing required --name	fr=session shell : --name est obligatoire
+novalue	session shell	name	en=session shell: flag --name needs a value	fr=session shell : l'option --name attend une valeur
+novalue	session shell	cmd	en=session shell: flag --cmd needs a value	fr=session shell : l'option --cmd attend une valeur
+missing	session switch	en=session switch: missing required --name	fr=session switch : --name est obligatoire
+novalue	session switch	name	en=session switch: flag --name needs a value	fr=session switch : l'option --name attend une valeur
+novalue	session switch	vendor	en=session switch: flag --vendor needs a value	fr=session switch : l'option --vendor attend une valeur
+novalue	session switch	cmd	en=session switch: flag --cmd needs a value	fr=session switch : l'option --cmd attend une valeur
+missing	session undo	en=session undo: missing required --name	fr=session undo : --name est obligatoire
+novalue	session undo	name	en=session undo: flag --name needs a value	fr=session undo : l'option --name attend une valeur
+missing	session unfollow	en=session unfollow: missing required --name	fr=session unfollow : --name est obligatoire
+novalue	session unfollow	name	en=session unfollow: flag --name needs a value	fr=session unfollow : l'option --name attend une valeur
+novalue	session unfollow	gateway	en=session unfollow: flag --gateway needs a value	fr=session unfollow : l'option --gateway attend une valeur
+missing	session watch	en=session watch: missing required --name	fr=session watch : --name est obligatoire
+novalue	session watch	name	en=session watch: flag --name needs a value	fr=session watch : l'option --name attend une valeur
+novalue	session watch	since	en=session watch: flag --since needs a value	fr=session watch : l'option --since attend une valeur
+novalue	session watch	history	en=session watch: flag --history needs a value	fr=session watch : l'option --history attend une valeur
+novalue	session watch	since-turn	en=session watch: flag --since-turn needs a value	fr=session watch : l'option --since-turn attend une valeur
+missing	session who	en=session who: missing required --name	fr=session who : --name est obligatoire
+novalue	session who	name	en=session who: flag --name needs a value	fr=session who : l'option --name attend une valeur
+missing	set home	en=set home: missing required --channel	fr=set home : --channel est obligatoire
+novalue	set home	channel	en=set home: flag --channel needs a value	fr=set home : l'option --channel attend une valeur
+missing	set lang	en=-	fr=-
+missing	set source	en=set source: missing required --path	fr=set source : --path est obligatoire
+novalue	set source	path	en=set source: flag --path needs a value	fr=set source : l'option --path attend une valeur
+missing	settings describe	en=-	fr=-
+novalue	settings describe	plugin	en=settings describe: flag --plugin needs a value	fr=settings describe : l'option --plugin attend une valeur
+missing	settings get	en=-	fr=-
+novalue	settings get	plugin	en=settings get: flag --plugin needs a value	fr=settings get : l'option --plugin attend une valeur
+missing	settings set	en=settings set: missing required --plugin	fr=settings set : --plugin est obligatoire
+novalue	settings set	plugin	en=settings set: flag --plugin needs a value	fr=settings set : l'option --plugin attend une valeur
+novalue	settings set	key	en=settings set: flag --key needs a value	fr=settings set : l'option --key attend une valeur
+missing	setup	en=unknown command "setup"	fr=commande inconnue "setup"
+missing	setup check	en=unknown command "setup check"	fr=commande inconnue "setup check"
+missing	skill list	en=-	fr=-
+missing	ui apps delete	en=ui apps delete: missing required --id	fr=ui apps delete : --id est obligatoire
+novalue	ui apps delete	id	en=ui apps delete: flag --id needs a value	fr=ui apps delete : l'option --id attend une valeur
+novalue	ui apps delete	if-revision	en=ui apps delete: flag --if-revision needs a value	fr=ui apps delete : l'option --if-revision attend une valeur
+missing	ui apps get	en=ui apps get: missing required --id	fr=ui apps get : --id est obligatoire
+novalue	ui apps get	id	en=ui apps get: flag --id needs a value	fr=ui apps get : l'option --id attend une valeur
+missing	ui apps list	en=-	fr=-
+missing	ui apps set	en=ui apps set: missing required --id	fr=ui apps set : --id est obligatoire
+novalue	ui apps set	id	en=ui apps set: flag --id needs a value	fr=ui apps set : l'option --id attend une valeur
+novalue	ui apps set	app	en=ui apps set: flag --app needs a value	fr=ui apps set : l'option --app attend une valeur
+novalue	ui apps set	if-revision	en=ui apps set: flag --if-revision needs a value	fr=ui apps set : l'option --if-revision attend une valeur
+missing	ui catalog	en=-	fr=-
+missing	ui contributions	en=-	fr=-
+missing	ui prefs get	en=-	fr=-
+missing	ui prefs reset	en=-	fr=-
+novalue	ui prefs reset	if-revision	en=ui prefs reset: flag --if-revision needs a value	fr=ui prefs reset : l'option --if-revision attend une valeur
+missing	ui prefs set	en=ui prefs set: missing required --profile	fr=ui prefs set : --profile est obligatoire
+novalue	ui prefs set	profile	en=ui prefs set: flag --profile needs a value	fr=ui prefs set : l'option --profile attend une valeur
+novalue	ui prefs set	if-revision	en=ui prefs set: flag --if-revision needs a value	fr=ui prefs set : l'option --if-revision attend une valeur
+missing	update	en=unknown command "update"	fr=commande inconnue "update"
+missing	usage	en=-	fr=-
+missing	vault export	en=vault export: missing required --to	fr=vault export : --to est obligatoire
+novalue	vault export	to	en=vault export: flag --to needs a value	fr=vault export : l'option --to attend une valeur
+missing	vault list	en=-	fr=-
+missing	vault rm	en=vault rm: missing required --name	fr=vault rm : --name est obligatoire
+novalue	vault rm	name	en=vault rm: flag --name needs a value	fr=vault rm : l'option --name attend une valeur
+missing	vault rotate	en=-	fr=-
+missing	vault set	en=vault set: missing required --name	fr=vault set : --name est obligatoire
+novalue	vault set	name	en=vault set: flag --name needs a value	fr=vault set : l'option --name attend une valeur
+novalue	vault set	type	en=vault set: flag --type needs a value	fr=vault set : l'option --type attend une valeur
+missing	whoami	en=-	fr=-
+missing	worktree branches	en=worktree branches: missing required --project	fr=worktree branches : --project est obligatoire
+novalue	worktree branches	project	en=worktree branches: flag --project needs a value	fr=worktree branches : l'option --project attend une valeur
+missing	worktree delete-branch	en=worktree delete-branch: missing required --project	fr=worktree delete-branch : --project est obligatoire
+novalue	worktree delete-branch	project	en=worktree delete-branch: flag --project needs a value	fr=worktree delete-branch : l'option --project attend une valeur
+novalue	worktree delete-branch	branch	en=worktree delete-branch: flag --branch needs a value	fr=worktree delete-branch : l'option --branch attend une valeur
+missing	worktree list	en=-	fr=-
+worktree-flags	create		{sub:create repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	create	--repo=/golden/repo --name=golden --force	{sub:create repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	create	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:create repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
+worktree-flags	create	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	create	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	pre-existing		{sub:pre-existing repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	pre-existing	--repo=/golden/repo --name=golden --force	{sub:pre-existing repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	pre-existing	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:pre-existing repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
+worktree-flags	pre-existing	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	pre-existing	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	remove		{sub:remove repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	remove	--repo=/golden/repo --name=golden --force	{sub:remove repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	remove	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:remove repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
+worktree-flags	remove	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	remove	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	move		{sub:move repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	move	--repo=/golden/repo --name=golden --force	{sub:move repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	move	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:move repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
+worktree-flags	move	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	move	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	materialize		{sub:materialize repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	materialize	--repo=/golden/repo --name=golden --force	{sub:materialize repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
+worktree-flags	materialize	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:materialize repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
+worktree-flags	materialize	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	materialize	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+export-file	export --to=golden --out=/golden/out	{recipient:golden out:/golden/out}	ok=true
+export-file	export --to=golden	{recipient: out:}	ok=false
+export-file	export --out=/golden/out	{recipient: out:}	ok=false
+export-file	export --to golden --out /golden/out extra	{recipient: out:}	ok=false
+export-file	import --to=golden --out=/golden/out	{recipient: out:}	ok=false
+export-file		{recipient: out:}	ok=false
+plugin-kind	en	plugin kind golden-kind is the family of a connector, so its commands are set aside and the connector stays hosted
+plugin-kind	fr	le genre de plugin golden-kind est la famille d'un connecteur : ses commandes sont écartées et le connecteur reste hébergé
 help	en	  agent create --name <name> [--soul] [--mcp] [--backend] [--cmd] [--host] [--tags]: create a durable companion agent (persona + MCP + zero-prompt settings)
 help	en	  agent delete --name <name>: delete an agent and its home; refused while the agent has bot tokens
 help	en	  agent list: list durable companion agents (--json for the catalog)

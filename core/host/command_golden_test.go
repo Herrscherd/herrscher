@@ -155,7 +155,13 @@ func commandGolden(t *testing.T) string {
 	for _, line := range goldenDispatchLines(t, reg, keys, paths) {
 		fmt.Fprintln(&b, line)
 	}
+	for _, line := range goldenArgvLines(keys, byKey) {
+		fmt.Fprintln(&b, line)
+	}
 	for _, line := range goldenShownLines(reg, keys, byKey) {
+		fmt.Fprintln(&b, line)
+	}
+	for _, line := range goldenParseLines(t, reg, keys, paths, byKey) {
 		fmt.Fprintln(&b, line)
 	}
 	for _, line := range goldenHelpLines(t, reg) {
@@ -255,6 +261,59 @@ func goldenDispatchLines(t *testing.T, reg *cli.Registry, keys []string, paths m
 		_, err = h.Dispatch(ctx, bogus)
 		lines = append(lines, fmt.Sprintf("usage\t%s\tran=%t\ten=%s\tfr=%s",
 			key, probe.ran, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
+	}
+	for _, key := range keys {
+		for _, caller := range goldenCallers(h, messages) {
+			*probe = dispatchProbe{}
+			err := caller.call(context.Background(), paths[key])
+			lines = append(lines, fmt.Sprintf("caller\t%s\t%s\tran=%t\terr=%s", key, caller.name, probe.ran, goldenErrorType(err)))
+		}
+	}
+	return lines
+}
+
+type goldenCaller struct {
+	name string
+	call func(context.Context, []string) error
+}
+
+func goldenCallers(h *hub, messages *clitext.Messages) []goldenCaller {
+	lang := languageSource(func() i18n.Language { return i18n.English })
+	session := asSession{disp: h, session: goldenSessionName, lang: lang, messages: messages}
+	operator := asOperator{disp: h, lang: lang, messages: messages}
+	device := asDevice{hub: h, who: deviceIdentity{principal: authz.Principal{ID: "golden-human"}}, lang: lang, messages: messages}
+	return []goldenCaller{
+		{name: "session", call: func(ctx context.Context, args []string) error {
+			_, err := session.Dispatch(ctx, args)
+			return err
+		}},
+		{name: "operator", call: func(ctx context.Context, args []string) error {
+			_, err := operator.Dispatch(ctx, args)
+			return err
+		}},
+		{name: "device", call: func(ctx context.Context, args []string) error {
+			_, err := device.Dispatch(ctx, args)
+			return err
+		}},
+		{name: "anonymous", call: func(ctx context.Context, args []string) error {
+			_, err := h.Dispatch(ctx, args)
+			return err
+		}},
+	}
+}
+
+func goldenArgvLines(keys []string, byKey map[string]contracts.Cmd) []string {
+	var lines []string
+	for _, key := range keys {
+		cmd := byKey[key]
+		args := make(map[string]string, len(cmd.Params))
+		for _, param := range cmd.Params {
+			args[param.Name] = "golden-value"
+		}
+		for _, asJSON := range []bool{false, true} {
+			input := contracts.Input{Args: args, JSON: asJSON}
+			lines = append(lines, fmt.Sprintf("argv\t%s\tjson=%t\t%s", key, asJSON, strings.Join(argvOf(cmd, input), " ")))
+		}
 	}
 	return lines
 }
@@ -403,4 +462,59 @@ func goldenRouteInputs() [][]string {
 		[]string{"unknown-verb"},
 		[]string{""},
 	)
+}
+
+func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[string][]string, byKey map[string]contracts.Cmd) []string {
+	t.Helper()
+	h := authzHubOver(t, authzState(t, nil, nil), reg)
+	ctx := WithLocalOperator(context.Background())
+	messages := clitext.NewMessages()
+	var lines []string
+	for _, key := range keys {
+		_, err := h.Dispatch(ctx, paths[key])
+		lines = append(lines, fmt.Sprintf("missing\t%s\ten=%s\tfr=%s", key, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
+		for _, param := range byKey[key].Params {
+			if !param.ValueRequired {
+				continue
+			}
+			_, err := h.Dispatch(ctx, append(slices.Clone(paths[key]), "--"+param.Name))
+			lines = append(lines, fmt.Sprintf("novalue\t%s\t%s\ten=%s\tfr=%s", key, param.Name, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
+		}
+	}
+	for _, sub := range route.WorktreeFacades() {
+		for _, argv := range goldenWorktreeArgvs() {
+			flags, err := parseWorktreeFlags(sub, argv)
+			lines = append(lines, fmt.Sprintf("worktree-flags\t%s\t%s\t%+v\terr=%s", sub, strings.Join(argv, " "), flags, goldenErrorType(err)))
+		}
+	}
+	for _, argv := range goldenExportArgvs() {
+		request, ok := parseExportFileArgs(argv)
+		lines = append(lines, fmt.Sprintf("export-file\t%s\t%+v\tok=%t", strings.Join(argv, " "), request, ok))
+	}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		claimed := &pluginKindClaimedError{messages: newHostMessages(), Kind: "golden-kind"}
+		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.render(claimed.messages, lang)))
+	}
+	return lines
+}
+
+func goldenWorktreeArgvs() [][]string {
+	return [][]string{
+		{},
+		{"--repo=/golden/repo", "--name=golden", "--force"},
+		{"--worktree=/golden/wt", "--op=apply", "--backend=golden", "--token=golden", "--manifest={}", "--mcp"},
+		{"--bogus"},
+		{"--name"},
+	}
+}
+
+func goldenExportArgvs() [][]string {
+	return [][]string{
+		{"export", "--to=golden", "--out=/golden/out"},
+		{"export", "--to=golden"},
+		{"export", "--out=/golden/out"},
+		{"export", "--to", "golden", "--out", "/golden/out", "extra"},
+		{"import", "--to=golden", "--out=/golden/out"},
+		{},
+	}
 }

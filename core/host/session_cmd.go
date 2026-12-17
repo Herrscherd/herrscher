@@ -95,7 +95,7 @@ func localUsageLedger(partDir string, store *state.State, messages *hostMessages
 }
 
 func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbSeed).
+	return contracts.New(nsSession, verbSeed).Bound(seedTurnTimeout+seedConsolidateTimeout).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeed).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -298,7 +298,7 @@ func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, se
 const verbCompact = "compact"
 
 func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbCompact).
+	return contracts.New(nsSession, verbCompact).Bound(historyCallTimeout+compactionCallTimeout).
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionCompact).
 		Param(paramName, clitext.CmdParamSessionName, true).

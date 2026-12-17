@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -380,10 +381,11 @@ type paramJSON struct {
 }
 
 type commandSpecJSON struct {
-	Path   []string    `json:"path"`
-	Help   string      `json:"help,omitempty"`
-	Params []paramJSON `json:"params,omitempty"`
-	Tool   bool        `json:"tool,omitempty"`
+	Path         []string    `json:"path"`
+	Help         string      `json:"help,omitempty"`
+	Params       []paramJSON `json:"params,omitempty"`
+	Tool         bool        `json:"tool,omitempty"`
+	BoundSeconds int64       `json:"bound_seconds"`
 }
 
 func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
@@ -393,7 +395,7 @@ func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
 		for _, p := range spec.Params {
 			params = append(params, paramJSON{Name: p.Name, Help: p.Help, Required: p.Required, ValueRequired: p.ValueRequired})
 		}
-		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params, Tool: spec.Tool})
+		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params, Tool: spec.Tool, BoundSeconds: int64(spec.Bound / time.Second)})
 	}
 	return out
 }

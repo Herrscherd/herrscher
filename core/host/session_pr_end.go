@@ -42,7 +42,7 @@ func (p sessionPRs) endVerb(reg *cli.Registry) (contracts.Cmd, error) {
 		_, err := reg.Run(ctx, []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: name}})
 		return err
 	}
-	return contracts.New(nsSession, verbEnd).
+	return contracts.New(nsSession, verbEnd).Bound(sessionPRForgeLimit).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionEnd).
 		Param(paramName, clitext.CmdParamSessionName, true).

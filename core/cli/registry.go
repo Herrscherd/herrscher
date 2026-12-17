@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -540,6 +541,7 @@ type Spec struct {
 	Params []contracts.Param `json:"params,omitempty"`
 	Tool   bool              `json:"tool,omitempty"`
 	Access *contracts.Access `json:"access,omitempty"`
+	Bound  time.Duration     `json:"bound"`
 }
 
 // Specs returns every registered command's shape, sorted by path, with its help texts rendered in lang.
@@ -561,7 +563,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access)})
+		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)

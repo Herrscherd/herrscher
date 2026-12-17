@@ -11,7 +11,7 @@ import (
 // so the registry holding these stays agnostic of the gateway, git, or the backend.
 func (h *Handler) Commands() ([]contracts.Cmd, error) {
 	var decls cli.Declared
-	decls.Add(contracts.New("session", "create").
+	decls.Add(contracts.New("session", "create").Bound(CloneTimeout).
 		Help(clitext.CmdHelpSessionCreate).
 		Access("session", contracts.LevelWrite).
 		Param("name", clitext.CmdParamSessionCreateName, true).
@@ -166,7 +166,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Help(clitext.CmdHelpSessionResume).
 		Param("name", clitext.CmdParamSessionName, true).
 		Do(h.sessionResumeRun))
-	decls.Add(contracts.New("session", "switch").
+	decls.Add(contracts.New("session", "switch").Bound(MCPOperationTimeout).
 		Access("session", contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSwitch).
 		Param("name", clitext.CmdParamSessionName, true).
@@ -185,7 +185,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("cohort-token-cap", clitext.CmdParamSessionSetBudgetCohortTokCap, false).
 		Param("scope", clitext.CmdParamSessionSetBudgetScope, false).
 		Do(h.sessionSetBudgetRun))
-	decls.Add(contracts.New("session", "set-mode").
+	decls.Add(contracts.New("session", "set-mode").Bound(MCPOperationTimeout).
 		Access("session", contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSetMode).
 		Param("name", clitext.CmdParamSessionName, true).
@@ -307,7 +307,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 	decls.Add(contracts.New("service", "restart").Access("service", contracts.LevelAdmin).
 		Help(clitext.CmdHelpServiceRestart).
 		Do(h.serviceRestartRun))
-	decls.Add(contracts.New("service", "update").Access("service", contracts.LevelAdmin).
+	decls.Add(contracts.New("service", "update").Bound(ServiceBuildTimeout).Access("service", contracts.LevelAdmin).
 		Help(clitext.CmdHelpServiceUpdate).
 		Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false).
 		Do(h.serviceUpdateRun))

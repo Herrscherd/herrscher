@@ -146,7 +146,7 @@ func (p sessionPRs) addTo(reg *cli.Registry) error {
 }
 
 func (p sessionPRs) openVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPROpen).
+	return contracts.New(nsSession, verbPR, verbPROpen).Bound(sessionPRForgeLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionPROpen).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -160,35 +160,35 @@ func (p sessionPRs) openVerb() (contracts.Cmd, error) {
 }
 
 func (p sessionPRs) statusVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRStatus).Reads().
+	return contracts.New(nsSession, verbPR, verbPRStatus).Bound(sessionPRForgeLimit).Reads().
 		Help(clitext.CmdHelpSessionPRStatus).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.status)
 }
 
 func (p sessionPRs) showVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRShow).Reads().
+	return contracts.New(nsSession, verbPR, verbPRShow).Bound(sessionPRForgeLimit).Reads().
 		Help(clitext.CmdHelpSessionPRShow).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.show)
 }
 
 func (p sessionPRs) checksVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRChecks).Reads().
+	return contracts.New(nsSession, verbPR, verbPRChecks).Bound(sessionPRForgeLimit).Reads().
 		Help(clitext.CmdHelpSessionPRChecks).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.checks)
 }
 
 func (p sessionPRs) commentsVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRComments).Reads().
+	return contracts.New(nsSession, verbPR, verbPRComments).Bound(sessionPRForgeLimit).Reads().
 		Help(clitext.CmdHelpSessionPRComments).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.comments)
 }
 
 func (p sessionPRs) replyVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRReply).
+	return contracts.New(nsSession, verbPR, verbPRReply).Bound(sessionPRForgeLimit).
 		Help(clitext.CmdHelpSessionPRReply).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).

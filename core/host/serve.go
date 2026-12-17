@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -37,15 +38,13 @@ type serviceUpdater struct {
 	lang     languageSource
 }
 
-const buildTimeout = 5 * time.Minute
-
 func (u serviceUpdater) Build(ctx context.Context, pull bool) (string, error) {
 	lang := clitext.CallerLanguage(ctx, u.lang)
 	src := u.st.SourceDir()
 	if src == "" {
 		return "", errSourceNotSet
 	}
-	ctx, cancel := context.WithTimeout(ctx, buildTimeout)
+	ctx, cancel := context.WithTimeout(ctx, manager.ServiceBuildTimeout)
 	defer cancel()
 	if pull {
 		if err := service.Pull(ctx, u.messages, lang, src); err != nil {

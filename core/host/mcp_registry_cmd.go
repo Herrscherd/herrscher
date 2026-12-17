@@ -156,7 +156,7 @@ func (r mcpRegistry) importVerb() (contracts.Cmd, error) {
 }
 
 func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verb).Access(nsMCP, contracts.LevelAdmin).
+	return contracts.New(nsMCP, verb).Bound(manager.MCPOperationTimeout).Access(nsMCP, contracts.LevelAdmin).
 		Help(help).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
 		ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).

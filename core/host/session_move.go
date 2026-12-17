@@ -192,7 +192,7 @@ type supervisorRestarter interface {
 }
 
 func sessionMoveVerb(deps moveDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbMove).
+	return contracts.New(nsSession, verbMove).Bound(moveWaitLimit+moveRunLimit).
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionMove).
 		Param(paramName, clitext.CmdParamSessionMoveName, true).

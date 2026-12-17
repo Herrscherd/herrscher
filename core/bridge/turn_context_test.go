@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -78,11 +77,13 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 }
 
 func TestTurnContextSizesTheSelfToolsDeclarationsWithoutInjectingThem(t *testing.T) {
-	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), selfTools: 9214}, "", i18n.English)
+	const declarationsBytes = 9214
+	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), selfTools: declarationsBytes}, "", i18n.English)
 	sizes := turn.sizes()
 	last := sizes[len(sizes)-1]
-	if last.Part != contracts.ContextSelfTools || last.Tokens != contextwindow.EstimateBytes(9214) {
-		t.Fatalf("sizes = %+v, want the self tools part last at %d tokens", sizes, contextwindow.EstimateBytes(9214))
+	const declarationsTokens = (declarationsBytes + 3) / 4
+	if last.Part != contracts.ContextSelfTools || last.Tokens != declarationsTokens {
+		t.Fatalf("sizes = %+v, want the self tools part last at %d tokens", sizes, declarationsTokens)
 	}
 	if turn.String() != "MEM" {
 		t.Fatalf("turn context = %q, want the declarations kept out of the prompt", turn.String())
@@ -254,7 +255,14 @@ func TestTurnBlockIsSizedAsItsOwnPart(t *testing.T) {
 	turn := contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane"}}
 	parts := composeTurnContext("", nil, affordances{log: testLogger()}, "", i18n.English).withTurn(&turn).sizes()
 	last := parts[len(parts)-1]
-	if last.Part != contracts.ContextTurn || last.Tokens != contextwindow.EstimateTokens(turnBlock(turn)) {
-		t.Fatalf("last size part = %+v, want the turn block", last)
+	const turnBlockBytes = len("<conversation>\n") +
+		len("Where: room.\n") +
+		len("Speaker: jane.\n") +
+		len("The turn ends with this reply: nothing keeps running in the background after it. "+
+			"Do the work now and report the result, or say what blocks you. Never announce work as \"started\" or \"in progress\" for later.") +
+		len("\n</conversation>")
+	const turnBlockTokens = (turnBlockBytes + 3) / 4
+	if last.Part != contracts.ContextTurn || last.Tokens != turnBlockTokens {
+		t.Fatalf("last size part = %+v, want the turn block at %d tokens", last, turnBlockTokens)
 	}
 }

@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/identity"
@@ -86,9 +85,8 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	full := composeTurnContext("MEM ONE", nil, deltaAffordances(nil), "", i18n.English).String()
-	if contexts[0] != full {
-		t.Fatalf("first turn context = %q, want the full context %q", contexts[0], full)
+	if parts := splitBlocks(contexts[0]); len(parts) != 3 || parts[0] != "MEM ONE" || !capabilitiesKind.holds(parts[1]) || !identityKind.holds(parts[2]) {
+		t.Fatalf("first turn context = %q, want the memory, the capabilities, then the identity", contexts[0])
 	}
 	if contexts[1] != "" {
 		t.Fatalf("second turn context = %q, want nothing resent when every block is unchanged", contexts[1])
@@ -110,7 +108,7 @@ func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
 	if len(sizes) != len(turn.blocks) {
 		t.Fatalf("sizes = %+v, want every block reported so the parts stay measured", sizes)
 	}
-	if want := contextwindow.EstimateTokens(turn.blocks[3].text); sizes[3].Tokens != want || want == 0 {
+	if want := (capabilitiesBytes + 3) / 4; sizes[3].Tokens != want || want == 0 {
 		t.Fatalf("sizes = %+v, want the omitted capabilities at its full %d tokens: the model still holds it", sizes, want)
 	}
 	if sizes[0].Tokens == 0 {

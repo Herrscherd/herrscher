@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
@@ -55,7 +54,7 @@ func TestContextProbeReportsTheSizesOfTheTurnThatWasSent(t *testing.T) {
 	if !strings.Contains(backend.contexts[0], "remembered fact") {
 		t.Fatalf("the turn did not send the recall: %q", backend.contexts[0])
 	}
-	want := contextwindow.EstimateTokens("remembered fact")
+	want := (len("remembered fact") + 3) / 4
 	if got := partTokens(answer.Injected, contracts.ContextMemory); got != want {
 		t.Fatalf("memory part = %d tokens, want %d, the size of the recall the turn sent", got, want)
 	}

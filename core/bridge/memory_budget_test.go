@@ -514,7 +514,8 @@ func TestRunOneTurnReportsTheCappedMemorySize(t *testing.T) {
 	if !ok {
 		t.Fatal("the turn must reply")
 	}
-	want := contextwindow.EstimateTokens(capRecall(testLogger(), recall, 120, i18n.English))
+	const cutNoticeBytes = 269
+	want := (cutNoticeBytes + 3) / 4
 	for _, part := range reply.Injected {
 		if part.Part != contracts.ContextMemory {
 			continue

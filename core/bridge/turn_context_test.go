@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -19,9 +20,18 @@ type stubMemory struct {
 	contracts.Orchestrator
 
 	recall string
+	nodes  []contracts.Node
 }
 
 func (m stubMemory) Context(context.Context) string { return m.recall }
+
+func (m stubMemory) ContextWithItems(context.Context) (string, []contracts.Node) {
+	return m.recall, m.nodes
+}
+
+func (m stubMemory) ContextForWithItems(context.Context, string, int) (string, []contracts.Node) {
+	return m.recall, m.nodes
+}
 
 func (stubMemory) Observe(context.Context, contracts.Prompt, string) error { return nil }
 
@@ -56,10 +66,10 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 	aff := affordances{log: testLogger(), caps: "  session: list"}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).sizes()
 	want := []contracts.InjectedPart{
-		{Part: contracts.ContextMemory, Tokens: contextwindow.EstimateTokens("MEM")},
+		{Part: contracts.ContextMemory, Tokens: (3 + 3) / 4},
 		{Part: contracts.ContextSkills, Tokens: 0},
 		{Part: contracts.ContextDelegation, Tokens: 0},
-		{Part: contracts.ContextCapabilities, Tokens: contextwindow.EstimateTokens(capabilitiesBlock(aff.caps))},
+		{Part: contracts.ContextCapabilities, Tokens: (1167 + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
 	if !slices.Equal(got, want) {
@@ -97,21 +107,33 @@ func TestTurnReplyWithNothingInjectedStillCarriesZeroSizes(t *testing.T) {
 }
 
 func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
-	sink := &recordSink{}
+	root := t.TempDir()
+	writeDemoSkill(t, root, "DEMO BODY\n")
+	eng := skills.NewEngine([]string{filepath.Join(root, ".testbackend", "skills")})
+	aff := affordances{
+		log:           testLogger(),
+		roster:        stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}},
+		caps:          "  session: list",
+		user:          identity.Identity{Name: "Jane Doe"},
+		skillMessages: newBridgeMessages(testLogger()),
+	}
 	recall := strings.Repeat("remembered fact ", 40)
-	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil,
-		affordances{log: testLogger()}, nil, 0); err != nil {
+	nodes := []contracts.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
+	sink := &recordSink{}
+	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng,
+		aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	reply := sink.events[len(sink.events)-1]
+	memoryItems := 3
 	want := []contracts.InjectedPart{
-		{Part: contracts.ContextMemory, Tokens: 160},
-		{Part: contracts.ContextSkills},
-		{Part: contracts.ContextDelegation},
-		{Part: contracts.ContextCapabilities},
-		{Part: contracts.ContextIdentity},
+		{Part: contracts.ContextMemory, Tokens: 640 / 4, Items: &memoryItems},
+		{Part: contracts.ContextSkills, Tokens: (198 + 3) / 4},
+		{Part: contracts.ContextDelegation, Tokens: (638 + 3) / 4},
+		{Part: contracts.ContextCapabilities, Tokens: (1167 + 3) / 4},
+		{Part: contracts.ContextIdentity, Tokens: (292 + 3) / 4},
 	}
-	if !reply.Done || !slices.Equal(reply.Injected, want) {
+	if !reply.Done || !reflect.DeepEqual(reply.Injected, want) {
 		t.Fatalf("reply injected = %+v (done %v), want %+v", reply.Injected, reply.Done, want)
 	}
 }

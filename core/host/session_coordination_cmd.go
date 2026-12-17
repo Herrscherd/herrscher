@@ -82,10 +82,14 @@ func (d coordinationVerbDeps) report(from, text string) string {
 }
 
 func (d coordinationVerbDeps) warnRefusal(from string, lang i18n.Language, key messageKey, params map[string]any, err error) {
-	warnTo(d.messages, d.warnings, lang, msgWarnCoordinationRefused, map[string]any{
-		nameParam:   from,
-		"Refusal":   d.messages.text(lang, key, params),
-		detailParam: localizeHostError(d.messages, d.cliMessages, lang, err),
+	warnCoordinationRefusal(d.messages, d.cliMessages, d.warnings, lang, from, d.messages.text(lang, key, params), err)
+}
+
+func warnCoordinationRefusal(messages *hostMessages, cliMessages *clitext.Messages, w io.Writer, lang i18n.Language, name, refusal string, err error) {
+	warnTo(messages, w, lang, msgWarnCoordinationRefused, map[string]any{
+		nameParam:   name,
+		"Refusal":   refusal,
+		detailParam: localizeHostError(messages, cliMessages, lang, err),
 	})
 }
 

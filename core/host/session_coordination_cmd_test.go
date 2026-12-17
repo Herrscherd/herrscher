@@ -308,13 +308,38 @@ func TestSessionCoordinationPublishesTheCommandEvents(t *testing.T) {
 }
 
 func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
-	h := newCoordinationHarness(t, failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no agent")}, nil, fixedLanguageSource(i18n.English))
-	input := contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}}
-	if _, err := h.reg.Run(h.ctx(t), []string{nsSession, verbDelegate}, input); err == nil {
-		t.Fatal("delegate succeeded, want a refusal")
+	tests := []struct {
+		name  string
+		coord failingCoord
+		verb  string
+		input contracts.Input
+		want  string
+	}{
+		{
+			name:  "delegate",
+			coord: failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no agent")},
+			verb:  verbDelegate,
+			input: contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}},
+			want:  "session \"lead\": delegate refused: no agent\n",
+		},
+		{
+			name:  "fanout partial failure",
+			coord: failingCoord{recordingCoord: &recordingCoord{}, spawned: []string{"scripter-w"}, err: errors.New("boom")},
+			verb:  verbFanout,
+			input: contracts.Input{Args: map[string]string{paramAgent: "scripter"}, Rest: []string{"t"}},
+			want:  "session \"lead\": partial fan-out: 1 launched: boom\n",
+		},
 	}
-	if got, want := h.warnings.String(), "session \"lead\": delegate refused: no agent\n"; got != want {
-		t.Fatalf("warnings = %q, want %q", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newCoordinationHarness(t, tt.coord, nil, fixedLanguageSource(i18n.English))
+			if _, err := h.reg.Run(h.ctx(t), []string{nsSession, tt.verb}, tt.input); err == nil {
+				t.Fatal("verb succeeded, want a refusal")
+			}
+			if got := h.warnings.String(); got != tt.want {
+				t.Fatalf("warnings = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

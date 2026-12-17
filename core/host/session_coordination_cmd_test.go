@@ -57,6 +57,7 @@ func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions 
 }
 
 func (h coordinationHarness) ctx(t *testing.T) context.Context {
+	t.Helper()
 	return context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("lead"))
 }
 

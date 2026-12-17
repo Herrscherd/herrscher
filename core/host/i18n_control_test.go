@@ -9,6 +9,10 @@ import (
 
 func TestEveryCommandTheHostRendersHasItsTextInEveryLanguage(t *testing.T) {
 	reg := operatorRegistryForTest(t)
+	texts, err := clitext.LoadHostTexts()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, lang := range i18n.Languages() {
 		if _, err := reg.Specs(lang); err != nil {
 			t.Fatalf("specs in %s: %v", lang, err)
@@ -21,14 +25,14 @@ func TestEveryCommandTheHostRendersHasItsTextInEveryLanguage(t *testing.T) {
 		if reg.Contributed(cmd.Path) {
 			continue
 		}
-		assertKeyTextInEveryLanguage(t, cmd.Help)
+		assertKeyTextInEveryLanguage(t, texts, cmd.Help)
 		for _, param := range cmd.Params {
-			assertKeyTextInEveryLanguage(t, param.Help)
+			assertKeyTextInEveryLanguage(t, texts, param.Help)
 		}
 	}
 }
 
-func assertKeyTextInEveryLanguage(t *testing.T, raw string) {
+func assertKeyTextInEveryLanguage(t *testing.T, texts clitext.HostTexts, raw string) {
 	t.Helper()
 	if raw == "" {
 		return
@@ -37,11 +41,7 @@ func assertKeyTextInEveryLanguage(t *testing.T, raw string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	missing, err := clitext.UntextedLanguages(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(missing) > 0 {
+	if missing := texts.Untexted(key); len(missing) > 0 {
 		t.Errorf("key %q has no text in %v", raw, missing)
 	}
 }

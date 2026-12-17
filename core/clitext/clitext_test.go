@@ -292,22 +292,23 @@ func TestTextFacadeRendersLikeAnOwner(t *testing.T) {
 	}
 }
 
-func TestUntextedLanguagesNamesEveryLanguageWithoutText(t *testing.T) {
-	missing, err := UntextedLanguages("cli.help.cmd.nothing.here")
+func TestUntextedNamesEveryLanguageWithoutText(t *testing.T) {
+	texts, err := LoadHostTexts()
 	if err != nil {
 		t.Fatal(err)
 	}
+	missing := texts.Untexted("cli.help.cmd.nothing.here")
 	if len(missing) != len(i18n.Languages()) {
-		t.Fatalf("UntextedLanguages = %v, want every language", missing)
+		t.Fatalf("Untexted = %v, want every language", missing)
 	}
 }
 
-func TestUntextedLanguagesIsEmptyForADeclaredKeyWithItsText(t *testing.T) {
-	missing, err := UntextedLanguages(CmdHelpMCPList)
+func TestUntextedIsEmptyForADeclaredKeyWithItsText(t *testing.T) {
+	texts, err := LoadHostTexts()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(missing) != 0 {
-		t.Fatalf("UntextedLanguages = %v, want none", missing)
+	if missing := texts.Untexted(CmdHelpMCPList); len(missing) != 0 {
+		t.Fatalf("Untexted = %v, want none", missing)
 	}
 }

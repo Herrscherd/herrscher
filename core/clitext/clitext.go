@@ -58,29 +58,16 @@ var (
 	ErrParamsMismatch = localized.ErrParamsMismatch
 )
 
-// UntextedLanguages returns the languages of the host catalog in which key has no text.
-func UntextedLanguages(key Key) ([]i18n.Language, error) {
-	texts, err := hostTexts()
-	if err != nil {
-		return nil, err
-	}
-	var missing []i18n.Language
-	for _, lang := range i18n.Languages() {
-		if _, found := texts[lang][string(key)]; !found {
-			missing = append(missing, lang)
-		}
-	}
-	return missing, nil
-}
+// HostTexts is the text of every key of the host catalog, by language.
+type HostTexts map[i18n.Language]map[string]i18n.Plurals
 
-var hostTexts = sync.OnceValues(buildHostTexts)
-
-func buildHostTexts() (map[i18n.Language]map[string]i18n.Plurals, error) {
+// LoadHostTexts reads the host catalog in every language. Its owner loads it once and passes it to each check.
+func LoadHostTexts() (HostTexts, error) {
 	host, err := fs.Sub(locales, "locales")
 	if err != nil {
 		return nil, fmt.Errorf("command line locales: %w", err)
 	}
-	texts := make(map[i18n.Language]map[string]i18n.Plurals, len(i18n.Languages()))
+	texts := make(HostTexts, len(i18n.Languages()))
 	for _, lang := range i18n.Languages() {
 		messages, err := i18n.Messages(lang, host)
 		if err != nil {
@@ -89,6 +76,17 @@ func buildHostTexts() (map[i18n.Language]map[string]i18n.Plurals, error) {
 		texts[lang] = messages
 	}
 	return texts, nil
+}
+
+// Untexted returns the languages of the host catalog in which key has no text.
+func (t HostTexts) Untexted(key Key) []i18n.Language {
+	var missing []i18n.Language
+	for _, lang := range i18n.Languages() {
+		if _, found := t[lang][string(key)]; !found {
+			missing = append(missing, lang)
+		}
+	}
+	return missing
 }
 
 func declaredKeys() map[Key][]string {

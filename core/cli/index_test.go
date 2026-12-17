@@ -10,6 +10,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
+func loadHostTexts(t *testing.T) clitext.HostTexts {
+	t.Helper()
+	texts, err := clitext.LoadHostTexts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return texts
+}
+
 func noopHandler(context.Context, contracts.Input) (contracts.Result, error) {
 	return contracts.Result{}, nil
 }
@@ -34,7 +43,7 @@ func mountedSessionList(t *testing.T) *Registry {
 
 func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
 	reg := mountedSessionList(t)
-	err := reg.Index().Check([][]string{{"session", "list"}})
+	err := reg.Index().Check([][]string{{"session", "list"}}, loadHostTexts(t))
 	if !errors.Is(err, errDuplicateCommand) {
 		t.Fatalf("Check = %v, want errDuplicateCommand", err)
 	}
@@ -42,7 +51,7 @@ func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
 
 func TestCheckRefusesAPathUnderAListedFamily(t *testing.T) {
 	reg := mountedSessionList(t)
-	err := reg.Index().Check([][]string{{"session"}})
+	err := reg.Index().Check([][]string{{"session"}}, loadHostTexts(t))
 	if !errors.Is(err, errDuplicateCommand) {
 		t.Fatalf("Check = %v, want errDuplicateCommand for a listed family", err)
 	}
@@ -50,7 +59,7 @@ func TestCheckRefusesAPathUnderAListedFamily(t *testing.T) {
 
 func TestCheckAcceptsDisjointPaths(t *testing.T) {
 	reg := mountedSessionList(t)
-	if err := reg.Index().Check([][]string{{"session", "send"}}); err != nil {
+	if err := reg.Index().Check([][]string{{"session", "send"}}, loadHostTexts(t)); err != nil {
 		t.Fatalf("Check = %v, want nil", err)
 	}
 }
@@ -148,28 +157,28 @@ func mountedLeafWithKeys(t *testing.T, help, param string) *Registry {
 
 func TestCheckAcceptsAMountedLeafWhoseKeysHaveTheirText(t *testing.T) {
 	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil); err != nil {
+	if err := reg.Index().Check(nil, loadHostTexts(t)); err != nil {
 		t.Fatalf("Check = %v, want nil", err)
 	}
 }
 
 func TestCheckRefusesAMountedLeafWithoutAKey(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "", clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil); !errors.Is(err, errMissingKey) {
+	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, errMissingKey) {
 		t.Fatalf("Check = %v, want errMissingKey", err)
 	}
 }
 
 func TestCheckRefusesAMountedLeafWhoseKeyIsNotDeclared(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "cli.help.cmd.probe.read", clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil); !errors.Is(err, clitext.ErrUndeclaredKey) {
+	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
 	}
 }
 
 func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
 	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, "cli.help.param.probe.name")
-	if err := reg.Index().Check(nil); !errors.Is(err, clitext.ErrUndeclaredKey) {
+	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
 	}
 }

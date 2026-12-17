@@ -111,7 +111,14 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 }
 
 func nothingInjected() []contracts.InjectedPart {
-	return composeTurnContext("", nil, affordances{log: testLogger()}, "", i18n.English).sizes()
+	noMemory := 0
+	return []contracts.InjectedPart{
+		{Part: contracts.ContextMemory, Items: &noMemory},
+		{Part: contracts.ContextSkills},
+		{Part: contracts.ContextDelegation},
+		{Part: contracts.ContextCapabilities},
+		{Part: contracts.ContextIdentity},
+	}
 }
 
 func TestTurnBlockRendersTheWholeConversation(t *testing.T) {

@@ -102,7 +102,8 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 }
 
 func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
-	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), caps: "  session: list"}, "", i18n.English)
+	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), caps: "  session: list"}, "", i18n.English).withMemoryItems(countOf(2))
+	turn.blocks[0].omitted = true
 	turn.blocks[1].omitted = true
 	turn.blocks[3].omitted = true
 	sizes := turn.sizes()
@@ -114,6 +115,9 @@ func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
 	}
 	if sizes[0].Tokens == 0 {
 		t.Fatalf("sizes = %+v, want the memory still sized", sizes)
+	}
+	if sizes[0].Items == nil || *sizes[0].Items != 2 {
+		t.Fatalf("sizes = %+v, want the omitted memory to keep its 2 items: the model still holds them", sizes)
 	}
 	if strings.Contains(turn.String(), "session: list") {
 		t.Fatalf("turn context = %q, want the omitted block left out of the prompt", turn.String())

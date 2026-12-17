@@ -181,8 +181,9 @@ func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
 		{Path: []string{"notes", "send"}, Connector: authz.ConnectorSend, Access: &contracts.Access{Level: contracts.LevelSend}},
 		{Path: []string{"notes", "change"}, Connector: authz.ConnectorAsk, Access: &contracts.Access{Level: contracts.LevelWrite}},
 		{Path: []string{"notes", "grant"}, Connector: authz.ConnectorOperatorOnly, Access: &contracts.Access{Level: contracts.LevelAdmin}},
+		{Path: []string{"session", "list"}, Access: &contracts.Access{Level: contracts.LevelAdmin}},
 	}
-	everything := []string{"notes change", "notes grant", "notes read", "notes send", "notes write"}
+	everything := []string{"notes change", "notes grant", "notes read", "notes send", "notes write", "session list"}
 	readOnly := []string{"notes read"}
 	agentReach := []string{"notes read", "notes send", "notes write"}
 	cases := []struct {
@@ -194,7 +195,7 @@ func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
 		{authz.Human(authz.RoleMember), readOnly},
 		{authz.Human(authz.RoleViewer), readOnly},
 		{authz.Agent(), agentReach},
-		{authz.Steward(), agentReach},
+		{authz.Steward(), []string{"notes read", "notes send", "notes write", "session list"}},
 		{authz.Human(authz.RoleNone), nil},
 	}
 	for _, tc := range cases {
@@ -205,7 +206,7 @@ func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
 	}
 }
 
-func TestRoleShowOnTheLocalPathClassesAHostedReadVerb(t *testing.T) {
+func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -231,5 +232,9 @@ func TestRoleShowOnTheLocalPathClassesAHostedReadVerb(t *testing.T) {
 	runs := out[:strings.LastIndex(out, "\n")]
 	if !strings.Contains(runs, "notes get") {
 		t.Fatalf("role show lists %q as not run by a member, want the hosted read verb among the runs:\n%s", "notes get", out)
+	}
+	never := out[strings.LastIndex(out, "\n")+1:]
+	if !strings.Contains(never, "notes put") {
+		t.Fatalf("role show lists %q as run or silent for a member, want the hosted write verb among the never runs:\n%s", "notes put", out)
 	}
 }

@@ -10,18 +10,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-const healthFamily = "health"
-
-func mountHealth(reg *cli.Registry, source *healthSource) error {
-	leaf, err := healthNode(source)
-	if err != nil {
-		return err
-	}
-	return reg.Mount(contracts.Native(), leaf)
-}
+const healthName = "health"
 
 func healthNode(source *healthSource) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(healthFamily)
+	name, err := contracts.ParseName(healthName)
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}

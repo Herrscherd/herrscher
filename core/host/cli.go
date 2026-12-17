@@ -77,11 +77,14 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	verbs.Add(whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState))
 	verbs.Add(commandsVerb(sessions.cliMessages, options.live.Get, reg))
 	verbs.Add(usageVerb(options.usage))
-	err := verbs.AddTo(reg)
+	if err := verbs.AddTo(reg); err != nil {
+		return err
+	}
+	healthLeaf, err := healthNode(options.health)
 	if err != nil {
 		return err
 	}
-	return mountHealth(reg, options.health)
+	return reg.Mount(contracts.Native(), healthLeaf)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {

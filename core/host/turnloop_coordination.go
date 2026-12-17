@@ -103,11 +103,7 @@ func coordinationRefusal(messages *hostMessages, lang i18n.Language, key message
 }
 
 func (d *sessionDriver) logRefusal(refusal string, err error) {
-	warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnCoordinationRefused, map[string]any{
-		nameParam:   d.name,
-		"Refusal":   refusal,
-		detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err),
-	})
+	warnCoordinationRefusal(d.messages, d.cliMessages, d.warnings, d.textLanguage()(), d.name, refusal, err)
 }
 
 func (d *sessionDriver) partialFanOutStatus(launched int, err error) string {

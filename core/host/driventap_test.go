@@ -40,7 +40,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	gw := &fanRecorder{}
 	gw.feed("ping")
 	got := make(chan contracts.Event, 8)
-	go runSessionIdentified(ctx, sessionTab, name, "", []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, acc, "", nil, nil, sessionSink{},
+	go runSessionIdentified(ctx, sessionTab, name, "", []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, acc, "", nil, sessionSink{},
 		eventTap(func(_ string, e contracts.Event) { got <- e }, name),
 		sessionIdentity{}, nil, nil, io.Discard)
 

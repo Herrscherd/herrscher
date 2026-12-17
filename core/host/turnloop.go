@@ -124,8 +124,6 @@ type sessionDriver struct {
 
 	metrics *metrics.Registry
 
-	coordinator contracts.Coordinator
-
 	sink sessionSink
 
 	emitTap func(contracts.Event)

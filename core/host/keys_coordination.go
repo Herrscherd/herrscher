@@ -18,7 +18,6 @@ const (
 	msgCoordinationRefused             messageKey = "coordination.refused"
 	msgCoordinationReportDelivered     messageKey = "coordination.report_delivered"
 	msgCoordinationReportRefused       messageKey = "coordination.report_refused"
-	msgCoordinationRouteMalformed      messageKey = "coordination.route_malformed"
 	msgCoordinationRouteRefused        messageKey = "coordination.route_refused"
 	msgCoordinationRouted              messageKey = "coordination.routed"
 	msgCoordinationSealRefused         messageKey = "coordination.seal_refused"

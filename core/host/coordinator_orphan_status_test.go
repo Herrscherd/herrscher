@@ -1,16 +1,12 @@
 package host
 
 import (
-	"context"
 	"errors"
-	"io"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -28,15 +24,9 @@ func TestDelegateStatusCarriesTheWholeOrphanNotice(t *testing.T) {
 		t.Run(tests[index].name, func(t *testing.T) {
 			c := orphanCoordinator(&fakeCloser{err: errCloseRefused}, fakeAgents{known: map[string]bool{"scripter": true}},
 				[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
-			d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-			d.operator = fixedLanguageSource(tests[index].lang)
-			d.coordinator = c
-			var emitted []contracts.Event
-			d.emitTap = func(e contracts.Event) { emitted = append(emitted, e) }
 
-			d.delegateTask(cancelledContext(), "scripter", "écris le module")
+			status, _ := verbOutcome(t, tests[index].lang, c, verbDelegate, delegateInput())
 
-			status := firstStatusText(emitted)
 			if !strings.Contains(status, tests[index].want) {
 				t.Fatalf("status %q does not name the orphan %q", status, tests[index].want)
 			}
@@ -46,11 +36,6 @@ func TestDelegateStatusCarriesTheWholeOrphanNotice(t *testing.T) {
 		})
 	}
 }
-
-const (
-	statusLeakPath   = "/srv/private/repo"
-	statusLeakSecret = "token=sk-SECRET-123"
-)
 
 func TestRefusalStatusNeverCarriesRawCauses(t *testing.T) {
 	languages := []struct {
@@ -63,7 +48,7 @@ func TestRefusalStatusNeverCarriesRawCauses(t *testing.T) {
 	}
 	for _, language := range languages {
 		t.Run(language.name+" ordinary delegation error", func(t *testing.T) {
-			status := delegateStatusWith(language.lang, &erroringCoord{err: errors.New("git " + statusLeakPath + " " + statusLeakSecret)})
+			status, _ := verbOutcome(t, language.lang, &erroringCoord{err: errors.New("git " + statusLeakPath + " " + statusLeakSecret)}, verbDelegate, delegateInput())
 			assertNoRawCause(t, status)
 			if status != language.label {
 				t.Fatalf("public status = %q, want the fixed label %q", status, language.label)
@@ -71,8 +56,8 @@ func TestRefusalStatusNeverCarriesRawCauses(t *testing.T) {
 		})
 		t.Run(language.name+" orphan with a failing rollback", func(t *testing.T) {
 			closer := &fakeCloser{err: errors.New("close " + statusLeakPath + " " + statusLeakSecret)}
-			status := delegateStatusWith(language.lang, orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
-				[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}))
+			status, _ := verbOutcome(t, language.lang, orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
+				[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}), verbDelegate, delegateInput())
 			assertNoRawCause(t, status)
 			if !strings.Contains(status, "lead-scripter") || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
 				t.Fatalf("public status %q does not carry the orphan notice", status)
@@ -83,14 +68,13 @@ func TestRefusalStatusNeverCarriesRawCauses(t *testing.T) {
 
 func TestEveryCoordinationStatusNamesTheOrphan(t *testing.T) {
 	launches := []struct {
-		name   string
-		launch func(context.Context, *sessionDriver)
+		name  string
+		verb  string
+		input contracts.Input
 	}{
-		{name: "handoff", launch: func(ctx context.Context, d *sessionDriver) { d.handoffTask(ctx, "scripter", "écris le module") }},
-		{name: "route", launch: func(ctx context.Context, d *sessionDriver) { d.routeTask(ctx, "", "écris le module") }},
-		{name: "fanout", launch: func(ctx context.Context, d *sessionDriver) {
-			d.launchCohort(ctx, "scripter", []string{"écris le module"})
-		}},
+		{name: "relay", verb: verbRelay, input: delegateInput()},
+		{name: "route", verb: verbRoute, input: contracts.Input{Args: map[string]string{paramTask: "écris le module"}}},
+		{name: "fanout", verb: verbFanout, input: fanOutInput()},
 	}
 	languages := []struct {
 		name string
@@ -108,8 +92,8 @@ func TestEveryCoordinationStatusNamesTheOrphan(t *testing.T) {
 					known:  map[string]bool{"scripter": true},
 					roster: []agent.Agent{{Name: "scripter", Tags: []string{"module"}}},
 				}
-				status := statusAfter(language.lang, orphanCoordinator(closer, agents,
-					[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}), launch.launch)
+				status, _ := verbOutcome(t, language.lang, orphanCoordinator(closer, agents,
+					[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}), launch.verb, launch.input)
 
 				assertNoRawCause(t, status)
 				if !strings.Contains(status, language.want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
@@ -118,38 +102,4 @@ func TestEveryCoordinationStatusNamesTheOrphan(t *testing.T) {
 			})
 		}
 	}
-}
-
-func delegateStatusWith(lang i18n.Language, coordinator contracts.Coordinator) string {
-	return statusAfter(lang, coordinator, func(ctx context.Context, d *sessionDriver) {
-		d.delegateTask(ctx, "scripter", "écris le module")
-	})
-}
-
-func statusAfter(lang i18n.Language, coordinator contracts.Coordinator, launch func(context.Context, *sessionDriver)) string {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-	d.operator = fixedLanguageSource(lang)
-	d.coordinator = coordinator
-	var emitted []contracts.Event
-	d.emitTap = func(e contracts.Event) { emitted = append(emitted, e) }
-
-	launch(cancelledContext(), d)
-
-	return firstStatusText(emitted)
-}
-
-func assertNoRawCause(t *testing.T, status string) {
-	t.Helper()
-	if strings.Contains(status, statusLeakPath) || strings.Contains(status, statusLeakSecret) {
-		t.Fatalf("public status %q carries the raw cause", status)
-	}
-}
-
-func firstStatusText(events []contracts.Event) string {
-	for index := range events {
-		if events[index].T == eventwire.EventStatus {
-			return events[index].Text
-		}
-	}
-	return ""
 }

@@ -24,11 +24,11 @@ type sessionIdentity struct {
 }
 
 // RunSession drives a session without a declared identity until ctx is done.
-func RunSession(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, m *metrics.Registry, coord contracts.Coordinator, sink sessionSink, gate budgetGate, warnings io.Writer) {
-	runSessionIdentified(ctx, sessions, name, channel, gws, acc, participants, m, coord, sink, nil, sessionIdentity{}, nil, gate, warnings)
+func RunSession(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, m *metrics.Registry, sink sessionSink, gate budgetGate, warnings io.Writer) {
+	runSessionIdentified(ctx, sessions, name, channel, gws, acc, participants, m, sink, nil, sessionIdentity{}, nil, gate, warnings)
 }
 
-func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, registry *metrics.Registry, coord contracts.Coordinator, sink sessionSink, emit func(contracts.Event), identity sessionIdentity, desk *approvalDesk, gate budgetGate, warnings io.Writer) {
+func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, registry *metrics.Registry, sink sessionSink, emit func(contracts.Event), identity sessionIdentity, desk *approvalDesk, gate budgetGate, warnings io.Writer) {
 	defer closeRead(acc)
 	approvals := bridgeApprovals{messages: sessions.messages, lang: identity.operator}
 	if desk != nil {
@@ -51,7 +51,6 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.fileSenders = sessions.fileSenders
 	driver.participants = participants
 	driver.metrics = registry
-	driver.coordinator = coord
 	driver.sink = sink
 	driver.emitTap = emit
 	driver.terms = identity.terms

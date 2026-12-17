@@ -95,28 +95,6 @@ func (identitySeedBackend) Respond(_ context.Context, _ contracts.Prompt, onEven
 }
 func (identitySeedBackend) Close() error { return nil }
 
-type delegateSeedBackend struct{}
-
-func (delegateSeedBackend) Respond(_ context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
-	return "Je délègue.\n⟢ delegate: roblox-scripter -> Inspecte PlayerNameTags en lecture seule.", nil
-}
-func (delegateSeedBackend) Close() error { return nil }
-
-type reentrantSeedCoordinator struct {
-	*recordingCoord
-
-	hub *hub
-}
-
-func (c *reentrantSeedCoordinator) Delegate(_ context.Context, req contracts.DelegateRequest) (string, error) {
-	if !c.hub.dispatchMu.TryLock() {
-		return "", errors.New("session seed retained dispatchMu during nested coordination")
-	}
-	c.hub.dispatchMu.Unlock()
-	c.delegates = append(c.delegates, req)
-	return "orchestrator-roblox-scripter-9", nil
-}
-
 func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contracts.Event, context.Context) {
 	t.Helper()
 	approvalTab := newApprovalTable(io.Discard)
@@ -222,83 +200,6 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 		t.Fatalf("socket seed response = %+v", response)
 	}
 	assertSeedEventIdentity(t, *events, sess, socketTurnID)
-}
-
-func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	approvalTab := newApprovalTable(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-
-	partDir := t.TempDir()
-	isolateSeedAgent(t, partDir, "orchestrator")
-	statePath := filepath.Join(partDir, "state.json")
-	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{
-		Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator",
-	}, nil); err != nil {
-		t.Fatal(err)
-	}
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, "", nil, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, noConnectorVerbs)
-	h.runtime = isolatedRuntimeDir(t)
-	coord := &reentrantSeedCoordinator{recordingCoord: &recordingCoord{}, hub: h}
-	h.coordinator = coord
-	h.desk = hubDesk(st, approvalTab, sessionTab)
-
-	var events []contracts.Event
-	h.eventPublisher = func(_ string, event contracts.Event) {
-		events = append(events, event)
-	}
-	h.seedBackend = func(context.Context, state.Session) (contracts.Backend, error) {
-		return delegateSeedBackend{}, nil
-	}
-
-	reply, err := cli.Plain(h.Dispatch(WithLocalOperator(ctx), []string{
-		"session", "seed",
-		"--name", "orchestrator",
-		"--task", "Délègue une inspection strictement en lecture seule.",
-		"--turn-id", "turn-live-safe",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if reply != "Je délègue.\n⟢ delegate: roblox-scripter -> Inspecte PlayerNameTags en lecture seule." {
-		t.Fatalf("seed reply = %q", reply)
-	}
-	if len(coord.delegates) != 1 {
-		t.Fatalf("delegate calls = %+v, want exactly one", coord.delegates)
-	}
-
-	var terminal *contracts.Event
-	for i := range events {
-		if events[i].T == eventwire.EventReply && events[i].Done {
-			terminal = &events[i]
-		}
-	}
-	if terminal == nil || terminal.Coordination == nil {
-		t.Fatalf("terminal seed event coordination = %+v, want delegated outcome", terminal)
-	}
-	if terminal.Coordination.Kind != "delegated" ||
-		terminal.Coordination.SourceSession != "orchestrator" ||
-		terminal.Coordination.TargetSession != "orchestrator-roblox-scripter-9" ||
-		terminal.Coordination.Agent != "roblox-scripter" {
-		t.Fatalf("terminal coordination = %+v", terminal.Coordination)
-	}
-
-	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "orchestrator"), 0)
-	if len(transcript) != 2 ||
-		transcript[0].Role != "user" ||
-		transcript[0].Text != "Délègue une inspection strictement en lecture seule." ||
-		transcript[1].Role != "assistant" ||
-		transcript[1].Text != reply {
-		t.Fatalf("daemon seed transcript = %+v, want exact user/assistant turn", transcript)
-	}
 }
 
 func TestSeedCommandSocketReportsInvalidTurnIDClearly(t *testing.T) {

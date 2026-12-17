@@ -1,7 +1,6 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -9,7 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,7 +25,8 @@ func (c *partialFanOutCoord) FanOut(context.Context, contracts.FanOutRequest) ([
 type refusalCase struct {
 	name    string
 	coord   contracts.Coordinator
-	launch  func(context.Context, *sessionDriver)
+	verb    string
+	input   contracts.Input
 	english string
 	french  string
 }
@@ -34,46 +34,50 @@ type refusalCase struct {
 func refusalCases(cause error) []refusalCase {
 	return []refusalCase{
 		{
-			name:    "handoff",
+			name:    "relay",
 			coord:   &erroringCoord{err: cause},
-			launch:  func(ctx context.Context, d *sessionDriver) { d.handoffTask(ctx, "scripter", "écris le module") },
+			verb:    verbRelay,
+			input:   contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "écris le module"}},
 			english: "handoff refused",
 			french:  "passation refusée",
 		},
 		{
-			name:    "report",
+			name:    "done",
 			coord:   &erroringCoord{err: cause},
-			launch:  func(ctx context.Context, d *sessionDriver) { d.reportDone(ctx, "fini") },
+			verb:    verbDone,
+			input:   contracts.Input{Args: map[string]string{paramSummary: "fini"}},
 			english: "report refused",
 			french:  "report refusé",
 		},
 		{
 			name:    "route",
 			coord:   &erroringCoord{err: cause},
-			launch:  func(ctx context.Context, d *sessionDriver) { d.routeTask(ctx, "", "écris le module") },
+			verb:    verbRoute,
+			input:   contracts.Input{Args: map[string]string{paramTask: "écris le module"}},
 			english: "route refused",
 			french:  "routage refusé",
 		},
 		{
 			name:    "seal",
 			coord:   &erroringCoord{err: cause},
-			launch:  func(ctx context.Context, d *sessionDriver) { d.sealCohort(ctx, 4) },
+			verb:    verbSeal,
+			input:   contracts.Input{Args: map[string]string{paramExpect: "4"}},
 			english: "seal refused",
 			french:  "scellement refusé",
 		},
 		{
 			name:    "merge",
 			coord:   &erroringCoord{err: cause},
-			launch:  func(ctx context.Context, d *sessionDriver) { d.mergeWorker(ctx, "worker-1") },
+			verb:    verbMerge,
+			input:   contracts.Input{Args: map[string]string{paramWorker: "worker-1"}},
 			english: "merge refused",
 			french:  "fusion refusée",
 		},
 		{
-			name:  "partial fan-out keeps the launched count",
-			coord: &partialFanOutCoord{erroringCoord: erroringCoord{err: cause}, spawned: []string{"scripter-1"}},
-			launch: func(ctx context.Context, d *sessionDriver) {
-				d.launchCohort(ctx, "scripter", []string{"écris le module"})
-			},
+			name:    "partial fan-out keeps the launched count",
+			coord:   &partialFanOutCoord{erroringCoord: erroringCoord{err: cause}, spawned: []string{"scripter-1"}},
+			verb:    verbFanout,
+			input:   contracts.Input{Args: map[string]string{paramAgent: "scripter"}, Rest: []string{"écris le module"}},
 			english: "partial fan-out: 1 launched",
 			french:  "lancement incomplet : 1 lancé",
 		},
@@ -93,7 +97,7 @@ func TestCoordinationStatusesNeverCarryTheRawCause(t *testing.T) {
 	for _, tc := range refusalCases(cause) {
 		for _, language := range languages {
 			t.Run(tc.name+" "+language.name, func(t *testing.T) {
-				status := statusAfter(language.lang, tc.coord, tc.launch)
+				status, _ := verbOutcome(t, language.lang, tc.coord, tc.verb, tc.input)
 
 				assertNoRawCause(t, status)
 				if want := language.label(tc); status != want {
@@ -117,7 +121,7 @@ func TestCoordinationRefusalCauseReachesTheWarningsLog(t *testing.T) {
 	for _, tc := range refusalCases(cause) {
 		for _, language := range languages {
 			t.Run(tc.name+" "+language.name, func(t *testing.T) {
-				logged := warningsAfter(language.lang, tc.coord, tc.launch)
+				_, logged := verbOutcome(t, language.lang, tc.coord, tc.verb, tc.input)
 
 				if !strings.Contains(logged, language.label(tc)) {
 					t.Fatalf("warnings log %q does not name the refusal %q", logged, language.label(tc))
@@ -134,9 +138,7 @@ func TestDelegationRefusalCauseReachesTheWarningsLog(t *testing.T) {
 	closer := &fakeCloser{err: errors.New("close " + statusLeakPath + " " + statusLeakSecret)}
 	coord := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
 		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
-	logged := warningsAfter(i18n.English, coord, func(ctx context.Context, d *sessionDriver) {
-		d.delegateTask(ctx, "scripter", "écris le module")
-	})
+	_, logged := verbOutcome(t, i18n.English, coord, verbDelegate, delegateInput())
 
 	if !strings.Contains(logged, statusLeakPath) || !strings.Contains(logged, statusLeakSecret) {
 		t.Fatalf("warnings log %q does not keep the orphan's rollback cause", logged)
@@ -156,14 +158,12 @@ func TestPartialFanOutWithAnOrphanKeepsTheLaunchedCount(t *testing.T) {
 		lang   i18n.Language
 		prefix string
 	}{
-		{name: "english", lang: i18n.English, prefix: `partial fan-out: 1 launched, then session "lead-scripter" is still running`},
-		{name: "french", lang: i18n.French, prefix: `lancement incomplet : 1 lancé, puis la session "lead-scripter" reste en marche`},
+		{name: "english", lang: i18n.English, prefix: `partial fan-out: 1 launched, then session "lead-scripter"`},
+		{name: "french", lang: i18n.French, prefix: `lancement incomplet : 1 lancé, puis la session "lead-scripter"`},
 	}
 	for _, language := range languages {
 		t.Run(language.name, func(t *testing.T) {
-			status := statusAfter(language.lang, coord, func(ctx context.Context, d *sessionDriver) {
-				d.launchCohort(ctx, "scripter", []string{"écris le module"})
-			})
+			status, _ := verbOutcome(t, language.lang, coord, verbFanout, fanOutInput())
 
 			assertNoRawCause(t, status)
 			if !strings.HasPrefix(status, language.prefix) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
@@ -185,16 +185,18 @@ func TestOrphanReportStatusKeepsTheCloseCommand(t *testing.T) {
 	for _, language := range languages {
 		t.Run(language.name, func(t *testing.T) {
 			cause := &orphanReportError{messages: newHostMessages(), Session: "lead-scripter"}
-			var summary string
-			status := statusAfter(language.lang, &erroringCoord{err: cause}, func(ctx context.Context, d *sessionDriver) {
-				summary = d.reportDone(ctx, "fini").Summary
-			})
+			h := newCoordinationHarness(t, &erroringCoord{err: cause}, nil, fixedLanguageSource(language.lang))
+			if _, err := h.reg.Run(h.ctx(t), []string{nsSession, verbDone}, contracts.Input{Args: map[string]string{paramSummary: "fini"}}); err == nil {
+				t.Fatal("done succeeded, want a refusal")
+			}
+			status := firstStatusText(h.events.all())
 
 			if !strings.HasPrefix(status, language.want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
 				t.Fatalf("public status %q does not name the orphan and its close command", status)
 			}
-			if summary != status {
-				t.Fatalf("summary = %q, want the public status %q", summary, status)
+			events := h.events.all()
+			if len(events) < 2 || events[1].Coordination == nil || events[1].Coordination.Summary != status {
+				t.Fatalf("report_failed summary does not match the public status %q", status)
 			}
 		})
 	}
@@ -222,11 +224,40 @@ func TestCohortStatusesAgreeInNumber(t *testing.T) {
 	}
 }
 
-func warningsAfter(lang i18n.Language, coordinator contracts.Coordinator, launch func(context.Context, *sessionDriver)) string {
-	var warnings bytes.Buffer
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, &warnings)
-	d.operator = fixedLanguageSource(lang)
-	d.coordinator = coordinator
-	launch(cancelledContext(), d)
-	return warnings.String()
+func verbOutcome(t *testing.T, lang i18n.Language, coord contracts.Coordinator, verb string, input contracts.Input) (string, string) {
+	t.Helper()
+	h := newCoordinationHarness(t, coord, nil, fixedLanguageSource(lang))
+	if _, err := h.reg.Run(h.ctx(t), []string{nsSession, verb}, input); err == nil {
+		t.Fatalf("%s succeeded, want a refusal", verb)
+	}
+	return firstStatusText(h.events.all()), h.warnings.String()
+}
+
+func delegateInput() contracts.Input {
+	return contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "écris le module"}}
+}
+
+func fanOutInput() contracts.Input {
+	return contracts.Input{Args: map[string]string{paramAgent: "scripter"}, Rest: []string{"écris le module"}}
+}
+
+func assertNoRawCause(t *testing.T, status string) {
+	t.Helper()
+	if strings.Contains(status, statusLeakPath) || strings.Contains(status, statusLeakSecret) {
+		t.Fatalf("public status %q carries the raw cause", status)
+	}
+}
+
+const (
+	statusLeakPath   = "/srv/private/repo"
+	statusLeakSecret = "token=sk-SECRET-123"
+)
+
+func firstStatusText(events []contracts.Event) string {
+	for index := range events {
+		if events[index].T == eventwire.EventStatus && events[index].Text != "" {
+			return events[index].Text
+		}
+	}
+	return ""
 }

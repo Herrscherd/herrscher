@@ -33,7 +33,6 @@ type oneShotSeedRuntime struct {
 	cliMessages     *clitext.Messages
 	warnings        io.Writer
 	sessionLanguage func(name string) languageSource
-	coordinator     contracts.Coordinator
 	publish         func(session string, event contracts.Event)
 	record          func(session string, entry state.TranscriptEntry) error
 	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
@@ -82,10 +81,7 @@ func oneShotSeedRuntimeFrom(ctx context.Context, messages *hostMessages, cliMess
 type seedCommandForwarder func(context.Context, string, []string) (string, bool, error)
 
 func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, task, turnID string, runtime oneShotSeedRuntime, coord contracts.Coordinator, layout RuntimeLayout, instID string, forward seedCommandForwarder) (string, error) {
-	if runtime.coordinator == nil {
-		runtime.coordinator = coord
-	}
-	if runtime.coordinator == nil && forward != nil {
+	if coord == nil && forward != nil {
 		argv := append([]string{nsSession, verbSeed, "--name", name}, cli.FlagArg("task", task)...)
 		argv = append(argv, "--turn-id", turnID)
 		if runtime.timeout > 0 {
@@ -200,9 +196,6 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	if err := seedReplyError(ok, bridgeRunErr); err != nil {
 		return "", err
 	}
-	if runtime.coordinator != nil {
-		coordinateSeedReply(seedCtx, driver, runtime.coordinator, turnID, reply)
-	}
 	consolidateOneShot(ctx, orch, gate, sess, runtime.messages, runtime.warnings, runtime.languageOf(sess))
 	return reply, nil
 }
@@ -231,15 +224,6 @@ func seedReplyError(ok bool, bridgeRunErr error) error {
 		return bridgeRunErr
 	}
 	return nil
-}
-
-func coordinateSeedReply(ctx context.Context, driver *sessionDriver, coordinator contracts.Coordinator, turnID, reply string) {
-	driver.coordinator = coordinator
-	driver.activeTurnID = turnID
-	if coordination := driver.maybeCoordinate(ctx, reply); coordination != nil {
-		driver.fanOut(ctx, contracts.Event{T: eventwire.EventReply, Done: true, Text: reply, Coordination: coordination})
-	}
-	driver.activeTurnID = ""
 }
 
 func awaitOneShotWrites(messages *hostMessages, persists *persistWrites, warnings io.Writer, lang languageSource) {

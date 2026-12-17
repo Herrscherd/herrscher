@@ -9,10 +9,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/trailer"
 )
 
 type roleCreator struct {
@@ -357,29 +355,6 @@ func TestDelegateAndFanOutRefuseAnEmptyAgentNameBeforeCreatingAnything(t *testin
 	}
 }
 
-func TestParseRouteRoleReadsTheRoleAndTheMission(t *testing.T) {
-	cases := []struct {
-		name, reply, role, mission string
-		ok                         bool
-	}{
-		{"simple", "ok\n⟢ route/research: écris le module", "research", "écris le module", true},
-		{"spaced", "⟢ route/ research :   mission espacée  ", "research", "mission espacée", true},
-		{"missing colon", "⟢ route/research mission", "", "", false},
-		{"empty role", "⟢ route/: mission", "", "", false},
-		{"empty mission", "⟢ route/research:", "", "", false},
-		{"plain route is not a role route", "⟢ route: research: mission", "", "", false},
-		{"not last line", "⟢ route/research: x\ndu texte après", "", "", false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			role, mission, ok := parseRouteRole(tc.reply)
-			if ok != tc.ok || role != tc.role || mission != tc.mission {
-				t.Fatalf("parseRouteRole(%q) = %q, %q, %v; want %q, %q, %v", tc.reply, role, mission, ok, tc.role, tc.mission, tc.ok)
-			}
-		})
-	}
-}
-
 func TestSplitAgentRoleTakesTheRoleFromTheSlashOrTheField(t *testing.T) {
 	cases := []struct {
 		toAgent, role, name, wantRole string
@@ -594,101 +569,4 @@ func TestRosterAgentsListsOneRowPerReadableRole(t *testing.T) {
 			t.Fatalf("row %d = %+v, want %+v", idx, rows[idx], want[idx])
 		}
 	}
-}
-
-func TestDriverRoutesARoleTrailerWithItsRole(t *testing.T) {
-	rc := &recordingCoord{}
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "voici mon plan\n⟢ route/research: un module réseau")
-	if len(rc.routes) != 1 {
-		t.Fatalf("Route calls = %d, want 1", len(rc.routes))
-	}
-	if rc.routes[0].Role != "research" || rc.routes[0].Task != "un module réseau" {
-		t.Fatalf("Route req = %+v, want role research and the mission", rc.routes[0])
-	}
-}
-
-func TestDriverKeepsThePlainRouteTrailerWithoutRole(t *testing.T) {
-	rc := &recordingCoord{}
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "voici mon plan\n⟢ route: un module réseau")
-	if len(rc.routes) != 1 || rc.routes[0].Role != "" || rc.routes[0].Task != "un module réseau" {
-		t.Fatalf("plain route req = %+v, want no role", rc.routes)
-	}
-}
-
-func TestDriverPassesTheAgentAndItsRoleRawToTheCoordinator(t *testing.T) {
-	rc := &recordingCoord{}
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/research "+trailer.Separator+" lis le dépôt")
-	if len(rc.delegates) != 1 {
-		t.Fatalf("Delegate calls = %d, want 1", len(rc.delegates))
-	}
-	if got := rc.delegates[0]; got.ToAgent != "scripter/research" || got.Role != "" || got.Task != "lis le dépôt" {
-		t.Fatalf("Delegate req = %+v, want the raw agent/role and no role field", got)
-	}
-}
-
-func TestDriverPassesTheRoleOfAFanOutRawToTheCoordinator(t *testing.T) {
-	rc := &recordingCoord{}
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/research "+trailer.Separator+" a ;; b")
-	if len(rc.fanouts) != 1 {
-		t.Fatalf("FanOut calls = %d, want 1", len(rc.fanouts))
-	}
-	if got := rc.fanouts[0]; got.ToAgent != "scripter/research" || got.Role != "" || len(got.Tasks) != 2 {
-		t.Fatalf("FanOut req = %+v, want the raw agent/role, no role field, two tasks", got)
-	}
-}
-
-func TestDriverRefusesAnEmptySlashRoleBeforeCreatingAnything(t *testing.T) {
-	cr := &roleCreator{}
-	var seeded []string
-	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
-		leadForRoles(), &seeded)
-	var shown []contracts.Event
-	d := &sessionDriver{
-		messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: c,
-		emitTap: func(ev contracts.Event) { shown = append(shown, ev) },
-	}
-
-	ev := d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/ "+trailer.Separator+" lis le dépôt")
-	if ev == nil || ev.Kind != "delegate_failed" || ev.Summary != "delegate refused" {
-		t.Fatalf("delegate to scripter/ = %+v, want a delegate_failed event with the public label", ev)
-	}
-	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/ "+trailer.Separator+" a ;; b")
-	if len(cr.specs) != 0 || len(seeded) != 0 {
-		t.Fatalf("refused trailers must create nothing: specs %d seeded %v", len(cr.specs), seeded)
-	}
-	if !statusTextIs(shown, "partial fan-out: 0 launched") {
-		t.Fatalf("the refused fanout does not show its public status: %+v", shown)
-	}
-}
-
-func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
-	for _, reply := range []string{"⟢ route/: m", "⟢ route/research", "⟢ route/research:"} {
-		rc := &recordingCoord{}
-		var shown []contracts.Event
-		d := &sessionDriver{
-			messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc,
-			emitTap: func(ev contracts.Event) { shown = append(shown, ev) },
-		}
-		d.maybeCoordinate(context.Background(), "voici.\n"+reply)
-		if len(rc.routes) != 0 {
-			t.Fatalf("%q: Route calls = %d, want 0", reply, len(rc.routes))
-		}
-		if !statusTextIs(shown, d.hostText(msgCoordinationRouteMalformed, nil)) {
-			t.Fatalf("%q: no visible route_malformed status in %+v", reply, shown)
-		}
-	}
-}
-
-func statusTextIs(events []contracts.Event, text string) bool {
-	for i := range events {
-		if events[i].Text == text {
-			return true
-		}
-	}
-	return false
 }

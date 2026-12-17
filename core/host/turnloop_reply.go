@@ -17,7 +17,6 @@ import (
 func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event, turnStart time.Time, live int, files outbox.Frame) {
 	d.exportTurn(ctx, exportOutcome(event.Outcome), event)
 	d.turnReading = contextReading(live, event)
-	event.Coordination = d.maybeCoordinate(ctx, event.Text)
 	event.Cost = estimateTurnCost(event.Cost, priceableTokens{
 		uncachedInput: event.TokensIn,
 		output:        event.Tokens,

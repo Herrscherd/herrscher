@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -346,7 +344,7 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 	defer closeRead(acc)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go RunSession(ctx, sessionTab, "pickreg", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, nil, sessionSink{}, nil, io.Discard)
+	go RunSession(ctx, sessionTab, "pickreg", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
 
 	c := dialCtl(t, sock)
 	defer closeRead(c)
@@ -531,7 +529,7 @@ func TestRunSessionReconnectsAndResumes(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go RunSession(ctx, sessionTab, "s1", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, nil, sessionSink{}, nil, io.Discard)
+	go RunSession(ctx, sessionTab, "s1", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
 
 	c1 := dialCtl(t, sock)
 	gotInput(t, c1, "q1")
@@ -556,7 +554,7 @@ func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go RunSession(ctx, sessionTab, "s1", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, nil, sessionSink{}, nil, io.Discard)
+	go RunSession(ctx, sessionTab, "s1", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
 
 	c1 := dialCtl(t, sock)
 	gotInput(t, c1, "q1")
@@ -708,65 +706,6 @@ func (r *recordingCoord) Route(_ context.Context, req contracts.RouteRequest) (s
 	return "netter", req.FromSession + "-netter", nil
 }
 
-func TestDriverInvokesCoordinatorOnHandoffTrailer(t *testing.T) {
-	from := make(chan contracts.Event, 2)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
-	rc := &recordingCoord{}
-	d.coordinator = rc
-
-	from <- contracts.Event{
-		T: eventwire.EventReply, Done: true,
-		Text: "fait.\n⟢ handoff: scripter -> finir le module",
-	}
-	if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
-		t.Fatal("awaitTurn should complete on reply{done}")
-	}
-	if len(rc.reqs) != 1 {
-		t.Fatalf("expected 1 handoff, got %d", len(rc.reqs))
-	}
-	got := rc.reqs[0]
-	if got.FromSession != "alpha" || got.ToAgent != "scripter" || got.Task != "finir le module" {
-		t.Fatalf("bad handoff request: %+v", got)
-	}
-}
-
-func TestDriverNoHandoffWithoutTrailer(t *testing.T) {
-	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
-	rc := &recordingCoord{}
-	d.coordinator = rc
-	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "réponse normale"}
-	_ = d.awaitTurn(context.Background(), tokenGuard{})
-	if len(rc.reqs) != 0 {
-		t.Fatalf("no handoff expected, got %d", len(rc.reqs))
-	}
-}
-
-func TestMaybeCoordinateDispatchesByTrailer(t *testing.T) {
-	cases := []struct {
-		reply               string
-		wantH, wantD, wantR int
-	}{
-		{"texte\n⟢ handoff: scripter -> tâche", 1, 0, 0},
-		{"texte\n⟢ delegate: scripter -> tâche", 0, 1, 0},
-		{"texte\n⟢ done: fini, 12 tests verts", 0, 0, 1},
-		{"aucun trailer ici", 0, 0, 0},
-	}
-	for _, tc := range cases {
-		from := make(chan contracts.Event, 1)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "sess", nil, make(chan contracts.Event, 1), from, io.Discard)
-		rc := &recordingCoord{}
-		d.coordinator = rc
-		d.maybeCoordinate(context.Background(), tc.reply)
-		if len(rc.reqs) != tc.wantH || len(rc.delegates) != tc.wantD || len(rc.reports) != tc.wantR {
-			t.Fatalf("reply %q → handoff=%d delegate=%d report=%d (voulu %d/%d/%d)",
-				tc.reply, len(rc.reqs), len(rc.delegates), len(rc.reports), tc.wantH, tc.wantD, tc.wantR)
-		}
-	}
-}
-
 type erroringCoord struct{ err error }
 
 func (e *erroringCoord) Handoff(context.Context, contracts.HandoffRequest) (string, error) {
@@ -795,351 +734,6 @@ func (e *erroringCoord) FanOut(context.Context, contracts.FanOutRequest) ([]stri
 
 func (e *erroringCoord) Route(context.Context, contracts.RouteRequest) (string, string, error) {
 	return "", "", e.err
-}
-
-func TestTerminalReplyCarriesAcceptedDelegationBeforeSeedRelease(t *testing.T) {
-	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
-	d.agent = "orchestrator"
-	d.activeTurnID = "turn-user"
-	d.coordinator = &recordingCoord{}
-	var emitted []contracts.Event
-	replyCh := make(chan string, 1)
-	releasedBeforeTerminal := false
-	d.emitTap = func(e contracts.Event) {
-		if e.T == eventwire.EventReply && e.Done {
-			select {
-			case <-replyCh:
-				releasedBeforeTerminal = true
-			default:
-			}
-		}
-		emitted = append(emitted, e)
-	}
-	d.pendingReply = replyCh
-
-	from <- contracts.Event{
-		T: eventwire.EventReply, Done: true,
-		Text: "Je délègue.\n⟢ delegate: roblox-scripter -> modifier les nametags",
-	}
-	if !d.awaitTurn(context.Background(), tokenGuard{}) {
-		t.Fatal("turn abandoned")
-	}
-
-	last := emitted[len(emitted)-1]
-	want := contracts.CoordinationEvent{
-		Kind: "delegated", SourceSession: "lead",
-		TargetSession: "roblox-scripter-w", Agent: "roblox-scripter",
-	}
-	if last.Coordination == nil || *last.Coordination != want {
-		t.Fatalf("coordination = %+v, want %+v", last.Coordination, want)
-	}
-	if releasedBeforeTerminal {
-		t.Fatal("seed response was released before terminal publication")
-	}
-	select {
-	case <-replyCh:
-	default:
-		t.Fatal("seed response was not released after coordination")
-	}
-}
-
-func TestTerminalReplyCarriesCoordinationOutcomesBeforeSeedRelease(t *testing.T) {
-	tests := []terminalReplyCase{
-		{
-			name:        "delegation refusal",
-			session:     "lead",
-			coordinator: &erroringCoord{err: errors.New("boom")},
-			reply:       "Je délègue.\n⟢ delegate: roblox-scripter -> modifier les nametags",
-			want: contracts.CoordinationEvent{
-				Kind: "delegate_failed", SourceSession: "lead",
-				Agent: "roblox-scripter", Summary: "delegate refused",
-			},
-		},
-		{
-			name:        "worker report",
-			session:     "roblox-scripter-w",
-			coordinator: &recordingCoord{},
-			reply:       "Terminé.\n⟢ done: nametags corrigés",
-			want: contracts.CoordinationEvent{
-				Kind: "reported", SourceSession: "roblox-scripter-w",
-				ParentSession: "lead", Summary: "nametags corrigés",
-			},
-		},
-		{
-			name:        "report refusal",
-			session:     "roblox-scripter-w",
-			coordinator: &erroringCoord{err: errors.New("  report\n refused\tby lead  ")},
-			reply:       "Terminé.\n⟢ done: nametags corrigés",
-			want: contracts.CoordinationEvent{
-				Kind: "report_failed", SourceSession: "roblox-scripter-w",
-				Summary: "report refused",
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			runTerminalReplyCase(t, tc)
-		})
-	}
-}
-
-type terminalReplyCase struct {
-	name        string
-	session     string
-	coordinator contracts.Coordinator
-	reply       string
-	want        contracts.CoordinationEvent
-}
-
-type terminalCapture struct {
-	replyCh                chan string
-	terminal               contracts.Event
-	releasedBeforeTerminal bool
-}
-
-func (c *terminalCapture) observe(e contracts.Event) {
-	if e.T != eventwire.EventReply || !e.Done {
-		return
-	}
-	select {
-	case <-c.replyCh:
-		c.releasedBeforeTerminal = true
-	default:
-	}
-	c.terminal = e
-}
-
-func runTerminalReplyCase(t *testing.T, tc terminalReplyCase) {
-	t.Helper()
-	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), tc.session, nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
-	d.coordinator = tc.coordinator
-	capture := &terminalCapture{replyCh: make(chan string, 1)}
-	d.emitTap = capture.observe
-	d.pendingReply = capture.replyCh
-
-	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: tc.reply}
-	if !d.awaitTurn(context.Background(), tokenGuard{}) {
-		t.Fatal("turn abandoned")
-	}
-
-	assertTerminalCoordination(t, capture.terminal, tc.want)
-	if capture.releasedBeforeTerminal {
-		t.Fatal("seed response was released before terminal publication")
-	}
-	select {
-	case <-capture.replyCh:
-	default:
-		t.Fatal("seed response was not released after coordination")
-	}
-}
-
-func assertTerminalCoordination(t *testing.T, terminal contracts.Event, want contracts.CoordinationEvent) {
-	t.Helper()
-	if terminal.Coordination == nil || *terminal.Coordination != want {
-		t.Fatalf("coordination = %+v, want %+v", terminal.Coordination, want)
-	}
-}
-
-func TestCoordinationRefusalStatusUsesStablePublicLabel(t *testing.T) {
-	tests := []struct {
-		name       string
-		reply      string
-		wantStatus string
-		wantKind   string
-	}{
-		{
-			name:       "delegation",
-			reply:      "Je délègue.\n⟢ delegate: scripter -> corriger",
-			wantStatus: "delegate refusé",
-			wantKind:   "delegate_failed",
-		},
-		{
-			name:       "report",
-			reply:      "Terminé.\n⟢ done: corrigé",
-			wantStatus: "report refusé",
-			wantKind:   "report_failed",
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
-			d.operator = fixedLanguageSource(i18n.French)
-			d.coordinator = &erroringCoord{
-				err: errors.New("sensitive " + strings.Repeat("x", 200)),
-			}
-			var emitted []contracts.Event
-			d.emitTap = func(e contracts.Event) { emitted = append(emitted, e) }
-
-			outcome := d.maybeCoordinate(context.Background(), tc.reply)
-
-			if len(emitted) != 1 || emitted[0].T != eventwire.EventStatus || emitted[0].Text != tc.wantStatus {
-				t.Fatalf("public status = %+v, want %q", emitted, tc.wantStatus)
-			}
-			if outcome == nil || outcome.Kind != tc.wantKind || outcome.Summary != tc.wantStatus {
-				t.Fatalf("typed outcome = %+v, want kind %q and the public label %q", outcome, tc.wantKind, tc.wantStatus)
-			}
-		})
-	}
-}
-
-func TestDriverSurfacesCoordinatorErrorAsStatus(t *testing.T) {
-	tests := []struct {
-		name    string
-		trailer string
-		want    string
-	}{
-		{name: "handoff", trailer: "⟢ handoff: scripter -> finir le module", want: "passation refusée"},
-		{name: "seal", trailer: "⟢ seal: 4", want: "scellement refusé"},
-		{name: "merge", trailer: "⟢ merge: worker-1", want: "fusion refusée"},
-		{name: "route", trailer: "⟢ route: relire le module", want: "routage refusé"},
-	}
-	for index := range tests {
-		t.Run(tests[index].name, func(t *testing.T) {
-			requireCoordinatorStatus(t, &erroringCoord{err: errors.New("boom")}, i18n.French, tests[index].trailer, tests[index].want)
-		})
-	}
-}
-
-func TestDriverAnnouncesCoordinatorSuccessInSessionLanguage(t *testing.T) {
-	tests := []struct {
-		name    string
-		trailer string
-		lang    i18n.Language
-		want    string
-	}{
-		{name: "route in french", trailer: "⟢ route: relire le module", lang: i18n.French, want: "routé vers netter : alpha-netter"},
-		{name: "route in english", trailer: "⟢ route: relire le module", lang: i18n.English, want: "routed to netter: alpha-netter"},
-		{name: "seal in french", trailer: "⟢ seal: 4", lang: i18n.French, want: "cohorte scellée à 4"},
-		{name: "seal in english", trailer: "⟢ seal: 4", lang: i18n.English, want: "cohort sealed at 4"},
-		{name: "merge in french", trailer: "⟢ merge: worker-1", lang: i18n.French, want: "fusion traitée pour lead"},
-		{name: "merge in english", trailer: "⟢ merge: worker-1", lang: i18n.English, want: "merge handled for lead"},
-	}
-	for index := range tests {
-		t.Run(tests[index].name, func(t *testing.T) {
-			requireCoordinatorStatus(t, &recordingCoord{}, tests[index].lang, tests[index].trailer, tests[index].want)
-		})
-	}
-}
-
-func TestDriverAnnouncesLaunchedCohortWithEachWorkerName(t *testing.T) {
-	tests := []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{name: "in french", lang: i18n.French, want: "cohorte lancée : 2 workers (scripter-w1, scripter-w2)"},
-		{name: "in english", lang: i18n.English, want: "cohort launched: 2 workers (scripter-w1, scripter-w2)"},
-	}
-	for index := range tests {
-		t.Run(tests[index].name, func(t *testing.T) {
-			requireCoordinatorStatus(t, &distinctWorkersCoord{}, tests[index].lang, "⟢ fanout: scripter -> a ;; b", tests[index].want)
-		})
-	}
-}
-
-type distinctWorkersCoord struct {
-	recordingCoord
-}
-
-func (r *distinctWorkersCoord) FanOut(_ context.Context, req contracts.FanOutRequest) ([]string, error) {
-	r.fanouts = append(r.fanouts, req)
-	spawned := make([]string, len(req.Tasks))
-	for i := range req.Tasks {
-		spawned[i] = req.ToAgent + "-w" + strconv.Itoa(i+1)
-	}
-	return spawned, nil
-}
-
-func requireCoordinatorStatus(t *testing.T, coord contracts.Coordinator, lang i18n.Language, trailer, want string) {
-	t.Helper()
-	synctest.Test(t, func(t *testing.T) {
-		rec := &sinkRecorder{}
-		from := make(chan contracts.Event, 2)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: rec}}, make(chan contracts.Event, 1), from, io.Discard)
-
-		lifetime, stopLifetime := context.WithCancel(context.Background())
-		defer stopLifetime()
-		mustStartDemux(lifetime, t, d)
-
-		d.coordinator = coord
-		d.operator = fixedLanguageSource(lang)
-
-		from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "fait.\n" + trailer}
-		if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
-			t.Fatal("awaitTurn should complete on reply{done}")
-		}
-
-		requireSettled(t, func() bool {
-			rec.mu.Lock()
-			defer rec.mu.Unlock()
-			for index := range rec.emitted {
-				if rec.emitted[index].T == eventwire.EventStatus && rec.emitted[index].Text == want {
-					return true
-				}
-			}
-			return false
-		}, "status event carrying the coordinator's refusal fanned out")
-	})
-}
-
-func TestDriverInvokesCoordinatorOnSealTrailer(t *testing.T) {
-	from := make(chan contracts.Event, 2)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
-	rc := &recordingCoord{}
-	d.coordinator = rc
-
-	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "cohorte lancée.\n⟢ seal: 4"}
-	if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
-		t.Fatal("awaitTurn should complete on reply{done}")
-	}
-	if len(rc.seals) != 1 {
-		t.Fatalf("expected 1 seal, got %d", len(rc.seals))
-	}
-	if rc.seals[0].FromSession != "lead" || rc.seals[0].Expected != 4 {
-		t.Fatalf("bad seal request: %+v", rc.seals[0])
-	}
-}
-
-func TestDriverInvokesCoordinatorOnFanOutTrailer(t *testing.T) {
-	from := make(chan contracts.Event, 2)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
-	rc := &recordingCoord{}
-	d.coordinator = rc
-
-	from <- contracts.Event{
-		T: eventwire.EventReply, Done: true,
-		Text: "je lance.\n⟢ fanout: scripter -> a ;; b",
-	}
-	if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
-		t.Fatal("awaitTurn should complete on reply{done}")
-	}
-	if len(rc.fanouts) != 1 {
-		t.Fatalf("expected 1 fanout, got %d", len(rc.fanouts))
-	}
-	got := rc.fanouts[0]
-	if got.FromSession != "lead" || got.ToAgent != "scripter" || len(got.Tasks) != 2 ||
-		got.Tasks[0] != "a" || got.Tasks[1] != "b" {
-		t.Fatalf("bad fanout request: %+v", got)
-	}
-}
-
-func TestDriverInvokesCoordinatorOnRouteTrailer(t *testing.T) {
-	rc := &recordingCoord{}
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "voici mon plan\n⟢ route: un module réseau")
-	if len(rc.routes) != 1 {
-		t.Fatalf("Route calls = %d, want 1", len(rc.routes))
-	}
-	if rc.routes[0].FromSession != "lead" || rc.routes[0].Task != "un module réseau" {
-		t.Fatalf("Route req = %+v", rc.routes[0])
-	}
 }
 
 func TestSubmitEnqueuesAnInputFrame(t *testing.T) {

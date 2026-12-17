@@ -103,13 +103,13 @@ func devicePairVerb(verbs deviceVerbs) (contracts.Cmd, error) {
 
 func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
 	name := strings.TrimSpace(input.Get("name"))
-	role := strings.TrimSpace(input.Get("role"))
-	if role == "" {
-		role = authz.RoleViewer.String()
-	}
-	grantedRole, err := authz.ParseRole(role)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", devices.ErrUngrantableRole, err)
+	grantedRole := authz.RoleViewer
+	if role := strings.TrimSpace(input.Get("role")); role != "" {
+		parsed, err := authz.ParseRole(role)
+		if err != nil {
+			return "", fmt.Errorf("%w: %w", devices.ErrUngrantableRole, err)
+		}
+		grantedRole = parsed
 	}
 	platform, err := devices.ParsePlatform(strings.TrimSpace(input.Get("platform")))
 	if err != nil {
@@ -133,12 +133,12 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	if err != nil {
 		return "", err
 	}
-	slog.Info("device pairing window opened", "name", name, "role", role, "platform", string(platform))
+	slog.Info("device pairing window opened", "name", name, "role", grantedRole.String(), "platform", string(platform))
 	pin := devices.PinOf(authority.AuthorityCertificate())
 	text := replyText(v.cliMessages, lang)
 	out := text.Text(clitext.HostDevicePaired, clitext.Params{
 		clitext.ParamCode:        code.String(),
-		clitext.ParamRole:        role,
+		clitext.ParamRole:        grantedRole.String(),
 		clitext.ParamFingerprint: pin.String(),
 	})
 	switch {

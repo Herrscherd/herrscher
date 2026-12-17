@@ -104,8 +104,14 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 		t.Fatalf("turn failed: %v", err)
 	}
 	reply := sink.events[len(sink.events)-1]
-	want := composeTurnContext(recall, nil, affordances{log: testLogger()}, "", i18n.English).sizes()
-	if want[0].Tokens != contextwindow.EstimateTokens(recall) || !reply.Done || !slices.Equal(reply.Injected, want) {
+	want := []contracts.InjectedPart{
+		{Part: contracts.ContextMemory, Tokens: 160},
+		{Part: contracts.ContextSkills},
+		{Part: contracts.ContextDelegation},
+		{Part: contracts.ContextCapabilities},
+		{Part: contracts.ContextIdentity},
+	}
+	if !reply.Done || !slices.Equal(reply.Injected, want) {
 		t.Fatalf("reply injected = %+v (done %v), want %+v", reply.Injected, reply.Done, want)
 	}
 }

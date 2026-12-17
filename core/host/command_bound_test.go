@@ -17,7 +17,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
+func declaredBounds(t *testing.T) map[string]*int64 {
+	t.Helper()
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -44,6 +45,11 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	for _, s := range specs {
 		bounds[strings.Join(s.Path, " ")] = s.BoundSeconds
 	}
+	return bounds
+}
+
+func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
+	bounds := declaredBounds(t)
 
 	want := map[string]time.Duration{
 		"session shell":    state.MaxApprovalWait + shellTimeout,
@@ -77,5 +83,37 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	}
 	if _, ok := bounds["session shell"]; !ok {
 		t.Fatal("session shell missing from commands --json")
+	}
+}
+
+func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
+	bounds := declaredBounds(t)
+	spawn := []time.Duration{manager.HostRoomWait, manager.CloneTimeout}
+	terms := map[string][]time.Duration{
+		"session shell":    {state.MaxApprovalWait, shellTimeout},
+		"session move":     {moveWaitLimit, moveRunLimit},
+		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},
+		"session resume":   {manager.HostRoomWait, 5 * time.Second},
+		"host provision":   {manager.ServiceBuildTimeout, 5 * time.Minute},
+		"session merge":    {sessionGitLimit, sessionGitLimit},
+		"session delegate": spawn,
+		"session fanout":   spawn,
+		"session fork":     spawn,
+		"session seed":     {seedMaxTurnTimeout, seedConsolidateTimeout, 2 * seedJoinGrace, persistWriteGrace},
+		"mcp restart":      {mcpSignInWait, manager.MCPOperationTimeout},
+	}
+	for path, parts := range terms {
+		var sum time.Duration
+		for _, d := range parts {
+			sum += d
+		}
+		got := bounds[path]
+		if got == nil {
+			t.Errorf("commands --json omits bound_seconds for %q", path)
+			continue
+		}
+		if *got != int64(sum/time.Second) {
+			t.Errorf("bound_seconds of %q = %ds, want the sum of its terms %ds", path, *got, int64(sum/time.Second))
+		}
 	}
 }

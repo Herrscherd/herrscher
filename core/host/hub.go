@@ -73,7 +73,7 @@ type hub struct {
 	instanceID string
 	runtime    runtimedir.Layout
 
-	dispatchMu sync.Mutex
+	dispatchMu ctxMutex
 	lifecycle  sync.Mutex
 	mu         sync.Mutex
 	live       map[string]liveSession

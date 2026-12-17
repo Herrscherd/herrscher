@@ -550,3 +550,28 @@ func eventsJSON(t *testing.T, events []contracts.Event) string {
 	}
 	return string(raw)
 }
+
+type mergeDeadlineCoord struct {
+	recordingCoord
+	deadline time.Time
+	bounded  bool
+}
+
+func (c *mergeDeadlineCoord) Merge(ctx context.Context, req contracts.MergeRequest) (string, error) {
+	c.deadline, c.bounded = ctx.Deadline()
+	return c.recordingCoord.Merge(ctx, req)
+}
+
+func TestSessionMergeRunsUnderItsDeclaredBound(t *testing.T) {
+	coord := &mergeDeadlineCoord{}
+	reg, ctx := coordinationRegistry(t, coord)
+	if _, err := reg.Run(ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !coord.bounded {
+		t.Fatal("session merge reached the coordinator without a deadline: its declared bound is not enforced")
+	}
+	if left := time.Until(coord.deadline); left <= 0 || left > sessionMergeLimit {
+		t.Fatalf("session merge deadline is %v away, want within its declared bound %v", left, sessionMergeLimit)
+	}
+}

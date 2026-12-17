@@ -97,7 +97,9 @@ func (h *hub) reconciling(ctx context.Context, run func() (contracts.Result, err
 }
 
 func (h *hub) runThenReconcile(ctx context.Context, run func() (contracts.Result, error)) (contracts.Result, retiredBatch, error) {
-	h.dispatchMu.Lock()
+	if err := h.dispatchMu.LockContext(ctx); err != nil {
+		return contracts.Result{}, h.newBatch(), err
+	}
 	defer h.dispatchMu.Unlock()
 	out, err := run()
 	return out, h.reconcile(ctx), err

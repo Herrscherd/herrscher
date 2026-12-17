@@ -8,7 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestRunThenReconcileHoldsDispatchLockThroughRunAndReconcile(t *testing.T) {
+func TestRunThenReconcileHoldsDispatchLockInRunAndInReconcileBridging(t *testing.T) {
 	h := newTestHub(t)
 	name := "reconcile-dispatch-lock-" + newTurnID()
 	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}

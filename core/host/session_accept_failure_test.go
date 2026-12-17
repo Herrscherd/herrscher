@@ -131,7 +131,7 @@ func TestStaleAcceptFailureLeavesTheReplacementLive(t *testing.T) {
 	current := make(chan struct{})
 	stale := make(chan struct{})
 	var warnings lockedBuffer
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
 
 	h.acceptFailed(name, stale, errTerminalAccept)
 

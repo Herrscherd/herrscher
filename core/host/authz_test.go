@@ -47,7 +47,7 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func authzState(t *testing.T, sessions []state.Session, roles map[string]string) *state.State {
@@ -299,7 +299,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 		}))); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	if _, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), []string{"approve", "rule", "allow Bash(*)"}); err == nil {
 		t.Fatal("Dispatch must refuse")
 	}

@@ -327,6 +327,7 @@ func (s *stubForgetCoord) forget(name string) { s.forgotten = append(s.forgotten
 func TestGoDeadCallsForget(t *testing.T) {
 	stub := &stubForgetCoord{}
 	h := testHub(t, &hub{
+		classOf:       noConnectorVerbs,
 		messages:      newHostMessages(),
 		cliMessages:   clitext.NewMessages(),
 		warnings:      io.Discard,

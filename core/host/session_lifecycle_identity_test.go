@@ -19,7 +19,7 @@ func TestGoDeadWaitsForRunSessionTeardown(t *testing.T) {
 	cancelled := make(chan struct{})
 	tornDown := make(chan struct{})
 	returned := make(chan struct{})
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: defaultTeardownGrace, live: map[string]liveSession{
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: defaultTeardownGrace, live: map[string]liveSession{
 		"same-name": {
 			cancel:  func() { close(cancelled) },
 			done:    tornDown,
@@ -158,7 +158,7 @@ func TestGoDeadWaitsForTheCommandSocketRelease(t *testing.T) {
 	done := make(chan struct{})
 	close(done)
 	released := make(chan struct{})
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: 5 * time.Second, live: map[string]liveSession{
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: 5 * time.Second, live: map[string]liveSession{
 		"rebind": {cancel: func() {}, done: done, released: released, release: func() {}},
 	}})
 	returned := make(chan struct{})

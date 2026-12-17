@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -140,7 +141,7 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 			}
 			memory := memoryPartOf(t, sink.events[len(sink.events)-1].Injected)
 			if memory.Items == nil || *memory.Items != tc.want {
-				t.Fatalf("reply memory items = %v, want %d", memory.Items, tc.want)
+				t.Fatalf("reply memory items = %s, want %d", itemsText(memory.Items), tc.want)
 			}
 		})
 	}
@@ -155,7 +156,7 @@ func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
 	runCountedTurn(t, backend, aff, orch)
 	sent := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
 	if sent.Items == nil || *sent.Items != 2 || sent.Tokens == 0 {
-		t.Fatalf("probe after the first turn = %+v, want the 2 items of the prompt sent", sent)
+		t.Fatalf("probe after the first turn: tokens = %d, items = %s, want the 2 items of the prompt sent", sent.Tokens, itemsText(sent.Items))
 	}
 
 	runCountedTurn(t, backend, aff, orch)
@@ -164,7 +165,7 @@ func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
 	}
 	omitted := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
 	if omitted.Tokens != sent.Tokens || omitted.Items == nil || *omitted.Items != 2 {
-		t.Fatalf("probe after an omitted memory = %+v, want the full %d tokens and the 2 items the model still holds", omitted, sent.Tokens)
+		t.Fatalf("probe after an omitted memory: tokens = %d, items = %s, want the full %d tokens and the 2 items the model still holds", omitted.Tokens, itemsText(omitted.Items), sent.Tokens)
 	}
 }
 
@@ -185,4 +186,11 @@ func memoryPartOf(t *testing.T, parts []contracts.InjectedPart) contracts.Inject
 	}
 	t.Fatal("no memory part")
 	return contracts.InjectedPart{}
+}
+
+func itemsText(items *int) string {
+	if items == nil {
+		return "nil"
+	}
+	return strconv.Itoa(*items)
 }

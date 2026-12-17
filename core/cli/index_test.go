@@ -104,7 +104,8 @@ func TestMountedFactsCarryTheDaemonStateLockAndEffect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(probe, contracts.RoleOperator,
+	family := contracts.Family(
+		probe, contracts.RoleOperator,
 		contracts.Leaf(write, contracts.EffectWrite, noopHandler),
 		contracts.Leaf(read, contracts.EffectRead, noopHandler),
 	).Daemon(contracts.DaemonRequired).StateLocked(true)

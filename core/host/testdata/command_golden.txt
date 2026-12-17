@@ -1159,3 +1159,418 @@ dispatch	worktree delete-branch	ran=false	restarter=false	forker=false	seed_runt
 usage	worktree delete-branch	ran=false	en=worktree delete-branch: unknown flag --golden-unknown-flag	fr=worktree delete-branch : option inconnue --golden-unknown-flag
 dispatch	worktree list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
 usage	worktree list	ran=false	en=worktree list: unknown flag --golden-unknown-flag	fr=worktree list : option inconnue --golden-unknown-flag
+shown	agent create	name	masked=false	canary=true
+shown	agent create	soul	masked=false	canary=true
+shown	agent create	mcp	masked=true	canary=false
+shown	agent create	backend	masked=false	canary=true
+shown	agent create	cmd	masked=false	canary=true
+shown	agent create	host	masked=false	canary=true
+shown	agent create	tags	masked=false	canary=true
+shown	agent delete	name	masked=false	canary=true
+shown	agent rename	name	masked=false	canary=true
+shown	agent rename	new-name	masked=false	canary=true
+shown	agent set-account	name	masked=false	canary=true
+shown	agent set-account	value	masked=false	canary=true
+shown	agent set-avatar	name	masked=false	canary=true
+shown	agent set-avatar	value	masked=false	canary=true
+shown	agent set-budget	name	masked=false	canary=true
+shown	agent set-budget	session-cost	masked=false	canary=true
+shown	agent set-color	name	masked=false	canary=true
+shown	agent set-color	value	masked=false	canary=true
+shown	agent set-default	name	masked=false	canary=true
+shown	agent set-description	name	masked=false	canary=true
+shown	agent set-description	value	masked=false	canary=true
+shown	agent set-fallback	name	masked=false	canary=true
+shown	agent set-fallback	value	masked=false	canary=true
+shown	agent set-host	name	masked=false	canary=true
+shown	agent set-host	value	masked=false	canary=true
+shown	agent set-language	name	masked=false	canary=true
+shown	agent set-language	value	masked=false	canary=true
+shown	agent set-memory-budget	name	masked=false	canary=true
+shown	agent set-memory-budget	memory-recall	masked=false	canary=true
+shown	agent set-memory-budget	skills-menu	masked=false	canary=true
+shown	agent set-memory-budget	skills-expansion	masked=false	canary=true
+shown	agent set-model	name	masked=false	canary=true
+shown	agent set-model	value	masked=false	canary=true
+shown	agent set-reply	name	masked=false	canary=true
+shown	agent set-reply	rule	masked=false	canary=true
+shown	agent set-soul	name	masked=false	canary=true
+shown	agent set-soul	soul	masked=false	canary=true
+shown	agent set-tags	name	masked=false	canary=true
+shown	agent set-tags	value	masked=false	canary=true
+shown	agent show	name	masked=false	canary=true
+shown	approve allow	id	masked=false	canary=true
+shown	approve allow	session	masked=false	canary=true
+shown	approve allow	always	masked=false	canary=true
+shown	approve ask	session	masked=false	canary=true
+shown	approve ask	tool	masked=false	canary=true
+shown	approve ask	subject	masked=false	canary=true
+shown	approve defaults	wait	masked=false	canary=true
+shown	approve defaults	mode	masked=false	canary=true
+shown	approve defaults	session-cost	masked=false	canary=true
+shown	approve defaults	day-cost	masked=false	canary=true
+shown	approve defaults	subagents	masked=false	canary=true
+shown	approve defaults	subscriptions	masked=false	canary=true
+shown	approve deny	id	masked=false	canary=true
+shown	approve deny	reason	masked=false	canary=true
+shown	approve mode	session	masked=false	canary=true
+shown	approve mode	mode	masked=false	canary=true
+shown	approve rule	rule	masked=false	canary=true
+shown	approve rule	rm	masked=false	canary=true
+shown	approve rule	session	masked=false	canary=true
+shown	approve rules	session	masked=false	canary=true
+shown	attach	name	masked=false	canary=true
+shown	attach	since	masked=false	canary=true
+shown	attach	history	masked=false	canary=true
+shown	attach	since-turn	masked=false	canary=true
+shown	config get	key	masked=false	canary=true
+shown	config set	key	masked=false	canary=true
+shown	config set	value	masked=true	canary=false
+shown	config unset	key	masked=false	canary=true
+shown	connection add	ref	masked=false	canary=true
+shown	connection add	owner	masked=false	canary=true
+shown	connection add	default	masked=false	canary=true
+shown	connection add	token	masked=false	canary=true
+shown	connection add	subscription	masked=false	canary=true
+shown	connection default	ref	masked=false	canary=true
+shown	connection list	shared	masked=false	canary=true
+shown	connection log	ref	masked=false	canary=true
+shown	connection log	limit	masked=false	canary=true
+shown	connection log	group	masked=false	canary=true
+shown	connection move	to	masked=false	canary=true
+shown	connection remove	ref	masked=false	canary=true
+shown	connection request	ref	masked=false	canary=true
+shown	connection request	access	masked=false	canary=true
+shown	connection revoke	ref	masked=false	canary=true
+shown	connection revoke	session	masked=false	canary=true
+shown	connection share	access	masked=false	canary=true
+shown	device approve	code	masked=false	canary=true
+shown	device approve	fingerprint	masked=false	canary=true
+shown	device deny	code	masked=false	canary=true
+shown	device pair	name	masked=false	canary=true
+shown	device pair	role	masked=false	canary=true
+shown	device pair	platform	masked=false	canary=true
+shown	device revoke	id	masked=false	canary=true
+shown	env get	key	masked=false	canary=true
+shown	env request	key	masked=false	canary=true
+shown	env request	reason	masked=false	canary=true
+shown	env set	key	masked=false	canary=true
+shown	env set	value	masked=true	canary=false
+shown	env unset	key	masked=false	canary=true
+shown	health	deep	masked=false	canary=true
+shown	health	repo	masked=false	canary=true
+shown	health	watch	masked=false	canary=true
+shown	host add	name	masked=false	canary=true
+shown	host add	ssh	masked=false	canary=true
+shown	host add	workspace	masked=false	canary=true
+shown	host add	host-key	masked=false	canary=true
+shown	host add	allow-project	masked=false	canary=true
+shown	host add	allow-all-projects	masked=false	canary=true
+shown	host add	max-sessions	masked=false	canary=true
+shown	host add	when-full	masked=false	canary=true
+shown	host check	name	masked=false	canary=true
+shown	host discover	tailnet-port	masked=false	canary=true
+shown	host provision	name	masked=false	canary=true
+shown	host rm	name	masked=false	canary=true
+shown	host set	name	masked=false	canary=true
+shown	host set	allow-project	masked=false	canary=true
+shown	host set	allow-all-projects	masked=false	canary=true
+shown	host set	max-sessions	masked=false	canary=true
+shown	host set	when-full	masked=false	canary=true
+shown	host trust	name	masked=false	canary=true
+shown	host trust	host-key	masked=false	canary=true
+shown	mcp add	name	masked=false	canary=true
+shown	mcp add	command	masked=false	canary=true
+shown	mcp add	args	masked=false	canary=true
+shown	mcp add	url	masked=false	canary=true
+shown	mcp add	transport	masked=false	canary=true
+shown	mcp add	env	masked=true	canary=false
+shown	mcp connect	name	masked=false	canary=true
+shown	mcp disable	name	masked=false	canary=true
+shown	mcp disable	agent	masked=false	canary=true
+shown	mcp disable	session	masked=false	canary=true
+shown	mcp disable	default	masked=false	canary=true
+shown	mcp enable	name	masked=false	canary=true
+shown	mcp enable	agent	masked=false	canary=true
+shown	mcp enable	session	masked=false	canary=true
+shown	mcp enable	default	masked=false	canary=true
+shown	mcp header	session	masked=false	canary=true
+shown	mcp header	name	masked=false	canary=true
+shown	mcp header	renew	masked=false	canary=true
+shown	mcp import	from	masked=false	canary=true
+shown	mcp import	trust-tracked	masked=false	canary=true
+shown	mcp remove	name	masked=false	canary=true
+shown	mcp restart	name	masked=false	canary=true
+shown	mcp rule	name	masked=false	canary=true
+shown	mcp rule	tool	masked=false	canary=true
+shown	mcp rule	rule	masked=false	canary=true
+shown	mcp weight	agent	masked=false	canary=true
+shown	mcp weight	deep	masked=false	canary=true
+shown	mcp weight	role	masked=false	canary=true
+shown	memory forget	key	masked=false	canary=true
+shown	memory locate	key	masked=false	canary=true
+shown	memory record	key	masked=false	canary=true
+shown	memory record	kind	masked=false	canary=true
+shown	memory record	title	masked=false	canary=true
+shown	memory record	body	masked=false	canary=true
+shown	memory search	text	masked=false	canary=true
+shown	memory search	raw	masked=false	canary=true
+shown	memory search	limit	masked=false	canary=true
+shown	memory unlink	from	masked=false	canary=true
+shown	memory unlink	to	masked=false	canary=true
+shown	models list	state	masked=false	canary=true
+shown	models list	all	masked=false	canary=true
+shown	models refresh	state	masked=false	canary=true
+shown	org invite	role	masked=false	canary=true
+shown	org usage	member	masked=false	canary=true
+shown	org usage	range	masked=false	canary=true
+shown	person add	id	masked=false	canary=true
+shown	person link	id	masked=false	canary=true
+shown	project abbrev-clear	project	masked=false	canary=true
+shown	project abbrev-set	project	masked=false	canary=true
+shown	project abbrev-set	abbrev	masked=false	canary=true
+shown	project add	project	masked=false	canary=true
+shown	project add	member	masked=false	canary=true
+shown	project add	role	masked=false	canary=true
+shown	project create	name	masked=false	canary=true
+shown	project element	project	masked=false	canary=true
+shown	project element	kind	masked=false	canary=true
+shown	project element	ref	masked=false	canary=true
+shown	project element	visibility	masked=false	canary=true
+shown	project host-add	project	masked=false	canary=true
+shown	project host-add	host	masked=false	canary=true
+shown	project invite	project	masked=false	canary=true
+shown	project invite	role	masked=false	canary=true
+shown	project remove	project	masked=false	canary=true
+shown	project remove	member	masked=false	canary=true
+shown	project repo-add	project	masked=false	canary=true
+shown	project repo-add	repo	masked=false	canary=true
+shown	project repo-remove	project	masked=false	canary=true
+shown	project repo-remove	repo	masked=false	canary=true
+shown	project role	project	masked=false	canary=true
+shown	project role	member	masked=false	canary=true
+shown	project role	role	masked=false	canary=true
+shown	project show	name	masked=false	canary=true
+shown	project visibility	project	masked=false	canary=true
+shown	project visibility	visibility	masked=false	canary=true
+shown	role grant	principal	masked=false	canary=true
+shown	role grant	role	masked=false	canary=true
+shown	role grant	label	masked=false	canary=true
+shown	role map add	group	masked=false	canary=true
+shown	role map add	role	masked=false	canary=true
+shown	role map remove	group	masked=false	canary=true
+shown	role revoke	principal	masked=false	canary=true
+shown	role show	principal	masked=false	canary=true
+shown	schedule add	name	masked=false	canary=true
+shown	schedule add	session	masked=false	canary=true
+shown	schedule add	agent	masked=false	canary=true
+shown	schedule add	project	masked=false	canary=true
+shown	schedule add	every	masked=false	canary=true
+shown	schedule add	cron	masked=false	canary=true
+shown	schedule add	task	masked=false	canary=true
+shown	schedule add	grace	masked=false	canary=true
+shown	schedule pause	name	masked=false	canary=true
+shown	schedule resume	name	masked=false	canary=true
+shown	schedule rm	name	masked=false	canary=true
+shown	schedule run	name	masked=false	canary=true
+shown	service update	no-pull	masked=false	canary=true
+shown	session accounts	name	masked=false	canary=true
+shown	session archive	name	masked=false	canary=true
+shown	session changes	name	masked=false	canary=true
+shown	session changes	summary	masked=false	canary=true
+shown	session checkpoints	name	masked=false	canary=true
+shown	session close	name	masked=false	canary=true
+shown	session close	force	masked=false	canary=true
+shown	session commit	name	masked=false	canary=true
+shown	session commit	message	masked=false	canary=true
+shown	session commit	all	masked=false	canary=true
+shown	session commits	name	masked=false	canary=true
+shown	session compact	name	masked=false	canary=true
+shown	session compact	instruction	masked=false	canary=true
+shown	session compact	origin	masked=false	canary=true
+shown	session context	name	masked=false	canary=true
+shown	session create	name	masked=false	canary=true
+shown	session create	channel-id	masked=false	canary=true
+shown	session create	under	masked=false	canary=true
+shown	session create	project	masked=false	canary=true
+shown	session create	clone	masked=false	canary=true
+shown	session create	cmd	masked=false	canary=true
+shown	session create	backend	masked=false	canary=true
+shown	session create	vendor	masked=false	canary=true
+shown	session create	model	masked=false	canary=true
+shown	session create	effort	masked=false	canary=true
+shown	session create	gateways	masked=false	canary=true
+shown	session create	terminal-only	masked=false	canary=true
+shown	session create	shared	masked=false	canary=true
+shown	session create	agent	masked=false	canary=true
+shown	session create	account	masked=false	canary=true
+shown	session create	host	masked=false	canary=true
+shown	session create	approvals	masked=false	canary=true
+shown	session create	memory-project	masked=false	canary=true
+shown	session create	memory-agent	masked=false	canary=true
+shown	session create	project-pinned	masked=false	canary=true
+shown	session create	extractor	masked=false	canary=true
+shown	session create	journal	masked=false	canary=true
+shown	session create	consolidate-every	masked=false	canary=true
+shown	session create	lang	masked=false	canary=true
+shown	session create	base	masked=false	canary=true
+shown	session create	repo	masked=false	canary=true
+shown	session create	parent	masked=false	canary=true
+shown	session create	cost-cap	masked=false	canary=true
+shown	session create	token-cap	masked=false	canary=true
+shown	session create	cohort-cost-cap	masked=false	canary=true
+shown	session create	cohort-token-cap	masked=false	canary=true
+shown	session end	name	masked=false	canary=true
+shown	session follow	name	masked=false	canary=true
+shown	session follow	gateway	masked=false	canary=true
+shown	session follow	mode	masked=false	canary=true
+shown	session follow	level	masked=false	canary=true
+shown	session fork	name	masked=false	canary=true
+shown	session fork	to	masked=false	canary=true
+shown	session fork	as	masked=false	canary=true
+shown	session get-mode	name	masked=false	canary=true
+shown	session git	name	masked=false	canary=true
+shown	session handoff	name	masked=false	canary=true
+shown	session handoff	to	masked=false	canary=true
+shown	session handoff	project	masked=false	canary=true
+shown	session handoff	model	masked=false	canary=true
+shown	session handoff	vendor	masked=false	canary=true
+shown	session handoff	host	masked=false	canary=true
+shown	session handoff	account	masked=false	canary=true
+shown	session handoff	under	masked=false	canary=true
+shown	session handoff	channel-id	masked=false	canary=true
+shown	session history	name	masked=false	canary=true
+shown	session history	since	masked=false	canary=true
+shown	session interrupt	name	masked=false	canary=true
+shown	session issue comment	name	masked=false	canary=true
+shown	session issue comment	number	masked=false	canary=true
+shown	session issue comment	body	masked=false	canary=true
+shown	session issue list	name	masked=false	canary=true
+shown	session issue list	state	masked=false	canary=true
+shown	session issue list	labels	masked=false	canary=true
+shown	session issue list	limit	masked=false	canary=true
+shown	session issue open	name	masked=false	canary=true
+shown	session issue open	title	masked=false	canary=true
+shown	session issue open	body	masked=false	canary=true
+shown	session issue open	labels	masked=false	canary=true
+shown	session issue show	name	masked=false	canary=true
+shown	session issue show	number	masked=false	canary=true
+shown	session lang	name	masked=false	canary=true
+shown	session lang	lang	masked=false	canary=true
+shown	session log	name	masked=false	canary=true
+shown	session log	limit	masked=false	canary=true
+shown	session move	name	masked=false	canary=true
+shown	session move	host	masked=false	canary=true
+shown	session move	wait	masked=false	canary=true
+shown	session pick	name	masked=false	canary=true
+shown	session pick	value	masked=false	canary=true
+shown	session pr approve	name	masked=false	canary=true
+shown	session pr approve	body	masked=false	canary=true
+shown	session pr checks	name	masked=false	canary=true
+shown	session pr comment-line	name	masked=false	canary=true
+shown	session pr comment-line	path	masked=false	canary=true
+shown	session pr comment-line	line	masked=false	canary=true
+shown	session pr comment-line	side	masked=false	canary=true
+shown	session pr comment-line	body	masked=false	canary=true
+shown	session pr comments	name	masked=false	canary=true
+shown	session pr merge	name	masked=false	canary=true
+shown	session pr merge	confirm	masked=false	canary=true
+shown	session pr open	name	masked=false	canary=true
+shown	session pr open	title	masked=false	canary=true
+shown	session pr open	body	masked=false	canary=true
+shown	session pr open	base	masked=false	canary=true
+shown	session pr open	draft	masked=false	canary=true
+shown	session pr ready	name	masked=false	canary=true
+shown	session pr reply	name	masked=false	canary=true
+shown	session pr reply	thread	masked=false	canary=true
+shown	session pr reply	body	masked=false	canary=true
+shown	session pr request-changes	name	masked=false	canary=true
+shown	session pr request-changes	body	masked=false	canary=true
+shown	session pr resolve	name	masked=false	canary=true
+shown	session pr resolve	thread	masked=false	canary=true
+shown	session pr show	name	masked=false	canary=true
+shown	session pr status	name	masked=false	canary=true
+shown	session push	name	masked=false	canary=true
+shown	session rename	name	masked=false	canary=true
+shown	session rename	to	masked=false	canary=true
+shown	session resume	name	masked=false	canary=true
+shown	session revert	name	masked=false	canary=true
+shown	session revert	path	masked=false	canary=true
+shown	session revert	hash	masked=false	canary=true
+shown	session rewind	name	masked=false	canary=true
+shown	session rewind	to	masked=false	canary=true
+shown	session rewind	what	masked=false	canary=true
+shown	session scrollback	name	masked=false	canary=true
+shown	session seed	name	masked=false	canary=true
+shown	session seed	task	masked=false	canary=true
+shown	session seed	turn-id	masked=false	canary=true
+shown	session seed	timeout	masked=false	canary=true
+shown	session seen	name	masked=false	canary=true
+shown	session send	name	masked=false	canary=true
+shown	session send	text	masked=false	canary=true
+shown	session send	author	masked=false	canary=true
+shown	session send	attachments	masked=false	canary=true
+shown	session send	origin	masked=false	canary=true
+shown	session set-account	name	masked=false	canary=true
+shown	session set-account	profile	masked=false	canary=true
+shown	session set-account	fresh	masked=false	canary=true
+shown	session set-budget	name	masked=false	canary=true
+shown	session set-budget	cost-cap	masked=false	canary=true
+shown	session set-budget	token-cap	masked=false	canary=true
+shown	session set-budget	cohort-cost-cap	masked=false	canary=true
+shown	session set-budget	cohort-token-cap	masked=false	canary=true
+shown	session set-budget	scope	masked=false	canary=true
+shown	session set-compact	name	masked=false	canary=true
+shown	session set-compact	percent	masked=false	canary=true
+shown	session set-mode	name	masked=false	canary=true
+shown	session set-mode	mode	masked=false	canary=true
+shown	session set-project	name	masked=false	canary=true
+shown	session set-project	project	masked=false	canary=true
+shown	session set-title	name	masked=false	canary=true
+shown	session set-title	title	masked=false	canary=true
+shown	session shell	name	masked=false	canary=true
+shown	session shell	cmd	masked=false	canary=true
+shown	session switch	name	masked=false	canary=true
+shown	session switch	vendor	masked=false	canary=true
+shown	session switch	cmd	masked=false	canary=true
+shown	session switch	model	masked=false	canary=true
+shown	session switch	handoff	masked=false	canary=true
+shown	session undo	name	masked=false	canary=true
+shown	session unfollow	name	masked=false	canary=true
+shown	session unfollow	gateway	masked=false	canary=true
+shown	session watch	name	masked=false	canary=true
+shown	session watch	since	masked=false	canary=true
+shown	session watch	history	masked=false	canary=true
+shown	session watch	since-turn	masked=false	canary=true
+shown	session who	name	masked=false	canary=true
+shown	set home	channel	masked=false	canary=true
+shown	set lang	lang	masked=false	canary=true
+shown	set source	path	masked=false	canary=true
+shown	settings describe	plugin	masked=false	canary=true
+shown	settings get	plugin	masked=false	canary=true
+shown	settings set	plugin	masked=false	canary=true
+shown	settings set	key	masked=false	canary=true
+shown	settings set	value	masked=true	canary=false
+shown	skill list	limit	masked=false	canary=true
+shown	ui apps delete	id	masked=false	canary=true
+shown	ui apps delete	if-revision	masked=false	canary=true
+shown	ui apps get	id	masked=false	canary=true
+shown	ui apps set	id	masked=false	canary=true
+shown	ui apps set	app	masked=false	canary=true
+shown	ui apps set	if-revision	masked=false	canary=true
+shown	ui prefs get	revision	masked=false	canary=true
+shown	ui prefs reset	if-revision	masked=false	canary=true
+shown	ui prefs set	profile	masked=false	canary=true
+shown	ui prefs set	if-revision	masked=false	canary=true
+shown	usage	range	masked=false	canary=true
+shown	usage	account	masked=false	canary=true
+shown	usage	vendor	masked=false	canary=true
+shown	vault export	to	masked=false	canary=true
+shown	vault rm	name	masked=false	canary=true
+shown	vault set	name	masked=false	canary=true
+shown	vault set	type	masked=false	canary=true
+shown	worktree branches	project	masked=false	canary=true
+shown	worktree branches	repo	masked=false	canary=true
+shown	worktree delete-branch	project	masked=false	canary=true
+shown	worktree delete-branch	repo	masked=false	canary=true
+shown	worktree delete-branch	branch	masked=false	canary=true

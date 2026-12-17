@@ -155,7 +155,25 @@ func commandGolden(t *testing.T) string {
 	for _, line := range goldenDispatchLines(t, reg, keys, paths) {
 		fmt.Fprintln(&b, line)
 	}
+	for _, line := range goldenShownLines(reg, keys, byKey) {
+		fmt.Fprintln(&b, line)
+	}
 	return b.String()
+}
+
+const goldenCanary = "golden-canary-value"
+
+func goldenShownLines(reg *cli.Registry, keys []string, byKey map[string]contracts.Cmd) []string {
+	var lines []string
+	for _, key := range keys {
+		path := strings.Fields(key)
+		for _, param := range byKey[key].Params {
+			input := contracts.Input{Args: map[string]string{param.Name: goldenCanary}}
+			shown := strings.Join(reg.Redacted(path, input), " ")
+			lines = append(lines, fmt.Sprintf("shown\t%s\t%s\tmasked=%t\tcanary=%t", key, param.Name, reg.Masks(path, input), strings.Contains(shown, goldenCanary)))
+		}
+	}
+	return lines
 }
 
 type dispatchProbe struct {

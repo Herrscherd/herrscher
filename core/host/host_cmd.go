@@ -220,10 +220,10 @@ func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 	return contracts.New("host", "provision").Bound(provisionLimit).Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostProvision).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			ctx, cancel := context.WithTimeout(ctx, provisionLimit)
 			defer cancel()
-			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
+			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, input))
 		})
 }
 

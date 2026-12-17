@@ -271,6 +271,9 @@ linters:
       - path: ^core/accounts/accounts\.go$
         linters: [gosec]
         text: "^G204:"
+      - path: ^core/clitext/clitext\.go$
+        linters: [gochecknoglobals]
+        text: "^hostTexts is a global variable"
       - path: ^core/envx/hide\.go$
         linters: [gochecknoglobals]
         text: "^hidden is a global variable"

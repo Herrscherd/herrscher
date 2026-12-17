@@ -58,7 +58,6 @@ var (
 	ErrParamsMismatch = localized.ErrParamsMismatch
 )
 
-// Declared returns every message key a keys file declares, with the parameter names it takes.
 // UntextedLanguages returns the languages of the host catalog in which key has no text.
 func UntextedLanguages(key Key) ([]i18n.Language, error) {
 	texts, err := hostTexts()
@@ -74,7 +73,9 @@ func UntextedLanguages(key Key) ([]i18n.Language, error) {
 	return missing, nil
 }
 
-var hostTexts = sync.OnceValues(func() (map[i18n.Language]map[string]i18n.Plurals, error) {
+var hostTexts = sync.OnceValues(buildHostTexts)
+
+func buildHostTexts() (map[i18n.Language]map[string]i18n.Plurals, error) {
 	host, err := fs.Sub(locales, "locales")
 	if err != nil {
 		return nil, fmt.Errorf("command line locales: %w", err)
@@ -88,7 +89,7 @@ var hostTexts = sync.OnceValues(func() (map[i18n.Language]map[string]i18n.Plural
 		texts[lang] = messages
 	}
 	return texts, nil
-})
+}
 
 func declaredKeys() map[Key][]string {
 	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys())

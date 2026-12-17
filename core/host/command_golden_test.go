@@ -156,24 +156,12 @@ func commandGolden(t *testing.T) string {
 	for _, args := range goldenRouteInputs() {
 		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), goldenRouteTarget(args))
 	}
-	for _, line := range goldenDispatchLines(t, reg, keys, paths) {
-		fmt.Fprintln(&b, line)
-	}
-	for _, line := range goldenArgvLines(keys, byKey) {
-		fmt.Fprintln(&b, line)
-	}
-	for _, line := range goldenShownLines(reg, keys, byKey) {
-		fmt.Fprintln(&b, line)
-	}
-	for _, line := range goldenParseLines(t, reg, keys, paths, byKey) {
-		fmt.Fprintln(&b, line)
-	}
-	for _, line := range goldenRenderLines(t, reg) {
-		fmt.Fprintln(&b, line)
-	}
-	for _, line := range goldenHelpLines(t, reg) {
-		fmt.Fprintln(&b, line)
-	}
+	writeGoldenLines(&b, goldenDispatchLines(t, reg, keys, paths))
+	writeGoldenLines(&b, goldenArgvLines(keys, byKey))
+	writeGoldenLines(&b, goldenShownLines(reg, keys, byKey))
+	writeGoldenLines(&b, goldenParseLines(t, reg, keys, paths, byKey))
+	writeGoldenLines(&b, goldenRenderLines(t, reg))
+	writeGoldenLines(&b, goldenHelpLines(t, reg))
 	return b.String()
 }
 
@@ -535,6 +523,12 @@ func (e goldenPartialError) Error() string { return e.cause.Error() }
 
 func (e goldenPartialError) PartialOutput() string { return e.output }
 
+func writeGoldenLines(b *strings.Builder, lines []string) {
+	for _, line := range lines {
+		fmt.Fprintln(b, line)
+	}
+}
+
 func goldenRenderLines(t *testing.T, reg *cli.Registry) []string {
 	t.Helper()
 	var lines []string
@@ -566,10 +560,11 @@ func goldenConnectorSubjectLines(t *testing.T) []string {
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
 	cmds, err := verbs.commands()
 	if err != nil {
-		return []string{fmt.Sprintf("connector-subject\terr=%s", goldenErrorType(err))}
+		return []string{"connector-subject\terr=" + goldenErrorType(err)}
 	}
 	var lines []string
-	for _, cmd := range cmds {
+	for i := range cmds {
+		cmd := cmds[i]
 		args := make(map[string]string, len(cmd.Params))
 		for _, param := range cmd.Params {
 			args[param.Name] = "golden-value"

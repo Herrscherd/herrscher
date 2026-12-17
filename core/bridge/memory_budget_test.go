@@ -155,18 +155,40 @@ func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
 	}
 }
 
+func TestMemoryContextCutOfAFlatRecallStaysWithinTheCapAtEveryBreak(t *testing.T) {
+	limit := testMemoryFloor() + 20
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		keptBody := false
+		for breakAt := 0; breakAt <= 4*limit+8; breakAt++ {
+			digest := strings.Repeat("a", breakAt) + "\n" + strings.Repeat("b", 4*limit+8)
+			got, _ := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: digest}, "deploy", limit, lang)
+			if tokens := (len(got) + 3) / 4; tokens > limit {
+				t.Fatalf("language %v: a line break after %d bytes leaves %d tokens with its notice, cap is %d: %q", lang, breakAt, tokens, limit, got)
+			}
+			keptBody = keptBody || strings.HasPrefix(got, "aaa")
+		}
+		if !keptBody {
+			t.Fatalf("language %v: no break kept a line of the recall, the sweep never reaches the cut", lang)
+		}
+	}
+}
+
 func TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog(t *testing.T) {
 	floor := testMemoryFloor()
-	if longest := longestNotice(testNoticeRender(), floor); longest > floor {
-		t.Fatalf("the floor %d is under the %d tokens of the longest notice", floor, longest)
-	}
-	if longest := longestNotice(testNoticeRender(), floor-1); longest <= floor-1 {
-		t.Fatalf("the floor %d is not the smallest cap the notice fits in", floor)
-	}
+	messages := newBridgeMessages(testLogger())
 	for _, lang := range i18n.Languages() {
-		if tokens := (len(renderMemoryNotice(newBridgeMessages(testLogger()), lang, floor)) + 3) / 4; tokens > floor {
+		if tokens := (len(renderMemoryNotice(messages, lang, floor)) + 3) / 4; tokens > floor {
 			t.Fatalf("language %v: the notice takes %d tokens at the floor %d", lang, tokens, floor)
 		}
+	}
+	allFit := true
+	for _, lang := range i18n.Languages() {
+		if (len(renderMemoryNotice(messages, lang, floor-1))+3)/4 > floor-1 {
+			allFit = false
+		}
+	}
+	if allFit {
+		t.Fatalf("the floor %d is not the smallest cap the notice fits in", floor)
 	}
 }
 

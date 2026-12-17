@@ -96,12 +96,19 @@ func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *te
 	if len(backend.prompts) != 2 {
 		t.Fatalf("backend received %d prompts, want 2", len(backend.prompts))
 	}
+	const rosterHead = "<delegation>\nYou can hand a full mission to another agent."
+	const rosterTail = "\nAvailable agents:\n  - cedar (backend: cedar)\n</delegation>"
+	rosters := make([]string, 0, 2)
 	for i, memory := range []string{"MEM ONE", "MEM TWO"} {
 		got := backend.prompts[i].Context
 		parts := splitBlocks(got)
-		if len(parts) != 4 || !kindDelegation().holds(parts[0]) || !strings.Contains(parts[0], "\n  - cedar (backend: cedar)\n") || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) || parts[3] != memory {
+		if len(parts) != 4 || !kindDelegation().holds(parts[0]) || !strings.HasPrefix(parts[0], rosterHead) || !strings.HasSuffix(parts[0], rosterTail) || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) || parts[3] != memory {
 			t.Fatalf("turn %d context = %q, want the delegation listing cedar, capabilities, identity, then %q", i+1, got, memory)
 		}
+		rosters = append(rosters, parts[0])
+	}
+	if rosters[0] != rosters[1] {
+		t.Fatalf("the roster block must be byte-identical across turns while the roster is unchanged, got %q then %q", rosters[0], rosters[1])
 	}
 
 	changed := aff

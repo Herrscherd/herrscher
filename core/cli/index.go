@@ -20,8 +20,7 @@ func (r *Registry) Index() CommandIndex {
 	return CommandIndex{reg: r}
 }
 
-// Mount inserts a family or a leaf in the tree under root.
-func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
+func (r *Registry) mount(root contracts.Root, node contracts.TreeNode) error {
 	return r.tree.Insert(root, node)
 }
 

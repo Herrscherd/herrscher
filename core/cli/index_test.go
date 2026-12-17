@@ -36,8 +36,8 @@ func mountedSessionList(t *testing.T) *Registry {
 		t.Fatal(err)
 	}
 	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpMCPList))
-	if err := reg.Mount(contracts.Native(), family); err != nil {
-		t.Fatalf("Mount: %v", err)
+	if err := reg.mount(contracts.Native(), family); err != nil {
+		t.Fatalf("mount: %v", err)
 	}
 	return reg
 }
@@ -90,6 +90,38 @@ func TestIndexResolvesAMountedLeafGivenNoArgumentsToAnEmptyInput(t *testing.T) {
 	}
 }
 
+func TestMountedFactsCarryTheDaemonStateLockAndEffect(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	probe, err := contracts.ParseName("probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write, err := contracts.ParseName("write")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := contracts.ParseName("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	family := contracts.Family(probe, contracts.RoleOperator,
+		contracts.Leaf(write, contracts.EffectWrite, noopHandler),
+		contracts.Leaf(read, contracts.EffectRead, noopHandler),
+	).Daemon(contracts.DaemonRequired).StateLocked(true)
+	if err := reg.mount(contracts.Native(), family); err != nil {
+		t.Fatalf("mount: %v", err)
+	}
+	index := reg.Index()
+	written, ok := index.Mounted([]string{"probe", "write"})
+	if !ok || written.Daemon != contracts.DaemonRequired || !written.StateLocked || written.Effect != contracts.EffectWrite {
+		t.Fatalf("Mounted write = %+v, %t, want daemon required, state locked and write", written, ok)
+	}
+	reading, ok := index.Mounted([]string{"probe", "read"})
+	if !ok || reading.Effect != contracts.EffectRead {
+		t.Fatalf("Mounted read = %+v, %t, want a read effect", reading, ok)
+	}
+}
+
 func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
 	if err := reg.Add(mustCmd(contracts.New("chat", "post").Do(noopHandler))); err != nil {
@@ -118,8 +150,8 @@ func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 		t.Fatal(err)
 	}
 	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpMCPList).Param("name", clitext.CmdParamMCPName, true)
-	if err := reg.Mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
-		t.Fatalf("Mount: %v", err)
+	if err := reg.mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatalf("mount: %v", err)
 	}
 	return reg
 }
@@ -150,8 +182,8 @@ func mountedLeafWithKeys(t *testing.T, help, param string) *Registry {
 		t.Fatal(err)
 	}
 	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(help).Param("name", param, false)
-	if err := reg.Mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
-		t.Fatalf("Mount: %v", err)
+	if err := reg.mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatalf("mount: %v", err)
 	}
 	return reg
 }

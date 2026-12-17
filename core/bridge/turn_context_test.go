@@ -30,12 +30,21 @@ type blockKind struct {
 	bytes   int
 }
 
-var (
-	capabilitiesKind = blockKind{opening: "<capabilities>", closing: "</capabilities>", bytes: capabilitiesBytes}
-	delegationKind   = blockKind{opening: "<delegation>", closing: "</delegation>", bytes: delegationBytes}
-	identityKind     = blockKind{opening: "<user>", closing: "</user>", bytes: identityBytes}
-	skillsKind       = blockKind{opening: "<skills data-only=\"true\">", closing: "</skills>", bytes: skillsBytes}
-)
+func kindCapabilities() blockKind {
+	return blockKind{opening: "<capabilities>", closing: "</capabilities>", bytes: capabilitiesBytes}
+}
+
+func kindDelegation() blockKind {
+	return blockKind{opening: "<delegation>", closing: "</delegation>", bytes: delegationBytes}
+}
+
+func kindIdentity() blockKind {
+	return blockKind{opening: "<user>", closing: "</user>", bytes: identityBytes}
+}
+
+func kindSkills() blockKind {
+	return blockKind{opening: "<skills data-only=\"true\">", closing: "</skills>", bytes: skillsBytes}
+}
 
 func (k blockKind) holds(text string) bool {
 	return len(text) == k.bytes && strings.HasPrefix(text, k.opening) && strings.HasSuffix(text, k.closing)
@@ -68,7 +77,7 @@ func TestTurnContextJoinsTheBlocksInTheirOrder(t *testing.T) {
 	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).String()
 	parts := splitBlocks(got)
-	if len(parts) != 3 || parts[0] != "MEM" || !capabilitiesKind.holds(parts[1]) || !identityKind.holds(parts[2]) {
+	if len(parts) != 3 || parts[0] != "MEM" || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) {
 		t.Fatalf("turn context = %q, want the memory, then the capabilities, then the identity", got)
 	}
 }
@@ -86,7 +95,7 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()
 	parts := splitBlocks(got)
-	if len(parts) != 5 || parts[0] != "MEM" || !skillsKind.holds(parts[1]) || !delegationKind.holds(parts[2]) || !capabilitiesKind.holds(parts[3]) || !identityKind.holds(parts[4]) {
+	if len(parts) != 5 || parts[0] != "MEM" || !kindSkills().holds(parts[1]) || !kindDelegation().holds(parts[2]) || !kindCapabilities().holds(parts[3]) || !kindIdentity().holds(parts[4]) {
 		t.Fatalf("turn context = %q, want the memory, skills, delegation, capabilities, then identity", got)
 	}
 }

@@ -12,7 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
@@ -82,8 +81,8 @@ func TestMemoryContextCapsAnOverlongRecallOfTheMessage(t *testing.T) {
 	if !strings.HasPrefix(got, "first line\n") {
 		t.Fatalf("a recall over the cap must keep its first line, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 120 {
-		t.Fatalf("the capped recall takes %d tokens, cap is 120", contextwindow.EstimateTokens(got))
+	if (len(got)+3)/4 > 120 {
+		t.Fatalf("the capped recall takes %d tokens, cap is 120", (len(got)+3)/4)
 	}
 }
 
@@ -93,8 +92,8 @@ func TestMemoryContextCutsTheDigestWhenTheOrchestratorHasNoMessageRecall(t *test
 	if !strings.HasPrefix(got, "first line\n") || strings.Contains(got, "second line second line second line second line second line second line second line") {
 		t.Fatalf("a digest over the cap must be cut, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 120 {
-		t.Fatalf("the cut digest takes %d tokens, cap is 120", contextwindow.EstimateTokens(got))
+	if (len(got)+3)/4 > 120 {
+		t.Fatalf("the cut digest takes %d tokens, cap is 120", (len(got)+3)/4)
 	}
 }
 
@@ -142,11 +141,11 @@ func TestMemoryContextAddsNoNoticeWhenTheRecallFits(t *testing.T) {
 }
 
 func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
-	digest := strings.Repeat("remembered fact ", 300)
+	digest := strings.Repeat("remembered fact\n", 300)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		for _, limit := range []int{100, testMemoryFloor()} {
 			got, _ := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: digest}, "deploy", limit, lang)
-			if tokens := contextwindow.EstimateTokens(got); tokens > limit {
+			if tokens := (len(got) + 3) / 4; tokens > limit {
 				t.Fatalf("language %v: the cut recall with its notice takes %d tokens, cap is %d", lang, tokens, limit)
 			}
 			if !strings.Contains(got, strconv.Itoa(limit)) {
@@ -165,7 +164,7 @@ func TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog(t *testing.T) {
 		t.Fatalf("the floor %d is not the smallest cap the notice fits in", floor)
 	}
 	for _, lang := range i18n.Languages() {
-		if tokens := contextwindow.EstimateTokens(renderMemoryNotice(newBridgeMessages(testLogger()), lang, floor)); tokens > floor {
+		if tokens := (len(renderMemoryNotice(newBridgeMessages(testLogger()), lang, floor)) + 3) / 4; tokens > floor {
 			t.Fatalf("language %v: the notice takes %d tokens at the floor %d", lang, tokens, floor)
 		}
 	}
@@ -202,7 +201,7 @@ func TestFramedRecallAtTheNoticeFloorKeepsTheBlockWithinTheCap(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
 		got, _ := memoryContext(context.Background(), testLogger(), orch, "deploy", floor, lang)
-		if tokens := contextwindow.EstimateTokens(got); tokens > floor {
+		if tokens := (len(got) + 3) / 4; tokens > floor {
 			t.Fatalf("language %v: the framed block takes %d tokens at the floor %d: %q", lang, tokens, floor, got)
 		}
 		if !strings.Contains(got, "is cut to") && !strings.Contains(got, "est coupé") {
@@ -243,7 +242,7 @@ func TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock(t *testing.T) {
 	digest := strings.Repeat("remembered fact ", 300)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		block, _ := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: digest}, "deploy", got, lang)
-		if tokens := contextwindow.EstimateTokens(block); tokens > floor {
+		if tokens := (len(block) + 3) / 4; tokens > floor {
 			t.Fatalf("language %v: the block takes %d tokens at the floor %d", lang, tokens, floor)
 		}
 	}
@@ -263,8 +262,8 @@ func TestMemoryContextKeepsTheClosingTagOfACutFramedRecall(t *testing.T) {
 	if !strings.HasPrefix(got, "<memory>\n") {
 		t.Fatalf("a cut framed recall must keep its opening tag, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 120 {
-		t.Fatalf("the cut framed recall takes %d tokens, cap is 120", contextwindow.EstimateTokens(got))
+	if (len(got)+3)/4 > 120 {
+		t.Fatalf("the cut framed recall takes %d tokens, cap is 120", (len(got)+3)/4)
 	}
 }
 
@@ -605,7 +604,7 @@ func TestFramedRecallWhoseFirstLineOverflowsKeepsItsEnvelope(t *testing.T) {
 		if !strings.HasPrefix(got, "<memory>\n") || !strings.HasSuffix(got, "\n</memory>") {
 			t.Fatalf("language %v: a cut framed recall must keep <memory> and </memory>, got %q", lang, got)
 		}
-		if tokens := contextwindow.EstimateTokens(got); tokens > limit {
+		if tokens := (len(got) + 3) / 4; tokens > limit {
 			t.Fatalf("language %v: the framed block takes %d tokens, cap is %d: %q", lang, tokens, limit, got)
 		}
 		if !strings.Contains(got, strconv.Itoa(limit)) {

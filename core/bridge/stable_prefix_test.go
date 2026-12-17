@@ -36,7 +36,7 @@ func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 		t.Fatalf("block order = %v, want %v", got, want)
 	}
 	parts := splitBlocks(turn.String())
-	if len(parts) != 3 || !capabilitiesKind.holds(parts[0]) || !identityKind.holds(parts[1]) || parts[2] != "MEM" {
+	if len(parts) != 3 || !kindCapabilities().holds(parts[0]) || !kindIdentity().holds(parts[1]) || parts[2] != "MEM" {
 		t.Fatalf("turn context = %q, want the capabilities, the identity, then the memory", turn.String())
 	}
 }
@@ -46,7 +46,7 @@ func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *te
 	first := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
 	second := composeTurnContext("MEM TWO", nil, aff, "", i18n.English).String()
 	firstParts, secondParts := splitBlocks(first), splitBlocks(second)
-	if len(firstParts) != 3 || len(secondParts) != 3 || !capabilitiesKind.holds(firstParts[0]) || !identityKind.holds(firstParts[1]) {
+	if len(firstParts) != 3 || len(secondParts) != 3 || !kindCapabilities().holds(firstParts[0]) || !kindIdentity().holds(firstParts[1]) {
 		t.Fatalf("contexts %q and %q must both lead with the capabilities and the identity", first, second)
 	}
 	if firstParts[2] != "MEM ONE" || secondParts[2] != "MEM TWO" || firstParts[0] != secondParts[0] || firstParts[1] != secondParts[1] {
@@ -62,13 +62,13 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 		"off keeps memory first": {
 			stable: false,
 			layout: func(parts []string) bool {
-				return len(parts) == 3 && parts[0] == "MEM ONE" && capabilitiesKind.holds(parts[1]) && identityKind.holds(parts[2])
+				return len(parts) == 3 && parts[0] == "MEM ONE" && kindCapabilities().holds(parts[1]) && kindIdentity().holds(parts[2])
 			},
 		},
 		"on leads with the stable blocks": {
 			stable: true,
 			layout: func(parts []string) bool {
-				return len(parts) == 3 && capabilitiesKind.holds(parts[0]) && identityKind.holds(parts[1]) && parts[2] == "MEM ONE"
+				return len(parts) == 3 && kindCapabilities().holds(parts[0]) && kindIdentity().holds(parts[1]) && parts[2] == "MEM ONE"
 			},
 		},
 	}
@@ -99,17 +99,17 @@ func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *te
 	for i, memory := range []string{"MEM ONE", "MEM TWO"} {
 		got := backend.prompts[i].Context
 		parts := splitBlocks(got)
-		if len(parts) != 4 || !delegationKind.holds(parts[0]) || !capabilitiesKind.holds(parts[1]) || !identityKind.holds(parts[2]) || parts[3] != memory {
-			t.Fatalf("turn %d context = %q, want the delegation, capabilities, identity, then %q", i+1, got, memory)
+		if len(parts) != 4 || !kindDelegation().holds(parts[0]) || !strings.Contains(parts[0], "\n  - cedar (backend: cedar)\n") || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) || parts[3] != memory {
+			t.Fatalf("turn %d context = %q, want the delegation listing cedar, capabilities, identity, then %q", i+1, got, memory)
 		}
 	}
-	prefix := strings.Join(splitBlocks(backend.prompts[0].Context)[:3], "\n\n") + "\n\n"
 
 	changed := aff
 	changed.roster = stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}, {Name: "scout", Backend: "banyan"}}}
 	runTurnWith(t, backend, changed, "inc-1", "MEM TWO")
-	if got := backend.prompts[2].Context; strings.HasPrefix(got, prefix) {
-		t.Fatalf("turn after a roster change kept the old prefix: %q", got)
+	parts := splitBlocks(backend.prompts[2].Context)
+	if len(parts) != 4 || !strings.Contains(parts[0], "\n  - scout (backend: banyan)\n") || parts[3] != "MEM TWO" {
+		t.Fatalf("turn after a roster change = %q, want the delegation listing scout, then the memory", backend.prompts[2].Context)
 	}
 }
 
@@ -122,7 +122,7 @@ func TestStablePrefixWithContextDeltaResendsOnlyTheChangedMemory(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	if parts := splitBlocks(contexts[0]); len(parts) != 3 || !capabilitiesKind.holds(parts[0]) || !identityKind.holds(parts[1]) || parts[2] != "MEM ONE" {
+	if parts := splitBlocks(contexts[0]); len(parts) != 3 || !kindCapabilities().holds(parts[0]) || !kindIdentity().holds(parts[1]) || parts[2] != "MEM ONE" {
 		t.Fatalf("first turn context = %q, want the capabilities, the identity, then the memory", contexts[0])
 	}
 	if contexts[1] != "" {

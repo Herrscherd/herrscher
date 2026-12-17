@@ -85,7 +85,7 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	if parts := splitBlocks(contexts[0]); len(parts) != 3 || parts[0] != "MEM ONE" || !capabilitiesKind.holds(parts[1]) || !identityKind.holds(parts[2]) {
+	if parts := splitBlocks(contexts[0]); len(parts) != 3 || parts[0] != "MEM ONE" || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) {
 		t.Fatalf("first turn context = %q, want the memory, the capabilities, then the identity", contexts[0])
 	}
 	if contexts[1] != "" {

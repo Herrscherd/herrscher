@@ -44,7 +44,7 @@ func TestStablePrefixOptionReachesTheBackendPromptThroughRun(t *testing.T) {
 			stable: true,
 			check: func(t *testing.T, got string) {
 				t.Helper()
-				if parts := splitBlocks(got); len(parts) < 2 || !capabilitiesKind.holds(parts[0]) || parts[len(parts)-1] != "MEM ONE" {
+				if parts := splitBlocks(got); len(parts) < 2 || !kindCapabilities().holds(parts[0]) || parts[len(parts)-1] != "MEM ONE" {
 					t.Fatalf("prompt context = %q, want the capabilities first and the memory last with the option on", got)
 				}
 			},

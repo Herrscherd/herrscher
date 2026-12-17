@@ -28,8 +28,7 @@ func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
 // Resolve reports the command path args address, the Input parsed for it and whether a command
 // matched. A mounted command the tree cannot parse yields a typed error, never an empty Input.
 func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, error) {
-	if leaf, rest, ok := x.reg.tree.Lookup(args); ok {
-		facts := leaf.Facts()
+	if facts, rest, ok := x.mountedLeaf(args); ok {
 		path := facts.Path
 		if len(rest) > 0 {
 			return path, contracts.Input{}, true, usageFailure(x.reg.messages, errTreeArguments, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(path, " "))})
@@ -42,11 +41,19 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, e
 
 // Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.
 func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
-	leaf, rest, ok := x.reg.tree.Lookup(path)
+	facts, rest, ok := x.mountedLeaf(path)
 	if !ok || len(rest) > 0 {
 		return contracts.Facts{}, false
 	}
-	return leaf.Facts(), true
+	return facts, true
+}
+
+func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, bool) {
+	leaf, rest, ok := x.reg.tree.Lookup(args)
+	if !ok {
+		return contracts.Facts{}, nil, false
+	}
+	return leaf.Facts(), rest, true
 }
 
 // Check refuses a mounted command whose path starts with a path listed by authz, exact or as a family prefix.

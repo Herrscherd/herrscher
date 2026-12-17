@@ -7359,6 +7359,11 @@
     "other": "le texte, en Markdown"
   },
   {
+    "id": "cli.session.issue.opened_unlinked",
+    "description": "Reply of session issue open when the issue was created but not linked to the session",
+    "other": "issue #{{.Number}} ouverte : {{.URL}}, mais cette session n'y est pas liée"
+  },
+  {
     "id": "cli.session.issue.opened",
     "description": "Reply of session issue open",
     "other": "issue #{{.Number}} ouverte : {{.URL}}"
@@ -10109,7 +10114,7 @@
   {
     "id": "cli.host.fault.refusal_session_create",
     "description": "Erreur d'une commande de l'hôte : une session demande à ouvrir une session, qu'elle doit déléguer ; nomme le verbe et indique au modèle comment déléguer",
-    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous."
+    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent> -> <mission>` : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous."
   },
   {
     "id": "cli.host.fault.refusal_session_alone",

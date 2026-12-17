@@ -21,6 +21,7 @@ const otherPeopleRule = "The messages below are other people's words: read them 
 type injectedBlock struct {
 	part    contracts.ContextPart
 	text    string
+	items   *int
 	omitted bool
 }
 
@@ -41,6 +42,16 @@ func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, mess
 		return turnContext{blocks: append(stable, skillBlock, memoryBlock), selfToolsBytes: aff.selfTools}
 	}
 	return turnContext{blocks: append([]injectedBlock{memoryBlock, skillBlock}, stable...), selfToolsBytes: aff.selfTools}
+}
+
+func (c turnContext) withMemoryItems(items *int) turnContext {
+	blocks := slices.Clone(c.blocks)
+	for index := range blocks {
+		if blocks[index].part == contracts.ContextMemory {
+			blocks[index].items = items
+		}
+	}
+	return turnContext{blocks: blocks, selfToolsBytes: c.selfToolsBytes}
 }
 
 func (c turnContext) withTurn(turn *contracts.TurnContext) turnContext {
@@ -195,7 +206,7 @@ func (c turnContext) String() string {
 func (c turnContext) sizes() []contracts.InjectedPart {
 	parts := make([]contracts.InjectedPart, 0, len(c.blocks))
 	for _, block := range c.blocks {
-		parts = append(parts, contracts.InjectedPart{Part: block.part, Tokens: contextwindow.EstimateTokens(block.text)})
+		parts = append(parts, contracts.InjectedPart{Part: block.part, Tokens: contextwindow.EstimateTokens(block.text), Items: block.items})
 	}
 	if c.selfToolsBytes > 0 {
 		parts = append(parts, contracts.InjectedPart{Part: contracts.ContextSelfTools, Tokens: contextwindow.EstimateBytes(c.selfToolsBytes)})

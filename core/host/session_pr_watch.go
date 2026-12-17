@@ -27,19 +27,20 @@ const (
 )
 
 type prWatcher struct {
-	prs      sessionPRs
-	store    *state.State
-	reviews  *reviewLoop
-	clock    prwatch.Clock
-	limit    *prwatch.Limit
-	policy   prwatch.Policy
-	stagger  func() time.Duration
-	watches  sync.WaitGroup
-	mu       sync.Mutex
-	follows  map[string]*sessionFollow
-	groups   map[prGroupKey]*prGroup
-	refusals map[string]*prRefusal
-	ci       *ciLoop
+	prs        sessionPRs
+	store      *state.State
+	reviews    *reviewLoop
+	clock      prwatch.Clock
+	limit      *prwatch.Limit
+	policy     prwatch.Policy
+	stagger    func() time.Duration
+	watches    sync.WaitGroup
+	mu         sync.Mutex
+	follows    map[string]*sessionFollow
+	groups     map[prGroupKey]*prGroup
+	refusals   map[string]*prRefusal
+	issueReads map[issueTaskKey]time.Time
+	ci         *ciLoop
 }
 
 type prGroupKey struct {
@@ -79,17 +80,18 @@ func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store 
 	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices, sightings)
 	prs.reviews = reviews
 	return &prWatcher{
-		prs:      prs,
-		ci:       &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
-		store:    store,
-		reviews:  reviews,
-		clock:    sightings.clock,
-		limit:    &prwatch.Limit{},
-		policy:   prWatchPolicy(),
-		stagger:  prWatchStagger,
-		follows:  make(map[string]*sessionFollow),
-		groups:   make(map[prGroupKey]*prGroup),
-		refusals: make(map[string]*prRefusal),
+		prs:        prs,
+		ci:         &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
+		store:      store,
+		reviews:    reviews,
+		clock:      sightings.clock,
+		limit:      &prwatch.Limit{},
+		policy:     prWatchPolicy(),
+		stagger:    prWatchStagger,
+		follows:    make(map[string]*sessionFollow),
+		groups:     make(map[prGroupKey]*prGroup),
+		refusals:   make(map[string]*prRefusal),
+		issueReads: make(map[issueTaskKey]time.Time),
 	}
 }
 
@@ -124,6 +126,7 @@ func (w *prWatcher) Run(ctx context.Context) {
 func (w *prWatcher) round(ctx context.Context) {
 	w.announceHeldEnds(ctx)
 	w.scan(ctx)
+	w.readIssueTasks(ctx)
 }
 
 func (w *prWatcher) announceHeldEnds(ctx context.Context) {

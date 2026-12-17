@@ -187,7 +187,11 @@ the same token and only for github.com:
   last values as the daemon stored them at the last refresh. Use `session pr status` to read
   the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
-  commit, reading every page up to a fixed bound.
+  commit, reading every page up to a fixed bound. Its `--json` gives, for each check,
+  `name`, `status`, `conclusion` and `url`, then `startedAt` and `completedAt` in RFC 3339
+  and `durationSeconds` in whole seconds, each present only when the forge reports it
+  (a check that has started but not ended has `startedAt` alone). `durationSeconds` is
+  present only when both instants are known and the end is not before the start.
 - `herrscher session pr comments --name <session>` lists the review threads, the
   unresolved ones first, with their comments. Forge text is sanitized before it
   is printed.
@@ -292,8 +296,23 @@ repository the connection cannot read, have their own messages too.
 after the channel of the session, as `PR #42 open`, `PR #42 draft`,
 `PR #42 merged` or `PR #42 unknown state`. A draft is an open pull request
 marked as a draft. The `--json` form adds a `pullRequest` object with `number`,
-`state` (`open`, `closed`, `merged` or `unknown`, always in English), `draft` and
-`url`. A session without a pull request omits the field.
+`state` (`open`, `closed`, `merged` or `unknown`, always in English), `draft`,
+`url`, and `checks` (the state of its checks, present once the host knows it). A
+session without a pull request omits the field.
+
+When the session claimed an issue, the `--json` form adds an `issue` object with
+`number`, `checked` and `total` once the host has read the issue: the task boxes
+checked and written in the body of the issue. The host reads the body with the
+pull request watch, at most every fifteen minutes per issue and at most five
+issues per round, and it holds the reads while the forge rate limit lasts. Until
+the first read, the session shows no issue, as `SessionInfo` does. When the
+session has claimed several issues, the object describes the most recent one. A
+session without a claimed issue omits the field.
+
+The live session information that the daemon sends to its clients
+(`SessionInfo`) follows the same rule: it adds the `Issue` object only once the
+host has read the issue, so a client never shows an issue with 0 of 0 boxes
+before its body has been read.
 
 ## CI loop of a session
 

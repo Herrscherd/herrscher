@@ -446,8 +446,8 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 	return sessionInfos(ctx, h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, modelTermsFor(h.models))
 }
 
-func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
-	sessions := st.SnapshotSessions()
+func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
+	sessions := store.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	bases := newRepoBases()
 	for idx := range sessions {
@@ -479,6 +479,7 @@ func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *t
 			ContextWindow:      policy.limits.LimitFor(live.Vendor, terms(live).window),
 			Language:           knownSessionLanguage(live),
 			PullRequest:        sessionPullRequest(live),
+			Issue:              sessionIssue(store, live.Name),
 			Base:               live.Base,
 			Host:               live.Host,
 			Branch:             branch,
@@ -502,7 +503,15 @@ func sessionPullRequest(s state.Session) contracts.SessionPullRequest {
 	if !record.Known() {
 		return contracts.SessionPullRequest{}
 	}
-	return contracts.SessionPullRequest{Number: record.Number, State: record.State, Draft: record.Draft, URL: record.URL}
+	return contracts.SessionPullRequest{Number: record.Number, State: record.State, Draft: record.Draft, URL: record.URL, Checks: record.Checks}
+}
+
+func sessionIssue(store *state.State, name string) contracts.SessionIssue {
+	claim, ok := store.IssueClaimOf(name)
+	if !ok || !claim.Read {
+		return contracts.SessionIssue{}
+	}
+	return contracts.SessionIssue{Number: claim.Number, Checked: claim.Checked, Total: claim.Total}
 }
 
 func sessionDir(session state.Session) string {

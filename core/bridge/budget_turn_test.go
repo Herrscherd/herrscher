@@ -69,7 +69,7 @@ func TestMemoryContextFramedRecallWithNoRoomKeepsOnlyTheNotice(t *testing.T) {
 	floor := testMemoryFloor()
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
-		got := memoryContext(context.Background(), testLogger(), orch, "deploy", floor, lang)
+		got, _ := memoryContext(context.Background(), testLogger(), orch, "deploy", floor, lang)
 		if strings.Contains(got, "remembered fact") {
 			t.Fatalf("language %v: a framed recall with no room must keep no cut body, got %q", lang, got)
 		}
@@ -81,7 +81,7 @@ func TestMemoryContextFramedRecallWithNoRoomKeepsOnlyTheNotice(t *testing.T) {
 
 func TestMemoryContextDoesNotInventAnOpeningTagForAFlatDigest(t *testing.T) {
 	for _, digest := range []string{"</details>", "digest line\n</details>"} {
-		got := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: digest}, "deploy", 2, i18n.English)
+		got, _ := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: digest}, "deploy", 2, i18n.English)
 		if strings.Contains(got, "<details>") {
 			t.Fatalf("a flat digest ending in a closing tag must not gain an opening tag, digest %q, got %q", digest, got)
 		}

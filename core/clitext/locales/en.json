@@ -7374,6 +7374,11 @@
     "other": "the text, in Markdown"
   },
   {
+    "id": "cli.session.issue.opened_unlinked",
+    "description": "Reply of session issue open when the issue was created but not linked to the session",
+    "other": "opened issue #{{.Number}}: {{.URL}}, but this session is not linked to it"
+  },
+  {
     "id": "cli.session.issue.opened",
     "description": "Reply of session issue open",
     "other": "opened issue #{{.Number}}: {{.URL}}"
@@ -10124,7 +10129,7 @@
   {
     "id": "cli.host.fault.refusal_session_create",
     "description": "Error of a host command: a session asks to open a session, which it must delegate instead; names the verb and tells the model how to delegate",
-    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent>` and the task: the worker that opens runs a registered agent, so it answers to a policy the way you do."
+    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent> -> <mission>`: the worker that opens runs a registered agent, so it answers to a policy the way you do."
   },
   {
     "id": "cli.host.fault.refusal_session_alone",

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,12 @@ type issueView struct {
 	Author string   `json:"author"`
 	Labels []string `json:"labels"`
 	Body   string   `json:"body,omitempty"`
+}
+
+type openedIssueView struct {
+	issueView
+
+	Linked bool `json:"linked"`
 }
 
 type issueTarget struct {
@@ -267,10 +274,19 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(viewOfIssue(opened)))
+	claimed, claimErr := p.store.ClaimIssue(target.repo.String(), opened.Ref.Number(), input.Get(paramName))
+	linked := claimErr == nil && claimed
+	if !linked {
+		slog.Warn("session issue opened but not linked", "session", input.Get(paramName), "issue", opened.Ref.Number(), "err", claimErr)
 	}
-	return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpened, clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: escapeLine(opened.URL)}))
+	if input.JSON {
+		return cli.Data(marshalJSON(openedIssueView{issueView: viewOfIssue(opened), Linked: linked}))
+	}
+	params := clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: escapeLine(opened.URL)}
+	if !linked {
+		return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpenedUnlinked, params))
+	}
+	return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpened, params))
 }
 
 func (p sessionPRs) commentIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {

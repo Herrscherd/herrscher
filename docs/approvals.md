@@ -344,7 +344,7 @@ operator's socket it can: run from a shell without `HERRSCHER_COMMAND_SOCKET`,
 `herrscher -p` or `herrscher session create` creates a session that carries
 whatever flags the command line chose, and one with no agent or `--approvals
 bypass` is a second session where the caller's own policy does not apply.
-Delegation is untouched, because a `⟢ delegate:` trailer opens a worker that
+Delegation is untouched, because `herrscher session delegate` opens a worker that
 runs a registered agent and answers to a policy the way its lead does.
 
 That much applies from the upgrade, with nothing to configure.

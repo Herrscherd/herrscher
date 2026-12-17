@@ -501,9 +501,23 @@ Off by default: `MEMORY_LEARNED_SKILLS`.
 
 ## Delegation across vendors
 
-An agent ends a turn with a `⟢` trailer to delegate, fan out, route, merge or
-hand off. Workers inherit their agent's vendor, so one run can mix Claude, Codex,
+An agent delegates from its shell with `herrscher session` commands. The calling
+session is always the one that speaks, so a command never names it:
+
+- `herrscher session delegate --agent <agent> --task "<mission>" [--role <role>]` starts one worker on that agent.
+- `herrscher session fanout --agent <agent> [--role <role>] "<task>" "<task>" ...` starts one worker per positional task.
+- `herrscher session route --task "<mission>" [--role <role>]` lets the host pick the agent.
+- `herrscher session seal --expected <n>` declares how many workers the cohort waits for.
+- `herrscher session merge --worker <worker>` merges a worker's branch into the lead's.
+- `herrscher session done --summary "<summary>"` reports the work to the lead.
+- `herrscher session relay --agent <agent> --task "<mission>"` hands a task to a new session of an agent, with no parent.
+
+Workers inherit their agent's vendor, so one run can mix Claude, Codex,
 Cursor, Grok and Antigravity.
+
+Coordination outcomes (a worker started, a refusal, a report) are published as
+coordination events on the session's event bus. Gateways do not receive them as
+free text.
 
 ## Worker roles on a small model
 
@@ -525,9 +539,9 @@ default, and then nothing changes: delegations run on the agent's usual model.
 
 With roles configured, the delegation block lists them next to the agent
 (`roles: research=claude-haiku-5-5, summary=claude-haiku-5-5`) and names the
-trailer form that selects one: the role follows the agent name after the
-`delegate:` keyword, as in `⟢ delegate: scripter/research`, and the mission keeps
-its usual separator. An agent whose file cannot be read is still listed, with a
+flag that selects one: `--role`, as in
+`herrscher session delegate --agent scripter --task "<mission>" --role research`.
+An agent whose file cannot be read is still listed, with a
 warning line in place of its roles that gives the cause, and a delegation to it is
 refused. The worker then starts with the role's model as its explicit `--model`,
 on the agent's backend, or the lead's backend when the agent has none, and does
@@ -537,11 +551,12 @@ not declare, and so is a role whose backend cannot be resolved at all. All these
 refusals happen before any session is created and are reported in the session's
 language.
 
-Fan-out and routing take roles too. `⟢ fanout:` with `scripter/research` runs each
-of its tasks on the role's model, and `⟢ route/research:` lets the host pick, among
-the agents that declare that role, the best match for the mission; when none does,
-nothing is created. The plain `⟢ route:` ignores roles. The refusals above apply to
-each of these forms, and a worker never falls back to another model.
+Fan-out and routing take roles too. `herrscher session fanout --agent scripter --role research "<task>" "<task>"`
+runs each of its tasks on the role's model, and `herrscher session route --task "<mission>" --role research`
+lets the host pick, among the agents that declare that role, the best match for the
+mission; when none does, nothing is created. Without `--role`, route ignores roles.
+The refusals above apply to each of these commands, and a worker never falls back to
+another model.
 
 A role route looks first at the agents whose `worker-models` file is readable and
 declares the role, and picks the best match among them. An agent with a broken file
@@ -556,21 +571,17 @@ method of the host roster instead of through `AgentInfo`. When the agents root c
 be listed at all, no agent is offered for that block and the daemon logs a warning
 in the journal.
 
-The role can be named in one place only. A caller of the coordinator that sets the
-role field on a request whose agent already names a role after a slash
-(`scripter/research` with the role field set to `audit`) is refused, in a delegation
-and in a fan-out, while the same value twice is accepted. A request that carries a
-model without a role is refused too, because a model is only ever the one mapped to a
-role. The trailer never sets the role field nor the model, so these two refusals
-concern only callers of the coordinator. An empty role after the slash (`⟢ delegate:
-scripter/`) is refused both in the trailer and for callers, before anything is created.
-A request with no agent before the slash (`⟢ delegate: /research`, `⟢ fanout: /research`)
-is refused the same way, before anything is created.
+The role can be named in one place only. A request whose agent already names a role
+after a slash (`--agent scripter/research`) and whose `--role` is another value
+(`--role audit`) is refused, in a delegation and in a fan-out, while the same value
+twice is accepted. A request that carries a model without a role is refused too,
+because a model is only ever the one mapped to a role. The commands never set a model,
+so this refusal concerns only callers of the coordinator. An empty role after the slash
+(`--agent scripter/`) is refused before anything is created. A request with no agent
+before the slash (`--agent /research`) is refused the same way, before anything is created.
 
-The role follows the agent after a slash because `delegate` and `fanout` name the
-agent they start. `route` names no agent, so its role sits in the keyword, as in
-`route/research`. A role route is a separate marker from the plain `route:`, which
-takes no role.
+The role is named by `--role`, never by a keyword. `route` names no agent, so its
+role is the `--role` flag alone; a route without `--role` takes no role.
 
 The other ways to cut what a session sends to the model are in
 [Context tokens](context.md#reductions).

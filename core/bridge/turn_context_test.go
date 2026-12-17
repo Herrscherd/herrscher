@@ -19,7 +19,7 @@ import (
 const (
 	memoryBytes       = len("MEM")
 	capabilitiesBytes = 1167
-	delegationBytes   = 638
+	delegationBytes   = 661
 	skillsBytes       = 198
 	identityBytes     = 292
 )

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
@@ -265,7 +266,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	measured := selfTools()
-	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, deps.classOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
+	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), deps.classOf, path) }
+	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), msgWarnSelfToolsHandEdited, map[string]any{nameParam: session, pathParam: path})

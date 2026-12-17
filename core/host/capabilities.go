@@ -19,26 +19,23 @@ const EnvCapabilities = "HERRSCHER_CAPABILITIES"
 // CapabilityEnvPair renders the KEY=VALUE entry for a registry's summary, or ""
 // when there is nothing to say. class names the connector class of a verb, nil
 // when the registry holds no connector.
-func CapabilityEnvPair(specs []cli.Spec, contributed func(family string) bool, class func(path []string) authz.ConnectorClass) string {
-	summary := CapabilitySummary(agentVerbs(specs, contributed, class))
+func CapabilityEnvPair(specs []cli.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) string {
+	summary := CapabilitySummary(agentVerbs(specs, verbOf, contributed))
 	if summary == "" {
 		return ""
 	}
 	return EnvCapabilities + "=" + summary
 }
 
-func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class func(path []string) authz.ConnectorClass) []cli.Spec {
+func agentVerbs(specs []cli.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) []cli.Spec {
 	out := make([]cli.Spec, 0, len(specs))
 	for _, spec := range specs {
 		if len(spec.Path) == 0 {
 			continue
 		}
-		isPlugin := contributed != nil && contributed(spec.Path[0])
-		connector := authz.NotConnector
-		if class != nil {
-			connector = class(spec.Path)
-		}
-		req := authz.RequestOf(authz.Verb{Path: spec.Path, Contributed: isPlugin, Access: spec.Access, Connector: connector})
+		verb := verbOf(spec.Path)
+		verb.Contributed = verb.Contributed || (contributed != nil && contributed(spec.Path[0]))
+		req := authz.RequestOf(verb)
 		req.Principal = authz.SessionPrincipal("any")
 		ok, _ := authz.Decide(req, authz.Agent())
 		if ok {

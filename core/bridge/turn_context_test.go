@@ -18,10 +18,10 @@ import (
 
 const (
 	memoryBytes       = len("MEM")
-	capabilitiesBytes = len("<capabilities>\n") + len(capabilitiesIntro) + len("\nVerbs you may run:\n") + len("session: list") + len("\n</capabilities>")
-	delegationBytes   = len("<delegation>\n") + len(delegationIntro) + len("\nAvailable agents:\n") + len("  - cedar (backend: cedar)\n") + len("</delegation>")
+	capabilitiesBytes = 1167
+	delegationBytes   = 638
 	skillsBytes       = 198
-	identityBytes     = len("<user>\n") + len(identityIntro) + len("\n") + len("Jane Doe") + len("\n</user>")
+	identityBytes     = 292
 )
 
 type stubMemory struct {

@@ -60,10 +60,7 @@ func TestAPluginMemoryVerbOutsideTheOpenFamiliesIsSetAsideWithItsOwnNotice(t *te
 		if !strings.Contains(warnings.String(), tc.want) {
 			t.Fatalf("%s: no notice for the memory verb outside the open families: %q", tc.lang, warnings.String())
 		}
-		path, _, taken, err := reg.Index().Resolve([]string{"acme", "keyed", "--key", "x"})
-		if err != nil {
-			t.Fatal(err)
-		}
+		path, _, taken := reg.Index().Resolve([]string{"acme", "keyed", "--key", "x"})
 		if taken && slices.Equal(path, []string{"acme", "keyed"}) {
 			t.Fatalf("%s: the memory verb outside the open families was admitted", tc.lang)
 		}
@@ -90,10 +87,7 @@ func TestAPluginMemoryVerbClaimingAGatewayVerbIsSetAsideInEitherDeclarationOrder
 		if _, closed := errors.AsType[*pluginMemoryFamilyError](memoryErr); !closed {
 			t.Fatalf("memoryFirst=%v: the memory verb claiming a gateway verb was not set aside: %v", memoryFirst, memoryErr)
 		}
-		path, _, taken, err := reg.Index().Resolve([]string{"acme", "keyed"})
-		if err != nil {
-			t.Fatal(err)
-		}
+		path, _, taken := reg.Index().Resolve([]string{"acme", "keyed"})
 		if !taken || !reg.Contributed(path) {
 			t.Fatalf("memoryFirst=%v: the gateway verb is not the one that runs: path %v, taken %v", memoryFirst, path, taken)
 		}
@@ -112,10 +106,7 @@ func TestAPluginMemoryVerbClaimingAGatewayVerbAtStartupKeepsTheGatewayLevel(t *t
 	if !strings.Contains(warnings.String(), "only admits the memory and skill families") {
 		t.Fatalf("no notice for the memory verb claiming a gateway verb: %q", warnings.String())
 	}
-	path, _, taken, err := reg.Index().Resolve([]string{"acme", "keyed"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, taken := reg.Index().Resolve([]string{"acme", "keyed"})
 	if !taken || !reg.Contributed(path) {
 		t.Fatalf("the gateway verb is not the one that runs: path %v, taken %v", path, taken)
 	}
@@ -151,10 +142,7 @@ func TestTheOrchestratorMemoryAndSkillVerbsAreStillAdmitted(t *testing.T) {
 		t.Fatalf("an orchestrator memory or skill verb was set aside: %q", warnings.String())
 	}
 	for _, path := range [][]string{{"memory", "restore"}, {"skill", "approve"}} {
-		got, _, taken, err := reg.Index().Resolve(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		got, _, taken := reg.Index().Resolve(path)
 		if !taken || !slices.Equal(got, path) || !reg.Contributed(got) {
 			t.Fatalf("%v is not the plugin verb that runs: path %v, taken %v", path, got, taken)
 		}

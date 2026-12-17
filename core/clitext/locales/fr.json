@@ -160,11 +160,6 @@
     "other": "commande inconnue {{.Name}}"
   },
   {
-    "id": "cli.command.arguments_unparsed",
-    "description": "Erreur pour une commande montée dans l'arbre dont les arguments ne peuvent pas encore être analysés",
-    "other": "les arguments de {{.Name}} ne peuvent pas encore être analysés"
-  },
-  {
     "id": "cli.param.missing",
     "description": "Erreur pour un paramètre obligatoire absent de la commande",
     "other": "{{.Command}} : --{{.Name}} est obligatoire"
@@ -10060,6 +10055,11 @@
     "id": "cli.tree.fault.key_text",
     "description": "Erreur de l'arbre de commandes : une clé d'aide d'une commande montée n'a pas de texte dans chaque langue",
     "other": "une clé d'aide d'une commande montée n'a pas de texte dans chaque langue"
+  },
+  {
+    "id": "cli.tree.fault.overlap",
+    "description": "Erreur de l'arbre de commandes : une commande montée chevauche une commande enregistrée",
+    "other": "une commande montée chevauche une commande enregistrée"
   },
   {
     "id": "cli.host.fault.identity_unlinked",

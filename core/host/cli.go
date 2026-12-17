@@ -168,17 +168,13 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		}
 	}
 	var hosted *connectorHost
-	uiCmds, uiRejected, err := uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
+	uiNode, uiRejected, err := uiFamilyNode(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	{
-		var verbs cli.Declared
-		verbs.Extend(uiCmds)
-		err = verbs.AddTo(reg)
-		if err != nil {
-			return nil, hostDeps{}, err
-		}
+	err = reg.Mount(contracts.Native(), uiNode)
+	if err != nil {
+		return nil, hostDeps{}, err
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
 	hosted, classOf, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)

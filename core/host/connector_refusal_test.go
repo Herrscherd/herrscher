@@ -69,17 +69,11 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	if want := []string{"beta"}; !slices.Equal(hosted.familyNames(), want) {
 		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", hosted.familyNames(), want)
 	}
-	_, _, dropped, errDropped := reg.Index().Resolve([]string{"alpha", "read"})
-	if errDropped != nil {
-		t.Fatal(errDropped)
-	}
+	_, _, dropped := reg.Index().Resolve([]string{"alpha", "read"})
 	if dropped {
 		t.Fatal("a verb of the dropped connector was registered")
 	}
-	_, _, kept, errKept := reg.Index().Resolve([]string{"beta", "read"})
-	if errKept != nil {
-		t.Fatal(errKept)
-	}
+	_, _, kept := reg.Index().Resolve([]string{"beta", "read"})
 	if !kept {
 		t.Fatal("a verb of the kept connector was not registered")
 	}

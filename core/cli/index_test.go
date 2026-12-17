@@ -67,25 +67,22 @@ func TestCheckAcceptsDisjointPaths(t *testing.T) {
 	}
 }
 
-func TestIndexRefusesAMountedLeafGivenArgumentsItCannotParse(t *testing.T) {
+func TestIndexKeepsTheArgumentsOfAMountedLeafAsPositionals(t *testing.T) {
 	reg := mountedSessionList(t)
-	path, input, ok, err := reg.Index().Resolve([]string{"session", "list", "extra"})
-	if !errors.Is(err, errTreeArguments) {
-		t.Fatalf("Resolve error = %v, want errTreeArguments", err)
-	}
+	path, input, ok := reg.Index().Resolve([]string{"session", "list", "extra"})
 	if !ok || !slices.Equal(path, []string{"session", "list"}) {
 		t.Fatalf("Resolve path = %v, %v, want session list", path, ok)
 	}
-	if _, found := input.Lookup("extra"); found || len(input.Args) != 0 || len(input.Rest) != 0 {
-		t.Fatalf("Resolve input = %+v, want none", input)
+	if !slices.Equal(input.Rest, []string{"extra"}) {
+		t.Fatalf("Resolve input.Rest = %v, want [extra]", input.Rest)
 	}
 }
 
 func TestIndexResolvesAMountedLeafGivenNoArgumentsToAnEmptyInput(t *testing.T) {
 	reg := mountedSessionList(t)
-	path, input, ok, err := reg.Index().Resolve([]string{"session", "list"})
-	if err != nil || !ok || !slices.Equal(path, []string{"session", "list"}) {
-		t.Fatalf("Resolve = %v, %v, %v, want session list without error", path, ok, err)
+	path, input, ok := reg.Index().Resolve([]string{"session", "list"})
+	if !ok || !slices.Equal(path, []string{"session", "list"}) {
+		t.Fatalf("Resolve = %v, %v, want session list", path, ok)
 	}
 	if len(input.Args) != 0 || len(input.Rest) != 0 {
 		t.Fatalf("Resolve input = %+v, want empty", input)
@@ -132,10 +129,7 @@ func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 	}
 	args := []string{"chat", "post", "hello"}
 	wantPath, _, wantOK := reg.resolve(args)
-	gotPath, _, gotOK, err := reg.Index().Resolve(args)
-	if err != nil {
-		t.Fatalf("Index.Resolve error = %v, want nil for a registry command", err)
-	}
+	gotPath, _, gotOK := reg.Index().Resolve(args)
 	if gotOK != wantOK || !slices.Equal(gotPath, wantPath) {
 		t.Fatalf("Index.Resolve = %v, %v, registry resolve = %v, %v", gotPath, gotOK, wantPath, wantOK)
 	}
@@ -159,32 +153,29 @@ func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 	return reg
 }
 
-func TestIndexRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
+func TestDispatchRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
 	reg := mountedLeafWithRequiredParam(t)
-	path, input, ok, err := reg.Index().Resolve([]string{"probe", "read"})
-	if !errors.Is(err, errMissingRequired) {
-		t.Fatalf("Resolve error = %v, want errMissingRequired", err)
-	}
+	path, _, ok := reg.Index().Resolve([]string{"probe", "read"})
 	if !ok || !slices.Equal(path, []string{"probe", "read"}) {
 		t.Fatalf("Resolve path = %v, %v, want probe read", path, ok)
 	}
-	if len(input.Args) != 0 {
-		t.Fatalf("Resolve input = %+v, want none", input)
+	if _, err := reg.Dispatch(t.Context(), []string{"probe", "read"}); !errors.Is(err, errMissingRequired) {
+		t.Fatalf("Dispatch error = %v, want errMissingRequired", err)
 	}
 }
 
-func mountedLeafWithKeys(t *testing.T, help, param string) *Registry {
+func mountedLeafWithKeys(t *testing.T, family, name, param string) *Registry {
 	t.Helper()
 	reg := NewRegistry(clitext.NewMessages())
-	probe, err := contracts.ParseName("probe")
+	probe, err := contracts.ParseName(family)
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := contracts.ParseName("read")
+	read, err := contracts.ParseName(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(help).Param("name", param, false)
+	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Param("name", param, false)
 	if err := reg.tree.Insert(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
@@ -192,37 +183,30 @@ func mountedLeafWithKeys(t *testing.T, help, param string) *Registry {
 }
 
 func TestCheckAcceptsAMountedLeafWhoseKeysHaveTheirText(t *testing.T) {
-	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, clitext.CmdParamMCPName)
+	reg := mountedLeafWithKeys(t, "mcp", "list", clitext.CmdParamMCPName)
 	if err := reg.Index().Check(nil, loadHostTexts(t)); err != nil {
 		t.Fatalf("Check = %v, want nil", err)
 	}
 }
 
-func TestCheckRefusesAMountedLeafWithoutAKey(t *testing.T) {
-	reg := mountedLeafWithKeys(t, "", clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, errMissingKey) {
-		t.Fatalf("Check = %v, want errMissingKey", err)
-	}
-}
-
 func TestCheckRefusesAMountedLeafWhoseKeyHasNoTextInALanguage(t *testing.T) {
-	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, clitext.CmdParamMCPName)
+	reg := mountedLeafWithKeys(t, "mcp", "list", clitext.CmdParamMCPName)
 	texts := loadHostTexts(t)
-	delete(texts[i18n.French], string(clitext.CmdHelpMCPList))
+	delete(texts[i18n.French], string(clitext.CommandHelpKey([]string{"mcp", "list"})))
 	if err := reg.Index().Check(nil, texts); !errors.Is(err, errUntextKey) {
-		t.Fatalf("Check = %v, want errUntextKey for a declared key without its French text", err)
+		t.Fatalf("Check = %v, want errUntextKey for a derived key without its French text", err)
 	}
 }
 
-func TestCheckRefusesAMountedLeafWhoseKeyIsNotDeclared(t *testing.T) {
-	reg := mountedLeafWithKeys(t, "cli.help.cmd.probe.read", clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
-		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
+func TestCheckRefusesAMountedLeafWhosePathHasNoText(t *testing.T) {
+	reg := mountedLeafWithKeys(t, "probe", "read", clitext.CmdParamMCPName)
+	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, errUntextKey) {
+		t.Fatalf("Check = %v, want errUntextKey for the key derived from probe read", err)
 	}
 }
 
 func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
-	reg := mountedLeafWithKeys(t, clitext.CmdHelpMCPList, "cli.help.param.probe.name")
+	reg := mountedLeafWithKeys(t, "mcp", "list", "cli.help.param.probe.name")
 	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
 	}

@@ -37,10 +37,7 @@ func TestSessionCommitAndPushResolvedArgvBindsDeclaredLevelToTheAuthzDecision(t 
 
 func requireDeclaredLevel(t *testing.T, reg *cli.Registry, argv []string, level contracts.Level) {
 	t.Helper()
-	path, _, resolved, err := reg.Index().Resolve(argv)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, resolved := reg.Index().Resolve(argv)
 	if !resolved {
 		t.Fatalf("%v resolves to no verb", argv)
 	}

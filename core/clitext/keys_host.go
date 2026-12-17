@@ -176,6 +176,7 @@ const (
 	HostFaultIdentityUnlinked       = "cli.host.fault.identity_unlinked"
 	CliTreeFaultKeyMissing          = "cli.tree.fault.key_missing"
 	CliTreeFaultKeyText             = "cli.tree.fault.key_text"
+	CliTreeFaultOverlap             = "cli.tree.fault.overlap"
 	HostFaultPersonIDMissing        = "cli.host.fault.person_id_missing"
 	HostFaultPersonOperator         = "cli.host.fault.person_operator"
 	HostFaultApprovalPerson         = "cli.host.fault.approval_person"
@@ -263,6 +264,7 @@ func hostKeys() map[Key][]string {
 		HostFaultIdentityUnlinked:       nil,
 		CliTreeFaultKeyMissing:          nil,
 		CliTreeFaultKeyText:             nil,
+		CliTreeFaultOverlap:             nil,
 		HostFaultPersonIDMissing:        nil,
 		HostFaultPersonOperator:         nil,
 		HostFaultApprovalPerson:         {ParamPerson},

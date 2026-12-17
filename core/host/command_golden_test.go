@@ -401,7 +401,7 @@ func goldenNodeLine(reg *cli.Registry, key string, cmd contracts.Cmd, path []str
 
 func goldenDecisionLine(reg *cli.Registry, key string, path []string, holders []goldenHolder) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "decide\t%s\twrites=%t", key, authz.Writes(path, false, reg.ReadOnly(path)))
+	fmt.Fprintf(&b, "decide\t%s\twrites=%t", key, authz.Writes(authz.RequestOf(reg.Index().Verb(path))))
 	for i := range holders {
 		fmt.Fprintf(&b, "\t%s=%s", holders[i].name, goldenVerdict(reg, path, holders[i]))
 	}
@@ -409,14 +409,10 @@ func goldenDecisionLine(reg *cli.Registry, key string, path []string, holders []
 }
 
 func goldenVerdict(reg *cli.Registry, path []string, holder goldenHolder) string {
-	req := authz.Request{
-		Principal: holder.principal,
-		Path:      path,
-		ReadOnly:  reg.ReadOnly(path),
-		Access:    reg.AccessOf(path),
-		Subject:   holder.subject,
-		Person:    holder.person,
-	}
+	req := authz.RequestOf(reg.Index().Verb(path))
+	req.Principal = holder.principal
+	req.Subject = holder.subject
+	req.Person = holder.person
 	allowed, why := authz.Decide(req, holder.role)
 	if allowed {
 		return "ok"

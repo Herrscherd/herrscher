@@ -73,9 +73,9 @@ func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {
 	for index := range commands {
 		command := &commands[index]
 		verb := strings.Join(command.Path, " ")
-		path, _, taken, err := reg.Index().Resolve(command.Path)
+		path, _, taken := reg.Index().Resolve(command.Path)
 		_, overlaps := reg.Overlap(command.Path)
-		if seen[verb] || overlaps || err != nil || (taken && slices.Equal(path, command.Path)) {
+		if seen[verb] || overlaps || (taken && slices.Equal(path, command.Path)) {
 			return &verbTakenError{Verb: verb}
 		}
 		seen[verb] = true

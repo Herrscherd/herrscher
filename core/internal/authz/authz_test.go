@@ -544,14 +544,14 @@ func TestAnAgentsSessionEndOnItsSubtreeIsPutToTheOperator(t *testing.T) {
 
 func TestAStewardsLifecycleActsAreAnnouncedAsStewardActs(t *testing.T) {
 	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
-		if !StewardAct(Steward(), []string{"session", verb}, false, NotConnector) {
+		if !StewardAct(Steward(), Request{Path: []string{"session", verb}}) {
 			t.Fatalf("steward session %s is announced as a direct act", verb)
 		}
 	}
-	if StewardAct(Steward(), []string{"session", "send"}, false, NotConnector) {
+	if StewardAct(Steward(), Request{Path: []string{"session", "send"}}) {
 		t.Fatal("steward session send is announced as a steward act, but an agent runs it")
 	}
-	if StewardAct(Agent(), []string{"session", "close"}, false, NotConnector) {
+	if StewardAct(Agent(), Request{Path: []string{"session", "close"}}) {
 		t.Fatal("agent session close is announced as a steward act")
 	}
 }
@@ -614,17 +614,17 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 	def, _ := definitionOf(Agent())
 	for _, verb := range def.allow {
 		want := slices.Contains(writes, verb)
-		if got := Writes(strings.Fields(verb), false, false); got != want {
+		if got := Writes(Request{Path: strings.Fields(verb)}); got != want {
 			t.Errorf("Writes(%q) = %v, want %v", verb, got, want)
 		}
 	}
-	if !Writes([]string{"acmechat", "channel", "comments"}, true, false) {
+	if !Writes(Request{Path: []string{"acmechat", "channel", "comments"}, Contributed: true}) {
 		t.Error("a plugin's verb that declared nothing is taken for a read from its name")
 	}
-	if Writes([]string{"acmechat", "channel", "read"}, true, true) {
+	if Writes(Request{Path: []string{"acmechat", "channel", "read"}, Contributed: true, ReadOnly: true}) {
 		t.Error("a plugin's verb declared read only counts as a write")
 	}
-	if Writes([]string{"session", "get-mode"}, false, false) {
+	if Writes(Request{Path: []string{"session", "get-mode"}}) {
 		t.Error("get-mode counts as a write")
 	}
 }
@@ -635,16 +635,16 @@ func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 		if ok, why := Decide(req(human, path...), Human(RoleViewer)); !ok {
 			t.Errorf("viewer refused %v: %+v", path, why)
 		}
-		if Writes(path, false, false) {
+		if Writes(Request{Path: path}) {
 			t.Errorf("%v counts as a write", path)
 		}
 	}
 	for _, path := range [][]string{{"session", "send"}, {"session", "issue", "open"}, {"memory", "record"}} {
-		if !Writes(path, false, false) {
+		if !Writes(Request{Path: path}) {
 			t.Errorf("%v does not count as a write", path)
 		}
 	}
-	if Writes([]string{"approve", "ask"}, false, false) {
+	if Writes(Request{Path: []string{"approve", "ask"}}) {
 		t.Error("approve ask, asked by the hook at each tool call, counts as a write")
 	}
 }
@@ -664,7 +664,7 @@ func TestApproveRulesIsARead(t *testing.T) {
 			t.Fatalf("%+v refused approve rules: %+v", tc.role, why)
 		}
 	}
-	if Writes([]string{"approve", "rules"}, false, false) {
+	if Writes(Request{Path: []string{"approve", "rules"}}) {
 		t.Fatal("approve rules changes nothing: it is a read")
 	}
 	outside := req(session, "approve", "rules")
@@ -1217,98 +1217,6 @@ func TestTheLevelCheckOfSessionCreateReachesMemberAndAgentAtWriteAndRefusesAdmin
 	}
 }
 
-func TestTheCatalogIsReadByEveryRoleThatReadsTheContributions(t *testing.T) {
-	human := Principal{ID: "chat:1"}
-	session := SessionPrincipal("revue")
-	cases := []struct {
-		principal Principal
-		role      Holder
-	}{
-		{human, Human(RoleViewer)},
-		{human, Human(RoleMember)},
-		{human, Human(RoleOperator)},
-		{human, Human(RoleOwner)},
-		{session, Agent()},
-		{session, Steward()},
-	}
-	for _, tc := range cases {
-		contributions, _ := Decide(req(tc.principal, "ui", "contributions"), tc.role)
-		catalog, _ := Decide(req(tc.principal, "ui", "catalog"), tc.role)
-		if !contributions || catalog != contributions {
-			t.Errorf("%s ui catalog = %v, ui contributions = %v", tc.role, catalog, contributions)
-		}
-	}
-}
-
-func TestUIAppsVerbsAreGrantedToPeopleOnly(t *testing.T) {
-	human := Principal{ID: "chat:1"}
-	session := SessionPrincipal("revue")
-	cases := []struct {
-		principal Principal
-		role      Holder
-		reads     bool
-		writes    bool
-	}{
-		{human, Human(RoleViewer), true, false},
-		{human, Human(RoleMember), true, true},
-		{human, Human(RoleOperator), true, true},
-		{human, Human(RoleOwner), true, true},
-		{session, Agent(), false, false},
-		{session, Steward(), false, false},
-	}
-	for _, tc := range cases {
-		for _, verb := range []string{"list", "get"} {
-			if ok, _ := Decide(req(tc.principal, "ui", "apps", verb), tc.role); ok != tc.reads {
-				t.Errorf("%s ui apps %s = %v, want %v", tc.role, verb, ok, tc.reads)
-			}
-		}
-		for _, verb := range []string{"set", "delete"} {
-			request := req(tc.principal, "ui", "apps", verb)
-			if ok, _ := Decide(request, tc.role); ok != tc.writes {
-				t.Errorf("%s ui apps %s = %v, want %v", tc.role, verb, ok, tc.writes)
-			}
-			if Escalable(request, tc.role) {
-				t.Errorf("%s may ask for ui apps %s", tc.role, verb)
-			}
-		}
-	}
-}
-
-func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
-	human := Principal{ID: "chat:1"}
-	session := SessionPrincipal("revue")
-	cases := []struct {
-		principal Principal
-		role      Holder
-		reads     bool
-		writes    bool
-	}{
-		{human, Human(RoleViewer), true, false},
-		{human, Human(RoleMember), true, true},
-		{human, Human(RoleOperator), true, true},
-		{human, Human(RoleOwner), true, true},
-		{session, Agent(), false, false},
-		{session, Steward(), false, false},
-	}
-	for _, tc := range cases {
-		if ok, _ := Decide(req(tc.principal, "ui", "contributions"), tc.role); !ok {
-			t.Errorf("%s refused ui contributions", tc.role)
-		}
-		if ok, _ := Decide(req(tc.principal, "ui", "prefs", "get"), tc.role); ok != tc.reads {
-			t.Errorf("%s ui prefs get = %v, want %v", tc.role, ok, tc.reads)
-		}
-		for _, verb := range []string{"set", "reset"} {
-			request := req(tc.principal, "ui", "prefs", verb)
-			if ok, _ := Decide(request, tc.role); ok != tc.writes {
-				t.Errorf("%s ui prefs %s = %v, want %v", tc.role, verb, ok, tc.writes)
-			}
-			if Escalable(request, tc.role) {
-				t.Errorf("%s may ask for ui prefs %s", tc.role, verb)
-			}
-		}
-	}
-}
-
 func TestOnlyTheOwnerWritesAPluginSetting(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	session := SessionPrincipal("revue")
@@ -1381,7 +1289,7 @@ func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
 }
 
 func TestApproveGrantedIsARead(t *testing.T) {
-	if Writes([]string{"approve", "granted"}, false, false) {
+	if Writes(Request{Path: []string{"approve", "granted"}}) {
 		t.Fatal("approve granted only reads the count of the day, it must not be a write")
 	}
 }

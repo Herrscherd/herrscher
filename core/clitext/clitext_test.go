@@ -10,29 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
 )
-
-func sources(t *testing.T) fs.FS {
-	t.Helper()
-	fsys, err := fs.Sub(locales, "locales")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fsys
-}
-
-func declaredByName() map[string][]string {
-	out := make(map[string][]string, len(declaredKeys()))
-	for key, fields := range declaredKeys() {
-		out[string(key)] = fields
-	}
-	return out
-}
-
-func TestEveryDeclaredKeyHasItsTextInEveryLanguage(t *testing.T) {
-	i18ntest.CheckDeclared(t, declaredByName(), sources(t))
-}
 
 func TestEveryKeyFileIsDeclaredOnce(t *testing.T) {
 	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys()}

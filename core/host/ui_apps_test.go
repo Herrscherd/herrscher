@@ -67,15 +67,24 @@ func uiTestVerbs(t *testing.T, stateDir string, store *state.State, plugins ...c
 
 func uiTestVerbsIn(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
 	t.Helper()
-	cmds, _, err := uiVerbs(reg, func() []contracts.Plugin { return plugins }, func() []string { return nil }, store, stateDir, func() i18n.Language { return i18n.English }, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatalf("uiVerbs: %v", err)
-	}
+	cmds := uiTestMounted(t, reg, stateDir, store, plugins...)
 	verbs := make(map[string]contracts.Cmd, len(cmds))
 	for index := range cmds {
 		verbs[strings.Join(cmds[index].Path, " ")] = cmds[index]
 	}
 	return verbs
+}
+
+func uiTestMounted(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) []contracts.Cmd {
+	t.Helper()
+	node, _, err := uiFamilyNode(reg, func() []contracts.Plugin { return plugins }, func() []string { return nil }, store, stateDir, func() i18n.Language { return i18n.English }, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("uiFamilyNode: %v", err)
+	}
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		t.Fatalf("Mount: %v", err)
+	}
+	return reg.Commands()
 }
 
 func uiTestRun(ctx context.Context, t *testing.T, verbs map[string]contracts.Cmd, verb string, args map[string]string) string {

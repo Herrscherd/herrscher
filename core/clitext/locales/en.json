@@ -160,11 +160,6 @@
     "other": "unknown command {{.Name}}"
   },
   {
-    "id": "cli.command.arguments_unparsed",
-    "description": "Error for a mounted command given arguments that the command tree cannot parse yet",
-    "other": "the arguments of {{.Name}} cannot be parsed yet"
-  },
-  {
     "id": "cli.param.missing",
     "description": "Error for a required parameter that a command was given without",
     "other": "{{.Command}}: missing required --{{.Name}}"
@@ -10075,6 +10070,11 @@
     "id": "cli.tree.fault.key_text",
     "description": "Error of the command tree: a help key of a mounted command has no text in every language",
     "other": "a help key of a mounted command has no text in every language"
+  },
+  {
+    "id": "cli.tree.fault.overlap",
+    "description": "Error of the command tree: a mounted command overlaps a registered command",
+    "other": "a mounted command overlaps a registered command"
   },
   {
     "id": "cli.host.fault.identity_unlinked",

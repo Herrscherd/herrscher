@@ -38,11 +38,11 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 	if group == "" {
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapGroupMissing, nil)}
 	}
-	if role == string(authz.RoleOwner) {
+	if role == authz.RoleOwner.String() {
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapOwnerRefused, nil)}
 	}
-	if !authz.MappableRole(role) {
-		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapUnknownRole, clitext.Params{clitext.ParamRole: role, clitext.ParamRoles: clitext.Choices(mappableRoles())})}
+	if !isMappableName(role) {
+		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapUnknownRole, clitext.Params{clitext.ParamRole: role, clitext.ParamRoles: clitext.Choices(displayNames(authz.MappableRoles()))})}
 	}
 	if err := store.SetRoleMapping(group, role); err != nil {
 		return "", err
@@ -112,14 +112,9 @@ func parseMapOperands(input contracts.Input) (string, string) {
 	return group, role
 }
 
-func mappableRoles() []string {
-	var out []string
-	for _, role := range authz.GrantableRoles() {
-		if authz.MappableRole(role) {
-			out = append(out, role)
-		}
-	}
-	return out
+func isMappableName(name string) bool {
+	role, err := authz.ParseRole(name)
+	return err == nil && authz.MappableRole(role)
 }
 
 func sortedGroups(table map[string]string) []string {

@@ -207,7 +207,10 @@ func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSp
 	if len(request.Local) > 0 {
 		return contracts.Result{}, errConnectorLocalForbidden
 	}
-	caller := v.caller(ctx)
+	caller, err := v.caller(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	if err := v.service.Admit(ctx, caller, request); err != nil {
 		return contracts.Result{}, v.localizedFailure(ctx, err)
 	}
@@ -241,7 +244,11 @@ func (v *connectorVerbs) keep(ctx context.Context, input contracts.Input) (contr
 		return contracts.Result{}, errConnectorProposalOperation
 	}
 	request := v.withOccupations(spec, item.request())
-	result, err := v.execute(ctx, spec, request, v.caller(ctx), input)
+	caller, err := v.caller(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	result, err := v.execute(ctx, spec, request, caller, input)
 	if err != nil {
 		return result, err
 	}

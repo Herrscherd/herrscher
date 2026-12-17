@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,11 +35,43 @@ func ownedHub(t *testing.T) (*hub, *state.State) {
 
 func TestTheOwnerAGatewayDeclaresActsAsTheLocalPersonWithoutALink(t *testing.T) {
 	h, st := ownedHub(t)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:7"), []string{"session", "send", "revue"}); err != nil {
+	ctx := contracts.WithPrincipal(context.Background(), "chat:7")
+	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err != nil {
 		t.Fatalf("the declared owner was refused: %v", err)
 	}
 	if person, linked := st.PersonOf("chat:7"); !linked || person != state.LocalPersonID {
 		t.Fatalf("chat:7 belongs to %q (linked %v), want the local person", person, linked)
+	}
+}
+
+func TestTheDeclaredOwnerMayWatchEventsOnceIdentified(t *testing.T) {
+	h, st := ownedHub(t)
+	principal := authz.Principal{ID: declaredOwner}
+	if h.mayWatchEvents(principal) {
+		t.Fatal("the watch predicate linked an unlinked declared owner by itself")
+	}
+	if _, linked := st.PersonOf(declaredOwner); linked {
+		t.Fatal("the watch predicate wrote a link")
+	}
+	if !h.mayWatchEvents(h.identified(principal)) {
+		t.Fatal("the declared owner, identified and unlinked, could not watch events")
+	}
+	if person, _ := st.PersonOf(declaredOwner); person != state.LocalPersonID {
+		t.Fatalf("the identified owner is linked to %q, want the local person", person)
+	}
+}
+
+func TestTheDeclaredOwnerMayWatchEventsWhenAHumanIsAssigned(t *testing.T) {
+	h, _ := ownedHub(t)
+	if _, err := h.st.SetRole("chat:9", "member", ""); err != nil {
+		t.Fatal(err)
+	}
+	owner := h.identified(authz.Principal{ID: declaredOwner})
+	if holder, err := h.holderOf(owner); err != nil || holder != authz.Human(authz.RoleOwner) {
+		t.Fatalf("the identified owner holds %v (%v), want owner", holder, err)
+	}
+	if !h.mayWatchEvents(owner) {
+		t.Fatal("the declared owner could not watch events beside a human assignment")
 	}
 }
 
@@ -80,7 +113,8 @@ func TestTheDeclaredOwnerAnswersAnApprovalForTheWholeSessionOnceRolesExist(t *te
 		t.Fatal(err)
 	}
 	pick := []string{"session", "pick", "--name=revue", "--value=" + approvalPickPrefix + "a1:allow-session"}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:7"), pick); err != nil {
+	ctx := contracts.WithPrincipal(context.Background(), "chat:7")
+	if _, err := h.authorize(ctx, pick); err != nil {
 		t.Fatalf("the declared owner could not answer for the whole session: %v", err)
 	}
 }

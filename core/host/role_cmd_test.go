@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,7 +21,7 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err := addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, noConnectorVerbs); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
@@ -160,7 +162,7 @@ func TestRoleGrantHelpListsTheGrantableRolesInEachLanguage(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		help := roleGrantParamHelp(t, reg, lang, "role")
-		want := clitext.Choices(authz.GrantableRoles()).Text(lang)
+		want := clitext.Choices(displayNames(authz.GrantableRoles())).Text(lang)
 		if !strings.Contains(help, want) {
 			t.Fatalf("the role help in %s says %q, without the grantable roles %q", lang, help, want)
 		}
@@ -201,7 +203,7 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 			t.Fatal(err)
 		}
 		reg := cli.NewRegistry(clitext.NewMessages())
-		if err = addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(tc.lang), st); err != nil {
+		if err = addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(tc.lang), st, noConnectorVerbs); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}); err != nil {
@@ -214,5 +216,23 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 		if out != tc.want {
 			t.Fatalf("grant in %s said %q, want %q", tc.lang, out, tc.want)
 		}
+	}
+}
+
+func TestShowRunsThroughTheLocalRegistry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = reg.Dispatch(t.Context(), []string{"role", "grant", "--principal", "chat:1", "--role", "viewer"}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"role", "show", "--principal", "chat:1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "session list") {
+		t.Fatalf("role show through the local registry %q must list what a viewer runs", out)
 	}
 }

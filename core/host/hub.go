@@ -38,27 +38,27 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
-	forges       *connectorHost
-	branches     worktree.BranchReader
-	lang         i18n.Language
-	language     languageSource
-	st           *state.State
-	sup          *supervisor.Supervisor
-	gws          []Deps
-	connectors   *connectorHost
-	pluginWrites pluginWrites
-	partDir      string
-	reg          *cli.Registry
-	metrics      *metrics.Registry
-	deviceSpans  commandExporter
-	now          func() time.Time
-	warnings     io.Writer
-	messages     *hostMessages
-	log          *slog.Logger
-	cliMessages  *clitext.Messages
-	sink         *warningSink
-	hosts        manager.Hosts
-	stopped      <-chan struct{}
+	forges      *connectorHost
+	branches    worktree.BranchReader
+	lang        i18n.Language
+	language    languageSource
+	st          *state.State
+	sup         *supervisor.Supervisor
+	gws         []Deps
+	connectors  *connectorHost
+	classOf     connectorClassOf
+	partDir     string
+	reg         *cli.Registry
+	metrics     *metrics.Registry
+	deviceSpans commandExporter
+	now         func() time.Time
+	warnings    io.Writer
+	messages    *hostMessages
+	log         *slog.Logger
+	cliMessages *clitext.Messages
+	sink        *warningSink
+	hosts       manager.Hosts
+	stopped     <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -72,8 +72,6 @@ type hub struct {
 
 	instanceID string
 	runtime    runtimedir.Layout
-
-	warnedRoles sync.Map
 
 	dispatchMu sync.Mutex
 	lifecycle  sync.Mutex
@@ -142,8 +140,8 @@ func (h *hub) bindSessionState() {
 	}
 }
 
-func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, classOf connectorClassOf, opts ...hubOption) *hub {
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), classOf: classOf}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {

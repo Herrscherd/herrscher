@@ -160,6 +160,11 @@
     "other": "unknown command {{.Name}}"
   },
   {
+    "id": "cli.command.arguments_unparsed",
+    "description": "Error for a mounted command given arguments that the command tree cannot parse yet",
+    "other": "the arguments of {{.Name}} cannot be parsed yet"
+  },
+  {
     "id": "cli.param.missing",
     "description": "Error for a required parameter that a command was given without",
     "other": "{{.Command}}: missing required --{{.Name}}"
@@ -10062,6 +10067,16 @@
     "other": "an identity such as chat:189234, chat:5521, device:laptop-7f2c or local"
   },
   {
+    "id": "cli.tree.fault.key_missing",
+    "description": "Error of the command tree: a mounted command has no declared help key",
+    "other": "a mounted command has no declared help key"
+  },
+  {
+    "id": "cli.tree.fault.key_text",
+    "description": "Error of the command tree: a help key of a mounted command has no text in every language",
+    "other": "a help key of a mounted command has no text in every language"
+  },
+  {
     "id": "cli.host.fault.identity_unlinked",
     "description": "Error of a host command: the identity holds no person",
     "other": "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`"
@@ -10114,7 +10129,7 @@
   {
     "id": "cli.host.fault.refusal_session_create",
     "description": "Error of a host command: a session asks to open a session, which it must delegate instead; names the verb and tells the model how to delegate",
-    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent>` and the task: the worker that opens runs a registered agent, so it answers to a policy the way you do."
+    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent> -> <mission>`: the worker that opens runs a registered agent, so it answers to a policy the way you do."
   },
   {
     "id": "cli.host.fault.refusal_session_alone",

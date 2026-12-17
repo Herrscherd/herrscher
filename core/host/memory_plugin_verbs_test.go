@@ -43,7 +43,7 @@ func pluginMemoryHub(t *testing.T, st *state.State, verbs ...contracts.MemoryVer
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), verbs); err != nil {
 		t.Fatalf("addPluginMemoryVerbs: %v", err)
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestAPluginAdminMemoryVerbIsRefusedToAStewardSession(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAPluginAdminMemoryVerbIsRefusedToAStewardSession(t *testing.T) {
 }
 
 func TestAPluginAdminMemoryVerbIsRefusedToAnAgentSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "agent"})
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := pluginMemoryHub(t, st, neutralMemoryVerb(adminAccess()))
 	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
 		t.Fatal("a plugin admin memory verb ran for an agent session")

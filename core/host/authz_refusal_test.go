@@ -29,7 +29,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 		},
 		{
 			name:    "needs role",
-			refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Verb: "approve allow", Principal: "chat:1", Held: authz.RoleViewer, Needed: authz.RoleOperator},
+			refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Verb: "approve allow", Principal: "chat:1", Held: authz.Human(authz.RoleViewer), Needed: authz.RoleOperator},
 			want:    "herrscher : `approve allow` demande le rôle `operator`, et chat:1 a le rôle `viewer`.",
 		},
 		{
@@ -45,7 +45,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 		{
 			name:    "session create",
 			refusal: authz.Refusal{Kind: authz.RefusalSessionCreate, Verb: "session create"},
-			want:    "herrscher : `session create` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous.",
+			want:    "herrscher : `session create` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent> -> <mission>` : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous.",
 		},
 		{
 			name:    "session unnamed",

@@ -160,6 +160,11 @@
     "other": "commande inconnue {{.Name}}"
   },
   {
+    "id": "cli.command.arguments_unparsed",
+    "description": "Erreur pour une commande montée dans l'arbre dont les arguments ne peuvent pas encore être analysés",
+    "other": "les arguments de {{.Name}} ne peuvent pas encore être analysés"
+  },
+  {
     "id": "cli.param.missing",
     "description": "Erreur pour un paramètre obligatoire absent de la commande",
     "other": "{{.Command}} : --{{.Name}} est obligatoire"
@@ -10047,6 +10052,16 @@
     "other": "une identité comme chat:189234, chat:5521, device:laptop-7f2c ou local"
   },
   {
+    "id": "cli.tree.fault.key_missing",
+    "description": "Erreur de l'arbre de commandes : une commande montée n'a aucune clé d'aide déclarée",
+    "other": "une commande montée n'a aucune clé d'aide déclarée"
+  },
+  {
+    "id": "cli.tree.fault.key_text",
+    "description": "Erreur de l'arbre de commandes : une clé d'aide d'une commande montée n'a pas de texte dans chaque langue",
+    "other": "une clé d'aide d'une commande montée n'a pas de texte dans chaque langue"
+  },
+  {
     "id": "cli.host.fault.identity_unlinked",
     "description": "Erreur d'une commande de l'hôte : l'identité n'a aucune personne",
     "other": "herrscher : cette identité n'est liée à aucune personne, elle n'agit donc pour personne ; liez-la avec `herrscher person link <personne> <identité>`"
@@ -10099,7 +10114,7 @@
   {
     "id": "cli.host.fault.refusal_session_create",
     "description": "Erreur d'une commande de l'hôte : une session demande à ouvrir une session, qu'elle doit déléguer ; nomme le verbe et indique au modèle comment déléguer",
-    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous."
+    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent> -> <mission>` : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous."
   },
   {
     "id": "cli.host.fault.refusal_session_alone",

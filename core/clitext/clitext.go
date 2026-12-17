@@ -58,6 +58,37 @@ var (
 	ErrParamsMismatch = localized.ErrParamsMismatch
 )
 
+// HostTexts is the text of every key of the host catalog, by language.
+type HostTexts map[i18n.Language]map[string]i18n.Plurals
+
+// LoadHostTexts reads the host catalog in every language. Its owner loads it once and passes it to each check.
+func LoadHostTexts() (HostTexts, error) {
+	host, err := fs.Sub(locales, "locales")
+	if err != nil {
+		return nil, fmt.Errorf("command line locales: %w", err)
+	}
+	texts := make(HostTexts, len(i18n.Languages()))
+	for _, lang := range i18n.Languages() {
+		messages, err := i18n.Messages(lang, host)
+		if err != nil {
+			return nil, fmt.Errorf("command line messages in %s: %w", lang, err)
+		}
+		texts[lang] = messages
+	}
+	return texts, nil
+}
+
+// Untexted returns the languages of the host catalog in which key has no text.
+func (t HostTexts) Untexted(key Key) []i18n.Language {
+	var missing []i18n.Language
+	for _, lang := range i18n.Languages() {
+		if _, found := t[lang][string(key)]; !found {
+			missing = append(missing, lang)
+		}
+	}
+	return missing
+}
+
 func declaredKeys() map[Key][]string {
 	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys())
 }

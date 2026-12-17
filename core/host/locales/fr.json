@@ -924,11 +924,6 @@
     "other": "herrscher serve : {{.Name}} est le propriétaire qu'une passerelle déclare, mais le lier à la personne locale a échoué ; liez-le avec `herrscher person link local {{.Name}}`"
   },
   {
-    "id": "warn.role_undefined",
-    "description": "A principal holds a role name herrscher does not define",
-    "other": "herrscher serve : {{.Name}} porte le rôle \"{{.Role}}\", que herrscher ne définit pas ; il est traité comme `viewer`"
-  },
-  {
     "id": "warn.ssh_multiplexing_disabled",
     "description": "SSH connection multiplexing is disabled for a remote host",
     "other": "multiplexage ssh désactivé pour {{.Name}}"

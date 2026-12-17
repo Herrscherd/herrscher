@@ -468,3 +468,23 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 		t.Fatalf("device command counts = %+v", got)
 	}
 }
+
+func TestAMalformedRequestIsAuditedWhenTheRoleTableCannotBeRead(t *testing.T) {
+	logged := captureLog(t)
+	spans := &recordedCommands{}
+	counts := metrics.NewRegistry()
+	rig := auditedRig(t, spans, counts)
+	creds, _ := rig.pairAndApprove("owner")
+	if _, err := rig.st.SetRole("chat:99", "bogus", ""); err != nil {
+		t.Fatal(err)
+	}
+	if resp := rawDeviceCommand(t, creds, rig.addr, []byte(`{"argv":[]}`)); resp.Err == nil {
+		t.Fatal("the malformed request was not refused")
+	}
+	if got := countAuditLines(logged.String(), "verb=unknown", "outcome=error"); got != 1 {
+		t.Fatalf("%d malformed-request lines, want 1 in:\n%s", got, logged.String())
+	}
+	if commands := spans.all(); len(commands) != 1 || commands[0].Outcome != otelexport.CommandErrored {
+		t.Fatalf("exported %+v, want one errored command", commands)
+	}
+}

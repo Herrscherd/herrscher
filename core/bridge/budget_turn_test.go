@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -73,7 +72,7 @@ func TestMemoryContextFramedRecallWithNoRoomKeepsOnlyTheNotice(t *testing.T) {
 		if strings.Contains(got, "remembered fact") {
 			t.Fatalf("language %v: a framed recall with no room must keep no cut body, got %q", lang, got)
 		}
-		if tokens := contextwindow.EstimateTokens(got); tokens > floor {
+		if tokens := (len(got) + 3) / 4; tokens > floor {
 			t.Fatalf("language %v: the block takes %d tokens, cap is %d: %q", lang, tokens, floor, got)
 		}
 	}

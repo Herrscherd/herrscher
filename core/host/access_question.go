@@ -305,7 +305,7 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	now := sessions.access.now()
 	switch scope {
 	case accessOnce:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: question.level.String(), Expires: now.Add(accessOnceTTL)}, now)
+		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: question.level, Expires: now.Add(accessOnceTTL)}, now)
 	case accessAlways:
 		grantor, err := grantorOf(ctx, store)
 		if err != nil {
@@ -366,7 +366,7 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 		return heldLease{}, errConnectionNotShared
 	}
 	now := ledger.sessions.access.now()
-	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, level.String(), now)
+	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, level, now)
 	if err != nil {
 		return heldLease{}, err
 	}
@@ -414,7 +414,7 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 		Connection: offer.connection,
 		Kind:       state.ShareToPerson,
 		Target:     offer.person,
-		Level:      offer.level.String(),
+		Level:      offer.level,
 		Origin:     offer.origin,
 		GrantedBy:  offer.grantedBy,
 		CreatedAt:  offer.at,

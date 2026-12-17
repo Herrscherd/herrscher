@@ -35,6 +35,7 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
+	classOf    connectorClassOf
 	connectors *connectorHost
 	moves      *moveRuns
 	uiRejected func() []uiRejection
@@ -52,6 +53,20 @@ func applyUserBudget(agents *agent.Store) {
 	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
 		agents.SetUserBudget(n)
 	}
+}
+
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []contracts.Cmd) (*connectorHost, connectorClassOf, error) {
+	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
+	if err != nil {
+		return nil, nil, err
+	}
+	classOf := connectorClasses(hosted, options, extra, reg)
+	return hosted, classOf, addRoleCommands(reg, sessions.cliMessages, options.live.Get, hostState, classOf)
+}
+
+func connectorClasses(hosted *connectorHost, options Options, extra []contracts.Cmd, reg *cli.Registry) connectorClassOf {
+	kinds := contributedKinds(extra)
+	return verbClasses(hosted, options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
@@ -166,9 +181,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		}
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
-	hosted, hostErr := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
-	if hostErr != nil {
-		return nil, hostDeps{}, hostErr
+	hosted, classOf, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
+	if err != nil {
+		return nil, hostDeps{}, err
 	}
 	err = admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions)
 	if err != nil {
@@ -185,7 +200,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter) error {
@@ -271,6 +286,9 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkSecret([]string{nsSettings, verbSettingsSet}, paramValue)
 	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
 	reg.MarkSecret([]string{nsMCP, verbMCPAdd}, paramMCPEnv)
+	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPCmd)
+	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPArgs)
+	reg.MarkCredentialURL([]string{nsMCP, verbMCPAdd}, paramMCPURL)
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
 	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
@@ -447,9 +465,17 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return nil, err
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withLedger(hostState).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
+		return nil, err
+	}
+	texts, err := clitext.LoadHostTexts()
+	if err != nil {
+		return nil, err
+	}
+	if err := reg.Index().Check(authz.LegacyPaths(), texts); err != nil {
 		return nil, err
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
@@ -468,8 +494,9 @@ func loadOperatorState(options Options) (*state.State, error) {
 }
 
 func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
+	index := reg.Index()
 	reg.Intercept([]string{nsSession}, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
-		if !authz.Writes(cmd.Path, false, cmd.ReadOnly) {
+		if !commandRouteOf(index, cmd).writes {
 			return next
 		}
 		return func(context.Context, contracts.Input) (contracts.Result, error) {

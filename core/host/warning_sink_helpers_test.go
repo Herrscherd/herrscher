@@ -51,6 +51,9 @@ func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	if h.sessions == nil {
 		h.sessions = newSessionTable(h.messages, clitext.NewMessages(), nil, nil)
 	}
+	if h.classOf == nil {
+		t.Fatal("a test hub names its verb classifier")
+	}
 	h.bindSessionState()
 	if h.warnBudget == 0 {
 		h.warnBudget = warningWriteBudget

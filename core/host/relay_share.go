@@ -55,8 +55,7 @@ func (l *shareLedger) currentLevel(connection, person string) (contracts.Level, 
 	case right.Holds:
 		return contracts.LevelSend, "", nil
 	case right.Shared:
-		level, err := contracts.ParseLevel(right.Share.Level)
-		return level, right.Share.ID, err
+		return right.Share.Level, right.Share.ID, nil
 	}
 	return 0, "", errConnectionNotShared
 }

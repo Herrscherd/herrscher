@@ -60,7 +60,7 @@ func TestCloseWarningsLosesOrLogsAnUndrainedOverrun(t *testing.T) {
 	logger, logs := newCapturedLogger(nil)
 	warnings := newGatedWarnings("stuck")
 	t.Cleanup(warnings.open)
-	h := testHubLogged(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: warnings, teardownGrace: 300 * time.Millisecond}, logger)
+	h := testHubLogged(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: warnings, teardownGrace: 300 * time.Millisecond}, logger)
 	if _, err := h.warnings.Write([]byte("stuck\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
 	}

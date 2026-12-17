@@ -44,7 +44,7 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 	if err := r.Add(cmd); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab)
+	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	return h
 }
@@ -70,7 +70,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 		}
 	}
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab)
+		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	h.contributedKinds = contributedKinds([]contracts.Cmd{slow})
 
@@ -197,7 +197,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab)
+	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 
 	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
@@ -216,7 +216,7 @@ func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, opts...)
+	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, noConnectorVerbs, opts...)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(func() { closeHubSink(t, h) })
 	t.Cleanup(h.stopLive)
@@ -327,6 +327,7 @@ func (s *stubForgetCoord) forget(name string) { s.forgotten = append(s.forgotten
 func TestGoDeadCallsForget(t *testing.T) {
 	stub := &stubForgetCoord{}
 	h := testHub(t, &hub{
+		classOf:       noConnectorVerbs,
 		messages:      newHostMessages(),
 		cliMessages:   clitext.NewMessages(),
 		warnings:      io.Discard,

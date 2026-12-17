@@ -25,6 +25,10 @@ func ownerOrLocalRefusals() []error {
 	return []error{errHumanAnswerRole, errRoleNeedsLocal}
 }
 
+func accessRefusalSentinels() []error {
+	return slices.Concat([]error{errIdentityUnlinked, errVerbUndeclared}, needsRoleRefusals(), ownerOrLocalRefusals())
+}
+
 func matchesAny(err error, sentinels []error) bool {
 	return slices.ContainsFunc(sentinels, func(sentinel error) bool { return errors.Is(err, sentinel) })
 }

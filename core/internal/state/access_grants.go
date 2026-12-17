@@ -3,6 +3,8 @@ package state
 import (
 	"slices"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // The kinds of persisted answer to an access question: a grant spent by the next lease, or a refusal that stops the question from being asked again.
@@ -13,11 +15,11 @@ const (
 
 // AccessGrant is a persisted answer to an access question, valid until Expires. A once grant is spent by the first lease of its level; a denial stops the question from being asked again until it expires.
 type AccessGrant struct {
-	Connection string    `json:"connection"`
-	Person     string    `json:"person"`
-	Kind       string    `json:"kind"`
-	Level      string    `json:"level,omitempty"`
-	Expires    time.Time `json:"expires"`
+	Connection string          `json:"connection"`
+	Person     string          `json:"person"`
+	Kind       string          `json:"kind"`
+	Level      contracts.Level `json:"level,omitempty"`
+	Expires    time.Time       `json:"expires"`
 }
 
 // PutAccessGrant stores an answer to an access question, replacing an earlier answer of the same kind and level for the same connection and person. A denial also drops the once grants of that person on the connection, and every expired answer is dropped.
@@ -33,7 +35,7 @@ func (s *State) PutAccessGrant(grant AccessGrant, now time.Time) error {
 }
 
 // TakeOnceGrant spends the once grant of a person on a connection at a level, when one is still valid, and returns the grant it spent.
-func (s *State) TakeOnceGrant(connID, person, level string, now time.Time) (AccessGrant, bool, error) {
+func (s *State) TakeOnceGrant(connID, person string, level contracts.Level, now time.Time) (AccessGrant, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx := slices.IndexFunc(s.AccessGrants, func(grant AccessGrant) bool {

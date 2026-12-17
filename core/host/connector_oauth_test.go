@@ -263,23 +263,27 @@ func connectorTokenSlot(instance string) string {
 	return "oauth.alpha." + instance
 }
 
+func refuseOAuthAddByOperator(t *testing.T, rig connRig, session string) {
+	t.Helper()
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
+	pending := onlyPending(t, rig.approvals)
+	if pending.Subject != oauthAddSubject {
+		t.Fatalf("%s: pending = %+v, want the add put to the operator", session, pending)
+	}
+	answerApproval(rig.approvals, pending.ID, approval.Deny)
+	if call := <-done; call.err == nil {
+		t.Fatalf("%s: a refused oauth add reported success: %q", session, call.out)
+	}
+}
+
 func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRig(t, provider)
-	for _, role := range []string{"agent", "steward"} {
-		if _, err := rig.store.SetRole("session:s1", role, ""); err != nil {
-			t.Fatal(err)
-		}
-		done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
-		pending := onlyPending(t, rig.approvals)
-		if pending.Subject != oauthAddSubject {
-			t.Fatalf("%s: pending = %+v, want the add put to the operator", role, pending)
-		}
-		answerApproval(rig.approvals, pending.ID, approval.Deny)
-		if call := <-done; call.err == nil {
-			t.Fatalf("%s: a refused oauth add reported success: %q", role, call.out)
-		}
+	refuseOAuthAddByOperator(t, rig, "an agent session")
+	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
+		t.Fatal(err)
 	}
+	refuseOAuthAddByOperator(t, rig, "a steward session")
 	if runs := rig.fake.SignIns(); len(runs) != 0 {
 		t.Fatalf("a refused oauth add ran a sign in: %d", len(runs))
 	}

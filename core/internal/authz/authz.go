@@ -8,41 +8,151 @@
 package authz
 
 import (
+	"errors"
+	"fmt"
+	"maps"
 	"slices"
-	"sort"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// Role names a set of verbs. The roles are defined here and not configurable:
-// what a role model buys is naming a set of rights, not inventing a language to
-// describe new ones. What an operator configures is who holds which.
-type Role string
+// Role is a standing that a human holds. The roles are defined here and not
+// configurable: what a role model buys is naming a set of rights, not inventing
+// a language to describe new ones. What an operator configures is who holds
+// which. A session is never a Role: see Holder.
+type Role uint8
+
+// The roles a human can hold, from the most powerful to none.
+const (
+	RoleOwner Role = iota + 1
+	RoleOperator
+	RoleMember
+	RoleViewer
+	RoleNone
+)
+
+// ErrUnknownRole reports a role name this package does not define.
+var ErrUnknownRole = errors.New("unknown role")
+
+// String is the name stored in the assignment table; RoleNone is the empty name.
+func (r Role) String() string {
+	switch r {
+	case RoleOwner:
+		return "owner"
+	case RoleOperator:
+		return "operator"
+	case RoleMember:
+		return "member"
+	case RoleViewer:
+		return "viewer"
+	case RoleNone:
+	}
+	return ""
+}
+
+// MarshalText writes the role's stored name.
+func (r Role) MarshalText() ([]byte, error) {
+	return []byte(r.String()), nil
+}
+
+// UnmarshalText reads a stored name through ParseRole, so an unknown name is an error.
+func (r *Role) UnmarshalText(text []byte) error {
+	role, err := ParseRole(string(text))
+	if err != nil {
+		return err
+	}
+	*r = role
+	return nil
+}
+
+func (r Role) valid() bool {
+	return r >= RoleOwner && r <= RoleNone
+}
+
+// ParseRole is the only way in from a stored name. The empty name is RoleNone;
+// any other name that is not a role is an error, never a fallback.
+func ParseRole(name string) (Role, error) {
+	if name == "" {
+		return RoleNone, nil
+	}
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleMember, RoleViewer} {
+		if role.String() == name {
+			return role, nil
+		}
+	}
+	return 0, fmt.Errorf("%w: %q", ErrUnknownRole, name)
+}
+
+const noneName = "none"
+
+type holderKind uint8
 
 const (
-	// RoleNone is the absence of a role, which is not a role that allows
-	// nothing. It means the daemon does not decide, and whatever the entry
-	// point already enforces stands alone. It is what an install that
-	// configured nothing gives its humans, so an upgrade changes nothing for
-	// them.
-	RoleNone Role = ""
-	// RoleOwner runs everything, the role family included.
-	RoleOwner Role = "owner"
-	// RoleOperator runs everything except role, so a delegate cannot elevate
-	// itself. That is the difference between delegating and abdicating.
-	RoleOperator Role = "operator"
-	// RoleMember is a human who works sessions: it runs what viewer runs and
-	// what a session runs, and never configures the daemon or answers an
-	// approval.
-	RoleMember Role = "member"
-	// RoleViewer runs only what reads.
-	RoleViewer Role = "viewer"
-	// RoleAgent is what a connection on a session's command socket holds.
-	RoleAgent Role = "agent"
-	// RoleSteward is a session the operator trusts to configure the daemon: it runs everything an operator does except role and answering approvals.
-	RoleSteward Role = "steward"
+	holdsHuman holderKind = iota + 1
+	holdsAgent
+	holdsSteward
 )
+
+// Holder is who a call is decided for: a human with a Role, or a session that
+// is an agent or a steward. Its zero value is invalid and runs nothing.
+type Holder struct {
+	kind holderKind
+	role Role
+}
+
+// Human is a human holding role. Human(RoleNone) is a human with no assignment.
+// A value that is not a role is refused as the zero Holder, which runs nothing.
+func Human(role Role) Holder {
+	if !role.valid() {
+		return Holder{}
+	}
+	return Holder{kind: holdsHuman, role: role}
+}
+
+// Agent is what a connection on a session's command socket holds.
+func Agent() Holder {
+	return Holder{kind: holdsAgent}
+}
+
+// Steward is a session the operator trusts to configure the daemon.
+func Steward() Holder {
+	return Holder{kind: holdsSteward}
+}
+
+// String is the name of the holder in messages: a role's name, none for a
+// human with no assignment, agent or steward.
+func (h Holder) String() string {
+	switch h.kind {
+	case holdsHuman:
+		if h.role == RoleNone {
+			return noneName
+		}
+		return h.role.String()
+	case holdsAgent:
+		return "agent"
+	case holdsSteward:
+		return "steward"
+	}
+	return ""
+}
+
+// Levels are the access levels the holder reaches, for a call that declares one.
+func (h Holder) Levels() []contracts.Level {
+	switch h {
+	case Human(RoleOwner), Human(RoleOperator), Steward():
+		return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+	case Human(RoleMember), Agent():
+		return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}
+	case Human(RoleViewer):
+		return []contracts.Level{contracts.LevelRead}
+	}
+	return nil
+}
+
+func (h Holder) isSession() bool {
+	return h == Agent() || h == Steward()
+}
 
 const (
 	roleFamily        = "role *"
@@ -155,8 +265,8 @@ func (req Request) class() ConnectorClass {
 }
 
 // Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
-func Undeclared(req Request, role Role) bool {
-	return req.Contributed && req.Access == nil && role != RoleOwner && role != RoleNone
+func Undeclared(req Request, holder Holder) bool {
+	return req.Contributed && req.Access == nil && holder != Human(RoleOwner) && holder != Human(RoleNone)
 }
 
 // RefusalKind names why Decide refuses a call, so the host words the refusal in the caller's language.
@@ -196,7 +306,7 @@ type Refusal struct {
 	Owner      string
 	Principal  string
 	Person     string
-	Held       Role
+	Held       Holder
 	Needed     Role
 	Level      contracts.Level
 }
@@ -209,21 +319,20 @@ type definition struct {
 	plugins  bool
 }
 
-func definitionOf(role Role) (definition, bool) {
-	switch role {
-	case RoleOwner:
+func definitionOf(holder Holder) (definition, bool) {
+	switch holder {
+	case Human(RoleOwner):
 		return definition{allowAll: true, plugins: true}, true
-	case RoleOperator:
+	case Human(RoleOperator):
 		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily, "settings set"}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
-	case RoleMember:
+	case Human(RoleMember):
 		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
-	case RoleViewer:
+	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
-	case RoleAgent:
+	case Agent():
 		return definition{allow: append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
-	case RoleSteward:
+	case Steward():
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
-	case RoleNone:
 	}
 	return definition{}, false
 }
@@ -287,8 +396,8 @@ func isUnnamedRefused(verb string) bool {
 }
 
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
-func StewardAct(role Role, path []string, contributed bool, class ConnectorClass) bool {
-	return role == RoleSteward && (!AgentRuns(path, contributed, class) || isSessionLifecycle(strings.Join(path, " ")))
+func StewardAct(holder Holder, path []string, contributed bool, class ConnectorClass) bool {
+	return holder == Steward() && (!AgentRuns(path, contributed, class) || isSessionLifecycle(strings.Join(path, " ")))
 }
 
 func viewerVerbs() []string {
@@ -318,21 +427,8 @@ func memberConnectionVerbs() []string {
 	return []string{"connection move", "connection share", "connection unshare", "connection default"}
 }
 
-func levelsOf(role Role) []contracts.Level {
-	switch role {
-	case RoleOwner, RoleOperator, RoleSteward:
-		return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
-	case RoleMember, RoleAgent:
-		return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}
-	case RoleViewer:
-		return []contracts.Level{contracts.LevelRead}
-	case RoleNone:
-	}
-	return nil
-}
-
-func levelRefused(req Request, role Role) bool {
-	return req.Access != nil && !req.Contributed && req.Connector == NotConnector && !slices.Contains(levelsOf(role), req.Access.Level)
+func levelRefused(req Request, holder Holder) bool {
+	return req.Access != nil && !req.Contributed && req.Connector == NotConnector && !slices.Contains(holder.Levels(), req.Access.Level)
 }
 
 func neverForSessions() []string {
@@ -374,11 +470,11 @@ func isNeverForSessions(verb string, class ConnectorClass) bool {
 // a session asking for a verb its role does not run, inside its own subtree, and never a verb
 // that grants rights or answers an approval. A session lifecycle verb (close, archive, interrupt)
 // aimed at a session outside its subtree is also put to the operator, unless that session belongs to another person.
-func Escalable(req Request, role Role) bool {
-	if (role != RoleAgent && role != RoleSteward) || req.Principal.Session == "" {
+func Escalable(req Request, holder Holder) bool {
+	if !holder.isSession() || req.Principal.Session == "" {
 		return false
 	}
-	if Undeclared(req, role) {
+	if Undeclared(req, holder) {
 		return false
 	}
 	verb := strings.Join(req.Path, " ")
@@ -388,7 +484,7 @@ func Escalable(req Request, role Role) bool {
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return isSessionLifecycle(verb) && !req.Contributed && !otherPerson(req)
 	}
-	return !permits(role, verb, req.Contributed, req.class()) && !isNeverForSessions(verb, req.class())
+	return !permits(holder, verb, req.Contributed, req.class()) && !isNeverForSessions(verb, req.class())
 }
 
 func otherPerson(req Request) bool {
@@ -396,9 +492,9 @@ func otherPerson(req Request) bool {
 }
 
 // Decide answers whether the request may run, and why not when it may not.
-func Decide(req Request, role Role) (bool, Refusal) {
+func Decide(req Request, holder Holder) (bool, Refusal) {
 	verb := strings.Join(req.Path, " ")
-	if role == RoleNone {
+	if holder == Human(RoleNone) {
 		return decideWithoutRole(req, verb)
 	}
 	if req.AccessAnswer {
@@ -407,29 +503,29 @@ func Decide(req Request, role Role) (bool, Refusal) {
 		}
 		return false, Refusal{Kind: RefusalNeverForSession, Verb: verb}
 	}
-	if Undeclared(req, role) {
+	if Undeclared(req, holder) {
 		return false, Refusal{}
 	}
 	if req.Principal.Session != "" && isUnnamedRefused(verb) && req.Subject.Session == "" {
 		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
-	if !permits(role, verb, req.Contributed, req.class()) {
-		return false, refusal(req, role, verb)
+	if !permits(holder, verb, req.Contributed, req.class()) {
+		return false, refusal(req, holder, verb)
 	}
-	if levelRefused(req, role) {
-		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: role, Level: req.Access.Level}
+	if levelRefused(req, holder) {
+		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: req.Access.Level}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(role, verb) {
+	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(holder, verb) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
 }
 
-func ownerOverridesPerson(role Role, verb string) bool {
-	return role == RoleOwner && isFollowVerb(verb)
+func ownerOverridesPerson(holder Holder, verb string) bool {
+	return holder == Human(RoleOwner) && isFollowVerb(verb)
 }
 
 func isFollowVerb(verb string) bool {
@@ -443,18 +539,16 @@ func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	return true, Refusal{}
 }
 
-func permits(role Role, verb string, contributed bool, class ConnectorClass) bool {
-	def, ok := definitionOf(role)
+func permits(holder Holder, verb string, contributed bool, class ConnectorClass) bool {
+	def, ok := definitionOf(holder)
 	if !ok {
 		return false
 	}
 	if class != NotConnector {
-		return connectorPermits(role, class)
+		return connectorPermits(holder, class)
 	}
-	for _, p := range def.deny {
-		if match(p, verb) && !slices.Contains(def.exempt, verb) {
-			return false
-		}
+	if forbidden(def, verb) {
+		return false
 	}
 	if def.allowAll {
 		return true
@@ -470,15 +564,23 @@ func permits(role Role, verb string, contributed bool, class ConnectorClass) boo
 	return false
 }
 
-func connectorPermits(role Role, class ConnectorClass) bool {
-	switch role {
-	case RoleOwner, RoleOperator:
+func forbidden(def definition, verb string) bool {
+	for _, p := range def.deny {
+		if match(p, verb) && !slices.Contains(def.exempt, verb) {
+			return true
+		}
+	}
+	return false
+}
+
+func connectorPermits(holder Holder, class ConnectorClass) bool {
+	switch holder {
+	case Human(RoleOwner), Human(RoleOperator):
 		return true
-	case RoleAgent, RoleSteward:
+	case Agent(), Steward():
 		return class == ConnectorRead || class == ConnectorPropose || class == ConnectorSend
-	case RoleViewer, RoleMember:
+	case Human(RoleViewer), Human(RoleMember):
 		return class == ConnectorRead
-	case RoleNone:
 	}
 	return false
 }
@@ -487,13 +589,13 @@ func isSessionCreate(verb string) bool {
 	return verb == sessionCreate
 }
 
-func refusal(req Request, role Role, verb string) Refusal {
-	if role == RoleAgent || role == RoleSteward {
+func refusal(req Request, holder Holder, verb string) Refusal {
+	if holder.isSession() {
 		return sessionRefusal(verb, req.class())
 	}
 	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
-		if permits(candidate, verb, req.Contributed, req.class()) {
-			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: role, Needed: candidate}
+		if permits(Human(candidate), verb, req.Contributed, req.class()) {
+			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: holder, Needed: candidate}
 		}
 	}
 	return Refusal{Kind: RefusalNoRole, Verb: verb}
@@ -519,43 +621,74 @@ func match(pattern, verb string) bool {
 	return false
 }
 
-// RoleOf resolves the role a principal holds, given the assignment table.
-// The caller flattens the stored assignments down to principal and role name
-// before calling: the display label decides nothing, so the pure package has no
-// reason to know the shape it is stored in.
-//
-// Three rules carry the defaults. local is always owner. A session is agent,
-// or steward when the table grants it that. A gateway principal takes its
-// assignment, or viewer when the table holds a human grant, or no role when
-// it holds none. That last one is what makes an upgrade a no-op for humans, and
-// the first human grant a cliff: the verb that writes it says so.
-func RoleOf(principal Principal, assignments map[string]string) Role {
-	if principal.ID == LocalPrincipal {
-		return RoleOwner
+// ParseSessionHolder is the only way in from a stored name for a session.
+func ParseSessionHolder(name string) (Holder, error) {
+	switch name {
+	case Steward().String():
+		return Steward(), nil
+	case Agent().String():
+		return Agent(), nil
 	}
-	if principal.Session != "" {
-		if Role(assignments[principal.ID]) == RoleSteward {
-			return RoleSteward
+	return Holder{}, fmt.Errorf("%w: %q is not a session holder", ErrUnknownRole, name)
+}
+
+// GrantableToSession reports whether an operator may grant holder to a session:
+// steward alone. A session that holds nothing is an agent, not a grant.
+func GrantableToSession(holder Holder) bool {
+	return slices.Contains(SessionGrantableHolders(), holder)
+}
+
+// ParseAssignment is the only way in from a stored assignment. A session holds
+// only what GrantableToSession allows; a human holds a grantable role.
+func ParseAssignment(principal, name string) (Holder, error) {
+	if strings.HasPrefix(principal, SessionPrefix) {
+		holder, err := ParseSessionHolder(name)
+		if err != nil {
+			return Holder{}, err
 		}
-		return RoleAgent
-	}
-	if strings.HasPrefix(principal.ID, DevicePrefix) {
-		if name, ok := assignments[principal.ID]; ok && Grantable(name) {
-			return Role(name)
+		if !GrantableToSession(holder) {
+			return Holder{}, fmt.Errorf("%w: a session cannot hold %q", ErrUnknownRole, name)
 		}
-		return RoleViewer
+		return holder, nil
 	}
-	if !HoldsHumanAssignment(assignments) {
-		return RoleNone
+	role, err := ParseRole(name)
+	if err != nil {
+		return Holder{}, err
 	}
-	if name, ok := assignments[principal.ID]; ok && Grantable(name) {
-		return Role(name)
+	if !Grantable(role) {
+		return Holder{}, fmt.Errorf("%w: %q is not grantable", ErrUnknownRole, name)
 	}
-	return RoleViewer
+	return Human(role), nil
+}
+
+// ParseAssignments parses the whole assignment table, failing on the first entry that is not valid.
+func ParseAssignments(raw map[string]string) (map[string]Holder, error) {
+	out := make(map[string]Holder, len(raw))
+	for _, principal := range slices.Sorted(maps.Keys(raw)) {
+		holder, err := ParseAssignment(principal, raw[principal])
+		if err != nil {
+			return nil, err
+		}
+		out[principal] = holder
+	}
+	return out, nil
+}
+
+// ParseMappings parses the group-to-role table; a name that is not a role is an error.
+func ParseMappings(raw map[string]string) (map[string]Role, error) {
+	out := make(map[string]Role, len(raw))
+	for group, name := range raw {
+		role, err := ParseRole(name)
+		if err != nil {
+			return nil, err
+		}
+		out[group] = role
+	}
+	return out, nil
 }
 
 // HoldsHumanAssignment reports whether the table grants a role to anyone but a session, which is what turns every other human into a viewer.
-func HoldsHumanAssignment(assignments map[string]string) bool {
+func HoldsHumanAssignment(assignments map[string]Holder) bool {
 	for principal := range assignments {
 		if !strings.HasPrefix(principal, SessionPrefix) {
 			return true
@@ -564,43 +697,89 @@ func HoldsHumanAssignment(assignments map[string]string) bool {
 	return false
 }
 
-// SessionGrantableRoles lists the roles a session principal can be granted, for a message that has to name the choice.
-func SessionGrantableRoles() []string {
-	return []string{string(RoleSteward)}
+// HolderOf resolves who a principal is for the call, given the assignment table.
+// local is always owner. A session is steward when the table grants it that,
+// and agent otherwise. A device or a human takes its assignment, or viewer when
+// the table holds a human grant, or no role when it holds none. That last one
+// is what makes an upgrade a no-op for humans, and the first human grant a
+// cliff: the verb that writes it says so.
+func HolderOf(principal Principal, assignments map[string]Holder) Holder {
+	if principal.ID == LocalPrincipal {
+		return Human(RoleOwner)
+	}
+	if principal.Session != "" {
+		if assignments[principal.ID] == Steward() {
+			return Steward()
+		}
+		return Agent()
+	}
+	if strings.HasPrefix(principal.ID, DevicePrefix) {
+		if holder, ok := assignments[principal.ID]; ok {
+			return holder
+		}
+		return Human(RoleViewer)
+	}
+	if !HoldsHumanAssignment(assignments) {
+		return Human(RoleNone)
+	}
+	if holder, ok := assignments[principal.ID]; ok {
+		return holder
+	}
+	return Human(RoleViewer)
 }
 
-// GrantableToSession reports whether name is a role an operator may assign to a session principal: steward alone.
-func GrantableToSession(name string) bool {
-	return Role(name) == RoleSteward
+// SessionGrantableHolders lists the holders a session may be granted, for a message that has to name them.
+func SessionGrantableHolders() []Holder {
+	return []Holder{Steward()}
 }
 
-// MappableRole reports whether name may be the role a group is mapped to.
-func MappableRole(name string) bool {
-	return Role(name) == RoleMember || Role(name) == RoleViewer
+// MappableRole reports whether role may be the role a group is mapped to.
+func MappableRole(role Role) bool {
+	return role == RoleMember || role == RoleViewer
+}
+
+// MappableRoles lists the roles a group may be mapped to, sorted by name.
+func MappableRoles() []Role {
+	var out []Role
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleMember, RoleViewer} {
+		if MappableRole(role) {
+			out = append(out, role)
+		}
+	}
+	return sortedByName(out)
+}
+
+func sortedByName(roles []Role) []Role {
+	slices.SortFunc(roles, func(a, b Role) int { return strings.Compare(a.String(), b.String()) })
+	return roles
 }
 
 // MappedRole returns the highest role the mappings give to any of groups.
-func MappedRole(groups []string, mappings map[string]string) (Role, bool) {
+func MappedRole(groups []string, mappings map[string]Role) (Role, bool) {
 	best := -1
 	for _, group := range groups {
-		name, ok := mappings[group]
-		if !ok || !MappableRole(name) {
+		role, ok := mappings[group]
+		if !ok || !MappableRole(role) {
 			continue
 		}
-		if idx := slices.Index(roleOrder(), Role(name)); idx > best {
+		if idx := slices.Index(roleOrder(), role); idx > best {
 			best = idx
 		}
 	}
 	if best < 0 {
-		return "", false
+		return RoleNone, false
 	}
 	return roleOrder()[best], true
 }
 
-// Highest returns the higher of two roles, a role outside the human ladder counting below viewer.
-func Highest(held, mapped Role) Role {
-	if slices.Index(roleOrder(), mapped) > slices.Index(roleOrder(), held) {
-		return mapped
+// Highest returns the higher of a held holder and a mapped role. Only a human
+// ranks on the ladder, and a role outside it counts below viewer.
+func Highest(held Holder, mapped Role) Holder {
+	if held.kind != holdsHuman {
+		return held
+	}
+	if slices.Index(roleOrder(), mapped) > slices.Index(roleOrder(), held.role) {
+		return Human(mapped)
 	}
 	return held
 }
@@ -609,32 +788,21 @@ func roleOrder() []Role {
 	return []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner}
 }
 
-// Grantable reports whether name is a role an operator may assign. agent is
-// not: it is what the entry point already answers, and writing it into the
-// table by hand would be claiming a human is a session.
-func Grantable(name string) bool {
-	switch Role(name) {
+// Grantable reports whether role is one an operator may assign. A session is
+// not: it holds steward or nothing, and writing a role into the table by hand
+// would be claiming a human is a session.
+func Grantable(role Role) bool {
+	switch role {
 	case RoleOwner, RoleOperator, RoleMember, RoleViewer:
 		return true
-	case RoleNone, RoleAgent, RoleSteward:
+	case RoleNone:
 	}
 	return false
 }
 
-// GrantableRoles lists them, sorted, for a message that has to name the choice.
-func GrantableRoles() []string {
-	out := []string{string(RoleOwner), string(RoleOperator), string(RoleMember), string(RoleViewer)}
-	sort.Strings(out)
-	return out
-}
-
-// Known reports whether name is a role this package defines at all, grantable
-// or not. The daemon calls it when it reads the table, and says once what it
-// found: a name nobody defines falls back to viewer, and falling back in
-// silence is how a typo becomes a permission nobody can explain.
-func Known(name string) bool {
-	_, ok := definitionOf(Role(name))
-	return ok
+// GrantableRoles lists them, sorted by name, for a message that has to name the choice.
+func GrantableRoles() []Role {
+	return sortedByName([]Role{RoleOwner, RoleOperator, RoleMember, RoleViewer})
 }
 
 // Scope is what a role runs, as data: the verbs it allows and refuses, and what it adds beyond them.
@@ -647,20 +815,43 @@ type Scope struct {
 	ConnectorReads bool
 }
 
-// Describe returns what a role runs, for `role show` and `role list`; the caller puts it in words.
-func Describe(role Role) Scope {
-	def, ok := definitionOf(role)
-	if !ok {
-		return Scope{}
+// Verb is one command as the host knows it: the facts a Request is built from.
+type Verb struct {
+	Path        []string
+	Contributed bool
+	ReadOnly    bool
+	Access      *contracts.Access
+	Connector   ConnectorClass
+}
+
+// RequestOf is the one construction of the Request a verb is judged by. authorize adds the caller's principal, subject and
+// person to it; Describe judges the bare verb.
+func RequestOf(verb Verb) Request {
+	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Connector: verb.Connector}
+}
+
+// Describe returns what a holder runs among verbs, for `role show`. A verb is in Allow when Decide allows RequestOf(verb) for
+// the holder, and in Deny otherwise. That request names no principal, session or argument, so the guards that depend on one
+// are not in the description (command-tree.md, « Décisions hors arbre »). The caller puts it in words.
+func Describe(holder Holder, verbs []Verb) Scope {
+	def, ok := definitionOf(holder)
+	scope := Scope{Defined: ok}
+	if ok {
+		scope.AllowAll = def.allowAll
+		scope.Plugins = def.plugins && !def.allowAll
+		scope.ConnectorReads = !def.allowAll
 	}
-	return Scope{
-		Defined:        true,
-		AllowAll:       def.allowAll,
-		Allow:          def.allow,
-		Deny:           def.deny,
-		Plugins:        def.plugins && !def.allowAll,
-		ConnectorReads: !def.allowAll,
+	for _, verb := range verbs {
+		name := strings.Join(verb.Path, " ")
+		if allowed, _ := Decide(RequestOf(verb), holder); allowed {
+			scope.Allow = append(scope.Allow, name)
+		} else {
+			scope.Deny = append(scope.Deny, name)
+		}
 	}
+	slices.Sort(scope.Allow)
+	slices.Sort(scope.Deny)
+	return scope
 }
 
 func readWords() []string {
@@ -683,10 +874,10 @@ func Writes(path []string, contributed, declaredRead bool) bool {
 	if slices.Contains(readWords(), last) {
 		return false
 	}
-	return !permits(RoleViewer, verb, contributed, NotConnector)
+	return !permits(Human(RoleViewer), verb, contributed, NotConnector)
 }
 
 // AgentRuns reports whether a plain session runs the verb without asking, which is what tells a read from a configuration change.
 func AgentRuns(path []string, contributed bool, class ConnectorClass) bool {
-	return permits(RoleAgent, strings.Join(path, " "), contributed, class)
+	return permits(Agent(), strings.Join(path, " "), contributed, class)
 }

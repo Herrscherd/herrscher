@@ -34,7 +34,7 @@ func reviewMoveInput(connID string) contracts.Input {
 func TestAShareOfAdminDoesNotLetItsHolderMoveAConnection(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
-	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin.String())
+	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin)
 	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestConnection))
 	if !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("err = %v, want errConnectionMoveRight: a share never moves a connection", err)
@@ -151,7 +151,7 @@ func TestLeavingRevokesTheLeasesOfTheDepartingPerson(t *testing.T) {
 func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	putShareTest(t, store, shareTestConnection, contracts.LevelRead.String())
+	putShareTest(t, store, shareTestConnection, contracts.LevelRead)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: reviewAna, Name: reviewAna, Identities: []string{reviewAna}}); err != nil {
 		t.Fatal(err)
 	}
-	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend.String())
+	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend)
 	_, err := defaultConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
@@ -223,7 +223,7 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 		t.Fatalf("invite: %v", err)
 	}
 	for _, path := range [][]string{{"org", "join"}, {"org", "members"}, {"org", "usage"}, {"org", "leave"}} {
-		if ok, _ := authz.Decide(authz.Request{Principal: authz.Principal{ID: reviewAna}, Path: path}, authz.RoleMember); !ok {
+		if ok, _ := authz.Decide(authz.Request{Principal: authz.Principal{ID: reviewAna}, Path: path}, authz.Human(authz.RoleMember)); !ok {
 			t.Fatalf("a member is refused %v", path)
 		}
 	}

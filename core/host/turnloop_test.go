@@ -351,10 +351,10 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 	c := dialCtl(t, sock)
 	defer closeRead(c)
 	gotInput(t, c, "ping")
-	if !testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("pickreg", "1") {
+	if !testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("pickreg", "1") {
 		t.Fatal("Pick must route to the session that is serving its control socket")
 	}
-	if testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("does-not-exist", "1") {
+	if testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("does-not-exist", "1") {
 		t.Fatal("Pick must report false for an unknown session")
 	}
 }
@@ -717,7 +717,7 @@ func TestDriverInvokesCoordinatorOnHandoffTrailer(t *testing.T) {
 
 	from <- contracts.Event{
 		T: eventwire.EventReply, Done: true,
-		Text: "fait.\n⟢ handoff: scripter \u2014 finir le module",
+		Text: "fait.\n⟢ handoff: scripter -> finir le module",
 	}
 	if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
 		t.Fatal("awaitTurn should complete on reply{done}")
@@ -749,8 +749,8 @@ func TestMaybeCoordinateDispatchesByTrailer(t *testing.T) {
 		reply               string
 		wantH, wantD, wantR int
 	}{
-		{"texte\n⟢ handoff: scripter \u2014 tâche", 1, 0, 0},
-		{"texte\n⟢ delegate: scripter \u2014 tâche", 0, 1, 0},
+		{"texte\n⟢ handoff: scripter -> tâche", 1, 0, 0},
+		{"texte\n⟢ delegate: scripter -> tâche", 0, 1, 0},
 		{"texte\n⟢ done: fini, 12 tests verts", 0, 0, 1},
 		{"aucun trailer ici", 0, 0, 0},
 	}
@@ -821,7 +821,7 @@ func TestTerminalReplyCarriesAcceptedDelegationBeforeSeedRelease(t *testing.T) {
 
 	from <- contracts.Event{
 		T: eventwire.EventReply, Done: true,
-		Text: "Je délègue.\n⟢ delegate: roblox-scripter \u2014 modifier les nametags",
+		Text: "Je délègue.\n⟢ delegate: roblox-scripter -> modifier les nametags",
 	}
 	if !d.awaitTurn(context.Background(), tokenGuard{}) {
 		t.Fatal("turn abandoned")
@@ -851,7 +851,7 @@ func TestTerminalReplyCarriesCoordinationOutcomesBeforeSeedRelease(t *testing.T)
 			name:        "delegation refusal",
 			session:     "lead",
 			coordinator: &erroringCoord{err: errors.New("boom")},
-			reply:       "Je délègue.\n⟢ delegate: roblox-scripter \u2014 modifier les nametags",
+			reply:       "Je délègue.\n⟢ delegate: roblox-scripter -> modifier les nametags",
 			want: contracts.CoordinationEvent{
 				Kind: "delegate_failed", SourceSession: "lead",
 				Agent: "roblox-scripter", Summary: "delegate refused",
@@ -954,7 +954,7 @@ func TestCoordinationRefusalStatusUsesStablePublicLabel(t *testing.T) {
 	}{
 		{
 			name:       "delegation",
-			reply:      "Je délègue.\n⟢ delegate: scripter \u2014 corriger",
+			reply:      "Je délègue.\n⟢ delegate: scripter -> corriger",
 			wantStatus: "delegate refusé",
 			wantKind:   "delegate_failed",
 		},
@@ -993,7 +993,7 @@ func TestDriverSurfacesCoordinatorErrorAsStatus(t *testing.T) {
 		trailer string
 		want    string
 	}{
-		{name: "handoff", trailer: "⟢ handoff: scripter \u2014 finir le module", want: "passation refusée"},
+		{name: "handoff", trailer: "⟢ handoff: scripter -> finir le module", want: "passation refusée"},
 		{name: "seal", trailer: "⟢ seal: 4", want: "scellement refusé"},
 		{name: "merge", trailer: "⟢ merge: worker-1", want: "fusion refusée"},
 		{name: "route", trailer: "⟢ route: relire le module", want: "routage refusé"},
@@ -1037,7 +1037,7 @@ func TestDriverAnnouncesLaunchedCohortWithEachWorkerName(t *testing.T) {
 	}
 	for index := range tests {
 		t.Run(tests[index].name, func(t *testing.T) {
-			requireCoordinatorStatus(t, &distinctWorkersCoord{}, tests[index].lang, "⟢ fanout: scripter \u2014 a ;; b", tests[index].want)
+			requireCoordinatorStatus(t, &distinctWorkersCoord{}, tests[index].lang, "⟢ fanout: scripter -> a ;; b", tests[index].want)
 		})
 	}
 }
@@ -1115,7 +1115,7 @@ func TestDriverInvokesCoordinatorOnFanOutTrailer(t *testing.T) {
 
 	from <- contracts.Event{
 		T: eventwire.EventReply, Done: true,
-		Text: "je lance.\n⟢ fanout: scripter \u2014 a ;; b",
+		Text: "je lance.\n⟢ fanout: scripter -> a ;; b",
 	}
 	if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
 		t.Fatal("awaitTurn should complete on reply{done}")

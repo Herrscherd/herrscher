@@ -16,7 +16,7 @@ import (
 
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
 	if err := reg.Add(mustCmd(contracts.New(nsMCP, verbWeight).
 		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("weighed"), nil

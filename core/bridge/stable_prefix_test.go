@@ -35,9 +35,9 @@ func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("block order = %v, want %v", got, want)
 	}
-	wantText := capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator + "MEM"
-	if turn.String() != wantText {
-		t.Fatalf("turn context:\n got %q\nwant %q", turn.String(), wantText)
+	parts := splitBlocks(turn.String())
+	if len(parts) != 3 || !kindCapabilities().holds(parts[0]) || !kindIdentity().holds(parts[1]) || parts[2] != "MEM" {
+		t.Fatalf("turn context = %q, want the capabilities, the identity, then the memory", turn.String())
 	}
 }
 
@@ -45,30 +45,30 @@ func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *te
 	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	first := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
 	second := composeTurnContext("MEM TWO", nil, aff, "", i18n.English).String()
-	prefix := capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator
-	if !strings.HasPrefix(first, prefix) || !strings.HasPrefix(second, prefix) {
-		t.Fatalf("contexts %q and %q must both start with the stable prefix %q", first, second, prefix)
+	firstParts, secondParts := splitBlocks(first), splitBlocks(second)
+	if len(firstParts) != 3 || len(secondParts) != 3 || !kindCapabilities().holds(firstParts[0]) || !kindIdentity().holds(firstParts[1]) {
+		t.Fatalf("contexts %q and %q must both lead with the capabilities and the identity", first, second)
 	}
-	if !strings.HasSuffix(first, "MEM ONE") || !strings.HasSuffix(second, "MEM TWO") {
-		t.Fatalf("contexts %q and %q must end with their memory", first, second)
+	if firstParts[2] != "MEM ONE" || secondParts[2] != "MEM TWO" || firstParts[0] != secondParts[0] || firstParts[1] != secondParts[1] {
+		t.Fatalf("contexts %q and %q must share their stable blocks and end with their memory", first, second)
 	}
 }
 
 func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 	cases := map[string]struct {
 		stable bool
-		want   func(aff affordances) string
+		layout func(parts []string) bool
 	}{
 		"off keeps memory first": {
 			stable: false,
-			want: func(aff affordances) string {
-				return "MEM ONE" + blockSeparator + capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user)
+			layout: func(parts []string) bool {
+				return len(parts) == 3 && parts[0] == "MEM ONE" && kindCapabilities().holds(parts[1]) && kindIdentity().holds(parts[2])
 			},
 		},
 		"on leads with the stable blocks": {
 			stable: true,
-			want: func(aff affordances) string {
-				return capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator + "MEM ONE"
+			layout: func(parts []string) bool {
+				return len(parts) == 3 && kindCapabilities().holds(parts[0]) && kindIdentity().holds(parts[1]) && parts[2] == "MEM ONE"
 			},
 		},
 	}
@@ -80,8 +80,8 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 			if len(backend.prompts) != 1 {
 				t.Fatalf("backend received %d prompts, want 1", len(backend.prompts))
 			}
-			if got, want := backend.prompts[0].Context, tc.want(aff); got != want {
-				t.Fatalf("prompt context:\n got %q\nwant %q", got, want)
+			if got := backend.prompts[0].Context; !tc.layout(splitBlocks(got)) {
+				t.Fatalf("prompt context = %q, want the layout of the case", got)
 			}
 		})
 	}
@@ -90,27 +90,41 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *testing.T) {
 	roster := stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}}
 	aff := affordances{log: testLogger(), roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
-	prefixOf := func(a affordances) string {
-		return delegationBlock(testLogger(), a.roster, i18n.English) + blockSeparator + capabilitiesBlock(a.caps) + blockSeparator + identityBlock(a.user) + blockSeparator
-	}
 	backend := &noHistoryBackend{}
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 	if len(backend.prompts) != 2 {
 		t.Fatalf("backend received %d prompts, want 2", len(backend.prompts))
 	}
-	prefix := prefixOf(aff)
+	const wantRoster = "<delegation>\n" +
+		"You can hand a full mission to another agent. It runs autonomously in its own " +
+		"isolated worktree on its own backend and reports back to you when it is done " +
+		"(async: you keep talking to the human meanwhile). To trigger it, end your reply " +
+		"with ONE trailer line:\n" +
+		"  ⟢ delegate: <agent> -> <mission>   spawn a named worker and get its result back\n" +
+		"  ⟢ route: <mission>                let the host pick the best-matching agent\n" +
+		"When a worker's result later lands in your turn, synthesize it for the human. " +
+		"This requires your session to be an isolated, committed worktree." +
+		"\nAvailable agents:\n  - cedar (backend: cedar)\n</delegation>"
+	rosters := make([]string, 0, 2)
 	for i, memory := range []string{"MEM ONE", "MEM TWO"} {
-		if got := backend.prompts[i].Context; !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, memory) {
-			t.Fatalf("turn %d context = %q, want the stable prefix %q then %q", i+1, got, prefix, memory)
+		got := backend.prompts[i].Context
+		parts := splitBlocks(got)
+		if len(parts) != 4 || !kindDelegation().holds(parts[0]) || parts[0] != wantRoster || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) || parts[3] != memory {
+			t.Fatalf("turn %d context = %q, want the delegation listing cedar, capabilities, identity, then %q", i+1, got, memory)
 		}
+		rosters = append(rosters, parts[0])
+	}
+	if rosters[0] != rosters[1] {
+		t.Fatalf("the roster block must be byte-identical across turns while the roster is unchanged, got %q then %q", rosters[0], rosters[1])
 	}
 
 	changed := aff
 	changed.roster = stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}, {Name: "scout", Backend: "banyan"}}}
 	runTurnWith(t, backend, changed, "inc-1", "MEM TWO")
-	if got := backend.prompts[2].Context; strings.HasPrefix(got, prefix) {
-		t.Fatalf("turn after a roster change kept the old prefix: %q", got)
+	parts := splitBlocks(backend.prompts[2].Context)
+	if len(parts) != 4 || !strings.Contains(parts[0], "\n  - scout (backend: banyan)\n") || parts[3] != "MEM TWO" {
+		t.Fatalf("turn after a roster change = %q, want the delegation listing scout, then the memory", backend.prompts[2].Context)
 	}
 }
 
@@ -123,9 +137,8 @@ func TestStablePrefixWithContextDeltaResendsOnlyTheChangedMemory(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	full := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
-	if contexts[0] != full {
-		t.Fatalf("first turn context = %q, want the stable full context %q", contexts[0], full)
+	if parts := splitBlocks(contexts[0]); len(parts) != 3 || !kindCapabilities().holds(parts[0]) || !kindIdentity().holds(parts[1]) || parts[2] != "MEM ONE" {
+		t.Fatalf("first turn context = %q, want the capabilities, the identity, then the memory", contexts[0])
 	}
 	if contexts[1] != "" {
 		t.Fatalf("second turn context = %q, want nothing resent when every block is unchanged", contexts[1])

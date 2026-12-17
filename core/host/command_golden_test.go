@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -17,7 +18,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/route"
+	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
 const commandGoldenFile = "testdata/command_golden.txt"
@@ -161,7 +164,63 @@ func commandGolden(t *testing.T) string {
 	writeGoldenLines(&b, goldenParseLines(t, reg, keys, paths, byKey))
 	writeGoldenLines(&b, goldenRenderLines(t))
 	writeGoldenLines(&b, goldenHelpLines(t, reg))
+	writeGoldenLines(&b, goldenSpecsJSONLines(t, reg))
+	writeGoldenLines(&b, goldenExposureLines(t, reg))
 	return b.String()
+}
+
+func goldenSpecsJSONLines(t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	var lines []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		specs, err := reg.Specs(lang)
+		if err != nil {
+			lines = append(lines, fmt.Sprintf("specs-json\t%s\terr=%s", lang, goldenErrorType(err)))
+			continue
+		}
+		for _, spec := range specs {
+			raw, marshalErr := json.Marshal(commandSpecsJSON([]cli.Spec{spec}))
+			if marshalErr != nil {
+				t.Fatal(marshalErr)
+			}
+			lines = append(lines, fmt.Sprintf("specs-json\t%s\t%s", lang, raw))
+		}
+	}
+	return lines
+}
+
+func goldenExposureLines(t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	specs, err := reg.Specs(i18n.English)
+	if err != nil {
+		return []string{"exposure\terr=" + goldenErrorType(err)}
+	}
+	generic, _, err := selftools.Measure([]byte("[]"), selftools.ExposureCore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, bytes, err := selftools.Measure(mustMarshalSpecs(t, specs), selftools.ExposureCore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := []string{fmt.Sprintf("exposure\tcore-total\ttools=%d\tbytes=%d", all, bytes)}
+	for _, spec := range specs {
+		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []cli.Spec{spec}), selftools.ExposureCore)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, fmt.Sprintf("exposure\t%s\tcore=%t", strings.Join(spec.Path, " "), tools > generic))
+	}
+	return lines
+}
+
+func mustMarshalSpecs(t *testing.T, specs []cli.Spec) []byte {
+	t.Helper()
+	raw, err := json.Marshal(commandSpecsJSON(specs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }
 
 func goldenHelpLines(t *testing.T, reg *cli.Registry) []string {
@@ -616,21 +675,39 @@ func goldenPartialLines() []string {
 	return lines
 }
 
-func goldenRefusalLines(t *testing.T) []string {
+type goldenRefusalSample struct {
+	name string
+	err  error
+}
+
+func goldenRefusalSamples(t *testing.T) []goldenRefusalSample {
 	t.Helper()
-	samples := []struct {
-		name string
-		err  error
-	}{
-		{name: "unlinked", err: errIdentityUnlinked},
+	samples := []goldenRefusalSample{
 		{name: "other-person", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}},
 		{name: "needs-role", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole}}},
 		{name: "generic", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole}}},
 		{name: "reasoned", err: &accessDeniedError{Reason: "golden reason"}},
 	}
+	for _, sentinel := range accessRefusalSentinels() {
+		samples = append(samples, goldenRefusalSample{name: refusalSentinelName(t, sentinel), err: sentinel})
+	}
+	return samples
+}
+
+func refusalSentinelName(t *testing.T, err error) string {
+	t.Helper()
+	sentinel, ok := errors.AsType[localized.SentinelError](err)
+	if !ok {
+		t.Fatalf("refusal sentinel %v carries no localized key", err)
+	}
+	return string(sentinel.Key())
+}
+
+func goldenRefusalLines(t *testing.T) []string {
+	t.Helper()
 	var lines []string
 	messages := newHostMessages()
-	for _, sample := range samples {
+	for _, sample := range goldenRefusalSamples(t) {
 		key := accessRefusalKey(sample.err)
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 			text, err := accessRefusalText(messages, lang, key)
@@ -638,4 +715,17 @@ func goldenRefusalLines(t *testing.T) []string {
 		}
 	}
 	return lines
+}
+
+func TestEveryRecognizedRefusalSentinelHasAGoldenLine(t *testing.T) {
+	lines := goldenRefusalLines(t)
+	for _, sentinel := range accessRefusalSentinels() {
+		if !isAccessRefusal(sentinel) {
+			t.Errorf("%v is listed as an access refusal but isAccessRefusal does not recognize it", sentinel)
+		}
+		prefix := "refusal\t" + refusalSentinelName(t, sentinel) + "\t"
+		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, prefix) }) {
+			t.Errorf("recognized refusal %v has no golden refusal line", sentinel)
+		}
+	}
 }

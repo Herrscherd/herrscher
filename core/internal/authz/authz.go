@@ -414,7 +414,7 @@ func agentVerbs() []string {
 		"models list",
 		"memory search", "memory locate", "memory record", "memory unlink", "memory restore",
 		"approve ask", "approve list", "approve granted", "approve rules",
-		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
+		"usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 		"config get", "session issue list", "session issue show",
 		connectionRequest,
 	}
@@ -466,7 +466,7 @@ func viewerVerbs() []string {
 		"schedule list",
 		"memory search", "memory locate",
 		"session issue list", "session issue show",
-		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
+		"usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
 		"project list", "project show", "project join",

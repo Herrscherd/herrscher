@@ -162,6 +162,8 @@ const (
 	connFamily        = "connection *"
 	orgFamily         = "org *"
 	projectFamily     = "project *"
+	projectList       = "project list"
+	attachProject     = "session open-project"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
@@ -378,7 +380,9 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
-		return definition{allow: append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
+		allow := append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...)
+		allow = append(allow, attachProject, projectList)
+		return definition{allow: allow, deny: append(agentDenies(), projectFamily), exempt: []string{connectionRequest, projectList}, plugins: true}, true
 	case Steward():
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	}
@@ -440,7 +444,7 @@ func isSessionLifecycle(verb string) bool {
 }
 
 func isUnnamedRefused(verb string) bool {
-	return isSessionLifecycle(verb) || verb == "session end"
+	return isSessionLifecycle(verb) || verb == "session end" || verb == attachProject
 }
 
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.

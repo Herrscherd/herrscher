@@ -119,12 +119,45 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 
 func TestNoSessionReachesAProjectVerb(t *testing.T) {
 	session := SessionPrincipal("s1")
-	for _, path := range [][]string{{"project", "list"}, {"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
+	for _, path := range [][]string{{"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
 		for _, role := range []Holder{Agent(), Steward()} {
 			if ok, _ := Decide(req(session, path...), role); ok {
 				t.Errorf("session as %v reached %v", role, path)
 			}
 		}
+	}
+}
+
+func TestAgentListsProjectsButNeverWritesThem(t *testing.T) {
+	session := SessionPrincipal("revue")
+	if ok, why := Decide(req(session, "project", "list"), Agent()); !ok {
+		t.Fatalf("an agent must list projects to choose one: %+v", why)
+	}
+	for _, path := range [][]string{{"project", "create"}, {"project", "add"}, {"project", "repo-add"}, {"project", "role"}, {"project", "visibility"}} {
+		if ok, _ := Decide(req(session, path...), Agent()); ok {
+			t.Errorf("an agent reached %v", path)
+		}
+	}
+	if ok, _ := Decide(req(session, "project", "list"), Steward()); ok {
+		t.Fatal("a steward session must not list projects")
+	}
+}
+
+func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
+	p := SessionPrincipal("revue")
+	attach := func(subject Subject) Request {
+		return Request{Principal: p, Path: []string{"session", "open-project"}, Subject: subject}
+	}
+	if ok, why := Decide(attach(Subject{Session: "revue", InSubtree: true}), Agent()); !ok {
+		t.Fatalf("a session must attach itself: %+v", why)
+	}
+	ok, why := Decide(attach(Subject{Session: "release"}), Agent())
+	if ok || why.Kind != RefusalOtherSession {
+		t.Fatalf("a session attached another session: ok=%v refusal=%+v", ok, why)
+	}
+	ok, why = Decide(attach(Subject{}), Agent())
+	if ok || why.Kind != RefusalSessionUnnamed {
+		t.Fatalf("an attach naming no session must be refused as unnamed: ok=%v refusal=%+v", ok, why)
 	}
 }
 

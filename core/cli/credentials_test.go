@@ -13,6 +13,8 @@ func TestRedactCredentialsKeepsTheQueryKeysAndMasksTheirValues(t *testing.T) {
 		{name: "URL with credentials and query", value: "https://user:pw@example.test/r.git?token=abc&region=eu", want: "https://example.test/r.git?token=" + RedactedValue + "&region=" + RedactedValue},
 		{name: "bare query token", value: "https://example.test/r.git?abc123", want: "https://example.test/r.git?" + RedactedValue},
 		{name: "empty pair kept as a separator", value: "https://example.test/r.git?a=1&&b=2", want: "https://example.test/r.git?a=" + RedactedValue + "&&b=" + RedactedValue},
+		{name: "fragment is dropped", value: "https://example.test/r.git#token=abc", want: "https://example.test/r.git"},
+		{name: "credentials, query and fragment", value: "https://user:pw@example.test/r.git?region=eu#token=abc", want: "https://example.test/r.git?region=" + RedactedValue},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

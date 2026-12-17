@@ -96,13 +96,21 @@ func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *te
 	if len(backend.prompts) != 2 {
 		t.Fatalf("backend received %d prompts, want 2", len(backend.prompts))
 	}
-	const rosterHead = "<delegation>\nYou can hand a full mission to another agent."
-	const rosterTail = "\nAvailable agents:\n  - cedar (backend: cedar)\n</delegation>"
+	const wantRoster = "<delegation>\n" +
+		"You can hand a full mission to another agent. It runs autonomously in its own " +
+		"isolated worktree on its own backend and reports back to you when it is done " +
+		"(async: you keep talking to the human meanwhile). To trigger it, end your reply " +
+		"with ONE trailer line:\n" +
+		"  ⟢ delegate: <agent> -> <mission>   spawn a named worker and get its result back\n" +
+		"  ⟢ route: <mission>                let the host pick the best-matching agent\n" +
+		"When a worker's result later lands in your turn, synthesize it for the human. " +
+		"This requires your session to be an isolated, committed worktree." +
+		"\nAvailable agents:\n  - cedar (backend: cedar)\n</delegation>"
 	rosters := make([]string, 0, 2)
 	for i, memory := range []string{"MEM ONE", "MEM TWO"} {
 		got := backend.prompts[i].Context
 		parts := splitBlocks(got)
-		if len(parts) != 4 || !kindDelegation().holds(parts[0]) || !strings.HasPrefix(parts[0], rosterHead) || !strings.HasSuffix(parts[0], rosterTail) || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) || parts[3] != memory {
+		if len(parts) != 4 || !kindDelegation().holds(parts[0]) || parts[0] != wantRoster || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) || parts[3] != memory {
 			t.Fatalf("turn %d context = %q, want the delegation listing cedar, capabilities, identity, then %q", i+1, got, memory)
 		}
 		rosters = append(rosters, parts[0])

@@ -18,6 +18,15 @@ func TestCtxMutexLockContextGivesUpWhenHeld(t *testing.T) {
 	}
 }
 
+func TestCtxMutexUnlockOfFreeMutexLeavesItFree(t *testing.T) {
+	var m ctxMutex
+	m.Unlock()
+	if !m.TryLock() {
+		t.Fatal("TryLock failed after Unlock on a free mutex")
+	}
+	m.Unlock()
+}
+
 func TestCtxMutexLockContextAcquiresWhenFree(t *testing.T) {
 	var m ctxMutex
 	if err := m.LockContext(context.Background()); err != nil {

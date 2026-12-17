@@ -280,7 +280,9 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 		return h.reg.Dispatch(ctx, args)
 	}
 
-	return h.reconciling(ctx, func() (contracts.Result, error) { return h.reg.Dispatch(ctx, args) })
+	return h.reconciling(ctx, h.reg.DeclaredBound(args), func(runCtx context.Context) (contracts.Result, error) {
+		return h.reg.Dispatch(runCtx, args)
+	})
 }
 
 func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
@@ -341,8 +343,9 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 		spec, vendor, model = guestSpec(spec), "", ""
 	}
 	args := createArgs(spec, vendor, model)
-	res, err := h.reconciling(ctx, func() (contracts.Result, error) {
-		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
+	createPath := []string{nsSession, "create"}
+	res, err := h.reconciling(ctx, h.reg.DeclaredBound(createPath), func(runCtx context.Context) (contracts.Result, error) {
+		return h.reg.Run(runCtx, createPath, contracts.Input{Args: args})
 	})
 	return res, h.refusedTakenName(ctx, err)
 }
@@ -430,8 +433,9 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 	if force {
 		args["force"] = valueTrue
 	}
-	return h.reconciling(ctx, func() (contracts.Result, error) {
-		return h.reg.Run(ctx, []string{nsSession, "close"}, contracts.Input{Args: args})
+	closePath := []string{nsSession, "close"}
+	return h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
+		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})
 	})
 }
 

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -90,17 +91,26 @@ func (h *hub) reconcileUnderDispatch(ctx context.Context) retiredBatch {
 	return h.reconcile(ctx)
 }
 
-func (h *hub) reconciling(ctx context.Context, run func() (contracts.Result, error)) (contracts.Result, error) {
-	out, batch, err := h.runThenReconcile(ctx, run)
+func (h *hub) reconciling(ctx context.Context, bound time.Duration, run func(context.Context) (contracts.Result, error)) (contracts.Result, error) {
+	out, batch, err := h.runThenReconcile(ctx, bound, run)
 	batch.await(h)
 	return out, err
 }
 
-func (h *hub) runThenReconcile(ctx context.Context, run func() (contracts.Result, error)) (contracts.Result, retiredBatch, error) {
-	if err := h.dispatchMu.LockContext(ctx); err != nil {
+func (h *hub) runThenReconcile(ctx context.Context, bound time.Duration, run func(context.Context) (contracts.Result, error)) (contracts.Result, retiredBatch, error) {
+	runCtx, cancel := withDeclaredBound(ctx, bound)
+	defer cancel()
+	if err := h.dispatchMu.LockContext(runCtx); err != nil {
 		return contracts.Result{}, h.newBatch(), err
 	}
 	defer h.dispatchMu.Unlock()
-	out, err := run()
+	out, err := run(runCtx)
 	return out, h.reconcile(ctx), err
+}
+
+func withDeclaredBound(ctx context.Context, bound time.Duration) (context.Context, context.CancelFunc) {
+	if bound <= 0 {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, bound)
 }

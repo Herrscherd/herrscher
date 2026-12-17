@@ -392,6 +392,15 @@ func (r *Registry) ReadOnly(path []string) bool {
 	return cmd.ReadOnly
 }
 
+// DeclaredBound returns the bound the command named by args declares, zero when it declares none.
+func (r *Registry) DeclaredBound(args []string) time.Duration {
+	cmd, _, ok := r.lookup(args)
+	if !ok {
+		return 0
+	}
+	return cmd.Bound
+}
+
 // Runner is a command's handler, named so a caller can wrap one.
 type Runner func(context.Context, contracts.Input) (contracts.Result, error)
 

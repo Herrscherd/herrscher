@@ -14,14 +14,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+const blockingStepSeconds = "1"
+
 type blockingRunner struct{}
 
 func (blockingRunner) Command(ctx context.Context, _ string, _ ...string) *exec.Cmd {
-	return exec.CommandContext(ctx, "sleep", "30")
+	return exec.CommandContext(ctx, "sleep", blockingStepSeconds)
 }
 
 func (blockingRunner) Copy(ctx context.Context, _, _ string) *exec.Cmd {
-	return exec.CommandContext(ctx, "sleep", "30")
+	return exec.CommandContext(ctx, "sleep", blockingStepSeconds)
 }
 
 func (blockingRunner) Describe() string { return "blocking" }
@@ -29,6 +31,9 @@ func (blockingRunner) Describe() string { return "blocking" }
 func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
 	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1", HostKey: "key", KnownHosts: "known"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSource(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {

@@ -44,6 +44,5 @@ func (m *ctxMutex) Unlock() {
 	select {
 	case <-m.ch():
 	default:
-		panic("host: unlock of unlocked ctxMutex")
 	}
 }

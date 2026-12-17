@@ -158,7 +158,26 @@ func commandGolden(t *testing.T) string {
 	for _, line := range goldenShownLines(reg, keys, byKey) {
 		fmt.Fprintln(&b, line)
 	}
+	for _, line := range goldenHelpLines(t, reg) {
+		fmt.Fprintln(&b, line)
+	}
 	return b.String()
+}
+
+func goldenHelpLines(t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	var lines []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		help, err := reg.Help(lang)
+		if err != nil {
+			lines = append(lines, fmt.Sprintf("help\t%s\terr=%s", lang, goldenErrorType(err)))
+			continue
+		}
+		for _, line := range strings.Split(help, "\n") {
+			lines = append(lines, fmt.Sprintf("help\t%s\t%s", lang, line))
+		}
+	}
+	return lines
 }
 
 const goldenCanary = "golden-canary-value"

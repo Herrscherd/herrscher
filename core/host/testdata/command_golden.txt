@@ -1574,3 +1574,421 @@ shown	worktree branches	repo	masked=false	canary=true
 shown	worktree delete-branch	project	masked=false	canary=true
 shown	worktree delete-branch	repo	masked=false	canary=true
 shown	worktree delete-branch	branch	masked=false	canary=true
+help	en	  agent create --name <name> [--soul] [--mcp] [--backend] [--cmd] [--host] [--tags]: create a durable companion agent (persona + MCP + zero-prompt settings)
+help	en	  agent delete --name <name>: delete an agent and its home; refused while the agent has bot tokens
+help	en	  agent list: list durable companion agents (--json for the catalog)
+help	en	  agent rename --name <name> --new-name <new-name>: rename an agent: the name is the first operand, the new name the second; refused while the agent has bot tokens
+help	en	  agent set-account --name <name> --value <value>: set the default account of an agent; an empty value clears it
+help	en	  agent set-avatar --name <name> --value <value>: set the avatar of an agent, one word; an empty value clears it
+help	en	  agent set-budget --name <name> [--session-cost]: set the cost cap of the sessions of an agent in dollars (session-cost); a flag left out keeps its value
+help	en	  agent set-color --name <name> --value <value>: set the color of an agent as #rrggbb; an empty value clears it
+help	en	  agent set-default [--name]: make an agent the default one, used by a session created without an agent; an empty value clears it
+help	en	  agent set-description --name <name> --value <value>: set the one-line description of an agent; an empty value clears it
+help	en	  agent set-fallback --name <name> --value <value>: set the fallback of an agent: on or off switches the move to another account, a model name makes it the model a session switches to when its provider is out of quota, inherit clears both
+help	en	  agent set-host --name <name> --value <value>: set the default host of an agent; an empty value clears it
+help	en	  agent set-language --name <name> --value <value>: set the language of an agent; an empty value clears it
+help	en	  agent set-memory-budget --name <name> [--memory-recall] [--skills-menu] [--skills-expansion]: set the memory recall and skills budgets of an agent in estimated tokens; a flag left out keeps its value
+help	en	  agent set-model --name <name> --value <value>: set the model of an agent; an empty value clears it
+help	en	  agent set-reply [--name] [--rule]: set when an agent answers: mention, channels or never; channels are gateway:conversation ids given after the rule
+help	en	  agent set-soul --name <name> --soul <soul>: rewrite an agent's SOUL.md (applies to new sessions)
+help	en	  agent set-tags --name <name> --value <value>: replace the tags of an agent, separated by commas; an empty value clears them
+help	en	  agent show --name <name>: show one agent's catalog record (name, tags, backend, soul); --json for machine-readable output
+help	en	  approve allow [--id <id>] [--session] [--always]: let a waiting action run; --session keeps it for this session, --always writes a rule for it
+help	en	  approve ask --session <session> --tool <tool> [--subject <subject>]: machine verb: ask the daemon whether one tool call may run
+help	en	  approve defaults [--wait <wait>] [--mode <mode>] [--session-cost <session-cost>] [--day-cost <day-cost>] [--subagents <subagents>] [--subscriptions <subscriptions>]: show or set the daemon's execution defaults: approval wait, default approval mode, default session cost cap, day cost cap, sub-agents and subscription usage
+help	en	  approve deny [--id <id>] [--reason <reason>]: refuse a waiting action; the reason is what the agent reads
+help	en	  approve granted: list the approvals granted today
+help	en	  approve list: list the actions waiting for an answer
+help	en	  approve mode [--session <session>] [--mode <mode>]: set a session's stance: ask, accept-edits, plan, auto, bypass, strict or smart; ask is the default, and smart has a model rate each call
+help	en	  approve rule [--rule <rule>] [--rm <rm>] [--session <session>]: add a rule or remove one with --rm; list them with `approve rules`; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights
+help	en	  approve rules [--session <session>]: list the rules: the session's own with no argument, the session's with --session, the global ones for the operator
+help	en	  attach --name <name> [--since <since>] [--history <history>] [--since-turn <since-turn>]: follow a session live in the terminal, the same events as session watch; herrscher attach NAME
+help	en	  commands: list every command this daemon dispatches, with its params
+help	en	  config get [--key <key>]: print config.json, or the value at one dotted key
+help	en	  config set --key <key> --value <value>: set one dotted key of config.json, checked as the daemon reads it
+help	en	  config unset --key <key>: remove one dotted key of config.json
+help	en	  connection add [--ref <ref>] [--owner <owner>] [--default] [--token] [--subscription]: declare a connection of a vendor type for an owner, such as `connection add vendor:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type
+help	en	  connection default [--ref <ref>]: make a connection the default of its type
+help	en	  connection list [--shared]: list the connections: identifier, type, owner, source, default and last use; no secret is shown
+help	en	  connection log [--ref <ref>] [--limit <limit>] [--group]: show the calls relayed for a connection, oldest first, one line each; --json prints them as JSON
+help	en	  connection move [--to <to>]: give a connection to an organisation: connection move <connection> --to org:<name>
+help	en	  connection remove [--ref <ref>]: remove a declared connection, refused while a live session uses it and for a connection that an account, a provider key or a connector stores
+help	en	  connection request [--ref <ref>] [--access <access>]: ask the owner of a connection to share it with you
+help	en	  connection revoke [--ref <ref>] [--session <session>]: end the relayed grants of a connection, or those of one session with --session: the spawned CLI loses its access at its next call
+help	en	  connection share [--access <access>]: give a person the use of a connection at a level: only its owner or a holder of the manage right does it
+help	en	  connection unshare: remove a share and end the grants it gave
+help	en	  device approve [--code <code>] [--fingerprint <fingerprint>]: show the waiting request, or with --fingerprint sign its certificate and grant its role
+help	en	  device deny [--code <code>]: close the pairing window without granting anything
+help	en	  device list: list the paired devices, their role and whether they may connect, and the request waiting for approval
+help	en	  device pair [--name <name>] [--role <role>] [--platform <platform>]: open a pairing window and print its one-time code; the role defaults to viewer
+help	en	  device revoke [--id <id>]: revoke a paired device: its certificate stops authenticating
+help	en	  env get [--key <key>]: print the variables of the daemon's settings file, secrets hidden
+help	en	  env request --key <key> [--reason <reason>]: ask the operator to set a secret in the daemon's settings file; no value is sent
+help	en	  env set --key <key> --value <value>: set one variable in the daemon's settings file; a session never sets a secret
+help	en	  env unset --key <key>: remove one variable from the daemon's settings file
+help	en	  health [--deep] [--repo] [--watch]: show the health of the daemon services, by group
+help	en	  host add [--name <name>] --ssh <ssh> --workspace <workspace> [--host-key <host-key>] [--allow-project <allow-project>] [--allow-all-projects] [--max-sessions <max-sessions>] [--when-full <when-full>]: register a machine sessions can run on, and provision herrscher there
+help	en	  host check [--name <name>]: say whether a host can carry a session: ssh, herrscher, workspace, git
+help	en	  host discover [--tailnet-port <tailnet-port>]: look for hosts on the local network, the tailnet and in the ssh config, without adding any
+help	en	  host list: list the places a session can run
+help	en	  host provision [--name <name>]: rebuild and reinstall herrscher on a host from the configured source
+help	en	  host rm [--name <name>]: forget a host (refused while sessions still run on it)
+help	en	  host set [--name <name>] [--allow-project <allow-project>] [--allow-all-projects] [--max-sessions <max-sessions>] [--when-full <when-full>]: change a host's allowed projects, session cap or full policy
+help	en	  host trust [--name <name>] [--host-key <host-key>]: pin the ssh host key of a registered host after checking its fingerprint
+help	en	  mcp add [--name <name>] [--command <command>] [--args <args>] [--url <url>] [--transport <transport>] [--env <env>]: register an MCP server in the daemon's registry
+help	en	  mcp connect [--name <name>]: sign an MCP server in through its OAuth authorization server, then probe it
+help	en	  mcp disable [--name <name>] [--agent <agent>] [--session <session>] [--default]: keep an MCP server of the registry out of every provider configuration
+help	en	  mcp enable [--name <name>] [--agent <agent>] [--session <session>] [--default]: turn an MCP server of the registry back on for the providers
+help	en	  mcp header --session <session> --name <name> [--renew <renew>]: print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed
+help	en	  mcp import --from <from> [--trust-tracked]: import the MCP servers of a backend's config file
+help	en	  mcp list: list the registered MCP servers with their state; environment variables are shown by name only
+help	en	  mcp remove [--name <name>]: remove an MCP server from the registry
+help	en	  mcp restart [--name <name>]: start an MCP server again to probe it, and record its state and last journal line
+help	en	  mcp rule [--name <name>] [--tool <tool>] [--rule <rule>]: set the rule of one tool of an MCP server: auto runs it, ask puts each call to you, never refuses it before it runs
+help	en	  mcp weight --agent <agent> [--deep] [--role <role>]: estimate the token cost of the tool definitions of each MCP server of an agent
+help	en	  memory forget --key <key>: delete a memory node by key (idempotent)
+help	en	  memory locate --key <key>: print openable URIs (file:// and the memory plugin's own) of a memory node's note
+help	en	  memory record --key <key> --kind <kind> [--title] [--body]: upsert a memory node
+help	en	  memory search --text <text> [--raw] [--limit]: full-text search the memory vault; --raw also searches the raw per-turn transcript tier (G7)
+help	en	  memory unlink --from <from> --to <to>: remove the edge from→to between two memory nodes
+help	en	  models list [--state <state>] [--all]: list the models every compiled backend offers, under the active route policy, with their source; --all adds the hidden ones; --json for the app
+help	en	  models refresh [--state <state>]: ask every backend for its live model list now and store it; a failed backend keeps its last known list
+help	en	  org create: create an organisation; you become its admin
+help	en	  org invite [--role <role>]: create a single-use invitation link to an organisation; only its admins can
+help	en	  org join: join an organisation with an invitation token
+help	en	  org leave: leave an organisation; your own connections stay yours, its connections stay with it
+help	en	  org members: list the members of an organisation and their roles
+help	en	  org remove: remove a member from an organisation (admins only); the member's connections stay with the organisation
+help	en	  org usage [--member] [--range]: show the calls and spend of an organisation connections, per connection and per member (admins); a member sees only their own
+help	en	  person add [--id <id>]: add a person, a second human the daemon names
+help	en	  person link [--id <id>]: link identities to a person, so the sessions and approvals of those identities are that person's
+help	en	  person list: list the people the daemon knows and the identities each holds
+help	en	  project abbrev-clear --project <project>: clear the abbreviation of a project
+help	en	  project abbrev-set --project <project> --abbrev <abbrev>: set the short abbreviation of a project, one to three ASCII letters, stored in uppercase
+help	en	  project add --project <project> --member <member> --role <role>: add a person or an organisation to a project with a role
+help	en	  project create --name <name>: register a new project with no repository yet
+help	en	  project element --project <project> --kind <kind> --ref <ref> --visibility <visibility>: set who may see one element of a project (repository, memory, schedule or session) beyond its members
+help	en	  project host-add --project <project> --host <host>: declare a registered host the project lives on
+help	en	  project invite --project <project> --role <role>: create an invitation token to the project, with the role it grants
+help	en	  project invite-revoke: revoke an unused invitation token of a project
+help	en	  project join: join a project with an invitation token
+help	en	  project list: list the registered projects and their repositories
+help	en	  project remove --project <project> --member <member>: remove a person or an organisation from a project
+help	en	  project repo-add --project <project> --repo <repo>: add a repository directory of the workspace to a project
+help	en	  project repo-remove --project <project> --repo <repo>: remove a repository from a project; the directory is kept
+help	en	  project role --project <project> --member <member> --role <role>: change the role of a member of a project
+help	en	  project show --name <name>: show a project and its repositories
+help	en	  project visibility --project <project> --visibility <visibility>: set who may see a project beyond its members
+help	en	  role grant [--principal <principal>] [--role <role>] [--label <label>]: give a principal a role; copy the principal from the refusal it read
+help	en	  role list: who holds which role, and what each role runs
+help	en	  role map add [--group <group>] [--role <role>]: map a group to a role for identities not linked to a person
+help	en	  role map list: which group gives which role to identities not linked to a person
+help	en	  role map remove [--group <group>]: drop the role a group gives to identities not linked to a person
+help	en	  role revoke [--principal <principal>]: take a principal's role back
+help	en	  role show [--principal <principal>]: what one principal may run
+help	en	  routes: list the routes the daemon serves to devices, and the authority pin of its TLS routes
+help	en	  schedule add --name <name> [--session] [--agent] [--project] [--every] [--cron] --task <task> [--grace]: wake a session on a cadence, with no human in the loop
+help	en	  schedule list: list the schedules, with their target, cadence, state and next window
+help	en	  schedule pause --name <name>: stop firing a schedule, keeping it and its history
+help	en	  schedule resume --name <name>: let a paused schedule fire again, counting from now
+help	en	  schedule rm --name <name>: remove a schedule; the session it opened is left alone
+help	en	  schedule run --name <name>: fire a schedule right now, out of band; the cadence is not moved
+help	en	  service restart: restart the daemon
+help	en	  service update [--no-pull]: rebuild the daemon from source and restart it
+help	en	  session accounts --name <name>: list the account profiles of a session's vendor, marking the default and the session's choice
+help	en	  session archive --name <name>: archive a session: stop the bridge, keep it resumable (row + transcript + resume token kept)
+help	en	  session changes --name <name> [--summary]: diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included
+help	en	  session checkpoints --name <name>: list a session's checkpoints, one before each user message, with the files each one touched
+help	en	  session close --name <name> [--force]: close a session: stop the bridge, remove the worktree, archive the channel
+help	en	  session commit --name <name> --message <message> [--all]: commit the changes of a session's branch with the configured git identity: pass --all, or paths relative to the session folder
+help	en	  session commits --name <name>: commits of a session's branch above its merge base with the base branch, newest first, with their short sha, subject, author and author date
+help	en	  session compact --name <name> [--instruction] [--origin]: compact a session's context now, through its compaction stack, queued after the turn in progress
+help	en	  session context --name <name>: show the host blocks the next turn would send, sized in tokens, without running a turn
+help	en	  session create --name <name> [--channel-id] [--under] [--project] [--clone] [--cmd] [--backend] [--vendor] [--model] [--effort] [--gateways] [--terminal-only] [--shared] [--agent] [--account] [--host] [--approvals] [--memory-project] [--memory-agent] [--project-pinned] [--extractor] [--journal] [--consolidate-every] [--lang] [--base] [--repo] [--parent] [--cost-cap] [--token-cap] [--cohort-cost-cap] [--cohort-token-cap]: create a session: a bridged channel + isolated worktree + backend
+help	en	  session end --name <name>: close a session whose pull request is merged or closed, and remove its worktree and branch
+help	en	  session follow --name <name> --gateway <gateway> [--mode <mode>] [--level <level>]: bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. The binding applies at the next start of the session
+help	en	  session fork --name <name> --to <to> [--as <as>]: start a new session from a checkpoint, in its own worktree; the original is left as it is
+help	en	  session get-mode --name <name>: show a live session's approval stance (ask when none is stored)
+help	en	  session git --name <name>: git state of a session's branch: commits ahead and behind its upstream and its base, and the commits not pushed yet
+help	en	  session handoff [--name] [--to] [--project] [--model] [--vendor] [--host] [--account] [--under] [--channel-id]: start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --host, --under or --channel-id (to change machine it asks the operator through session move), and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts
+help	en	  session history --name <name> [--since]: replay the past turns of a session, one block per turn with its prompt, reply, duration and tokens; --json for a program
+help	en	  session info: list sessions as a frontend sees them (channel, vendor, dir, archived). JSON only
+help	en	  session interrupt --name <name>: cancel a session's in-flight turn
+help	en	  session issue comment --name <name> --number <number> --body <body>: comment on an issue of the repository a session works in
+help	en	  session issue list --name <name> [--state <state>] [--labels <labels>] [--limit <limit>]: list the issues of the repository a session works in
+help	en	  session issue open --name <name> --title <title> [--body <body>] [--labels <labels>]: open an issue on the repository a session works in, through the host's forge connection
+help	en	  session issue show --name <name> --number <number>: show one issue of the repository a session works in
+help	en	  session lang --name <name> --lang <lang>: set the language of a session's errors and replies: en, fr or auto
+help	en	  session list: list active sessions
+help	en	  session log --name <name> [--limit]: dump a session's recorded transcript (scrollback); --json for the app
+help	en	  session move --name <name> --host <host> [--wait]: move a session between two turns to another host
+help	en	  session overview: list every session with its live state (waiting, working, archived, review, idle), cost and last activity. JSON only
+help	en	  session pick --name <name> --value <value>: answer a session's pending choice (an approval) with a menu value
+help	en	  session pr approve --name <name> [--body <body>]: approve the pull request of a session as a review
+help	en	  session pr checks --name <name>: list the checks of a session's pull request, every page
+help	en	  session pr comment-line --name <name> --path <path> --line <line> [--side <side>] --body <body>: comment one line of the diff of a session's pull request, on the head the session knows
+help	en	  session pr comments --name <name>: list the review threads of a session's pull request, unresolved first
+help	en	  session pr merge --name <name> --confirm <confirm>: merge the pull request of a session by a merge commit, on the head that --confirm names
+help	en	  session pr open --name <name> --title <title> [--body <body>] [--base <base>] [--draft]: open the pull request of a session's branch on its forge and record its number
+help	en	  session pr ready --name <name>: mark the draft pull request of a session ready for review
+help	en	  session pr reply --name <name> --thread <thread> --body <body>: reply in one review thread of a session's pull request
+help	en	  session pr request-changes --name <name> --body <body>: ask for changes on the pull request of a session, with the text of the review
+help	en	  session pr resolve --name <name> --thread <thread>: resolve one review thread of a session's pull request
+help	en	  session pr show --name <name>: show the pull request the daemon recorded for the session, without asking the forge
+help	en	  session pr status --name <name>: show the pull request recorded for a session
+help	en	  session push --name <name>: push the branch of a session to origin, setting its upstream on the first push; never forces
+help	en	  session rename --name <name> --to <to>: rename a session: the row, its transcript and its journal follow, the bridge restarts under the new name
+help	en	  session resume --name <name>: resume an archived session: clear archived + restart the bridge (revives with its stored transcript + resume token)
+help	en	  session revert --name <name> --path <path> --hash <hash>: restore a tracked file of a session to its last commit, only when its content still has the fingerprint given with --hash; untracked files are never touched
+help	en	  session rewind --name <name> --to <to> --what <what>: restore a session's code, its conversation, or both to the checkpoint before a message
+help	en	  session scrollback --name <name>: dump a session's replayable history as the frontend renders it. JSON only
+help	en	  session seed --name <name> --task <task> [--turn-id <turn-id>] [--timeout <timeout>]: run one agent turn in a session and print the reply
+help	en	  session seen --name <name>: record that the operator has read a session's last answer, which clears its review mark
+help	en	  session send --name <name> --text <text> [--author] [--attachments] [--origin]: send one message into a live session's turn queue (the daemon runs the turn)
+help	en	  session set-account --name <name> [--profile] [--fresh]: set a session's account profile: a profile name, native for the machine's own login, or empty for the vendor default; a session with a conversation under another account needs fresh
+help	en	  session set-budget --name <name> [--cost-cap] [--token-cap] [--cohort-cost-cap] [--cohort-token-cap] [--scope]: set or clear budget caps on a live session (or its cohort); raising a cap resumes a paused session
+help	en	  session set-compact --name <name> [--percent]: set a session's automatic compaction threshold, in percent of its context window: 0 disables it, empty falls back to the config default
+help	en	  session set-mode --name <name> --mode <mode>: set a live session's approval stance: ask, accept-edits, plan, auto, bypass, strict or smart; ask asks for each call, plan is read-only, auto keeps the deny rules, smart has a model rate each call
+help	en	  session set-project --name <name> --project <project>: attribute a session to another project of its host, leaving its worktree and directory in place
+help	en	  session set-title --name <name> --title <title>: set the persistent title of a session, shown beside its name; an empty title clears it
+help	en	  session shell --name <name> --cmd <cmd>: run a command in the session's folder, after the approval policy; its output goes into the next message
+help	en	  session switch --name <name> --vendor <vendor> --cmd <cmd> [--model] [--handoff]: re-target a live session's vendor/model/effort under the same id
+help	en	  session undo --name <name>: undo the last rewind of a session's code
+help	en	  session unfollow --name <name> --gateway <gateway>: release a gateway from a session; the binding stops at the next start of the session
+help	en	  session watch --name <name> [--since <since>] [--history <history>] [--since-turn <since-turn>]: follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. --history N first replays the last N finished turns from the transcript, --since-turn ID the finished turns after that turn, then the live follow goes on without gap or duplicate. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since; the daemon refuses --history and --since-turn, which only the local CLI replays
+help	en	  session who --name <name>: list the participants observed in a session
+help	en	  set home --channel <channel>: set the category/forum that holds session channels
+help	en	  set lang [--lang]: set the operator language to en or fr, auto or empty restores the configured one
+help	en	  set source --path <path>: set the source checkout `service update` builds from
+help	en	  settings describe [--plugin <plugin>]: print the settings a plugin declares, with their kind, default and choices, as JSON
+help	en	  settings get [--plugin <plugin>]: print the current value of each setting of a plugin, as JSON; a secret only says whether it is set
+help	en	  settings set --plugin <plugin> --key <key> [--value]: write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start
+help	en	  skill list [--limit]: list the skills agents wrote for themselves, with their state, approval and last use
+help	en	  ui apps delete --id <id> [--if-revision <if-revision>]: delete an app of the person
+help	en	  ui apps get --id <id>: print one app of the person with its revision: {"revision": ..., "app": ...}
+help	en	  ui apps list: list the apps the person created, with their revisions
+help	en	  ui apps set --id <id> --app <app> [--if-revision <if-revision>]: save an app of the person, checked by the interface contract
+help	en	  ui catalog: print the messages of each plugin's catalog in your language, as JSON, for the apps that draw its interface
+help	en	  ui contributions: print the interface every plugin declares, as JSON, for the apps that draw it
+help	en	  ui prefs get [--revision]: print your interface profile, as the app saved it
+help	en	  ui prefs reset [--if-revision <if-revision>]: forget your interface profile, so the app starts from its defaults
+help	en	  ui prefs set --profile <profile> [--if-revision <if-revision>]: save your interface profile, a JSON value the daemon keeps without reading it
+help	en	  usage [--range] [--account] [--vendor]: show the limits of the accounts, the spend, the tokens and the compaction of a period
+help	en	  vault export --to <to>: write every entry, values included, encrypted to a post-quantum recipient; --out writes a file instead of standard output
+help	en	  vault list: list the vault entries with their type and last write, never their values
+help	en	  vault rm --name <name>: delete one entry from the vault
+help	en	  vault rotate: generate a new vault key and re-encrypt every entry under it
+help	en	  vault set --name <name> [--type <type>]: store a secret read from stdin, never from the command line; it is write-only and never printed back
+help	en	  whoami: print who git on this machine says you are
+help	en	  worktree branches --project <project> [--repo]: list the branches of a workspace project's repository: the current one, the default one, and those checked out in worktrees
+help	en	  worktree delete-branch --project <project> [--repo] --branch <branch>: delete a local branch already merged into the base, refused when it is checked out in a worktree or not merged
+help	en	  worktree list: list the worktrees herrscher manages with their session, branch, base, head, uncommitted changes and merge state
+help	fr	  agent create --name <name> [--soul] [--mcp] [--backend] [--cmd] [--host] [--tags]: créer un agent compagnon durable (persona + MCP + réglages sans invite)
+help	fr	  agent delete --name <name>: supprimer un agent et son dossier ; refusé tant que l'agent a des jetons de bot
+help	fr	  agent list: lister les agents compagnons durables (--json pour le catalogue)
+help	fr	  agent rename --name <name> --new-name <new-name>: renommer un agent : le nom vient en premier, le nouveau nom ensuite ; refusé tant que l'agent a des jetons de bot
+help	fr	  agent set-account --name <name> --value <value>: définir le compte par défaut d'un agent ; une valeur vide l'efface
+help	fr	  agent set-avatar --name <name> --value <value>: définir l'avatar d'un agent, un seul mot ; une valeur vide l'efface
+help	fr	  agent set-budget --name <name> [--session-cost]: régler le plafond de coût des sessions d'un agent en dollars (session-cost) ; un drapeau absent garde sa valeur
+help	fr	  agent set-color --name <name> --value <value>: définir la couleur d'un agent en #rrggbb ; une valeur vide l'efface
+help	fr	  agent set-default [--name]: faire d'un agent l'agent par défaut, utilisé par une session créée sans agent ; une valeur vide l'efface
+help	fr	  agent set-description --name <name> --value <value>: définir la description sur une ligne d'un agent ; une valeur vide l'efface
+help	fr	  agent set-fallback --name <name> --value <value>: régler le repli d'un agent : on ou off active ou coupe le passage à un autre compte, un nom de modèle en fait le modèle vers lequel une session bascule quand son fournisseur n'a plus de quota, inherit retire les deux
+help	fr	  agent set-host --name <name> --value <value>: définir l'hôte par défaut d'un agent ; une valeur vide l'efface
+help	fr	  agent set-language --name <name> --value <value>: définir la langue d'un agent ; une valeur vide l'efface
+help	fr	  agent set-memory-budget --name <name> [--memory-recall] [--skills-menu] [--skills-expansion]: régler les budgets de rappel mémoire et de compétences d'un agent en jetons estimés ; un drapeau absent garde sa valeur
+help	fr	  agent set-model --name <name> --value <value>: définir le modèle d'un agent ; une valeur vide l'efface
+help	fr	  agent set-reply [--name] [--rule]: choisit quand un agent répond : mention, channels ou never ; les salons sont des identifiants gateway:conversation donnés après la règle
+help	fr	  agent set-soul --name <name> --soul <soul>: réécrire le SOUL.md d'un agent (s'applique aux nouvelles sessions)
+help	fr	  agent set-tags --name <name> --value <value>: remplacer les tags d'un agent, séparés par des virgules ; une valeur vide les efface
+help	fr	  agent show --name <name>: afficher la fiche du catalogue d'un agent (nom, étiquettes, backend, âme) ; --json pour une sortie lisible par machine
+help	fr	  approve allow [--id <id>] [--session] [--always]: laisser une action en attente s'exécuter ; --session la garde pour cette session, --always écrit une règle pour elle
+help	fr	  approve ask --session <session> --tool <tool> [--subject <subject>]: verbe machine : demander au démon si un appel d'outil peut s'exécuter
+help	fr	  approve defaults [--wait <wait>] [--mode <mode>] [--session-cost <session-cost>] [--day-cost <day-cost>] [--subagents <subagents>] [--subscriptions <subscriptions>]: affiche ou règle les réglages d'exécution du démon : délai d'approbation, mode d'approbation par défaut, plafond de dépense par session, plafond journalier, sous-agents et usage des abonnements
+help	fr	  approve deny [--id <id>] [--reason <reason>]: refuser une action en attente ; la raison est ce que l'agent lit
+help	fr	  approve granted: compter les accords accordés aujourd'hui
+help	fr	  approve list: lister les actions qui attendent une réponse
+help	fr	  approve mode [--session <session>] [--mode <mode>]: régler la posture d'une session : ask, accept-edits, plan, auto, bypass, strict ou smart ; ask est le défaut, et smart demande à un modèle d'évaluer chaque appel
+help	fr	  approve rule [--rule <rule>] [--rm <rm>] [--session <session>]: ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session
+help	fr	  approve rules [--session <session>]: lister les règles : celles de la session sans argument, celles de la session nommée avec --session, les globales pour l'opérateur
+help	fr	  attach --name <name> [--since <since>] [--history <history>] [--since-turn <since-turn>]: suivre une session en direct dans le terminal, avec les mêmes événements que session watch ; herrscher attach NOM
+help	fr	  commands: lister toutes les commandes que ce démon route, avec leurs paramètres
+help	fr	  config get [--key <key>]: afficher config.json, ou la valeur d'une clé pointée
+help	fr	  config set --key <key> --value <value>: régler une clé pointée de config.json, vérifiée comme le démon la lit
+help	fr	  config unset --key <key>: retirer une clé pointée de config.json
+help	fr	  connection add [--ref <ref>] [--owner <owner>] [--default] [--token] [--subscription]: déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add fournisseur:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type
+help	fr	  connection default [--ref <ref>]: faire de cette connexion celle par défaut de son type
+help	fr	  connection list [--shared]: lister les connexions : identifiant, type, propriétaire, source, défaut et dernier usage ; aucun secret n’est affiché
+help	fr	  connection log [--ref <ref>] [--limit <limit>] [--group]: afficher les appels relayés pour une connexion, du plus ancien au plus récent, une ligne par appel ; --json les affiche en JSON
+help	fr	  connection move [--to <to>]: confie une connexion à une organisation : connection move <connexion> --to org:<nom>
+help	fr	  connection remove [--ref <ref>]: retirer une connexion déclarée, refusé pendant qu’une session en cours l’utilise et pour une connexion qu’un compte, une clé fournisseur ou un connecteur conserve
+help	fr	  connection request [--ref <ref>] [--access <access>]: demander au propriétaire d'une connexion de la partager avec vous
+help	fr	  connection revoke [--ref <ref>] [--session <session>]: mettre fin aux accès relayés d’une connexion, ou à ceux d’une session avec --session : le CLI lancé perd son accès à son prochain appel
+help	fr	  connection share [--access <access>]: donner à une personne l'usage d'une connexion à un niveau : seul le propriétaire ou un détenteur de Gérer le fait
+help	fr	  connection unshare: retirer un partage et couper les accès qu'il donnait
+help	fr	  device approve [--code <code>] [--fingerprint <fingerprint>]: affiche la demande en attente, ou avec --fingerprint signe son certificat et accorde son rôle
+help	fr	  device deny [--code <code>]: ferme la fenêtre d'appairage sans rien accorder
+help	fr	  device list: liste les appareils appairés, leur rôle et s'ils peuvent se connecter, ainsi que la demande en attente d'approbation
+help	fr	  device pair [--name <name>] [--role <role>] [--platform <platform>]: ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut viewer par défaut
+help	fr	  device revoke [--id <id>]: révoque un appareil appairé : son certificat cesse d'authentifier
+help	fr	  env get [--key <key>]: afficher les variables du fichier de réglages du démon, secrets masqués
+help	fr	  env request --key <key> [--reason <reason>]: demander à l'opérateur de régler un secret du fichier de réglages du démon ; aucune valeur n'est envoyée
+help	fr	  env set --key <key> --value <value>: régler une variable du fichier de réglages du démon ; une session ne règle jamais un secret
+help	fr	  env unset --key <key>: retirer une variable du fichier de réglages du démon
+help	fr	  health [--deep] [--repo] [--watch]: afficher la santé des services du démon, par groupe
+help	fr	  host add [--name <name>] --ssh <ssh> --workspace <workspace> [--host-key <host-key>] [--allow-project <allow-project>] [--allow-all-projects] [--max-sessions <max-sessions>] [--when-full <when-full>]: enregistrer une machine où les sessions peuvent tourner, et y installer herrscher
+help	fr	  host check [--name <name>]: dire si un hôte peut porter une session : ssh, herrscher, workspace, git
+help	fr	  host discover [--tailnet-port <tailnet-port>]: chercher des hôtes sur le réseau local, le tailnet et dans la configuration ssh, sans en ajouter
+help	fr	  host list: lister les lieux où une session peut tourner
+help	fr	  host provision [--name <name>]: reconstruire et réinstaller herrscher sur un hôte depuis la source configurée
+help	fr	  host rm [--name <name>]: oublier un hôte (refusé tant que des sessions y tournent)
+help	fr	  host set [--name <name>] [--allow-project <allow-project>] [--allow-all-projects] [--max-sessions <max-sessions>] [--when-full <when-full>]: modifie les projets autorisés, le plafond de sessions ou la politique de saturation d'un hôte
+help	fr	  host trust [--name <name>] [--host-key <host-key>]: épingle la clé d'hôte ssh d'un hôte enregistré après vérification de son empreinte
+help	fr	  mcp add [--name <name>] [--command <command>] [--args <args>] [--url <url>] [--transport <transport>] [--env <env>]: enregistrer un serveur MCP dans le registre du daemon
+help	fr	  mcp connect [--name <name>]: connecte un serveur MCP par son serveur d'autorisation OAuth, puis le sonde
+help	fr	  mcp disable [--name <name>] [--agent <agent>] [--session <session>] [--default]: retirer un serveur MCP du registre de toutes les configurations de fournisseur
+help	fr	  mcp enable [--name <name>] [--agent <agent>] [--session <session>] [--default]: réactiver un serveur MCP du registre pour les fournisseurs
+help	fr	  mcp header --session <session> --name <name> [--renew <renew>]: affiche les en-têtes HTTP d'un serveur MCP OAuth pour la session qui le demande, en renouvelant son jeton au besoin
+help	fr	  mcp import --from <from> [--trust-tracked]: importer les serveurs MCP du fichier de configuration d'un backend
+help	fr	  mcp list: lister les serveurs MCP enregistrés avec leur état ; les variables d'environnement ne sont citées que par leur nom
+help	fr	  mcp remove [--name <name>]: retirer un serveur MCP du registre
+help	fr	  mcp restart [--name <name>]: relancer un serveur MCP pour le sonder, et noter son état et la dernière ligne de son journal
+help	fr	  mcp rule [--name <name>] [--tool <tool>] [--rule <rule>]: régler un outil d'un serveur MCP : auto le lance, demander le soumet à votre confirmation à chaque appel, jamais le refuse avant qu'il tourne
+help	fr	  mcp weight --agent <agent> [--deep] [--role <role>]: estime le coût en jetons des définitions d'outils de chaque serveur MCP d'un agent
+help	fr	  memory forget --key <key>: supprimer un nœud de mémoire par sa clé (sans effet s'il est absent)
+help	fr	  memory locate --key <key>: afficher les URI ouvrables (file:// et celle du plugin de mémoire) de la note d'un nœud de mémoire
+help	fr	  memory record --key <key> --kind <kind> [--title] [--body]: créer ou mettre à jour un nœud de mémoire
+help	fr	  memory search --text <text> [--raw] [--limit]: recherche plein texte dans le coffre de mémoire ; --raw cherche aussi dans le niveau brut des transcriptions par tour (G7)
+help	fr	  memory unlink --from <from> --to <to>: supprimer le lien from→to entre deux nœuds de mémoire
+help	fr	  models list [--state <state>] [--all]: lister les modèles proposés par chaque backend compilé, selon la politique de routage active, avec leur source ; --all ajoute les cachés ; --json pour l'app
+help	fr	  models refresh [--state <state>]: demander maintenant à chaque backend sa liste de modèles et la stocker ; un backend en échec garde sa dernière liste connue
+help	fr	  org create: crée une organisation ; vous en devenez l'admin
+help	fr	  org invite [--role <role>]: crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent
+help	fr	  org join: rejoint une organisation avec un jeton d'invitation
+help	fr	  org leave: quitte une organisation ; vos connexions restent à vous, celles de l'organisation restent à elle
+help	fr	  org members: liste les membres d'une organisation et leurs rôles
+help	fr	  org remove: retire un membre d'une organisation (admins seulement) ; ses connexions restent à l'organisation
+help	fr	  org usage [--member] [--range]: afficher les appels et la dépense des connexions d'une organisation, par connexion et par membre (admins) ; un membre ne voit que les siens
+help	fr	  person add [--id <id>]: ajoute une personne, un second humain que le démon nomme
+help	fr	  person link [--id <id>]: lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne
+help	fr	  person list: liste les personnes connues du démon et les identités de chacune
+help	fr	  project abbrev-clear --project <project>: effacer l'abréviation d'un projet
+help	fr	  project abbrev-set --project <project> --abbrev <abbrev>: régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules
+help	fr	  project add --project <project> --member <member> --role <role>: ajouter une personne ou une organisation à un projet, avec un rôle
+help	fr	  project create --name <name>: enregistrer un nouveau projet, sans dépôt pour l'instant
+help	fr	  project element --project <project> --kind <kind> --ref <ref> --visibility <visibility>: régler qui peut voir un élément du projet (dépôt, mémoire, planning, session) au-delà de ses membres
+help	fr	  project host-add --project <project> --host <host>: déclarer un hôte enregistré où vit le projet
+help	fr	  project invite --project <project> --role <role>: créer un jeton d'invitation au projet, avec le rôle qu'il accorde
+help	fr	  project invite-revoke: révoquer un jeton d'invitation non utilisé d'un projet
+help	fr	  project join: rejoindre un projet avec un jeton d'invitation
+help	fr	  project list: lister les projets enregistrés et leurs dépôts
+help	fr	  project remove --project <project> --member <member>: retirer une personne ou une organisation d'un projet
+help	fr	  project repo-add --project <project> --repo <repo>: ajouter à un projet un dossier de dépôt du workspace
+help	fr	  project repo-remove --project <project> --repo <repo>: retirer un dépôt d'un projet ; le dossier est conservé
+help	fr	  project role --project <project> --member <member> --role <role>: changer le rôle d'un membre d'un projet
+help	fr	  project show --name <name>: afficher un projet et ses dépôts
+help	fr	  project visibility --project <project> --visibility <visibility>: régler qui peut voir un projet au-delà de ses membres
+help	fr	  role grant [--principal <principal>] [--role <role>] [--label <label>]: donner un rôle à un principal ; copier le principal depuis le refus lu
+help	fr	  role list: qui détient quel rôle, et ce que chaque rôle exécute
+help	fr	  role map add [--group <group>] [--role <role>]: associer un groupe à un rôle pour les identités non liées à une personne
+help	fr	  role map list: quel groupe donne quel rôle aux identités non liées à une personne
+help	fr	  role map remove [--group <group>]: retirer le rôle qu'un groupe donne aux identités non liées à une personne
+help	fr	  role revoke [--principal <principal>]: retirer à un principal son rôle
+help	fr	  role show [--principal <principal>]: ce qu'un principal peut exécuter
+help	fr	  routes: liste les routes que le daemon sert aux appareils, et l'empreinte de son autorité sur ses routes TLS
+help	fr	  schedule add --name <name> [--session] [--agent] [--project] [--every] [--cron] --task <task> [--grace]: réveiller une session à une cadence, sans humain dans la boucle
+help	fr	  schedule list: lister les plannings, avec leur cible, leur cadence, leur état et leur prochaine fenêtre
+help	fr	  schedule pause --name <name>: arrêter les déclenchements d'un planning, en gardant le planning et son historique
+help	fr	  schedule resume --name <name>: laisser un planning en pause se déclencher à nouveau, à compter de maintenant
+help	fr	  schedule rm --name <name>: supprimer un planning ; la session qu'il a ouverte est laissée telle quelle
+help	fr	  schedule run --name <name>: déclencher un planning tout de suite, hors cadence ; la cadence ne bouge pas
+help	fr	  service restart: redémarrer le démon
+help	fr	  service update [--no-pull]: reconstruire le démon depuis la source et le redémarrer
+help	fr	  session accounts --name <name>: lister les profils de compte du fournisseur d'une session, en marquant le défaut et le choix de la session
+help	fr	  session archive --name <name>: archiver une session : arrêter le pont, la garder reprenable (ligne, transcription et jeton de reprise conservés)
+help	fr	  session changes --name <name> [--summary]: diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses
+help	fr	  session checkpoints --name <name>: lister les points de contrôle d'une session, un avant chaque message utilisateur, avec les fichiers touchés
+help	fr	  session close --name <name> [--force]: fermer une session : arrêter le pont, supprimer le worktree, archiver le canal
+help	fr	  session commit --name <name> --message <message> [--all]: committer les changements de la branche d'une session avec l'identité git configurée : passez --all, ou des chemins relatifs au dossier de la session
+help	fr	  session commits --name <name>: commits de la branche d'une session depuis son ancêtre commun avec la branche de base, du plus récent au plus ancien, avec leur sha court, leur sujet, leur auteur et leur date d'auteur
+help	fr	  session compact --name <name> [--instruction] [--origin]: compacter maintenant le contexte d'une session, via sa pile de compaction, en file après le tour en cours
+help	fr	  session context --name <name>: afficher les blocs que la prochaine réponse enverrait, mesurés en jetons, sans lancer de tour
+help	fr	  session create --name <name> [--channel-id] [--under] [--project] [--clone] [--cmd] [--backend] [--vendor] [--model] [--effort] [--gateways] [--terminal-only] [--shared] [--agent] [--account] [--host] [--approvals] [--memory-project] [--memory-agent] [--project-pinned] [--extractor] [--journal] [--consolidate-every] [--lang] [--base] [--repo] [--parent] [--cost-cap] [--token-cap] [--cohort-cost-cap] [--cohort-token-cap]: créer une session : un canal relié + un worktree isolé + le backend
+help	fr	  session end --name <name>: fermer une session dont la pull request est fusionnée ou fermée, et retirer son worktree et sa branche
+help	fr	  session follow --name <name> --gateway <gateway> [--mode <mode>] [--level <level>]: lier une passerelle à une session en direct : mirror la garde à côté des autres, transfer en fait la seule passerelle ; --level all donne toutes les notes, agreements seulement les accords et la fin de tour. La liaison prend effet au prochain démarrage de la session
+help	fr	  session fork --name <name> --to <to> [--as <as>]: démarrer une nouvelle session à partir d'un point de contrôle, dans son propre worktree ; l'originale reste telle quelle
+help	fr	  session get-mode --name <name>: afficher la posture d'approbation d'une session en direct (ask si aucune n'est enregistrée)
+help	fr	  session git --name <name>: état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés
+help	fr	  session handoff [--name] [--to] [--project] [--model] [--vendor] [--host] [--account] [--under] [--channel-id]: démarrer une nouvelle session dont le premier message est un brief que cette session rédige ; sans --to, rien n'est créé et la commande indique comment ouvrir cette session à la place. Ce n'est pas le transfert ⟢ handoff: trailer, qui passe une tâche à un autre agent dans le flux de coordination. Un appelant agent rattache la nouvelle session sous sa source, ne peut pas choisir --host, --under ni --channel-id (pour changer de machine, il le demande à l'opérateur par session move), et obtient au plus 3 transmissions par heure pour toute son arborescence de sessions, une à la fois ; une transmission compte dès que son brief démarre, même si elle échoue ensuite ; un compte refusé ne coûte ni brief ni place, sauf si son profil est retiré entre la vérification et la création ; l'opérateur n'a pas cette limite. Quand l'opérateur ferme une session, ses enfants directs deviennent des racines et leur quota repart. Cette limite est un garde-fou local, pas une frontière de sécurité : le socket de l'opérateur est accessible au même utilisateur, et son état se réinitialise au redémarrage du démon
+help	fr	  session history --name <name> [--since]: relire les tours passés d'une session, un bloc par tour avec sa demande, sa réponse, sa durée et ses jetons ; --json pour un programme
+help	fr	  session info: lister les sessions telles qu'une interface les voit (canal, fournisseur, dossier, archivée). JSON seulement
+help	fr	  session interrupt --name <name>: annuler le tour en cours d'une session
+help	fr	  session issue comment --name <name> --number <number> --body <body>: commenter une issue du dépôt où travaille une session
+help	fr	  session issue list --name <name> [--state <state>] [--labels <labels>] [--limit <limit>]: lister les issues du dépôt où travaille une session
+help	fr	  session issue open --name <name> --title <title> [--body <body>] [--labels <labels>]: ouvrir une issue sur le dépôt où travaille une session, par la connexion forge de l'hôte
+help	fr	  session issue show --name <name> --number <number>: afficher une issue du dépôt où travaille une session
+help	fr	  session lang --name <name> --lang <lang>: régler la langue des erreurs et réponses d'une session : en, fr ou auto
+help	fr	  session list: lister les sessions actives
+help	fr	  session log --name <name> [--limit]: afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app
+help	fr	  session move --name <name> --host <host> [--wait]: déplacer une session entre deux tours vers un autre hôte
+help	fr	  session overview: lister toutes les sessions avec leur état en direct (en attente, en cours, archivée, à relire, inactive), leur coût et leur dernière activité. JSON seulement
+help	fr	  session pick --name <name> --value <value>: répondre au choix en attente d'une session (une approbation) avec une valeur du menu
+help	fr	  session pr approve --name <name> [--body <body>]: approuver la pull request d'une session par une revue
+help	fr	  session pr checks --name <name>: lister les contrôles de la pull request d'une session, toutes les pages
+help	fr	  session pr comment-line --name <name> --path <path> --line <line> [--side <side>] --body <body>: commenter une ligne du diff de la pull request d'une session, sur la tête connue de la session
+help	fr	  session pr comments --name <name>: lister les fils de revue de la pull request d'une session, non résolus d'abord
+help	fr	  session pr merge --name <name> --confirm <confirm>: fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne
+help	fr	  session pr open --name <name> --title <title> [--body <body>] [--base <base>] [--draft]: ouvrir la pull request de la branche d'une session sur sa forge et en noter le numéro
+help	fr	  session pr ready --name <name>: passer la pull request brouillon d'une session en prête pour revue
+help	fr	  session pr reply --name <name> --thread <thread> --body <body>: répondre dans un fil de revue de la pull request d'une session
+help	fr	  session pr request-changes --name <name> --body <body>: demander des modifications sur la pull request d'une session, avec le texte de la revue
+help	fr	  session pr resolve --name <name> --thread <thread>: résoudre un fil de revue de la pull request d'une session
+help	fr	  session pr show --name <name>: affiche la PR enregistrée par le daemon pour la session, sans interroger la forge
+help	fr	  session pr status --name <name>: afficher la pull request enregistrée pour une session
+help	fr	  session push --name <name>: pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais
+help	fr	  session rename --name <name> --to <to>: renommer une session : la ligne, sa transcription et son journal suivent, le pont redémarre sous le nouveau nom
+help	fr	  session resume --name <name>: reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)
+help	fr	  session revert --name <name> --path <path> --hash <hash>: remettre un fichier suivi d'une session à son dernier commit, seulement si son contenu porte encore l'empreinte donnée avec --hash ; les fichiers non suivis ne sont jamais touchés
+help	fr	  session rewind --name <name> --to <to> --what <what>: restaurer le code, la conversation, ou les deux, d'une session, au point de contrôle avant un message
+help	fr	  session scrollback --name <name>: afficher l'historique rejouable d'une session tel que l'interface l'affiche. JSON seulement
+help	fr	  session seed --name <name> --task <task> [--turn-id <turn-id>] [--timeout <timeout>]: lancer un tour d'agent dans une session et afficher la réponse
+help	fr	  session seen --name <name>: noter que l'opérateur a lu la dernière réponse d'une session, ce qui retire sa marque de relecture
+help	fr	  session send --name <name> --text <text> [--author] [--attachments] [--origin]: envoyer un message dans la file des tours d'une session en direct (le démon exécute le tour)
+help	fr	  session set-account --name <name> [--profile] [--fresh]: régler le profil de compte d'une session : un nom de profil, native pour la connexion propre à la machine, ou vide pour le défaut du fournisseur ; une session avec une conversation sous un autre compte a besoin de fresh
+help	fr	  session set-budget --name <name> [--cost-cap] [--token-cap] [--cohort-cost-cap] [--cohort-token-cap] [--scope]: régler ou effacer les plafonds de budget d'une session en direct (ou de sa cohorte) ; relever un plafond reprend une session en pause
+help	fr	  session set-compact --name <name> [--percent]: régler le seuil de compaction automatique d'une session, en pourcentage de sa fenêtre de contexte : 0 le désactive, vide revient au défaut de la configuration
+help	fr	  session set-mode --name <name> --mode <mode>: régler la posture d'approbation d'une session en direct : ask, accept-edits, plan, auto, bypass, strict ou smart ; ask demande confirmation pour chaque appel, plan est en lecture seule, auto laisse tenir les règles de refus, smart demande à un modèle d'évaluer chaque appel
+help	fr	  session set-project --name <name> --project <project>: rattacher une session à un autre projet de son hôte, en laissant son worktree et son dossier en place
+help	fr	  session set-title --name <name> --title <title>: définir le titre persistant d'une session, affiché à côté de son nom ; un titre vide l'efface
+help	fr	  session shell --name <name> --cmd <cmd>: lance une commande dans le dossier de la session, après la politique d'approbation ; sa sortie entre dans le prochain message
+help	fr	  session switch --name <name> --vendor <vendor> --cmd <cmd> [--model] [--handoff]: réassigner le fournisseur, le modèle et l'effort d'une session en direct, sous le même identifiant
+help	fr	  session undo --name <name>: annuler le dernier retour arrière du code d'une session
+help	fr	  session unfollow --name <name> --gateway <gateway>: délier une passerelle d'une session ; la liaison cesse au prochain démarrage de la session
+help	fr	  session watch --name <name> [--since <since>] [--history <history>] [--since-turn <since-turn>]: suivre en direct le tour en cours d'une session dans le terminal, jusqu'à interruption ; avec --json, un événement numéroté par ligne. --history N rejoue d'abord les N derniers tours terminés de la transcription, --since-turn ID les tours terminés après ce tour, puis le suivi en direct continue sans trou ni doublon. Un client autre que le terminal reçoit les événements que le démon garde : le tour en cours, ou tout ce qui suit --since ; le démon refuse --history et --since-turn, que seul le CLI local rejoue
+help	fr	  session who --name <name>: lister les participants observés dans une session
+help	fr	  set home --channel <channel>: régler la catégorie ou le forum qui accueille les canaux de session
+help	fr	  set lang [--lang]: régler la langue de l'opérateur sur en ou fr, auto ou vide rétablit la langue configurée
+help	fr	  set source --path <path>: régler la copie source à partir de laquelle `service update` compile
+help	fr	  settings describe [--plugin <plugin>]: afficher les réglages déclarés par un plugin, avec leur type, leur défaut et leurs choix, en JSON
+help	fr	  settings get [--plugin <plugin>]: afficher la valeur courante de chaque réglage d'un plugin, en JSON ; un secret dit seulement s'il est posé
+help	fr	  settings set --plugin <plugin> --key <key> [--value]: écrire un réglage d'un plugin, vérifié contre sa déclaration ; une valeur vide l'efface, et le plugin le lit à son prochain démarrage
+help	fr	  skill list [--limit]: lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage
+help	fr	  ui apps delete --id <id> [--if-revision <if-revision>]: supprime une app de la personne
+help	fr	  ui apps get --id <id>: affiche une app de la personne avec sa révision : {"revision": ..., "app": ...}
+help	fr	  ui apps list: liste les apps créées par la personne, avec leurs révisions
+help	fr	  ui apps set --id <id> --app <app> [--if-revision <if-revision>]: enregistre une app de la personne, vérifiée par le contrat d'interface
+help	fr	  ui catalog: afficher les messages du catalogue de chaque plugin dans votre langue, en JSON, pour les apps qui dessinent son interface
+help	fr	  ui contributions: afficher l'interface que chaque plugin déclare, en JSON, pour les apps qui la dessinent
+help	fr	  ui prefs get [--revision]: afficher votre profil d'interface, tel que l'app l'a enregistré
+help	fr	  ui prefs reset [--if-revision <if-revision>]: oublier votre profil d'interface, pour que l'app reparte de ses valeurs par défaut
+help	fr	  ui prefs set --profile <profile> [--if-revision <if-revision>]: enregistrer votre profil d'interface, une valeur JSON que le démon garde sans la lire
+help	fr	  usage [--range] [--account] [--vendor]: affiche les limites des comptes, la dépense, les jetons et la compaction d'une période
+help	fr	  vault export --to <to>: écrire chaque entrée, valeurs comprises, chiffrée pour un destinataire post-quantique ; --out écrit un fichier au lieu de la sortie standard
+help	fr	  vault list: lister les entrées du coffre avec leur type et leur dernière écriture, jamais leurs valeurs
+help	fr	  vault rm --name <name>: supprimer une entrée du coffre
+help	fr	  vault rotate: générer une nouvelle clé de coffre et rechiffrer chaque entrée avec elle
+help	fr	  vault set --name <name> [--type <type>]: enregistrer un secret lu sur stdin, jamais sur la ligne de commande ; il est en écriture seule et jamais réaffiché
+help	fr	  whoami: afficher l'identité que git sur cette machine vous donne
+help	fr	  worktree branches --project <project> [--repo]: liste les branches du dépôt d'un projet de l'espace de travail : la courante, celle par défaut et celles prises par un worktree
+help	fr	  worktree delete-branch --project <project> [--repo] --branch <branch>: supprime une branche locale déjà fusionnée dans la base, refusé si elle est extraite dans un worktree ou non fusionnée
+help	fr	  worktree list: liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion

@@ -84,5 +84,45 @@
     "id": "memory.recall.cut",
     "description": "Avis ajouté au bloc de mémoire quand le budget de mémoire coupe le rappel, Tokens est le plafond de l'agent",
     "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle. Pour lire la suite, lancez `herrscher memory search --text <requête>` pour les clés, puis `herrscher memory locate --key <clé> --json` et lisez le fichier désigné par son champ File."
+  },
+  {
+    "id": "delegation.intro",
+    "description": "Enseigne au modèle, dans le bloc de délégation, comment confier une mission complète à un autre agent avec les commandes session",
+    "other": "Vous pouvez confier une mission complète à un autre agent. Elle s'exécute de façon autonome dans son propre worktree isolé, sur son propre backend, et vous rend compte à la fin (en asynchrone : vous continuez à parler à l'humain entre-temps). Pour en lancer une, exécutez `herrscher session delegate --agent <agent> --task <mission>` depuis votre shell : elle crée un worker nommé et renvoie sa session. Pour laisser l'hôte choisir l'agent le mieux adapté, exécutez `herrscher session route --task <mission>`. Quand le résultat d'un worker arrive plus tard dans votre tour, faites-en la synthèse pour l'humain. Cela exige que votre session soit un worktree isolé et commité."
+  },
+  {
+    "id": "delegation.role_intro",
+    "description": "Enseigne au modèle, dans le bloc de délégation, comment nommer un rôle de worker avec l'option --role des commandes session",
+    "other": "Certains agents ci-dessous listent des rôles de worker. Un rôle exécute son worker sur un modèle réglé pour ce rôle, parfois plus petit et moins coûteux. Passez un rôle avec `--role <rôle>` : `herrscher session delegate --agent <agent> --task <mission> --role <rôle>` pour un seul worker, `herrscher session fanout --agent <agent> --role <rôle> \"<tâche>\" \"<tâche>\"` pour une cohorte de workers sur ce rôle (un par tâche), et `herrscher session route --task <mission> --role <rôle>` pour laisser l'hôte choisir, parmi les agents qui déclarent ce rôle, le meilleur. N'utilisez que les rôles listés pour un agent."
+  },
+  {
+    "id": "capabilities.verbs",
+    "description": "Introduit la liste des verbes que le modèle peut lancer depuis son shell, dans le bloc des capacités",
+    "other": "Verbes que vous pouvez lancer :"
+  },
+  {
+    "id": "capabilities.intro",
+    "description": "Présente les verbes que le modèle peut lancer depuis son shell : ce qu'est le démon, comment le joindre, et quels verbes terminent, réécrivent ou traversent des sessions",
+    "other": "Vous êtes une session d'un démon Herrscher en cours d'exécution : il supervise cette session et tient ouvertes les passerelles (plateformes de discussion) auxquelles ce déploiement est connecté. Ce démon est joignable depuis votre shell par `herrscher <verbe>`, le même binaire, déjà lancé, donc un verbe ci-dessous agit sur le système en direct, cette session comprise, avec les identifiants du démon. N'y passez pas par un jeton ou une API à vous. `herrscher commands` affiche chaque verbe que le démon exécute, avec ses paramètres ; la liste ci-dessous est la part que vous pouvez lancer, et le démon refuse le reste à une session. Un verbe qui termine une session, réécrit la politique d'approbation, ou agit sur une session autre que la vôtre relève de l'opérateur, et le lui demander est la voie. Une transmission (`session handoff`) ouvre une nouvelle session avec un brief de celle-ci : ne la lancez que si l'opérateur le demande. Sa limite par arborescence de sessions est une garde locale qui se réinitialise au redémarrage du démon, et une transmission dont le brief a démarré compte même si elle échoue. Quand l'opérateur ferme une session, ses enfants directs deviennent des racines et leur quota repart."
+  },
+  {
+    "id": "delegation.agents_label",
+    "description": "En-tête de la liste des agents dans le bloc de délégation",
+    "other": "Agents disponibles :"
+  },
+  {
+    "id": "delegation.agent",
+    "description": "Un agent du bloc de délégation, Name est l'agent et Backend le backend sur lequel il tourne",
+    "other": "{{.Name}} (backend : {{.Backend}})"
+  },
+  {
+    "id": "delegation.host_default",
+    "description": "Tient lieu du backend d'un agent dans le bloc de délégation quand l'agent n'en nomme aucun",
+    "other": "défaut de l'hôte"
+  },
+  {
+    "id": "delegation.roles",
+    "description": "Liste les rôles de worker d'un agent dans le bloc de délégation, Roles est la liste des paires nom=modèle",
+    "other": "rôles : {{.Roles}}"
   }
 ]

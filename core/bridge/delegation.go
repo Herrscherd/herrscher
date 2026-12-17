@@ -1,39 +1,30 @@
 package bridge
 
 import (
-	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/internal/trailer"
 )
 
-const delegationIntro = "You can hand a full mission to another agent. It runs autonomously in its own " +
-	"isolated worktree on its own backend and reports back to you when it is done " +
-	"(async: you keep talking to the human meanwhile). To trigger it, end your reply " +
-	"with ONE trailer line:\n" +
-	"  ⟢ delegate: <agent> " + trailer.Separator + " <mission>   spawn a named worker and get its result back\n" +
-	"  ⟢ route: <mission>                let the host pick the best-matching agent\n" +
-	"When a worker's result later lands in your turn, synthesize it for the human. " +
-	"This requires your session to be an isolated, committed worktree."
-
-const delegationRoleIntro = "Some agents below list worker roles. A role runs its worker on a model set " +
-	"for that role, which may be a smaller and cheaper one. Name a role after the agent with a slash: " +
-	"\"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\" for one worker, " +
-	"\"⟢ fanout: <agent>/<role> " + trailer.Separator + " <task> ;; <task>\" for a cohort on that role, " +
-	"and \"⟢ route/<role>: <mission>\" to let the host pick, among the agents declaring that role, the best match. " +
-	"Use only the roles listed for an agent."
+const (
+	delegationIntroKey       = "delegation.intro"
+	delegationRoleIntroKey   = "delegation.role_intro"
+	delegationAgentsLabelKey = "delegation.agents_label"
+	delegationAgentKey       = "delegation.agent"
+	delegationHostDefaultKey = "delegation.host_default"
+	delegationRolesKey       = "delegation.roles"
+	backendParam             = "Backend"
+	rolesParam               = "Roles"
+)
 
 type rosterSnapshot interface {
 	AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]string)
 }
 
-func delegationBlock(log *slog.Logger, roster contracts.RosterProvider, lang i18n.Language) string {
+func delegationBlock(messages *bridgeMessages, roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
@@ -44,24 +35,26 @@ func delegationBlock(log *slog.Logger, roster contracts.RosterProvider, lang i18
 	}
 	var out strings.Builder
 	out.WriteString("<delegation>\n")
-	out.WriteString(delegationIntro)
+	out.WriteString(messages.render(lang, delegationIntroKey, nil))
 	if hasWorkerRoles(roles) {
 		out.WriteString("\n")
-		out.WriteString(delegationRoleIntro)
+		out.WriteString(messages.render(lang, delegationRoleIntroKey, nil))
 	}
-	out.WriteString("\nAvailable agents:\n")
+	out.WriteString("\n")
+	out.WriteString(messages.render(lang, delegationAgentsLabelKey, nil))
+	out.WriteString("\n")
 	for _, info := range agents {
-		out.WriteString(delegationLine(info, roles[info.Name]))
+		out.WriteString(delegationLine(messages, lang, info, roles[info.Name]))
 		if cause, broken := unreadable[info.Name]; broken {
-			out.WriteString(unreadableRolesLine(log, info.Name, cause, lang))
+			out.WriteString(unreadableRolesLine(messages, info.Name, cause, lang))
 		}
 	}
 	out.WriteString("</delegation>")
 	return out.String()
 }
 
-func unreadableRolesLine(log *slog.Logger, agent, cause string, lang i18n.Language) string {
-	text := newBridgeMessages(log).renderCaused(lang, "delegation.roles_unreadable", map[string]any{"Name": agent}, cause)
+func unreadableRolesLine(messages *bridgeMessages, agent, cause string, lang i18n.Language) string {
+	text := messages.renderCaused(lang, "delegation.roles_unreadable", map[string]any{nameParam: agent}, cause)
 	return "    " + text + "\n"
 }
 
@@ -97,12 +90,12 @@ func readRoster(roster contracts.RosterProvider, lang i18n.Language) ([]contract
 	return roster.Agents(), nil
 }
 
-func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {
+func delegationLine(messages *bridgeMessages, lang i18n.Language, agent contracts.AgentInfo, roles map[string]string) string {
 	backend := agent.Backend
 	if backend == "" {
-		backend = "host default"
+		backend = messages.render(lang, delegationHostDefaultKey, nil)
 	}
-	line := fmt.Sprintf("  - %s (backend: %s)", agent.Name, backend)
+	line := "  - " + messages.render(lang, delegationAgentKey, map[string]any{nameParam: agent.Name, backendParam: backend})
 	if agent.Summary != "" {
 		line += ": " + agent.Summary
 	}
@@ -110,7 +103,7 @@ func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {
 		line += " [" + strings.Join(agent.Tags, " ") + "]"
 	}
 	if len(roles) > 0 {
-		line += " roles: " + workerRoleList(roles)
+		line += " " + messages.render(lang, delegationRolesKey, map[string]any{rolesParam: workerRoleList(roles)})
 	}
 	return line + "\n"
 }

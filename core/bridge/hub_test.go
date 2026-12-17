@@ -187,7 +187,7 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: testLogger()}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: testLogger(), messages: testMessages()}, nil)
 		close(done)
 	}()
 
@@ -227,7 +227,7 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: testLogger()}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: testLogger(), messages: testMessages()}, nil)
 		close(done)
 	}()
 
@@ -252,7 +252,7 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 
 func TestBackendFailureStillReadsAsAFailure(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	if _, failed := errors.AsType[*TurnFailedError](err); !failed {
 		t.Fatalf("got %v, want a *TurnFailedError", err)
 	}

@@ -89,7 +89,7 @@ func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 	resp := &captureBackend{reply: "ok <use-skill>demo</use-skill>"}
 
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng, affordances{log: testLogger()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), sink, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	last := sink.events[len(sink.events)-1]
@@ -103,7 +103,7 @@ func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 		t.Fatalf("turn 1 must not carry body yet:\n%s", resp.contexts[0])
 	}
 
-	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "again"}, nil, eng, affordances{log: testLogger()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "again"}, nil, eng, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn 2 failed: %v", err)
 	}
 	if !strings.Contains(resp.contexts[1], "DEMO BODY") {
@@ -113,7 +113,7 @@ func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 
 func TestHubSkipsInjectionWhenEngineNil(t *testing.T) {
 	resp := &captureBackend{reply: "ok"}
-	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil, affordances{log: testLogger()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	if resp.contexts[0] != "" {

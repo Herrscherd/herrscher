@@ -84,5 +84,45 @@
     "id": "memory.recall.cut",
     "description": "Notice appended to the memory block when the memory budget cuts the recall, Tokens is the cap of the agent",
     "other": "The memory recall is cut to {{.Tokens}} tokens by the memory budget, so the rest is not shown to the model. To read the rest, run `herrscher memory search --text <query>` for the keys, then `herrscher memory locate --key <key> --json` and read the file named in its File field."
+  },
+  {
+    "id": "delegation.intro",
+    "description": "Teaches the model, in the delegation block, how to hand a full mission to another agent with the session commands",
+    "other": "You can hand a full mission to another agent. It runs autonomously in its own isolated worktree on its own backend and reports back to you when it is done (async: you keep talking to the human meanwhile). To start one, run `herrscher session delegate --agent <agent> --task <mission>` from your shell: it spawns a named worker and returns its session. To let the host pick the best-matching agent, run `herrscher session route --task <mission>`. When a worker's result later lands in your turn, synthesize it for the human. This requires your session to be an isolated, committed worktree."
+  },
+  {
+    "id": "delegation.role_intro",
+    "description": "Teaches the model, in the delegation block, how to name a worker role with the --role flag of the session commands",
+    "other": "Some agents below list worker roles. A role runs its worker on a model set for that role, which may be a smaller and cheaper one. Pass a role with `--role <role>`: `herrscher session delegate --agent <agent> --task <mission> --role <role>` for one worker, `herrscher session fanout --agent <agent> --role <role> \"<task>\" \"<task>\"` for a cohort of workers on that role (one worker per task), and `herrscher session route --task <mission> --role <role>` to let the host pick, among the agents declaring that role, the best match. Use only the roles listed for an agent."
+  },
+  {
+    "id": "capabilities.verbs",
+    "description": "Heads the list of verbs the model may run from its shell, in the capabilities block",
+    "other": "Verbs you may run:"
+  },
+  {
+    "id": "capabilities.intro",
+    "description": "Introduces the verbs the model may run from its shell: what the daemon is, how to reach it, and which verbs end, rewrite or cross sessions",
+    "other": "You are one session of a running Herrscher daemon: it supervises this session and holds open the gateways (chat platforms) this deployment is connected to. That daemon is reachable from your shell as `herrscher <verb>`, the same binary, already running, so a verb below acts on the live system, this session included, using the daemon's own credentials. Do not go around it with a token or an API of your own. `herrscher commands` prints every verb the daemon dispatches, with its parameters; the list below is the part you may run, and the daemon refuses the rest to a session. A verb that ends a session, rewrites the approval policy, or acts on a session other than yours is the operator's to run, and asking them is the way to it. A handoff (`session handoff`) opens a new session with a brief of this one: run it only when the operator asks for it. Its limit per session tree is a local guard that resets when the daemon restarts, and a handoff whose brief started counts toward it even if it fails. When the operator closes a session, its direct children become roots and their quota starts again."
+  },
+  {
+    "id": "delegation.agents_label",
+    "description": "Heads the list of agents in the delegation block",
+    "other": "Available agents:"
+  },
+  {
+    "id": "delegation.agent",
+    "description": "One agent of the delegation block, Name is the agent and Backend the backend it runs on",
+    "other": "{{.Name}} (backend: {{.Backend}})"
+  },
+  {
+    "id": "delegation.host_default",
+    "description": "Stands for the backend of an agent in the delegation block when the agent names none",
+    "other": "host default"
+  },
+  {
+    "id": "delegation.roles",
+    "description": "Lists the worker roles of an agent in the delegation block, Roles is the list of name=model pairs",
+    "other": "roles: {{.Roles}}"
   }
 ]

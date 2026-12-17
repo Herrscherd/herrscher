@@ -59,7 +59,7 @@ func (b *noHistoryBackend) Respond(_ context.Context, prompt contracts.Prompt, _
 func (b *noHistoryBackend) Close() error { return nil }
 
 func deltaAffordances(ledger *contextLedger) affordances {
-	return affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, ledger: ledger}
+	return affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, ledger: ledger}
 }
 
 func runTurnWith(t *testing.T, backend contracts.Backend, aff affordances, incarnation, memory string) {
@@ -100,7 +100,7 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 }
 
 func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
-	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), caps: "  session: list"}, "", i18n.English).withMemoryItems(countOf(2))
+	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages(), caps: "  session: list"}, "", i18n.English).withMemoryItems(countOf(2))
 	turn.blocks[0].omitted = true
 	turn.blocks[1].omitted = true
 	turn.blocks[3].omitted = true
@@ -365,7 +365,7 @@ func TestContextLedgerIsSafeAcrossGoroutines(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 200 {
-				turn := composeTurnContext("MEM", nil, affordances{log: testLogger()}, "", i18n.English)
+				turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English)
 				_, plan := ledger.plan("inc-1", true, "vendor", "hello", turn)
 				ledger.observeInput(1000)
 				ledger.commit(plan, "vendor")
@@ -373,7 +373,7 @@ func TestContextLedgerIsSafeAcrossGoroutines(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	injected, _ := ledger.plan("inc-1", true, "vendor", "hello", composeTurnContext("MEM", nil, affordances{log: testLogger()}, "", i18n.English))
+	injected, _ := ledger.plan("inc-1", true, "vendor", "hello", composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English))
 	if got := injected.String(); got != "" {
 		t.Fatalf("context after concurrent turns = %q, want the unchanged memory omitted for the session", got)
 	}

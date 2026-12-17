@@ -58,7 +58,7 @@ func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
 func TestContextProbeNeverFlushesTheRecallQueue(t *testing.T) {
 	reads, forReads := 0, 0
 	backend := &captureBackend{reply: "ok"}
-	router := turnRouter{sink: &recordSink{}, backend: backend, orch: flushCounting{reads: &reads, forReads: &forReads}, aff: affordances{log: testLogger(), caps: "the verbs", lastTurn: &turnSizes{}}}
+	router := turnRouter{sink: &recordSink{}, backend: backend, orch: flushCounting{reads: &reads, forReads: &forReads}, aff: affordances{log: testLogger(), messages: testMessages(), caps: "the verbs", lastTurn: &turnSizes{}}}
 	mustRoute(t, router, probewire.Probe("c7"))
 	if reads != 0 || forReads != 0 {
 		t.Fatalf("a probe before any turn called Context %d times and ContextFor %d times, want 0 and 0: both flush the pending recall", reads, forReads)

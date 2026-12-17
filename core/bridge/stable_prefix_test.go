@@ -19,7 +19,7 @@ func blockPartsOf(turn turnContext) []contracts.ContextPart {
 }
 
 func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
-	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
+	aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
 	got := blockPartsOf(composeTurnContext("MEM", nil, aff, "", i18n.English))
 	want := []contracts.ContextPart{contracts.ContextMemory, contracts.ContextSkills, contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity}
 	if !slices.Equal(got, want) {
@@ -28,60 +28,60 @@ func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
 }
 
 func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
-	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	turn := composeTurnContext("MEM", nil, aff, "", i18n.English)
 	got := blockPartsOf(turn)
 	want := []contracts.ContextPart{contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity, contracts.ContextSkills, contracts.ContextMemory}
 	if !slices.Equal(got, want) {
 		t.Fatalf("block order = %v, want %v", got, want)
 	}
-	parts := splitBlocks(turn.String())
-	if len(parts) != 3 || !kindCapabilities().holds(parts[0]) || !kindIdentity().holds(parts[1]) || parts[2] != "MEM" {
-		t.Fatalf("turn context = %q, want the capabilities, the identity, then the memory", turn.String())
+	wantText := capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator + "MEM"
+	if turn.String() != wantText {
+		t.Fatalf("turn context:\n got %q\nwant %q", turn.String(), wantText)
 	}
 }
 
 func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *testing.T) {
-	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	first := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
 	second := composeTurnContext("MEM TWO", nil, aff, "", i18n.English).String()
-	firstParts, secondParts := splitBlocks(first), splitBlocks(second)
-	if len(firstParts) != 3 || len(secondParts) != 3 || !kindCapabilities().holds(firstParts[0]) || !kindIdentity().holds(firstParts[1]) {
-		t.Fatalf("contexts %q and %q must both lead with the capabilities and the identity", first, second)
+	prefix := capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator
+	if !strings.HasPrefix(first, prefix) || !strings.HasPrefix(second, prefix) {
+		t.Fatalf("contexts %q and %q must both start with the stable prefix %q", first, second, prefix)
 	}
-	if firstParts[2] != "MEM ONE" || secondParts[2] != "MEM TWO" || firstParts[0] != secondParts[0] || firstParts[1] != secondParts[1] {
-		t.Fatalf("contexts %q and %q must share their stable blocks and end with their memory", first, second)
+	if !strings.HasSuffix(first, "MEM ONE") || !strings.HasSuffix(second, "MEM TWO") {
+		t.Fatalf("contexts %q and %q must end with their memory", first, second)
 	}
 }
 
 func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 	cases := map[string]struct {
 		stable bool
-		layout func(parts []string) bool
+		want   func(aff affordances) string
 	}{
 		"off keeps memory first": {
 			stable: false,
-			layout: func(parts []string) bool {
-				return len(parts) == 3 && parts[0] == "MEM ONE" && kindCapabilities().holds(parts[1]) && kindIdentity().holds(parts[2])
+			want: func(aff affordances) string {
+				return "MEM ONE" + blockSeparator + capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user)
 			},
 		},
 		"on leads with the stable blocks": {
 			stable: true,
-			layout: func(parts []string) bool {
-				return len(parts) == 3 && kindCapabilities().holds(parts[0]) && kindIdentity().holds(parts[1]) && parts[2] == "MEM ONE"
+			want: func(aff affordances) string {
+				return capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator + "MEM ONE"
 			},
 		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			backend := &noHistoryBackend{}
-			aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: tc.stable, ledger: newContextLedger(true)}
+			aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: tc.stable, ledger: newContextLedger(true)}
 			runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 			if len(backend.prompts) != 1 {
 				t.Fatalf("backend received %d prompts, want 1", len(backend.prompts))
 			}
-			if got := backend.prompts[0].Context; !tc.layout(splitBlocks(got)) {
-				t.Fatalf("prompt context = %q, want the layout of the case", got)
+			if got, want := backend.prompts[0].Context, tc.want(aff); got != want {
+				t.Fatalf("prompt context:\n got %q\nwant %q", got, want)
 			}
 		})
 	}
@@ -89,7 +89,7 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 
 func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *testing.T) {
 	roster := stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}}
-	aff := affordances{log: testLogger(), roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	aff := affordances{log: testLogger(), messages: testMessages(), roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	backend := &noHistoryBackend{}
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
@@ -99,10 +99,10 @@ func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *te
 	const wantRoster = "<delegation>\n" +
 		"You can hand a full mission to another agent. It runs autonomously in its own " +
 		"isolated worktree on its own backend and reports back to you when it is done " +
-		"(async: you keep talking to the human meanwhile). To trigger it, end your reply " +
-		"with ONE trailer line:\n" +
-		"  ⟢ delegate: <agent> -> <mission>   spawn a named worker and get its result back\n" +
-		"  ⟢ route: <mission>                let the host pick the best-matching agent\n" +
+		"(async: you keep talking to the human meanwhile). To start one, run " +
+		"`herrscher session delegate --agent <agent> --task <mission>` from your shell: " +
+		"it spawns a named worker and returns its session. To let the host pick the " +
+		"best-matching agent, run `herrscher session route --task <mission>`. " +
 		"When a worker's result later lands in your turn, synthesize it for the human. " +
 		"This requires your session to be an isolated, committed worktree." +
 		"\nAvailable agents:\n  - cedar (backend: cedar)\n</delegation>"

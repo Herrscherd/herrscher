@@ -79,5 +79,5 @@ func TestMenuFloorIsCheckedAgainstTheBudgetOfEveryTurn(t *testing.T) {
 }
 
 func sessionAffordances(session *skillSession) affordances {
-	return affordances{log: testLogger(), skillSess: session, skillMessages: session.messages}
+	return affordances{log: testLogger(), skillSess: session, messages: session.messages}
 }

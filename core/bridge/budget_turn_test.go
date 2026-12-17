@@ -19,7 +19,7 @@ func TestRunOneTurnRefusesADanglingMemoryBudgetDirectoryBeforeTheBackend(t *test
 	}
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
-	aff := affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger()), memoryBudget: AgentMemoryBudgetReader(testLogger(), root, "alpha")}
+	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: AgentMemoryBudgetReader(testLogger(), root, "alpha")}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
@@ -46,7 +46,7 @@ func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T)
 	}
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
-	aff := affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger()), skillErr: skillErr}
+	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)

@@ -24,7 +24,7 @@ func TestHubRoutesCompactionAndHistoryFrames(t *testing.T) {
 	in <- pruneFrame(t, contracts.HistoryEdit{CallID: "c1", Action: contracts.PruneCall})
 	close(in)
 	sink := &recordSink{}
-	runHubTurnsCtl(context.Background(), in, sink, compactingEditingBackend{editingBackend{pruned: &pruned}}, nil, &turnController{}, affordances{log: testLogger()}, nil)
+	runHubTurnsCtl(context.Background(), in, sink, compactingEditingBackend{editingBackend{pruned: &pruned}}, nil, &turnController{}, affordances{log: testLogger(), messages: testMessages()}, nil)
 	var compacted, prunedAnswers int
 	for _, event := range sink.events {
 		switch event.T {

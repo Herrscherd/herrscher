@@ -157,3 +157,13 @@ func TestDelegationBlockRolesNeedARosterThatExposesThem(t *testing.T) {
 		t.Fatalf("roster without worker roles announces a role syntax:\n%s", got)
 	}
 }
+
+func TestDelegationBlockSpeaksTheCallerLanguage(t *testing.T) {
+	r := stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}}
+	got := delegationBlock(testLogger(), r, i18n.French)
+	for _, want := range []string{"Vous pouvez confier une mission complète à un autre agent", "Agents disponibles :"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("French delegation block missing %q in:\n%s", want, got)
+		}
+	}
+}

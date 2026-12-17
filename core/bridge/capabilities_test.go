@@ -37,3 +37,10 @@ func TestCapabilitiesBlockIsEmptyForAnEmptySummary(t *testing.T) {
 		}
 	}
 }
+
+func TestCapabilitiesBlockSpeaksTheCallerLanguage(t *testing.T) {
+	got := capabilitiesBlock(testLogger(), i18n.French, "  session: close, list")
+	if !strings.Contains(got, "Vous êtes une session d'un démon Herrscher") {
+		t.Fatalf("French capabilities block missing its introduction:\n%s", got)
+	}
+}

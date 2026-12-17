@@ -1825,7 +1825,7 @@
   {
     "id": "cli.help.cmd.session.handoff",
     "description": "Help of the command session handoff",
-    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --host, --under or --channel-id (to change machine it asks the operator through session move), and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
+    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not `session relay`, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --host, --under or --channel-id (to change machine it asks the operator through session move), and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
   },
   {
     "id": "cli.help.param.session.handoff.name",
@@ -10114,7 +10114,7 @@
   {
     "id": "cli.host.fault.refusal_session_create",
     "description": "Error of a host command: a session asks to open a session, which it must delegate instead; names the verb and tells the model how to delegate",
-    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent>` and the task: the worker that opens runs a registered agent, so it answers to a policy the way you do."
+    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, run `herrscher session delegate --agent <agent> --task <task>` from your shell: the worker that opens runs a registered agent, so it answers to a policy the way you do."
   },
   {
     "id": "cli.host.fault.refusal_session_alone",

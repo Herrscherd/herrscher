@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -44,7 +45,7 @@ func TestStablePrefixOptionReachesTheBackendPromptThroughRun(t *testing.T) {
 			stable: true,
 			check: func(t *testing.T, got string) {
 				t.Helper()
-				if !strings.HasPrefix(got, capabilitiesBlock(runCapabilities)) || !strings.HasSuffix(got, "MEM ONE") {
+				if !strings.HasPrefix(got, capabilitiesBlock(testLogger(), i18n.English, runCapabilities)) || !strings.HasSuffix(got, "MEM ONE") {
 					t.Fatalf("prompt context = %q, want the capabilities first and the memory last with the option on", got)
 				}
 			},

@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestCapabilitiesBlockNamesTheDaemonAndItsVerbs(t *testing.T) {
-	got := capabilitiesBlock("  gateway: channel post, channel read\n  session: close, list")
+	got := capabilitiesBlock(testLogger(), i18n.English, "  gateway: channel post, channel read\n  session: close, list")
 	for _, want := range []string{"<capabilities>", "herrscher <verb>", "herrscher commands", "channel read", "session: close, list", "</capabilities>"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("capabilities block missing %q in:\n%s", want, got)
@@ -31,7 +32,7 @@ func TestTurnPromptCarriesTheCapabilities(t *testing.T) {
 
 func TestCapabilitiesBlockIsEmptyForAnEmptySummary(t *testing.T) {
 	for _, summary := range []string{"", "   \n\t"} {
-		if got := capabilitiesBlock(summary); got != "" {
+		if got := capabilitiesBlock(testLogger(), i18n.English, summary); got != "" {
 			t.Fatalf("summary %q must write no block, got %q", summary, got)
 		}
 	}

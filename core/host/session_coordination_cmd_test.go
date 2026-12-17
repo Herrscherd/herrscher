@@ -3,9 +3,11 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -106,4 +108,51 @@ type refusingMergeCoord struct {
 
 func (r *refusingMergeCoord) Merge(context.Context, contracts.MergeRequest) (string, error) {
 	return "", r.err
+}
+
+func TestSessionCoordinationRefusesAHumanMemberWithoutASession(t *testing.T) {
+	rc := &recordingCoord{}
+	reg, _ := coordinationRegistry(t, rc)
+	ctx := context.WithValue(t.Context(), corePrincipalKey{}, authz.DevicePrincipal("member"))
+	_, err := reg.Run(ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}})
+	if !errors.Is(err, errCoordinationNoCaller) {
+		t.Fatalf("err = %v, want errCoordinationNoCaller", err)
+	}
+}
+
+type reentrantSealCoord struct {
+	*recordingCoord
+	h *hub
+}
+
+func (r *reentrantSealCoord) Seal(ctx context.Context, req contracts.SealRequest) (string, error) {
+	r.h.dispatchMu.Lock()
+	defer r.h.dispatchMu.Unlock()
+	return r.recordingCoord.Seal(ctx, req)
+}
+
+func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
+	var verbs cli.Declared
+	addSessionCoordinationVerbs(&verbs, h.messages, h.cliMessages, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}})
+	if err := verbs.AddTo(h.reg); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.WithValue(WithLocalOperator(context.Background()), corePrincipalKey{}, authz.SessionPrincipal("lead"))
+
+	done := make(chan struct{})
+	var err error
+	go func() {
+		_, err = h.Dispatch(ctx, []string{nsSession, verbSeal, "--expected=1"})
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		if err != nil {
+			t.Fatalf("Dispatch err = %v, want nil", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("session seal held dispatchMu across coordinator re-entry")
+	}
 }

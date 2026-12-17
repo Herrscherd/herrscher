@@ -206,19 +206,12 @@ func (c turnContext) String() string {
 func (c turnContext) sizes() []contracts.InjectedPart {
 	parts := make([]contracts.InjectedPart, 0, len(c.blocks))
 	for _, block := range c.blocks {
-		parts = append(parts, block.size())
+		parts = append(parts, contracts.InjectedPart{Part: block.part, Tokens: contextwindow.EstimateTokens(block.text), Items: block.items})
 	}
 	if c.selfToolsBytes > 0 {
 		parts = append(parts, contracts.InjectedPart{Part: contracts.ContextSelfTools, Tokens: contextwindow.EstimateBytes(c.selfToolsBytes)})
 	}
 	return parts
-}
-
-func (b injectedBlock) size() contracts.InjectedPart {
-	if b.omitted {
-		return contracts.InjectedPart{Part: b.part}
-	}
-	return contracts.InjectedPart{Part: b.part, Tokens: contextwindow.EstimateTokens(b.text), Items: b.items}
 }
 
 func skillsBlock(eng *skills.Engine, message string, lang i18n.Language, messages *bridgeMessages) string {

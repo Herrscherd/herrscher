@@ -160,8 +160,8 @@ func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
 		t.Fatalf("second turn context = %q, want the unchanged memory omitted", contexts[1])
 	}
 	omitted := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
-	if omitted.Tokens != 0 || omitted.Items != nil {
-		t.Fatalf("probe after an omitted memory = %+v, want 0 tokens and no items", omitted)
+	if omitted.Tokens != sent.Tokens || omitted.Items == nil || *omitted.Items != 2 {
+		t.Fatalf("probe after an omitted memory = %+v, want the full %d tokens and the 2 items the model still holds", omitted, sent.Tokens)
 	}
 }
 

@@ -813,10 +813,16 @@ type Scope struct {
 	ConnectorReads bool
 }
 
-// Verb is one command a description judges: its path, and whether a plugin contributed it.
+// Verb is one command a description judges: the facts Decide needs about it.
 type Verb struct {
 	Path        []string
 	Contributed bool
+	Access      *contracts.Access
+	Connector   ConnectorClass
+}
+
+func (v Verb) request() Request {
+	return Request{Path: v.Path, Contributed: v.Contributed, Access: v.Access, Connector: v.Connector}
 }
 
 // Describe returns what a holder runs among verbs, for `role show`: each verb is judged by the rule Decide applies to it,
@@ -834,10 +840,11 @@ func Describe(holder Holder, verbs []Verb) Scope {
 	}
 	for _, verb := range verbs {
 		name := strings.Join(verb.Path, " ")
+		allowed, _ := Decide(verb.request(), holder)
 		switch {
-		case permits(holder, name, verb.Contributed, NotConnector):
+		case allowed:
 			scope.Allow = append(scope.Allow, name)
-		case forbidden(def, name):
+		case forbidden(def, name) || verb.Connector != NotConnector:
 			scope.Deny = append(scope.Deny, name)
 		}
 	}

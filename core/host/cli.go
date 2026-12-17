@@ -35,6 +35,7 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
+	classes    *verbClassSlot
 	connectors *connectorHost
 	moves      *moveRuns
 	uiRejected func() []uiRejection
@@ -79,6 +80,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	seedCoord := &coordinatorSlot{}
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
+	classes := &verbClassSlot{}
 
 	managerCmds, err := hdl.Commands()
 	if err != nil {
@@ -134,7 +136,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 			return nil, hostDeps{}, err
 		}
 	}
-	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals)
+	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, classes, hdl.HookApprovals)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -185,10 +187,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classes: classes, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, classes *verbClassSlot, hook hookWriter) error {
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
 		return err
 	}
@@ -207,7 +209,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
 		return err
 	}
-	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
+	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages), classes); err != nil {
 		return err
 	}
 	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
@@ -510,8 +512,8 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessions.notices, reviews, sessions.prSightings)
 }
 
-func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error)) error {
-	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer); err != nil {
+func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error), classes *verbClassSlot) error {
+	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer, classes); err != nil {
 		return err
 	}
 	{

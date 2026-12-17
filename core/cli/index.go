@@ -46,7 +46,7 @@ func (x CommandIndex) Verbs() []authz.Verb {
 			return
 		}
 		seen[key] = true
-		verbs = append(verbs, authz.Verb{Path: path, Contributed: x.reg.Contributed(path)})
+		verbs = append(verbs, authz.Verb{Path: path, Contributed: x.reg.Contributed(path), Access: x.reg.AccessOf(path)})
 	}
 	for _, spec := range x.reg.tree.Specs() {
 		add(spec.Path)

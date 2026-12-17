@@ -329,7 +329,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 	return reg
 }
 
-func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, *connectorHost) {
+func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -343,12 +343,13 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reg, deps.connectors
+	deps.classes.classOf = (&hub{connectors: deps.connectors, reg: reg}).verbClass
+	return reg, deps
 }
 
 func TestEverySessionNamingVerbIsClassified(t *testing.T) {
-	reg, hosted := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
-	if len(hosted.families) == 0 {
+	reg, deps := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
+	if len(deps.connectors.families) == 0 {
 		t.Fatal("the registry hosts no connector, so its verbs go unclassified")
 	}
 	specs, specsErr := reg.Specs(i18n.English)
@@ -358,7 +359,7 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	for _, spec := range specs {
 		verb := strings.Join(spec.Path, " ")
 		for _, p := range spec.Params {
-			if !classifiedArg(hosted, spec.Path, p.Name) {
+			if !classifiedArg(deps.connectors, spec.Path, p.Name) {
 				t.Errorf("`%s --%s` names something. Add it to sessionArg if that is a session "+
 					"the caller acts on, or to notASession with the reason if it is not.", verb, p.Name)
 			}

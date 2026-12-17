@@ -12,6 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+func noConnectorVerbs() *verbClassSlot {
+	return &verbClassSlot{classOf: func([]string) authz.ConnectorClass { return authz.NotConnector }}
+}
+
 func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
@@ -19,7 +23,7 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err := addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, noConnectorVerbs()); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
@@ -201,7 +205,7 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 			t.Fatal(err)
 		}
 		reg := cli.NewRegistry(clitext.NewMessages())
-		if err = addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(tc.lang), st); err != nil {
+		if err = addRoleCommands(reg, clitext.NewMessages(), fixedLanguage(tc.lang), st, noConnectorVerbs()); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}); err != nil {

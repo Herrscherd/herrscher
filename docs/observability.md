@@ -98,7 +98,10 @@ Each turn of `--json` also carries an `injected` array, one `{"part", "tokens"}`
 entry per block the host composes into the turn's context (`memory`, `skills`,
 `delegation`, `capabilities`, `identity`), with `0` for a block it left empty.
 `tokens` there is an estimate the host makes at about four bytes per token, not a
-count from the vendor.
+count from the vendor. The `memory` entry also carries `items`, the number of recalled
+memories injected into the prompt. The host counts it only when the memory recall reaches
+the prompt whole: a recall cut to the budget, or a memory backend that does not report
+its count, leaves `items` out.
 A turn with tool calls and no reply is kept. The `detail` and the `error` of a call are
 kept up to 4096 bytes: a longer one is cut at the last whole character under that bound,
 and the rest is dropped. Within that bound they are stored verbatim: the `detail` is what

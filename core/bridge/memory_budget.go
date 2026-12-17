@@ -116,32 +116,57 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	return messages.renderCaused(lang, key, map[string]any{agentParam: broken.Name}, budgetCause(broken.Err))
 }
 
-func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {
-	if orch == nil {
-		return ""
-	}
-	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
-		recall := targeted.ContextFor(ctx, message, recallTokens)
-		if recall == "" {
-			log.Info("no memory recalled for the message within the budget", "budget", recallTokens)
-			return ""
-		}
-		return fitRecall(log, recall, recallTokens, lang)
-	}
-	recall := orch.Context(ctx)
-	if recallTokens <= 0 {
-		return recall
-	}
-	return fitRecall(log, recall, recallTokens, lang)
+type itemCountingOrchestrator interface {
+	ContextWithItems(context.Context) (string, int)
+	ContextForWithItems(context.Context, string, int) (string, int)
 }
 
-func fitRecall(log *slog.Logger, recall string, recallTokens int, lang i18n.Language) string {
+func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) (string, *int) {
+	if orch == nil {
+		return "", countOf(0)
+	}
+	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
+		recall, items := messageRecall(ctx, orch, targeted, message, recallTokens)
+		if recall == "" {
+			log.Info("no memory recalled for the message within the budget", "budget", recallTokens)
+			return "", countOf(0)
+		}
+		return fitRecall(log, recall, recallTokens, lang, items)
+	}
+	recall, items := contextRecall(ctx, orch)
+	if recallTokens <= 0 {
+		return recall, items
+	}
+	return fitRecall(log, recall, recallTokens, lang, items)
+}
+
+func messageRecall(ctx context.Context, orch contracts.Orchestrator, targeted contracts.MessageContext, message string, recallTokens int) (string, *int) {
+	if counting, ok := orch.(itemCountingOrchestrator); ok {
+		recall, items := counting.ContextForWithItems(ctx, message, recallTokens)
+		return recall, &items
+	}
+	return targeted.ContextFor(ctx, message, recallTokens), nil
+}
+
+func contextRecall(ctx context.Context, orch contracts.Orchestrator) (string, *int) {
+	if counting, ok := orch.(itemCountingOrchestrator); ok {
+		recall, items := counting.ContextWithItems(ctx)
+		return recall, &items
+	}
+	return orch.Context(ctx), nil
+}
+
+func countOf(n int) *int {
+	return &n
+}
+
+func fitRecall(log *slog.Logger, recall string, recallTokens int, lang i18n.Language, items *int) (string, *int) {
 	tokens := contextwindow.EstimateTokens(recall)
 	if tokens <= recallTokens {
-		return recall
+		return recall, items
 	}
 	log.Warn("memory recall is over the budget and is cut", "budget", recallTokens, "tokens", tokens)
-	return capRecall(log, recall, recallTokens, lang)
+	return capRecall(log, recall, recallTokens, lang), nil
 }
 
 func capRecall(log *slog.Logger, recall string, recallTokens int, lang i18n.Language) string {

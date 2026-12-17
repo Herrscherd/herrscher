@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -738,16 +737,20 @@ func MappableRole(role Role) bool {
 	return role == RoleMember || role == RoleViewer
 }
 
-// MappableRoles lists the roles a group may be mapped to, sorted.
-func MappableRoles() []string {
-	var out []string
+// MappableRoles lists the roles a group may be mapped to, sorted by name.
+func MappableRoles() []Role {
+	var out []Role
 	for _, role := range []Role{RoleOwner, RoleOperator, RoleMember, RoleViewer} {
 		if MappableRole(role) {
-			out = append(out, role.String())
+			out = append(out, role)
 		}
 	}
-	sort.Strings(out)
-	return out
+	return sortedByName(out)
+}
+
+func sortedByName(roles []Role) []Role {
+	slices.SortFunc(roles, func(a, b Role) int { return strings.Compare(a.String(), b.String()) })
+	return roles
 }
 
 // MappedRole returns the highest role the mappings give to any of groups.
@@ -796,11 +799,9 @@ func Grantable(role Role) bool {
 	return false
 }
 
-// GrantableRoles lists them, sorted, for a message that has to name the choice.
-func GrantableRoles() []string {
-	out := []string{RoleOwner.String(), RoleOperator.String(), RoleMember.String(), RoleViewer.String()}
-	sort.Strings(out)
-	return out
+// GrantableRoles lists them, sorted by name, for a message that has to name the choice.
+func GrantableRoles() []Role {
+	return sortedByName([]Role{RoleOwner, RoleOperator, RoleMember, RoleViewer})
 }
 
 // Scope is what a role runs, as data: the verbs it allows and refuses, and what it adds beyond them.

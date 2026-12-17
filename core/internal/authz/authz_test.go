@@ -770,7 +770,7 @@ func TestMemberIsGrantable(t *testing.T) {
 	if !Grantable(RoleMember) {
 		t.Fatal("member must be grantable")
 	}
-	if !strings.Contains(strings.Join(GrantableRoles(), " "), "member") {
+	if !slices.Contains(GrantableRoles(), RoleMember) {
 		t.Fatalf("GrantableRoles = %v, want member listed", GrantableRoles())
 	}
 }

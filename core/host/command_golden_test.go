@@ -148,7 +148,7 @@ func commandGolden(t *testing.T) string {
 		fmt.Fprintln(&b, goldenDecisionLine(reg, key, paths[key], holders))
 	}
 	fmt.Fprintf(&b, "decide\twatch\tdeclared-owner-unlinked=%t\n", declaredOwnerMayWatch(t))
-	verbs := deps.classes.verbs(reg.Index())
+	verbs := classedVerbs(reg.Index(), deps.classOf)
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))

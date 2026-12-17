@@ -343,7 +343,6 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps.classes.classOf = (&hub{connectors: deps.connectors, reg: reg}).verbClass
 	return reg, deps
 }
 

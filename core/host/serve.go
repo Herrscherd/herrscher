@@ -84,6 +84,7 @@ type Options struct {
 	health          *healthSource
 	usage           *usageSource
 	workspaces      agent.Workspaces
+	pluginWrites    pluginWrites
 	Models          *ModelDiscovery
 	DefaultCmd      string
 	HealthAddr      string

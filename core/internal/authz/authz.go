@@ -813,38 +813,37 @@ type Scope struct {
 	ConnectorReads bool
 }
 
-// Verb is one command a description judges: the facts Decide needs about it.
+// Verb is one command as the host knows it: the facts a Request is built from.
 type Verb struct {
 	Path        []string
 	Contributed bool
+	ReadOnly    bool
 	Access      *contracts.Access
 	Connector   ConnectorClass
 }
 
-func (v Verb) request() Request {
-	return Request{Path: v.Path, Contributed: v.Contributed, Access: v.Access, Connector: v.Connector}
+// RequestOf is the one construction of the Request a verb is judged by. authorize adds the caller's principal, subject and
+// person to it; Describe judges the bare verb.
+func RequestOf(verb Verb) Request {
+	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Connector: verb.Connector}
 }
 
-// Describe returns what a holder runs among verbs, for `role show`: each verb is judged by the rule Decide applies to it,
-// so the description cannot drift from the decision. The caller puts it in words.
+// Describe returns what a holder runs among verbs, for `role show`. A verb is in Allow when Decide allows RequestOf(verb) for
+// the holder, and in Deny otherwise. That request names no principal, session or argument, so the guards that depend on one
+// are not in the description (command-tree.md, « Décisions hors arbre »). The caller puts it in words.
 func Describe(holder Holder, verbs []Verb) Scope {
 	def, ok := definitionOf(holder)
-	if !ok {
-		return Scope{}
-	}
-	scope := Scope{
-		Defined:        true,
-		AllowAll:       def.allowAll,
-		Plugins:        def.plugins && !def.allowAll,
-		ConnectorReads: !def.allowAll,
+	scope := Scope{Defined: ok}
+	if ok {
+		scope.AllowAll = def.allowAll
+		scope.Plugins = def.plugins && !def.allowAll
+		scope.ConnectorReads = !def.allowAll
 	}
 	for _, verb := range verbs {
 		name := strings.Join(verb.Path, " ")
-		allowed, _ := Decide(verb.request(), holder)
-		switch {
-		case allowed:
+		if allowed, _ := Decide(RequestOf(verb), holder); allowed {
 			scope.Allow = append(scope.Allow, name)
-		case forbidden(def, name) || verb.Connector != NotConnector:
+		} else {
 			scope.Deny = append(scope.Deny, name)
 		}
 	}

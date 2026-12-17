@@ -249,18 +249,13 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if principal.Session == "" {
 		path = choiceAnsweredAsMessage(path, input)
 	}
-	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
-	req := authz.Request{
-		Principal:    principal,
-		Path:         path,
-		Contributed:  contributed,
-		ReadOnly:     h.reg.ReadOnly(path),
-		Access:       h.reg.AccessOf(path),
-		Connector:    h.verbClass(path),
-		Subject:      h.subjectOf(principal, path, input),
-		Person:       personOf(h.st, principal),
-		AccessAnswer: h.answersAccessQuestion(path, input),
-	}
+	verb := verbFacts(h.reg.Index(), h.classOf, path)
+	verb.Contributed = verb.Contributed || h.isContributedCommand(args)
+	req := authz.RequestOf(verb)
+	req.Principal = principal
+	req.Subject = h.subjectOf(principal, path, input)
+	req.Person = personOf(h.st, principal)
+	req.AccessAnswer = h.answersAccessQuestion(path, input)
 	actsThrough, err := h.actsThroughMapping(principal)
 	if err != nil {
 		return admission{}, err
@@ -269,6 +264,12 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 		return admission{}, h.localized(errIdentityUnlinked)
 	}
 	return h.verdict(ctx, args, holder, path, input, req)
+}
+
+func verbFacts(index cli.CommandIndex, classOf connectorClassOf, path []string) authz.Verb {
+	verb := index.Verb(path)
+	verb.Connector = classOf(path)
+	return verb
 }
 
 func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, args []string) error {

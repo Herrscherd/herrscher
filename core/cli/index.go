@@ -46,7 +46,7 @@ func (x CommandIndex) Verbs() []authz.Verb {
 			return
 		}
 		seen[key] = true
-		verbs = append(verbs, authz.Verb{Path: path, Contributed: x.reg.Contributed(path), Access: x.reg.AccessOf(path)})
+		verbs = append(verbs, x.Verb(path))
 	}
 	for _, spec := range x.reg.tree.Specs() {
 		add(spec.Path)
@@ -58,6 +58,22 @@ func (x CommandIndex) Verbs() []authz.Verb {
 		add(path)
 	}
 	return withoutExtendedFamilies(verbs, authz.LegacyFamilies())
+}
+
+// Verb reports the facts of the command at path: those of its mounted leaf when the tree holds one, otherwise those of the
+// native registry. Every listing and every decision reads a command's facts through here.
+func (x CommandIndex) Verb(path []string) authz.Verb {
+	if facts, ok := x.Mounted(path); ok {
+		return authz.Verb{Path: path, Contributed: facts.Contributed, ReadOnly: x.reg.ReadOnly(path), Access: mountedAccess(facts)}
+	}
+	return authz.Verb{Path: path, Contributed: x.reg.Contributed(path), ReadOnly: x.reg.ReadOnly(path), Access: x.reg.AccessOf(path)}
+}
+
+func mountedAccess(facts contracts.Facts) *contracts.Access {
+	if facts.Resource == "" {
+		return nil
+	}
+	return &contracts.Access{Resource: facts.Resource, Level: facts.Effect.Level()}
 }
 
 func withoutExtendedFamilies(verbs []authz.Verb, families [][]string) []authz.Verb {

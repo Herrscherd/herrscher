@@ -35,7 +35,7 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
-	classes    *verbClassSlot
+	classOf    connectorClassOf
 	connectors *connectorHost
 	moves      *moveRuns
 	uiRejected func() []uiRejection
@@ -53,6 +53,20 @@ func applyUserBudget(agents *agent.Store) {
 	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
 		agents.SetUserBudget(n)
 	}
+}
+
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []contracts.Cmd) (*connectorHost, connectorClassOf, error) {
+	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
+	if err != nil {
+		return nil, nil, err
+	}
+	classOf := connectorClasses(hosted, options, extra, reg)
+	return hosted, classOf, addRoleCommands(reg, sessions.cliMessages, options.live.Get, hostState, classOf)
+}
+
+func connectorClasses(hosted *connectorHost, options Options, extra []contracts.Cmd, reg *cli.Registry) connectorClassOf {
+	kinds := contributedKinds(extra)
+	return verbClasses(hosted, options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
@@ -80,7 +94,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	seedCoord := &coordinatorSlot{}
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
-	classes := &verbClassSlot{}
 
 	managerCmds, err := hdl.Commands()
 	if err != nil {
@@ -136,7 +149,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 			return nil, hostDeps{}, err
 		}
 	}
-	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, classes, hdl.HookApprovals)
+	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -168,9 +181,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		}
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
-	hosted, hostErr := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
-	if hostErr != nil {
-		return nil, hostDeps{}, hostErr
+	hosted, classOf, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
+	if err != nil {
+		return nil, hostDeps{}, err
 	}
 	err = admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions)
 	if err != nil {
@@ -187,10 +200,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classes: classes, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, classes *verbClassSlot, hook hookWriter) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter) error {
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
 		return err
 	}
@@ -209,7 +222,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
 		return err
 	}
-	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages), classes); err != nil {
+	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
 		return err
 	}
 	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
@@ -452,6 +465,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return nil, err
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withLedger(hostState).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
@@ -512,8 +526,8 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessions.notices, reviews, sessions.prSightings)
 }
 
-func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error), classes *verbClassSlot) error {
-	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer, classes); err != nil {
+func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error)) error {
+	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer); err != nil {
 		return err
 	}
 	{

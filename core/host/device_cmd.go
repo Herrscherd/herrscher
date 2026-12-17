@@ -75,10 +75,7 @@ type deviceVerbs struct {
 	announce    pairingAnnouncer
 }
 
-func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer, classes *verbClassSlot) error {
-	if err := addRoleCommands(reg, cliMessages, lang, store, classes); err != nil {
-		return err
-	}
+func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
 	return addDeviceCommands(reg, cliMessages, lang, store, clock, listening, announce)
 }
 

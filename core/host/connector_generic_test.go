@@ -171,15 +171,15 @@ func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *test
 
 func TestDescribeListsAConnectorVerbExactlyWhenDecideAllowsIt(t *testing.T) {
 	rig, _ := newNotesRig(t, connectors.AccessRead)
-	verbs := (&verbClassSlot{classOf: rig.hub.verbClass}).verbs(rig.hub.reg.Index())
+	verbs := classedVerbs(rig.hub.reg.Index(), rig.hub.classOf)
 	sessionChanges := slices.IndexFunc(verbs, func(verb authz.Verb) bool { return strings.Join(verb.Path, " ") == "session changes" })
 	verbs[sessionChanges].Access = &contracts.Access{Level: contracts.LevelAdmin}
-	holders := []authz.Holder{authz.Human(authz.RoleOwner), authz.Human(authz.RoleOperator), authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer), authz.Agent(), authz.Steward()}
+	holders := []authz.Holder{authz.Human(authz.RoleNone), authz.Human(authz.RoleOwner), authz.Human(authz.RoleOperator), authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer), authz.Agent(), authz.Steward()}
 	for _, holder := range holders {
 		scope := authz.Describe(holder, verbs)
 		for _, verb := range verbs {
 			name := strings.Join(verb.Path, " ")
-			allowed, _ := authz.Decide(authz.Request{Path: verb.Path, Contributed: verb.Contributed, Access: verb.Access, Connector: verb.Connector}, holder)
+			allowed, _ := authz.Decide(authz.RequestOf(verb), holder)
 			if listed := slices.Contains(scope.Allow, name); listed != allowed {
 				t.Errorf("%s: %s Decide allows %v, Describe lists it %v", holder, name, allowed, listed)
 			}

@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func loadHostTexts(t *testing.T) clitext.HostTexts {
@@ -240,5 +241,36 @@ func TestVerbsKeepANativeCommandThatPrefixesAnother(t *testing.T) {
 	}
 	if !slices.Contains(listed, "probe") || !slices.Contains(listed, "probe read") {
 		t.Fatalf("Verbs = %v, want both probe and probe read", listed)
+	}
+}
+
+func TestVerbsReadAccessAndContributedOfAMountedLeaf(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	probe, err := contracts.ParseName("probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write, err := contracts.ParseName("write")
+	if err != nil {
+		t.Fatal(err)
+	}
+	family := contracts.Family(probe, contracts.RoleOperator, contracts.Leaf(write, contracts.EffectWrite, noopHandler).Access(contracts.ResourceConnection))
+	if err := reg.tree.Insert(contracts.PluginRoot(), family); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	var leaf *authz.Verb
+	for _, verb := range reg.Index().Verbs() {
+		if strings.Join(verb.Path, " ") == "probe write" {
+			leaf = &verb
+		}
+	}
+	if leaf == nil {
+		t.Fatal("Verbs lacks the mounted leaf probe write")
+	}
+	if leaf.Access == nil || leaf.Access.Resource != contracts.ResourceConnection || leaf.Access.Level != contracts.EffectWrite.Level() {
+		t.Fatalf("Verb.Access = %+v, want the connection resource at the write level of the mounted leaf", leaf.Access)
+	}
+	if !leaf.Contributed {
+		t.Fatal("Verb.Contributed = false for a leaf under the plugin root, want true")
 	}
 }

@@ -57,7 +57,13 @@ func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTool
 	return facts
 }
 
-func verbClasses(connectors *connectorHost, policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) func(path []string) authz.ConnectorClass {
+type connectorClassOf func(path []string) authz.ConnectorClass
+
+func noConnectorVerbs([]string) authz.ConnectorClass {
+	return authz.NotConnector
+}
+
+func verbClasses(connectors *connectorHost, policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) connectorClassOf {
 	return func(path []string) authz.ConnectorClass {
 		if class := connectors.class(path); class != authz.NotConnector {
 			return class
@@ -67,9 +73,4 @@ func verbClasses(connectors *connectorHost, policy pluginWrites, contributed fun
 		}
 		return authz.NotConnector
 	}
-}
-
-func (h *hub) verbClass(path []string) authz.ConnectorClass {
-	readOnly := func(path []string) bool { return h.reg != nil && h.reg.ReadOnly(path) }
-	return verbClasses(h.connectors, h.pluginWrites, func(family string) bool { return h.contributedKinds[family] }, readOnly)(path)
 }

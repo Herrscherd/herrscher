@@ -727,9 +727,9 @@ func HolderOf(principal Principal, assignments map[string]Holder) Holder {
 	return Human(RoleViewer)
 }
 
-// SessionGrantableRoles lists the roles a session principal can be granted, for a message that has to name the choice.
-func SessionGrantableRoles() []string {
-	return []string{Steward().String()}
+// SessionGrantableHolders lists the holders a session may be granted, for a message that has to name them.
+func SessionGrantableHolders() []Holder {
+	return []Holder{Steward()}
 }
 
 // MappableRole reports whether role may be the role a group is mapped to.

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -14,17 +15,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func roleNames(roles []authz.Role) []string {
-	names := make([]string, len(roles))
-	for i, role := range roles {
-		names[i] = role.String()
+func displayNames[T fmt.Stringer](values []T) []string {
+	names := make([]string, len(values))
+	for i, value := range values {
+		names[i] = value.String()
 	}
 	return names
 }
 
 func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, hostState *state.State, classOf connectorClassOf) error {
-	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(roleNames(authz.GrantableRoles()))})
-	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(roleNames(authz.MappableRoles()))})
+	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(displayNames(authz.GrantableRoles()))})
+	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(displayNames(authz.MappableRoles()))})
 	{
 		var verbs cli.Declared
 		verbs.Add(roleListVerb(cliMessages, lang, hostState))
@@ -54,7 +55,7 @@ func listRoles(cliMessages *clitext.Messages, lang i18n.Language, st *state.Stat
 	}
 	var body strings.Builder
 	writeRoleAssignments(cliMessages, lang, &body, assignments)
-	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(roleNames(authz.GrantableRoles()))}) + "\n")
+	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(displayNames(authz.GrantableRoles()))}) + "\n")
 	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleAgentNote, nil))
 	return body.String(), nil
 }
@@ -221,7 +222,7 @@ func grantable(principal, role string) error {
 	}
 	if isSessionPrincipal(principal) {
 		if role == "" {
-			return &roleRequiredError{Grantable: authz.SessionGrantableRoles()}
+			return &roleRequiredError{Grantable: displayNames(authz.SessionGrantableHolders())}
 		}
 		holder, err := authz.ParseSessionHolder(role)
 		if err != nil || !authz.GrantableToSession(holder) {
@@ -230,11 +231,11 @@ func grantable(principal, role string) error {
 		return nil
 	}
 	if role == "" {
-		return &roleRequiredError{Grantable: roleNames(authz.GrantableRoles())}
+		return &roleRequiredError{Grantable: displayNames(authz.GrantableRoles())}
 	}
 	parsed, err := authz.ParseRole(role)
 	if err != nil || !authz.Grantable(parsed) {
-		return &unknownRoleError{Role: role, Grantable: roleNames(authz.GrantableRoles())}
+		return &unknownRoleError{Role: role, Grantable: displayNames(authz.GrantableRoles())}
 	}
 	return nil
 }

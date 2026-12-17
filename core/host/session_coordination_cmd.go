@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strconv"
 	"strings"
@@ -113,6 +114,23 @@ func statusEvent(text string) contracts.Event {
 
 func coordinationEvent(outcome contracts.CoordinationEvent) contracts.Event {
 	return contracts.Event{T: eventwire.EventStatus, Coordination: &outcome}
+}
+
+func coordinationRefusal(messages *hostMessages, lang i18n.Language, key messageKey, params map[string]any, err error) string {
+	if orphan, found := errors.AsType[*orphanedSessionError](err); found {
+		return messages.text(lang, msgCoordinationOrphanNotice, map[string]any{nameParam: orphan.Session})
+	}
+	if orphan, found := errors.AsType[*orphanReportError](err); found {
+		return messages.text(lang, msgCoordinationOrphanReportRefused, map[string]any{nameParam: orphan.Session})
+	}
+	return messages.text(lang, key, params)
+}
+
+func coordinationPartialFanOut(messages *hostMessages, lang i18n.Language, launched int, status string, err error) string {
+	if _, found := errors.AsType[*orphanedSessionError](err); !found {
+		return status
+	}
+	return messages.text(lang, msgCoordinationFanoutPartialOrphan, map[string]any{countParam: launched, "Notice": status})
 }
 
 func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contracts.Coordinator, from string) (string, error)) (string, error) {

@@ -523,7 +523,7 @@ Cursor, Grok and Antigravity.
 
 Coordination outcomes (a worker started, a refusal, a report) are published on
 the session's event bus: a coordination event for each one, and the status line
-that reports it, as the trailer outcomes were.
+that reports it.
 
 ## Worker roles on a small model
 

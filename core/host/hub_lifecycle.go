@@ -319,7 +319,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	go func() {
 		defer h.untrackStartup(done)
 		defer close(done)
-		runSessionIdentified(sctx, h.sessions, sess.Name, sess.ChannelID, bound, acc, state.ParticipantsPath(h.partDir, sess.Name), h.metrics, h.coordinator,
+		runSessionIdentified(sctx, h.sessions, sess.Name, sess.ChannelID, bound, acc, state.ParticipantsPath(h.partDir, sess.Name), h.metrics,
 			h.liveSink(ctx, sess),
 			eventTap(h.eventPublisher, sess.Name),
 			sessionIdentity{incarnation: sess.Incarnation, agent: sess.Agent, terms: terms, language: liveSessionLanguage(h.st, sess.Name), operator: h.textLanguage(), levels: sess.NotifyLevels}, h.desk, h.gate, h.warnings)

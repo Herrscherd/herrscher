@@ -53,29 +53,18 @@ func TestTheOneShotBridgeCancelsTheSeedOnlyWhenNoReplyCame(t *testing.T) {
 	}
 }
 
-type refusedWithTrailerBackend struct{}
-
-func (refusedWithTrailerBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
-	return "travail préparé\n⟢ delegate: roblox-scripter " + trailerSeparator + " inspection en lecture seule", errors.New("refused by the vendor")
-}
-func (refusedWithTrailerBackend) Close() error { return nil }
-
-func TestAFailedOneShotTurnNeitherCoordinatesNorConsolidates(t *testing.T) {
+func TestAFailedOneShotTurnDoesNotConsolidate(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
-		return refusedWithTrailerBackend{}, nil
+		return failingSeedBackend{}, nil
 	}
 	sess := state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel"}
 	orch := &consolidateSpy{}
-	coord := &recordingCoord{}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "délègue", newTurnID(), orch, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, coordinator: coord})
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "délègue", newTurnID(), orch, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend})
 	if _, failed := errors.AsType[*bridge.TurnFailedError](err); !failed {
 		t.Fatalf("seed error = %v, want a failed turn", err)
 	}
 	if orch.called {
 		t.Fatal("a failed turn returned no reply, so consolidating would only call the provider that just failed")
-	}
-	if len(coord.delegates) != 0 {
-		t.Fatalf("delegate calls = %d, want none after a failed turn", len(coord.delegates))
 	}
 }
 

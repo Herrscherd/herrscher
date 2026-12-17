@@ -220,29 +220,6 @@ func TestRunOneShotSeedWithConsolidatesAndCloses(t *testing.T) {
 	}
 }
 
-func TestRunOneShotSeedWithCoordinatesDelegateTrailer(t *testing.T) {
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
-		return seedBackend{reply: "travail préparé\n⟢ delegate: roblox-scripter " + trailerSeparator + " inspection en lecture seule"}, nil
-	}
-
-	sess := state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel"}
-	coord := &recordingCoord{}
-	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "délègue", newTurnID(), nil, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, coordinator: coord}); err != nil {
-		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)
-	}
-	if len(coord.delegates) != 1 {
-		t.Fatalf("delegate calls = %d, want 1", len(coord.delegates))
-	}
-	want := contracts.DelegateRequest{
-		FromSession: "orchestrator",
-		ToAgent:     "roblox-scripter",
-		Task:        "inspection en lecture seule",
-	}
-	if got := coord.delegates[0]; got != want {
-		t.Fatalf("delegate request = %+v, want %+v", got, want)
-	}
-}
-
 func TestRunOneShotSeedCommandForwardsToLiveCoordinator(t *testing.T) {
 	var gotPath string
 	var gotArgv []string

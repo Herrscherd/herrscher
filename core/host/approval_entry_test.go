@@ -93,7 +93,7 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 
 func startSessionEntry(ctx context.Context, desk *approvalDesk, acc *control.Acceptor) {
 	gw := &fanRecorder{}
-	go runSessionIdentified(ctx, desk.sessions, "s1", "", []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, acc, "", nil, nil, sessionSink{}, nil, sessionIdentity{}, desk, nil, io.Discard)
+	go runSessionIdentified(ctx, desk.sessions, "s1", "", []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, acc, "", nil, sessionSink{}, nil, sessionIdentity{}, desk, nil, io.Discard)
 }
 
 func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalRequest) {

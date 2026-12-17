@@ -73,7 +73,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgDelegateUnknownRole):                {"Agent", "Role"},
 		string(msgDelegateEmptySlashRole):             {"Agent"},
 		string(msgDelegateNoAgentName):                {},
-		string(msgCoordinationRouteMalformed):         {},
 		string(msgDelegateNoVendor):                   {"Agent", "Role", "Model"},
 		string(msgDelegateModelMismatch):              {"Agent", "Role", "Requested", "Mapped"},
 		string(msgDelegateRoleConflict):               {"Agent", "Role", "Slash"},

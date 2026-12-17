@@ -290,7 +290,6 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		messages:        h.messages,
 		cliMessages:     h.cliMessages,
 		sessionLanguage: h.sessionLanguageSource,
-		coordinator:     h.coordinator,
 		publish:         h.eventPublisher,
 		backend:         h.seedBackend,
 		models:          h.models,

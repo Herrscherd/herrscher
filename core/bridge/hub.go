@@ -156,7 +156,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	}
 	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -172,28 +172,20 @@ func reportControlScan(log *slog.Logger, err error) error {
 }
 
 type affordances struct {
-	log           *slog.Logger
-	roster        contracts.RosterProvider
-	caps          string
-	selfTools     int
-	user          identity.Identity
-	outbox        outboundSettings
-	approvals     *approvalChannel
-	ledger        *contextLedger
-	skillSess     *skillSession
-	skillMessages *bridgeMessages
-	messages      *bridgeMessages
-	skillErr      error
-	memoryBudget  MemoryBudgetReader
-	stable        bool
-	lastTurn      *turnSizes
-}
-
-func (a affordances) textMessages() *bridgeMessages {
-	if a.messages != nil {
-		return a.messages
-	}
-	return newBridgeMessages(a.log)
+	log          *slog.Logger
+	roster       contracts.RosterProvider
+	caps         string
+	selfTools    int
+	user         identity.Identity
+	outbox       outboundSettings
+	approvals    *approvalChannel
+	ledger       *contextLedger
+	skillSess    *skillSession
+	messages     *bridgeMessages
+	skillErr     error
+	memoryBudget MemoryBudgetReader
+	stable       bool
+	lastTurn     *turnSizes
 }
 
 func (a affordances) recallBudget() (int, error) {
@@ -437,7 +429,7 @@ func observeTurn(ctx context.Context, log *slog.Logger, orch contracts.Orchestra
 
 func refuseBudget(log *slog.Logger, sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
 	log.Warn("turn refused: a budget cannot be used", "err", refusal)
-	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: budgetRefusalText(refusal, aff.skillMessages, lang), Done: true, Outcome: contracts.TurnFailed})
+	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: budgetRefusalText(refusal, aff.messages, lang), Done: true, Outcome: contracts.TurnFailed})
 	return nil
 }
 

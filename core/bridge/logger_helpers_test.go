@@ -10,3 +10,7 @@ import (
 func testLogger() *slog.Logger {
 	return obs.NewLogger(io.Discard, slog.LevelDebug)
 }
+
+func testMessages() *bridgeMessages {
+	return newBridgeMessages(testLogger())
+}

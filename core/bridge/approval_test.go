@@ -81,7 +81,7 @@ func TestTurnCompactAndTurnEachReceiveTheBridgeAsker(t *testing.T) {
 	approvals := newChannelUnderOperator(t)
 	records := make(chan askRecord, 3)
 	backend := askingBackend{records: records}
-	aff := affordances{log: testLogger(), approvals: approvals}
+	aff := affordances{log: testLogger(), messages: testMessages(), approvals: approvals}
 	sink := &recordSink{}
 	input := contracts.Event{T: eventwire.EventInput, Text: "une question"}
 

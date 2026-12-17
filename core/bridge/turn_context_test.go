@@ -17,11 +17,12 @@ import (
 )
 
 const (
-	memoryBytes       = len("MEM")
-	capabilitiesBytes = 1167
-	delegationBytes   = 661
-	skillsBytes       = 198
-	identityBytes     = 292
+	memoryBytes              = len("MEM")
+	capabilitiesBytes        = 1167
+	delegationBytes          = 661
+	delegationWithRolesBytes = 1253
+	skillsBytes              = 198
+	identityBytes            = 292
 )
 
 type stubMemory struct {
@@ -44,7 +45,7 @@ func (m stubMemory) ContextForWithItems(context.Context, string, int) (string, [
 func (stubMemory) Observe(context.Context, contracts.Prompt, string) error { return nil }
 
 func TestTurnContextJoinsTheBlocksInTheirOrder(t *testing.T) {
-	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
+	aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).String()
 	want := "MEM" + blockSeparator + capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps) + blockSeparator + identityBlock(aff.user)
 	if got != want {
@@ -57,21 +58,21 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 	writeDemoSkill(t, root, "DEMO BODY\n")
 	eng := skills.NewEngine([]string{filepath.Join(root, ".testbackend", "skills")})
 	aff := affordances{
-		log:           testLogger(),
-		roster:        stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}},
-		caps:          "  session: list",
-		user:          identity.Identity{Name: "Jane Doe"},
-		skillMessages: newBridgeMessages(testLogger()),
+		log:      testLogger(),
+		messages: testMessages(),
+		roster:   stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}},
+		caps:     "  session: list",
+		user:     identity.Identity{Name: "Jane Doe"},
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()
-	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)), delegationBlock(newBridgeMessages(testLogger()), aff.roster, i18n.English), capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps), identityBlock(aff.user)}, blockSeparator)
-	if eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)) == "" || got != want {
+	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.messages)), delegationBlock(newBridgeMessages(testLogger()), aff.roster, i18n.English), capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps), identityBlock(aff.user)}, blockSeparator)
+	if eng.Menu("", newSkillNotices(i18n.English, aff.messages)) == "" || got != want {
 		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
 	}
 }
 
 func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
-	aff := affordances{log: testLogger(), caps: "  session: list"}
+	aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list"}
 	got := composeTurnContext("MEM", nil, aff, "", i18n.English).sizes()
 	want := []contracts.InjectedPart{
 		{Part: contracts.ContextMemory, Tokens: (memoryBytes + 3) / 4},
@@ -87,7 +88,7 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 
 func TestTurnContextSizesTheSelfToolsDeclarationsWithoutInjectingThem(t *testing.T) {
 	const declarationsBytes = 9214
-	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), selfTools: declarationsBytes}, "", i18n.English)
+	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages(), selfTools: declarationsBytes}, "", i18n.English)
 	sizes := turn.sizes()
 	last := sizes[len(sizes)-1]
 	const declarationsTokens = (declarationsBytes + 3) / 4
@@ -102,7 +103,7 @@ func TestTurnContextSizesTheSelfToolsDeclarationsWithoutInjectingThem(t *testing
 func TestTurnReplyWithNothingInjectedStillCarriesZeroSizes(t *testing.T) {
 	sink := &recordSink{}
 	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil,
-		affordances{log: testLogger()}, nil, 0); err != nil {
+		affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	reply := sink.events[len(sink.events)-1]
@@ -117,34 +118,46 @@ func TestTurnReplyWithNothingInjectedStillCarriesZeroSizes(t *testing.T) {
 }
 
 func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
-	root := t.TempDir()
-	writeDemoSkill(t, root, "DEMO BODY\n")
-	eng := skills.NewEngine([]string{filepath.Join(root, ".testbackend", "skills")})
-	aff := affordances{
-		log:           testLogger(),
-		roster:        stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}},
-		caps:          "  session: list",
-		user:          identity.Identity{Name: "Jane Doe"},
-		skillMessages: newBridgeMessages(testLogger()),
+	cases := []struct {
+		name       string
+		roster     contracts.RosterProvider
+		delegation int
+	}{
+		{"agents without worker roles", stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}}, delegationBytes},
+		{"agents with worker roles", rolesRoster{stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}, {Name: "cedar", Backend: "cedar", Role: "summary", Model: "gum-mini"}}}}, delegationWithRolesBytes},
 	}
-	recall := strings.Repeat("remembered fact ", 40)
-	nodes := []contracts.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
-	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng,
-		aff, nil, i18n.English); err != nil {
-		t.Fatalf("turn failed: %v", err)
-	}
-	reply := sink.events[len(sink.events)-1]
-	memoryItems := 3
-	want := []contracts.InjectedPart{
-		{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems},
-		{Part: contracts.ContextSkills, Tokens: (skillsBytes + 3) / 4},
-		{Part: contracts.ContextDelegation, Tokens: (delegationBytes + 3) / 4},
-		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
-		{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
-	}
-	if !reply.Done || !sameInjected(reply.Injected, want) {
-		t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeDemoSkill(t, root, "DEMO BODY\n")
+			eng := skills.NewEngine([]string{filepath.Join(root, ".testbackend", "skills")})
+			aff := affordances{
+				log:      testLogger(),
+				messages: testMessages(),
+				roster:   tc.roster,
+				caps:     "  session: list",
+				user:     identity.Identity{Name: "Jane Doe"},
+			}
+			recall := strings.Repeat("remembered fact ", 40)
+			nodes := []contracts.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
+			sink := &recordSink{}
+			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng,
+				aff, nil, i18n.English); err != nil {
+				t.Fatalf("turn failed: %v", err)
+			}
+			reply := sink.events[len(sink.events)-1]
+			memoryItems := 3
+			want := []contracts.InjectedPart{
+				{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems},
+				{Part: contracts.ContextSkills, Tokens: (skillsBytes + 3) / 4},
+				{Part: contracts.ContextDelegation, Tokens: (tc.delegation + 3) / 4},
+				{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
+				{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
+			}
+			if !reply.Done || !sameInjected(reply.Injected, want) {
+				t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
+			}
+		})
 	}
 }
 
@@ -194,7 +207,7 @@ func TestTurnBlockRendersTheWholeConversation(t *testing.T) {
 		Quoted:       &contracts.TurnMessage{Author: "leo", Text: "earlier"},
 		Playbook:     "pr-job",
 	}
-	aff := affordances{log: testLogger()}
+	aff := affordances{log: testLogger(), messages: testMessages()}
 	got := composeTurnContext("", nil, aff, "", i18n.English).withTurn(&turn).String()
 	want := strings.Join([]string{
 		"<conversation>",
@@ -275,7 +288,7 @@ func TestTurnBlockOmitsWhatTheGatewayDidNotSend(t *testing.T) {
 }
 
 func TestTurnBlockIsAbsentWithoutAGatewayContext(t *testing.T) {
-	aff := affordances{log: testLogger(), caps: "  session: list"}
+	aff := affordances{log: testLogger(), messages: testMessages(), caps: "  session: list"}
 	base := composeTurnContext("MEM", nil, aff, "", i18n.English)
 	if got := base.withTurn(nil).String(); got != base.String() {
 		t.Fatalf("nil turn changed the context:\n got %q\nwant %q", got, base.String())
@@ -287,7 +300,7 @@ func TestTurnBlockIsAbsentWithoutAGatewayContext(t *testing.T) {
 
 func TestTurnBlockIsSizedAsItsOwnPart(t *testing.T) {
 	turn := contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane"}}
-	parts := composeTurnContext("", nil, affordances{log: testLogger()}, "", i18n.English).withTurn(&turn).sizes()
+	parts := composeTurnContext("", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English).withTurn(&turn).sizes()
 	last := parts[len(parts)-1]
 	const turnBlockBytes = len("<conversation>\n") +
 		len("Where: room.\n") +

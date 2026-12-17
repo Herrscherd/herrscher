@@ -558,16 +558,13 @@ not declare, and so is a role whose backend cannot be resolved at all. All these
 refusals happen before any session is created and are reported in the session's
 language.
 
-Fan-out and routing take roles too. `herrscher session fanout --agent scripter
---role research "<task>" "<task>"`
-runs each of its tasks on the role's model, and `herrscher session route --task
-"<mission>" --role research`
-lets the host pick, among the agents that declare that role, the best match for
-the
-mission; when none does, nothing is created. Without `--role`, route ignores
-roles.
-The refusals above apply to each of these commands, and a worker never falls
-back to
+Fan-out and routing take roles too.
+`herrscher session fanout --agent scripter --role research "<task>" "<task>"`
+runs each of its tasks on the role's model, and
+`herrscher session route --task "<mission>" --role research` lets the host pick,
+among the agents that declare that role, the best match for the mission; when
+none does, nothing is created. Without `--role`, route ignores roles. The
+refusals above apply to each of these commands, and a worker never falls back to
 another model.
 
 A role route looks first at the agents whose `worker-models` file is readable and

@@ -13,7 +13,7 @@ import (
 
 func TestAFailedTurnHandsItsCauseBack(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok || failed.Err.Error() != "backend exploded" {
 		t.Fatalf("runOneTurn error = %v, want the backend failure", err)
@@ -22,7 +22,7 @@ func TestAFailedTurnHandsItsCauseBack(t *testing.T) {
 
 func TestASuccessfulTurnHandsBackNoError(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, fakeBackend{reply: "done"}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, fakeBackend{reply: "done"}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	if err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestRunUntilClosedReportsAFailedTurn(t *testing.T) {
 
 func TestAFailedTurnKeepsWhatTheBackendStreamed(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, streamThenFailBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, streamThenFailBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
@@ -54,7 +54,7 @@ func TestAFailedTurnKeepsWhatTheBackendStreamed(t *testing.T) {
 func TestAFailedTurnJoinsItsDeltasAsTheBackendSentThem(t *testing.T) {
 	sink := &recordSink{}
 	backend := streamDeltasThenFailBackend{deltas: []string{"Je", " regarde", "."}}
-	err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
@@ -67,7 +67,7 @@ func TestAFailedTurnJoinsItsDeltasAsTheBackendSentThem(t *testing.T) {
 func TestAFailedTurnWithOnlyBlankDeltasHasNoPartialOutput(t *testing.T) {
 	sink := &recordSink{}
 	backend := streamDeltasThenFailBackend{deltas: []string{"\n", "  ", "\n"}}
-	err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
@@ -79,7 +79,7 @@ func TestAFailedTurnWithOnlyBlankDeltasHasNoPartialOutput(t *testing.T) {
 
 func TestAResetDropsThePartialOfTheAbandonedAttempt(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, streamResetThenFailBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, streamResetThenFailBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
@@ -106,7 +106,7 @@ func TestAFailedTurnIsLoggedAsAWarning(t *testing.T) {
 
 func TestAFailedTurnsReplyCarriesTheFailedOutcome(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	if _, ok := errors.AsType[*TurnFailedError](err); !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
 	}
@@ -117,7 +117,7 @@ func TestAFailedTurnsReplyCarriesTheFailedOutcome(t *testing.T) {
 
 func TestASuccessfulTurnsReplyCarriesNoOutcome(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, fakeBackend{reply: "done"}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), sink, fakeBackend{reply: "done"}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}
 	if got := finalReply(t, sink).Outcome; got != "" {
@@ -131,7 +131,7 @@ func TestAnInterruptedTurnsReplyCarriesTheInterruptedOutcome(t *testing.T) {
 	be := partialBackend{started: make(chan struct{})}
 	result := make(chan error, 1)
 	go func() {
-		result <- runOneTurn(context.Background(), sink, be, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, ctrl, nil, affordances{log: testLogger()}, nil, 0)
+		result <- runOneTurn(context.Background(), sink, be, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, ctrl, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	}()
 	<-be.started
 	ctrl.interrupt()
@@ -169,7 +169,7 @@ func interruptTurnAfterStart(t *testing.T, be contracts.Backend, started chan st
 	sink := &recordSink{}
 	result := make(chan error, 1)
 	go func() {
-		result <- runOneTurn(context.Background(), sink, be, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, ctrl, nil, affordances{log: testLogger()}, nil, 0)
+		result <- runOneTurn(context.Background(), sink, be, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, ctrl, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	}()
 	<-started
 	ctrl.interrupt()
@@ -226,7 +226,7 @@ func TestAnInterruptedTurnIsNotLoggedAsAFailure(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: log}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: log, messages: newBridgeMessages(log)}, nil)
 		close(done)
 	}()
 
@@ -254,7 +254,7 @@ func TestACancelledHubIsNotLoggedAsAFailedTurn(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(ctx, in, &recordSink{}, be, nil, ctrl, affordances{log: log}, nil)
+		runHubTurnsCtl(ctx, in, &recordSink{}, be, nil, ctrl, affordances{log: log, messages: newBridgeMessages(log)}, nil)
 		close(done)
 	}()
 
@@ -281,7 +281,7 @@ func TestAFailureWhileTheHubStopsIsKeptAtInfo(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(ctx, in, &recordSink{}, be, nil, ctrl, affordances{log: log}, nil)
+		runHubTurnsCtl(ctx, in, &recordSink{}, be, nil, ctrl, affordances{log: log, messages: newBridgeMessages(log)}, nil)
 		close(done)
 	}()
 

@@ -99,7 +99,7 @@ func TestMemoryContextWithoutAnOrchestratorCountsNothing(t *testing.T) {
 }
 
 func TestMemoryItemsReachTheMemoryPartOnly(t *testing.T) {
-	aff := affordances{log: testLogger()}
+	aff := affordances{log: testLogger(), messages: testMessages()}
 	counted := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).withMemoryItems(countOf(2)).sizes()
 	probe := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).sizes()
 	for _, part := range counted {
@@ -135,7 +135,7 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			sink := &recordSink{}
 			event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
-			aff := affordances{log: testLogger(), memoryBudget: tc.budget}
+			aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: tc.budget}
 			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
 			}

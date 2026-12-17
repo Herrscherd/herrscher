@@ -400,7 +400,7 @@ func TestAgentSkillBudgetInvalidNameRefusesTheTurn(t *testing.T) {
 func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T) {
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
-	aff := affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger()), memoryBudget: AgentMemoryBudgetReader(testLogger(), t.TempDir(), "../escape")}
+	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: AgentMemoryBudgetReader(testLogger(), t.TempDir(), "../escape")}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
@@ -421,7 +421,7 @@ func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
 	broken := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
-	aff := affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger()), memoryBudget: func() (int, error) { return 0, broken }}
+	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: func() (int, error) { return 0, broken }}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
@@ -443,7 +443,7 @@ func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
 
 func TestRunOneTurnSendsTheNoticeOfACutRecall(t *testing.T) {
 	backend := &memRecordBackend{}
-	aff := affordances{log: testLogger(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 60, nil }}
+	aff := affordances{log: testLogger(), messages: testMessages(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 60, nil }}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	recall := strings.Repeat("remembered fact ", 100)
 	if err := runOneTurn(context.Background(), &recordSink{}, backend, stubMemory{recall: recall}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
@@ -468,13 +468,13 @@ func lastReply(sink *recordSink) (contracts.Event, bool) {
 
 func TestRunOneTurnRefusalDoesNotSettleTheScopePin(t *testing.T) {
 	broken := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
-	aff := affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger()), memoryBudget: func() (int, error) { return 0, broken }}
+	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: func() (int, error) { return 0, broken }}
 	assertRefusalLeavesThePinOpen(t, aff)
 }
 
 func TestRunOneTurnSkillsRefusalDoesNotSettleTheScopePin(t *testing.T) {
 	broken := &agent.BudgetError{Kind: agent.BudgetSkills, Name: "alpha", Err: errors.New("bad")}
-	aff := affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger()), skillErr: broken}
+	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: broken}
 	assertRefusalLeavesThePinOpen(t, aff)
 }
 
@@ -504,7 +504,7 @@ func assertRefusalLeavesThePinOpen(t *testing.T, aff affordances) {
 
 func TestRunOneTurnReportsTheCappedMemorySize(t *testing.T) {
 	sink := &recordSink{}
-	aff := affordances{log: testLogger(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 120, nil }}
+	aff := affordances{log: testLogger(), messages: testMessages(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 120, nil }}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	recall := strings.Repeat("remembered fact ", 100)
 	if err := runOneTurn(context.Background(), sink, &memRecordBackend{}, stubMemory{recall: recall}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {

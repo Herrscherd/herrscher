@@ -56,12 +56,16 @@ func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *tes
 
 func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *testing.T) {
 	reg, h, _ := mountedUIRegistry(t)
-	if _, err := reg.Dispatch(context.Background(), []string{"ui", "prefs", "set", "--bogus"}); err == nil {
+	args := []string{"ui", "prefs", "set", "--bogus"}
+	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	verb, subverb := h.commandVerb([]string{"ui", "prefs", "set", "--bogus"})
-	if verb != "ui" || subverb != "prefs" {
-		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", verb, subverb)
+	call, err := h.beginDeviceCall(deviceIdentity{principal: authz.Principal{ID: "chat:2"}, route: pairingRouteLocal}, args)
+	if err != nil {
+		t.Fatalf("beginDeviceCall: %v", err)
+	}
+	if call.verb != "ui" || call.subverb != "prefs" {
+		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", call.verb, call.subverb)
 	}
 }
 
@@ -84,27 +88,61 @@ func TestMountedLeafRouteIsReadFromItsNode(t *testing.T) {
 	}
 }
 
-func TestTheDaemonForwarderKeepsAMountedUILeafLocal(t *testing.T) {
-	reg, _, _ := mountedUIRegistry(t)
-	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", func(context.Context, string, []string) (string, bool, error) {
-		t.Error("a ui leaf was forwarded to the daemon")
-		return "", false, nil
-	}, false)
-	if _, err := reg.Run(context.Background(), []string{"ui", "catalog"}, contracts.Input{}); err != nil {
-		t.Fatalf("ui catalog did not run locally: %v", err)
+func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(context.Context, contracts.Input) (contracts.Result, error)) {
+	t.Helper()
+	root, err := contracts.ParseName(family)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write, err := contracts.ParseName("write")
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := contracts.Family(root, contracts.RoleMember, contracts.Leaf(write, contracts.EffectWrite, run).Daemon(contracts.DaemonIfRunning))
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		t.Fatalf("mount %s: %v", family, err)
 	}
 }
 
-func TestTheSessionWriteGuardDoesNotRefuseAMountedUILeaf(t *testing.T) {
-	reg, _, _ := mountedUIRegistry(t)
+func TestTheForwarderTakesAMountedDaemonLeafThroughTheHub(t *testing.T) {
+	reg, h, _ := mountedUIRegistry(t)
+	ran := false
+	mountWriteProbe(t, reg, "probe", func(context.Context, contracts.Input) (contracts.Result, error) {
+		ran = true
+		return contracts.Result{}, nil
+	})
+	var forwarded []string
+	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
+		forwarded = argv
+		return "forwarded", true, nil
+	}, false)
+	linked := contracts.WithPrincipal(context.Background(), "chat:2")
+	if _, err := h.Dispatch(linked, []string{"probe", "write"}); err != nil {
+		t.Fatalf("probe write through the hub: %v", err)
+	}
+	if ran {
+		t.Fatal("a daemon-routed mounted leaf ran locally instead of being forwarded")
+	}
+	if !slices.Equal(forwarded, []string{"probe", "write"}) {
+		t.Fatalf("the forwarder received %v, want probe write", forwarded)
+	}
+}
+
+func TestTheSessionWriteGuardRefusesAMountedSessionWriteThroughTheHub(t *testing.T) {
+	reg, h, _ := mountedUIRegistry(t)
+	ran := false
+	mountWriteProbe(t, reg, "session", func(context.Context, contracts.Input) (contracts.Result, error) {
+		ran = true
+		return contracts.Result{}, nil
+	})
 	refusal := errors.New("refused without an instance")
 	refuseSessionWritesWithoutInstance(reg, refusal)
-	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "reset"}, contracts.Input{})
-	if errors.Is(err, refusal) {
-		t.Fatal("the session write guard refused a ui leaf")
+	linked := contracts.WithPrincipal(context.Background(), "chat:2")
+	if _, err := h.Dispatch(linked, []string{"session", "write"}); !errors.Is(err, refusal) {
+		t.Fatalf("session write through the hub gave %v, want the write guard refusal", err)
 	}
-	if !errors.Is(err, errUIProfileNoPerson) {
-		t.Fatalf("ui prefs reset did not reach its own run: %v", err)
+	if ran {
+		t.Fatal("a session write of a mounted leaf ran past the write guard")
 	}
 }
 

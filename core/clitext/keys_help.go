@@ -45,19 +45,10 @@ const (
 	CmdHelpHostRm                         = "cli.help.cmd.host.rm"
 	CmdHelpHostDiscover                   = "cli.help.cmd.host.discover"
 	CmdParamDiscoverTailnetPort           = "cli.help.param.discover.tailnet_port"
-	CmdHelpUIContributions                = "cli.help.cmd.ui.contributions"
-	CmdHelpUICatalog                      = "cli.help.cmd.ui.catalog"
-	CmdHelpUIPrefsGet                     = "cli.help.cmd.ui.prefs.get"
-	CmdHelpUIPrefsSet                     = "cli.help.cmd.ui.prefs.set"
-	CmdHelpUIPrefsReset                   = "cli.help.cmd.ui.prefs.reset"
 	CmdParamUIProfile                     = "cli.help.param.ui.profile"
 	CmdParamUIRevision                    = "cli.help.param.ui.revision"
 	CmdParamUIIfRevision                  = "cli.help.param.ui.if_revision"
 	CmdParamUIResetIfRevision             = "cli.help.param.ui.reset_if_revision"
-	CmdHelpUIAppsList                     = "cli.help.cmd.ui.apps.list"
-	CmdHelpUIAppsGet                      = "cli.help.cmd.ui.apps.get"
-	CmdHelpUIAppsSet                      = "cli.help.cmd.ui.apps.set"
-	CmdHelpUIAppsDelete                   = "cli.help.cmd.ui.apps.delete"
 	CmdParamUIAppID                       = "cli.help.param.ui.app_id"
 	CmdParamUIAppDoc                      = "cli.help.param.ui.app"
 	CmdHelpSettingsDescribe               = "cli.help.cmd.settings.describe"
@@ -312,19 +303,10 @@ func helpKeys() map[Key][]string {
 		CmdHelpHostRm:                         nil,
 		CmdHelpHostDiscover:                   nil,
 		CmdParamDiscoverTailnetPort:           nil,
-		CmdHelpUIContributions:                nil,
-		CmdHelpUICatalog:                      nil,
-		CmdHelpUIPrefsGet:                     nil,
-		CmdHelpUIPrefsSet:                     nil,
-		CmdHelpUIPrefsReset:                   nil,
 		CmdParamUIProfile:                     nil,
 		CmdParamUIRevision:                    nil,
 		CmdParamUIIfRevision:                  nil,
 		CmdParamUIResetIfRevision:             nil,
-		CmdHelpUIAppsList:                     nil,
-		CmdHelpUIAppsGet:                      nil,
-		CmdHelpUIAppsSet:                      nil,
-		CmdHelpUIAppsDelete:                   nil,
 		CmdParamUIAppID:                       nil,
 		CmdParamUIAppDoc:                      nil,
 		CmdHelpSettingsDescribe:               nil,

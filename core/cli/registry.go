@@ -553,7 +553,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 	out := make([]Spec, 0, len(commands))
 	for index := range commands {
 		cmd := commands[index]
-		help, err := r.helpText(translator, cmd.Path, cmd.Help)
+		help, err := r.commandHelpText(translator, cmd)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
@@ -593,6 +593,14 @@ func (r *Registry) helpText(translator *clitext.Translator, path []string, helpK
 		key = declared
 	}
 	return translator.Render(key, r.helpParams[key])
+}
+
+func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts.Cmd) (string, error) {
+	if _, mounted := r.Index().Mounted(cmd.Path); mounted {
+		key := clitext.CommandHelpKey(cmd.Path)
+		return translator.Render(key, r.helpParams[key])
+	}
+	return r.helpText(translator, cmd.Path, cmd.Help)
 }
 
 func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.Param, error) {
@@ -635,7 +643,7 @@ func (r *Registry) Help(lang i18n.Language) (string, error) {
 				line.WriteString(" [--" + param.Name + "]")
 			}
 		}
-		help, err := r.helpText(translator, cmd.Path, cmd.Help)
+		help, err := r.commandHelpText(translator, cmd)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}

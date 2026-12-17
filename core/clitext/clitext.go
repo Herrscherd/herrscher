@@ -46,6 +46,12 @@ func DeclaredKey(raw string) (Key, error) {
 
 var sharedDeclaredKeys = sync.OnceValue(declaredKeys)
 
+// CommandHelpKey is the help key of the command at path. It is derived from the path, so a mounted command declares no
+// key of its own: the startup check verifies that every language has its text.
+func CommandHelpKey(path []string) Key {
+	return Key("cli.help.cmd." + strings.ReplaceAll(strings.Join(path, "."), "-", "_"))
+}
+
 // Params carries the named arguments of a message. Each entry fills the
 // {{.Name}} field of that name, and a count entry, named Count, selects the
 // plural form. Values are strings, booleans or integers.
@@ -87,6 +93,20 @@ func (t HostTexts) Untexted(key Key) []i18n.Language {
 		}
 	}
 	return missing
+}
+
+// DeclaredKeys returns the keys the keys files declare, by name, with their named parameters.
+func DeclaredKeys() map[string][]string {
+	out := make(map[string][]string, len(declaredKeys()))
+	for key, fields := range declaredKeys() {
+		out[string(key)] = fields
+	}
+	return out
+}
+
+// Locales returns the host catalog sources, one directory per language.
+func Locales() (fs.FS, error) {
+	return fs.Sub(locales, "locales")
 }
 
 func declaredKeys() map[Key][]string {

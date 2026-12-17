@@ -98,8 +98,8 @@ func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, boo
 	return leaf.Facts(), rest, true
 }
 
-// Check refuses, at startup, a mounted command that a listed authz path claims, and a mounted command whose keys are not
-// declared or have no text in a language of texts.
+// Check refuses, at startup, a mounted command that a listed authz path claims, and a mounted command or parameter whose
+// help key has no text in a language of texts.
 func (x CommandIndex) Check(legacy [][]string, texts clitext.HostTexts) error {
 	if err := x.checkLegacy(legacy); err != nil {
 		return err
@@ -110,7 +110,7 @@ func (x CommandIndex) Check(legacy [][]string, texts clitext.HostTexts) error {
 func (x CommandIndex) checkLegacy(legacy [][]string) error {
 	for _, spec := range x.reg.tree.Specs() {
 		for _, listed := range legacy {
-			if len(listed) <= len(spec.Path) && slices.Equal(spec.Path[:len(listed)], listed) {
+			if slices.Equal(listed, spec.Path) || strictPrefix(listed, spec.Path) {
 				return fmt.Errorf("%w %q", errDuplicateCommand, strings.Join(spec.Path, " "))
 			}
 		}
@@ -121,7 +121,7 @@ func (x CommandIndex) checkLegacy(legacy [][]string) error {
 func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 	for _, spec := range x.reg.tree.Specs() {
 		name := strings.Join(spec.Path, " ")
-		if err := checkKeyText(texts, spec.Help); err != nil {
+		if err := checkUntexted(texts, clitext.CommandHelpKey(spec.Path)); err != nil {
 			return fmt.Errorf("%q %w", name, err)
 		}
 		for _, param := range spec.Params {
@@ -141,8 +141,12 @@ func checkKeyText(texts clitext.HostTexts, raw string) error {
 	if err != nil {
 		return err
 	}
+	return checkUntexted(texts, key)
+}
+
+func checkUntexted(texts clitext.HostTexts, key clitext.Key) error {
 	if missing := texts.Untexted(key); len(missing) > 0 {
-		return fmt.Errorf("%w %q %v", errUntextKey, raw, missing)
+		return fmt.Errorf("%w %q %v", errUntextKey, key, missing)
 	}
 	return nil
 }

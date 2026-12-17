@@ -30,25 +30,21 @@ func (h *Handler) sessionOpenProjectRun(ctx context.Context, input contracts.Inp
 	if !ValidProject(project) {
 		return contracts.Result{}, &InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
 	}
-	target, found := h.st.FindProject(project)
-	if !found {
+	actor, actorErr := h.actorOfCaller(ctx)
+	if actorErr != nil {
+		return contracts.Result{}, h.projectFault(project, actorErr)
+	}
+	if h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite) != nil {
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
 	}
 	repoArg, _ := input.Lookup(repoParam)
-	repo, err := h.resolveRepo(target.Name, repoArg)
+	repo, err := h.resolveRepo(project, repoArg)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	base, _ := input.Lookup("base")
 	if baseErr := h.checkCreateBase(base); baseErr != nil {
 		return contracts.Result{}, baseErr
-	}
-	actor, actorErr := h.actorOfCaller(ctx)
-	if actorErr != nil {
-		return contracts.Result{}, h.projectFault(project, actorErr)
-	}
-	if err := h.projectFault(project, h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite)); err != nil {
-		return contracts.Result{}, err
 	}
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
 		return contracts.Result{}, err
@@ -100,9 +96,12 @@ func (h *Handler) attachSession(name, project, repo string, space workspace, act
 		previous, attachErr = h.st.AttachSessionProject(name, project, repo, space.path, space.base, actor)
 		return attachErr
 	})
+	hasProject, belongs := errors.AsType[*state.SessionHasProjectError](err)
 	switch {
 	case err == nil:
 		return previous, nil
+	case belongs:
+		return state.Session{}, h.failure(clitext.SessionHasProject, clitext.Params{clitext.ParamName: hasProject.Session, clitext.ParamProject: hasProject.Project}, ErrSessionHasProject)
 	case errors.Is(err, state.ErrRepoNotInProject):
 		return state.Session{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	case errors.Is(err, state.ErrNoProject):

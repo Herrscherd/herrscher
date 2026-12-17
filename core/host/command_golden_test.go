@@ -472,6 +472,7 @@ func goldenRefusalName(kind authz.RefusalKind) string {
 		authz.RefusalNoLevel:         "no-level",
 		authz.RefusalSessionUnnamed:  "session-unnamed",
 		authz.RefusalNoPrincipal:     "no-principal",
+		authz.RefusalAttachOther:     "attach-other",
 	}
 	return names[kind]
 }

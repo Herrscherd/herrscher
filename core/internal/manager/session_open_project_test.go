@@ -110,7 +110,7 @@ func TestSessionOpenProjectRefusesAReadOnlyMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := h.sessionOpenProjectRun(asPrincipal("chat:2"), args("name", "alpha", "project", "shop"))
-	if !errors.Is(err, state.ErrProjectRole) {
+	if _, notFound := errors.AsType[*ProjectNotFoundError](err); !notFound {
 		t.Fatalf("a read-only member must not open a project: got %v", err)
 	}
 	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
@@ -124,11 +124,46 @@ func TestSessionOpenProjectRefusesAnAgentWhosePersonReadsTheProject(t *testing.T
 		t.Fatal(err)
 	}
 	_, err := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "shop"))
-	if !errors.Is(err, state.ErrProjectRole) {
+	if _, notFound := errors.AsType[*ProjectNotFoundError](err); !notFound {
 		t.Fatalf("an agent must open a project with the role of its person, who only reads it: got %v", err)
 	}
 	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
 		t.Fatalf("refused open-project by an agent changed the session to project %q", sess.Project)
+	}
+}
+
+func TestSessionOpenProjectAnswersAMissingProjectLikeAForbiddenOne(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, forbidden := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "shop"))
+	_, missing := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "nowhere"))
+	if forbidden == nil || missing == nil {
+		t.Fatalf("both attaches must be refused: forbidden=%v missing=%v", forbidden, missing)
+	}
+	if forbidden.Error() != (&ProjectNotFoundError{Name: "shop"}).Error() || missing.Error() != (&ProjectNotFoundError{Name: "nowhere"}).Error() {
+		t.Fatalf("a project the agent cannot write answers %q and a missing one %q, want the same not-found answer", forbidden, missing)
+	}
+	if _, ok := errors.AsType[*ProjectNotFoundError](forbidden); !ok {
+		t.Fatalf("forbidden attach answered %T, want ProjectNotFoundError", forbidden)
+	}
+	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
+		t.Fatalf("refused open-project changed the session to project %q", sess.Project)
+	}
+}
+
+func TestAttachSessionRefusesASessionThatJoinedAProjectMeanwhile(t *testing.T) {
+	f := newHomeFixture(t)
+	if _, err := f.h.sessionOpenProjectRun(localCtx(), args("name", "demo", "project", "lib")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.h.attachSession("demo", "lib", "api", workspace{path: "/ws/api/other", base: "main"}, state.Actor{})
+	if !errors.Is(err, ErrSessionHasProject) {
+		t.Fatalf("err = %v, want ErrSessionHasProject", err)
+	}
+	if sess, _ := f.st.FindSession("demo"); sess.Worktree != f.wt.path {
+		t.Fatalf("a second attach moved the session to worktree %q", sess.Worktree)
 	}
 }
 

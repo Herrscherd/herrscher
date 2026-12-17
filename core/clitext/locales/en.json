@@ -10097,6 +10097,11 @@
     "other": "herrscher: `{{.Verb}}` names session \"{{.Session}}\", and you are session \"{{.OwnSession}}\". A session reaches itself and the sessions it delegated, nothing else."
   },
   {
+    "id": "cli.host.fault.refusal_attach_other",
+    "description": "Error of a host command: a session asks to attach another session to a project; names the verb and both sessions",
+    "other": "herrscher: `{{.Verb}}` names session \"{{.Session}}\", and you are session \"{{.OwnSession}}\". A session attaches only itself to a project, never another session, not even one it delegated."
+  },
+  {
     "id": "cli.host.fault.refusal_other_person",
     "description": "Error of a host command: an identity acts on a session that belongs to another person; names the verb, the session, its owner, the identity and the person it acts for",
     "other": "herrscher: `{{.Verb}}` names session \"{{.Session}}\", which belongs to \"{{.Owner}}\", and {{.Principal}} acts for \"{{.Person}}\"."
@@ -11995,6 +12000,11 @@
     "id": "cli.state.err.mcp_server_exists",
     "description": "Message of the state failure ErrMCPServerExists, rendered at the operator boundary",
     "other": "the MCP server is already registered"
+  },
+  {
+    "id": "cli.state.err.session_has_project",
+    "description": "Message of the state failure ErrSessionHasProject, rendered at the operator boundary",
+    "other": "the session already belongs to a project"
   },
   {
     "id": "cli.state.err.project_unknown",

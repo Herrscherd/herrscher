@@ -345,6 +345,8 @@ const (
 	RefusalSessionUnnamed
 	// RefusalNoPrincipal is a call that names no identity and asks for a verb that changes something.
 	RefusalNoPrincipal
+	// RefusalAttachOther is a session asking to attach another session to a project, even one it delegated: only its own session is attached by it.
+	RefusalAttachOther
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -571,6 +573,9 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	}
 	if levelRefused(req, holder) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: req.Access.Level}
+	}
+	if req.Principal.Session != "" && verb == attachProject && req.Subject.Session != req.Principal.Session {
+		return false, Refusal{Kind: RefusalAttachOther, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}

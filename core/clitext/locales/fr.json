@@ -10082,6 +10082,11 @@
     "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », et vous êtes la session « {{.OwnSession}} ». Une session n'atteint qu'elle-même et les sessions qu'elle a déléguées, rien d'autre."
   },
   {
+    "id": "cli.host.fault.refusal_attach_other",
+    "description": "Erreur d'une commande de l'hôte : une session demande à rattacher une autre session à un projet ; nomme le verbe et les deux sessions",
+    "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », et vous êtes la session « {{.OwnSession}} ». Une session ne rattache qu'elle-même à un projet, jamais une autre session, même une qu'elle a déléguée."
+  },
+  {
     "id": "cli.host.fault.refusal_other_person",
     "description": "Erreur d'une commande de l'hôte : une identité agit sur une session qui appartient à une autre personne ; nomme le verbe, la session, son propriétaire, l'identité et la personne pour laquelle elle agit",
     "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », qui appartient à « {{.Owner}} », et {{.Principal}} agit pour « {{.Person}} »."
@@ -11995,6 +12000,11 @@
     "id": "cli.state.err.mcp_server_exists",
     "description": "Message of the state failure ErrMCPServerExists, rendered at the operator boundary",
     "other": "le serveur MCP est déjà enregistré"
+  },
+  {
+    "id": "cli.state.err.session_has_project",
+    "description": "Message of the state failure ErrSessionHasProject, rendered at the operator boundary",
+    "other": "la session appartient déjà à un projet"
   },
   {
     "id": "cli.state.err.project_unknown",

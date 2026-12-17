@@ -1,9 +1,29 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 )
+
+// ErrSessionHasProject reports an attach aimed at a session that already belongs to a project.
+var ErrSessionHasProject = errors.New("the session already belongs to a project")
+
+// SessionHasProjectError names the session and the project it already belongs to.
+type SessionHasProjectError struct {
+	Session string
+	Project string
+}
+
+// Error names the session and the project it already belongs to.
+func (e *SessionHasProjectError) Error() string {
+	return fmt.Sprintf("%s: %q in %q", ErrSessionHasProject, e.Session, e.Project)
+}
+
+// Is matches ErrSessionHasProject, so callers can test the sentinel without the project.
+func (e *SessionHasProjectError) Is(target error) bool {
+	return target == ErrSessionHasProject
+}
 
 // AttachSessionProject gives the named session its project, repository, worktree and base in one save, and clears
 // its scratch flag. It requires the write role on the project and returns the record it replaced, so a caller can
@@ -14,6 +34,9 @@ func (s *State) AttachSessionProject(name, project, repo, path, base string, act
 	idx, ok := s.sessionIndexLocked(name)
 	if !ok {
 		return Session{}, fmt.Errorf("%w: %q", errNoSession, name)
+	}
+	if current := s.Sessions[idx].Project; current != "" {
+		return Session{}, &SessionHasProjectError{Session: name, Project: current}
 	}
 	pidx, ok := s.projectIndexLocked(project)
 	if !ok {

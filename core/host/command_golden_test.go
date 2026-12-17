@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -151,7 +152,65 @@ func commandGolden(t *testing.T) string {
 	for _, args := range goldenRouteInputs() {
 		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), goldenRouteTarget(args))
 	}
+	for _, line := range goldenDispatchLines(t, reg, keys, paths) {
+		fmt.Fprintln(&b, line)
+	}
 	return b.String()
+}
+
+type dispatchProbe struct {
+	ran         bool
+	restarter   bool
+	forker      bool
+	seedRuntime bool
+}
+
+func (p *dispatchProbe) install(reg *cli.Registry) {
+	reg.Intercept(nil, func(contracts.Cmd, cli.Runner) cli.Runner {
+		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			p.ran = true
+			_, p.restarter = restarterFrom(ctx)
+			_, p.forker = forkerFrom(ctx)
+			p.seedRuntime = ctx.Value(oneShotSeedRuntimeKey{}) != nil
+			return contracts.DataResult("golden"), nil
+		}
+	})
+}
+
+func goldenDispatchLines(t *testing.T, reg *cli.Registry, keys []string, paths map[string][]string) []string {
+	t.Helper()
+	probe := &dispatchProbe{}
+	probe.install(reg)
+	h := authzHubOver(t, authzState(t, nil, nil), reg)
+	ctx := WithLocalOperator(context.Background())
+	messages := clitext.NewMessages()
+	var lines []string
+	for _, key := range keys {
+		*probe = dispatchProbe{}
+		_, err := h.Dispatch(ctx, paths[key])
+		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\tforker=%t\tseed_runtime=%t\terr=%s",
+			key, probe.ran, probe.restarter, probe.forker, probe.seedRuntime, goldenErrorType(err)))
+		*probe = dispatchProbe{}
+		bogus := append(slices.Clone(paths[key]), "--golden-unknown-flag")
+		_, err = h.Dispatch(ctx, bogus)
+		lines = append(lines, fmt.Sprintf("usage\t%s\tran=%t\ten=%s\tfr=%s",
+			key, probe.ran, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
+	}
+	return lines
+}
+
+func goldenErrorType(err error) string {
+	if err == nil {
+		return "-"
+	}
+	return fmt.Sprintf("%T", err)
+}
+
+func goldenUsageText(messages *clitext.Messages, err error, lang i18n.Language) string {
+	if err == nil {
+		return "-"
+	}
+	return strings.ReplaceAll(cli.Localize(messages, err, lang).Error(), "\n", " | ")
 }
 
 func goldenNodeLine(reg *cli.Registry, key string, cmd contracts.Cmd, path []string) string {

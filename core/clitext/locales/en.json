@@ -10114,7 +10114,7 @@
   {
     "id": "cli.host.fault.refusal_session_create",
     "description": "Error of a host command: a session asks to open a session, which it must delegate instead; names the verb and tells the model how to delegate",
-    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent>` and the task: the worker that opens runs a registered agent, so it answers to a policy the way you do."
+    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent> -> <mission>`: the worker that opens runs a registered agent, so it answers to a policy the way you do."
   },
   {
     "id": "cli.host.fault.refusal_session_alone",

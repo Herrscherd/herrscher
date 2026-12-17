@@ -17,6 +17,7 @@ func TestParseHandoff(t *testing.T) {
 		{"empty task", "⟢ handoff: scripter -> ", "", "", false},
 		{"missing separator", "⟢ handoff: scripter finir", "", "", false},
 		{"mission keeps arrows", "⟢ handoff: scripter -> corrige a -> b", "scripter", "corrige a -> b", true},
+		{"no spaces around separator", "⟢ handoff: scripter->tâche", "scripter", "tâche", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

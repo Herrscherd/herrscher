@@ -37,8 +37,8 @@ func TestSessionDelegateForwardsTheCallerAndReportsTheWorker(t *testing.T) {
 	if len(rc.delegates) != 1 || rc.delegates[0] != want {
 		t.Fatalf("Delegate requests = %+v, want [%+v]", rc.delegates, want)
 	}
-	reply, _ := res.Data().(string)
-	if !strings.Contains(reply, "scripter-w") {
+	reply, isText := res.Data().(string)
+	if !isText || !strings.Contains(reply, "scripter-w") {
 		t.Fatalf("reply = %q, want the worker session named", reply)
 	}
 }
@@ -103,6 +103,7 @@ func TestSessionCoordinationKeepsTheCoordinatorRefusal(t *testing.T) {
 
 type refusingMergeCoord struct {
 	*recordingCoord
+
 	err error
 }
 
@@ -122,6 +123,7 @@ func TestSessionCoordinationRefusesAHumanMemberWithoutASession(t *testing.T) {
 
 type reentrantSealCoord struct {
 	*recordingCoord
+
 	h *hub
 }
 

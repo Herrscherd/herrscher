@@ -12162,11 +12162,6 @@
     "other": "cette commande s'exécute depuis une session agent : la session qui l'appelle est le lead ou le worker qu'elle représente"
   },
   {
-    "id": "cli.host.fault.coordination_unavailable",
-    "description": "Erreur d'une commande de coordination sans coordinateur câblé",
-    "other": "la coordination de sessions n'est pas disponible sur cet hôte"
-  },
-  {
     "id": "cli.host.fault.coordination_expect",
     "description": "Erreur de --expected non numérique dans session seal",
     "other": "--expected doit être un nombre entier de workers"

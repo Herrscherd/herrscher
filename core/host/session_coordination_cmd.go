@@ -26,25 +26,22 @@ const (
 	paramExpect  = "expected"
 )
 
-var coordinationVerbs = map[string]bool{
-	verbDelegate: true,
-	verbFanout:   true,
-	verbRoute:    true,
-	verbSeal:     true,
-	verbMerge:    true,
-	verbDone:     true,
-	verbRelay:    true,
+func isCoordinationVerb(verb string) bool {
+	switch verb {
+	case verbDelegate, verbFanout, verbRoute, verbSeal, verbMerge, verbDone, verbRelay:
+		return true
+	}
+	return false
 }
 
 var (
 	errCoordinationNoCaller      = localized.NewSentinel(clitext.HostFaultCoordinationNoCaller, "this command runs from an agent session: the session that calls it is the lead or the worker it speaks for")
-	errCoordinationUnavailable   = localized.NewSentinel(clitext.HostFaultCoordinationUnavailable, "session coordination is not available on this host")
 	errCoordinationExpectNumber  = localized.NewSentinel(clitext.HostFaultCoordinationExpect, "--expected must be a whole number of workers")
 	errCoordinationNoCoordinator = localized.NewSentinel(clitext.HostFaultCoordinationNoCoordinator, "no coordinator is wired on this host")
 )
 
 func isSessionCoordinationCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && coordinationVerbs[args[1]]
+	return len(args) >= 2 && args[0] == nsSession && isCoordinationVerb(args[1])
 }
 
 type coordinationVerbDeps struct {
@@ -64,7 +61,7 @@ func (d coordinationVerbDeps) text(key messageKey, params map[string]any) string
 	return d.messages.text(i18n.English, key, params)
 }
 
-func (d coordinationVerbDeps) call(ctx context.Context, do func(coord contracts.Coordinator, from string) (string, error)) (string, error) {
+func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contracts.Coordinator, from string) (string, error)) (string, error) {
 	from := principalOf(ctx).Session
 	if from == "" {
 		return "", errCoordinationNoCaller
@@ -73,7 +70,7 @@ func (d coordinationVerbDeps) call(ctx context.Context, do func(coord contracts.
 	if err != nil {
 		return "", err
 	}
-	return do(coord, from)
+	return handle(coord, from)
 }
 
 func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cliMessages *clitext.Messages, seedCoord *coordinatorSlot) {
@@ -94,15 +91,15 @@ func sessionDelegateVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				target, err := coord.Delegate(ctx, contracts.DelegateRequest{
-					FromSession: from, ToAgent: in.Get(paramAgent), Task: in.Get(paramTask), Role: in.Get(paramRole),
+					FromSession: from, ToAgent: input.Get(paramAgent), Task: input.Get(paramTask), Role: input.Get(paramRole),
 				})
 				if err != nil {
 					return "", wrapHost(deps.messages, err, msgCoordinationDelegateRefused, nil)
 				}
-				return deps.text(msgCoordinationRouted, map[string]any{agentParam: in.Get(paramAgent), "Session": target}), nil
+				return deps.text(msgCoordinationRouted, map[string]any{agentParam: input.Get(paramAgent), sessionParam: target}), nil
 			})
 		}))
 }
@@ -113,10 +110,10 @@ func sessionFanoutVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Help(clitext.CmdHelpSessionFanout).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				spawned, err := coord.FanOut(ctx, contracts.FanOutRequest{
-					FromSession: from, ToAgent: in.Get(paramAgent), Tasks: in.Rest, Role: in.Get(paramRole),
+					FromSession: from, ToAgent: input.Get(paramAgent), Tasks: input.Rest, Role: input.Get(paramRole),
 				})
 				if err != nil {
 					return "", wrapHost(deps.messages, err, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)})
@@ -132,15 +129,15 @@ func sessionRouteVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Help(clitext.CmdHelpSessionRoute).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				agent, session, err := coord.Route(ctx, contracts.RouteRequest{
-					FromSession: from, Task: in.Get(paramTask), Role: in.Get(paramRole),
+					FromSession: from, Task: input.Get(paramTask), Role: input.Get(paramRole),
 				})
 				if err != nil {
 					return "", wrapHost(deps.messages, err, msgCoordinationRouteRefused, nil)
 				}
-				return deps.text(msgCoordinationRouted, map[string]any{agentParam: agent, "Session": session}), nil
+				return deps.text(msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session}), nil
 			})
 		}))
 }
@@ -150,8 +147,8 @@ func sessionSealVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeal).
 		Param(paramExpect, clitext.CmdParamSessionCoordExpected, true).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
-			expected, err := strconv.Atoi(in.Get(paramExpect))
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
+			expected, err := strconv.Atoi(input.Get(paramExpect))
 			if err != nil {
 				return "", errCoordinationExpectNumber
 			}
@@ -169,9 +166,9 @@ func sessionMergeVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionMerge).
 		Param(paramWorker, clitext.CmdParamSessionCoordWorker, true).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
-				lead, err := coord.Merge(ctx, contracts.MergeRequest{FromSession: from, Worker: in.Get(paramWorker)})
+				lead, err := coord.Merge(ctx, contracts.MergeRequest{FromSession: from, Worker: input.Get(paramWorker)})
 				if err != nil {
 					return "", wrapHost(deps.messages, err, msgCoordinationMergeRefused, nil)
 				}
@@ -185,9 +182,9 @@ func sessionDoneVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionDone).
 		Param(paramSummary, clitext.CmdParamSessionCoordSummary, true).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
-				parent, err := coord.Report(ctx, contracts.ReportRequest{FromSession: from, Summary: in.Get(paramSummary)})
+				parent, err := coord.Report(ctx, contracts.ReportRequest{FromSession: from, Summary: input.Get(paramSummary)})
 				if err != nil {
 					return "", wrapHost(deps.messages, err, msgCoordinationReportRefused, nil)
 				}
@@ -202,15 +199,15 @@ func sessionRelayVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Help(clitext.CmdHelpSessionRelay).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
-		Do(cli.Handler(func(ctx context.Context, in contracts.Input) (string, error) {
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				session, err := coord.Handoff(ctx, contracts.HandoffRequest{
-					FromSession: from, ToAgent: in.Get(paramAgent), Task: in.Get(paramTask),
+					FromSession: from, ToAgent: input.Get(paramAgent), Task: input.Get(paramTask),
 				})
 				if err != nil {
 					return "", wrapHost(deps.messages, err, msgCoordinationHandoffRefused, nil)
 				}
-				return deps.text(msgCoordinationRouted, map[string]any{agentParam: in.Get(paramAgent), "Session": session}), nil
+				return deps.text(msgCoordinationRouted, map[string]any{agentParam: input.Get(paramAgent), sessionParam: session}), nil
 			})
 		}))
 }

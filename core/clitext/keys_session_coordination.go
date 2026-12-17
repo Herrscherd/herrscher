@@ -1,8 +1,8 @@
 package clitext
 
+// Help and error keys of the session coordination verbs.
 const (
 	HostFaultCoordinationNoCaller      = "cli.host.fault.coordination_no_caller"
-	HostFaultCoordinationUnavailable   = "cli.host.fault.coordination_unavailable"
 	HostFaultCoordinationExpect        = "cli.host.fault.coordination_expect"
 	HostFaultCoordinationNoCoordinator = "cli.host.fault.coordination_no_coordinator"
 	CmdHelpSessionDelegate             = "cli.help.cmd.session.delegate"
@@ -23,7 +23,6 @@ const (
 func coordinationKeys() map[Key][]string {
 	return map[Key][]string{
 		HostFaultCoordinationNoCaller:      nil,
-		HostFaultCoordinationUnavailable:   nil,
 		HostFaultCoordinationExpect:        nil,
 		HostFaultCoordinationNoCoordinator: nil,
 		CmdHelpSessionDelegate:             nil,

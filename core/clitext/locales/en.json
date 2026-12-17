@@ -10062,6 +10062,16 @@
     "other": "an identity such as chat:189234, chat:5521, device:laptop-7f2c or local"
   },
   {
+    "id": "cli.tree.fault.key_missing",
+    "description": "Error of the command tree: a mounted command has no declared help key",
+    "other": "a mounted command has no declared help key"
+  },
+  {
+    "id": "cli.tree.fault.key_text",
+    "description": "Error of the command tree: a help key of a mounted command has no text in every language",
+    "other": "a help key of a mounted command has no text in every language"
+  },
+  {
     "id": "cli.host.fault.identity_unlinked",
     "description": "Error of a host command: the identity holds no person",
     "other": "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`"

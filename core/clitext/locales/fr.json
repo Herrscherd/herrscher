@@ -10047,6 +10047,16 @@
     "other": "une identité comme chat:189234, chat:5521, device:laptop-7f2c ou local"
   },
   {
+    "id": "cli.tree.fault.key_missing",
+    "description": "Erreur de l'arbre de commandes : une commande montée n'a aucune clé d'aide déclarée",
+    "other": "une commande montée n'a aucune clé d'aide déclarée"
+  },
+  {
+    "id": "cli.tree.fault.key_text",
+    "description": "Erreur de l'arbre de commandes : une clé d'aide d'une commande montée n'a pas de texte dans chaque langue",
+    "other": "une clé d'aide d'une commande montée n'a pas de texte dans chaque langue"
+  },
+  {
     "id": "cli.host.fault.identity_unlinked",
     "description": "Erreur d'une commande de l'hôte : l'identité n'a aucune personne",
     "other": "herrscher : cette identité n'est liée à aucune personne, elle n'agit donc pour personne ; liez-la avec `herrscher person link <personne> <identité>`"

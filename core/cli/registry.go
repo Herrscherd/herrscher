@@ -16,6 +16,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
@@ -26,6 +27,8 @@ var (
 	errUnknownFlag      = errors.New("unknown flag")
 	errFlagNeedsValue   = errors.New("needs a value")
 	errTreeArguments    = errors.New("cli: arguments of a mounted command cannot be parsed yet")
+	errMissingKey       = localized.NewSentinel(clitext.CliTreeFaultKeyMissing, "a mounted command has no declared help key")
+	errUntextKey        = localized.NewSentinel(clitext.CliTreeFaultKeyText, "a help key of a mounted command has no text in every language")
 )
 
 // Registry holds the commands a process can run, keyed by their verb path.

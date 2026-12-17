@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,11 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-)
-
-var (
-	errMissingKey = errors.New("cli: mounted command without a declared help key")
-	errUntextKey  = errors.New("cli: mounted command key without text")
 )
 
 // CommandIndex is the one resolver of the host: it reads the mounted tree, then the registry.
@@ -74,11 +68,11 @@ func (x CommandIndex) Check(legacy [][]string) error {
 			}
 		}
 		if err := checkKeyText(spec.Help); err != nil {
-			return fmt.Errorf("command %q: %w", name, err)
+			return fmt.Errorf("%q %w", name, err)
 		}
 		for _, param := range spec.Params {
 			if err := checkKeyText(param.Help); err != nil {
-				return fmt.Errorf("command %q, param %s: %w", name, param.Name, err)
+				return fmt.Errorf("%q %q %w", name, param.Name, err)
 			}
 		}
 	}
@@ -98,7 +92,7 @@ func checkKeyText(raw string) error {
 		return err
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("%w %q in %v", errUntextKey, raw, missing)
+		return fmt.Errorf("%w %q %v", errUntextKey, raw, missing)
 	}
 	return nil
 }

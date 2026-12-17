@@ -174,6 +174,8 @@ const (
 	HostAgentListHeader             = "cli.host.agent.list_header"
 	HostPersonAdded                 = "cli.host.person.added"
 	HostFaultIdentityUnlinked       = "cli.host.fault.identity_unlinked"
+	CliTreeFaultKeyMissing          = "cli.tree.fault.key_missing"
+	CliTreeFaultKeyText             = "cli.tree.fault.key_text"
 	HostFaultPersonIDMissing        = "cli.host.fault.person_id_missing"
 	HostFaultPersonOperator         = "cli.host.fault.person_operator"
 	HostFaultApprovalPerson         = "cli.host.fault.approval_person"
@@ -259,6 +261,8 @@ func hostKeys() map[Key][]string {
 		HostRoleNone:                    nil,
 		HostPersonAdded:                 {ParamID},
 		HostFaultIdentityUnlinked:       nil,
+		CliTreeFaultKeyMissing:          nil,
+		CliTreeFaultKeyText:             nil,
 		HostFaultPersonIDMissing:        nil,
 		HostFaultPersonOperator:         nil,
 		HostFaultApprovalPerson:         {ParamPerson},

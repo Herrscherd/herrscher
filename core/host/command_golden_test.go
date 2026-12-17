@@ -717,15 +717,26 @@ func goldenRefusalLines(t *testing.T) []string {
 	return lines
 }
 
+func goldenRefusalLineFor(line, name string, lang i18n.Language) bool {
+	fields := strings.Split(line, "\t")
+	return len(fields) >= 4 && fields[0] == "refusal" && fields[1] == name && fields[3] == lang.String()
+}
+
 func TestEveryRecognizedRefusalSentinelHasAGoldenLine(t *testing.T) {
-	lines := goldenRefusalLines(t)
+	raw, err := os.ReadFile(commandGoldenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden := strings.Split(string(raw), "\n")
 	for _, sentinel := range accessRefusalSentinels() {
 		if !isAccessRefusal(sentinel) {
 			t.Errorf("%v is listed as an access refusal but isAccessRefusal does not recognize it", sentinel)
 		}
-		prefix := "refusal\t" + refusalSentinelName(t, sentinel) + "\t"
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, prefix) }) {
-			t.Errorf("recognized refusal %v has no golden refusal line", sentinel)
+		name := refusalSentinelName(t, sentinel)
+		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+			if !slices.ContainsFunc(golden, func(line string) bool { return goldenRefusalLineFor(line, name, lang) }) {
+				t.Errorf("recognized refusal %v has no %s refusal line in %s", sentinel, lang, commandGoldenFile)
+			}
 		}
 	}
 }

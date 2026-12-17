@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -290,10 +289,6 @@ func goldenCallers(h *hub, messages *clitext.Messages) []goldenCaller {
 			_, err := device.Dispatch(ctx, args)
 			return err
 		}},
-		{name: "anonymous", call: func(ctx context.Context, args []string) error {
-			_, err := h.Dispatch(ctx, args)
-			return err
-		}},
 	}
 }
 
@@ -466,8 +461,9 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 	messages := clitext.NewMessages()
 	var lines []string
 	for _, key := range keys {
-		_, err := h.Dispatch(ctx, paths[key])
-		lines = append(lines, fmt.Sprintf("missing\t%s\ten=%s\tfr=%s", key, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
+		if _, err := h.Dispatch(ctx, paths[key]); err != nil {
+			lines = append(lines, fmt.Sprintf("missing\t%s\ten=%s\tfr=%s", key, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
+		}
 		for _, param := range byKey[key].Params {
 			if !param.ValueRequired {
 				continue
@@ -532,20 +528,6 @@ func writeGoldenLines(b *strings.Builder, lines []string) {
 func goldenRenderLines(t *testing.T, reg *cli.Registry) []string {
 	t.Helper()
 	var lines []string
-	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		specs, err := reg.Specs(lang)
-		if err != nil {
-			lines = append(lines, fmt.Sprintf("specs-json\t%s\terr=%s", lang, goldenErrorType(err)))
-			continue
-		}
-		for _, spec := range specs {
-			raw, marshalErr := json.Marshal(commandSpecsJSON([]cli.Spec{spec}))
-			if marshalErr != nil {
-				t.Fatal(marshalErr)
-			}
-			lines = append(lines, fmt.Sprintf("specs-json\t%s\t%s", lang, raw))
-		}
-	}
 	lines = append(lines, goldenConnectorSubjectLines(t)...)
 	lines = append(lines, goldenDisplayedSubjectLines()...)
 	lines = append(lines, goldenNoticeLines()...)

@@ -35,6 +35,10 @@ func kindCapabilities() blockKind {
 	return blockKind{opening: "<capabilities>", closing: "</capabilities>", bytes: capabilitiesBytes}
 }
 
+func kindDelegation() blockKind {
+	return blockKind{opening: "<delegation>", closing: "</delegation>", bytes: delegationBytes}
+}
+
 func kindIdentity() blockKind {
 	return blockKind{opening: "<user>", closing: "</user>", bytes: identityBytes}
 }

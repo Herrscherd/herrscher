@@ -21,9 +21,10 @@ make its own turn's reply go unposted, with `discord user dm` and
 
 A session created without a project (no `--project` and no clone) works in a
 neutral scratch folder under the daemon's workspace: it has no git worktree and no
-repository checked out, and its banner says so. The person attaches it to a project
-later from their own shell with `herrscher session open-project --name <session> --project <project>`
-(a session agent cannot run it on itself),
+repository checked out, and its banner says so. Its agent attaches it to a project
+itself, choosing the project from `herrscher project list --json`, with
+`herrscher session open-project --name <session> --project <project>`; the person can
+also run the same command from their own shell,
 which creates the worktree of the repository (`--repo` when the project holds several,
 `--base` for the starting ref), removes the scratch folder, restarts the agent and
 re-delivers the conversation. The change is refused on a session that already has a

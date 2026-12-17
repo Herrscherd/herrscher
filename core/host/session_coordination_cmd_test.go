@@ -553,6 +553,7 @@ func eventsJSON(t *testing.T, events []contracts.Event) string {
 
 type mergeDeadlineCoord struct {
 	recordingCoord
+
 	deadline time.Time
 	bounded  bool
 }

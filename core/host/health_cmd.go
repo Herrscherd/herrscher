@@ -10,20 +10,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-func healthVerb(source *healthSource) (contracts.Cmd, error) {
-	return contracts.New("health").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpHealth).
+const healthName = "health"
+
+func healthNode(source *healthSource) (contracts.LeafNode, error) {
+	name, err := contracts.ParseName(healthName)
+	if err != nil {
+		return contracts.LeafNode{}, err
+	}
+	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		snapshot, err := source.run(ctx, in.Bool(healthParamDeep), in.Get(healthParamOrigin), in.Bool(healthParamWatch))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		raw, encodeErr := health.Encode(snapshot)
+		return cli.Data(string(raw), encodeErr)
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Stewards(contracts.SessionAll).Reach(contracts.UIReachAll()).
 		Param(healthParamDeep, clitext.CmdHelpHealthDeep, false).
 		Param(healthParamOrigin, clitext.CmdHelpHealthRepo, false).
-		Param(healthParamWatch, clitext.CmdHelpHealthWatch, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			snapshot, err := source.run(ctx, in.Bool(healthParamDeep), in.Get(healthParamOrigin), in.Bool(healthParamWatch))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			raw, encodeErr := health.Encode(snapshot)
-			return cli.Data(string(raw), encodeErr)
-		})
+		Param(healthParamWatch, clitext.CmdHelpHealthWatch, false), nil
 }
 
 const (

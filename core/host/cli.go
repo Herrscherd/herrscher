@@ -69,6 +69,24 @@ func connectorClasses(hosted *connectorHost, options Options, extra []contracts.
 	return verbClasses(hosted, options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 }
 
+func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
+	var verbs cli.Declared
+	verbs.All(fileVerbs(sessions.cliMessages, options, notices))
+	verbs.Extend(options.HostCommands)
+	verbs.Add(memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get))
+	verbs.Add(whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState))
+	verbs.Add(commandsVerb(sessions.cliMessages, options.live.Get, reg))
+	verbs.Add(usageVerb(options.usage))
+	if err := verbs.AddTo(reg); err != nil {
+		return err
+	}
+	healthLeaf, err := healthNode(options.health)
+	if err != nil {
+		return err
+	}
+	return reg.Mount(contracts.Native(), healthLeaf)
+}
+
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
@@ -153,19 +171,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	{
-		var verbs cli.Declared
-		verbs.All(fileVerbs(sessions.cliMessages, options, notices))
-		verbs.Extend(options.HostCommands)
-		verbs.Add(memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get))
-		verbs.Add(whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState))
-		verbs.Add(commandsVerb(sessions.cliMessages, options.live.Get, reg))
-		verbs.Add(healthVerb(options.health))
-		verbs.Add(usageVerb(options.usage))
-		err = verbs.AddTo(reg)
-		if err != nil {
-			return nil, hostDeps{}, err
-		}
+	err = addReadVerbs(reg, sessions, options, hostState, notices)
+	if err != nil {
+		return nil, hostDeps{}, err
 	}
 	var hosted *connectorHost
 	uiNode, uiRejected, err := uiFamilyNode(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))

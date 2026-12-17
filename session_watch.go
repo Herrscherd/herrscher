@@ -318,6 +318,9 @@ func (p *watchView) render(event *host.DaemonEvent) error {
 		_, err := io.WriteString(p.out, event.Text)
 		return err
 	case eventwire.EventStatus:
+		if event.Text == "" {
+			return nil
+		}
 		return p.line(clitext.SessionWatchStatus, clitext.Params{clitext.ParamMessage: event.Text})
 	case eventwire.EventSubagent:
 		if event.Subagent == nil {

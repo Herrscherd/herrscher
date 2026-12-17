@@ -2,9 +2,9 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -41,7 +41,6 @@ func (r *coordinationNotices) all() []contracts.Event {
 
 type coordinationHarness struct {
 	reg    *cli.Registry
-	ctx    context.Context
 	events *coordinationNotices
 }
 
@@ -54,14 +53,17 @@ func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions 
 	if err := verbs.AddTo(reg); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("lead"))
-	return coordinationHarness{reg: reg, ctx: ctx, events: events}
+	return coordinationHarness{reg: reg, events: events}
+}
+
+func (h coordinationHarness) ctx(t *testing.T) context.Context {
+	return context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("lead"))
 }
 
 func coordinationRegistry(t *testing.T, coord contracts.Coordinator) (*cli.Registry, context.Context) {
 	t.Helper()
 	h := newCoordinationHarness(t, coord, nil, fixedLanguageSource(i18n.English))
-	return h.reg, h.ctx
+	return h.reg, h.ctx(t)
 }
 
 type frenchCallerSessions struct{}
@@ -72,6 +74,7 @@ func (frenchCallerSessions) FindSession(name string) (state.Session, bool) {
 
 type failingCoord struct {
 	*recordingCoord
+
 	spawned []string
 	err     error
 }
@@ -106,6 +109,7 @@ func (f failingCoord) Handoff(context.Context, contracts.HandoffRequest) (string
 
 type overlapMergeCoord struct {
 	*recordingCoord
+
 	active atomic.Int32
 	peak   atomic.Int32
 }
@@ -141,11 +145,11 @@ func TestSessionDelegateForwardsTheCallerAndReportsTheWorker(t *testing.T) {
 
 func TestSessionDelegateReportsInTheCallerLanguage(t *testing.T) {
 	h := newCoordinationHarness(t, &recordingCoord{}, frenchCallerSessions{}, fixedLanguageSource(i18n.English))
-	res, err := h.reg.Run(h.ctx, []string{nsSession, verbDelegate}, contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "lis le dépôt"}})
+	res, err := h.reg.Run(h.ctx(t), []string{nsSession, verbDelegate}, contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "lis le dépôt"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reply, _ := res.Data().(string); reply != "routé vers scripter : scripter-w" {
+	if reply, ok := res.Data().(string); !ok || reply != "routé vers scripter : scripter-w" {
 		t.Fatalf("reply = %q, want the French success text of the caller session", reply)
 	}
 }
@@ -281,12 +285,12 @@ func TestSessionCoordinationPublishesTheCommandEvents(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newCoordinationHarness(t, tc.coord, nil, fixedLanguageSource(i18n.English))
-			_, err := h.reg.Run(h.ctx, []string{nsSession, tc.verb}, tc.input)
+			_, err := h.reg.Run(h.ctx(t), []string{nsSession, tc.verb}, tc.input)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("err = %v, want an error: %t", err, tc.wantErr)
 			}
-			if got := h.events.all(); !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("events = %+v, want %+v", got, tc.want)
+			if got, want := eventsJSON(t, h.events.all()), eventsJSON(t, tc.want); got != want {
+				t.Fatalf("events = %s, want %s", got, want)
 			}
 		})
 	}
@@ -354,7 +358,7 @@ func TestSessionMergeSendsTheCallerAndTheWorkerAndReportsTheLead(t *testing.T) {
 	if len(rc.merges) != 1 || rc.merges[0] != want {
 		t.Fatalf("Merge requests = %+v, want [%+v]", rc.merges, want)
 	}
-	if reply, _ := res.Data().(string); reply != "merge handled for lead" {
+	if reply, ok := res.Data().(string); !ok || reply != "merge handled for lead" {
 		t.Fatalf("reply = %q, want the merged text naming the lead", reply)
 	}
 }
@@ -370,7 +374,7 @@ func TestSessionDoneSendsTheCallerAndTheSummaryAndReportsTheParent(t *testing.T)
 	if len(rc.reports) != 1 || rc.reports[0] != want {
 		t.Fatalf("Report requests = %+v, want [%+v]", rc.reports, want)
 	}
-	if reply, _ := res.Data().(string); reply != "report delivered to lead" {
+	if reply, ok := res.Data().(string); !ok || reply != "report delivered to lead" {
 		t.Fatalf("reply = %q, want the delivery text naming the parent", reply)
 	}
 }
@@ -381,7 +385,7 @@ func TestSessionMergeVerbsNeverOverlap(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
-			if _, err := h.reg.Run(h.ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}}); err != nil {
+			if _, err := h.reg.Run(h.ctx(t), []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}}); err != nil {
 				t.Error(err)
 			}
 		})
@@ -489,4 +493,13 @@ func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("session seal held dispatchMu across coordinator re-entry")
 	}
+}
+
+func eventsJSON(t *testing.T, events []contracts.Event) string {
+	t.Helper()
+	raw, err := json.Marshal(events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
 }

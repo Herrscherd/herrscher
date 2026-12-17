@@ -1280,8 +1280,8 @@ shown	host set	when-full	masked=false	canary=true
 shown	host trust	name	masked=false	canary=true
 shown	host trust	host-key	masked=false	canary=true
 shown	mcp add	name	masked=false	canary=true
-shown	mcp add	command	masked=false	canary=true
-shown	mcp add	args	masked=false	canary=true
+shown	mcp add	command	masked=true	canary=false
+shown	mcp add	args	masked=true	canary=false
 shown	mcp add	url	masked=false	canary=true
 shown	mcp add	transport	masked=false	canary=true
 shown	mcp add	env	masked=true	canary=false

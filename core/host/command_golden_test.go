@@ -187,6 +187,7 @@ func goldenCanaryShapes() []string {
 		goldenCanary,
 		"https://user:" + goldenCanary + "@example.test/r.git",
 		"TOKEN=" + goldenCanary + " ./run",
+		"--token=" + goldenCanary,
 	}
 }
 

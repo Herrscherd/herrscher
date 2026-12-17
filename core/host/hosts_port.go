@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	defaultHostWaitLimit    = 10 * time.Minute
+	defaultHostWaitLimit    = manager.HostRoomWait
 	defaultHostPollInterval = 5 * time.Second
 )
 

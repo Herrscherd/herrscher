@@ -21,6 +21,9 @@ import (
 // CloneTimeout bounds the clone of a project into the worktree of a new session.
 const CloneTimeout = 10 * time.Minute
 
+// HostRoomWait bounds the wait for a free room on a host before a session is placed or resumed there.
+const HostRoomWait = 10 * time.Minute
+
 type workspace struct {
 	path    string
 	base    string

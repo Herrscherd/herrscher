@@ -11,7 +11,7 @@ import (
 // so the registry holding these stays agnostic of the gateway, git, or the backend.
 func (h *Handler) Commands() ([]contracts.Cmd, error) {
 	var decls cli.Declared
-	decls.Add(contracts.New("session", "create").Bound(CloneTimeout).
+	decls.Add(contracts.New("session", "create").Bound(HostRoomWait+CloneTimeout).
 		Help(clitext.CmdHelpSessionCreate).
 		Access("session", contracts.LevelWrite).
 		Param("name", clitext.CmdParamSessionCreateName, true).
@@ -161,7 +161,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("name", clitext.CmdParamSessionName, true).
 		Param("since", clitext.CmdParamSessionHistorySince, false).
 		Do(h.sessionHistoryRun))
-	decls.Add(contracts.New("session", "resume").
+	decls.Add(contracts.New("session", "resume").Bound(HostRoomWait+supervisorGrace).
 		Access("session", contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionResume).
 		Param("name", clitext.CmdParamSessionName, true).

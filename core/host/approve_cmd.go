@@ -308,7 +308,7 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 }
 
 func approveAskVerb(desk *approvalDesk) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "ask").Access(nsApprove, contracts.LevelSend).
+	return contracts.New(nsApprove, "ask").Bound(state.MaxApprovalWait).Access(nsApprove, contracts.LevelSend).
 		Help(clitext.CmdHelpApproveAsk).
 		ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 		ValueParam("tool", clitext.CmdParamApproveAskTool, true).

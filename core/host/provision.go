@@ -10,12 +10,19 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
+)
+
+const (
+	provisionRemoteLimit = 5 * time.Minute
+	provisionLimit       = manager.ServiceBuildTimeout + provisionRemoteLimit
 )
 
 type hostRunner interface {

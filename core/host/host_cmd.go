@@ -217,10 +217,12 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 }
 
 func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return contracts.New("host", "provision").Access("host", contracts.LevelAdmin).
+	return contracts.New("host", "provision").Bound(provisionLimit).Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostProvision).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			ctx, cancel := context.WithTimeout(ctx, provisionLimit)
+			defer cancel()
 			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
 		})
 }

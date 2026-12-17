@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -49,6 +50,10 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session move":    moveWaitLimit + moveRunLimit,
 		"session pr open": sessionPRForgeLimit,
 		"whoami":          contracts.DefaultBound,
+		"approve ask":     state.MaxApprovalWait,
+		"host provision":  manager.ServiceBuildTimeout + 5*time.Minute,
+		"session create":  manager.HostRoomWait + manager.CloneTimeout,
+		"session resume":  manager.HostRoomWait + 5*time.Second,
 	}
 	for path, d := range want {
 		got := bounds[path]

@@ -84,8 +84,8 @@ func TestSecretValuesAreNeverDisplayed(t *testing.T) {
 		{name: "session create with a clone URL whose password has a slash", args: []string{"session", "create", "--name", "s2", "--clone", "https://u:hun/ter2@host.example/r.git"}, want: "session create --clone … --name s2"},
 		{name: "session create with a bare positional token", args: []string{"session", "create", "--name", "s2", "hunter2"}, want: "session create --name s2 …"},
 		{name: "agent create with a bare positional token", args: []string{"agent", "create", "--name", "a1", "hunter2"}, want: "agent create --name a1 …"},
-		{name: "session create with a token in the clone query", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git?token=hunter2"}, want: "session create --clone https://host.example/r.git?… --name s2"},
-		{name: "session create with an access token in the clone query", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git?access_token=hunter2&x=1"}, want: "session create --clone https://host.example/r.git?… --name s2"},
+		{name: "session create with a token in the clone query", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git?token=hunter2"}, want: "session create --clone https://host.example/r.git?token=… --name s2"},
+		{name: "session create with an access token in the clone query", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git?access_token=hunter2&x=1"}, want: "session create --clone https://host.example/r.git?access_token=…&x=… --name s2"},
 		{name: "session create with a token in the clone fragment", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git#hunter2"}, want: "session create --clone https://host.example/r.git --name s2"},
 	}
 	for _, tt := range tests {

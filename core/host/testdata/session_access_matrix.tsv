@@ -9,7 +9,7 @@ session open-project	operator	true	0
 session open-project	steward	true	0
 session open-project	member	false	6
 session open-project	viewer	false	6
-session open-project	agent	false	5
+session open-project	agent	false	9
 session set-project	owner	true	0
 session set-project	operator	true	0
 session set-project	steward	true	0

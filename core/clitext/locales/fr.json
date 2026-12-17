@@ -2200,7 +2200,7 @@
   {
     "id": "cli.help.param.session.seed.timeout",
     "description": "Help of the --timeout param of the command session seed",
-    "other": "plafonner ce tour (durée Go, ex. 90s, 10m0s au plus) ; par défaut HERRSCHER_SEED_TIMEOUT, puis 120s"
+    "other": "plafonner ce tour (durée Go, ex. 90s, 30m0s au plus) ; par défaut HERRSCHER_SEED_TIMEOUT, puis 120s"
   },
   {
     "id": "cli.help.param.session.send.text",

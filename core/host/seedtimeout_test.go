@@ -62,7 +62,7 @@ func TestResolveSeedTimeoutRefusesBadValues(t *testing.T) {
 		{"param négatif", "-1m", ""},
 		{"env illisible", "", "bientôt"},
 		{"env nul", "", "0"},
-		{"param au-dessus du plafond", "11m", ""},
+		{"param au-dessus du plafond", "31m", ""},
 		{"env au-dessus du plafond", "", "1h"},
 	}
 	for _, tc := range cases {
@@ -91,9 +91,9 @@ func TestResolveSeedTimeoutAcceptsTheCap(t *testing.T) {
 }
 
 func TestResolveSeedTimeoutAboveCapNamesTheCap(t *testing.T) {
-	_, err := resolveSeedTimeout("11m", noEnv, newHostMessages())
-	if !errors.Is(err, errSeedTimeoutAboveCap) {
-		t.Fatalf("err = %v, want errSeedTimeoutAboveCap", err)
+	_, err := resolveSeedTimeout("31m", noEnv, newHostMessages())
+	if !errors.Is(err, errSeedTimeout) {
+		t.Fatalf("err = %v, want errSeedTimeout", err)
 	}
 	if !strings.Contains(err.Error(), seedMaxTurnTimeout.String()) {
 		t.Fatalf("err = %q, want it to name the cap %s", err, seedMaxTurnTimeout)

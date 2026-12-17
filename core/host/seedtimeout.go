@@ -1,16 +1,12 @@
 package host
 
 import (
-	"errors"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-var errSeedTimeoutAboveCap = errors.New("seed timeout above the cap")
-
-// EnvSeedTimeout overrides the default cap on a one-shot seed turn for every
-// seed that does not name its own.
+// EnvSeedTimeout names the variable that overrides the default seed turn timeout.
 const EnvSeedTimeout = "HERRSCHER_SEED_TIMEOUT"
 
 func resolveSeedTimeout(raw string, getenv func(string) string, messages *hostMessages) (time.Duration, error) {
@@ -29,7 +25,7 @@ func resolveSeedTimeout(raw string, getenv func(string) string, messages *hostMe
 		return 0, &nonPositiveDurationError{Source: source, Duration: duration}
 	}
 	if duration > seedMaxTurnTimeout {
-		return 0, wrapHost(messages, errSeedTimeoutAboveCap, msgSeedTimeoutAboveCap, localized.Params{sourceParam: source, valueParam: value, "Max": seedMaxTurnTimeout.String()})
+		return 0, wrapHost(messages, errSeedTimeout, msgSeedTimeoutAboveCap, localized.Params{sourceParam: source, valueParam: value, "Max": seedMaxTurnTimeout.String()})
 	}
 	return duration, nil
 }

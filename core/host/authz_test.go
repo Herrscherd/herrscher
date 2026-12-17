@@ -130,6 +130,18 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 	}
 }
 
+func TestASessionListsProjectsButCreatesNone(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
+	h := authzHub(t, st, []string{"project", "list"}, []string{"project", "create"})
+	ctx := withSessionPrincipal(context.Background(), "revue")
+	if _, err := h.authorize(ctx, []string{"project", "list"}); err != nil {
+		t.Fatalf("a session must list the projects it may choose from: %v", err)
+	}
+	if _, err := h.authorize(ctx, []string{"project", "create"}); err == nil {
+		t.Fatal("a session must not create a project")
+	}
+}
+
 func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 	st := authzState(t, []state.Session{
 		{Name: "lead"},

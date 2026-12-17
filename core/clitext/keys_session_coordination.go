@@ -1,7 +1,6 @@
 package clitext
 
 // Help and error keys of the session coordination verbs.
-
 const (
 	HostFaultCoordinationNoCaller      = "cli.host.fault.coordination_no_caller"
 	HostFaultCoordinationExpect        = "cli.host.fault.coordination_expect"

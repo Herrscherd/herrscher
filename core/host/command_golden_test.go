@@ -159,7 +159,7 @@ func commandGolden(t *testing.T) string {
 	writeGoldenLines(&b, goldenArgvLines(keys, byKey))
 	writeGoldenLines(&b, goldenShownLines(reg, keys, byKey))
 	writeGoldenLines(&b, goldenParseLines(t, reg, keys, paths, byKey))
-	writeGoldenLines(&b, goldenRenderLines(t, reg))
+	writeGoldenLines(&b, goldenRenderLines(t))
 	writeGoldenLines(&b, goldenHelpLines(t, reg))
 	return b.String()
 }
@@ -525,7 +525,7 @@ func writeGoldenLines(b *strings.Builder, lines []string) {
 	}
 }
 
-func goldenRenderLines(t *testing.T, reg *cli.Registry) []string {
+func goldenRenderLines(t *testing.T) []string {
 	t.Helper()
 	var lines []string
 	lines = append(lines, goldenConnectorSubjectLines(t)...)

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"io"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,12 +48,14 @@ func isSessionCoordinationCommand(args []string) bool {
 }
 
 type coordinationVerbDeps struct {
-	messages  *hostMessages
-	sessions  sessionFinder
-	operator  languageSource
-	notices   *sessionNotices
-	seedCoord *coordinatorSlot
-	mergeMu   *sync.Mutex
+	messages    *hostMessages
+	sessions    sessionFinder
+	operator    languageSource
+	notices     *sessionNotices
+	seedCoord   *coordinatorSlot
+	mergeMu     *sync.Mutex
+	cliMessages *clitext.Messages
+	warnings    io.Writer
 }
 
 func (d coordinationVerbDeps) coordinator() (contracts.Coordinator, error) {
@@ -78,8 +81,18 @@ func (d coordinationVerbDeps) report(from, text string) string {
 	return text
 }
 
+func (d coordinationVerbDeps) warnRefusal(from string, lang i18n.Language, key messageKey, params map[string]any, err error) {
+	warnTo(d.messages, d.warnings, lang, msgWarnCoordinationRefused, map[string]any{
+		nameParam:   from,
+		"Refusal":   d.messages.text(lang, key, params),
+		detailParam: localizeHostError(d.messages, d.cliMessages, lang, err),
+	})
+}
+
 func (d coordinationVerbDeps) refused(from string, key messageKey, err error) string {
-	refusal := coordinationRefusal(d.messages, d.callerLanguage(from), key, nil, err)
+	lang := d.callerLanguage(from)
+	d.warnRefusal(from, lang, key, nil, err)
+	refusal := coordinationRefusal(d.messages, lang, key, nil, err)
 	d.publish(from, statusEvent(refusal))
 	return refusal
 }
@@ -110,8 +123,8 @@ func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contra
 	return handle(coord, from)
 }
 
-func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, sessions sessionFinder, operator languageSource, notices *sessionNotices, seedCoord *coordinatorSlot) {
-	deps := coordinationVerbDeps{messages: messages, sessions: sessions, operator: operator, notices: notices, seedCoord: seedCoord, mergeMu: &sync.Mutex{}}
+func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot) {
+	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: &sync.Mutex{}}
 	verbs.Add(sessionDelegateVerb(deps))
 	verbs.Add(sessionFanoutVerb(deps))
 	verbs.Add(sessionRouteVerb(deps))
@@ -162,6 +175,7 @@ func sessionFanoutVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 				})
 				if err != nil {
 					lang := deps.callerLanguage(from)
+					deps.warnRefusal(from, lang, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)}, err)
 					status := coordinationRefusal(deps.messages, lang, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)}, err)
 					deps.publish(from, statusEvent(coordinationPartialFanOut(deps.messages, lang, len(spawned), status, err)))
 					return "", wrapHost(deps.messages, err, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)})

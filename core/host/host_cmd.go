@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -216,24 +217,34 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 	return body.String()
 }
 
+type runnerOpener func(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host) (hostRunner, error)
+
 func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return contracts.New("host", "provision").Bound(provisionLimit).Access("host", contracts.LevelAdmin).
+	return provisionVerb(provisionLimit, runnerFor, messages, cliMessages, lang, warn, store, layout)
+}
+
+func provisionVerb(limit time.Duration, open runnerOpener, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
+	return contracts.New("host", "provision").Bound(limit).Access("host", contracts.LevelAdmin).
 		Help(clitext.CmdHelpHostProvision).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			ctx, cancel := context.WithTimeout(ctx, provisionLimit)
+			ctx, cancel := context.WithTimeout(ctx, limit)
 			defer cancel()
-			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, input))
+			text, err := provisionRegisteredHost(ctx, open, messages, cliMessages, lang, warn, layout, store, input)
+			if errors.Is(err, context.DeadlineExceeded) {
+				err = wrapHost(messages, err, msgProvisionDeadline, map[string]any{limitParam: limit.String()})
+			}
+			return cli.Data(text, err)
 		})
 }
 
-func provisionRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, in contracts.Input) (string, error) {
+func provisionRegisteredHost(ctx context.Context, open runnerOpener, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, in contracts.Input) (string, error) {
 	name := targetHostName(store, in)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "provision")
 	}
-	run, err := runnerFor(messages, lang, warn, layout, host)
+	run, err := open(messages, lang, warn, layout, host)
 	if err != nil {
 		return "", err
 	}

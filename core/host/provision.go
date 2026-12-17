@@ -79,7 +79,7 @@ func capture(ctx context.Context, run hostRunner, argv ...string) (string, error
 		if msg == "" {
 			msg = err.Error()
 		}
-		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg}
+		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg, Cause: ctx.Err()}
 	}
 	return stdout.String(), nil
 }
@@ -164,7 +164,8 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if err != nil {
 		return host, err
 	}
-	copied := run.Copy(ctx, staged, bin)
+	incoming := binDir + "/herrscher.incoming"
+	copied := run.Copy(ctx, staged, incoming)
 	var cpErr bytes.Buffer
 	copied.Stderr = &cpErr
 	if err = copied.Run(); err != nil {
@@ -172,12 +173,15 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 		if msg == "" {
 			msg = err.Error()
 		}
-		return host, &copyError{Where: run.Describe(), Msg: msg}
+		return host, &copyError{Where: run.Describe(), Msg: msg, Cause: ctx.Err()}
 	}
-	if verifyErr := verifyCopiedBinary(ctx, run, host.Name, bin, stagedDigest); verifyErr != nil {
+	if verifyErr := verifyCopiedBinary(ctx, run, host.Name, incoming, stagedDigest); verifyErr != nil {
 		return host, verifyErr
 	}
-	if _, err = capture(ctx, run, "chmod", "+x", bin); err != nil {
+	if _, err = capture(ctx, run, "chmod", "+x", incoming); err != nil {
+		return host, err
+	}
+	if _, err = capture(ctx, run, "mv", "-f", incoming, bin); err != nil {
 		return host, err
 	}
 	if _, err := capture(ctx, run, bin, "--help"); err != nil {

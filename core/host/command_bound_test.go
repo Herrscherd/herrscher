@@ -53,7 +53,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"approve ask":      state.MaxApprovalWait,
 		"host provision":   manager.ServiceBuildTimeout + 5*time.Minute,
 		"usage":            maxLimitsTimeout,
-		"session create":   manager.HostRoomWait + manager.CloneTimeout,
+		"session create":   manager.HostRoomWait + manager.CloneTimeout + 5*time.Second,
 		"session resume":   manager.HostRoomWait + 5*time.Second,
 		"session commit":   sessionGitLimit,
 		"session rewind":   sessionGitLimit,
@@ -63,6 +63,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session fork":     sessionSpawnLimit,
 		"models refresh":   modelsRefreshLimit,
 		"mcp restart":      mcpRestartLimit,
+		"session seed":     seedLimit,
 	}
 	for path, d := range want {
 		got := bounds[path]

@@ -498,6 +498,11 @@
     "other": "le binaire déposé sur {{.Host}} échoue à son test de fumée"
   },
   {
+    "id": "provision.deadline",
+    "description": "The host provision verb ran past its time limit, Limit gives that limit and Detail carries the cause",
+    "other": "host provision a dépassé sa limite de {{.Limit}}"
+  },
+  {
     "id": "approval.prompt",
     "description": "La question qui demande à l'opérateur d'autoriser une demande d'outil, Request nomme l'outil et son sujet",
     "other": "autoriser {{.Request}} ?"

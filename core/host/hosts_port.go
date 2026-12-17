@@ -139,7 +139,7 @@ func (p hostPlacer) awaitRoom(ctx context.Context, name string) (*state.HostSlot
 	var last error
 	for {
 		if p.queue.isNext(name, ticket) {
-			slot, err := p.admit(ctx, name)
+			slot, err := p.admitWithin(ctx, name)
 			if err == nil || !retryableAdmission(err) {
 				return slot, err
 			}
@@ -164,6 +164,16 @@ func withLastAttempt(cause, last error) error {
 
 func retryableAdmission(err error) bool {
 	return errors.Is(err, errHostFull) || errors.Is(err, errHostUnreachable)
+}
+
+func (p hostPlacer) admitWithin(ctx context.Context, name string) (*state.HostSlot, error) {
+	admitCtx, cancel := context.WithTimeout(ctx, p.waitLimit)
+	defer cancel()
+	slot, err := p.admit(admitCtx, name)
+	if err != nil && ctx.Err() == nil && admitCtx.Err() != nil {
+		return nil, errHostWaitLimit
+	}
+	return slot, err
 }
 
 func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, error) {

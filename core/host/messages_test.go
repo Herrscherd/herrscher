@@ -163,6 +163,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgModelsCacheDirOpen):              nil,
 		string(msgModelsCacheReplace):              nil,
 		string(msgProvisionSmoke):                  {"Host"},
+		string(msgProvisionDeadline):               {"Limit"},
 		string(msgRemoteStageAgent):                {"Name"},
 		string(msgRemotePackAgent):                 {"Name"},
 		string(msgRemoteNoRemote):                  {"Category"},

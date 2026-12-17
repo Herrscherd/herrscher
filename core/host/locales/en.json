@@ -498,6 +498,11 @@
     "other": "the binary put on {{.Host}} fails its smoke test"
   },
   {
+    "id": "provision.deadline",
+    "description": "The host provision verb ran past its time limit, Limit gives that limit and Detail carries the cause",
+    "other": "host provision ran past its {{.Limit}} limit"
+  },
+  {
     "id": "approval.prompt",
     "description": "The question asking the operator to allow a tool request, Request names the tool and its subject",
     "other": "allow {{.Request}}?"

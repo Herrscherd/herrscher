@@ -74,10 +74,12 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	verbs.All(fileVerbs(sessions.cliMessages, options, notices))
 	verbs.Extend(options.HostCommands)
 	verbs.Add(memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get))
-	verbs.Add(whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState))
 	verbs.Add(commandsVerb(sessions.cliMessages, options.live.Get, reg))
 	verbs.Add(usageVerb(options.usage))
 	if err := verbs.AddTo(reg); err != nil {
+		return err
+	}
+	if err := mountWhoami(reg, sessions.cliMessages, options.operatorLanguage, hostState); err != nil {
 		return err
 	}
 	healthLeaf, err := healthNode(options.health)

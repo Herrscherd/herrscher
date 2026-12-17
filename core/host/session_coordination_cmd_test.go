@@ -40,20 +40,22 @@ func (r *coordinationNotices) all() []contracts.Event {
 }
 
 type coordinationHarness struct {
-	reg    *cli.Registry
-	events *coordinationNotices
+	reg      *cli.Registry
+	events   *coordinationNotices
+	warnings *strings.Builder
 }
 
 func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions sessionFinder, operator languageSource) coordinationHarness {
 	t.Helper()
 	events := &coordinationNotices{}
+	warnings := &strings.Builder{}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, newHostMessages(), sessions, operator, events.notices(), &coordinatorSlot{coord: coord})
+	addSessionCoordinationVerbs(&verbs, newHostMessages(), clitext.NewMessages(), sessions, operator, events.notices(), warnings, &coordinatorSlot{coord: coord})
 	if err := verbs.AddTo(reg); err != nil {
 		t.Fatal(err)
 	}
-	return coordinationHarness{reg: reg, events: events}
+	return coordinationHarness{reg: reg, events: events, warnings: warnings}
 }
 
 func (h coordinationHarness) ctx(t *testing.T) context.Context {
@@ -201,6 +203,14 @@ func TestSessionCoordinationPublishesTheCommandEvents(t *testing.T) {
 			want:    []contracts.Event{statusEvent("partial fan-out: 1 launched")},
 		},
 		{
+			name:    "fanout partial failure with an orphan publishes the orphan partial status",
+			coord:   failingCoord{recordingCoord: &recordingCoord{}, spawned: []string{"scripter-w"}, err: orphan},
+			verb:    verbFanout,
+			input:   contracts.Input{Args: map[string]string{paramAgent: "scripter"}, Rest: []string{"module A", "module B"}},
+			wantErr: true,
+			want:    []contracts.Event{statusEvent(`partial fan-out: 1 launched, then session "w" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close w`)},
+		},
+		{
 			name:  "route success publishes the routed status",
 			coord: &recordingCoord{},
 			verb:  verbRoute,
@@ -294,6 +304,17 @@ func TestSessionCoordinationPublishesTheCommandEvents(t *testing.T) {
 				t.Fatalf("events = %s, want %s", got, want)
 			}
 		})
+	}
+}
+
+func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
+	h := newCoordinationHarness(t, failingCoord{recordingCoord: &recordingCoord{}, err: errors.New("no agent")}, nil, fixedLanguageSource(i18n.English))
+	input := contracts.Input{Args: map[string]string{paramAgent: "scripter", paramTask: "t"}}
+	if _, err := h.reg.Run(h.ctx(t), []string{nsSession, verbDelegate}, input); err == nil {
+		t.Fatal("delegate succeeded, want a refusal")
+	}
+	if got, want := h.warnings.String(), "session \"lead\": delegate refused: no agent\n"; got != want {
+		t.Fatalf("warnings = %q, want %q", got, want)
 	}
 }
 
@@ -473,7 +494,7 @@ func (r *reentrantSealCoord) Seal(ctx context.Context, req contracts.SealRequest
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
 	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, h.messages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}})
+	addSessionCoordinationVerbs(&verbs, h.messages, h.cliMessages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}})
 	if err := verbs.AddTo(h.reg); err != nil {
 		t.Fatal(err)
 	}

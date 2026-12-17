@@ -18,7 +18,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// Role is a standing a human holds. The roles are defined here and not
+// Role is a standing that a human holds. The roles are defined here and not
 // configurable: what a role model buys is naming a set of rights, not inventing
 // a language to describe new ones. What an operator configures is who holds
 // which. A session is never a Role: see Holder.

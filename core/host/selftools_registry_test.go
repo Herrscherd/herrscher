@@ -43,7 +43,7 @@ func TestEveryCoreToolIsAVerbASessionRunsWithoutAsking(t *testing.T) {
 		if !slices.Contains(registered, verb) {
 			t.Errorf("core tool %q names no verb of the daemon", verb)
 		}
-		if !authz.AgentRuns(path, false, authz.NotConnector) {
+		if !authz.AgentRuns(authz.Request{Path: path}) {
 			t.Errorf("core tool %q is a verb the agent role does not run: every call would become a question", verb)
 		}
 	}
@@ -53,7 +53,7 @@ func TestTheDaemonsOwnReadsAreNeverAnnounced(t *testing.T) {
 	reg := operatorRegistryForTest(t)
 	for _, verb := range []string{"session accounts", "session overview", "host check", "session list", "config get", "session get-mode"} {
 		path := strings.Fields(verb)
-		if authz.Writes(path, false, reg.ReadOnly(path)) {
+		if authz.Writes(authz.Request{Path: path, ReadOnly: reg.ReadOnly(path)}) {
 			t.Errorf("%q would be announced as a write", verb)
 		}
 	}

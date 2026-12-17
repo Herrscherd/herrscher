@@ -50,7 +50,7 @@ func nativeRoute(path []string, readOnly bool) commandRoute {
 	return commandRoute{
 		daemon:      nativeDaemon(path, verb),
 		stateLocked: stateLockedLocally()[verb],
-		writes:      authz.Writes(path, false, readOnly),
+		writes:      authz.Writes(authz.Request{Path: path, ReadOnly: readOnly}),
 	}
 }
 

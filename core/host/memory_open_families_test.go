@@ -43,10 +43,7 @@ func TestAMemoryVerbInTheOpenMemoryFamilyIsAdmittedAndKeepsItsDeclaredLevel(t *t
 	if warnings.Len() != 0 {
 		t.Fatalf("a verb in an open family was set aside: %q", warnings.String())
 	}
-	path, _, taken, err := reg.Index().Resolve([]string{"memory", "probe"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, taken := reg.Index().Resolve([]string{"memory", "probe"})
 	if !taken || !slices.Equal(path, probePath) || !reg.Contributed(path) {
 		t.Fatalf("the plugin memory verb in the open family is not the verb that runs: path %v, taken %v", path, taken)
 	}
@@ -76,10 +73,7 @@ func TestAPluginMemoryVerbExtendingAHostMemoryVerbIsSetAsideAndTheHostStarts(t *
 	if !strings.Contains(warnings.String(), "overlaps") {
 		t.Fatalf("no notice for the memory verb extending a host verb: %q", warnings.String())
 	}
-	path, _, taken, err := reg.Index().Resolve([]string{"memory", "locate", "--key", "x"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, taken := reg.Index().Resolve([]string{"memory", "locate", "--key", "x"})
 	if !taken || !slices.Equal(path, []string{"memory", "locate"}) || reg.Contributed(path) {
 		t.Fatalf("the host memory locate is not the verb that runs: path %v, taken %v", path, taken)
 	}

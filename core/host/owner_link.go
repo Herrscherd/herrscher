@@ -104,15 +104,12 @@ func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
 	return linked && person == state.LocalPersonID
 }
 
-func (h *hub) answersPlainChoice(principal authz.Principal, args []string) (bool, error) {
+func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool {
 	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) || strings.HasPrefix(principal.ID, unverifiedPrefix) {
-		return false, nil
+		return false
 	}
-	path, input, ok, err := h.reg.Index().Resolve(args)
-	if err != nil {
-		return false, err
-	}
-	return ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName)), nil
+	path, input, ok := h.reg.Index().Resolve(args)
+	return ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName))
 }
 
 func isPlainChoice(path []string, input contracts.Input) bool {

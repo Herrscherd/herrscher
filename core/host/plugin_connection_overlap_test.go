@@ -30,10 +30,7 @@ func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *
 		if !strings.Contains(warnings.String(), tc.want) {
 			t.Fatalf("%s: no notice for the overlapping plugin verb: %q", tc.lang, warnings.String())
 		}
-		path, _, taken, err := reg.Index().Resolve([]string{"connection", "add", "--key", "x"})
-		if err != nil {
-			t.Fatal(err)
-		}
+		path, _, taken := reg.Index().Resolve([]string{"connection", "add", "--key", "x"})
 		if !taken || !slices.Equal(path, []string{"connection", "add"}) || reg.Contributed(path) {
 			t.Fatalf("%s: the host connection add is not the verb that runs: path %v, taken %v", tc.lang, path, taken)
 		}
@@ -55,10 +52,7 @@ func TestAPluginContributedConnectionVerbIsSetAsideAndTheHostVerbKeepsItsLevel(t
 	if warnings.Len() == 0 {
 		t.Fatal("no notice for the plugin verb under the core family connection")
 	}
-	path, _, taken, err := reg.Index().Resolve([]string{"connection", "add", "--key", "x"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, taken := reg.Index().Resolve([]string{"connection", "add", "--key", "x"})
 	if !taken || !slices.Equal(path, []string{"connection", "add"}) || reg.Contributed(path) {
 		t.Fatalf("the host connection add is not the verb that runs: path %v, taken %v", path, taken)
 	}
@@ -75,10 +69,7 @@ func TestTwoPluginContributedVerbsOverlappingAreSetAsideWithANotice(t *testing.T
 	if warnings.Len() == 0 {
 		t.Fatal("no notice for the overlapping plugin verb")
 	}
-	path, _, taken, err := reg.Index().Resolve([]string{"acme", "keyed", "--key", "x"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, taken := reg.Index().Resolve([]string{"acme", "keyed", "--key", "x"})
 	if !taken || !slices.Equal(path, []string{"acme", "keyed"}) || !reg.Contributed(path) {
 		t.Fatalf("the first plugin verb is not the one that runs: path %v, taken %v", path, taken)
 	}
@@ -94,10 +85,7 @@ func TestPluginMemoryVerbInAHostFamilyIsSetAsideWithANotice(t *testing.T) {
 	if !strings.Contains(warnings.String(), "only admits the memory and skill families") {
 		t.Fatalf("no notice for the plugin memory verb in the core family connection: %q", warnings.String())
 	}
-	path, _, taken, err := reg.Index().Resolve([]string{"connection", "frob"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	path, _, taken := reg.Index().Resolve([]string{"connection", "frob"})
 	if taken && slices.Equal(path, []string{"connection", "frob"}) {
 		t.Fatal("the plugin memory verb in the core family connection was admitted")
 	}
@@ -116,10 +104,7 @@ func TestHostVerbsRegisterBeforePluginVerbsOnEveryChannel(t *testing.T) {
 		t.Fatalf("the host did not start on the contributed channel: %v", err)
 	}
 	for _, reg := range []*cli.Registry{memoryReg, contributedReg} {
-		path, _, taken, err := reg.Index().Resolve([]string{"connection", "add", "--key", "x"})
-		if err != nil {
-			t.Fatal(err)
-		}
+		path, _, taken := reg.Index().Resolve([]string{"connection", "add", "--key", "x"})
 		if !taken || !slices.Equal(path, []string{"connection", "add"}) || reg.Contributed(path) {
 			t.Fatalf("a plugin verb displaced the host verb: path %v, taken %v", path, taken)
 		}

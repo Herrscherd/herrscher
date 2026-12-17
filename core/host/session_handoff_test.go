@@ -581,10 +581,7 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokens := strings.Fields(strings.TrimSuffix(cmd, ` --account ""`))[1:]
-	_, parsed, ok, err := reg.Index().Resolve(tokens)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, parsed, ok := reg.Index().Resolve(tokens)
 	if !ok {
 		t.Fatalf("the retry command %q must resolve to the handoff verb", cmd)
 	}

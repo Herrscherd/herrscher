@@ -91,10 +91,13 @@ type prStatusView struct {
 }
 
 type prCheckView struct {
-	Name       string `json:"name"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	URL        string `json:"url"`
+	Name            string     `json:"name"`
+	Status          string     `json:"status"`
+	Conclusion      string     `json:"conclusion"`
+	URL             string     `json:"url"`
+	StartedAt       *time.Time `json:"startedAt,omitempty"`
+	CompletedAt     *time.Time `json:"completedAt,omitempty"`
+	DurationSeconds *int64     `json:"durationSeconds,omitempty"`
 }
 
 type prThreadView struct {
@@ -374,8 +377,8 @@ func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contract
 	}
 	if input.JSON {
 		views := make([]prCheckView, 0, len(checks))
-		for _, check := range checks {
-			views = append(views, checkView(check))
+		for index := range checks {
+			views = append(views, checkView(checks[index]))
 		}
 		return cli.Data(marshalJSON(views))
 	}
@@ -384,15 +387,15 @@ func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contract
 		return cli.Data(text, err)
 	}
 	lines := make([]string, 0, len(checks))
-	for _, check := range checks {
-		word, err := p.checkWord(target.language, check)
+	for index := range checks {
+		word, err := p.checkWord(target.language, checks[index])
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		line, err := p.messages.Text(target.language, clitext.SessionPRCheck, clitext.Params{
 			clitext.ParamStatus: word,
-			clitext.ParamName:   escapeLine(check.Name),
-			clitext.ParamURL:    escapeLine(check.URL),
+			clitext.ParamName:   escapeLine(checks[index].Name),
+			clitext.ParamURL:    escapeLine(checks[index].URL),
 		})
 		if err != nil {
 			return contracts.Result{}, err
@@ -539,11 +542,28 @@ func resolvedRank(resolved bool) int {
 }
 
 func checkView(check contracts.Check) prCheckView {
-	view := prCheckView{Name: check.Name, Status: check.Status.String(), URL: check.URL}
+	view := prCheckView{
+		Name:        check.Name,
+		Status:      check.Status.String(),
+		URL:         check.URL,
+		StartedAt:   instantOrNil(check.StartedAt),
+		CompletedAt: instantOrNil(check.CompletedAt),
+	}
 	if conclusion, done := check.Concluded(); done {
 		view.Conclusion = conclusion.String()
 	}
+	if duration, known := check.Duration(); known {
+		seconds := int64(duration / time.Second)
+		view.DurationSeconds = &seconds
+	}
 	return view
+}
+
+func instantOrNil(instant time.Time) *time.Time {
+	if instant.IsZero() {
+		return nil
+	}
+	return &instant
 }
 
 func threadView(thread contracts.ReviewThread) prThreadView {

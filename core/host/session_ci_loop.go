@@ -176,9 +176,9 @@ func (c *ciLoop) failure(ctx context.Context, forge contracts.Forge, pull contra
 	if err != nil {
 		return ciFailure{}, err
 	}
-	for _, check := range checks {
-		if contracts.SummarizeChecks([]contracts.Check{check}) == contracts.ChecksFailed {
-			return c.withLog(ctx, forge, check), nil
+	for index := range checks {
+		if contracts.SummarizeChecks([]contracts.Check{checks[index]}) == contracts.ChecksFailed {
+			return c.withLog(ctx, forge, checks[index]), nil
 		}
 	}
 	return ciFailure{}, nil

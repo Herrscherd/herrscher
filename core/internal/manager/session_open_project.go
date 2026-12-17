@@ -13,80 +13,104 @@ import (
 // ErrSessionHasProject reports an open-project aimed at a session that already belongs to a project.
 var ErrSessionHasProject = localized.CauseError("the session already belongs to a project")
 
+type openProjectRequest struct {
+	name    string
+	sess    state.Session
+	project string
+	repo    string
+	base    string
+	actor   state.Actor
+}
+
 func (h *Handler) sessionOpenProjectRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	req, err := h.parseOpenProject(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if placeErr := h.placeOpenedProject(ctx, req); placeErr != nil {
+		return contracts.Result{}, placeErr
+	}
+	h.redeliverConversation(ctx, req.name)
+	h.announceProject(req.name, req.project)
+	if input.JSON {
+		return jsonResult(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo})
+	}
+	return contracts.DataResult(h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project})), nil
+}
+
+func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (openProjectRequest, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
+		return openProjectRequest{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return openProjectRequest{}, &SessionNotFoundError{Name: name}
 	}
 	if sess.Project != "" {
 		params := clitext.Params{clitext.ParamName: name, clitext.ParamProject: sess.Project}
-		return contracts.Result{}, h.failure(clitext.SessionHasProject, params, ErrSessionHasProject)
+		return openProjectRequest{}, h.failure(clitext.SessionHasProject, params, ErrSessionHasProject)
 	}
 	project, _ := input.Lookup(projectParam)
 	if !ValidProject(project) {
-		return contracts.Result{}, &InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
+		return openProjectRequest{}, &InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
 	}
 	actor, actorErr := h.actorOfCaller(ctx)
 	if actorErr != nil {
-		return contracts.Result{}, h.projectFault(project, actorErr)
+		return openProjectRequest{}, h.projectFault(project, actorErr)
 	}
 	if h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite) != nil {
-		return contracts.Result{}, &ProjectNotFoundError{Name: project}
+		return openProjectRequest{}, &ProjectNotFoundError{Name: project}
 	}
 	repoArg, _ := input.Lookup(repoParam)
-	repo, err := h.resolveRepo(project, repoArg)
-	if err != nil {
-		return contracts.Result{}, err
+	repo, resolveErr := h.resolveRepo(project, repoArg)
+	if resolveErr != nil {
+		return openProjectRequest{}, resolveErr
 	}
 	base, _ := input.Lookup("base")
 	if baseErr := h.checkCreateBase(base); baseErr != nil {
-		return contracts.Result{}, baseErr
+		return openProjectRequest{}, baseErr
 	}
-	if err := h.checkProjectOn(sess.Host, project); err != nil {
-		return contracts.Result{}, err
+	if hostErr := h.checkProjectOn(sess.Host, project); hostErr != nil {
+		return openProjectRequest{}, hostErr
 	}
-	worktrees, wtRoot, err := h.worktreesOn(sess.Host)
+	return openProjectRequest{name: name, sess: sess, project: project, repo: repo, base: base, actor: actor}, nil
+}
+
+func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest) error {
+	worktrees, wtRoot, err := h.worktreesOn(req.sess.Host)
 	if err != nil {
-		return contracts.Result{}, err
+		return err
 	}
-	repoPath := RepoFor(wtRoot, repo)
+	repoPath := RepoFor(wtRoot, req.repo)
 	if h.hs != nil {
-		if projectErr := h.hs.EnsureProject(ctx, sess.Host, project, repoPath); projectErr != nil {
-			return contracts.Result{}, projectErr
+		if projectErr := h.hs.EnsureProject(ctx, req.sess.Host, req.project, repoPath); projectErr != nil {
+			return projectErr
 		}
 	}
-	if claimErr := h.claimFolder(name, sess.Host, worktrees.Path(repoPath, name)); claimErr != nil {
-		return contracts.Result{}, claimErr
+	if claimErr := h.claimFolder(req.name, req.sess.Host, worktrees.Path(repoPath, req.name)); claimErr != nil {
+		return claimErr
 	}
-	space, err := h.checkoutWorkspace(ctx, worktrees, repoPath, name, base)
+	space, err := h.checkoutWorkspace(ctx, worktrees, repoPath, req.name, req.base)
 	if err != nil {
-		return contracts.Result{}, err
+		return err
 	}
-	previous, err := h.attachSession(name, project, repo, space, actor)
+	previous, err := h.attachSession(req.name, req.project, req.repo, space, req.actor)
 	if err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repoPath, name, space)
-		return contracts.Result{}, err
+		h.rollbackWorkspace(ctx, worktrees, repoPath, req.name, space)
+		return err
 	}
-	attached, _ := h.st.FindSession(name)
-	if err := h.restartAttached(ctx, attached); err != nil {
+	attached, _ := h.st.FindSession(req.name)
+	if restartErr := h.restartAttached(ctx, attached); restartErr != nil {
 		h.revertAttach(ctx, worktrees, repoPath, previous, space)
-		return contracts.Result{}, h.causedBy(clitext.SessionOpenRestart, clitext.Params{clitext.ParamName: name}, err)
+		return h.causedBy(clitext.SessionOpenRestart, clitext.Params{clitext.ParamName: req.name}, restartErr)
 	}
 	if previous.Scratch {
 		if rmErr := worktrees.RemoveScratchAt(wtRoot, previous.Worktree); rmErr != nil {
-			h.log.Warn("home folder not removed", "session", name, "err", rmErr)
+			h.log.Warn("home folder not removed", "session", req.name, "err", rmErr)
 		}
 	}
-	h.redeliverConversation(ctx, name)
-	h.announceProject(name, project)
-	if input.JSON {
-		return jsonResult(sessionProjectView{Session: name, Project: project, Repo: repo})
-	}
-	return contracts.DataResult(h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: name, clitext.ParamProject: project})), nil
+	return nil
 }
 
 func (h *Handler) attachSession(name, project, repo string, space workspace, actor state.Actor) (state.Session, error) {

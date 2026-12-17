@@ -20,10 +20,6 @@ func (r *Registry) Index() CommandIndex {
 	return CommandIndex{reg: r}
 }
 
-func (r *Registry) mount(root contracts.Root, node contracts.TreeNode) error {
-	return r.tree.Insert(root, node)
-}
-
 // Resolve reports the command path args address, the Input parsed for it and whether a command
 // matched. A mounted command the tree cannot parse yields a typed error, never an empty Input.
 func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool, error) {

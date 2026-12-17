@@ -36,8 +36,8 @@ func mountedSessionList(t *testing.T) *Registry {
 		t.Fatal(err)
 	}
 	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpMCPList))
-	if err := reg.mount(contracts.Native(), family); err != nil {
-		t.Fatalf("mount: %v", err)
+	if err := reg.tree.Insert(contracts.Native(), family); err != nil {
+		t.Fatalf("insert: %v", err)
 	}
 	return reg
 }
@@ -109,8 +109,8 @@ func TestMountedFactsCarryTheDaemonStateLockAndEffect(t *testing.T) {
 		contracts.Leaf(write, contracts.EffectWrite, noopHandler),
 		contracts.Leaf(read, contracts.EffectRead, noopHandler),
 	).Daemon(contracts.DaemonRequired).StateLocked(true)
-	if err := reg.mount(contracts.Native(), family); err != nil {
-		t.Fatalf("mount: %v", err)
+	if err := reg.tree.Insert(contracts.Native(), family); err != nil {
+		t.Fatalf("insert: %v", err)
 	}
 	index := reg.Index()
 	written, ok := index.Mounted([]string{"probe", "write"})
@@ -151,8 +151,8 @@ func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 		t.Fatal(err)
 	}
 	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpMCPList).Param("name", clitext.CmdParamMCPName, true)
-	if err := reg.mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
-		t.Fatalf("mount: %v", err)
+	if err := reg.tree.Insert(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatalf("insert: %v", err)
 	}
 	return reg
 }
@@ -183,8 +183,8 @@ func mountedLeafWithKeys(t *testing.T, help, param string) *Registry {
 		t.Fatal(err)
 	}
 	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(help).Param("name", param, false)
-	if err := reg.mount(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
-		t.Fatalf("mount: %v", err)
+	if err := reg.tree.Insert(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatalf("insert: %v", err)
 	}
 	return reg
 }

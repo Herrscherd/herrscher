@@ -11,7 +11,7 @@ import (
 )
 
 func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	channelID, ok := input.Lookup("channel")
+	channelID, ok := input.Lookup(channelParam)
 	if !ok || channelID == "" {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingChannel, nil, ErrMissingChannel)
 	}
@@ -32,7 +32,7 @@ func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contra
 }
 
 func (h *Handler) setSourceRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	path, ok := input.Lookup("path")
+	path, ok := input.Lookup(pathParam)
 	if !ok || path == "" {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingPath, nil, ErrMissingPath)
 	}
@@ -43,7 +43,7 @@ func (h *Handler) setSourceRun(_ context.Context, input contracts.Input) (contra
 }
 
 func (h *Handler) setLangRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	raw, _ := input.Lookup("lang")
+	raw, _ := input.Lookup(langParam)
 	if raw == "" || raw == language.Auto {
 		return h.resetLang()
 	}

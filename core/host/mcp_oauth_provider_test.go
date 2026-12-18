@@ -69,14 +69,14 @@ func inProcessClient(handler http.Handler) *http.Client {
 	return &http.Client{Transport: inProcessProvider{handler: handler}, Timeout: testRequestTimeout}
 }
 
-func oauthProviderHandler(accepted string) (http.Handler, *atomic.Int32) {
+func oauthProviderHandler(accepted string, report func(args ...any)) (http.Handler, *atomic.Int32) {
 	tokenCalls := new(atomic.Int32)
 	handler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/token" {
 			tokenCalls.Add(1)
 			writer.Header().Set("Content-Type", "application/json")
 			if err := json.NewEncoder(writer).Encode(map[string]any{"access_token": "AT-renewed", "refresh_token": "RT-renewed", "expires_in": 3600}); err != nil {
-				http.Error(writer, err.Error(), http.StatusInternalServerError)
+				report(err)
 			}
 			return
 		}
@@ -91,7 +91,7 @@ func oauthProviderHandler(accepted string) (http.Handler, *atomic.Int32) {
 
 func oauthProviderServing(t *testing.T, accepted string) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
-	handler, tokenCalls := oauthProviderHandler(accepted)
+	handler, tokenCalls := oauthProviderHandler(accepted, t.Error)
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
 	return server, tokenCalls
@@ -147,7 +147,7 @@ func restartAgainstProvider(t *testing.T, client *http.Client, probed *[]string)
 
 func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		handler, tokenCalls := oauthProviderHandler("AT-someone-else")
+		handler, tokenCalls := oauthProviderHandler("AT-someone-else", t.Error)
 		store, err := restartAgainstProvider(t, inProcessClient(handler), nil)
 		if err == nil {
 			t.Fatal("restart succeeded against a server that refuses the renewed token")
@@ -164,7 +164,7 @@ func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(
 
 func TestRestartRenewsARefusedTokenOnceAndProbesWithTheRenewedOne(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		handler, tokenCalls := oauthProviderHandler("AT-renewed")
+		handler, tokenCalls := oauthProviderHandler("AT-renewed", t.Error)
 		var probed []string
 		store, err := restartAgainstProvider(t, inProcessClient(handler), &probed)
 		if err != nil {

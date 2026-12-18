@@ -464,7 +464,7 @@ func viewerVerbs() []string {
 		"memory search", "memory locate",
 		"session issue list", "session issue show",
 		"config get", "env get", "plugin list", "connect status", "setup check",
-		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
+		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
 		"project list", "project show", "project join",
 	}

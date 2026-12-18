@@ -24,34 +24,32 @@ type worktreeDeleteBranchView struct {
 	Deleted bool   `json:"deleted"`
 }
 
-func worktreeDeleteBranchVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsWorktree, verbWorktreeDeleteBranch).Access(contracts.ResourceFolder, contracts.LevelWrite).
-		Help(clitext.CmdWorktreeDeleteBranchHelp).
+func worktreeDeleteBranchLeaf(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		project, repo, branch := in.Get(paramProject), in.Get(paramRepo), in.Get(paramBranch)
+		if err := repoOfProject(store, project, repo); err != nil {
+			return contracts.Result{}, err
+		}
+		dir, refusal := worktreeBranchesDir(ctx, store, project, repo)
+		if refusal.key != "" {
+			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
+		}
+		if err := gitref.CheckBranch(branch); err != nil {
+			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeDeleteBranchBadName}, clitext.WorktreeDeleteBranchBadName, clitext.Params{clitext.ParamName: escapeLine(branch)})
+		}
+		key, err := deleteMergedBranch(ctx, dir, branch)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if key != "" {
+			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: key}, key, clitext.Params{clitext.ParamName: escapeLine(branch)})
+		}
+		b, err := json.Marshal(worktreeDeleteBranchView{Branch: branch, Deleted: true})
+		return contracts.DataResult(string(b)), err
+	}).Role(contracts.RoleOperator).Access(contracts.ResourceFolder).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
 		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
-		Param(paramBranch, clitext.CmdParamWorktreeDeleteBranchName, true).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			project, repo, branch := in.Get(paramProject), in.Get(paramRepo), in.Get(paramBranch)
-			if err := repoOfProject(store, project, repo); err != nil {
-				return contracts.Result{}, err
-			}
-			dir, refusal := worktreeBranchesDir(ctx, store, project, repo)
-			if refusal.key != "" {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
-			}
-			if err := gitref.CheckBranch(branch); err != nil {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeDeleteBranchBadName}, clitext.WorktreeDeleteBranchBadName, clitext.Params{clitext.ParamName: escapeLine(branch)})
-			}
-			key, err := deleteMergedBranch(ctx, dir, branch)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if key != "" {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: key}, key, clitext.Params{clitext.ParamName: escapeLine(branch)})
-			}
-			b, err := json.Marshal(worktreeDeleteBranchView{Branch: branch, Deleted: true})
-			return contracts.DataResult(string(b)), err
-		})
+		Param(paramBranch, clitext.CmdParamWorktreeDeleteBranchName, true)
 }
 
 func deleteMergedBranch(ctx context.Context, dir, name string) (clitext.Key, error) {

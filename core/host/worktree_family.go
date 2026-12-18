@@ -1,0 +1,31 @@
+package host
+
+import (
+	"errors"
+	"log/slog"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
+)
+
+const (
+	nsWorktree       = "worktree"
+	verbWorktreeList = "list"
+)
+
+func worktreeFamilyNode(messages *clitext.Messages, lang languageSource, store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) (contracts.FamilyNode, error) {
+	var failures []error
+	node := contracts.Family(
+		treeName(nsWorktree, &failures), contracts.RoleViewer,
+		worktreeListLeaf(treeName(verbWorktreeList, &failures), store, worktrees, instanceID, log),
+		worktreeBranchesLeaf(treeName(verbWorktreeBranches, &failures), messages, lang, store),
+		worktreeDeleteBranchLeaf(treeName(verbWorktreeDeleteBranch, &failures), messages, lang, store),
+	)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}

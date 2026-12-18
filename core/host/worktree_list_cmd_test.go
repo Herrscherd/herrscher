@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -57,9 +58,12 @@ func worktreeRegistry(t *testing.T, st *state.State) *cli.Registry {
 
 func worktreeRegistryLogging(t *testing.T, st *state.State, log *slog.Logger) *cli.Registry {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	worktrees := worktree.NewWorktreer(clitext.NewMessages(), worktreeListInstance)
-	if err := registerVerbs(reg, mustCmd(worktreeListVerb(st, worktrees, worktreeListInstance, log))); err != nil {
+	node, err := worktreeFamilyNode(clitext.NewMessages(), fixedLanguage(i18n.English), st, worktree.NewWorktreer(clitext.NewMessages(), worktreeListInstance), worktreeListInstance, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := newRegistry(clitext.NewMessages())
+	if err := mountNative(reg, node); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -67,7 +71,7 @@ func worktreeRegistryLogging(t *testing.T, st *state.State, log *slog.Logger) *c
 
 func listWorktreesOutput(t *testing.T, reg *cli.Registry) []listedWorktree {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), []string{nsWorktree, "list"})
+	res, err := reg.Dispatch(t.Context(), []string{nsWorktree, verbWorktreeList})
 	if err != nil {
 		t.Fatal(err)
 	}

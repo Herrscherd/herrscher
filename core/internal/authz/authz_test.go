@@ -1140,8 +1140,6 @@ func TestSessionReadVerbsByRole(t *testing.T) {
 		viewer, member, agent bool
 	}{
 		{[]string{"session", "pr", "show"}, true, true, false},
-		{[]string{"worktree", "list"}, true, true, false},
-		{[]string{"worktree", "branches"}, true, true, false},
 		{[]string{"session", "changes"}, false, true, false},
 		{[]string{"session", "commits"}, false, true, false},
 	}

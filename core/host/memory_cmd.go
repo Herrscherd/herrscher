@@ -204,7 +204,8 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 	if err != nil {
 		return contracts.FamilyNode{}, err
 	}
-	return contracts.Family(family, contracts.RoleViewer,
+	return contracts.Family(
+		family, contracts.RoleViewer,
 		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if input.JSON {

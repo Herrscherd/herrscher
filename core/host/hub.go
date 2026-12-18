@@ -226,7 +226,7 @@ func (h *hub) announceSelfRun(admitted admission, runErr error) {
 		h.announce(admitted.session, selfRanNotice(admitted.how, subject))
 		return
 	}
-	if restartsTheDaemon(admitted.verb) && h.st != nil {
+	if admitted.restarts && h.st != nil {
 		if err := h.st.ForgetRestartResume(admitted.session); err != nil {
 			slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.session, "err", err)
 		}

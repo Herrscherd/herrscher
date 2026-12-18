@@ -128,7 +128,7 @@ func TestASessionRunningAnAnnouncedMountedWriteIsAdmittedUnderItsName(t *testing
 	if err != nil {
 		t.Fatalf("the session was refused memory record through the hub: %v", err)
 	}
-	if admitted.session != "revue" || admitted.verb != "memory record" || admitted.how != admittedDirect {
+	if admitted.session != "revue" || admitted.how != admittedDirect {
 		t.Fatalf("the session's memory record was admitted as %+v, want a direct run announced under its name", admitted)
 	}
 }

@@ -21,7 +21,7 @@ func TestASessionRestartsTheDaemonOncePerWindowAcrossRestarts(t *testing.T) {
 	clock := func() time.Time { return now }
 	restarts := newSelfRestarts(st)
 	restarts.now = clock
-	if err = restarts.admit("s1", verbServiceRestart); err != nil {
+	if err = restarts.admit("s1"); err != nil {
 		t.Fatalf("first restart: %v", err)
 	}
 	reloaded, err := state.LoadState(path)
@@ -31,14 +31,14 @@ func TestASessionRestartsTheDaemonOncePerWindowAcrossRestarts(t *testing.T) {
 	next := newSelfRestarts(reloaded)
 	next.now = clock
 	now = now.Add(selfRestartWindow / 2)
-	if err = next.admit("s1", verbServiceUpdate); err == nil {
+	if err = next.admit("s1"); err == nil {
 		t.Fatal("an update inside the window, from the daemon that came back, was admitted")
 	}
-	if err = next.admit("s2", verbServiceRestart); err != nil {
+	if err = next.admit("s2"); err != nil {
 		t.Fatalf("another session's restart: %v", err)
 	}
 	now = now.Add(selfRestartWindow)
-	if err = next.admit("s1", verbServiceRestart); err != nil {
+	if err = next.admit("s1"); err != nil {
 		t.Fatalf("restart after the window: %v", err)
 	}
 	resumes, err := reloaded.TakeRestartResumes()

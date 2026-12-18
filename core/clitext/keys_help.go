@@ -71,8 +71,6 @@ const (
 	CmdHelpScheduleResume                 = "cli.help.cmd.schedule.resume"
 	CmdHelpScheduleRm                     = "cli.help.cmd.schedule.rm"
 	CmdHelpScheduleRun                    = "cli.help.cmd.schedule.run"
-	CmdHelpServiceRestart                 = "cli.help.cmd.service.restart"
-	CmdHelpServiceUpdate                  = "cli.help.cmd.service.update"
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
 	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
 	CmdHelpSessionCheckpoints             = "cli.help.cmd.session.checkpoints"
@@ -313,8 +311,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpScheduleResume:                 nil,
 		CmdHelpScheduleRm:                     nil,
 		CmdHelpScheduleRun:                    nil,
-		CmdHelpServiceRestart:                 nil,
-		CmdHelpServiceUpdate:                  nil,
 		CmdHelpSessionAccounts:                nil,
 		CmdHelpSessionArchive:                 nil,
 		CmdHelpSessionCheckpoints:             nil,

@@ -243,6 +243,12 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options.usage.linkedPerson = store.LinkedPersonName
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
+	stopFleet := startFleetWatches(ctx,
+		hostWatch{store: store, reach: hostReachability(messages, options.languageSource(), options.Warnings, options.Runtime), notices: sessions.notices},
+		newQuotaWatch(options.usage.readLimits, sessions.notices),
+		newSkillWatch(messages, sessions.notices),
+	)
+	defer stopFleet()
 	policy := settings.compaction
 	sessions.compaction = policy
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)

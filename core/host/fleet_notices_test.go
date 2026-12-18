@@ -1,0 +1,181 @@
+package host
+
+import (
+	"context"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
+)
+
+func recordedNotices() (*sessionNotices, *[]contracts.Notice) {
+	var got []contracts.Notice
+	notices := &sessionNotices{}
+	notices.bind(func(_ string, event contracts.Event) {
+		if event.Notice != nil {
+			got = append(got, *event.Notice)
+		}
+	})
+	return notices, &got
+}
+
+func newFleetState(t *testing.T) *state.State {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddHost(state.Host{Name: "alpha"}); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+func TestHostOfflineIsAnnouncedOnlyOnEachDrop(t *testing.T) {
+	answers := []bool{true, false, false, true, false}
+	var round int
+	reach := func(context.Context, state.Host) bool {
+		answer := answers[round]
+		round++
+		return answer
+	}
+	notices, got := recordedNotices()
+	watch := hostWatch{store: newFleetState(t), reach: reach, notices: notices}
+
+	for range answers {
+		watch.round(t.Context())
+	}
+
+	if len(*got) != 2 {
+		t.Fatalf("host offline notices = %d, want 2 (one per drop, none while it stays down): %+v", len(*got), *got)
+	}
+	for _, notice := range *got {
+		if notice.Code != contracts.CodeHostOffline {
+			t.Fatalf("notice code = %v, want CodeHostOffline", notice.Code)
+		}
+	}
+}
+
+func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {
+	notices, got := recordedNotices()
+	watch := newQuotaWatch(nil, notices)
+	reset := time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC)
+	low := usage.AccountLimits{
+		Vendor:  "claude",
+		Account: "main",
+		Status:  usage.LimitsReady,
+		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 95, ResetsAt: reset}},
+	}
+	nextWindow := usage.AccountLimits{
+		Vendor:  "claude",
+		Account: "main",
+		Status:  usage.LimitsReady,
+		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 92, ResetsAt: reset.Add(5 * time.Hour)}},
+	}
+	belowThreshold := usage.AccountLimits{
+		Vendor:  "claude",
+		Account: "main",
+		Status:  usage.LimitsReady,
+		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 89, ResetsAt: reset.Add(10 * time.Hour)}},
+	}
+
+	watch.observe([]usage.AccountLimits{low})
+	watch.observe([]usage.AccountLimits{low})
+	watch.observe([]usage.AccountLimits{belowThreshold})
+	watch.observe([]usage.AccountLimits{nextWindow})
+	watch.observe([]usage.AccountLimits{nextWindow})
+
+	if len(*got) != 2 {
+		t.Fatalf("quota notices = %d, want 2 (one per window): %+v", len(*got), *got)
+	}
+	for _, notice := range *got {
+		if notice.Code != contracts.CodeQuotaLow {
+			t.Fatalf("notice code = %v, want CodeQuotaLow", notice.Code)
+		}
+	}
+}
+
+func TestQuotaLowIgnoresReadingsThatAreNotReady(t *testing.T) {
+	notices, got := recordedNotices()
+	watch := newQuotaWatch(nil, notices)
+	stale := usage.AccountLimits{
+		Vendor: "claude",
+		Status: usage.LimitsStatus(0),
+		Limits: []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 99}},
+	}
+
+	watch.observe([]usage.AccountLimits{stale})
+
+	if len(*got) != 0 {
+		t.Fatalf("quota notices for a reading that is not ready = %d, want 0", len(*got))
+	}
+}
+
+func TestSkillPendingAnnouncesOnlyNewUnapprovedActiveSkills(t *testing.T) {
+	notices, got := recordedNotices()
+	watch := newSkillWatch(nil, notices)
+	existing := contracts.Node{Key: "skill/existing", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}}
+	fresh := contracts.Node{Key: "skill/fresh", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}}
+	approved := contracts.Node{Key: "skill/approved", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive, contracts.MetaApproved: "true"}}
+
+	watch.observe([]contracts.Node{existing})
+	if len(*got) != 0 {
+		t.Fatalf("skills present at start notices = %d, want 0 (baseline)", len(*got))
+	}
+
+	watch.observe([]contracts.Node{existing, fresh, approved})
+
+	if len(*got) != 1 {
+		t.Fatalf("skill notices = %d, want 1 (only the fresh unapproved skill): %+v", len(*got), *got)
+	}
+	if (*got)[0].Code != contracts.CodeSkillPending {
+		t.Fatalf("notice code = %v, want CodeSkillPending", (*got)[0].Code)
+	}
+}
+
+func TestChecksRedIsAnnouncedOnceAndOnlyWhenTheNudgeIsDelivered(t *testing.T) {
+	h := newCIHarness(t)
+	notices, got := recordedNotices()
+	h.loop.notices = notices
+	h.failingWithJob()
+
+	h.seeds.accept = false
+	h.observe(h.pull("1", contracts.ChecksFailed))
+	if len(*got) != 0 {
+		t.Fatalf("checks red notices for an undelivered nudge = %d, want 0", len(*got))
+	}
+
+	h.seeds.accept = true
+	h.observe(h.pull("1", contracts.ChecksFailed))
+	h.observe(h.pull("1", contracts.ChecksFailed))
+
+	if len(*got) != 1 {
+		t.Fatalf("checks red notices = %d, want 1 for the head: %+v", len(*got), *got)
+	}
+	if (*got)[0].Code != contracts.CodeSessionChecksRed {
+		t.Fatalf("notice code = %v, want CodeSessionChecksRed", (*got)[0].Code)
+	}
+}
+
+type stoppableWatch struct{ done *atomic.Bool }
+
+func (w stoppableWatch) run(ctx context.Context) {
+	<-ctx.Done()
+	w.done.Store(true)
+}
+
+func TestFleetWatchesAreJoinedWhenStopped(t *testing.T) {
+	var done atomic.Bool
+	stop := startFleetWatches(t.Context(), stoppableWatch{done: &done})
+
+	stop()
+
+	if !done.Load() {
+		t.Fatal("stop returned before the fleet watch exited")
+	}
+}

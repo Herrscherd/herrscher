@@ -23,6 +23,7 @@ type ciLoop struct {
 	store      *state.State
 	seed       func(session, task string) bool
 	notify     func(session string, notice contracts.Notice) bool
+	notices    *sessionNotices
 	entropy    io.Reader
 	forgeLimit time.Duration
 }
@@ -97,7 +98,9 @@ func (c *ciLoop) fix(ctx context.Context, name string, forge contracts.Forge, pu
 		slog.Error("session ci nudge not rendered", "session", name, "err", err)
 		return
 	}
-	c.deliver(name, stored, c.reserved(pull, base.Attempts+1), pull, text)
+	if c.deliver(name, stored, c.reserved(pull, base.Attempts+1), pull, text) {
+		c.notices.notice(name, checksRedNotice(name, pull))
+	}
 }
 
 func (c *ciLoop) nudgeText(lang i18n.Language, pull contracts.PullRequest, failure ciFailure, attempt int) (string, error) {
@@ -136,22 +139,23 @@ func (c *ciLoop) reserved(pull contracts.PullRequest, attempts int) state.CINudg
 	return state.CINudge{Number: pull.Ref.Number(), Attempts: attempts, Head: pull.HeadSHA.String()}
 }
 
-func (c *ciLoop) deliver(name string, stored, reserved state.CINudge, pull contracts.PullRequest, text string) {
+func (c *ciLoop) deliver(name string, stored, reserved state.CINudge, pull contracts.PullRequest, text string) bool {
 	claimed, err := c.store.ClaimCINudge(name, stored, reserved, pull.HeadSHA.String())
 	if err != nil {
 		slog.Error("session ci message not recorded, nothing sent", "session", name, "err", err)
-		return
+		return false
 	}
 	if !claimed {
-		return
+		return false
 	}
 	if c.seed(name, text) {
-		return
+		return true
 	}
 	slog.Warn("session ci message not delivered, no live session", "session", name)
 	if err := c.store.ReleaseCINudge(name, reserved, stored); err != nil {
 		c.refundFailed(name, reserved, err)
 	}
+	return false
 }
 
 func (c *ciLoop) refundFailed(name string, reserved state.CINudge, err error) {

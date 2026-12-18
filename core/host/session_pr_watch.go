@@ -81,7 +81,7 @@ func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store 
 	prs.reviews = reviews
 	return &prWatcher{
 		prs:        prs,
-		ci:         &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
+		ci:         &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, notices: notices, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
 		store:      store,
 		reviews:    reviews,
 		clock:      sightings.clock,

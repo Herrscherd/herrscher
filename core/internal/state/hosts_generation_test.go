@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestUpdateHostAtAppliesOnlyWhileTheHostIsTheOneRead(t *testing.T) {
@@ -171,7 +173,7 @@ func TestRemoveHostRollbackRestoresItsGeneration(t *testing.T) {
 	if got := st.HostGeneration("build1"); got != generation {
 		t.Fatalf("generation after a failed RemoveHost = %d, want %d", got, generation)
 	}
-	st.write = nil
+	st.write = atomicfile.Write
 	_, err := st.UpdateHostAt("build1", generation, func(*Host) error { return nil })
 	requireNoError(t, err)
 }

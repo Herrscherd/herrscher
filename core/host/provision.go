@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -79,9 +80,16 @@ func capture(ctx context.Context, run hostRunner, argv ...string) (string, error
 		if msg == "" {
 			msg = err.Error()
 		}
-		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg, Cause: ctx.Err()}
+		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg, Cause: stepCause(ctx)}
 	}
 	return stdout.String(), nil
+}
+
+func stepCause(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return errors.Join(ctx.Err(), errStepTimedOut)
+	}
+	return ctx.Err()
 }
 
 func platformFromUname(out string) (string, string, error) {
@@ -216,22 +224,53 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 	return host, nil
 }
 
+type checkItem string
+
+const (
+	checkItemHerrscher checkItem = "herrscher"
+	checkItemWorkspace checkItem = "workspace"
+	checkItemGit       checkItem = "git"
+)
+
+func allCheckItems() []checkItem {
+	return []checkItem{checkItemHerrscher, checkItemWorkspace, checkItemGit}
+}
+
 type hostReport struct {
-	Host        string   `json:"host"`
-	SSH         string   `json:"ssh,omitempty"`
-	Reachable   bool     `json:"reachable"`
-	Herrscher   string   `json:"herrscher,omitempty"`
-	Drift       bool     `json:"drift,omitempty"`
-	Workspace   bool     `json:"workspace"`
-	Git         bool     `json:"git"`
-	Sessions    int      `json:"sessions"`
-	MaxSessions int      `json:"maxSessions,omitempty"`
-	Load        *float64 `json:"load,omitempty"`
-	Cores       int      `json:"cores,omitempty"`
-	MemoryBytes uint64   `json:"memoryBytes,omitempty"`
-	MemoryUsed  *uint64  `json:"memoryUsedBytes,omitempty"`
-	KeyChanged  string   `json:"keyChanged,omitempty"`
-	Notes       []string `json:"notes,omitempty"`
+	Host        string      `json:"host"`
+	SSH         string      `json:"ssh,omitempty"`
+	Reachable   bool        `json:"reachable"`
+	Herrscher   string      `json:"herrscher,omitempty"`
+	Drift       bool        `json:"drift,omitempty"`
+	Workspace   *bool       `json:"workspace,omitempty"`
+	Git         *bool       `json:"git,omitempty"`
+	Unknown     []checkItem `json:"unknown,omitempty"`
+	Sessions    int         `json:"sessions"`
+	MaxSessions int         `json:"maxSessions,omitempty"`
+	Load        *float64    `json:"load,omitempty"`
+	Cores       int         `json:"cores,omitempty"`
+	MemoryBytes uint64      `json:"memoryBytes,omitempty"`
+	MemoryUsed  *uint64     `json:"memoryUsedBytes,omitempty"`
+	KeyChanged  string      `json:"keyChanged,omitempty"`
+	Notes       []string    `json:"notes,omitempty"`
+}
+
+func (rep *hostReport) recordUnreached(err error) {
+	if errors.Is(err, errStepTimedOut) {
+		rep.Unknown = allCheckItems()
+		return
+	}
+	rep.Workspace, rep.Git = flagOf(false), flagOf(false)
+}
+
+func (rep *hostReport) recordUnknown(item checkItem, unknown bool) {
+	if unknown {
+		rep.Unknown = append(rep.Unknown, item)
+	}
+}
+
+func flagOf(ok bool) *bool {
+	return &ok
 }
 
 type checkNotes struct {
@@ -255,6 +294,7 @@ func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion
 	rep := hostReport{Host: host.Name, SSH: host.SSH}
 	if _, err := capture(ctx, run, valueTrue); err != nil {
 		rep.Notes = append(rep.Notes, notes.caused(clitext.HostFaultUnreachable, err))
+		rep.recordUnreached(err)
 		return rep
 	}
 	rep.Reachable = true
@@ -266,7 +306,10 @@ func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion
 		func() { git = checkGit(ctx, run, notes) },
 	)
 	rep.Herrscher, rep.Drift = binary.version, binary.drift
-	rep.Workspace, rep.Git = workspace.ok, git.ok
+	rep.Workspace, rep.Git = workspace.flag(), git.flag()
+	rep.recordUnknown(checkItemHerrscher, binary.unknown)
+	rep.recordUnknown(checkItemWorkspace, workspace.unknown)
+	rep.recordUnknown(checkItemGit, git.unknown)
 	rep.Notes = append(rep.Notes, binary.notes...)
 	rep.Notes = append(rep.Notes, workspace.notes...)
 	rep.Notes = append(rep.Notes, git.notes...)
@@ -276,12 +319,21 @@ func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion
 type binaryCheck struct {
 	version string
 	drift   bool
+	unknown bool
 	notes   []string
 }
 
 type checkStep struct {
-	ok    bool
-	notes []string
+	ok      bool
+	unknown bool
+	notes   []string
+}
+
+func (step checkStep) flag() *bool {
+	if step.unknown {
+		return nil
+	}
+	return flagOf(step.ok)
 }
 
 func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersion string, notes checkNotes) binaryCheck {
@@ -289,7 +341,7 @@ func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersi
 		return binaryCheck{notes: []string{notes.text(clitext.HostCheckNoProvision, clitext.Params{clitext.ParamHost: host.Name})}}
 	}
 	if _, err := capture(ctx, run, host.Bin, "--help"); err != nil {
-		return binaryCheck{notes: []string{notes.caused(clitext.HostCheckUnanswered, err)}}
+		return binaryCheck{unknown: errors.Is(err, errStepTimedOut), notes: []string{notes.caused(clitext.HostCheckUnanswered, err)}}
 	}
 	check := binaryCheck{version: host.Version}
 	if wantVersion != "" && host.Version != wantVersion {
@@ -308,6 +360,9 @@ func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes 
 		return checkStep{notes: []string{notes.text(clitext.HostCheckNoWorkspace, nil)}}
 	}
 	if _, err := capture(ctx, run, "test", "-d", host.Workspace); err != nil {
+		if errors.Is(err, errStepTimedOut) {
+			return checkStep{unknown: true, notes: []string{notes.caused(clitext.HostCheckWorkspaceTimeout, errStepTimedOut)}}
+		}
 		return checkStep{notes: []string{notes.text(clitext.HostCheckWorkspaceMissing, clitext.Params{clitext.ParamPath: host.Workspace})}}
 	}
 	return checkStep{ok: true}
@@ -315,6 +370,9 @@ func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes 
 
 func checkGit(ctx context.Context, run hostRunner, notes checkNotes) checkStep {
 	if _, err := capture(ctx, run, "git", "--version"); err != nil {
+		if errors.Is(err, errStepTimedOut) {
+			return checkStep{unknown: true, notes: []string{notes.caused(clitext.HostCheckGitTimeout, errStepTimedOut)}}
+		}
 		return checkStep{notes: []string{notes.text(clitext.HostCheckGitMissing, nil)}}
 	}
 	return checkStep{ok: true}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -163,31 +164,69 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
+const (
+	hostCheckRoundLimit = 20 * time.Second
+	hostCheckReachLimit = 2 * hostCheckRoundLimit
+	hostCheckLimit      = hostCheckRoundLimit + hostCheckReachLimit + hostCheckRoundLimit
+)
+
+type checkRounds struct {
+	version time.Duration
+	reach   time.Duration
+	probe   time.Duration
+}
+
+type checkPlan struct {
+	open   runnerOpener
+	rounds checkRounds
+}
+
+func defaultCheckRounds() checkRounds {
+	return checkRounds{version: hostCheckRoundLimit, reach: hostCheckReachLimit, probe: hostCheckRoundLimit}
+}
+
 func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return contracts.New("host", "check").Reads().
+	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds()}
+	return contracts.New("host", "check").Reads().Bound(hostCheckLimit).
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(checkRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(checkRegisteredHost(ctx, plan, messages, cliMessages, lang, warn, layout, store, input))
 		})
 }
 
-func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
+func withinRound(ctx context.Context, round time.Duration, step func(context.Context)) {
+	ctx, cancel := context.WithTimeout(ctx, round)
+	defer cancel()
+	step(ctx)
+}
+
+func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "check")
 	}
-	run, err := runnerFor(messages, lang, warn, layout, host)
+	run, err := plan.open(messages, lang, warn, layout, host)
 	if err != nil {
 		return "", err
 	}
-	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store), checkNotes{messages: cliMessages, lang: lang()})
+	var version string
+	withinRound(ctx, plan.rounds.version, func(roundCtx context.Context) {
+		version = sourceVersionOf(roundCtx, store)
+	})
+	var rep hostReport
+	withinRound(ctx, plan.rounds.reach, func(roundCtx context.Context) {
+		rep = checkHost(roundCtx, run, host, version, checkNotes{messages: cliMessages, lang: lang()})
+	})
 	var answering hostRunner
 	if rep.Reachable {
 		answering = run
 	}
-	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
+	var probe hostProbe
+	withinRound(ctx, plan.rounds.probe, func(roundCtx context.Context) {
+		probe = probeHost(roundCtx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
+	})
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHost(name, probe.apply)
 	if err != nil {
@@ -207,9 +246,9 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 	var body strings.Builder
 	fmt.Fprintf(&body, "%s (%s)\n", rep.Host, rep.SSH)
 	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportSSH, yesNo(cliMessages, lang, rep.Reachable)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, orAbsent(cliMessages, lang, rep.Herrscher)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, yesNo(cliMessages, lang, rep.Workspace)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, yesNo(cliMessages, lang, rep.Git)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, rep.herrscherText(cliMessages, lang)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, stateText(cliMessages, lang, rep.Workspace)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, stateText(cliMessages, lang, rep.Git)))
 	fmt.Fprint(&body, hostReportLine(cliMessages, lang, clitext.HostReportResources, resourcesText(cliMessages, lang, rep.Cores, rep.MemoryBytes)))
 	for _, n := range rep.Notes {
 		fmt.Fprintf(&body, "\n  %s", n)
@@ -344,6 +383,20 @@ func yesNo(messages *clitext.Messages, lang i18n.Language, b bool) string {
 		return presentedWord(messages, lang, clitext.HostYes)
 	}
 	return presentedWord(messages, lang, clitext.HostNo)
+}
+
+func (rep *hostReport) herrscherText(messages *clitext.Messages, lang i18n.Language) string {
+	if slices.Contains(rep.Unknown, checkItemHerrscher) {
+		return presentedWord(messages, lang, clitext.HostUnknown)
+	}
+	return orAbsent(messages, lang, rep.Herrscher)
+}
+
+func stateText(messages *clitext.Messages, lang i18n.Language, flag *bool) string {
+	if flag == nil {
+		return presentedWord(messages, lang, clitext.HostUnknown)
+	}
+	return yesNo(messages, lang, *flag)
 }
 
 func orAbsent(messages *clitext.Messages, lang i18n.Language, text string) string {

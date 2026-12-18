@@ -48,6 +48,7 @@ const (
 	SessionPRUnauthorized      = "cli.session.pr.unauthorized"
 	SessionPRRateLimited       = "cli.session.pr.rate_limited"
 	SessionPRTimedOut          = "cli.session.pr.timed_out"
+	SessionPRTimedOutLater     = "cli.session.pr.timed_out_later"
 	SessionPRReplyNotRecorded  = "cli.session.pr.reply_not_recorded"
 	SessionPRMarkedReady       = "cli.session.pr.marked_ready"
 	SessionPRThreadResolved    = "cli.session.pr.thread_resolved"
@@ -171,6 +172,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRUnauthorized:      {ParamForge},
 		SessionPRRateLimited:       {ParamReset},
 		SessionPRTimedOut:          nil,
+		SessionPRTimedOutLater:     nil,
 		SessionPRReplyNotRecorded:  nil,
 		SessionPRMarkedReady:       {ParamNumber},
 		SessionPRThreadResolved:    {ParamNumber},

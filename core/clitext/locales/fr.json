@@ -7913,6 +7913,16 @@
     "other": "git n'est pas dans le PATH distant"
   },
   {
+    "id": "cli.host.check.workspace_timed_out",
+    "description": "Note of host check, the workspace check did not answer in time on the host",
+    "other": "la vérification de l'espace de travail n'a pas répondu"
+  },
+  {
+    "id": "cli.host.check.git_timed_out",
+    "description": "Note of host check, the git check did not answer in time on the host",
+    "other": "la vérification de git n'a pas répondu"
+  },
+  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "la clé d'hôte de {{.Host}} est passée de {{.Pinned}} à {{.Fingerprint}} : l'hôte n'accepte plus de session. Vérifiez le changement, puis lancez `host trust {{.Host}} --host-key {{.Fingerprint}}` pour l'accepter"
@@ -8143,6 +8153,11 @@
     "other": "l'hôte ne répond pas en ssh"
   },
   {
+    "id": "cli.host.fault.timed_out",
+    "description": "Reply of a host command, a step against the host ran past its time limit",
+    "other": "délai dépassé"
+  },
+  {
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project et --allow-all-projects ne peuvent pas être donnés ensemble"
@@ -8251,6 +8266,16 @@
     "id": "cli.host.value.no",
     "description": "Word shown for a host check that failed: cli.host.value.no",
     "other": "non"
+  },
+  {
+    "id": "cli.host.value.unknown",
+    "description": "Word shown for a host check step that did not answer before its round ended, so its state is not known: cli.host.value.unknown",
+    "other": "inconnu"
+  },
+  {
+    "id": "cli.session.pr.timed_out_later",
+    "description": "Error: the forge did not answer within the time limit on a status or show read, the caller may retry later",
+    "other": "la forge n'a pas répondu à temps : réessaie plus tard"
   },
   {
     "id": "cli.whoami.empty",

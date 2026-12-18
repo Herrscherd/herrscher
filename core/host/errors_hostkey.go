@@ -34,6 +34,7 @@ var (
 	errProjectHostDenied  = localized.NewSentinel(clitext.HostFaultProjectHost, "the destination is not a host of the session's project")
 	errMaxSessionsInvalid = localized.NewSentinel(clitext.HostFaultMaxInvalid, "max-sessions must be a whole number, zero for no cap")
 	errHostUnreachable    = localized.NewSentinel(clitext.HostFaultUnreachable, "the host cannot be reached over ssh")
+	errStepTimedOut       = localized.NewSentinel(clitext.HostFaultTimedOut, "timed out")
 	errSetConflict        = localized.NewSentinel(clitext.HostFaultSetConflict, "--allow-project and --allow-all-projects cannot be given together")
 	errSetNothing         = localized.NewSentinel(clitext.HostFaultSetNothing, "host set needs at least one change: --allow-project, --allow-all-projects, --max-sessions or --when-full")
 	errHostKeyFormat      = localized.NewSentinel(clitext.HostFaultKeyFormat, "the host key must be a SHA256 fingerprint, written as SHA256 then its digest")

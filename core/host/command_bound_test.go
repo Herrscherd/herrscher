@@ -55,6 +55,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session shell":    state.MaxApprovalWait + shellTimeout,
 		"session move":     moveWaitLimit + moveRunLimit,
 		"session pr open":  sessionPRForgeLimit,
+		"host check":       hostCheckLimit,
 		"whoami":           contracts.DefaultBound,
 		"approve ask":      state.MaxApprovalWait,
 		"host provision":   manager.ServiceBuildTimeout + 5*time.Minute,
@@ -89,7 +90,9 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 	bounds := declaredBounds(t)
 	spawn := []time.Duration{manager.HostRoomWait, manager.CloneTimeout}
+	rounds := defaultCheckRounds()
 	terms := map[string][]time.Duration{
+		"host check":       {rounds.version, rounds.reach, rounds.probe},
 		"session shell":    {state.MaxApprovalWait, shellTimeout},
 		"session move":     {moveWaitLimit, moveRunLimit},
 		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},

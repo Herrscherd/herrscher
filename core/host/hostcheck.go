@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -88,6 +89,8 @@ func (probe *hostProbe) checkHostKey(messages *hostMessages, cliMessages *clitex
 		return
 	}
 	switch {
+	case errors.Is(readings.keyErr, context.DeadlineExceeded):
+		probe.notes = append(probe.notes, checkNotes{messages: cliMessages, lang: lang}.caused(clitext.HostFaultKeyUnreadable, errStepTimedOut))
 	case readings.keyErr != nil:
 		probe.notes = append(probe.notes, localizeHostError(messages, cliMessages, lang, readings.keyErr).Error())
 	case readings.key.Fingerprint != host.HostKey:

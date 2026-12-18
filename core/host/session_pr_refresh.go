@@ -50,6 +50,13 @@ func (l *refreshLocks) slot(name string) chan struct{} {
 }
 
 func (p sessionPRs) status(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
+	defer cancel()
+	result, err := p.readStatus(ctx, input)
+	return result, p.retryOnDeadline(ctx, input.Get(paramName), err)
+}
+
+func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	target, err := p.target(ctx, input.Get(paramName), contracts.EffectRead)
 	if err != nil {
 		return contracts.Result{}, err

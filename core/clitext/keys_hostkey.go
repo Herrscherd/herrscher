@@ -20,6 +20,8 @@ const (
 	HostCheckNoWorkspace      = "cli.host.check.no_workspace"
 	HostCheckWorkspaceMissing = "cli.host.check.workspace_missing"
 	HostCheckGitMissing       = "cli.host.check.git_missing"
+	HostCheckWorkspaceTimeout = "cli.host.check.workspace_timed_out"
+	HostCheckGitTimeout       = "cli.host.check.git_timed_out"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
 	HostWarnMCPPending        = "cli.host.warn.mcp_pending"
@@ -47,6 +49,7 @@ const (
 	HostFaultMaxInvalid       = "cli.host.fault.max_sessions_invalid"
 	HostFaultKnownHostsPath   = "cli.host.fault.known_hosts_path"
 	HostFaultUnreachable      = "cli.host.fault.unreachable"
+	HostFaultTimedOut         = "cli.host.fault.timed_out"
 	HostFaultSetConflict      = "cli.host.fault.set_conflict"
 	HostFaultSetNothing       = "cli.host.fault.set_nothing"
 	HostFaultKeyFormat        = "cli.host.fault.key_format"
@@ -105,6 +108,8 @@ func hostKeyKeys() map[Key][]string {
 		HostCheckNoWorkspace:      nil,
 		HostCheckWorkspaceMissing: {ParamPath},
 		HostCheckGitMissing:       nil,
+		HostCheckWorkspaceTimeout: nil,
+		HostCheckGitTimeout:       nil,
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnConnectorWord:     {ParamFamily},
@@ -132,6 +137,7 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultMaxInvalid:       nil,
 		HostFaultKnownHostsPath:   nil,
 		HostFaultUnreachable:      nil,
+		HostFaultTimedOut:         nil,
 		HostFaultSetConflict:      nil,
 		HostFaultSetNothing:       nil,
 		HostFaultKeyFormat:        nil,

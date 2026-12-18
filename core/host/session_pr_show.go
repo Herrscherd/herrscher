@@ -29,6 +29,13 @@ type prRecordedView struct {
 }
 
 func (p sessionPRs) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
+	defer cancel()
+	result, err := p.readShow(ctx, input)
+	return result, p.retryOnDeadline(ctx, input.Get(paramName), err)
+}
+
+func (p sessionPRs) readShow(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	sess, err := p.session(name)
 	if err != nil {

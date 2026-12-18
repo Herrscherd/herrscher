@@ -7928,6 +7928,16 @@
     "other": "git is not on the remote PATH"
   },
   {
+    "id": "cli.host.check.workspace_timed_out",
+    "description": "Note of host check, the workspace check did not answer in time on the host",
+    "other": "the workspace check did not answer"
+  },
+  {
+    "id": "cli.host.check.git_timed_out",
+    "description": "Note of host check, the git check did not answer in time on the host",
+    "other": "the git check did not answer"
+  },
+  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "the host key of {{.Host}} changed from {{.Pinned}} to {{.Fingerprint}}: the host takes no session. Check the change, then run `host trust {{.Host}} --host-key {{.Fingerprint}}` to accept it"
@@ -8158,6 +8168,11 @@
     "other": "the host cannot be reached over ssh"
   },
   {
+    "id": "cli.host.fault.timed_out",
+    "description": "Reply of a host command, a step against the host ran past its time limit",
+    "other": "timed out"
+  },
+  {
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project and --allow-all-projects cannot be given together"
@@ -8266,6 +8281,16 @@
     "id": "cli.host.value.no",
     "description": "Word shown for a host check that failed: cli.host.value.no",
     "other": "no"
+  },
+  {
+    "id": "cli.host.value.unknown",
+    "description": "Word shown for a host check step that did not answer before its round ended, so its state is not known: cli.host.value.unknown",
+    "other": "unknown"
+  },
+  {
+    "id": "cli.session.pr.timed_out_later",
+    "description": "Error: the forge did not answer within the time limit on a status or show read, the caller may retry later",
+    "other": "the forge did not answer in time: try again later"
   },
   {
     "id": "cli.whoami.empty",

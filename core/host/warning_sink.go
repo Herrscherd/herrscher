@@ -105,9 +105,11 @@ func newWarningSink(messages *hostMessages, out io.Writer, lostLine func(lost in
 		stillRunning: func() string { return messages.text(i18n.English, msgWarnWriteStillRunning, nil) },
 		log:          boundedLog{logger: logger},
 	}
-	created.idleWait = created.budget
 	for _, opt := range opts {
 		opt(created)
+	}
+	if created.idleWait == 0 {
+		created.idleWait = created.budget
 	}
 	return created
 }

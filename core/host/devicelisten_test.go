@@ -97,9 +97,7 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
 		t.Fatal(err)
 	}
-	if err = registerVerbs(reg, mustCmds(envVerbs(clitext.NewMessages(), lang, func() string { return envFile }, newEditLock(), &noticeSlot{}))...); err != nil {
-		t.Fatal(err)
-	}
+	mountEnvFamily(t, reg, envFile, &noticeSlot{})
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, envFile: envFile}

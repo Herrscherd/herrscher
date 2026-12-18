@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -18,24 +18,17 @@ const envSecretValue = "sk-env-secret-sentinel-5e1d"
 
 func runEnvVerb(t *testing.T, path, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	cmds := mustCmds(envVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, func() string { return path }, newEditLock(), nil))
-	for index := range cmds {
-		cmd := &cmds[index]
-		if cmd.Path[1] != verb {
-			continue
-		}
-		result, err := cmd.Run(t.Context(), contracts.Input{Args: args})
-		if err != nil {
-			return "", err
-		}
-		text, ok := result.Data().(string)
-		if !ok {
-			t.Fatalf("env %s replied %T, want a string", verb, result.Data())
-		}
-		return text, nil
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountEnvFamily(t, reg, path, nil)
+	result, err := mountedLeaf(t, reg, []string{nsEnv, verb}).Run(t.Context(), contracts.Input{Args: args})
+	if err != nil {
+		return "", err
 	}
-	t.Fatalf("no env %s verb", verb)
-	return "", nil
+	text, ok := result.Data().(string)
+	if !ok {
+		t.Fatalf("env %s replied %T, want a string", verb, result.Data())
+	}
+	return text, nil
 }
 
 func useEnvState(t *testing.T) (string, string) {

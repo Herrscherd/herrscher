@@ -34,7 +34,7 @@ func TestProjectAbbrevIsSetShownAndCleared(t *testing.T) {
 	if err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	if got, want := jsonBody(t, res), `{"name":"herrscher","repos":[]}`; got != want {
+	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"HR","repos":[]}`; got != want {
 		t.Fatalf("clear --json = %s, want %s", got, want)
 	}
 }

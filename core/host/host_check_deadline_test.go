@@ -91,7 +91,7 @@ func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.
 	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
 		return run, nil
 	}
-	plan := checkPlan{open: open, rounds: rounds}
+	plan := checkPlan{open: open, rounds: rounds, incarnations: watchHostIncarnations(st)}
 	ctx, cancel := context.WithTimeout(t.Context(), checkTestSafety)
 	defer cancel()
 

@@ -8188,6 +8188,11 @@
     "other": "hôte inconnu"
   },
   {
+    "id": "cli.host.fault.host_replaced",
+    "description": "Message of host check when the host was removed or replaced while it was probed, so the probe recorded nothing: cli.host.fault.host_replaced",
+    "other": "l'hôte a été supprimé ou remplacé pendant la sonde, rien n'a été enregistré"
+  },
+  {
     "id": "cli.host.fault.host_exists",
     "description": "Message of host key pinning, project allow list or host load: cli.host.fault.host_exists",
     "other": "l'hôte est déjà enregistré"

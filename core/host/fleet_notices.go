@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"maps"
 	"strconv"
 	"sync"
 	"time"
@@ -66,19 +65,17 @@ type hostMemory struct {
 	observedAt time.Time
 }
 
-var errHostReplaced = errors.New("host was removed or replaced while it was probed")
-
 type hostWatch struct {
-	store       *state.State
-	reach       hostReach
-	notices     *sessionNotices
-	mu          sync.Mutex
-	hosts       map[string]hostMemory
-	generations map[string]uint64
+	store        *state.State
+	reach        hostReach
+	notices      *sessionNotices
+	incarnations *hostIncarnations
+	mu           sync.Mutex
+	hosts        map[string]hostMemory
 }
 
 func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
-	watch := &hostWatch{store: store, reach: reach, notices: notices, hosts: make(map[string]hostMemory), generations: make(map[string]uint64)}
+	watch := &hostWatch{store: store, reach: reach, notices: notices, incarnations: watchHostIncarnations(store), hosts: make(map[string]hostMemory)}
 	store.OnHostRemoved(watch.forget)
 	return watch
 }
@@ -89,7 +86,7 @@ func (w *hostWatch) run(ctx context.Context) {
 }
 
 func (w *hostWatch) round(ctx context.Context) {
-	generations := w.generationsSnapshot()
+	generations := w.incarnations.snapshot()
 	hosts := w.store.SnapshotHosts()
 	for index := range hosts {
 		if ctx.Err() != nil {
@@ -99,23 +96,10 @@ func (w *hostWatch) round(ctx context.Context) {
 	}
 }
 
-func (w *hostWatch) generationsSnapshot() map[string]uint64 {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return maps.Clone(w.generations)
-}
-
 func (w *hostWatch) forget(name string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	delete(w.hosts, name)
-	w.generations[name]++
-}
-
-func (w *hostWatch) sameIncarnation(name string, generation uint64) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.generations[name] == generation
 }
 
 func (w *hostWatch) transition(name string, current *state.Host, reachable bool, measuredAt time.Time) bool {
@@ -136,14 +120,11 @@ func (w *hostWatch) check(ctx context.Context, host *state.Host, generation uint
 		return
 	}
 	var announce bool
-	_, err := w.store.UpdateHost(host.Name, func(current *state.Host) error {
-		if !w.sameIncarnation(host.Name, generation) {
-			return errHostReplaced
-		}
+	_, err := w.store.UpdateHost(host.Name, w.incarnations.guard(host.Name, generation, func(current *state.Host) error {
 		announce = w.transition(host.Name, current, reachable, started)
 		current.Reachable, current.ReachableAt = &reachable, &started
 		return nil
-	})
+	}))
 	if errors.Is(err, errHostReplaced) || errors.Is(err, state.ErrUnknownHost) {
 		return
 	}

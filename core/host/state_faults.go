@@ -17,7 +17,7 @@ func stateFaults() []stateFault {
 	return []stateFault{
 		{state.ErrUnknownFullPolicy, clitext.HostFaultWhenFullInvalid},
 		{state.ErrUnknownHost, clitext.HostFaultUnknownHost},
-		{errHostReplaced, clitext.HostFaultHostReplaced},
+		{state.ErrHostReplaced, clitext.HostFaultHostReplaced},
 		{state.ErrHostExists, clitext.HostFaultHostExists},
 		{state.ErrHostFull, clitext.HostFaultHostFull},
 		{state.ErrConnectionUnknown, clitext.StateFaultConnectionUnknown},

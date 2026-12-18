@@ -61,23 +61,21 @@ func (n *sessionNotices) fleet(notice contracts.Notice) {
 type hostReach func(ctx context.Context, host state.Host) bool
 
 type hostMemory struct {
+	generation uint64
 	seenUp     bool
 	observedAt time.Time
 }
 
 type hostWatch struct {
-	store        *state.State
-	reach        hostReach
-	notices      *sessionNotices
-	incarnations *hostIncarnations
-	mu           sync.Mutex
-	hosts        map[string]hostMemory
+	store   *state.State
+	reach   hostReach
+	notices *sessionNotices
+	mu      sync.Mutex
+	hosts   map[string]hostMemory
 }
 
 func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
-	watch := &hostWatch{store: store, reach: reach, notices: notices, incarnations: watchHostIncarnations(store), hosts: make(map[string]hostMemory)}
-	store.OnHostRemoved(watch.forget)
-	return watch
+	return &hostWatch{store: store, reach: reach, notices: notices, hosts: make(map[string]hostMemory)}
 }
 
 func (w *hostWatch) run(ctx context.Context) {
@@ -86,7 +84,7 @@ func (w *hostWatch) run(ctx context.Context) {
 }
 
 func (w *hostWatch) round(ctx context.Context) {
-	generations := w.incarnations.snapshot()
+	generations := w.store.HostGenerations()
 	hosts := w.store.SnapshotHosts()
 	for index := range hosts {
 		if ctx.Err() != nil {
@@ -96,18 +94,15 @@ func (w *hostWatch) round(ctx context.Context) {
 	}
 }
 
-func (w *hostWatch) forget(name string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	delete(w.hosts, name)
-}
-
-func (w *hostWatch) transition(name string, current *state.Host, reachable bool, measuredAt time.Time) bool {
+func (w *hostWatch) transition(name string, generation uint64, current *state.Host, reachable bool, measuredAt time.Time) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	memory := w.hosts[name]
+	if memory.generation != generation {
+		memory = hostMemory{generation: generation}
+	}
 	seenUp := memory.seenUp || storeSaysUpSince(current, memory.observedAt)
-	w.hosts[name] = hostMemory{seenUp: reachable, observedAt: measuredAt}
+	w.hosts[name] = hostMemory{generation: generation, seenUp: reachable, observedAt: measuredAt}
 	return !reachable && seenUp
 }
 
@@ -120,12 +115,12 @@ func (w *hostWatch) check(ctx context.Context, host *state.Host, generation uint
 		return
 	}
 	var announce bool
-	_, err := w.store.UpdateHost(host.Name, w.incarnations.guard(host.Name, generation, func(current *state.Host) error {
-		announce = w.transition(host.Name, current, reachable, started)
+	_, err := w.store.UpdateHostAt(host.Name, generation, func(current *state.Host) error {
+		announce = w.transition(host.Name, generation, current, reachable, started)
 		current.Reachable, current.ReachableAt = &reachable, &started
 		return nil
-	}))
-	if errors.Is(err, errHostReplaced) || errors.Is(err, state.ErrUnknownHost) {
+	})
+	if errors.Is(err, state.ErrHostReplaced) || errors.Is(err, state.ErrUnknownHost) {
 		return
 	}
 	if err != nil {

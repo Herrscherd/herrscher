@@ -177,9 +177,8 @@ type checkRounds struct {
 }
 
 type checkPlan struct {
-	open         runnerOpener
-	rounds       checkRounds
-	incarnations *hostIncarnations
+	open   runnerOpener
+	rounds checkRounds
 }
 
 func defaultCheckRounds() checkRounds {
@@ -187,7 +186,7 @@ func defaultCheckRounds() checkRounds {
 }
 
 func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds(), incarnations: watchHostIncarnations(store)}
+	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds()}
 	return contracts.New("host", "check").Reads().Bound(hostCheckLimit).
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
@@ -204,7 +203,7 @@ func withinRound(ctx context.Context, round time.Duration, step func(context.Con
 
 func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
-	generation := plan.incarnations.of(name)
+	generation := store.HostGeneration(name)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "check")
@@ -232,11 +231,8 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	})
 	probe.measuredAt = measuredAt
 	rep.Notes = append(rep.Notes, probe.notes...)
-	host, err = store.UpdateHost(name, plan.incarnations.guard(name, generation, probe.apply))
+	host, err = store.UpdateHostAt(name, generation, probe.apply)
 	if err != nil {
-		if plan.incarnations.replaced(name, generation) {
-			return "", errHostReplaced
-		}
 		return "", hostLookupError(store, name, "check", err)
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions

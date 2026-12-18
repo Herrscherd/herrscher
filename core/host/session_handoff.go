@@ -189,7 +189,7 @@ func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
 }
 
 func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbHandoff).Bound(manager.CloneTimeout+handoffBriefWait).
+	return contracts.New(nsSession, verbHandoff).Bound(handoffLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionHandoff).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
@@ -201,7 +201,11 @@ func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
 		Param("account", clitext.CmdParamSessionHandoffAccount, false).
 		Param(paramUnder, clitext.CmdParamSessionHandoffUnder, false).
 		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false).
-		Do(cli.Handler(deps.run))
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
+			ctx, cancel := context.WithTimeout(ctx, handoffLimit)
+			defer cancel()
+			return deps.run(ctx, input)
+		}))
 }
 
 func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, error) {

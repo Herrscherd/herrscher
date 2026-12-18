@@ -13,4 +13,5 @@ const (
 	modelsRefreshLimit = 2 * time.Minute
 	mcpRestartLimit    = mcpSignInWait + manager.MCPOperationTimeout
 	seedLimit          = seedMaxTurnTimeout + seedConsolidateTimeout + 2*seedJoinGrace + persistWriteGrace
+	handoffLimit       = manager.CloneTimeout + handoffBriefWait
 )

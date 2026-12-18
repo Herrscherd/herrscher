@@ -225,18 +225,6 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Help(clitext.CmdHelpAgentSetDefault).
 		Param("name", clitext.CmdParamAgentName, false).
 		Do(h.agentSetDefaultRun))
-	decls.Add(contracts.New("set", "home").Access("set", contracts.LevelAdmin).
-		Help(clitext.CmdHelpSetHome).
-		Param("channel", clitext.CmdParamSetHomeChannel, true).
-		Do(h.setHomeRun))
-	decls.Add(contracts.New("set", "source").Access("set", contracts.LevelAdmin).
-		Help(clitext.CmdHelpSetSource).
-		Param("path", clitext.CmdParamSetSourcePath, true).
-		Do(h.setSourceRun))
-	decls.Add(contracts.New("set", "lang").Access("set", contracts.LevelAdmin).
-		Help(clitext.CmdHelpSetLang).
-		Param("lang", clitext.CmdParamSetLangLang, false).
-		Do(h.setLangRun))
 	decls.Add(contracts.New("service", "restart").Access("service", contracts.LevelAdmin).
 		Help(clitext.CmdHelpServiceRestart).
 		Do(h.serviceRestartRun))

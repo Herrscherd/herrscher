@@ -424,7 +424,7 @@ func agentDenies() []string {
 		approveAllow, approveDeny, "approve rule", "approve mode",
 		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
-		"service *", "set *", "plugin add", "plugin rm",
+		"service *", "plugin add", "plugin rm",
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"testing/synctest"
 
@@ -28,13 +29,14 @@ func worktreeDeleteBranchArgs() []string {
 	return []string{nsWorktree, verbWorktreeDeleteBranch, "--project", "work", "--branch", "feat"}
 }
 
-func TestAViewerReadsTheMountedWorktreesAndWritesNothing(t *testing.T) {
+func TestAViewerAndAMemberReadTheMountedWorktreesAndWriteNothing(t *testing.T) {
 	reg := productionRegistry(t)
-	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
-	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer"}), reg)
+	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer", "chat:2": "member"}), reg)
 	for _, args := range [][]string{worktreeListArgs(), worktreeBranchesArgs()} {
-		if _, err := h.authorize(viewer, args); err != nil {
-			t.Fatalf("a viewer was refused %v through the hub: %v", args[:2], err)
+		for _, principal := range []string{"chat:1", "chat:2"} {
+			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
+			}
 		}
 		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); routing.writes {
 			t.Fatalf("%v routed as a write: %+v", args[:2], routing)
@@ -100,8 +102,12 @@ func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 		if target := route.Resolve(nsWorktree, args, noTerminal); target != route.TargetWorktreeFacade {
 			t.Fatalf("worktree %s routed to %v, want the facade", sub, target)
 		}
-		if path, _, found := reg.Index().Resolve(append([]string{nsWorktree}, args...)); found {
+		full := append([]string{nsWorktree}, args...)
+		if path, _, found := reg.Index().Resolve(full); found {
 			t.Fatalf("worktree %s resolved to the command %v, want none", sub, path)
+		}
+		if _, err := reg.Dispatch(t.Context(), full); err == nil || !strings.Contains(err.Error(), "unknown command") {
+			t.Fatalf("worktree %s dispatched on the host: err = %v, want the unknown command refusal", sub, err)
 		}
 	}
 	if target := route.Resolve(nsWorktree, []string{verbWorktreeList}, noTerminal); target != route.TargetVerb {

@@ -102,10 +102,10 @@ func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, 
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
 		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false).
-		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
+		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 			defer cancel()
-			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger))
+			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, ledger))
 		})
 }
 

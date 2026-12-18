@@ -126,3 +126,52 @@ func TestHostGenerationsHoldOnlyRegisteredHosts(t *testing.T) {
 		t.Fatalf("generations of two registered hosts = %d entries, want 2", got)
 	}
 }
+
+func TestLoadedHostsKeepTheirGeneration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.json")
+	requireNoError(t, NewState(path).AddHost(Host{Name: "build1"}))
+	loaded, err := LoadState(path)
+	requireNoError(t, err)
+	generation := loaded.HostGeneration("build1")
+	if generation == 0 {
+		t.Fatal("a host read from disk carries the absent sentinel 0 as its generation")
+	}
+	_, err = loaded.UpdateHostAt("build1", generation, func(host *Host) error {
+		host.Cores = 2
+		return nil
+	})
+	requireNoError(t, err)
+}
+
+func TestAddHostRollbackForgetsItsGeneration(t *testing.T) {
+	st := NewState(filepath.Join(t.TempDir(), "s.json"))
+	st.write = failEveryWrite
+	if err := st.AddHost(Host{Name: "build1"}); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("AddHost error = %v, want the save failure", err)
+	}
+	if got := st.HostGeneration("build1"); got != 0 {
+		t.Fatalf("generation after a failed AddHost = %d, want the absent sentinel 0", got)
+	}
+	if got := len(st.HostGenerations()); got != 0 {
+		t.Fatalf("generations after a failed AddHost = %d entries, want 0", got)
+	}
+}
+
+func TestRemoveHostRollbackRestoresItsGeneration(t *testing.T) {
+	st := NewState(filepath.Join(t.TempDir(), "s.json"))
+	requireNoError(t, st.AddHost(Host{Name: "build1"}))
+	generation := st.HostGeneration("build1")
+	st.write = failEveryWrite
+	if _, err := st.RemoveHost("build1"); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("RemoveHost error = %v, want the save failure", err)
+	}
+	if _, present := st.FindHost("build1"); !present {
+		t.Fatal("host gone after a failed RemoveHost")
+	}
+	if got := st.HostGeneration("build1"); got != generation {
+		t.Fatalf("generation after a failed RemoveHost = %d, want %d", got, generation)
+	}
+	st.write = nil
+	_, err := st.UpdateHostAt("build1", generation, func(*Host) error { return nil })
+	requireNoError(t, err)
+}

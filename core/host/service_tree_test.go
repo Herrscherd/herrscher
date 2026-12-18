@@ -3,11 +3,15 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"testing"
+	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -38,18 +42,13 @@ func TestOnlyAnOperatorRestartsOrRebuildsTheDaemonThroughTheMountedServiceLeaves
 	}
 }
 
-func TestASessionPutsAServiceLeafToTheOperatorAndAStewardRunsIt(t *testing.T) {
+func TestASessionAloneIsRefusedAServiceLeafAndAStewardRunsIt(t *testing.T) {
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, args := range serviceVerbs() {
 		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
-		}
-		request := authz.RequestOf(reg.Index().Verb(args[:2]))
-		request.Principal = authz.SessionPrincipal("revue")
-		if !authz.Escalable(request, authz.Agent()) {
-			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
 		if _, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args); err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
@@ -105,4 +104,84 @@ func TestAFailedServiceUpdateDropsTheResumeOfTheRestartItAskedFor(t *testing.T) 
 	if !slices.Equal(resumes, []string{"other"}) {
 		t.Fatalf("resumes = %v, want only the steward whose restart was not run, the failed update dropped", resumes)
 	}
+}
+
+func approvedSessionHub(t *testing.T) (*hub, *state.State, *approvalTable) {
+	t.Helper()
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "other"}}, map[string]string{authz.SessionPrefix + "other": "steward"})
+	h := authzHubOver(t, st, productionRegistry(t))
+	h.selfRestarts = newSelfRestarts(st)
+	approvals := newApprovalTable(io.Discard)
+	h.desk = hubDesk(st, approvals, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	return h, st, approvals
+}
+
+func allowNextApproval(t *testing.T, approvals *approvalTable) {
+	t.Helper()
+	id := awaitPending(t, approvals, 1)[0].ID
+	if !answerApproval(approvals, id, approval.Allow) {
+		t.Fatal("the operator's allow did not reach the pending approval")
+	}
+}
+
+func authorizeAllowed(t *testing.T, h *hub, approvals *approvalTable, args []string) (admission, error) {
+	t.Helper()
+	type outcome struct {
+		admitted admission
+		err      error
+	}
+	results := make(chan outcome, 1)
+	go func() {
+		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), args)
+		results <- outcome{admitted, err}
+	}()
+	allowNextApproval(t, approvals)
+	result := <-results
+	return result.admitted, result.err
+}
+
+func TestASessionTheOperatorAllowsToRestartTheDaemonIsHeldToTheRestartWindow(t *testing.T) {
+	for _, args := range serviceVerbs() {
+		synctest.Test(t, func(t *testing.T) {
+			h, _, approvals := approvedSessionHub(t)
+			admitted, err := authorizeAllowed(t, h, approvals, args)
+			if err != nil {
+				t.Fatalf("the session's %v, allowed by the operator, was refused: %v", args[:2], err)
+			}
+			if admitted.how != admittedAsked || !admitted.restarts {
+				t.Fatalf("the session's allowed %v was admitted as %+v, want an asked run that restarts the daemon", args[:2], admitted)
+			}
+			for _, again := range serviceVerbs() {
+				var denied *accessDeniedError
+				if _, err := authorizeAllowed(t, h, approvals, again); !errors.As(err, &denied) {
+					t.Fatalf("after an allowed %v, the session's allowed %v inside the window gave %v, want a refusal", args[:2], again[:2], err)
+				}
+			}
+		})
+	}
+}
+
+func TestAFailedServiceUpdateTheOperatorAllowedDropsItsResume(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, st, approvals := approvedSessionHub(t)
+		if _, err := h.authorize(withSessionPrincipal(context.Background(), "other"), serviceRestart()); err != nil {
+			t.Fatalf("the steward's restart was refused: %v", err)
+		}
+		results := make(chan error, 1)
+		go func() {
+			_, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), serviceUpdate())
+			results <- err
+		}()
+		allowNextApproval(t, approvals)
+		if err := <-results; err == nil {
+			t.Fatal("a service update with no source checkout succeeded")
+		}
+		resumes, err := st.TakeRestartResumes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(resumes, []string{"other"}) {
+			t.Fatalf("resumes = %v, want only the steward whose restart was not run, the allowed update that failed dropped", resumes)
+		}
+	})
 }

@@ -17,6 +17,7 @@ import (
 
 type recordedNotice struct {
 	contracts.Notice
+
 	session string
 }
 

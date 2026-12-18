@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -212,11 +213,21 @@ func TestSkillPendingIsSilentForAFreshSkillThatIsNotActive(t *testing.T) {
 
 type skillsInMemory struct {
 	contracts.Memory
+
+	mu    sync.Mutex
 	nodes []contracts.Node
 }
 
+func (m *skillsInMemory) add(node contracts.Node) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.nodes = append(m.nodes, node)
+}
+
 func (m *skillsInMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
-	return m.nodes, nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]contracts.Node(nil), m.nodes...), nil
 }
 
 func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) {
@@ -231,7 +242,7 @@ func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) 
 		}()
 
 		time.Sleep(time.Minute)
-		mem.nodes = append(mem.nodes, contracts.Node{Key: "skill/fresh", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}})
+		mem.add(contracts.Node{Key: "skill/fresh", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}})
 		time.Sleep(skillWatchEvery)
 		cancel()
 		<-done

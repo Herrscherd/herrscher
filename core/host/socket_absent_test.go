@@ -3,6 +3,7 @@ package host
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -40,4 +41,23 @@ func TestSocketMissing(t *testing.T) {
 			t.Fatalf("socketMissing(%q) = true, want false for a file that exists", path)
 		}
 	})
+}
+
+func TestSocketMissingInADirectoryThatCannotBeListed(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions are not enforced here")
+	}
+	dir := filepath.Join(filepath.Dir(testSocketPath(t, "x.sock")), "searchonly")
+	if err := os.Mkdir(dir, 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	path := filepath.Join(dir, "absent.sock")
+	if socketMissing(path) {
+		t.Fatalf("socketMissing(%q) = true, want false when its directory cannot be opened", path)
+	}
 }

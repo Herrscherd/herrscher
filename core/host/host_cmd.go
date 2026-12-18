@@ -180,10 +180,12 @@ type checkPlan struct {
 	rounds checkRounds
 }
 
-var defaultCheckRounds = checkRounds{version: hostCheckRoundLimit, reach: hostCheckReachLimit, probe: hostCheckRoundLimit}
+func defaultCheckRounds() checkRounds {
+	return checkRounds{version: hostCheckRoundLimit, reach: hostCheckReachLimit, probe: hostCheckRoundLimit}
+}
 
 func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds}
+	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds()}
 	return contracts.New("host", "check").Reads().Bound(hostCheckLimit).
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).

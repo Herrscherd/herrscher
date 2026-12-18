@@ -82,23 +82,9 @@ func TestHostCheckReachStepStopsAtItsRound(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := runCheckWithStalls(t, stallsOn(valueTrue), tc.lang)
-			if out.err != nil {
-				t.Fatalf("check against a stalled host answered %v, want a report", out.err)
-			}
-			if out.elapsed >= checkTestSafety {
-				t.Fatalf("reach step ran %v, want it stopped by its round", out.elapsed)
-			}
-			if !strings.Contains(out.text, tc.want) {
-				t.Fatalf("report %q does not carry the localized timeout %q", out.text, tc.want)
-			}
-			for _, raw := range []string{"signal", "killed", "true on", "fake"} {
-				if strings.Contains(out.text, raw) {
-					t.Fatalf("report %q shows the raw step output %q", out.text, raw)
-				}
-			}
-			if out.host.Load != nil || out.host.Cores != 0 || out.host.MemoryBytes != 0 || out.host.KeyChanged != "" {
-				t.Fatalf("host recorded readings at the deadline: load=%v cores=%d memory=%d key=%q", out.host.Load, out.host.Cores, out.host.MemoryBytes, out.host.KeyChanged)
-			}
+			assertStoppedByRound(t, out)
+			assertLocalizedTimeout(t, out.text, tc.want)
+			assertNoReadingsRecorded(t, out.host)
 		})
 	}
 }
@@ -116,5 +102,34 @@ func TestHostCheckProbeStepStopsAtItsRound(t *testing.T) {
 	}
 	if out.host.Load != nil || out.host.Cores != 0 || out.host.MemoryBytes != 0 {
 		t.Fatalf("probe recorded readings at the deadline: load=%v cores=%d memory=%d", out.host.Load, out.host.Cores, out.host.MemoryBytes)
+	}
+}
+
+func assertStoppedByRound(t *testing.T, out checkOutcome) {
+	t.Helper()
+	if out.err != nil {
+		t.Fatalf("check against a stalled host answered %v, want a report", out.err)
+	}
+	if out.elapsed >= checkTestSafety {
+		t.Fatalf("step ran %v, want it stopped by its round", out.elapsed)
+	}
+}
+
+func assertLocalizedTimeout(t *testing.T, text, want string) {
+	t.Helper()
+	if !strings.Contains(text, want) {
+		t.Fatalf("report %q does not carry the localized timeout %q", text, want)
+	}
+	for _, raw := range []string{"signal", "killed", "true on", "fake"} {
+		if strings.Contains(text, raw) {
+			t.Fatalf("report %q shows the raw step output %q", text, raw)
+		}
+	}
+}
+
+func assertNoReadingsRecorded(t *testing.T, host state.Host) {
+	t.Helper()
+	if host.Load != nil || host.Cores != 0 || host.MemoryBytes != 0 || host.KeyChanged != "" {
+		t.Fatalf("host recorded readings at the deadline: load=%v cores=%d memory=%d key=%q", host.Load, host.Cores, host.MemoryBytes, host.KeyChanged)
 	}
 }

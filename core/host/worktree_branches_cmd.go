@@ -52,30 +52,28 @@ type worktreeRefusal struct {
 	name string
 }
 
-func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsWorktree, verbWorktreeBranches).Reads().
-		Help(clitext.CmdWorktreeBranchesHelp).
+func worktreeBranchesLeaf(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		project, repo := in.Get(paramProject), in.Get(paramRepo)
+		if err := repoOfProject(store, project, repo); err != nil {
+			return contracts.Result{}, err
+		}
+		dir, refusal := worktreeBranchesDir(ctx, store, project, repo)
+		if refusal.key != "" {
+			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
+		}
+		view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
+		if errors.Is(err, sessiondiff.ErrStaleBase) {
+			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeBaseStale}, clitext.WorktreeBaseStale, clitext.Params{clitext.ParamName: escapeLine(project)})
+		}
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		b, err := json.Marshal(view)
+		return contracts.DataResult(string(b)), err
+	}).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
-		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			project, repo := in.Get(paramProject), in.Get(paramRepo)
-			if err := repoOfProject(store, project, repo); err != nil {
-				return contracts.Result{}, err
-			}
-			dir, refusal := worktreeBranchesDir(ctx, store, project, repo)
-			if refusal.key != "" {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
-			}
-			view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
-			if errors.Is(err, sessiondiff.ErrStaleBase) {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeBaseStale}, clitext.WorktreeBaseStale, clitext.Params{clitext.ParamName: escapeLine(project)})
-			}
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			b, err := json.Marshal(view)
-			return contracts.DataResult(string(b)), err
-		})
+		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false)
 }
 
 func repoOfProject(store *state.State, project, repo string) error {

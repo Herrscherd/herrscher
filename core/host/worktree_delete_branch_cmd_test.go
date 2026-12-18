@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -18,11 +17,7 @@ import (
 
 func deleteBranchRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(worktreeDeleteBranchVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
-	return reg
+	return worktreeRegistry(t, st)
 }
 
 func deleteBranch(t *testing.T, reg *cli.Registry, branch string) error {

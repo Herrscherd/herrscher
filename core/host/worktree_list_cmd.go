@@ -15,14 +15,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
-
-const nsWorktree = "worktree"
 
 type worktreeEntry struct {
 	Path    string  `json:"path"`
@@ -55,21 +52,19 @@ type worktreeCandidate struct {
 	session *string
 }
 
-func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) (contracts.Cmd, error) {
-	return contracts.New(nsWorktree, "list").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdWorktreeListHelp).
-		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			candidates, err := worktreeCandidates(store, instanceID)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			entries, err := describeWorktrees(ctx, worktrees, candidates, worktree.NewEntryBudget(worktree.TotalUsageEntries), log)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			b, err := json.Marshal(worktreeListView{Worktrees: entries})
-			return contracts.DataResult(string(b)), err
-		})
+func worktreeListLeaf(name contracts.Name, store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) contracts.LeafNode {
+	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		candidates, err := worktreeCandidates(store, instanceID)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		entries, err := describeWorktrees(ctx, worktrees, candidates, worktree.NewEntryBudget(worktree.TotalUsageEntries), log)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		b, err := json.Marshal(worktreeListView{Worktrees: entries})
+		return contracts.DataResult(string(b)), err
+	}).Reach(contracts.UIReachAll())
 }
 
 func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandidate, error) {

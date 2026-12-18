@@ -10,9 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,11 +29,7 @@ func branchesFixture(t *testing.T) (string, *state.State) {
 
 func branchesRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(worktreeBranchesVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
-	return reg
+	return worktreeRegistry(t, st)
 }
 
 func runBranches(t *testing.T, reg *cli.Registry, args ...string) (string, error) {

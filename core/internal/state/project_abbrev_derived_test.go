@@ -15,9 +15,15 @@ func TestDerivedAbbrevFollowsTheFirstLetterWithTheConsonantAfterAVowel(t *testin
 		"x":            "X",
 		"42":           "",
 		"élan":         "LN",
+		"\u212Aarma":   "AR",
+		"VOGT":         "VG",
 	} {
-		if got := DerivedAbbrev(name).String(); got != want {
+		got := DerivedAbbrev(name).String()
+		if got != want {
 			t.Fatalf("DerivedAbbrev(%q) = %q, want %q", name, got, want)
+		}
+		if _, err := ParseAbbrev(got); got != "" && err != nil {
+			t.Fatalf("DerivedAbbrev(%q) = %q, which ParseAbbrev refuses: %v", name, got, err)
 		}
 	}
 }
@@ -32,5 +38,11 @@ func TestShownAbbrevKeepsTheOneTheProjectWasGiven(t *testing.T) {
 	}
 	if got := (Project{Name: "karamon"}).ShownAbbrev().String(); got != "KR" {
 		t.Fatalf("ShownAbbrev = %q, want the derived KR", got)
+	}
+}
+
+func TestShownAbbrevIsEmptyForANameWithoutASCIILetters(t *testing.T) {
+	if got := (Project{Name: "42"}).ShownAbbrev().String(); got != "" {
+		t.Fatalf("ShownAbbrev = %q, want none", got)
 	}
 }

@@ -9,14 +9,14 @@ const abbrevVowels = "aeiouy"
 
 // DerivedAbbrev builds the abbreviation shown for a project without one: the initials of its first two words, or for a single word its first letter and the first consonant that follows a vowel.
 func DerivedAbbrev(name string) Abbrev {
-	words := strings.FieldsFunc(strings.ToLower(name), isNotASCIILetter)
+	words := strings.FieldsFunc(name, isNotASCIILetter)
 	switch {
 	case len(words) == 0:
 		return Abbrev{}
 	case len(words) > 1:
 		return Abbrev{text: strings.ToUpper(words[0][:1] + words[1][:1])}
 	default:
-		return Abbrev{text: strings.ToUpper(singleWordAbbrev(words[0]))}
+		return Abbrev{text: strings.ToUpper(singleWordAbbrev(strings.ToLower(words[0])))}
 	}
 }
 

@@ -50,20 +50,34 @@ func TestUpdateHostAtAppliesOnlyWhileTheHostIsTheOneRead(t *testing.T) {
 	}
 }
 
+func replaceBuild1(t *testing.T, st *State, remove, readd bool) {
+	t.Helper()
+	if remove {
+		_, err := st.RemoveHost("build1")
+		requireNoError(t, err)
+	}
+	if readd {
+		requireNoError(t, st.AddHost(Host{Name: "build1"}))
+	}
+}
+
+func requireNoError(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestHostGenerationCountsRemovalsOnly(t *testing.T) {
 	st := NewState(filepath.Join(t.TempDir(), "s.json"))
-	if err := st.AddHost(Host{Name: "build1"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.UpdateHost("build1", func(*Host) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
+	requireNoError(t, st.AddHost(Host{Name: "build1"}))
+	_, err := st.UpdateHost("build1", func(*Host) error { return nil })
+	requireNoError(t, err)
 	if got := st.HostGeneration("build1"); got != 0 {
 		t.Fatalf("generation after add and update = %d, want 0", got)
 	}
-	if _, err := st.RemoveHost("build1"); err != nil {
-		t.Fatal(err)
-	}
+	_, err = st.RemoveHost("build1")
+	requireNoError(t, err)
 	if got := st.HostGeneration("build1"); got != 1 {
 		t.Fatalf("generation after removal = %d, want 1", got)
 	}

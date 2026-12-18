@@ -86,11 +86,26 @@ func (w *hostWatch) run(ctx context.Context) {
 func (w *hostWatch) round(ctx context.Context) {
 	generations := w.store.HostGenerations()
 	hosts := w.store.SnapshotHosts()
+	w.forgetAbsent(hosts)
 	for index := range hosts {
 		if ctx.Err() != nil {
 			return
 		}
 		w.check(ctx, &hosts[index], generations[hosts[index].Name])
+	}
+}
+
+func (w *hostWatch) forgetAbsent(hosts []state.Host) {
+	listed := make(map[string]struct{}, len(hosts))
+	for _, host := range hosts {
+		listed[host.Name] = struct{}{}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for name := range w.hosts {
+		if _, ok := listed[name]; !ok {
+			delete(w.hosts, name)
+		}
 	}
 }
 

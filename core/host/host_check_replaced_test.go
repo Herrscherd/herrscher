@@ -64,38 +64,48 @@ func TestHostCheckProbeRecordsNothingOnChangedHost(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			const name = "build1"
-			st := state.NewState(t.TempDir() + "/s.json")
-			if err := st.AddHost(state.Host{Name: name}); err != nil {
-				t.Fatal(err)
-			}
-			probe := &replaceOnLoadRunner{t: t, store: st, name: name, recreate: tc.recreate}
-			open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
-				return probe, nil
-			}
-			plan := checkPlan{open: open, rounds: checkRounds{version: checkTestRound, reach: checkTestRound, probe: checkTestRound}}
-			ctx, cancel := context.WithTimeout(t.Context(), checkTestSafety)
-			defer cancel()
-
-			_, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(tc.lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}})
-			if !errors.Is(err, state.ErrHostReplaced) {
-				t.Fatalf("check of a host changed during its probe answered %v, want state.ErrHostReplaced", err)
-			}
-			localized := localizeHostError(newHostMessages(), clitext.NewMessages(), tc.lang, err).Error()
-			if want := renderedNote(t, tc.lang, clitext.HostFaultHostReplaced, nil); !strings.Contains(localized, want) {
-				t.Fatalf("answer %q does not carry the localized text %q", localized, want)
-			}
-			host, found := st.FindHost(name)
-			if !tc.recreate {
-				if found {
-					t.Fatalf("a host removed during its probe is back in the store: %+v", host)
-				}
-				return
-			}
-			if got, want := hostJSON(t, host), hostJSON(t, state.Host{Name: name}); got != want {
-				t.Fatalf("probe wrote onto the host that replaced the probed one:\n got %s\nwant %s", got, want)
-			}
+			runChangedHostCheck(t, tc.lang, tc.recreate)
 		})
+	}
+}
+
+func runChangedHostCheck(t *testing.T, lang i18n.Language, recreate bool) {
+	t.Helper()
+	const name = "build1"
+	st := state.NewState(t.TempDir() + "/s.json")
+	if err := st.AddHost(state.Host{Name: name}); err != nil {
+		t.Fatal(err)
+	}
+	probe := &replaceOnLoadRunner{t: t, store: st, name: name, recreate: recreate}
+	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
+		return probe, nil
+	}
+	plan := checkPlan{open: open, rounds: checkRounds{version: checkTestRound, reach: checkTestRound, probe: checkTestRound}}
+	ctx, cancel := context.WithTimeout(t.Context(), checkTestSafety)
+	defer cancel()
+
+	_, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}})
+	requireReplacedAnswer(t, lang, err)
+	host, found := st.FindHost(name)
+	if !recreate {
+		if found {
+			t.Fatalf("a host removed during its probe is back in the store: %+v", host)
+		}
+		return
+	}
+	if got, want := hostJSON(t, host), hostJSON(t, state.Host{Name: name}); got != want {
+		t.Fatalf("probe wrote onto the host that replaced the probed one:\n got %s\nwant %s", got, want)
+	}
+}
+
+func requireReplacedAnswer(t *testing.T, lang i18n.Language, err error) {
+	t.Helper()
+	if !errors.Is(err, state.ErrHostReplaced) {
+		t.Fatalf("check of a host changed during its probe answered %v, want state.ErrHostReplaced", err)
+	}
+	localized := localizeHostError(newHostMessages(), clitext.NewMessages(), lang, err).Error()
+	if want := renderedNote(t, lang, clitext.HostFaultHostReplaced, nil); !strings.Contains(localized, want) {
+		t.Fatalf("answer %q does not carry the localized text %q", localized, want)
 	}
 }
 

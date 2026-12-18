@@ -316,6 +316,9 @@ func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes 
 		return checkStep{notes: []string{notes.text(clitext.HostCheckNoWorkspace, nil)}}
 	}
 	if _, err := capture(ctx, run, "test", "-d", host.Workspace); err != nil {
+		if errors.Is(err, errStepTimedOut) {
+			return checkStep{notes: []string{notes.caused(clitext.HostCheckWorkspaceTimeout, errStepTimedOut)}}
+		}
 		return checkStep{notes: []string{notes.text(clitext.HostCheckWorkspaceMissing, clitext.Params{clitext.ParamPath: host.Workspace})}}
 	}
 	return checkStep{ok: true}
@@ -323,6 +326,9 @@ func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes 
 
 func checkGit(ctx context.Context, run hostRunner, notes checkNotes) checkStep {
 	if _, err := capture(ctx, run, "git", "--version"); err != nil {
+		if errors.Is(err, errStepTimedOut) {
+			return checkStep{notes: []string{notes.caused(clitext.HostCheckGitTimeout, errStepTimedOut)}}
+		}
 		return checkStep{notes: []string{notes.text(clitext.HostCheckGitMissing, nil)}}
 	}
 	return checkStep{ok: true}

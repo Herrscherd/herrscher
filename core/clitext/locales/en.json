@@ -7928,6 +7928,16 @@
     "other": "git is not on the remote PATH"
   },
   {
+    "id": "cli.host.check.workspace_timed_out",
+    "description": "Note of host check, the workspace check did not answer in time on the host",
+    "other": "the workspace check did not answer"
+  },
+  {
+    "id": "cli.host.check.git_timed_out",
+    "description": "Note of host check, the git check did not answer in time on the host",
+    "other": "the git check did not answer"
+  },
+  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "the host key of {{.Host}} changed from {{.Pinned}} to {{.Fingerprint}}: the host takes no session. Check the change, then run `host trust {{.Host}} --host-key {{.Fingerprint}}` to accept it"

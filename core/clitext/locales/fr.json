@@ -7913,6 +7913,16 @@
     "other": "git n'est pas dans le PATH distant"
   },
   {
+    "id": "cli.host.check.workspace_timed_out",
+    "description": "Note of host check, the workspace check did not answer in time on the host",
+    "other": "la vérification de l'espace de travail n'a pas répondu"
+  },
+  {
+    "id": "cli.host.check.git_timed_out",
+    "description": "Note of host check, the git check did not answer in time on the host",
+    "other": "la vérification de git n'a pas répondu"
+  },
+  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "la clé d'hôte de {{.Host}} est passée de {{.Pinned}} à {{.Fingerprint}} : l'hôte n'accepte plus de session. Vérifiez le changement, puis lancez `host trust {{.Host}} --host-key {{.Fingerprint}}` pour l'accepter"

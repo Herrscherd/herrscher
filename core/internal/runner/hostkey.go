@@ -104,17 +104,20 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 	runErr := cmd.Run()
 	data, readErr := fs.ReadFile(os.DirFS(dir), filepath.Base(learned))
 	if readErr != nil {
-		return HostKey{}, scanFailure(stderr.String(), runErr)
+		return HostKey{}, scanFailure(ctx, stderr.String(), runErr)
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(line) != "" {
 			return ParseHostKey(line)
 		}
 	}
-	return HostKey{}, scanFailure(stderr.String(), runErr)
+	return HostKey{}, scanFailure(ctx, stderr.String(), runErr)
 }
 
-func scanFailure(stderr string, runErr error) error {
+func scanFailure(ctx context.Context, stderr string, runErr error) error {
+	if err := ctx.Err(); errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w: %w", ErrHostKeyUnreadable, err)
+	}
 	if strings.Contains(stderr, noMatchingHostKeyType) {
 		return fmt.Errorf("%w: %s", ErrHostKeyTypeUnsupported, failureText(stderr, runErr))
 	}

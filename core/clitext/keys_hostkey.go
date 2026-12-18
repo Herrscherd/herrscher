@@ -20,6 +20,8 @@ const (
 	HostCheckNoWorkspace      = "cli.host.check.no_workspace"
 	HostCheckWorkspaceMissing = "cli.host.check.workspace_missing"
 	HostCheckGitMissing       = "cli.host.check.git_missing"
+	HostCheckWorkspaceTimeout = "cli.host.check.workspace_timed_out"
+	HostCheckGitTimeout       = "cli.host.check.git_timed_out"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
 	HostWarnMCPPending        = "cli.host.warn.mcp_pending"
@@ -106,6 +108,8 @@ func hostKeyKeys() map[Key][]string {
 		HostCheckNoWorkspace:      nil,
 		HostCheckWorkspaceMissing: {ParamPath},
 		HostCheckGitMissing:       nil,
+		HostCheckWorkspaceTimeout: nil,
+		HostCheckGitTimeout:       nil,
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnConnectorWord:     {ParamFamily},

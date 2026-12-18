@@ -2,7 +2,6 @@ package clitext
 
 // Keys of the usage command: the limits of the accounts, the spend and the tokens of a period.
 const (
-	CmdHelpUsage                = "cli.help.cmd.usage"
 	CmdHelpUsageRange           = "cli.help.cmd.usage.range"
 	CmdHelpUsageAccount         = "cli.help.cmd.usage.account"
 	CmdHelpUsageVendor          = "cli.help.cmd.usage.vendor"
@@ -140,7 +139,6 @@ const (
 
 func spendKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpUsage:                nil,
 		CmdHelpUsageRange:           nil,
 		CmdHelpUsageAccount:         nil,
 		CmdHelpUsageVendor:          nil,

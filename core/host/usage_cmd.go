@@ -27,7 +27,7 @@ const (
 )
 
 const (
-	usageVerbName     = "usage"
+	usageName         = "usage"
 	usageParamRange   = "range"
 	usageParamAccount = "account"
 	usageParamVendor  = "vendor"
@@ -445,29 +445,31 @@ func limitReader(settings []contracts.Setting, read contracts.LimitReader, geten
 	}
 }
 
-func usageVerb(source *usageSource) (contracts.Cmd, error) {
-	return contracts.New(usageVerbName).Bound(maxLimitsTimeout).Reads().
-		Help(clitext.CmdHelpUsage).
+func usageNode(source *usageSource) (contracts.LeafNode, error) {
+	name, err := contracts.ParseName(usageName)
+	if err != nil {
+		return contracts.LeafNode{}, err
+	}
+	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		rng, err := usageRange(input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		key, err := usageAccount(input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		vendor, given := input.Lookup(usageParamVendor)
+		if given && vendor == "" {
+			return contracts.Result{}, usage.ErrEmptyValue
+		}
+		snapshot := source.run(ctx, usageQuery{rng: rng, account: key, vendor: vendor})
+		raw, encodeErr := usage.Encode(snapshot)
+		return cli.Data(string(raw), encodeErr)
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Bound(maxLimitsTimeout).
 		Param(usageParamRange, clitext.CmdHelpUsageRange, false).
 		Param(usageParamAccount, clitext.CmdHelpUsageAccount, false).
-		Param(usageParamVendor, clitext.CmdHelpUsageVendor, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			rng, err := usageRange(input)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			key, err := usageAccount(input)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			vendor, given := input.Lookup(usageParamVendor)
-			if given && vendor == "" {
-				return contracts.Result{}, usage.ErrEmptyValue
-			}
-			snapshot := source.run(ctx, usageQuery{rng: rng, account: key, vendor: vendor})
-			raw, encodeErr := usage.Encode(snapshot)
-			return cli.Data(string(raw), encodeErr)
-		})
+		Param(usageParamVendor, clitext.CmdHelpUsageVendor, false), nil
 }
 
 func usageRange(input contracts.Input) (usage.Range, error) {

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -32,6 +33,33 @@ func TestMountRefusesAPathOverlappingARegisteredCommandAndLeavesTheTreeUnchanged
 		}
 		if specs := reg.tree.Specs(); len(specs) != 0 {
 			t.Fatalf("a refused mount over %v left %v in the tree", registered, specs)
+		}
+	}
+}
+
+func TestAMountedLeafRunsUnderTheBoundItsFactsCarry(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	bounded, err := contracts.ParseName("bounded")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := contracts.ParseName("plain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := 7 * time.Minute
+	leaves := []contracts.TreeNode{
+		contracts.Leaf(bounded, contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Bound(declared).Help(clitext.CmdHelpMCPList),
+		contracts.Leaf(plain, contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Help(clitext.CmdHelpMCPList),
+	}
+	for _, leaf := range leaves {
+		if err := reg.Mount(contracts.Native(), leaf); err != nil {
+			t.Fatalf("Mount: %v", err)
+		}
+	}
+	for path, want := range map[string]time.Duration{"bounded": declared, "plain": contracts.DefaultBound} {
+		if got := reg.DeclaredBound([]string{path}); got != want {
+			t.Errorf("DeclaredBound(%s) = %v, want %v", path, got, want)
 		}
 	}
 }

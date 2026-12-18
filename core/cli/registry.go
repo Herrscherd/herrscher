@@ -295,7 +295,7 @@ func (r *Registry) Commands() []contracts.Cmd {
 }
 
 func (r *Registry) mountedCmd(facts contracts.Facts) contracts.Cmd {
-	cmd := contracts.Cmd{Path: facts.Path, Params: facts.Params, Help: facts.Help, Run: r.runnerAt(facts.Path), ReadOnly: facts.Effect == contracts.EffectRead, UIReach: facts.Reach}
+	cmd := contracts.Cmd{Path: facts.Path, Params: facts.Params, Help: facts.Help, Run: r.runnerAt(facts.Path), ReadOnly: facts.Effect == contracts.EffectRead, UIReach: facts.Reach, Bound: facts.Bound}
 	if access := mountedAccess(facts); access != nil {
 		cmd.Access = *access
 	}

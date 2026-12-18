@@ -278,6 +278,31 @@ func requireSavesRefused(t *testing.T, dir string) {
 	}
 }
 
+func TestHostWatchForgetsAHostOnceItIsRemoved(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	notices, _ := recordedNotices()
+	watch := newHostWatch(store, func(context.Context, state.Host) bool { return true }, notices)
+	for _, name := range []string{"alpha", "beta"} {
+		if err := store.AddHost(state.Host{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	watch.round(t.Context())
+	if got := len(watch.hosts); got != 2 {
+		t.Fatalf("remembered hosts after a round = %d, want 2", got)
+	}
+	if _, err := store.RemoveHost("alpha"); err != nil {
+		t.Fatal(err)
+	}
+	watch.round(t.Context())
+	if _, kept := watch.hosts["alpha"]; kept {
+		t.Fatal("the watch still remembers alpha after it was removed")
+	}
+	if got := len(watch.hosts); got != 1 {
+		t.Fatalf("remembered hosts after a removal = %d, want 1", got)
+	}
+}
+
 func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {
 	notices, got := recordedNotices()
 	watch := newQuotaWatch(nil, notices)

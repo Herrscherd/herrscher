@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"time"
@@ -19,6 +20,9 @@ var ErrUnknownFullPolicy = errors.New("when-full must be wait or refuse")
 
 // ErrUnknownHost reports an update to a host that is not registered.
 var ErrUnknownHost = errors.New("no such host")
+
+// ErrHostReplaced reports a write decided for a host that was removed or replaced since the caller read it.
+var ErrHostReplaced = errors.New("host was removed or replaced after it was read")
 
 // ErrHostExists reports an add of a host name that is already registered.
 var ErrHostExists = errors.New("the host is already registered")
@@ -129,6 +133,20 @@ func (s *State) AddHost(host Host) error {
 func (s *State) UpdateHost(name string, change func(*Host) error) (Host, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.updateHostLocked(name, change)
+}
+
+// UpdateHostAt applies change as [State.UpdateHost] does, but only while name is still at generation.
+func (s *State) UpdateHostAt(name string, generation uint64, change func(*Host) error) (Host, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.hostGenerations[name] != generation {
+		return Host{}, ErrHostReplaced
+	}
+	return s.updateHostLocked(name, change)
+}
+
+func (s *State) updateHostLocked(name string, change func(*Host) error) (Host, error) {
 	for idx := range s.Hosts {
 		if s.Hosts[idx].Name != name {
 			continue
@@ -155,19 +173,31 @@ func (s *State) RemoveHost(name string) (bool, error) {
 		if err := s.saveOrRevertLocked(func() { s.Hosts = previous }); err != nil {
 			return true, err
 		}
-		for _, observe := range s.hostGone {
-			observe(name)
-		}
+		s.bumpHostGenerationLocked(name)
 		return true, nil
 	}
 	return false, nil
 }
 
-// OnHostRemoved registers observe to run, under the state lock, with each host name RemoveHost drops.
-func (s *State) OnHostRemoved(observe func(name string)) {
+func (s *State) bumpHostGenerationLocked(name string) {
+	if s.hostGenerations == nil {
+		s.hostGenerations = make(map[string]uint64)
+	}
+	s.hostGenerations[name]++
+}
+
+// HostGeneration returns the generation of host name: it changes each time the host is removed.
+func (s *State) HostGeneration(name string) uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.hostGone = append(s.hostGone, observe)
+	return s.hostGenerations[name]
+}
+
+// HostGenerations returns a copy of the generation of every host, read in one step.
+func (s *State) HostGenerations() map[string]uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.hostGenerations)
 }
 
 // SessionsOn counts the live sessions placed on host name. Archived sessions hold

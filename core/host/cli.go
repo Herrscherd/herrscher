@@ -77,6 +77,10 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err := verbs.AddTo(reg); err != nil {
 		return err
 	}
+	configNode, err := configFamilyNode(sessions.cliMessages, options.live.Get, func() string { return configPathOr(options.ConfigPath) }, edits)
+	if err != nil {
+		return err
+	}
 	envNode, err := envFamilyNode(sessions.cliMessages, options.live.Get, daemonEnvFile, edits, notices)
 	if err != nil {
 		return err
@@ -109,7 +113,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, envNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return mountNative(reg, configNode, envNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {

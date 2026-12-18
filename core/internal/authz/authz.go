@@ -414,7 +414,7 @@ func agentVerbs() []string {
 		"memory restore",
 		"approve ask", "approve list", "approve granted", "approve rules",
 		"schedule list", "host list", "plugin list", "connect status", "setup check",
-		"config get", "session issue list", "session issue show",
+		"session issue list", "session issue show",
 		connectionRequest,
 	}
 }
@@ -461,7 +461,7 @@ func viewerVerbs() []string {
 		"host list",
 		"schedule list",
 		"session issue list", "session issue show",
-		"config get", "plugin list", "connect status", "setup check",
+		"plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
 	}
@@ -510,7 +510,7 @@ func mcpWrites() []string {
 }
 
 func stewardAsks() []string {
-	return append([]string{"approve rule", "approve mode", sessionCreate, "config set", "config unset"}, mcpWrites()...)
+	return append([]string{"approve rule", "approve mode", sessionCreate}, mcpWrites()...)
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {

@@ -85,9 +85,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if err := registerVerbs(reg, mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerVerbs(reg, mustCmds(configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock()))...); err != nil {
-		t.Fatal(err)
-	}
+	mountConfigFamily(t, reg, envFile)
 	notices := &noticeSlot{}
 	mountEnvFamily(t, reg, envFile, notices)
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)

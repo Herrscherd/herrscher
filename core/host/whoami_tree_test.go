@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func productionRegistryForWhoami(t *testing.T) *cli.Registry {
+func productionRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English, Warnings: io.Discard}
 	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, options)
@@ -25,7 +25,7 @@ func productionRegistryForWhoami(t *testing.T) *cli.Registry {
 }
 
 func TestAViewerRunsTheMountedWhoamiLeafAndWritesNothing(t *testing.T) {
-	reg := productionRegistryForWhoami(t)
+	reg := productionRegistry(t)
 	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer"}), reg)
 	if _, err := h.authorize(viewer, []string{"whoami"}); err != nil {
@@ -40,7 +40,7 @@ func TestAViewerRunsTheMountedWhoamiLeafAndWritesNothing(t *testing.T) {
 }
 
 func TestASessionAndAStewardRunTheMountedWhoamiLeaf(t *testing.T) {
-	reg := productionRegistryForWhoami(t)
+	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {

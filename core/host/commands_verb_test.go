@@ -42,14 +42,54 @@ func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
 	for _, s := range specs {
 		have[strings.Join(s.Path, " ")] = true
 	}
-	for _, want := range []string{"commands", "session create", "session list"} {
-		if !have[want] {
-			t.Errorf("commands --json omits %q", want)
+	text, err := cli.Plain(reg.Dispatch(ctx, []string{"commands"}))
+	if err != nil {
+		t.Fatalf("bare commands: %v", err)
+	}
+	listed := helpLinePaths(text)
+	for _, cmd := range reg.Commands() {
+		path := strings.Join(cmd.Path, " ")
+		if !have[path] {
+			t.Errorf("commands --json omits %q", path)
+		}
+		if !listed[path] {
+			t.Errorf("bare commands omits %q", path)
 		}
 	}
+	for _, mounted := range [][]string{{"commands"}, {"health"}, {"whoami"}} {
+		if _, ok := reg.Index().Mounted(mounted); !ok {
+			t.Fatalf("%v is not a mounted leaf, the test proves nothing about mounted commands", mounted)
+		}
+	}
+}
 
-	if text, err := cli.Plain(reg.Dispatch(ctx, []string{"commands"})); err != nil || !strings.Contains(text, "session create") {
-		t.Fatalf("bare commands = %q, %v", text, err)
+func helpLinePaths(text string) map[string]bool {
+	paths := make(map[string]bool)
+	for line := range strings.Lines(text) {
+		var words []string
+		for _, word := range strings.Fields(line) {
+			if strings.HasPrefix(word, "[") || strings.HasPrefix(word, "--") {
+				break
+			}
+			if bare, last := strings.CutSuffix(word, ":"); last {
+				words = append(words, bare)
+				break
+			}
+			words = append(words, word)
+		}
+		paths[strings.Join(words, " ")] = true
+	}
+	return paths
+}
+
+func mountCommands(t *testing.T, reg *cli.Registry, lang languageSource) {
+	t.Helper()
+	leaf, err := commandsNode(clitext.NewMessages(), lang, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Mount(contracts.Native(), leaf); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -87,9 +127,7 @@ func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 	if err := reg.Add(raw); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Add(mustCmd(commandsVerb(clitext.NewMessages(), fixedLanguage(i18n.English), reg))); err != nil {
-		t.Fatal(err)
-	}
+	mountCommands(t, reg, fixedLanguage(i18n.English))
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"commands"}))
 	if err != nil {
 		t.Fatalf("commands must not fail on a raw help text: %v", err)
@@ -109,9 +147,7 @@ func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 	if err := reg.Add(raw); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Add(mustCmd(commandsVerb(clitext.NewMessages(), fixedLanguage(i18n.English), reg))); err != nil {
-		t.Fatal(err)
-	}
+	mountCommands(t, reg, fixedLanguage(i18n.English))
 	logs := captureDefaultLog(t)
 
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"commands", "--json"}))

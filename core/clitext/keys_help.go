@@ -36,7 +36,6 @@ const (
 	CmdHelpApproveMode                    = "cli.help.cmd.approve.mode"
 	CmdHelpApproveRule                    = "cli.help.cmd.approve.rule"
 	CmdHelpApproveRules                   = "cli.help.cmd.approve.rules"
-	CmdHelpCommands                       = "cli.help.cmd.commands"
 	CmdHelpCommandsWarning                = "cli.help.commands_warning"
 	CmdHelpHostAdd                        = "cli.help.cmd.host.add"
 	CmdHelpHostCheck                      = "cli.help.cmd.host.check"
@@ -293,7 +292,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpApproveMode:                    {ParamModes},
 		CmdHelpApproveRule:                    nil,
 		CmdHelpApproveRules:                   nil,
-		CmdHelpCommands:                       nil,
 		CmdHelpCommandsWarning:                nil,
 		CmdHelpHostAdd:                        nil,
 		CmdHelpHostCheck:                      nil,

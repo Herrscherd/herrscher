@@ -31,6 +31,13 @@ re-delivers the conversation. The change is refused on a session that already ha
 project. On a [remote host](remote.md), a session without a project is refused,
 because a remote host has no scratch folder to give it.
 
+The new project is announced to every gateway of the session, so a chat room
+remembers it for the next sessions it opens. The announcement waits for the turn
+in progress to end. It reaches only a session that is running, and it shares a
+queue of 32 events with the compaction notes: when that queue is full the
+announcement is dropped with a warning in the daemon's log, and the room keeps
+its earlier project until the next change.
+
 A session that adopts a conversation of its one gateway (`--gateways telegram`)
 is announced in that conversation: its banner and its account notice go through
 that gateway, never through the home's. A gateway that manages no channels gets

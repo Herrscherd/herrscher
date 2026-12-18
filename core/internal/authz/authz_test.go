@@ -148,8 +148,8 @@ func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
 	attach := func(subject Subject) Request {
 		return Request{Principal: p, Path: []string{"session", "open-project"}, Subject: subject}
 	}
-	if ok, why := Decide(attach(Subject{Session: "revue", InSubtree: true}), Agent()); !ok {
-		t.Fatalf("a session must attach itself: %+v", why)
+	if allowed, refusal := Decide(attach(Subject{Session: "revue", InSubtree: true}), Agent()); !allowed {
+		t.Fatalf("a session must attach itself: %+v", refusal)
 	}
 	ok, why := Decide(attach(Subject{Session: "release"}), Agent())
 	if ok || why.Kind != RefusalAttachOther {
@@ -159,7 +159,7 @@ func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
 	if ok || why.Kind != RefusalAttachOther || why.Session != "revue-worker" || why.OwnSession != "revue" {
 		t.Fatalf("a session attached a session it delegated: ok=%v refusal=%+v", ok, why)
 	}
-	if ok, _ := Decide(attach(Subject{Session: "revue-worker", InSubtree: true}), Steward()); ok {
+	if allowed, _ := Decide(attach(Subject{Session: "revue-worker", InSubtree: true}), Steward()); allowed {
 		t.Fatal("a steward session attached a session it delegated")
 	}
 	ok, why = Decide(attach(Subject{}), Agent())

@@ -85,6 +85,9 @@ func TestSessionOpenProjectAttachesTheHomeSessionToItsWorktree(t *testing.T) {
 	if len(f.sup.restarted) == 0 || f.sup.restarted[len(f.sup.restarted)-1].Worktree != f.wt.path {
 		t.Fatalf("agent restarted in %+v, want the new worktree", f.sup.restarted)
 	}
+	if len(f.rec.projects) == 0 || len(f.rec.notices) == 0 {
+		t.Fatalf("attached session announced nothing: projects %v notices %v", f.rec.projects, f.rec.notices)
+	}
 	if f.rec.projects[len(f.rec.projects)-1] != "lib" || f.rec.notices[len(f.rec.notices)-1].Code != contracts.CodeSessionProjectSet {
 		t.Fatalf("announced projects %v, want one change to lib", f.rec.projects)
 	}

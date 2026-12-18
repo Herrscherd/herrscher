@@ -93,7 +93,11 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf)
+	skillNode, err := skillFamilyNode(sessions.messages, sessions.cliMessages, options.live.Get)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode)
 }
 
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
@@ -230,9 +234,6 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 		return err
 	}
 	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
-		return err
-	}
-	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
 		return err
 	}
 	if err := addScheduleCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, agents, schedSlot); err != nil {

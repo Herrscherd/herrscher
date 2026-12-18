@@ -81,6 +81,17 @@ func isExtendedFamily(path []string, verbs []authz.Verb, families [][]string) bo
 	return slices.ContainsFunc(verbs, func(other authz.Verb) bool { return strictPrefix(path, other.Path) })
 }
 
+// OpenFamilies returns the first word of every mounted family whose commands declare it open to plugins.
+func (x CommandIndex) OpenFamilies() map[string]bool {
+	open := make(map[string]bool)
+	for _, spec := range x.reg.tree.Specs() {
+		if facts, ok := x.Mounted(spec.Path); ok && len(spec.Path) > 1 && facts.Plugins {
+			open[spec.Path[0]] = true
+		}
+	}
+	return open
+}
+
 // Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.
 func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
 	facts, rest, ok := x.mountedLeaf(path)

@@ -127,7 +127,6 @@ const (
 	CmdHelpSetLang                        = "cli.help.cmd.set.lang"
 	CmdHelpSessionLang                    = "cli.help.cmd.session.lang"
 	CmdHelpSessionSetTitle                = "cli.help.cmd.session.set-title"
-	CmdHelpSkillList                      = "cli.help.cmd.skill.list"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
 	CmdParamAgentCreateCmd                = "cli.help.param.agent.create.cmd"
 	CmdParamAgentCreateHost               = "cli.help.param.agent.create.host"
@@ -383,7 +382,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSetLang:                        nil,
 		CmdHelpSessionLang:                    {ParamChoices},
 		CmdHelpSessionSetTitle:                nil,
-		CmdHelpSkillList:                      nil,
 		CmdParamAgentCreateBackend:            nil,
 		CmdParamAgentCreateCmd:                nil,
 		CmdParamAgentCreateHost:               nil,

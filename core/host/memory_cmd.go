@@ -29,7 +29,7 @@ func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 }
 
 func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
-	open := memoryOpenFamilies()
+	open := memoryOpenFamilies(reg)
 	cmds := make([]contracts.Cmd, 0, len(verbs))
 	var closed []error
 	for index := range verbs {
@@ -43,8 +43,10 @@ func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []con
 	return errors.Join(errors.Join(closed...), addContributedVerbs(messages, reg, cmds, open))
 }
 
-func memoryOpenFamilies() map[string]bool {
-	return map[string]bool{"memory": true, "skill": true}
+func memoryOpenFamilies(reg *cli.Registry) map[string]bool {
+	open := reg.Index().OpenFamilies()
+	open["memory"] = true
+	return open
 }
 
 func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.Cmd {
@@ -55,14 +57,6 @@ func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.
 		})
 	}
 	return cmd
-}
-
-func addSkillVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
-	{
-		var verbs cli.Declared
-		verbs.Add(skillListVerb(messages, cliMessages, lang))
-		return verbs.AddTo(reg)
-	}
 }
 
 func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
@@ -195,18 +189,32 @@ func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 		})
 }
 
-func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New("skill", "list").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSkillList).
-		Param("limit", clitext.CmdParamSkillListLimit, false).
-		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+const (
+	skillFamily     = "skill"
+	skillListName   = "list"
+	skillParamLimit = "limit"
+)
+
+func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+	family, err := contracts.ParseName(skillFamily)
+	if err != nil {
+		return contracts.FamilyNode{}, err
+	}
+	list, err := contracts.ParseName(skillListName)
+	if err != nil {
+		return contracts.FamilyNode{}, err
+	}
+	return contracts.Family(family, contracts.RoleViewer,
+		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if input.JSON {
 					return listSkillsJSON(cmdCtx, mem, input)
 				}
 				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
 			})
-		})
+		}).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
+			Param(skillParamLimit, clitext.CmdParamSkillListLimit, false),
+	).Plugins(true), nil
 }
 
 const (
@@ -254,7 +262,7 @@ func skillsQuery(input contracts.Input) contracts.Query {
 	return contracts.Query{
 		Kinds:           []contracts.NodeKind{contracts.KindSkill},
 		IncludeArchived: true,
-		Limit:           limitOf(input.Get("limit"), defaultListLimit),
+		Limit:           limitOf(input.Get(skillParamLimit), defaultListLimit),
 	}
 }
 

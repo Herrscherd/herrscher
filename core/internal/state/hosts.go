@@ -124,7 +124,11 @@ func (s *State) AddHost(host Host) error {
 	}
 	previous := slices.Clone(s.Hosts)
 	s.Hosts = append(s.Hosts, host)
-	return s.saveOrRevertLocked(func() { s.Hosts = previous })
+	s.issueHostToken(host.Name)
+	return s.saveOrRevertLocked(func() {
+		s.Hosts = previous
+		delete(s.hostTokens, host.Name)
+	})
 }
 
 // UpdateHost applies change to the stored record of name, under the state lock, and saves the result. change sees
@@ -136,11 +140,11 @@ func (s *State) UpdateHost(name string, change func(*Host) error) (Host, error) 
 	return s.updateHostLocked(name, change)
 }
 
-// UpdateHostAt applies change as [State.UpdateHost] does, but only while name is still at generation.
+// UpdateHostAt applies change as [State.UpdateHost] does, but only while name is still the host generation names.
 func (s *State) UpdateHostAt(name string, generation uint64, change func(*Host) error) (Host, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.hostGenerations[name] != generation {
+	if token, present := s.hostTokens[name]; !present || token != generation {
 		return Host{}, ErrHostReplaced
 	}
 	return s.updateHostLocked(name, change)
@@ -169,35 +173,46 @@ func (s *State) RemoveHost(name string) (bool, error) {
 			continue
 		}
 		previous := slices.Clone(s.Hosts)
+		previousToken := s.hostTokens[name]
 		s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
-		if err := s.saveOrRevertLocked(func() { s.Hosts = previous }); err != nil {
+		delete(s.hostTokens, name)
+		if err := s.saveOrRevertLocked(func() {
+			s.Hosts = previous
+			s.hostTokens[name] = previousToken
+		}); err != nil {
 			return true, err
 		}
-		s.bumpHostGenerationLocked(name)
 		return true, nil
 	}
 	return false, nil
 }
 
-func (s *State) bumpHostGenerationLocked(name string) {
-	if s.hostGenerations == nil {
-		s.hostGenerations = make(map[string]uint64)
+func (s *State) issueHostToken(name string) {
+	if s.hostTokens == nil {
+		s.hostTokens = make(map[string]uint64, len(s.Hosts))
 	}
-	s.hostGenerations[name]++
+	s.hostTokenSeq++
+	s.hostTokens[name] = s.hostTokenSeq
 }
 
-// HostGeneration returns the generation of host name: it changes each time the host is removed.
+func (s *State) issueLoadedHostTokens() {
+	for idx := range s.Hosts {
+		s.issueHostToken(s.Hosts[idx].Name)
+	}
+}
+
+// HostGeneration returns the generation token of the host registered as name, or 0 when none is; tokens are never reused.
 func (s *State) HostGeneration(name string) uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.hostGenerations[name]
+	return s.hostTokens[name]
 }
 
-// HostGenerations returns a copy of the generation of every host, read in one step.
+// HostGenerations returns a copy of the generation token of every registered host, read in one step.
 func (s *State) HostGenerations() map[string]uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return maps.Clone(s.hostGenerations)
+	return maps.Clone(s.hostTokens)
 }
 
 // SessionsOn counts the live sessions placed on host name. Archived sessions hold

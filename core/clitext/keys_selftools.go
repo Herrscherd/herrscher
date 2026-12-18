@@ -39,9 +39,6 @@ const (
 	CmdHelpPluginRemove         = "cli.help.cmd.plugin.rm"
 	CmdParamPluginModule        = "cli.help.param.plugin.module"
 	CmdParamPluginNoBuild       = "cli.help.param.plugin.no_build"
-	CmdHelpEnvGet               = "cli.help.cmd.env.get"
-	CmdHelpEnvSet               = "cli.help.cmd.env.set"
-	CmdHelpEnvUnset             = "cli.help.cmd.env.unset"
 	CmdParamEnvKey              = "cli.help.param.env.key"
 	CmdParamEnvValue            = "cli.help.param.env.value"
 	HostEnvVaultSet             = "cli.host.env.secret_set"
@@ -58,7 +55,6 @@ const (
 	SessionIssueTruncated       = "cli.session.issue.truncated"
 	SessionIssueBadLimit        = "cli.session.issue.bad_limit"
 	SessionIssueNotFound        = "cli.session.issue.not_found"
-	CmdHelpEnvRequest           = "cli.help.cmd.env.request"
 	CmdParamEnvReason           = "cli.help.param.env.reason"
 	HostEnvRequested            = "cli.host.env.requested"
 	CmdParamApproveRuleSession  = "cli.help.param.approve.rule.session"
@@ -132,9 +128,6 @@ func selfToolsKeys() map[Key][]string {
 		CmdHelpPluginRemove:         nil,
 		CmdParamPluginModule:        nil,
 		CmdParamPluginNoBuild:       nil,
-		CmdHelpEnvGet:               nil,
-		CmdHelpEnvSet:               nil,
-		CmdHelpEnvUnset:             nil,
 		CmdParamEnvKey:              nil,
 		CmdParamEnvValue:            nil,
 		HostEnvVaultSet:             {ParamKey},
@@ -151,7 +144,6 @@ func selfToolsKeys() map[Key][]string {
 		SessionIssueTruncated:       {ParamCount},
 		SessionIssueBadLimit:        {ParamCount},
 		SessionIssueNotFound:        {ParamNumber, ParamRepo},
-		CmdHelpEnvRequest:           nil,
 		CmdParamEnvReason:           nil,
 		HostEnvRequested:            {ParamKey},
 		CmdParamApproveRuleSession:  nil,

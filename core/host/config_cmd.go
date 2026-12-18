@@ -58,12 +58,10 @@ func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	return configured, nil
 }
 
-func fileVerbs(cliMessages *clitext.Messages, options Options, notices *noticeSlot) ([]contracts.Cmd, error) {
+func fileVerbs(cliMessages *clitext.Messages, options Options, edits *editLock) ([]contracts.Cmd, error) {
 	configPath := func() string { return configPathOr(options.ConfigPath) }
-	edits := newEditLock()
 	var decls cli.Declared
 	decls.All(configVerbs(cliMessages, options.live.Get, configPath, edits))
-	decls.All(envVerbs(cliMessages, options.live.Get, daemonEnvFile, edits, notices))
 	decls.All(vaultVerbs(cliMessages, options.live.Get, consoleSecrets()))
 	decls.All(settingsVerbs(cliMessages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins))
 	return decls.Result()

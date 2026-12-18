@@ -311,7 +311,7 @@ func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.R
 	if err := h.selfRestarts.admit(session, verb); err != nil {
 		return admission{}, err
 	}
-	if !authz.Writes(req) {
+	if !authz.Writes(req) || !announcedRun(h.reg.Index(), req.Path) {
 		return admission{}, nil
 	}
 	how := admittedDirect
@@ -319,6 +319,11 @@ func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.R
 		how = admittedSteward
 	}
 	return admission{session: session, verb: verb, subject: subject, how: how}, nil
+}
+
+func announcedRun(index cli.CommandIndex, path []string) bool {
+	facts, mounted := index.Mounted(path)
+	return !mounted || facts.Announced
 }
 
 func (h *hub) displaySubject(path []string, input contracts.Input, subject string) string {

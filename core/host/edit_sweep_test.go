@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
 )
@@ -22,7 +23,9 @@ func TestEnvSetSweepsTheStagingFilesOfTheEnvFile(t *testing.T) {
 	fresh := filepath.Join(dir, ".herrscher.env.4242601")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	set := mustCmd(envSetVerb(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock()))
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountEnvFamily(t, reg, path, nil)
+	set := mountedLeaf(t, reg, []string{nsEnv, "set"})
 
 	if _, err := set.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "HERRSCHER_SWEEP_B", paramValue: "2"}}); err != nil {
 		t.Fatalf("env set: %v", err)

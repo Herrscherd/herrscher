@@ -8158,6 +8158,11 @@
     "other": "the host cannot be reached over ssh"
   },
   {
+    "id": "cli.host.fault.timed_out",
+    "description": "Reply of a host command, a step against the host ran past its time limit",
+    "other": "timed out"
+  },
+  {
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project and --allow-all-projects cannot be given together"

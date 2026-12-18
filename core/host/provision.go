@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -79,9 +80,16 @@ func capture(ctx context.Context, run hostRunner, argv ...string) (string, error
 		if msg == "" {
 			msg = err.Error()
 		}
-		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg, Cause: ctx.Err()}
+		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg, Cause: stepCause(ctx)}
 	}
 	return stdout.String(), nil
+}
+
+func stepCause(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return errors.Join(ctx.Err(), errStepTimedOut)
+	}
+	return ctx.Err()
 }
 
 func platformFromUname(out string) (string, string, error) {

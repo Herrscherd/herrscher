@@ -166,17 +166,29 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 const (
 	hostCheckRoundLimit = 20 * time.Second
 	hostCheckReachLimit = 2 * hostCheckRoundLimit
-	hostCheckLimit      = 4 * hostCheckRoundLimit
+	hostCheckLimit      = hostCheckRoundLimit + hostCheckReachLimit + hostCheckRoundLimit
 )
 
+type checkRounds struct {
+	version time.Duration
+	reach   time.Duration
+	probe   time.Duration
+}
+
+type checkPlan struct {
+	open   runnerOpener
+	rounds checkRounds
+}
+
+var defaultCheckRounds = checkRounds{version: hostCheckRoundLimit, reach: hostCheckReachLimit, probe: hostCheckRoundLimit}
+
 func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
+	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds}
 	return contracts.New("host", "check").Reads().Bound(hostCheckLimit).
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			ctx, cancel := context.WithTimeout(ctx, hostCheckLimit)
-			defer cancel()
-			return cli.Data(checkRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, input))
+			return cli.Data(checkRegisteredHost(ctx, plan, messages, cliMessages, lang, warn, layout, store, input))
 		})
 }
 
@@ -186,22 +198,22 @@ func withinRound(ctx context.Context, round time.Duration, step func(context.Con
 	step(ctx)
 }
 
-func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
+func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "check")
 	}
-	run, err := runnerFor(messages, lang, warn, layout, host)
+	run, err := plan.open(messages, lang, warn, layout, host)
 	if err != nil {
 		return "", err
 	}
 	var version string
-	withinRound(ctx, hostCheckRoundLimit, func(roundCtx context.Context) {
+	withinRound(ctx, plan.rounds.version, func(roundCtx context.Context) {
 		version = sourceVersionOf(roundCtx, store)
 	})
 	var rep hostReport
-	withinRound(ctx, hostCheckReachLimit, func(roundCtx context.Context) {
+	withinRound(ctx, plan.rounds.reach, func(roundCtx context.Context) {
 		rep = checkHost(roundCtx, run, host, version, checkNotes{messages: cliMessages, lang: lang()})
 	})
 	var answering hostRunner
@@ -209,7 +221,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 		answering = run
 	}
 	var probe hostProbe
-	withinRound(ctx, hostCheckRoundLimit, func(roundCtx context.Context) {
+	withinRound(ctx, plan.rounds.probe, func(roundCtx context.Context) {
 		probe = probeHost(roundCtx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
 	})
 	rep.Notes = append(rep.Notes, probe.notes...)

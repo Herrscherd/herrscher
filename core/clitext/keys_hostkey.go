@@ -47,6 +47,7 @@ const (
 	HostFaultMaxInvalid       = "cli.host.fault.max_sessions_invalid"
 	HostFaultKnownHostsPath   = "cli.host.fault.known_hosts_path"
 	HostFaultUnreachable      = "cli.host.fault.unreachable"
+	HostFaultTimedOut         = "cli.host.fault.timed_out"
 	HostFaultSetConflict      = "cli.host.fault.set_conflict"
 	HostFaultSetNothing       = "cli.host.fault.set_nothing"
 	HostFaultKeyFormat        = "cli.host.fault.key_format"
@@ -132,6 +133,7 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultMaxInvalid:       nil,
 		HostFaultKnownHostsPath:   nil,
 		HostFaultUnreachable:      nil,
+		HostFaultTimedOut:         nil,
 		HostFaultSetConflict:      nil,
 		HostFaultSetNothing:       nil,
 		HostFaultKeyFormat:        nil,

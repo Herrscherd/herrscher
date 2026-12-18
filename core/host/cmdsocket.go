@@ -87,7 +87,7 @@ func dialFailure(ctx context.Context, messages *hostMessages, err error, path st
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return "", true, ctxErr
 	}
-	if socketAbsent(err) {
+	if socketAbsent(err) || socketMissing(path) {
 		return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketAbsent, map[string]any{pathParam: path})
 	}
 	return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path, detailParam: err})

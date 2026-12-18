@@ -124,7 +124,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgCheckpointIndex):                 {"Got"},
 		string(msgCommandSocketDecode):             nil,
 		string(msgCommandSocketAbsent):             {"Path"},
-		string(msgCommandSocketDial):               {"Path", "Detail"},
+		string(msgCommandSocketDial):               {"Path"},
 		string(msgCompactionAt):                    nil,
 		string(msgCompactionStack):                 nil,
 		string(msgCompactionStackNamed):            {"Name"},

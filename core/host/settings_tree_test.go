@@ -111,8 +111,10 @@ func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountSettingsFamily(t, reg, envFile, settingsFixture())
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, nil), reg)
-	if _, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), settingsSet()); err == nil {
-		t.Fatal("a session set a plugin setting through the hub")
+	_, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), settingsSet())
+	refusal, typed := errors.AsType[*accessDeniedError](err)
+	if !typed || refusal.Refusal.Kind != authz.RefusalNeverForSession {
+		t.Fatalf("a session setting a plugin setting through the hub: err = %v, want a never-for-session refusal", err)
 	}
 	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("a session wrote the env file: %v", statErr)

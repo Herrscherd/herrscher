@@ -63,11 +63,12 @@ type hostWatch struct {
 	store     *state.State
 	reach     hostReach
 	notices   *sessionNotices
-	reachable map[string]bool
+	announced map[string]struct{}
+	primed    bool
 }
 
 func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
-	return &hostWatch{store: store, reach: reach, notices: notices, reachable: make(map[string]bool)}
+	return &hostWatch{store: store, reach: reach, notices: notices, announced: make(map[string]struct{})}
 }
 
 func (w *hostWatch) run(ctx context.Context) {
@@ -76,25 +77,27 @@ func (w *hostWatch) run(ctx context.Context) {
 
 func (w *hostWatch) round(ctx context.Context) {
 	hosts := w.store.SnapshotHosts()
+	baseline := !w.primed
+	w.primed = true
 	for index := range hosts {
 		if ctx.Err() != nil {
 			return
 		}
-		w.check(ctx, &hosts[index])
+		w.check(ctx, &hosts[index], baseline)
 	}
 }
 
-func (w *hostWatch) check(ctx context.Context, host *state.Host) {
+func (w *hostWatch) check(ctx context.Context, host *state.Host, baseline bool) {
 	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
 	defer cancel()
 	reachable := w.reach(probeCtx, *host)
 	if ctx.Err() != nil {
 		return
 	}
-	wasReachable := w.reachable[host.Name]
-	w.reachable[host.Name] = reachable
 	now := time.Now()
+	var wasReachable bool
 	_, err := w.store.UpdateHost(host.Name, func(current *state.Host) error {
+		wasReachable = current.Reachable != nil && *current.Reachable
 		current.Reachable, current.ReachableAt = &reachable, &now
 		return nil
 	})
@@ -102,9 +105,25 @@ func (w *hostWatch) check(ctx context.Context, host *state.Host) {
 		slog.Warn("host reachability not recorded", "host", host.Name, "err", err)
 		return
 	}
-	if wasReachable && !reachable {
-		w.notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", host.Name)}})
+	w.observe(host.Name, reachable, wasReachable, baseline)
+}
+
+func (w *hostWatch) observe(name string, reachable, wasReachable, baseline bool) {
+	if reachable {
+		delete(w.announced, name)
+		return
 	}
+	if wasReachable {
+		delete(w.announced, name)
+	}
+	if _, done := w.announced[name]; done {
+		return
+	}
+	w.announced[name] = struct{}{}
+	if baseline {
+		return
+	}
+	w.notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
 }
 
 func hostReachability(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout) hostReach {

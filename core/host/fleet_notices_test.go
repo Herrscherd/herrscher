@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -43,7 +44,12 @@ func requireFleetNotices(t *testing.T, got []recordedNotice) {
 
 func newFleetState(t *testing.T) *state.State {
 	t.Helper()
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	return newFleetStateAt(t, filepath.Join(t.TempDir(), "state.json"))
+}
+
+func newFleetStateAt(t *testing.T, path string) *state.State {
+	t.Helper()
+	st, err := state.LoadState(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,6 +111,73 @@ func TestHostOfflineIsAnnouncedAfterAManualHostCheckRecordedItDown(t *testing.T)
 	if (*got)[0].Code != contracts.CodeHostOffline {
 		t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
 	}
+}
+
+func TestHostOfflineIsAnnouncedAgainAfterAManualCheckSawItUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		answers := []bool{false, false}
+		var round int
+		reach := func(context.Context, state.Host) bool {
+			answer := answers[round]
+			round++
+			return answer
+		}
+		notices, got := recordedNotices()
+		store := newFleetState(t)
+		watch := newHostWatch(store, reach, notices)
+
+		watch.round(t.Context())
+		if len(*got) != 0 {
+			t.Fatalf("host offline notices at startup = %d, want 0 (already down at the first round): %+v", len(*got), *got)
+		}
+		manual := hostProbe{reachable: true}
+		if _, err := store.UpdateHost("alpha", manual.apply); err != nil {
+			t.Fatal(err)
+		}
+		watch.round(t.Context())
+
+		if len(*got) != 1 {
+			t.Fatalf("host offline notices after a drop that follows a manual up check = %d, want 1: %+v", len(*got), *got)
+		}
+		requireFleetNotices(t, *got)
+		if (*got)[0].Code != contracts.CodeHostOffline {
+			t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
+		}
+	})
+}
+
+func TestHostOfflineIsAnnouncedOnTheRoundAfterAFailedSave(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		answers := []bool{true, false, false}
+		var round int
+		reach := func(context.Context, state.Host) bool {
+			answer := answers[round]
+			round++
+			return answer
+		}
+		path := filepath.Join(t.TempDir(), "state.json")
+		notices, got := recordedNotices()
+		watch := newHostWatch(newFleetStateAt(t, path), reach, notices)
+
+		watch.round(t.Context())
+		unwritableStateDir(t, path)
+		watch.round(t.Context())
+		if len(*got) != 0 {
+			t.Fatalf("host offline notices on a round whose save failed = %d, want 0: %+v", len(*got), *got)
+		}
+		if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		watch.round(t.Context())
+
+		if len(*got) != 1 {
+			t.Fatalf("host offline notices after the save recovered = %d, want 1: %+v", len(*got), *got)
+		}
+		requireFleetNotices(t, *got)
+		if (*got)[0].Code != contracts.CodeHostOffline {
+			t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
+		}
+	})
 }
 
 func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {

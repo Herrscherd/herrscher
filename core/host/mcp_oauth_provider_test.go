@@ -110,6 +110,7 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(t *testing.T) {
 	provider, tokenCalls := oauthProviderServing(t, "AT-someone-else")
 	inProviderBubble(t, provider, func(t *testing.T) {
+		t.Helper()
 		store, err := restartAgainstProvider(t, provider, nil)
 		if err == nil {
 			t.Fatal("restart succeeded against a server that refuses the renewed token")
@@ -127,6 +128,7 @@ func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(
 func TestRestartRenewsARefusedTokenOnceAndProbesWithTheRenewedOne(t *testing.T) {
 	provider, tokenCalls := oauthProviderServing(t, "AT-renewed")
 	inProviderBubble(t, provider, func(t *testing.T) {
+		t.Helper()
 		var probed []string
 		store, err := restartAgainstProvider(t, provider, &probed)
 		if err != nil {

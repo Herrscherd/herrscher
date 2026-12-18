@@ -8,10 +8,10 @@ require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261211051500-5dbc7e1b516c
 	github.com/Herrscherd/herrscher-calendar v0.8.0
-	github.com/Herrscherd/herrscher-claude-backend v0.26.0
+	github.com/Herrscherd/herrscher-claude-backend v0.27.0
 	github.com/Herrscherd/herrscher-codex-backend v0.13.0
 	github.com/Herrscherd/herrscher-contracts v0.108.0
-	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261211051456-0d94eddc700a
+	github.com/Herrscherd/herrscher-cursor-backend v0.10.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.52.0
 	github.com/Herrscherd/herrscher-github-forge v0.15.0
 	github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261211051453-c8bdd000f116
@@ -23,7 +23,7 @@ require (
 	github.com/Herrscherd/herrscher-pixellab-backend v0.2.0
 	github.com/Herrscherd/herrscher-rclone-drive v0.4.0
 	github.com/Herrscherd/herrscher-superset-skills v0.4.1-0.20261211052040-134dce318635
-	github.com/Herrscherd/herrscher-telegram-gateway v0.9.0
+	github.com/Herrscherd/herrscher-telegram-gateway v0.10.0
 	github.com/Herrscherd/herrscher-transport v0.8.1
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1

@@ -162,6 +162,8 @@ const (
 	connFamily        = "connection *"
 	orgFamily         = "org *"
 	projectFamily     = "project *"
+	projectList       = "project list"
+	attachProject     = "session open-project"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
@@ -343,6 +345,8 @@ const (
 	RefusalSessionUnnamed
 	// RefusalNoPrincipal is a call that names no identity and asks for a verb that changes something.
 	RefusalNoPrincipal
+	// RefusalAttachOther is a session asking to attach another session to a project, even one it delegated: only its own session is attached by it.
+	RefusalAttachOther
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -378,7 +382,9 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
-		return definition{allow: append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
+		allow := append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...)
+		allow = append(allow, attachProject, projectList)
+		return definition{allow: allow, deny: append(agentDenies(), projectFamily), exempt: []string{connectionRequest, projectList}, plugins: true}, true
 	case Steward():
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	}
@@ -440,7 +446,7 @@ func isSessionLifecycle(verb string) bool {
 }
 
 func isUnnamedRefused(verb string) bool {
-	return isSessionLifecycle(verb) || verb == "session end"
+	return isSessionLifecycle(verb) || verb == "session end" || verb == attachProject
 }
 
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
@@ -567,6 +573,9 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	}
 	if levelRefused(req, holder) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: req.Access.Level}
+	}
+	if req.Principal.Session != "" && verb == attachProject && req.Subject.Session != req.Principal.Session {
+		return false, Refusal{Kind: RefusalAttachOther, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}

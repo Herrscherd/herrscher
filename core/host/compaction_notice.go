@@ -157,9 +157,10 @@ type noticeDelivery struct {
 }
 
 type relayedEvent struct {
-	index   int
-	gateway contracts.GatewaySet
-	event   contracts.Event
+	index           int
+	gateway         contracts.GatewaySet
+	event           contracts.Event
+	bypassElsewhere bool
 }
 
 func (d *sessionDriver) notifyGateways(notice contracts.Notice, fallback func() contracts.Event) {
@@ -257,8 +258,22 @@ func (d *sessionDriver) relayNotice(parent context.Context, relay relayedEvent) 
 	}
 }
 
+func (d *sessionDriver) relayToGateways(event contracts.Event) {
+	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
+		if gateway.Gateway == nil {
+			return
+		}
+		relay := relayedEvent{index: index, gateway: gateway, event: event, bypassElsewhere: true}
+		select {
+		case d.relays <- relay:
+		default:
+			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", gateway.Gateway.Manifest().Kind)
+		}
+	})
+}
+
 func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
-	if d.saidElsewhere {
+	if d.saidElsewhere && !relay.bypassElsewhere {
 		return
 	}
 	d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(relay.event))

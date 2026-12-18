@@ -83,7 +83,7 @@ func TestSessionCreateUsesWorkspaceProject(t *testing.T) {
 	}
 }
 
-func TestSessionCreateNoProjectRootsAtWorkspaceRoot(t *testing.T) {
+func TestSessionCreateNoProjectPlacesTheSessionInANeutralScratchFolder(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
@@ -94,8 +94,15 @@ func TestSessionCreateNoProjectRootsAtWorkspaceRoot(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatalf("no-project create with workspace root should succeed, got: %v", err)
 	}
-	if len(wt.createdRepos) != 1 || wt.createdRepos[0] != "/ws" {
-		t.Fatalf("expected Create rooted at /ws, got %+v", wt.createdRepos)
+	if len(wt.createdRepos) != 0 {
+		t.Fatalf("a session without project must not check out a worktree, got %+v", wt.createdRepos)
+	}
+	if !slices.Equal(wt.scratched, []string{"demo"}) {
+		t.Fatalf("expected one scratch folder for demo, got %+v", wt.scratched)
+	}
+	sess, _ := st.FindSession("demo")
+	if !sess.Scratch || sess.Worktree != wt.ScratchPath("/ws", "demo") {
+		t.Fatalf("session = scratch %v worktree %q, want the neutral folder %q", sess.Scratch, sess.Worktree, wt.ScratchPath("/ws", "demo"))
 	}
 }
 

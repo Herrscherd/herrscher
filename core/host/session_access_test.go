@@ -27,6 +27,7 @@ func sessionLevels() map[string]contracts.Level {
 		"session follow":             contracts.LevelWrite,
 		"session unfollow":           contracts.LevelWrite,
 		"session set-project":        contracts.LevelWrite,
+		"session open-project":       contracts.LevelWrite,
 		"session close":              contracts.LevelWrite,
 		"session archive":            contracts.LevelWrite,
 		"session rename":             contracts.LevelWrite,

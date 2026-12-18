@@ -42,6 +42,7 @@ func stateFaults() []stateFault {
 		{state.ErrCallerUnlinked, clitext.HostFaultCallerUnlinked},
 		{state.ErrProjectExists, clitext.StateFaultProjectExists},
 		{state.ErrNoProject, clitext.StateFaultNoProject},
+		{state.ErrSessionHasProject, clitext.StateFaultSessionHasProject},
 		{state.ErrRepoListed, clitext.ProjectRepoListed},
 		{state.ErrRepoNotListed, clitext.StateFaultRepoNotListed},
 		{state.ErrRepoNotInProject, clitext.StateFaultRepoNotListed},

@@ -119,12 +119,67 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 
 func TestNoSessionReachesAProjectVerb(t *testing.T) {
 	session := SessionPrincipal("s1")
-	for _, path := range [][]string{{"project", "list"}, {"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
+	for _, path := range [][]string{{"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
 		for _, role := range []Holder{Agent(), Steward()} {
 			if ok, _ := Decide(req(session, path...), role); ok {
 				t.Errorf("session as %v reached %v", role, path)
 			}
 		}
+	}
+}
+
+func TestAgentListsProjectsButNeverWritesThem(t *testing.T) {
+	session := SessionPrincipal("revue")
+	if ok, why := Decide(req(session, "project", "list"), Agent()); !ok {
+		t.Fatalf("an agent must list projects to choose one: %+v", why)
+	}
+	for _, path := range [][]string{{"project", "create"}, {"project", "add"}, {"project", "repo-add"}, {"project", "role"}, {"project", "visibility"}} {
+		if ok, _ := Decide(req(session, path...), Agent()); ok {
+			t.Errorf("an agent reached %v", path)
+		}
+	}
+	if ok, _ := Decide(req(session, "project", "list"), Steward()); ok {
+		t.Fatal("a steward session must not list projects")
+	}
+}
+
+func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
+	p := SessionPrincipal("revue")
+	attach := func(subject Subject) Request {
+		return Request{Principal: p, Path: []string{"session", "open-project"}, Subject: subject}
+	}
+	if allowed, refusal := Decide(attach(Subject{Session: "revue", InSubtree: true}), Agent()); !allowed {
+		t.Fatalf("a session must attach itself: %+v", refusal)
+	}
+	ok, why := Decide(attach(Subject{Session: "release"}), Agent())
+	if ok || why.Kind != RefusalAttachOther {
+		t.Fatalf("a session attached another session: ok=%v refusal=%+v", ok, why)
+	}
+	ok, why = Decide(attach(Subject{Session: "revue-worker", InSubtree: true}), Agent())
+	if ok || why.Kind != RefusalAttachOther || why.Session != "revue-worker" || why.OwnSession != "revue" {
+		t.Fatalf("a session attached a session it delegated: ok=%v refusal=%+v", ok, why)
+	}
+	if allowed, _ := Decide(attach(Subject{Session: "revue-worker", InSubtree: true}), Steward()); allowed {
+		t.Fatal("a steward session attached a session it delegated")
+	}
+	ok, why = Decide(attach(Subject{}), Agent())
+	if ok || why.Kind != RefusalSessionUnnamed {
+		t.Fatalf("an attach naming no session must be refused as unnamed: ok=%v refusal=%+v", ok, why)
+	}
+}
+
+func TestAgentDenyKeepsProjectWritesOutEvenIfAllowGrowsThem(t *testing.T) {
+	def, _ := definitionOf(Agent())
+	grown := def
+	grown.allow = append(slices.Clone(def.allow), projectFamily)
+	for _, path := range [][]string{{"project", "create"}, {"project", "add"}, {"project", "repo-add"}, {"project", "role"}, {"project", "visibility"}} {
+		verb := strings.Join(path, " ")
+		if !forbidden(def, verb) || !forbidden(grown, verb) {
+			t.Errorf("an agent's deny does not refuse %q once its allow list grows", verb)
+		}
+	}
+	if forbidden(def, "project list") {
+		t.Error("the agent's deny refuses project list, which it must read")
 	}
 }
 
@@ -609,7 +664,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
 		"memory record", "memory unlink", "memory restore",
 		"session close", "session archive", "session interrupt", "session set-title",
-		"connection request",
+		"session open-project", "connection request",
 	}
 	def, _ := definitionOf(Agent())
 	for _, verb := range def.allow {

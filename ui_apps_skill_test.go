@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,8 +17,8 @@ func TestTheUIAppsSkillIsShippedWithItsCommands(t *testing.T) {
 	if len(notes) != 0 {
 		t.Fatalf("the shipped skill has nothing to explain, got %v", notes)
 	}
-	if len(out.Installed) != 1 || out.Installed[0] != "ui-apps" {
-		t.Fatalf("installed = %v, want the ui-apps skill", out.Installed)
+	if !slices.Contains(out.Installed, "ui-apps") {
+		t.Fatalf("installed = %v, want the ui-apps skill among them", out.Installed)
 	}
 	body, err := os.ReadFile(filepath.Join(dst, "ui-apps", "SKILL.md"))
 	if err != nil {

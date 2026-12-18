@@ -71,23 +71,23 @@ func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedCo
 	}
 	var failures []error
 	node := contracts.Family(
-		uiName(uiFamily, &failures), contracts.RoleViewer,
-		contracts.Leaf(uiName("contributions", &failures), contracts.EffectRead, uiContributionsRun(served, userServed)).
+		treeName(uiFamily, &failures), contracts.RoleViewer,
+		contracts.Leaf(treeName("contributions", &failures), contracts.EffectRead, uiContributionsRun(served, userServed)).
 			Sessions(contracts.SessionReads).Stewards(contracts.SessionAll),
-		contracts.Leaf(uiName("catalog", &failures), contracts.EffectRead, uiCatalogRun(served, userServed, operator, log)).
+		contracts.Leaf(treeName("catalog", &failures), contracts.EffectRead, uiCatalogRun(served, userServed, operator, log)).
 			Sessions(contracts.SessionReads).Stewards(contracts.SessionAll),
 		contracts.Group(
-			uiName(uiPrefsGroup, &failures),
-			contracts.Leaf(uiName("get", &failures), contracts.EffectRead, profiles.get).Param(uiRevisionParam, clitext.CmdParamUIRevision, false),
-			contracts.Leaf(uiName("set", &failures), contracts.EffectWrite, profiles.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
-			contracts.Leaf(uiName("reset", &failures), contracts.EffectWrite, profiles.reset).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false),
+			treeName(uiPrefsGroup, &failures),
+			contracts.Leaf(treeName("get", &failures), contracts.EffectRead, profiles.get).Param(uiRevisionParam, clitext.CmdParamUIRevision, false),
+			contracts.Leaf(treeName("set", &failures), contracts.EffectWrite, profiles.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
+			contracts.Leaf(treeName("reset", &failures), contracts.EffectWrite, profiles.reset).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false),
 		),
 		contracts.Group(
-			uiName(uiAppsGroup, &failures),
-			contracts.Leaf(uiName("list", &failures), contracts.EffectRead, apps.list(log)),
-			contracts.Leaf(uiName("get", &failures), contracts.EffectRead, apps.get).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true),
-			contracts.Leaf(uiName("set", &failures), contracts.EffectWrite, apps.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
-			contracts.Leaf(uiName("delete", &failures), contracts.EffectWrite, apps.delete).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
+			treeName(uiAppsGroup, &failures),
+			contracts.Leaf(treeName("list", &failures), contracts.EffectRead, apps.list(log)),
+			contracts.Leaf(treeName("get", &failures), contracts.EffectRead, apps.get).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true),
+			contracts.Leaf(treeName("set", &failures), contracts.EffectWrite, apps.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
+			contracts.Leaf(treeName("delete", &failures), contracts.EffectWrite, apps.delete).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
 		),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
@@ -102,7 +102,7 @@ func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedCo
 
 const uiResource = contracts.Resource(uiFamily)
 
-func uiName(text string, failures *[]error) contracts.Name {
+func treeName(text string, failures *[]error) contracts.Name {
 	name, err := contracts.ParseName(text)
 	if err != nil {
 		*failures = append(*failures, err)

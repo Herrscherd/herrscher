@@ -97,7 +97,11 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode)
+	modelsNode, err := modelsFamilyNode(sessions.messages, sessions.cliMessages, options.live.Get)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode)
 }
 
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
@@ -143,14 +147,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	{
 		var verbs cli.Declared
 		verbs.Extend(managerCmds)
-		err = verbs.AddTo(reg)
-		if err != nil {
-			return nil, hostDeps{}, err
-		}
-	}
-	{
-		var verbs cli.Declared
-		verbs.All(ModelsCommands(sessions.messages, sessions.cliMessages, options.live.Get))
 		err = verbs.AddTo(reg)
 		if err != nil {
 			return nil, hostDeps{}, err

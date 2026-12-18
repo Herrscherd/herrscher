@@ -431,15 +431,15 @@ func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 
 func modelsVerb(t *testing.T, verb string) contracts.Cmd {
 	t.Helper()
-	verbs := mustCmds(ModelsCommands(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English)))
-	for index := range verbs {
-		cmd := &verbs[index]
-		if len(cmd.Path) == 2 && cmd.Path[1] == verb {
-			return *cmd
-		}
+	node, err := modelsFamilyNode(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English))
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("no models %s verb", verb)
-	return contracts.Cmd{}
+	reg := newRegistry(clitext.NewMessages())
+	if err := mountNative(reg, node); err != nil {
+		t.Fatal(err)
+	}
+	return mountedLeaf(t, reg, []string{modelsFamily, verb})
 }
 
 func TestModelsListFollowsTheStateFlag(t *testing.T) {

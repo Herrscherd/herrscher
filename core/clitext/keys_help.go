@@ -61,8 +61,6 @@ const (
 	CmdHelpMemoryRecord                   = "cli.help.cmd.memory.record"
 	CmdHelpMemorySearch                   = "cli.help.cmd.memory.search"
 	CmdHelpMemoryUnlink                   = "cli.help.cmd.memory.unlink"
-	CmdHelpModelsList                     = "cli.help.cmd.models.list"
-	CmdHelpModelsRefresh                  = "cli.help.cmd.models.refresh"
 	CmdHelpRoleGrant                      = "cli.help.cmd.role.grant"
 	CmdHelpRoleList                       = "cli.help.cmd.role.list"
 	CmdHelpPersonAdd                      = "cli.help.cmd.person.add"
@@ -316,8 +314,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpMemoryRecord:                   nil,
 		CmdHelpMemorySearch:                   nil,
 		CmdHelpMemoryUnlink:                   nil,
-		CmdHelpModelsList:                     nil,
-		CmdHelpModelsRefresh:                  nil,
 		CmdHelpRoleGrant:                      nil,
 		CmdHelpRoleList:                       nil,
 		CmdHelpPersonAdd:                      nil,

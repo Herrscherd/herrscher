@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -100,7 +101,7 @@ func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePol
 }
 
 func modelDiscoveryFor(messages *hostMessages, input contracts.Input) *ModelDiscovery {
-	statePath := input.Get("state")
+	statePath := input.Get(modelsParamState)
 	if statePath == "" {
 		statePath = DefaultStatePath()
 	}
@@ -122,15 +123,21 @@ func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 	return modelsRefreshText(cliMessages, lang, outcomes), nil
 }
 
-// ModelsCommands returns the model catalog verbs.
-func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.Add(contracts.New("models", "list").Reads().
-		ValueParam("state", clitext.CmdParamModelsListState, false).
-		Param("all", clitext.CmdParamModelsListAll, false).
-		Help(clitext.CmdHelpModelsList).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			entries, err := listCatalog(input.Bool("all"), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
+const (
+	modelsFamily      = "models"
+	modelsListName    = "list"
+	modelsRefreshName = "refresh"
+	modelsParamState  = "state"
+	modelsParamAll    = "all"
+	modelsResource    = contracts.Resource(modelsFamily)
+)
+
+func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+	var failures []error
+	node := contracts.Family(
+		treeName(modelsFamily, &failures), contracts.RoleViewer,
+		contracts.Leaf(treeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			entries, err := listCatalog(input.Bool(modelsParamAll), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -138,14 +145,18 @@ func ModelsCommands(messages *hostMessages, cliMessages *clitext.Messages, lang 
 				return cli.Data(modelsListJSON(entries))
 			}
 			return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
-		}))
-	decls.Add(contracts.New("models", "refresh").Bound(modelsRefreshLimit).Access("models", contracts.LevelWrite).
-		ValueParam("state", clitext.CmdParamModelsRefreshState, false).
-		Help(clitext.CmdHelpModelsRefresh).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		}).Sessions(contracts.SessionReads).
+			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
+			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),
+		contracts.Leaf(treeName(modelsRefreshName, &failures), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			ctx, cancel := context.WithTimeout(ctx, modelsRefreshLimit)
 			defer cancel()
 			return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
-		}))
-	return decls.Result()
+		}).Role(contracts.RoleOperator).Access(modelsResource).Bound(modelsRefreshLimit).
+			ValueParam(modelsParamState, clitext.CmdParamModelsRefreshState, false),
+	)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
 }

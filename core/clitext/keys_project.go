@@ -15,21 +15,6 @@ const (
 	CmdParamSessionOpenProjectName   = "cli.help.param.session.open_project.name"
 	CmdParamSessionOpenProjectBase   = "cli.help.param.session.open_project.base"
 	CmdParamSessionCreateRepo        = "cli.help.param.session.create.repo"
-	CmdHelpProjectList               = "cli.help.cmd.project.list"
-	CmdHelpProjectShow               = "cli.help.cmd.project.show"
-	CmdHelpProjectCreate             = "cli.help.cmd.project.create"
-	CmdHelpProjectRepoAdd            = "cli.help.cmd.project.repo_add"
-	CmdHelpProjectRepoRemove         = "cli.help.cmd.project.repo_remove"
-	CmdHelpProjectAdd                = "cli.help.cmd.project.add"
-	CmdHelpProjectRemove             = "cli.help.cmd.project.remove"
-	CmdHelpProjectRole               = "cli.help.cmd.project.role"
-	CmdHelpProjectHostAdd            = "cli.help.cmd.project.host_add"
-	CmdHelpProjectVisibility         = "cli.help.cmd.project.visibility"
-	CmdHelpProjectInvite             = "cli.help.cmd.project.invite"
-	CmdHelpProjectJoin               = "cli.help.cmd.project.join"
-	CmdHelpProjectInviteRevoke       = "cli.help.cmd.project.invite_revoke"
-	CmdHelpProjectAbbrevSet          = "cli.help.cmd.project.abbrev_set"
-	CmdHelpProjectAbbrevClear        = "cli.help.cmd.project.abbrev_clear"
 	CmdParamProjectAbbrev            = "cli.help.param.project.abbrev"
 	CmdParamProjectName              = "cli.help.param.project.name"
 	CmdParamProjectProject           = "cli.help.param.project.project"
@@ -38,7 +23,6 @@ const (
 	CmdParamProjectRole              = "cli.help.param.project.role"
 	CmdParamProjectHost              = "cli.help.param.project.host"
 	CmdParamProjectVisibility        = "cli.help.param.project.visibility"
-	CmdHelpProjectElement            = "cli.help.cmd.project.element"
 	CmdParamProjectKind              = "cli.help.param.project.kind"
 	CmdParamProjectRef               = "cli.help.param.project.ref"
 	ProjectRoleLabelAdmin            = "cli.project.role.admin"
@@ -106,21 +90,6 @@ func projectKeys() map[Key][]string {
 		CmdParamSessionOpenProjectName:   nil,
 		CmdParamSessionOpenProjectBase:   nil,
 		CmdParamSessionCreateRepo:        nil,
-		CmdHelpProjectList:               nil,
-		CmdHelpProjectShow:               nil,
-		CmdHelpProjectCreate:             nil,
-		CmdHelpProjectRepoAdd:            nil,
-		CmdHelpProjectRepoRemove:         nil,
-		CmdHelpProjectAdd:                nil,
-		CmdHelpProjectRemove:             nil,
-		CmdHelpProjectRole:               nil,
-		CmdHelpProjectHostAdd:            nil,
-		CmdHelpProjectVisibility:         nil,
-		CmdHelpProjectInvite:             nil,
-		CmdHelpProjectJoin:               nil,
-		CmdHelpProjectInviteRevoke:       nil,
-		CmdHelpProjectAbbrevSet:          nil,
-		CmdHelpProjectAbbrevClear:        nil,
 		CmdParamProjectAbbrev:            nil,
 		ProjectHintAbbrev:                nil,
 		ProjectAbbrevSet:                 {ParamName, ParamAbbrev},
@@ -147,7 +116,6 @@ func projectKeys() map[Key][]string {
 		CmdParamProjectRole:              {ParamAllowed},
 		CmdParamProjectHost:              nil,
 		CmdParamProjectVisibility:        {ParamAllowed},
-		CmdHelpProjectElement:            nil,
 		CmdParamProjectKind:              {ParamAllowed},
 		CmdParamProjectRef:               nil,
 		ProjectRow:                       {ParamName, ParamRepos},

@@ -79,63 +79,6 @@ func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
 	}
 }
 
-func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
-	human := Principal{ID: "chat:ana"}
-	cases := []struct {
-		path   []string
-		viewer bool
-		member bool
-	}{
-		{[]string{"project", "list"}, true, true},
-		{[]string{"project", "show"}, true, true},
-		{[]string{"project", "add"}, false, true},
-		{[]string{"project", "remove"}, false, true},
-		{[]string{"project", "role"}, false, true},
-		{[]string{"project", "host-add"}, false, true},
-		{[]string{"project", "visibility"}, false, true},
-		{[]string{"project", "element"}, false, true},
-		{[]string{"project", "abbrev-set"}, false, true},
-		{[]string{"project", "abbrev-clear"}, false, true},
-	}
-	for _, tc := range cases {
-		if ok, _ := Decide(req(human, tc.path...), Human(RoleViewer)); ok != tc.viewer {
-			t.Errorf("viewer %v = %v, want %v", tc.path, ok, tc.viewer)
-		}
-		if ok, _ := Decide(req(human, tc.path...), Human(RoleMember)); ok != tc.member {
-			t.Errorf("member %v = %v, want %v", tc.path, ok, tc.member)
-		}
-		if ok, _ := Decide(req(human, tc.path...), Human(RoleOwner)); !ok {
-			t.Errorf("owner refused %v", tc.path)
-		}
-	}
-}
-
-func TestNoSessionReachesAProjectVerb(t *testing.T) {
-	session := SessionPrincipal("s1")
-	for _, path := range [][]string{{"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
-		for _, role := range []Holder{Agent(), Steward()} {
-			if ok, _ := Decide(req(session, path...), role); ok {
-				t.Errorf("session as %v reached %v", role, path)
-			}
-		}
-	}
-}
-
-func TestAgentListsProjectsButNeverWritesThem(t *testing.T) {
-	session := SessionPrincipal("revue")
-	if ok, why := Decide(req(session, "project", "list"), Agent()); !ok {
-		t.Fatalf("an agent must list projects to choose one: %+v", why)
-	}
-	for _, path := range [][]string{{"project", "create"}, {"project", "add"}, {"project", "repo-add"}, {"project", "role"}, {"project", "visibility"}} {
-		if ok, _ := Decide(req(session, path...), Agent()); ok {
-			t.Errorf("an agent reached %v", path)
-		}
-	}
-	if ok, _ := Decide(req(session, "project", "list"), Steward()); ok {
-		t.Fatal("a steward session must not list projects")
-	}
-}
-
 func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
 	p := SessionPrincipal("revue")
 	attach := func(subject Subject) Request {
@@ -161,18 +104,18 @@ func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
 	}
 }
 
-func TestAgentDenyKeepsProjectWritesOutEvenIfAllowGrowsThem(t *testing.T) {
+func TestAgentDenyKeepsConnectionWritesOutEvenIfAllowGrowsThem(t *testing.T) {
 	def, _ := definitionOf(Agent())
 	grown := def
-	grown.allow = append(slices.Clone(def.allow), projectFamily)
-	for _, path := range [][]string{{"project", "create"}, {"project", "add"}, {"project", "repo-add"}, {"project", "role"}, {"project", "visibility"}} {
+	grown.allow = append(slices.Clone(def.allow), connFamily)
+	for _, path := range [][]string{{"connection", "add"}, {"connection", "remove"}, {"connection", "share"}, {"connection", "revoke"}} {
 		verb := strings.Join(path, " ")
 		if !forbidden(def, verb) || !forbidden(grown, verb) {
 			t.Errorf("an agent's deny does not refuse %q once its allow list grows", verb)
 		}
 	}
-	if forbidden(def, "project list") {
-		t.Error("the agent's deny refuses project list, which it must read")
+	if forbidden(def, connectionRequest) {
+		t.Error("the agent's deny refuses connection request, which it must send")
 	}
 }
 
@@ -1416,5 +1359,30 @@ func TestGrantableToSessionIsStewardAlone(t *testing.T) {
 	}
 	if _, err := ParseSessionHolder("owner"); !errors.Is(err, ErrUnknownRole) {
 		t.Fatalf("ParseSessionHolder(owner) = %v, want ErrUnknownRole", err)
+	}
+}
+
+func TestAMountedLeafWithoutResourceIsJudgedAtTheLevelOfItsEffectUnlessItIsSelf(t *testing.T) {
+	cases := []struct {
+		name    string
+		holder  Holder
+		session string
+		rule    Rule
+		allowed bool
+	}{
+		{"viewer writes", Human(RoleViewer), "", Rule{Mounted: true, Role: contracts.RoleViewer, Level: contracts.LevelWrite}, false},
+		{"viewer writes on itself", Human(RoleViewer), "", Rule{Mounted: true, Role: contracts.RoleViewer, Level: contracts.LevelWrite, Self: true}, true},
+		{"member administers", Human(RoleMember), "", Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelAdmin}, false},
+		{"session administers", Agent(), "revue", Rule{Mounted: true, Role: contracts.RoleViewer, Sessions: contracts.SessionAll, Level: contracts.LevelAdmin}, false},
+	}
+	for _, tc := range cases {
+		request := Request{Principal: Principal{ID: "chat:1", Session: tc.session}, Path: []string{"acme", "leaf"}, Rule: tc.rule}
+		ok, why := Decide(request, tc.holder)
+		if ok != tc.allowed {
+			t.Fatalf("%s: allowed = %v (%+v), want %v", tc.name, ok, why, tc.allowed)
+		}
+		if !tc.allowed && (why.Kind != RefusalNoLevel || why.Level != tc.rule.Level) {
+			t.Fatalf("%s: refusal %+v, want RefusalNoLevel at %v", tc.name, why, tc.rule.Level)
+		}
 	}
 }

@@ -61,7 +61,7 @@ func (x CommandIndex) Verb(path []string) authz.Verb {
 }
 
 func mountedRule(facts contracts.Facts) authz.Rule {
-	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Read: facts.Effect == contracts.EffectRead}
+	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self}
 }
 
 func withoutExtendedFamilies(verbs []authz.Verb, families [][]string) []authz.Verb {

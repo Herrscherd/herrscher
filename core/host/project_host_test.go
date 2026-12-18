@@ -16,27 +16,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-func TestProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
-	var ran []string
+func TestTheMountedProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
+	reg := realRegistry(t)
 	var sent []string
-	reg := operatorReg(t, &ran)
-	if err := reg.Add(mustCmd(contracts.New("project", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		ran = append(ran, "project list")
-		return contracts.DataResult("local"), nil
-	}))); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		sent = argv
 		return "[]", true, nil
 	}, false)
-
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"project", "list", "--json"}))
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	if out != "[]" || len(ran) != 0 {
-		t.Fatalf("out = %q ran = %v, want the daemon to decide", out, ran)
+	if out != "[]" {
+		t.Fatalf("out = %q, want the daemon to decide", out)
 	}
 	if got := strings.Join(sent, " "); got != "project list --json" {
 		t.Fatalf("argv = %q, want the invocation rebuilt as typed", got)

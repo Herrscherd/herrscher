@@ -71,23 +71,23 @@ func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedCo
 	}
 	var failures []error
 	node := contracts.Family(
-		treeName(uiFamily, &failures), contracts.RoleViewer,
-		contracts.Leaf(treeName("contributions", &failures), contracts.EffectRead, uiContributionsRun(served, userServed)).
+		cli.TreeName(uiFamily, &failures), contracts.RoleViewer,
+		contracts.Leaf(cli.TreeName("contributions", &failures), contracts.EffectRead, uiContributionsRun(served, userServed)).
 			Sessions(contracts.SessionReads).Stewards(contracts.SessionAll),
-		contracts.Leaf(treeName("catalog", &failures), contracts.EffectRead, uiCatalogRun(served, userServed, operator, log)).
+		contracts.Leaf(cli.TreeName("catalog", &failures), contracts.EffectRead, uiCatalogRun(served, userServed, operator, log)).
 			Sessions(contracts.SessionReads).Stewards(contracts.SessionAll),
 		contracts.Group(
-			treeName(uiPrefsGroup, &failures),
-			contracts.Leaf(treeName("get", &failures), contracts.EffectRead, profiles.get).Param(uiRevisionParam, clitext.CmdParamUIRevision, false),
-			contracts.Leaf(treeName("set", &failures), contracts.EffectWrite, profiles.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
-			contracts.Leaf(treeName("reset", &failures), contracts.EffectWrite, profiles.reset).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false),
+			cli.TreeName(uiPrefsGroup, &failures),
+			contracts.Leaf(cli.TreeName("get", &failures), contracts.EffectRead, profiles.get).Param(uiRevisionParam, clitext.CmdParamUIRevision, false),
+			contracts.Leaf(cli.TreeName("set", &failures), contracts.EffectWrite, profiles.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
+			contracts.Leaf(cli.TreeName("reset", &failures), contracts.EffectWrite, profiles.reset).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false),
 		),
 		contracts.Group(
-			treeName(uiAppsGroup, &failures),
-			contracts.Leaf(treeName("list", &failures), contracts.EffectRead, apps.list(log)),
-			contracts.Leaf(treeName("get", &failures), contracts.EffectRead, apps.get).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true),
-			contracts.Leaf(treeName("set", &failures), contracts.EffectWrite, apps.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
-			contracts.Leaf(treeName("delete", &failures), contracts.EffectWrite, apps.delete).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
+			cli.TreeName(uiAppsGroup, &failures),
+			contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, apps.list(log)),
+			contracts.Leaf(cli.TreeName("get", &failures), contracts.EffectRead, apps.get).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true),
+			contracts.Leaf(cli.TreeName("set", &failures), contracts.EffectWrite, apps.set).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
+			contracts.Leaf(cli.TreeName("delete", &failures), contracts.EffectWrite, apps.delete).Role(contracts.RoleMember).Access(uiResource).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false),
 		),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {

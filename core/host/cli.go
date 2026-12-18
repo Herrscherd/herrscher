@@ -108,14 +108,6 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func treeName(text string, failures *[]error) contracts.Name {
-	name, err := contracts.ParseName(text)
-	if err != nil {
-		*failures = append(*failures, err)
-	}
-	return name
-}
-
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
 	for _, node := range nodes {
 		if err := reg.Mount(contracts.Native(), node); err != nil {
@@ -123,6 +115,18 @@ func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
 		}
 	}
 	return nil
+}
+
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, instID string) error {
+	worktreeNode, err := worktreeFamilyNode(messages, options.languageSource(), hostState, worktrees, instID, operatorLogger(options.Warnings))
+	if err != nil {
+		return err
+	}
+	projectNode, err := hdl.ProjectFamily()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, worktreeNode, projectNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
@@ -168,11 +172,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	worktreeNode, err := worktreeFamilyNode(sessions.cliMessages, options.languageSource(), hostState, worktrees, instID, operatorLogger(options.Warnings))
-	if err != nil {
-		return nil, hostDeps{}, err
-	}
-	err = mountNative(reg, worktreeNode)
+	err = mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}

@@ -29,18 +29,6 @@ func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
 	return reg, authzHubOver(t, st, reg), st
 }
 
-func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
-	t.Helper()
-	commands := reg.Commands()
-	for index := range commands {
-		if slices.Equal(commands[index].Path, path) {
-			return commands[index]
-		}
-	}
-	t.Fatalf("%v is not mounted", path)
-	return contracts.Cmd{}
-}
-
 func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *testing.T) {
 	reg, h, _ := mountedUIRegistry(t)
 	gateway := contracts.WithPrincipal(context.Background(), "chat:9")

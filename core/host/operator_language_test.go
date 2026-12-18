@@ -113,9 +113,7 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	options := Options{DefaultCmd: "banyan", live: live}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(commandsVerb(clitext.NewMessages(), live.Get, reg))); err != nil {
-		t.Fatal(err)
-	}
+	mountCommands(t, reg, live.Get)
 	setLang := mustCommand(t, mustCmds(hdl.Commands()), "set", "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
@@ -124,11 +122,11 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commands: %v", err)
 	}
-	want, err := clitext.Text(i18n.French, clitext.CmdHelpCommands, nil)
+	want, err := clitext.Text(i18n.French, clitext.CommandHelpKey([]string{commandsName}), nil)
 	if err != nil {
 		t.Fatalf("french text: %v", err)
 	}
-	english, err := clitext.Text(i18n.English, clitext.CmdHelpCommands, nil)
+	english, err := clitext.Text(i18n.English, clitext.CommandHelpKey([]string{commandsName}), nil)
 	if err != nil {
 		t.Fatalf("english text: %v", err)
 	}

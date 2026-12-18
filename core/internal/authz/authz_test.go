@@ -205,7 +205,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"memory", "record"},
 		{"approve", "ask"},
 		{"models", "list"},
-		{"commands"},
 		{"session", "pr", "open"},
 		{"session", "pr", "status"},
 		{"session", "pr", "checks"},

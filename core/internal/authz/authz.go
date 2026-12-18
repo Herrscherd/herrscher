@@ -403,7 +403,7 @@ func roleMapVerbs() []string {
 
 func agentVerbs() []string {
 	return []string{
-		"commands", "settings describe",
+		"settings describe",
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
@@ -456,7 +456,7 @@ func StewardAct(holder Holder, req Request) bool {
 
 func viewerVerbs() []string {
 	return []string{
-		"commands", "routes",
+		"routes",
 		"settings describe",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",

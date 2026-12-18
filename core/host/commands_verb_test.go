@@ -42,9 +42,9 @@ func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
 	for _, s := range specs {
 		have[strings.Join(s.Path, " ")] = true
 	}
-	text, err := cli.Plain(reg.Dispatch(ctx, []string{"commands"}))
-	if err != nil {
-		t.Fatalf("bare commands: %v", err)
+	text, textErr := cli.Plain(reg.Dispatch(ctx, []string{"commands"}))
+	if textErr != nil {
+		t.Fatalf("bare commands: %v", textErr)
 	}
 	listed := helpLinePaths(text)
 	for _, cmd := range reg.Commands() {

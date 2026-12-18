@@ -56,11 +56,6 @@ const (
 	CmdParamSettingsPlugin                = "cli.help.param.settings.plugin"
 	CmdParamSettingsKey                   = "cli.help.param.settings.key"
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
-	CmdHelpMemoryForget                   = "cli.help.cmd.memory.forget"
-	CmdHelpMemoryLocate                   = "cli.help.cmd.memory.locate"
-	CmdHelpMemoryRecord                   = "cli.help.cmd.memory.record"
-	CmdHelpMemorySearch                   = "cli.help.cmd.memory.search"
-	CmdHelpMemoryUnlink                   = "cli.help.cmd.memory.unlink"
 	CmdHelpRoleGrant                      = "cli.help.cmd.role.grant"
 	CmdHelpRoleList                       = "cli.help.cmd.role.list"
 	CmdHelpPersonAdd                      = "cli.help.cmd.person.add"
@@ -309,11 +304,6 @@ func helpKeys() map[Key][]string {
 		CmdParamSettingsPlugin:                nil,
 		CmdParamSettingsKey:                   nil,
 		CmdParamSettingsValue:                 nil,
-		CmdHelpMemoryForget:                   nil,
-		CmdHelpMemoryLocate:                   nil,
-		CmdHelpMemoryRecord:                   nil,
-		CmdHelpMemorySearch:                   nil,
-		CmdHelpMemoryUnlink:                   nil,
 		CmdHelpRoleGrant:                      nil,
 		CmdHelpRoleList:                       nil,
 		CmdHelpPersonAdd:                      nil,

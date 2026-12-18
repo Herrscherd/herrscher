@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,5 +47,12 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	_, err = cmd.Run(t.Context(), contracts.Input{Args: map[string]string{paramName: "build1"}})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("provision past its limit answered %v, want the deadline", err)
+	}
+	wrapped, ok := errors.AsType[*hostWrapError](err)
+	if !ok || string(wrapped.Key()) != string(msgProvisionDeadline) {
+		t.Fatalf("provision past its limit answered %v, want the deadline message", err)
+	}
+	if !strings.Contains(err.Error(), "50ms") {
+		t.Fatalf("deadline message %q does not name the limit 50ms", err.Error())
 	}
 }

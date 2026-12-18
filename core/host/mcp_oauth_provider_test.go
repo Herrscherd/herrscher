@@ -24,6 +24,7 @@ import (
 
 const (
 	oauthTestServer    = "nettle"
+	oauthBubbleBase    = "https://nettle.provider.test"
 	testRequestTimeout = 10 * time.Second
 )
 
@@ -33,10 +34,35 @@ func providerClient(provider *httptest.Server) *http.Client {
 	return client
 }
 
-func oauthProviderServing(t *testing.T, accepted string) (*httptest.Server, *atomic.Int32) {
+type inProcessProvider struct {
+	handler http.Handler
+}
+
+func (p inProcessProvider) RoundTrip(request *http.Request) (*http.Response, error) {
+	recorder := httptest.NewRecorder()
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		p.handler.ServeHTTP(recorder, request)
+	}()
+	select {
+	case <-served:
+		response := recorder.Result()
+		response.Request = request
+		return response, nil
+	case <-request.Context().Done():
+		return nil, request.Context().Err()
+	}
+}
+
+func inProcessClient(handler http.Handler) *http.Client {
+	return &http.Client{Transport: inProcessProvider{handler: handler}, Timeout: testRequestTimeout}
+}
+
+func oauthProviderHandler(t *testing.T, accepted string) (http.Handler, *atomic.Int32) {
 	t.Helper()
 	tokenCalls := new(atomic.Int32)
-	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	handler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/token" {
 			tokenCalls.Add(1)
 			writer.Header().Set("Content-Type", "application/json")
@@ -50,35 +76,38 @@ func oauthProviderServing(t *testing.T, accepted string) (*httptest.Server, *ato
 			return
 		}
 		writer.WriteHeader(http.StatusOK)
-	}))
+	})
+	return handler, tokenCalls
+}
+
+func oauthProviderServing(t *testing.T, accepted string) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	handler, tokenCalls := oauthProviderHandler(t, accepted)
+	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
 	return server, tokenCalls
 }
 
 func oauthServerAt(provider *httptest.Server) state.MCPServer {
+	return oauthServerOn(provider.URL)
+}
+
+func oauthServerOn(base string) state.MCPServer {
 	return state.MCPServer{
 		Name:      oauthTestServer,
 		Transport: "http",
-		URL:       provider.URL + "/mcp",
+		URL:       base + "/mcp",
 		Status:    state.MCPConnected,
 		OAuth: &state.MCPOAuth{
-			AuthURL:  provider.URL + "/authorize",
-			TokenURL: provider.URL + "/token",
+			AuthURL:  base + "/authorize",
+			TokenURL: base + "/token",
 			ClientID: "client-1",
-			Resource: provider.URL + "/mcp",
+			Resource: base + "/mcp",
 		},
 	}
 }
 
-func inProviderBubble(t *testing.T, provider *httptest.Server, body func(t *testing.T)) {
-	t.Helper()
-	synctest.Test(t, func(t *testing.T) {
-		defer provider.Client().CloseIdleConnections()
-		body(t)
-	})
-}
-
-func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]string) (*state.State, error) {
+func restartAgainstProvider(t *testing.T, client *http.Client, probed *[]string) (*state.State, error) {
 	t.Helper()
 	useVaultState(t)
 	dir := vault.DefaultDir()
@@ -88,7 +117,7 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 	}
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
-	if err := store.AddMCPServers([]state.MCPServer{oauthServerAt(provider)}); err != nil {
+	if err := store.AddMCPServers([]state.MCPServer{oauthServerOn(oauthBubbleBase)}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	probe := func(_ context.Context, server agent.MCPServer) mcpweight.Result {
@@ -98,7 +127,7 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 		return mcpweight.Result{Measured: true}
 	}
 	cmds := make(map[string]contracts.Cmd)
-	verbs := mustCmds(mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, providerClient(provider)), newSignInWaits()))
+	verbs := mustCmds(mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, client), newSignInWaits()))
 	for index := range verbs {
 		cmd := &verbs[index]
 		cmds[cmd.Path[1]] = *cmd
@@ -108,10 +137,9 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 }
 
 func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(t *testing.T) {
-	provider, tokenCalls := oauthProviderServing(t, "AT-someone-else")
-	inProviderBubble(t, provider, func(t *testing.T) {
-		t.Helper()
-		store, err := restartAgainstProvider(t, provider, nil)
+	synctest.Test(t, func(t *testing.T) {
+		handler, tokenCalls := oauthProviderHandler(t, "AT-someone-else")
+		store, err := restartAgainstProvider(t, inProcessClient(handler), nil)
 		if err == nil {
 			t.Fatal("restart succeeded against a server that refuses the renewed token")
 		}
@@ -126,11 +154,10 @@ func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(
 }
 
 func TestRestartRenewsARefusedTokenOnceAndProbesWithTheRenewedOne(t *testing.T) {
-	provider, tokenCalls := oauthProviderServing(t, "AT-renewed")
-	inProviderBubble(t, provider, func(t *testing.T) {
-		t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		handler, tokenCalls := oauthProviderHandler(t, "AT-renewed")
 		var probed []string
-		store, err := restartAgainstProvider(t, provider, &probed)
+		store, err := restartAgainstProvider(t, inProcessClient(handler), &probed)
 		if err != nil {
 			t.Fatalf("restart after a renewal the server accepts: %v", err)
 		}

@@ -55,19 +55,24 @@ func TestEachHumanRoleReachesTheSettingsLeavesItsRoleCovers(t *testing.T) {
 		if _, err := h.authorize(ctx, settingsDescribe()); err != nil {
 			t.Fatalf("%s was refused settings describe through the hub: %v", tc.principal, err)
 		}
-		for _, leaf := range []struct {
-			args    []string
-			permits bool
-		}{{settingsGet(), tc.reads}, {settingsSet(), tc.writes}} {
-			kind, refused := hubRefusal(ctx, h, leaf.args)
-			if leaf.permits && refused {
-				t.Fatalf("%s was refused %v through the hub: %v", tc.principal, leaf.args[:2], kind)
-			}
-			if !leaf.permits && kind != authz.RefusalNeedsRole {
-				t.Fatalf("%s running %v: refusal = %v, want needs-role", tc.principal, leaf.args[:2], kind)
-			}
-		}
+		wantSettingsDecision(ctx, t, h, settingsGet(), tc.reads)
+		wantSettingsDecision(ctx, t, h, settingsSet(), tc.writes)
 	}
+}
+
+func wantSettingsDecision(ctx context.Context, t *testing.T, h *hub, args []string, permits bool) {
+	t.Helper()
+	kind, refused := hubRefusal(ctx, h, args)
+	if permits && refused {
+		t.Fatalf("%s was refused %v through the hub: %v", contracts.PrincipalFrom(ctx), args[:2], kind)
+	}
+	if !permits && kind != authz.RefusalNeedsRole {
+		t.Fatalf("%s running %v: refusal = %v, want needs-role", contracts.PrincipalFrom(ctx), args[:2], kind)
+	}
+}
+
+func TestTheSettingsLeavesRunWhereTheyAreCalledAndOnlySetWrites(t *testing.T) {
+	reg := productionRegistry(t)
 	for _, args := range [][]string{settingsDescribe(), settingsGet(), settingsSet()} {
 		routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2]))
 		if routing.writes != (args[1] == verbSettingsSet) || routing.daemon != contracts.DaemonNone || routing.stateLocked {

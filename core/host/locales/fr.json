@@ -699,8 +699,8 @@
   },
   {
     "id": "plugin.memory_family_closed",
-    "description": "Un verbe mémoire de plugin hors des familles memory et skill est écarté à l'enregistrement, Path porte le verbe du plugin",
-    "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles memory et skill"
+    "description": "Un verbe mémoire de plugin hors des familles ouvertes aux plugins est écarté à l'enregistrement, Path porte le verbe du plugin et Families les familles ouvertes",
+    "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles {{.Families}}"
   },
   {
     "id": "registry.clash",

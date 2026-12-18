@@ -22,19 +22,20 @@ import (
 var hostLocales embed.FS
 
 const (
-	detailParam  = "Detail"
-	nameParam    = "Name"
-	knownParam   = "Known"
-	pathParam    = "Path"
-	numberParam  = "Number"
-	subjectParam = "Subject"
-	graceParam   = "Grace"
-	roleParam    = "Role"
-	agentParam   = "Agent"
-	lineParam    = "Line"
-	ruleParam    = "Rule"
-	countParam   = "Count"
-	sourceParam  = "Source"
+	detailParam   = "Detail"
+	nameParam     = "Name"
+	knownParam    = "Known"
+	pathParam     = "Path"
+	familiesParam = "Families"
+	numberParam   = "Number"
+	subjectParam  = "Subject"
+	graceParam    = "Grace"
+	roleParam     = "Role"
+	agentParam    = "Agent"
+	lineParam     = "Line"
+	ruleParam     = "Rule"
+	countParam    = "Count"
+	sourceParam   = "Source"
 )
 
 const nilErrorText = "<nil>"

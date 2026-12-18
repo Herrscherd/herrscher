@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,12 +32,13 @@ func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 
 func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
 	open := memoryOpenFamilies(reg)
+	families := strings.Join(slices.Sorted(maps.Keys(open)), ", ")
 	cmds := make([]contracts.Cmd, 0, len(verbs))
 	var closed []error
 	for index := range verbs {
 		cmd := memoryVerbCmd(messages, verbs[index])
 		if len(cmd.Path) == 0 || !open[cmd.Path[0]] {
-			closed = append(closed, &pluginMemoryFamilyError{messages: messages, Path: strings.Join(cmd.Path, " ")})
+			closed = append(closed, &pluginMemoryFamilyError{messages: messages, Path: strings.Join(cmd.Path, " "), Families: families})
 			continue
 		}
 		cmds = append(cmds, cmd)

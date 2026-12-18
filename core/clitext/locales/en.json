@@ -7009,6 +7009,11 @@
     "other": "pull request #{{.Number}}: the loop waits for a new head of the branch, fix attempt {{.Attempt}} was spent on a message that was not delivered, and its record could not be restored"
   },
   {
+    "id": "cli.session.bridge.exited",
+    "description": "Notice to the human of a session: its process stopped on its own, by a signal or a failing exit, and the daemon restarts it",
+    "other": "Session {{.Name}}: its process stopped without anyone asking for it ({{.Detail}}), it restarts."
+  },
+  {
     "id": "cli.session.pr.state.open",
     "description": "Pull request state word",
     "other": "open"

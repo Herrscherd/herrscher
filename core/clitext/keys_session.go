@@ -10,6 +10,7 @@ const (
 	SessionWhoEmpty               = "cli.session.who.empty"
 	SessionWhoHeader              = "cli.session.who.header"
 	SessionLogEmpty               = "cli.session.log.empty"
+	SessionBridgeExited           = "cli.session.bridge.exited"
 	SessionHistoryEmpty           = "cli.session.history.empty"
 	SessionHistoryTurn            = "cli.session.history.turn"
 	SessionHistoryPrompt          = "cli.session.history.prompt"
@@ -97,6 +98,7 @@ func sessionKeys() map[Key][]string {
 		SessionWhoEmpty:               nil,
 		SessionWhoHeader:              {ParamName},
 		SessionLogEmpty:               nil,
+		SessionBridgeExited:           {ParamName, ParamDetail},
 		SessionHistoryEmpty:           nil,
 		SessionHistoryTurn:            {ParamID, ParamTime},
 		SessionHistoryPrompt:          {ParamMessage},

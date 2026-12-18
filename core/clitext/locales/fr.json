@@ -6994,6 +6994,11 @@
     "other": "PR #{{.Number}} : la boucle attend une nouvelle tête de la branche, la tentative de correction {{.Attempt}} a été dépensée sur un message non remis, et son état n'a pu être restauré"
   },
   {
+    "id": "cli.session.bridge.exited",
+    "description": "Notice à l'humain d'une session : le processus de la session s'est arrêté de lui-même, par un signal ou une sortie en erreur, et le daemon le relance",
+    "other": "Session {{.Name}} : son processus s'est arrêté sans que personne ne l'ait demandé ({{.Detail}}), il redémarre."
+  },
+  {
     "id": "cli.session.pr.state.open",
     "description": "Mot d'état de pull request",
     "other": "ouverte"

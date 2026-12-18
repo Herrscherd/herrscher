@@ -186,6 +186,8 @@ const (
 	StagePrepare
 	// StageWorkdir is a session whose folder is gone, so its bridge is not started.
 	StageWorkdir
+	// StageExited is a bridge that ended on its own, by a signal or a failing exit, without a stop asked by the operator.
+	StageExited
 )
 
 // SetFailureSink installs the callback told of a session whose bridge could not
@@ -340,9 +342,19 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Run(); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
+		if ctx.Err() == nil {
+			s.reportExit(sess, err)
+		}
 	}
 	if sess.Host != "" {
 		s.cleanupRemote(ctx, sess)
+	}
+}
+
+func (s *Supervisor) reportExit(sess state.Session, err error) {
+	s.log.Error("session bridge ended unexpectedly", "session", sess.Name, "host", sess.Host, "err", err)
+	if s.failureSink != nil {
+		s.failureSink(sess, StageExited, err)
 	}
 }
 

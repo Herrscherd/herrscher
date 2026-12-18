@@ -187,7 +187,10 @@ func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, c
 	if stage == supervisor.StageWorkdir {
 		h.holdWorkdirGone(sess.Name)
 	}
-	notice := contracts.Notice{Code: sessionFailureCode(stage), Args: []contracts.Arg{contracts.Text(nameParam, sess.Name), contracts.Text(detailParam, cause.Error())}}
+	notice, ok := h.failureNotice(sess.Name, stage, cause)
+	if !ok {
+		return
+	}
 	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
@@ -199,6 +202,8 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 		return contracts.CodeSessionWorkdirGone
 	case supervisor.StageLaunch:
 		return contracts.CodeSessionLaunchFailed
+	case supervisor.StageExited:
+		return contracts.CodeUnexpected
 	}
 	return contracts.CodeSessionLaunchFailed
 }

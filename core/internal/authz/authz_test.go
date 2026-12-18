@@ -204,7 +204,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"memory", "search"},
 		{"memory", "record"},
 		{"approve", "ask"},
-		{"models", "list"},
+		{"agent", "list"},
 		{"session", "pr", "open"},
 		{"session", "pr", "status"},
 		{"session", "pr", "checks"},
@@ -734,7 +734,7 @@ func TestApproveRulesIsARead(t *testing.T) {
 
 func TestOperatorAnswersApprovalsAndReadsTheRest(t *testing.T) {
 	p := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"approve", "list"}, {"approve", "allow"}, {"approve", "deny"}, {"session", "list"}, {"models", "list"}} {
+	for _, path := range [][]string{{"approve", "list"}, {"approve", "allow"}, {"approve", "deny"}, {"session", "list"}, {"host", "list"}} {
 		if ok, why := Decide(req(p, path...), Human(RoleOperator)); !ok {
 			t.Fatalf("operator refused %v: %+v", path, why)
 		}

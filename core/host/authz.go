@@ -195,10 +195,10 @@ func notASessionArgs() map[string]bool {
 }
 
 type admission struct {
-	session string
-	verb    string
-	subject string
-	how     string
+	session  string
+	subject  string
+	how      string
+	restarts bool
 }
 
 const (
@@ -307,8 +307,8 @@ func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.R
 	if session == "" {
 		return admission{}, nil
 	}
-	verb := strings.Join(req.Path, " ")
-	if err := h.selfRestarts.admit(session, verb); err != nil {
+	restarts, err := h.admitRestart(session, req.Path)
+	if err != nil {
 		return admission{}, err
 	}
 	if !authz.Writes(req) || !announcedRun(h.reg.Index(), req.Path) {
@@ -318,7 +318,14 @@ func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.R
 	if authz.StewardAct(holder, req) {
 		how = admittedSteward
 	}
-	return admission{session: session, verb: verb, subject: subject, how: how}, nil
+	return admission{session: session, subject: subject, how: how, restarts: restarts}, nil
+}
+
+func (h *hub) admitRestart(session string, path []string) (bool, error) {
+	if !restartsTheDaemon(h.reg.Index(), path) {
+		return false, nil
+	}
+	return true, h.selfRestarts.admit(session)
 }
 
 func announcedRun(index cli.CommandIndex, path []string) bool {
@@ -340,10 +347,11 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 		h.announce(session, selfToolsRefusedNotice(h.desk.approvals, cause, strings.Join(path, " ")))
 		return admission{}, &accessDeniedError{Reason: h.desk.approvals.denialText(cause, describeRequest(req))}
 	}
-	if err := h.selfRestarts.admit(session, strings.Join(path, " ")); err != nil {
+	restarts, err := h.admitRestart(session, path)
+	if err != nil {
 		return admission{}, err
 	}
-	return admission{session: session, verb: strings.Join(path, " "), subject: shown, how: admittedAsked}, nil
+	return admission{session: session, subject: shown, how: admittedAsked, restarts: restarts}, nil
 }
 
 func selfToolsRefusedNotice(approvals *approvalTable, cause denial, verb string) contracts.Notice {

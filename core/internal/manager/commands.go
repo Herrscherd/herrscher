@@ -225,12 +225,5 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Help(clitext.CmdHelpAgentSetDefault).
 		Param("name", clitext.CmdParamAgentName, false).
 		Do(h.agentSetDefaultRun))
-	decls.Add(contracts.New("service", "restart").Access("service", contracts.LevelAdmin).
-		Help(clitext.CmdHelpServiceRestart).
-		Do(h.serviceRestartRun))
-	decls.Add(contracts.New("service", "update").Bound(ServiceBuildTimeout).Access("service", contracts.LevelAdmin).
-		Help(clitext.CmdHelpServiceUpdate).
-		Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false).
-		Do(h.serviceUpdateRun))
 	return decls.Result()
 }

@@ -2,15 +2,35 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 // ServiceBuildTimeout bounds the build of the daemon binary during a service update.
 const ServiceBuildTimeout = 5 * time.Minute
+
+const serviceFamily = "service"
+
+// ServiceFamily returns the service family of the command tree, whose leaves restart or rebuild the daemon through the Handler.
+func (h *Handler) ServiceFamily() (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(serviceFamily), contracts.RoleOperator,
+		contracts.Leaf(name("restart"), contracts.EffectAdmin, h.serviceRestartRun).Restarts(true),
+		contracts.Leaf(name("update"), contracts.EffectAdmin, h.serviceUpdateRun).Restarts(true).Bound(ServiceBuildTimeout).
+			Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false),
+	).Access(serviceFamily)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
 
 func (h *Handler) serviceRestartRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	if h.up == nil {

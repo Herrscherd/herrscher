@@ -142,7 +142,11 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, worktreeNode, projectNode, setNode)
+	serviceNode, err := hdl.ServiceFamily()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {

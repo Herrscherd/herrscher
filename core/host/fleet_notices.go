@@ -60,16 +60,21 @@ func (n *sessionNotices) fleet(notice contracts.Notice) {
 type hostReach func(ctx context.Context, host state.Host) bool
 
 type hostWatch struct {
-	store   *state.State
-	reach   hostReach
-	notices *sessionNotices
+	store     *state.State
+	reach     hostReach
+	notices   *sessionNotices
+	reachable map[string]bool
 }
 
-func (w hostWatch) run(ctx context.Context) {
+func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
+	return &hostWatch{store: store, reach: reach, notices: notices, reachable: make(map[string]bool)}
+}
+
+func (w *hostWatch) run(ctx context.Context) {
 	everyUntilDone(ctx, hostWatchEvery, w.round)
 }
 
-func (w hostWatch) round(ctx context.Context) {
+func (w *hostWatch) round(ctx context.Context) {
 	hosts := w.store.SnapshotHosts()
 	for index := range hosts {
 		if ctx.Err() != nil {
@@ -79,17 +84,17 @@ func (w hostWatch) round(ctx context.Context) {
 	}
 }
 
-func (w hostWatch) check(ctx context.Context, host *state.Host) {
+func (w *hostWatch) check(ctx context.Context, host *state.Host) {
 	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
 	defer cancel()
 	reachable := w.reach(probeCtx, *host)
 	if ctx.Err() != nil {
 		return
 	}
+	wasReachable := w.reachable[host.Name]
+	w.reachable[host.Name] = reachable
 	now := time.Now()
-	wasReachable := false
 	_, err := w.store.UpdateHost(host.Name, func(current *state.Host) error {
-		wasReachable = current.Reachable != nil && *current.Reachable
 		current.Reachable, current.ReachableAt = &reachable, &now
 		return nil
 	})
@@ -190,16 +195,25 @@ func (w *skillWatch) run(ctx context.Context) {
 		return
 	}
 	defer func() { logCleanup(mem.Close()) }()
+	w.watch(ctx, mem)
+}
+
+func (w *skillWatch) watch(ctx context.Context, mem contracts.Memory) {
+	w.step(ctx, mem)
 	everyUntilDone(ctx, skillWatchEvery, func(ctx context.Context) {
-		hits, err := mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, Limit: skillWatchLimit})
-		if err != nil {
-			if ctx.Err() == nil {
-				slog.Warn("skill watch search failed", "err", err)
-			}
-			return
-		}
-		w.observe(hits)
+		w.step(ctx, mem)
 	})
+}
+
+func (w *skillWatch) step(ctx context.Context, mem contracts.Memory) {
+	hits, err := mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, Limit: skillWatchLimit})
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("skill watch search failed", "err", err)
+		}
+		return
+	}
+	w.observe(hits)
 }
 
 func (w *skillWatch) observe(hits []contracts.Node) {

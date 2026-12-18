@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -45,7 +46,7 @@ func TestHostOfflineIsAnnouncedOnlyOnEachDrop(t *testing.T) {
 		return answer
 	}
 	notices, got := recordedNotices()
-	watch := hostWatch{store: newFleetState(t), reach: reach, notices: notices}
+	watch := newHostWatch(newFleetState(t), reach, notices)
 
 	for range answers {
 		watch.round(t.Context())
@@ -58,6 +59,33 @@ func TestHostOfflineIsAnnouncedOnlyOnEachDrop(t *testing.T) {
 		if notice.Code != contracts.CodeHostOffline {
 			t.Fatalf("notice code = %v, want CodeHostOffline", notice.Code)
 		}
+	}
+}
+
+func TestHostOfflineIsAnnouncedAfterAManualHostCheckRecordedItDown(t *testing.T) {
+	answers := []bool{true, false}
+	var round int
+	reach := func(context.Context, state.Host) bool {
+		answer := answers[round]
+		round++
+		return answer
+	}
+	notices, got := recordedNotices()
+	store := newFleetState(t)
+	watch := newHostWatch(store, reach, notices)
+
+	watch.round(t.Context())
+	manual := hostProbe{reachable: false}
+	if _, err := store.UpdateHost("alpha", manual.apply); err != nil {
+		t.Fatal(err)
+	}
+	watch.round(t.Context())
+
+	if len(*got) != 1 {
+		t.Fatalf("host offline notices after a manual check = %d, want 1: %+v", len(*got), *got)
+	}
+	if (*got)[0].Code != contracts.CodeHostOffline {
+		t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
 	}
 }
 
@@ -100,6 +128,37 @@ func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {
 	}
 }
 
+func TestQuotaLowThresholdIsNinetyPercent(t *testing.T) {
+	notices, got := recordedNotices()
+	watch := newQuotaWatch(nil, notices)
+	reset := time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC)
+	below := usage.AccountLimits{
+		Vendor:  "vendora",
+		Account: "main",
+		Status:  usage.LimitsReady,
+		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 89, ResetsAt: reset}},
+	}
+	atThreshold := usage.AccountLimits{
+		Vendor:  "vendora",
+		Account: "main",
+		Status:  usage.LimitsReady,
+		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 90, ResetsAt: reset}},
+	}
+
+	watch.observe([]usage.AccountLimits{below})
+	if len(*got) != 0 {
+		t.Fatalf("quota notices at 89 percent = %d, want 0", len(*got))
+	}
+
+	watch.observe([]usage.AccountLimits{atThreshold})
+	if len(*got) != 1 {
+		t.Fatalf("quota notices at 90 percent = %d, want 1: %+v", len(*got), *got)
+	}
+	if (*got)[0].Code != contracts.CodeQuotaLow {
+		t.Fatalf("notice code = %v, want CodeQuotaLow", (*got)[0].Code)
+	}
+}
+
 func TestQuotaLowIgnoresReadingsThatAreNotReady(t *testing.T) {
 	notices, got := recordedNotices()
 	watch := newQuotaWatch(nil, notices)
@@ -136,6 +195,54 @@ func TestSkillPendingAnnouncesOnlyNewUnapprovedActiveSkills(t *testing.T) {
 	if (*got)[0].Code != contracts.CodeSkillPending {
 		t.Fatalf("notice code = %v, want CodeSkillPending", (*got)[0].Code)
 	}
+}
+
+func TestSkillPendingIsSilentForAFreshSkillThatIsNotActive(t *testing.T) {
+	notices, got := recordedNotices()
+	watch := newSkillWatch(nil, notices)
+	watch.observe(nil)
+	stale := contracts.Node{Key: "skill/stale", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateStale}}
+
+	watch.observe([]contracts.Node{stale})
+
+	if len(*got) != 0 {
+		t.Fatalf("skill notices for a fresh skill that is not active = %d, want 0: %+v", len(*got), *got)
+	}
+}
+
+type skillsInMemory struct {
+	contracts.Memory
+	nodes []contracts.Node
+}
+
+func (m *skillsInMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+	return m.nodes, nil
+}
+
+func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		notices, got := recordedNotices()
+		mem := &skillsInMemory{nodes: []contracts.Node{{Key: "skill/existing", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}}}}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			newSkillWatch(nil, notices).watch(ctx, mem)
+		}()
+
+		time.Sleep(time.Minute)
+		mem.nodes = append(mem.nodes, contracts.Node{Key: "skill/fresh", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}})
+		time.Sleep(skillWatchEvery)
+		cancel()
+		<-done
+
+		if len(*got) != 1 {
+			t.Fatalf("skill notices = %d, want 1 for the skill created after start: %+v", len(*got), *got)
+		}
+		if (*got)[0].Code != contracts.CodeSkillPending {
+			t.Fatalf("notice code = %v, want CodeSkillPending", (*got)[0].Code)
+		}
+	})
 }
 
 func TestChecksRedIsAnnouncedOnceAndOnlyWhenTheNudgeIsDelivered(t *testing.T) {

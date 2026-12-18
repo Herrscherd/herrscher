@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -108,5 +109,84 @@ func TestSkillListJSONCarriesLearnedAndInstalledSkills(t *testing.T) {
 	shipped, okInstalled := byName[skillOriginInstalled+"/ship"]
 	if !okInstalled || shipped.Description != "Ship the branch" || shipped.Path != installed {
 		t.Fatalf("installed skill = %+v in %+v", shipped, got)
+	}
+}
+
+func skillRowsFor(t *testing.T, nodes ...contracts.Node) []skillRow {
+	t.Helper()
+	mem := &fakeMemory{nodes: make(map[string]contracts.Node, len(nodes))}
+	for _, n := range nodes {
+		mem.nodes[n.Key] = n
+	}
+	res, err := listSkillsJSON(context.Background(), mem, contracts.Input{JSON: true})
+	if err != nil {
+		t.Fatalf("skill list --json: %v", err)
+	}
+	text, ok := res.Data().(string)
+	if !ok {
+		t.Fatal("skill list --json returned no text")
+	}
+	var rows []skillRow
+	if err := json.Unmarshal([]byte(text), &rows); err != nil {
+		t.Fatalf("unmarshal %q: %v", text, err)
+	}
+	return rows
+}
+
+func learnedSkillNode(key, description string, meta map[string]string) contracts.Node {
+	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: description, Meta: meta}
+}
+
+func TestSkillListJSONNamesALearnedSkillByItsTail(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy the branch", nil))
+	if len(rows) != 1 || rows[0].Name != "deploy" || rows[0].Description != "Deploy the branch" {
+		t.Fatalf("learned skill rows = %+v, want the short name and the menu description", rows)
+	}
+}
+
+func TestSkillListJSONSharingFollowsTheApproval(t *testing.T) {
+	cases := []struct {
+		name string
+		meta map[string]string
+		want string
+	}{
+		{"approved", map[string]string{contracts.MetaApproved: "true"}, "approved"},
+		{"private", nil, "private"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy", tc.meta))
+			if len(rows) != 1 || rows[0].Sharing != tc.want {
+				t.Fatalf("rows = %+v, want sharing %q", rows, tc.want)
+			}
+		})
+	}
+}
+
+func TestSkillListJSONCountsEachSkillMenuTokens(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy the branch", nil))
+	want := contextwindow.EstimateBytes(len("- deploy: Deploy the branch\n"))
+	if len(rows) != 1 || rows[0].MenuTokens != want {
+		t.Fatalf("rows = %+v, want menuTokens %d", rows, want)
+	}
+}
+
+func TestSkillListJSONCarriesTheInstalledVersionAndMenuTokens(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	installed := filepath.Join(home, filepath.FromSlash(declaration.SkillsDirs()[0]), "rust-book")
+	if err := os.MkdirAll(installed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "---\nname: rust-book\ndescription: Rust\nversion: 14\n---\nbody\n"
+	if err := os.WriteFile(filepath.Join(installed, "SKILL.md"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows := skillRowsFor(t)
+	if len(rows) != 1 || rows[0].Version != "14" || rows[0].MenuTokens != contextwindow.EstimateBytes(len("- rust-book: Rust\n")) {
+		t.Fatalf("installed rows = %+v, want version 14 and its menu tokens", rows)
 	}
 }

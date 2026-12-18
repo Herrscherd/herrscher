@@ -115,7 +115,11 @@ func (e *Engine) menuLine(name string) string {
 }
 
 func (e *Engine) menuLineBytes(name string) int {
-	return len(menuItemOpen) + len(name) + len(menuItemSep) + len(e.byName[name].Description) + len(menuItemClose)
+	return menuLineSize(name, e.byName[name].Description)
+}
+
+func menuLineSize(name, description string) int {
+	return len(menuItemOpen) + len(name) + len(menuItemSep) + len(description) + len(menuItemClose)
 }
 
 func menuNotice(text string) string {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -239,8 +240,11 @@ type skillRow struct {
 	Origin      string `json:"origin"`
 	State       string `json:"state,omitempty"`
 	Approved    bool   `json:"approved"`
+	Sharing     string `json:"sharing,omitempty"`
 	LastSeen    string `json:"lastSeen,omitempty"`
 	Description string `json:"description,omitempty"`
+	Version     string `json:"version,omitempty"`
+	MenuTokens  int    `json:"menuTokens"`
 	Path        string `json:"path,omitempty"`
 }
 
@@ -251,12 +255,17 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 	}
 	rows := make([]skillRow, 0, len(hits))
 	for _, hit := range hits {
+		name := path.Base(hit.Key)
+		approved := hit.Meta[contracts.MetaApproved] != ""
 		rows = append(rows, skillRow{
-			Name:     hit.Key,
-			Origin:   skillOriginLearned,
-			State:    skillStateOf(hit),
-			Approved: hit.Meta[contracts.MetaApproved] != "",
-			LastSeen: hit.Meta[contracts.MetaLastSeen],
+			Name:        name,
+			Origin:      skillOriginLearned,
+			State:       skillStateOf(hit),
+			Approved:    approved,
+			Sharing:     skillSharingOf(approved),
+			LastSeen:    hit.Meta[contracts.MetaLastSeen],
+			Description: hit.Title,
+			MenuTokens:  skills.MenuTokens(name, hit.Title),
 		})
 	}
 	for _, installed := range skills.Installed() {
@@ -264,6 +273,8 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 			Name:        installed.Name,
 			Origin:      skillOriginInstalled,
 			Description: installed.Description,
+			Version:     installed.Version,
+			MenuTokens:  skills.MenuTokens(installed.Name, installed.Description),
 			Path:        installed.Dir,
 		})
 	}

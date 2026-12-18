@@ -68,23 +68,29 @@ func loadSkill(dir string, prev map[string]Skill) (Skill, bool, bool) {
 	if err != nil {
 		return Skill{}, false, false
 	}
-	name, desc, ok := parseFrontmatter(content)
-	if !ok || name == "" {
+	front, ok := parseFrontmatter(content)
+	if !ok || front.name == "" {
 		return Skill{}, false, false
 	}
-	return Skill{Name: name, Description: desc, Dir: dir, bodyPath: path, stamp: now}, true, true
+	return Skill{Name: front.name, Description: front.description, Version: front.version, Dir: dir, bodyPath: path, stamp: now}, true, true
 }
 
-func parseFrontmatter(content []byte) (string, string, bool) {
-	var name, description string
+type frontmatter struct {
+	name        string
+	description string
+	version     string
+}
+
+func parseFrontmatter(content []byte) (frontmatter, bool) {
+	var front frontmatter
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	if !scanner.Scan() || strings.TrimSpace(scanner.Text()) != frontmatterFence {
-		return "", "", false
+		return frontmatter{}, false
 	}
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == frontmatterFence {
-			return name, description, true
+			return front, true
 		}
 		key, val, found := strings.Cut(line, ":")
 		if !found {
@@ -92,10 +98,12 @@ func parseFrontmatter(content []byte) (string, string, bool) {
 		}
 		switch strings.TrimSpace(key) {
 		case "name":
-			name = strings.TrimSpace(val)
+			front.name = strings.TrimSpace(val)
 		case "description":
-			description = strings.TrimSpace(val)
+			front.description = strings.TrimSpace(val)
+		case "version":
+			front.version = strings.TrimSpace(val)
 		}
 	}
-	return "", "", false
+	return frontmatter{}, false
 }

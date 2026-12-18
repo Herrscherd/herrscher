@@ -86,3 +86,24 @@ func TestDiscoverReturnsSkillsSortedByName(t *testing.T) {
 		t.Fatalf("Discover names = %v, want %v", names, want)
 	}
 }
+
+func TestDiscoverReadsTheVersionFromFrontmatter(t *testing.T) {
+	cases := []struct {
+		name  string
+		front string
+		want  string
+	}{
+		{"declared", "name: rust-book\nversion: 14\n", "14"},
+		{"absent", "name: rust-book\n", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeSkill(t, root, "rust-book", tc.front, "body\n")
+			got := Discover([]string{root})
+			if len(got) != 1 || got[0].Version != tc.want {
+				t.Fatalf("discovered %+v, want version %q", got, tc.want)
+			}
+		})
+	}
+}

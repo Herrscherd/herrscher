@@ -17,6 +17,7 @@ import (
 type Skill struct {
 	Name        string
 	Description string
+	Version     string
 	Dir         string
 	bodyPath    string
 	stamp       fileStamp

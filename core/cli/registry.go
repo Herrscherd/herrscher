@@ -392,7 +392,7 @@ func (r *Registry) ReadOnly(path []string) bool {
 	return cmd.ReadOnly
 }
 
-// DeclaredBound returns the bound the command named by args declares, zero when it declares none.
+// DeclaredBound returns the bound of the command named by args: zero for a listed command that declares none, DefaultBound for a mounted leaf that declares none.
 func (r *Registry) DeclaredBound(args []string) time.Duration {
 	cmd, _, ok := r.lookup(args)
 	if !ok {

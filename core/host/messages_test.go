@@ -194,7 +194,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgPluginKindReserved):              {"Name"},
 		string(msgPluginKindClaimedByConnector):    {"Name"},
 		string(msgPluginPathOverlap):               {"Path", "Existing"},
-		string(msgPluginMemoryFamilyClosed):        {"Path"},
+		string(msgPluginMemoryFamilyClosed):        {"Families", "Path"},
 		string(msgRegistryClash):                   {"Path", "Existing"},
 		string(msgServeRegistry):                   nil,
 		string(msgServeSchedulerClock):             nil,

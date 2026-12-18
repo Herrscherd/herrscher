@@ -341,6 +341,7 @@ func (e *pluginPathOverlapError) render(messages *hostMessages, lang i18n.Langua
 type pluginMemoryFamilyError struct {
 	messages *hostMessages
 	Path     string
+	Families string
 }
 
 func (e *pluginMemoryFamilyError) Error() string {
@@ -351,7 +352,7 @@ func (e *pluginMemoryFamilyError) Error() string {
 }
 
 func (e *pluginMemoryFamilyError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginMemoryFamilyClosed, map[string]any{pathParam: e.Path})
+	return messages.text(lang, msgPluginMemoryFamilyClosed, map[string]any{pathParam: e.Path, familiesParam: e.Families})
 }
 
 type daemonNotRunningError struct {

@@ -19,7 +19,7 @@ func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *
 	cases := []struct {
 		lang i18n.Language
 		want string
-	}{{i18n.French, "n'admet que les familles memory et skill"}, {i18n.English, "only admits the memory and skill families"}}
+	}{{i18n.French, "n'admet que les familles memory, skill"}, {i18n.English, "only admits the families memory, skill"}}
 	for _, tc := range cases {
 		var warnings bytes.Buffer
 		keyed := neutralMemoryVerbAt([]string{"connection", "add", "--key"}, neutralKeyedReadAccess())
@@ -82,7 +82,7 @@ func TestPluginMemoryVerbInAHostFamilyIsSetAsideWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	if !strings.Contains(warnings.String(), "only admits the memory and skill families") {
+	if !strings.Contains(warnings.String(), "only admits the families memory, skill") {
 		t.Fatalf("no notice for the plugin memory verb in the core family connection: %q", warnings.String())
 	}
 	path, _, taken := reg.Index().Resolve([]string{"connection", "frob"})

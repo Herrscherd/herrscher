@@ -699,8 +699,8 @@
   },
   {
     "id": "plugin.memory_family_closed",
-    "description": "A plugin memory verb outside the memory and skill families is set aside at registration, Path carries the plugin verb",
-    "other": "plugin memory verb {{.Path}} is set aside: the memory channel only admits the memory and skill families"
+    "description": "A plugin memory verb outside the families open to plugins is set aside at registration, Path carries the plugin verb and Families the open families",
+    "other": "plugin memory verb {{.Path}} is set aside: the memory channel only admits the families {{.Families}}"
   },
   {
     "id": "registry.clash",

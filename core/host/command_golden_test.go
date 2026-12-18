@@ -154,7 +154,7 @@ func commandGolden(t *testing.T) string {
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {
-		fmt.Fprintln(&b, goldenDaemonLine(key, paths[key]))
+		fmt.Fprintln(&b, goldenDaemonLine(reg, key, paths[key]))
 	}
 	for _, args := range goldenRouteInputs() {
 		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), goldenRouteTarget(args))
@@ -428,7 +428,7 @@ func goldenTerminalFamilies() []string {
 	return []string{"fixture-one", "fixture-two"}
 }
 
-func goldenDaemonLine(key string, path []string) string {
+func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	seedLocal := len(path) > 1 && forwardedLocally()[path[1]]
 	owned := "-"
 	for _, prefix := range daemonOwned() {
@@ -443,7 +443,7 @@ func goldenDaemonLine(key string, path []string) string {
 	}
 	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon_only=%t\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
 		key, seedLocal, daemonOnly()[key], stateLockedLocally()[key], owned, sessionArg, notASessionArgs()[key],
-		goldenLocalRefusal(path, true), goldenLocalRefusal(path, false), memoryOpenFamilies()[strings.Fields(key)[0]])
+		goldenLocalRefusal(path, true), goldenLocalRefusal(path, false), memoryOpenFamilies(reg)[strings.Fields(key)[0]])
 }
 
 func goldenLocalRefusal(path []string, ownsState bool) string {

@@ -32,7 +32,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	if strings.Contains(warnings.String(), "was left out") {
 		t.Fatalf("the healthy connector was reported as refused: %q", warnings.String())
 	}
-	if !strings.Contains(warnings.String(), "only admits the memory and skill families") {
+	if !strings.Contains(warnings.String(), "only admits the families memory, skill") {
 		t.Fatalf("the refused memory verb has no notice: %q", warnings.String())
 	}
 }

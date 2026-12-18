@@ -49,7 +49,7 @@ func TestAPluginMemoryVerbOutsideTheOpenFamiliesIsSetAsideWithItsOwnNotice(t *te
 	cases := []struct {
 		lang i18n.Language
 		want string
-	}{{i18n.French, "n'admet que les familles memory et skill"}, {i18n.English, "only admits the memory and skill families"}}
+	}{{i18n.French, "n'admet que les familles memory, skill"}, {i18n.English, "only admits the families memory, skill"}}
 	for _, tc := range cases {
 		var warnings bytes.Buffer
 		verb := neutralMemoryVerbAt([]string{"acme", "keyed", "--key"}, neutralKeyedReadAccess())
@@ -103,7 +103,7 @@ func TestAPluginMemoryVerbClaimingAGatewayVerbAtStartupKeepsTheGatewayLevel(t *t
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	if !strings.Contains(warnings.String(), "only admits the memory and skill families") {
+	if !strings.Contains(warnings.String(), "only admits the families memory, skill") {
 		t.Fatalf("no notice for the memory verb claiming a gateway verb: %q", warnings.String())
 	}
 	path, _, taken := reg.Index().Resolve([]string{"acme", "keyed"})

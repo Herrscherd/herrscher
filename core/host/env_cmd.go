@@ -336,7 +336,7 @@ func envFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func
 		name(nsEnv), contracts.RoleOperator,
 		contracts.Leaf(name("get"), contracts.EffectRead, envGetRun(path)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			ValueParam(paramKey, clitext.CmdParamEnvKey, false),
-		contracts.Leaf(name("request"), contracts.EffectWrite, envRequestRun(cliMessages, lang, notices)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Announced(false).Access(envResource).
+		contracts.Leaf(name("request"), contracts.EffectSend, envRequestRun(cliMessages, lang, notices)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Announced(false).Access(envResource).
 			Param(paramKey, clitext.CmdParamEnvKey, true).
 			ValueParam(paramReason, clitext.CmdParamEnvReason, false),
 		contracts.Leaf(name("set"), contracts.EffectAdmin, envSetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(envResource).

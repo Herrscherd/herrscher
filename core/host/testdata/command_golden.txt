@@ -53,7 +53,7 @@ node	device list	read_only=true	access=-	reach=all=false own=true other=false	pa
 node	device pair	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=name,role,platform
 node	device revoke	read_only=false	access=device/administrer	reach=all=false own=true other=false	params=id
 node	env get	read_only=true	access=-	reach=all=false own=true other=false	params=key
-node	env request	read_only=false	access=env/écrire	reach=all=false own=true other=false	params=key*,reason
+node	env request	read_only=false	access=env/envoyer	reach=all=false own=true other=false	params=key*,reason
 node	env set	read_only=false	access=env/administrer	reach=all=false own=true other=false	params=key*,value*
 node	env unset	read_only=false	access=env/administrer	reach=all=false own=true other=false	params=key*
 node	health	read_only=true	access=-	reach=all=true own=true other=true	params=deep,repo,watch

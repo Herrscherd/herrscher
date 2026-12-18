@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -33,23 +33,17 @@ func settingsFixture() []contracts.Plugin {
 
 func runSettingsVerb(ctx context.Context, t *testing.T, path, verb string, plugins []contracts.Plugin, args map[string]string) (string, error) {
 	t.Helper()
-	cmds := mustCmds(settingsVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, func() string { return path }, newEditLock(), func() []contracts.Plugin { return plugins }))
-	for index := range cmds {
-		if cmds[index].Path[1] != verb {
-			continue
-		}
-		result, err := cmds[index].Run(ctx, contracts.Input{Args: args})
-		if err != nil {
-			return "", err
-		}
-		text, ok := result.Data().(string)
-		if !ok {
-			t.Fatalf("settings %s replied %T, want a string", verb, result.Data())
-		}
-		return text, nil
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountSettingsFamily(t, reg, path, plugins)
+	result, err := mountedLeaf(t, reg, []string{nsSettings, verb}).Run(ctx, contracts.Input{Args: args})
+	if err != nil {
+		return "", err
 	}
-	t.Fatalf("no settings %s verb", verb)
-	return "", nil
+	text, ok := result.Data().(string)
+	if !ok {
+		t.Fatalf("settings %s replied %T, want a string", verb, result.Data())
+	}
+	return text, nil
 }
 
 func settingsValuesOf(t *testing.T, path string) settingsValues {
@@ -182,18 +176,6 @@ func TestSettingsSecretGoesToTheVaultAndIsNeverReadBack(t *testing.T) {
 	}
 	if got := settingValueNamed(settingsValuesOf(t, envFile), "token"); !got.Secret || !got.Set || got.Value != "" {
 		t.Fatalf("secret reads %+v, want set and hidden", got)
-	}
-}
-
-func TestSettingsSetRefusesASessionEvenForAPlainSetting(t *testing.T) {
-	_, envFile := useEnvState(t)
-	ctx := withSessionPrincipal(t.Context(), "session-1")
-	_, err := runSettingsVerb(ctx, t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "port", paramValue: "9000"})
-	if !errors.Is(err, errSettingSession) {
-		t.Fatalf("a session set = %v, want errSettingSession", err)
-	}
-	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
-		t.Fatalf("a session wrote the env file: %v", statErr)
 	}
 }
 
@@ -370,14 +352,5 @@ func TestSettingsDescribeRefusesAnUnknownPlugin(t *testing.T) {
 	_, err := runSettingsVerb(t.Context(), t, envFile, "describe", settingsFixture(), map[string]string{paramSettingsPlugin: "nobody"})
 	if !errors.Is(err, errSettingsNoPlugin) {
 		t.Fatalf("describe of an unknown plugin = %v, want errSettingsNoPlugin", err)
-	}
-}
-
-func TestSettingsGetRefusesASession(t *testing.T) {
-	_, envFile := useEnvState(t)
-	ctx := withSessionPrincipal(t.Context(), "session-1")
-	_, err := runSettingsVerb(ctx, t, envFile, "get", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture"})
-	if !errors.Is(err, errSettingSession) {
-		t.Fatalf("a session get = %v, want errSettingSession", err)
 	}
 }

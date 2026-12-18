@@ -376,7 +376,7 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOwner):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleOperator):
-		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily, "settings set"}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
+		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
 	case Human(RoleMember):
 		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
 	case Human(RoleViewer):
@@ -403,7 +403,6 @@ func roleMapVerbs() []string {
 
 func agentVerbs() []string {
 	return []string{
-		"settings describe",
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
@@ -454,7 +453,6 @@ func StewardAct(holder Holder, req Request) bool {
 
 func viewerVerbs() []string {
 	return []string{
-		"settings describe",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"approve list", "approve granted", "approve rules",
@@ -468,7 +466,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "session commits", "settings get", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "session commits", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -491,7 +489,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

@@ -7748,11 +7748,6 @@
     "other": "give the value as the third argument: an empty string clears the setting"
   },
   {
-    "id": "cli.host.fault.settings_session",
-    "description": "Error of a settings verb shown to the operator (settings_session)",
-    "other": "a session never reads or sets a plugin setting: ask the operator"
-  },
-  {
     "id": "cli.host.fault.setting_secret_name",
     "description": "Error of a settings verb shown to the operator (setting_secret_name)",
     "other": "a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file"

@@ -50,9 +50,6 @@ const (
 	CmdParamUIResetIfRevision             = "cli.help.param.ui.reset_if_revision"
 	CmdParamUIAppID                       = "cli.help.param.ui.app_id"
 	CmdParamUIAppDoc                      = "cli.help.param.ui.app"
-	CmdHelpSettingsDescribe               = "cli.help.cmd.settings.describe"
-	CmdHelpSettingsGet                    = "cli.help.cmd.settings.get"
-	CmdHelpSettingsSet                    = "cli.help.cmd.settings.set"
 	CmdParamSettingsPlugin                = "cli.help.param.settings.plugin"
 	CmdParamSettingsKey                   = "cli.help.param.settings.key"
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
@@ -295,9 +292,6 @@ func helpKeys() map[Key][]string {
 		CmdParamUIResetIfRevision:             nil,
 		CmdParamUIAppID:                       nil,
 		CmdParamUIAppDoc:                      nil,
-		CmdHelpSettingsDescribe:               nil,
-		CmdHelpSettingsGet:                    nil,
-		CmdHelpSettingsSet:                    nil,
 		CmdParamSettingsPlugin:                nil,
 		CmdParamSettingsKey:                   nil,
 		CmdParamSettingsValue:                 nil,

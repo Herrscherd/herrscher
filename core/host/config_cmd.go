@@ -59,13 +59,6 @@ func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	return configured, nil
 }
 
-func fileVerbs(cliMessages *clitext.Messages, options Options, edits *editLock) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.All(vaultVerbs(cliMessages, options.live.Get, consoleSecrets()))
-	decls.All(settingsVerbs(cliMessages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins))
-	return decls.Result()
-}
-
 const configResource = contracts.Resource(nsConfig)
 
 func configFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.FamilyNode, error) {

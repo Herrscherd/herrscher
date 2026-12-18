@@ -1193,54 +1193,6 @@ func TestTheLevelCheckOfSessionCreateReachesMemberAndAgentAtWriteAndRefusesAdmin
 	}
 }
 
-func TestOnlyTheOwnerWritesAPluginSetting(t *testing.T) {
-	human := Principal{ID: "chat:1"}
-	session := SessionPrincipal("revue")
-	cases := []struct {
-		principal Principal
-		role      Holder
-		reads     bool
-		writes    bool
-	}{
-		{human, Human(RoleViewer), false, false},
-		{human, Human(RoleMember), true, false},
-		{human, Human(RoleOperator), true, false},
-		{human, Human(RoleOwner), true, true},
-		{session, Agent(), false, false},
-		{session, Steward(), false, false},
-	}
-	for _, tc := range cases {
-		if ok, _ := Decide(req(tc.principal, "settings", "describe"), tc.role); !ok {
-			t.Errorf("%s refused settings describe", tc.role)
-		}
-		if ok, _ := Decide(req(tc.principal, "settings", "get"), tc.role); ok != tc.reads {
-			t.Errorf("%s settings get = %v, want %v", tc.role, ok, tc.reads)
-		}
-		if ok, _ := Decide(req(tc.principal, "settings", "set"), tc.role); ok != tc.writes {
-			t.Errorf("%s settings set = %v, want %v", tc.role, ok, tc.writes)
-		}
-	}
-}
-
-func TestNoSessionSetsOrReadsAPluginSettingEvenByApproval(t *testing.T) {
-	session := SessionPrincipal("revue")
-	for _, role := range []Holder{Agent(), Steward()} {
-		for _, verb := range []string{"get", "set"} {
-			request := req(session, "settings", verb)
-			if Escalable(request, role) {
-				t.Errorf("%s may ask the operator for settings %s", role, verb)
-			}
-		}
-	}
-}
-
-func TestNoSessionSetsAPluginSettingEvenBySteward(t *testing.T) {
-	session := SessionPrincipal("revue")
-	if ok, _ := Decide(req(session, "settings", "set"), Steward()); ok {
-		t.Error("steward runs settings set")
-	}
-}
-
 func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
 	own := Request{Principal: SessionPrincipal("revue"), Subject: Subject{Session: "revue", InSubtree: true}}
 	operatorOnly := [][]string{

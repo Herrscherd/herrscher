@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"syscall"
 )
 
@@ -12,8 +13,12 @@ func socketAbsent(err error) bool {
 }
 
 func socketMissing(path string) bool {
-	_, err := os.Lstat(path)
-	return errors.Is(err, fs.ErrNotExist)
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	_, err = root.Lstat(filepath.Base(path))
+	return errors.Is(errors.Join(err, root.Close()), fs.ErrNotExist)
 }
 
 func dialAbsent(err error, path string) bool {

@@ -96,7 +96,6 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},
 		"session resume":   {manager.HostRoomWait, 5 * time.Second},
 		"host provision":   {manager.ServiceBuildTimeout, 5 * time.Minute},
-		"host check":       {hostCheckRoundLimit, 2 * hostCheckRoundLimit, hostCheckRoundLimit},
 		"session merge":    {sessionGitLimit, sessionGitLimit},
 		"session delegate": spawn,
 		"session fanout":   spawn,

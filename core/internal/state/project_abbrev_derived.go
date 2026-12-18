@@ -29,9 +29,9 @@ func (p Project) ShownAbbrev() Abbrev {
 }
 
 func singleWordAbbrev(word string) string {
-	for i := 1; i < len(word); i++ {
-		if isAbbrevVowel(word[i-1]) && !isAbbrevVowel(word[i]) {
-			return word[:1] + word[i:i+1]
+	for index := 1; index < len(word); index++ {
+		if isAbbrevVowel(word[index-1]) && !isAbbrevVowel(word[index]) {
+			return word[:1] + word[index:index+1]
 		}
 	}
 	if len(word) > 1 {

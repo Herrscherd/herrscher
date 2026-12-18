@@ -101,7 +101,11 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode)
+	routesLeaf, err := routesNode(sessions.cliMessages, options.live.Get, options.announced)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
 func treeName(text string, failures *[]error) contracts.Name {
@@ -249,7 +253,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
 		return err
 	}
-	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
+	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
 		return err
 	}
 	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
@@ -551,17 +555,6 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	}
 	reviews := sessions.reviewLoopFor()
 	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessions.notices, reviews, sessions.prSightings)
-}
-
-func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error)) error {
-	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer); err != nil {
-		return err
-	}
-	{
-		var verbs cli.Declared
-		verbs.Add(routesVerb(cliMessages, options.live.Get, options.announced))
-		return verbs.AddTo(reg)
-	}
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {

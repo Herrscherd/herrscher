@@ -455,7 +455,6 @@ func StewardAct(holder Holder, req Request) bool {
 
 func viewerVerbs() []string {
 	return []string{
-		"routes",
 		"settings describe",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",

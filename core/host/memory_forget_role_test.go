@@ -15,15 +15,15 @@ import (
 
 func forgetAs(st *state.State, principal authz.Principal) error {
 	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
-	verb := mustCmd(memoryForgetVerb(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st))
-	_, err := verb.Run(ctx, contracts.Input{Args: map[string]string{"key": "k"}})
+	run := memoryForgetRun(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st)
+	_, err := run(ctx, contracts.Input{Args: map[string]string{"key": "k"}})
 	return err
 }
 
 func unlinkAs(st *state.State, principal authz.Principal) error {
 	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
-	verb := mustCmd(memoryUnlinkVerb(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st))
-	_, err := verb.Run(ctx, contracts.Input{Args: map[string]string{"from": "a", "to": "b"}})
+	run := memoryUnlinkRun(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st)
+	_, err := run(ctx, contracts.Input{Args: map[string]string{"from": "a", "to": "b"}})
 	return err
 }
 

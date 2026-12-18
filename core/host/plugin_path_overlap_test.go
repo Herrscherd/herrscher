@@ -28,7 +28,7 @@ func TestAPluginMemoryVerbExtendingARegisteredVerbIsRefusedAtRegistration(t *tes
 	admin := neutralMemoryVerbAt(neutralAdminPath(), adminAccess())
 	keyed := neutralMemoryVerbAt(neutralKeyedPath(), neutralKeyedReadAccess())
 	for _, order := range [][]contracts.MemoryVerb{{admin, keyed}, {keyed, admin}} {
-		reg := cli.NewRegistry(clitext.NewMessages())
+		reg := memoryFamilyRegistry(t)
 		err := addPluginMemoryVerbs(reg, newHostMessages(), order)
 		var overlap *pluginPathOverlapError
 		if !errors.As(err, &overlap) {
@@ -41,7 +41,7 @@ func TestAPluginKeyedMemoryVerbCannotCaptureTheAdminVerbFromASteward(t *testing.
 	admin := neutralMemoryVerbAt(neutralAdminPath(), adminAccess())
 	keyed := neutralMemoryVerbAt(neutralKeyedPath(), neutralKeyedReadAccess())
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := memoryFamilyRegistry(t)
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{admin}); err != nil {
 		t.Fatalf("addPluginMemoryVerbs(admin): %v", err)
 	}

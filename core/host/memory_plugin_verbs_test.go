@@ -37,9 +37,18 @@ func adminAccess() *contracts.Access {
 	return &contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelAdmin}
 }
 
-func pluginMemoryHub(t *testing.T, st *state.State, verbs ...contracts.MemoryVerb) *hub {
+func memoryFamilyRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountMemoryFamily(reg, newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil); err != nil {
+		t.Fatalf("mountMemoryFamily: %v", err)
+	}
+	return reg
+}
+
+func pluginMemoryHub(t *testing.T, st *state.State, verbs ...contracts.MemoryVerb) *hub {
+	t.Helper()
+	reg := memoryFamilyRegistry(t)
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), verbs); err != nil {
 		t.Fatalf("addPluginMemoryVerbs: %v", err)
 	}
@@ -89,7 +98,7 @@ func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
 			return contracts.Result{}, nil
 		},
 	}
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := memoryFamilyRegistry(t)
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{verb}); err != nil {
 		t.Fatalf("addPluginMemoryVerbs: %v", err)
 	}
@@ -154,7 +163,7 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 			return contracts.Result{}, neutralUnexpectedError{cause: errors.New("store locked")}
 		},
 	}
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := memoryFamilyRegistry(t)
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{verb}); err != nil {
 		t.Fatalf("addPluginMemoryVerbs: %v", err)
 	}

@@ -137,8 +137,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"session", "send"},
 		{"session", "seed"},
 		{"session", "set-title"},
-		{"memory", "search"},
-		{"memory", "record"},
 		{"approve", "ask"},
 		{"agent", "list"},
 		{"session", "pr", "open"},
@@ -163,7 +161,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"service", "restart"},
 		{"set", "home"},
 		{"skill", "approve"},
-		{"memory", "forget"},
 		{"session", "create"},
 		{"session", "close"},
 		{"session", "archive"},
@@ -596,7 +593,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
-		"memory record", "memory unlink", "memory restore",
+		"memory restore",
 		"session close", "session archive", "session interrupt", "session set-title",
 		"session open-project", "connection request",
 	}
@@ -628,7 +625,7 @@ func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 			t.Errorf("%v counts as a write", path)
 		}
 	}
-	for _, path := range [][]string{{"session", "send"}, {"session", "issue", "open"}, {"memory", "record"}} {
+	for _, path := range [][]string{{"session", "send"}, {"session", "issue", "open"}, {"session", "pr", "reply"}} {
 		if !Writes(Request{Path: path}) {
 			t.Errorf("%v does not count as a write", path)
 		}

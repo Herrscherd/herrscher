@@ -73,7 +73,6 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	var verbs cli.Declared
 	verbs.All(fileVerbs(sessions.cliMessages, options, notices))
 	verbs.Extend(options.HostCommands)
-	verbs.Add(memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get))
 	if err := verbs.AddTo(reg); err != nil {
 		return err
 	}
@@ -239,7 +238,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
 		return err
 	}
-	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := mountMemoryFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
 		return err
 	}
 	if err := addScheduleCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, agents, schedSlot); err != nil {

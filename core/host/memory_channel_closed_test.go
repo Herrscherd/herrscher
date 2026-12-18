@@ -117,7 +117,7 @@ func TestTwoPluginMemoryVerbsOverlappingInAnOpenFamilyFirstDeclaredWins(t *testi
 	first := neutralMemoryVerbAt([]string{"memory", "probe"}, adminAccess())
 	second := neutralMemoryVerbAt([]string{"memory", "probe", "--key"}, neutralKeyedReadAccess())
 	for _, order := range [][]contracts.MemoryVerb{{first, second}, {second, first}} {
-		reg := cli.NewRegistry(clitext.NewMessages())
+		reg := memoryFamilyRegistry(t)
 		err := addPluginMemoryVerbs(reg, newHostMessages(), order)
 		overlap, refused := errors.AsType[*pluginPathOverlapError](err)
 		if !refused {

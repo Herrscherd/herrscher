@@ -15,15 +15,29 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func recordedNotices() (*sessionNotices, *[]contracts.Notice) {
-	var got []contracts.Notice
+type recordedNotice struct {
+	contracts.Notice
+	session string
+}
+
+func recordedNotices() (*sessionNotices, *[]recordedNotice) {
+	var got []recordedNotice
 	notices := &sessionNotices{}
-	notices.bind(func(_ string, event contracts.Event) {
+	notices.bind(func(session string, event contracts.Event) {
 		if event.Notice != nil {
-			got = append(got, *event.Notice)
+			got = append(got, recordedNotice{Notice: *event.Notice, session: session})
 		}
 	})
 	return notices, &got
+}
+
+func requireFleetNotices(t *testing.T, got []recordedNotice) {
+	t.Helper()
+	for _, notice := range got {
+		if notice.session != "" {
+			t.Fatalf("notice %v session = %q, want a fleet notice without a session", notice.Code, notice.session)
+		}
+	}
 }
 
 func newFleetState(t *testing.T) *state.State {
@@ -56,6 +70,7 @@ func TestHostOfflineIsAnnouncedOnlyOnEachDrop(t *testing.T) {
 	if len(*got) != 2 {
 		t.Fatalf("host offline notices = %d, want 2 (one per drop, none while it stays down): %+v", len(*got), *got)
 	}
+	requireFleetNotices(t, *got)
 	for _, notice := range *got {
 		if notice.Code != contracts.CodeHostOffline {
 			t.Fatalf("notice code = %v, want CodeHostOffline", notice.Code)
@@ -85,6 +100,7 @@ func TestHostOfflineIsAnnouncedAfterAManualHostCheckRecordedItDown(t *testing.T)
 	if len(*got) != 1 {
 		t.Fatalf("host offline notices after a manual check = %d, want 1: %+v", len(*got), *got)
 	}
+	requireFleetNotices(t, *got)
 	if (*got)[0].Code != contracts.CodeHostOffline {
 		t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
 	}
@@ -122,6 +138,7 @@ func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {
 	if len(*got) != 2 {
 		t.Fatalf("quota notices = %d, want 2 (one per window): %+v", len(*got), *got)
 	}
+	requireFleetNotices(t, *got)
 	for _, notice := range *got {
 		if notice.Code != contracts.CodeQuotaLow {
 			t.Fatalf("notice code = %v, want CodeQuotaLow", notice.Code)
@@ -250,6 +267,7 @@ func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) 
 		if len(*got) != 1 {
 			t.Fatalf("skill notices = %d, want 1 for the skill created after start: %+v", len(*got), *got)
 		}
+		requireFleetNotices(t, *got)
 		if (*got)[0].Code != contracts.CodeSkillPending {
 			t.Fatalf("notice code = %v, want CodeSkillPending", (*got)[0].Code)
 		}
@@ -275,6 +293,7 @@ func TestChecksRedIsAnnouncedOnceAndOnlyWhenTheNudgeIsDelivered(t *testing.T) {
 	if len(*got) != 1 {
 		t.Fatalf("checks red notices = %d, want 1 for the head: %+v", len(*got), *got)
 	}
+	requireFleetNotices(t, *got)
 	if (*got)[0].Code != contracts.CodeSessionChecksRed {
 		t.Fatalf("notice code = %v, want CodeSessionChecksRed", (*got)[0].Code)
 	}

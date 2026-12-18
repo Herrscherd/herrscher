@@ -99,7 +99,7 @@ func (c *ciLoop) fix(ctx context.Context, name string, forge contracts.Forge, pu
 		return
 	}
 	if c.deliver(name, stored, c.reserved(pull, base.Attempts+1), pull, text) {
-		c.notices.notice(name, checksRedNotice(name, pull))
+		c.notices.fleet(checksRedNotice(name, pull))
 	}
 }
 

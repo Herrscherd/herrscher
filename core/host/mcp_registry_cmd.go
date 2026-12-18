@@ -66,6 +66,18 @@ func (e *mcpTransportError) Error() string {
 	return fmt.Sprintf("mcp: transport %q is not supported", e.Transport)
 }
 
+type mcpImportTrackedError struct {
+	From string
+}
+
+func (e *mcpImportTrackedError) Error() string {
+	return fmt.Sprintf("mcp import: %s is tracked by git, read it and run the import again with --trust-tracked", e.From)
+}
+
+func (e *mcpImportTrackedError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeMCPImportTracked, Args: []contracts.Arg{contracts.Text("From", e.From)}}
+}
+
 type mcpProbe func(context.Context, agent.MCPServer) mcpweight.Result
 
 type mcpRefresher interface {
@@ -121,10 +133,26 @@ func (r mcpRegistry) listVerb() (contracts.Cmd, error) {
 		Reads().
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			if input.JSON {
-				return jsonDataResult(r.store.SnapshotMCPServers())
+				return jsonDataResult(r.listEntries())
 			}
 			return cli.Data(r.list(), nil)
 		})
+}
+
+type mcpListEntry struct {
+	state.MCPServer
+
+	DefaultUse bool `json:"default_use"`
+}
+
+func (r mcpRegistry) listEntries() []mcpListEntry {
+	_, defaults := r.store.MCPUseSnapshot()
+	var entries []mcpListEntry
+	servers := r.store.SnapshotMCPServers()
+	for idx := range servers {
+		entries = append(entries, mcpListEntry{MCPServer: servers[idx], DefaultUse: slices.Contains(defaults, servers[idx].Name)})
+	}
+	return entries
 }
 
 func (r mcpRegistry) removeVerb() (contracts.Cmd, error) {
@@ -833,7 +861,7 @@ func (r mcpRegistry) importFile(ctx context.Context, input contracts.Input) (str
 		return "", r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}
 	if tracked && !input.Bool(paramMCPTrust) {
-		return "", r.fail(nil, clitext.MCPErrImportTracked, clitext.Params{clitext.ParamFrom: from})
+		return "", &mcpImportTrackedError{From: from}
 	}
 	parsed, err := parseMCPImport(from, raw)
 	if err != nil {

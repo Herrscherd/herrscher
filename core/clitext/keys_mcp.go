@@ -11,6 +11,9 @@ const (
 	ToolWeightMeasured        = "cli.mcp.weight.measured"
 	ToolWeightFailed          = "cli.mcp.weight.failed"
 	ToolWeightStopped         = "cli.mcp.weight.stopped"
+	ToolWeightWithheld        = "cli.mcp.weight.withheld"
+	ToolWeightCauseDisabled   = "cli.mcp.weight.cause.disabled"
+	ToolWeightCauseUnused     = "cli.mcp.weight.cause.unused"
 	ToolWeightStderr          = "cli.mcp.weight.stderr"
 	ToolWeightEstimate        = "cli.mcp.weight.estimate"
 	MCPProfile                = "cli.mcp.profile"
@@ -83,7 +86,6 @@ const (
 	MCPErrImportNotFile   = "cli.mcp.error.import_not_file"
 	MCPErrImportTooLarge  = "cli.mcp.error.import_too_large"
 	MCPErrImportLink      = "cli.mcp.error.import_link"
-	MCPErrImportTracked   = "cli.mcp.error.import_tracked"
 	MCPErrEnvMissing      = "cli.mcp.error.env_missing"
 	MCPErrEnvValueNewline = "cli.mcp.error.env_value_newline"
 	MCPErrEnvValueNUL     = "cli.mcp.error.env_value_nul"
@@ -136,6 +138,9 @@ func mcpKeys() map[Key][]string {
 		ToolWeightMeasured:        {ParamName, ParamTransport, ParamTools, ParamBytes, ParamTokens},
 		ToolWeightFailed:          {ParamName, ParamTransport},
 		ToolWeightStopped:         {ParamName},
+		ToolWeightWithheld:        {ParamName, ParamTransport},
+		ToolWeightCauseDisabled:   nil,
+		ToolWeightCauseUnused:     nil,
 		ToolWeightStderr:          {ParamStderr},
 		ToolWeightEstimate:        nil,
 		MCPProfile:                {ParamRole, ParamKept, ParamDropped},
@@ -207,7 +212,6 @@ func mcpKeys() map[Key][]string {
 		MCPErrImportNotFile:       {ParamFrom},
 		MCPErrImportTooLarge:      {ParamFrom},
 		MCPErrImportLink:          {ParamFrom},
-		MCPErrImportTracked:       {ParamFrom},
 		MCPErrEnvMissing:          {ParamServer, ParamKey},
 		MCPErrEnvValueNewline:     {ParamServer, ParamKey},
 		MCPErrEnvValueNUL:         {ParamServer, ParamKey},

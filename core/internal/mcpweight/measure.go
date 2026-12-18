@@ -70,6 +70,8 @@ const (
 	CauseTooLarge     Cause = "too_large"
 	CauseTooManyPages Cause = "too_many_pages"
 	CauseStop         Cause = "stop"
+	CauseDisabled     Cause = "disabled"
+	CauseUnused       Cause = "unused"
 )
 
 var (
@@ -114,6 +116,11 @@ func Describe(server agent.MCPServer) Result {
 		result.Cause = CauseNotStarted
 	}
 	return result
+}
+
+// Withheld describes a server the agent does not load, Cause saying why: it is disabled or the agent does not use it.
+func Withheld(server agent.MCPServer, cause Cause) Result {
+	return Result{Name: server.Name, Transport: server.Transport(), Cause: cause}
 }
 
 // Option changes how one server is measured.

@@ -9,11 +9,16 @@ import (
 type projectChanges struct {
 	notices *sessionNotices
 	tell    func(session string, notice contracts.Notice)
+	relay   func(session string, event contracts.Event)
 }
 
 func (c projectChanges) ProjectChanged(session, project string, notice contracts.Notice) {
-	c.notices.emit(session, contracts.Event{T: eventwire.EventProject, Project: project, Notice: &notice})
+	event := contracts.Event{T: eventwire.EventProject, Project: project, Notice: &notice}
+	c.notices.emit(session, event)
 	if c.tell != nil {
 		c.tell(session, notice)
+	}
+	if c.relay != nil {
+		c.relay(session, event)
 	}
 }

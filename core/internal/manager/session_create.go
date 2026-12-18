@@ -83,7 +83,19 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	notices := sessionCreateNotices(place, req)
 	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)
 	h.announceAccount(ctx, req, sess.ChannelID)
-	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: h.renderNotices(h.noticeLanguage(req.lang), notices), clitext.ParamApprovals: approvalsNote})), nil
+	banner := h.renderNotices(h.noticeLanguage(req.lang), notices)
+	if place.home {
+		banner = h.homeBanner(banner)
+	}
+	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
+}
+
+func (h *Handler) homeBanner(rest string) string {
+	noProject := h.text(clitext.SessionNoProjectBanner, nil)
+	if rest == "" {
+		return noProject
+	}
+	return noProject + "\n" + rest
 }
 
 func (h *Handler) assignCreateHost(input contracts.Input, req *createRequest) error {
@@ -106,7 +118,10 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 }
 
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
-	notices := []contracts.Notice{sessionBannerNotice(place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared)}
+	var notices []contracts.Notice
+	if !place.home {
+		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared))
+	}
 	if notice, ok := mcpProfileNotice(place.mcp); ok {
 		notices = append(notices, notice)
 	}

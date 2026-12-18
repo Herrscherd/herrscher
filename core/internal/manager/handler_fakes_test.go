@@ -121,9 +121,13 @@ type fakeWT struct {
 	scratchErr   error
 	removedScrap []string
 	scratchBase  string
+	checkoutErr  error
 }
 
 func (f *fakeWT) Checkout(_ context.Context, repo, name, base string) (worktree.Checkout, error) {
+	if f.checkoutErr != nil {
+		return worktree.Checkout{}, f.checkoutErr
+	}
 	f.createdRepos = append(f.createdRepos, repo)
 	f.created = append(f.created, name)
 	f.createdBase = base

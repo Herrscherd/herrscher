@@ -190,6 +190,7 @@ const (
 	HostFaultRefusalSessionAlone    = "cli.host.fault.refusal_session_alone"
 	HostFaultRefusalSessionUnnamed  = "cli.host.fault.refusal_session_unnamed"
 	HostFaultRefusalNoPrincipal     = "cli.host.fault.refusal_no_principal"
+	HostFaultRefusalAttachOther     = "cli.host.fault.refusal_attach_other"
 	HostFaultPersonIDInvalid        = "cli.host.fault.person_id_invalid"
 	HostFaultPersonIdentityBad      = "cli.host.fault.person_identity_invalid"
 	HostPersonLinked                = "cli.host.person.linked"
@@ -278,6 +279,7 @@ func hostKeys() map[Key][]string {
 		HostFaultRefusalSessionAlone:    {ParamVerb},
 		HostFaultRefusalSessionUnnamed:  {ParamVerb},
 		HostFaultRefusalNoPrincipal:     {ParamVerb},
+		HostFaultRefusalAttachOther:     {ParamVerb, ParamSession, ParamOwnSession},
 		HostFaultPersonIDInvalid:        nil,
 		HostFaultPersonIdentityBad:      nil,
 		HostPersonLinked:                {ParamID, ParamIdentities},

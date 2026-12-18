@@ -17,7 +17,7 @@ func TestClosingASessionWhoseFolderAnotherSessionRecordsIsRefusedEvenForced(t *t
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
-	folder := wt.Path(repo, "alpha")
+	folder := wt.ScratchPath(repo, "alpha")
 	work := filepath.Join(folder, "work.txt")
 	if err := os.WriteFile(work, []byte("beta works here"), 0o600); err != nil {
 		t.Fatal(err)

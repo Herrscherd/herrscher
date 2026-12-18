@@ -155,8 +155,8 @@ func TestSessionCreateTakesTheAgentDefaultHost(t *testing.T) {
 	if sess.Host != "build1" {
 		t.Fatalf("the agent's default host must apply, got %q", sess.Host)
 	}
-	if len(hs.materialized) != 1 || hs.materialized[0] != "/srv/work/demo-wt" {
-		t.Fatalf("the agent must be materialized on the host worktree, got %v", hs.materialized)
+	if want := hs.wt.ScratchPath("/srv/work", "demo"); len(hs.materialized) != 1 || hs.materialized[0] != want {
+		t.Fatalf("the agent must be materialized in the host scratch folder %q, got %v", want, hs.materialized)
 	}
 }
 
@@ -230,8 +230,8 @@ func TestSessionCloseWorksOnAHostThatIsNoLongerReady(t *testing.T) {
 	if _, err := h.sessionCloseRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatalf("close must not depend on the host being ready for a new session: %v", err)
 	}
-	if len(hs.wt.removed) != 1 {
-		t.Fatalf("close must still remove the remote worktree, got %v", hs.wt.removed)
+	if len(hs.wt.removedScrap) != 1 {
+		t.Fatalf("close must still remove the remote scratch folder, got %v", hs.wt.removedScrap)
 	}
 	if _, ok := st.FindSession("demo"); ok {
 		t.Fatal("the session row must be gone")
@@ -246,11 +246,11 @@ func TestSessionCloseRemovesTheWorktreeWhereItIs(t *testing.T) {
 	if _, err := h.sessionCloseRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
-	if len(hs.wt.removed) != 1 {
-		t.Fatalf("close must remove the remote worktree, got %v", hs.wt.removed)
+	if len(hs.wt.removedScrap) != 1 {
+		t.Fatalf("close must remove the remote scratch folder, got %v", hs.wt.removedScrap)
 	}
-	if len(localWT.removed) != 0 {
-		t.Fatalf("close must not touch the local worktree, got %v", localWT.removed)
+	if len(localWT.removed) != 0 || len(localWT.removedScrap) != 0 {
+		t.Fatalf("close must not touch the local worktree, got %v %v", localWT.removed, localWT.removedScrap)
 	}
 }
 

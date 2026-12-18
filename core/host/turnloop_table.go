@@ -288,6 +288,12 @@ func (t *sessionTable) tellGateways(session string, notice contracts.Notice) {
 	}
 }
 
+func (t *sessionTable) relayToGateways(session string, event contracts.Event) {
+	if driver := t.lookup(session); driver != nil {
+		driver.relayToGateways(event)
+	}
+}
+
 func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait, ledger *operatorPostLedger) func(context.Context) {
 	driver := t.lookup(session)
 	if driver == nil {

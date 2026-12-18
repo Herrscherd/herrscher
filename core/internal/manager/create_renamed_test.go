@@ -26,7 +26,7 @@ func TestANewSessionDoesNotTakeTheWorktreeARenamedSessionKept(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
-	kept := wt.Path(repo, "alpha")
+	kept := wt.ScratchPath(repo, "alpha")
 	wip := filepath.Join(kept, "wip.txt")
 	if err := os.WriteFile(wip, []byte("wip"), 0o644); err != nil {
 		t.Fatal(err)

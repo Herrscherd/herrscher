@@ -52,6 +52,14 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param(nameParam, clitext.CmdParamSessionSetProjectName, true).
 		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
 		Do(h.sessionSetProjectRun))
+	decls.Add(contracts.New("session", "open-project").Bound(CloneTimeout+supervisorGrace).
+		Access("session", contracts.LevelWrite).
+		Help(clitext.CmdHelpSessionOpenProject).
+		Param(nameParam, clitext.CmdParamSessionOpenProjectName, true).
+		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
+		Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
+		Param("base", clitext.CmdParamSessionOpenProjectBase, false).
+		Do(h.sessionOpenProjectRun))
 	decls.Add(contracts.New("project", "list").Reads().
 		Help(clitext.CmdHelpProjectList).
 		Do(h.projectListRun))

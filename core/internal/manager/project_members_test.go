@@ -206,3 +206,23 @@ func mustProject(t *testing.T, st *state.State, name string) state.Project {
 func localCtx() context.Context {
 	return asPrincipal(authz.LocalPrincipal)
 }
+
+func TestAgentListsOnlyTheProjectsItsPersonSees(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddProject(state.Project{Name: "vault", Visibility: state.VisibilityPrivate}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProjectMember("vault", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSessionInSlot(state.Session{Person: "lea", Name: "alpha", Scratch: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.projectListRun(asPrincipal(authz.SessionPrincipal("alpha").ID), jsonArgs())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jsonBody(t, res); got != `[{"name":"shop","repos":["api"]}]` {
+		t.Fatalf("an agent of lea listed %s, want only shop, which lea is a member of", got)
+	}
+}

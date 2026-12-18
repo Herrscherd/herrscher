@@ -62,7 +62,7 @@ A first task needs no daemon to start: `herrscher "read the thread and propose a
 
 - `herrscher setup`: choose the modules and sign-ins, and write the configuration.
 - `herrscher "<task>"`: open a session on a task and watch its turn.
-- `herrscher session create|list|close|set-budget|set-project`: create, list, close and budget sessions, and move a session to another project.
+- `herrscher session create|list|close|set-budget|set-project|open-project`: create, list, close and budget sessions, move a session to another project, and attach a session created without one to a project. A session's agent attaches its own session, choosing the project from `herrscher project list`; the person needs no command.
 - `herrscher project list|show|create|repo-add|repo-remove|abbrev-set|abbrev-clear`: group the repositories of the workspace into projects, each session working in one of them.
 - `herrscher serve --health-addr :8787`: run the daemon in the foreground.
 - `herrscher service install|status|restart|update`: keep the daemon running as a boot-started service.

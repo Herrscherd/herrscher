@@ -30,7 +30,8 @@ func TestEveryDaemonVerbIsATool(t *testing.T) {
 }
 
 func TestEveryCoreToolIsAVerbASessionRunsWithoutAsking(t *testing.T) {
-	specs, err := operatorRegistryForTest(t).Specs(i18n.English)
+	reg := operatorRegistryForTest(t)
+	specs, err := reg.Specs(i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestEveryCoreToolIsAVerbASessionRunsWithoutAsking(t *testing.T) {
 		if !slices.Contains(registered, verb) {
 			t.Errorf("core tool %q names no verb of the daemon", verb)
 		}
-		if !authz.AgentRuns(authz.Request{Path: path}) {
+		if !authz.AgentRuns(authz.RequestOf(reg.Index().Verb(path))) {
 			t.Errorf("core tool %q is a verb the agent role does not run: every call would become a question", verb)
 		}
 	}

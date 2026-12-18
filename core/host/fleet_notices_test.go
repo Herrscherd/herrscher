@@ -42,11 +42,21 @@ func requireFleetNotices(t *testing.T, got []recordedNotice) {
 	}
 }
 
+type probeChange int
+
+const (
+	probeUnchanged probeChange = iota
+	probeRemovesHost
+	probeReplacesHost
+)
+
 type offlineStep struct {
 	add, remove bool
 	checked     *bool
+	overlap     *bool
 	reach       bool
 	saveFails   bool
+	during      probeChange
 }
 
 func reading(reachable bool) *bool { return &reachable }
@@ -71,6 +81,10 @@ func TestHostOfflineAnnouncesADropOnlyForAHostSeenUp(t *testing.T) {
 		{"down with failed save over several rounds is announced once", []offlineStep{{add: true, reach: true}, {saveFails: true}, {saveFails: true}, {saveFails: true}}, 1},
 		{"removed host forgets it was up", []offlineStep{{add: true, reach: true}, {remove: true}, {add: true}}, 0},
 		{"up saved before start, down at the first round is announced", []offlineStep{{add: true, checked: reading(true)}}, 1},
+		{"up, manual check started before a round and saved after it is not counted", []offlineStep{{add: true, reach: true}, {overlap: reading(true)}, {}}, 1},
+		{"up, host removed and added back, then down unseen is silent", []offlineStep{{add: true, reach: true}, {remove: true, add: true}}, 0},
+		{"up, host removed during its probe is silent", []offlineStep{{add: true, reach: true}, {during: probeRemovesHost}}, 0},
+		{"up, host replaced during its probe is silent", []offlineStep{{add: true, reach: true}, {during: probeReplacesHost}}, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -90,7 +104,28 @@ func TestHostOfflineAnnouncesADropOnlyForAHostSeenUp(t *testing.T) {
 	}
 }
 
+type offlineHarness struct {
+	t       *testing.T
+	dir     string
+	store   *state.State
+	watch   *hostWatch
+	notices *sessionNotices
+	got     *[]recordedNotice
+	answer  atomic.Bool
+	pending struct {
+		sync.Mutex
+		change probeChange
+	}
+}
+
 func runHostOfflineSteps(t *testing.T, steps []offlineStep) []recordedNotice {
+	t.Helper()
+	h := newOfflineHarness(t)
+	h.play(steps)
+	return *h.got
+}
+
+func newOfflineHarness(t *testing.T) *offlineHarness {
 	t.Helper()
 	dir := t.TempDir()
 	t.Cleanup(func() { setStateDirWritable(t, dir, true) })
@@ -98,49 +133,131 @@ func runHostOfflineSteps(t *testing.T, steps []offlineStep) []recordedNotice {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var answer bool
-	reach := func(context.Context, state.Host) bool { return answer }
 	notices, got := recordedNotices()
-	watch := newHostWatch(store, reach, notices)
-	apply := func(step offlineStep) {
-		setStateDirWritable(t, dir, true)
-		if step.add {
-			if err := store.AddHost(state.Host{Name: "alpha"}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if step.remove {
-			if _, err := store.RemoveHost("alpha"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if step.checked != nil {
-			probe := hostProbe{reachable: *step.checked}
-			if _, err := store.UpdateHost("alpha", probe.apply); err != nil {
-				t.Fatal(err)
-			}
-		}
-		answer = step.reach
-		setStateDirWritable(t, dir, !step.saveFails)
-	}
+	h := &offlineHarness{t: t, dir: dir, store: store, notices: notices, got: got}
+	h.watch = newHostWatch(store, h.reach, notices)
+	return h
+}
 
-	apply(steps[0])
-	ctx, cancel := context.WithCancel(t.Context())
+func (h *offlineHarness) play(steps []offlineStep) {
+	before := h.perform(steps[0])
+	ctx, cancel := context.WithCancel(h.t.Context())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		watch.run(ctx)
+		h.watch.run(ctx)
 	}()
 	synctest.Wait()
+	h.settle(steps[0], before)
 	for _, step := range steps[1:] {
+		started := time.Now()
 		time.Sleep(hostWatchEvery / 2)
-		apply(step)
+		before := h.perform(step)
 		time.Sleep(hostWatchEvery / 2)
 		synctest.Wait()
+		h.settle(step, before)
+		h.finishOverlap(step, started)
 	}
 	cancel()
 	<-done
-	return *got
+}
+
+func (h *offlineHarness) perform(step offlineStep) time.Time {
+	h.applyChanges(step)
+	h.answer.Store(step.reach)
+	h.armProbeChange(step.during)
+	return h.reachableAt()
+}
+
+func (h *offlineHarness) applyChanges(step offlineStep) {
+	setStateDirWritable(h.t, h.dir, true)
+	if step.remove {
+		h.removeHost()
+	}
+	if step.add {
+		h.addHost()
+	}
+	if step.checked != nil {
+		h.recordManualCheck(*step.checked, time.Now())
+	}
+	if step.saveFails {
+		setStateDirWritable(h.t, h.dir, false)
+		requireSavesRefused(h.t, h.dir)
+	}
+}
+
+func (h *offlineHarness) settle(step offlineStep, before time.Time) {
+	if step.saveFails && !h.reachableAt().Equal(before) {
+		h.t.Fatal("the reachability save landed although the state dir refuses writes")
+	}
+}
+
+func (h *offlineHarness) finishOverlap(step offlineStep, started time.Time) {
+	if step.overlap == nil {
+		return
+	}
+	time.Sleep(time.Minute)
+	h.recordManualCheck(*step.overlap, started)
+}
+
+func (h *offlineHarness) reach(context.Context, state.Host) bool {
+	h.runProbeChange()
+	return h.answer.Load()
+}
+
+func (h *offlineHarness) armProbeChange(change probeChange) {
+	h.pending.Lock()
+	defer h.pending.Unlock()
+	h.pending.change = change
+}
+
+func (h *offlineHarness) runProbeChange() {
+	h.pending.Lock()
+	change := h.pending.change
+	h.pending.change = probeUnchanged
+	h.pending.Unlock()
+	var err error
+	switch change {
+	case probeUnchanged:
+	case probeRemovesHost:
+		_, err = h.store.RemoveHost("alpha")
+	case probeReplacesHost:
+		_, err = h.store.RemoveHost("alpha")
+		if err == nil {
+			now := time.Now()
+			err = h.store.AddHost(state.Host{Name: "alpha", Reachable: reading(true), ReachableAt: &now})
+		}
+	}
+	if err != nil {
+		h.t.Error(err)
+	}
+}
+
+func (h *offlineHarness) addHost() {
+	if err := h.store.AddHost(state.Host{Name: "alpha"}); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *offlineHarness) removeHost() {
+	if _, err := h.store.RemoveHost("alpha"); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *offlineHarness) recordManualCheck(reachable bool, measuredAt time.Time) {
+	probe := hostProbe{reachable: reachable, measuredAt: measuredAt}
+	if _, err := h.store.UpdateHost("alpha", probe.apply); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *offlineHarness) reachableAt() time.Time {
+	host, _ := h.store.FindHost("alpha")
+	if host.ReachableAt == nil {
+		return time.Time{}
+	}
+	return *host.ReachableAt
 }
 
 func setStateDirWritable(t *testing.T, dir string, writable bool) {
@@ -151,6 +268,13 @@ func setStateDirWritable(t *testing.T, dir string, writable bool) {
 	}
 	if err := os.Chmod(dir, mode); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func requireSavesRefused(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "probe"), nil, 0o600); err == nil {
+		t.Fatal("the state dir still accepts writes, so the failed save is not simulated")
 	}
 }
 

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"maps"
@@ -65,15 +66,21 @@ type hostMemory struct {
 	observedAt time.Time
 }
 
+var errHostReplaced = errors.New("host was removed or replaced while it was probed")
+
 type hostWatch struct {
-	store   *state.State
-	reach   hostReach
-	notices *sessionNotices
-	hosts   map[string]hostMemory
+	store       *state.State
+	reach       hostReach
+	notices     *sessionNotices
+	mu          sync.Mutex
+	hosts       map[string]hostMemory
+	generations map[string]uint64
 }
 
 func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
-	return &hostWatch{store: store, reach: reach, notices: notices, hosts: make(map[string]hostMemory)}
+	watch := &hostWatch{store: store, reach: reach, notices: notices, hosts: make(map[string]hostMemory), generations: make(map[string]uint64)}
+	store.OnHostRemoved(watch.forget)
+	return watch
 }
 
 func (w *hostWatch) run(ctx context.Context) {
@@ -82,50 +89,74 @@ func (w *hostWatch) run(ctx context.Context) {
 }
 
 func (w *hostWatch) round(ctx context.Context) {
+	generations := w.generationsSnapshot()
 	hosts := w.store.SnapshotHosts()
-	w.forgetAbsent(hosts)
 	for index := range hosts {
 		if ctx.Err() != nil {
 			return
 		}
-		w.check(ctx, &hosts[index])
+		w.check(ctx, &hosts[index], generations[hosts[index].Name])
 	}
 }
 
-func (w *hostWatch) forgetAbsent(hosts []state.Host) {
-	present := make(map[string]struct{}, len(hosts))
-	for _, host := range hosts {
-		present[host.Name] = struct{}{}
-	}
-	maps.DeleteFunc(w.hosts, func(name string, _ hostMemory) bool {
-		_, kept := present[name]
-		return !kept
-	})
+func (w *hostWatch) generationsSnapshot() map[string]uint64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return maps.Clone(w.generations)
 }
 
-func (w *hostWatch) check(ctx context.Context, host *state.Host) {
-	memory := w.hosts[host.Name]
-	if storeSaysUpSince(host, memory.observedAt) {
-		memory.seenUp = true
-	}
+func (w *hostWatch) forget(name string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	delete(w.hosts, name)
+	w.generations[name]++
+}
+
+func (w *hostWatch) sameIncarnation(name string, generation uint64) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.generations[name] == generation
+}
+
+func (w *hostWatch) transition(name string, current *state.Host, reachable bool, measuredAt time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	memory := w.hosts[name]
+	seenUp := memory.seenUp || storeSaysUpSince(current, memory.observedAt)
+	w.hosts[name] = hostMemory{seenUp: reachable, observedAt: measuredAt}
+	return !reachable && seenUp
+}
+
+func (w *hostWatch) check(ctx context.Context, host *state.Host, generation uint64) {
+	started := time.Now()
 	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
 	defer cancel()
 	reachable := w.reach(probeCtx, *host)
 	if ctx.Err() != nil {
 		return
 	}
-	now := time.Now()
+	var announce bool
 	_, err := w.store.UpdateHost(host.Name, func(current *state.Host) error {
-		current.Reachable, current.ReachableAt = &reachable, &now
+		if !w.sameIncarnation(host.Name, generation) {
+			return errHostReplaced
+		}
+		announce = w.transition(host.Name, current, reachable, started)
+		current.Reachable, current.ReachableAt = &reachable, &started
 		return nil
 	})
+	if errors.Is(err, errHostReplaced) || errors.Is(err, state.ErrUnknownHost) {
+		return
+	}
 	if err != nil {
 		slog.Warn("host reachability not recorded", "host", host.Name, "err", err)
 	}
-	if !reachable && memory.seenUp {
-		w.notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", host.Name)}})
+	if announce {
+		w.notices.fleet(hostOfflineNotice(host.Name))
 	}
-	w.hosts[host.Name] = hostMemory{seenUp: reachable, observedAt: now}
+}
+
+func hostOfflineNotice(name string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}}
 }
 
 func storeSaysUpSince(host *state.Host, since time.Time) bool {

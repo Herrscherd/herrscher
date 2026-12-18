@@ -42,142 +42,116 @@ func requireFleetNotices(t *testing.T, got []recordedNotice) {
 	}
 }
 
-func newFleetState(t *testing.T) *state.State {
-	t.Helper()
-	return newFleetStateAt(t, filepath.Join(t.TempDir(), "state.json"))
+type offlineStep struct {
+	add, remove bool
+	checked     *bool
+	reach       bool
+	saveFails   bool
 }
 
-func newFleetStateAt(t *testing.T, path string) *state.State {
+func reading(reachable bool) *bool { return &reachable }
+
+func TestHostOfflineAnnouncesADropOnlyForAHostSeenUp(t *testing.T) {
+	cases := []struct {
+		name  string
+		steps []offlineStep
+		want  int
+	}{
+		{"up then down is announced", []offlineStep{{add: true, reach: true}, {reach: false}}, 1},
+		{"up, down, down is announced once", []offlineStep{{add: true, reach: true}, {reach: false}, {reach: false}}, 1},
+		{"up, down, up, down is announced twice", []offlineStep{{add: true, reach: true}, {reach: false}, {reach: true}, {reach: false}}, 2},
+		{"down at start then down is silent", []offlineStep{{add: true}, {add: false}}, 0},
+		{"down at start, manual check up, then down is announced", []offlineStep{{add: true}, {checked: reading(true)}}, 1},
+		{"up, manual check down, then down is announced once", []offlineStep{{add: true, reach: true}, {checked: reading(false)}}, 1},
+		{"up, down with failed save, then down with saved state is silent", []offlineStep{{add: true, reach: true}, {saveFails: true}, {}}, 1},
+		{"up, down with failed save, then up is announced once", []offlineStep{{add: true, reach: true}, {saveFails: true}, {reach: true}}, 1},
+		{"down at start with failed save, then down is silent", []offlineStep{{add: true, saveFails: true}, {}}, 0},
+		{"host added midway and down is silent", []offlineStep{{}, {add: true}}, 0},
+		{"up at start, down before the first tick is announced", []offlineStep{{add: true, reach: true}, {}}, 1},
+		{"down with failed save over several rounds is announced once", []offlineStep{{add: true, reach: true}, {saveFails: true}, {saveFails: true}, {saveFails: true}}, 1},
+		{"removed host forgets it was up", []offlineStep{{add: true, reach: true}, {remove: true}, {add: true}}, 0},
+		{"up saved before start, down at the first round is announced", []offlineStep{{add: true, checked: reading(true)}}, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				got := runHostOfflineSteps(t, tc.steps)
+				if len(got) != tc.want {
+					t.Fatalf("host offline notices = %d, want %d: %+v", len(got), tc.want, got)
+				}
+				requireFleetNotices(t, got)
+				for _, notice := range got {
+					if notice.Code != contracts.CodeHostOffline {
+						t.Fatalf("notice code = %v, want CodeHostOffline", notice.Code)
+					}
+				}
+			})
+		})
+	}
+}
+
+func runHostOfflineSteps(t *testing.T, steps []offlineStep) []recordedNotice {
 	t.Helper()
-	st, err := state.LoadState(path)
+	dir := t.TempDir()
+	t.Cleanup(func() { setStateDirWritable(t, dir, true) })
+	store, err := state.LoadState(filepath.Join(dir, "state.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddHost(state.Host{Name: "alpha"}); err != nil {
-		t.Fatal(err)
-	}
-	return st
-}
-
-func TestHostOfflineIsAnnouncedOnlyOnEachDrop(t *testing.T) {
-	answers := []bool{true, false, false, true, false}
-	var round int
-	reach := func(context.Context, state.Host) bool {
-		answer := answers[round]
-		round++
-		return answer
-	}
+	var answer bool
+	reach := func(context.Context, state.Host) bool { return answer }
 	notices, got := recordedNotices()
-	watch := newHostWatch(newFleetState(t), reach, notices)
-
-	for range answers {
-		watch.round(t.Context())
-	}
-
-	if len(*got) != 2 {
-		t.Fatalf("host offline notices = %d, want 2 (one per drop, none while it stays down): %+v", len(*got), *got)
-	}
-	requireFleetNotices(t, *got)
-	for _, notice := range *got {
-		if notice.Code != contracts.CodeHostOffline {
-			t.Fatalf("notice code = %v, want CodeHostOffline", notice.Code)
-		}
-	}
-}
-
-func TestHostOfflineIsAnnouncedAfterAManualHostCheckRecordedItDown(t *testing.T) {
-	answers := []bool{true, false}
-	var round int
-	reach := func(context.Context, state.Host) bool {
-		answer := answers[round]
-		round++
-		return answer
-	}
-	notices, got := recordedNotices()
-	store := newFleetState(t)
 	watch := newHostWatch(store, reach, notices)
+	apply := func(step offlineStep) {
+		setStateDirWritable(t, dir, true)
+		if step.add {
+			if err := store.AddHost(state.Host{Name: "alpha"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if step.remove {
+			if _, err := store.RemoveHost("alpha"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if step.checked != nil {
+			probe := hostProbe{reachable: *step.checked}
+			if _, err := store.UpdateHost("alpha", probe.apply); err != nil {
+				t.Fatal(err)
+			}
+		}
+		answer = step.reach
+		setStateDirWritable(t, dir, !step.saveFails)
+	}
 
-	watch.round(t.Context())
-	manual := hostProbe{reachable: false}
-	if _, err := store.UpdateHost("alpha", manual.apply); err != nil {
+	apply(steps[0])
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		watch.run(ctx)
+	}()
+	synctest.Wait()
+	for _, step := range steps[1:] {
+		time.Sleep(hostWatchEvery / 2)
+		apply(step)
+		time.Sleep(hostWatchEvery / 2)
+		synctest.Wait()
+	}
+	cancel()
+	<-done
+	return *got
+}
+
+func setStateDirWritable(t *testing.T, dir string, writable bool) {
+	t.Helper()
+	mode := os.FileMode(0o500)
+	if writable {
+		mode = 0o700
+	}
+	if err := os.Chmod(dir, mode); err != nil {
 		t.Fatal(err)
 	}
-	watch.round(t.Context())
-
-	if len(*got) != 1 {
-		t.Fatalf("host offline notices after a manual check = %d, want 1: %+v", len(*got), *got)
-	}
-	requireFleetNotices(t, *got)
-	if (*got)[0].Code != contracts.CodeHostOffline {
-		t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
-	}
-}
-
-func TestHostOfflineIsAnnouncedAgainAfterAManualCheckSawItUp(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		answers := []bool{false, false}
-		var round int
-		reach := func(context.Context, state.Host) bool {
-			answer := answers[round]
-			round++
-			return answer
-		}
-		notices, got := recordedNotices()
-		store := newFleetState(t)
-		watch := newHostWatch(store, reach, notices)
-
-		watch.round(t.Context())
-		if len(*got) != 0 {
-			t.Fatalf("host offline notices at startup = %d, want 0 (already down at the first round): %+v", len(*got), *got)
-		}
-		manual := hostProbe{reachable: true}
-		if _, err := store.UpdateHost("alpha", manual.apply); err != nil {
-			t.Fatal(err)
-		}
-		watch.round(t.Context())
-
-		if len(*got) != 1 {
-			t.Fatalf("host offline notices after a drop that follows a manual up check = %d, want 1: %+v", len(*got), *got)
-		}
-		requireFleetNotices(t, *got)
-		if (*got)[0].Code != contracts.CodeHostOffline {
-			t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
-		}
-	})
-}
-
-func TestHostOfflineIsAnnouncedOnTheRoundAfterAFailedSave(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		answers := []bool{true, false, false}
-		var round int
-		reach := func(context.Context, state.Host) bool {
-			answer := answers[round]
-			round++
-			return answer
-		}
-		path := filepath.Join(t.TempDir(), "state.json")
-		notices, got := recordedNotices()
-		watch := newHostWatch(newFleetStateAt(t, path), reach, notices)
-
-		watch.round(t.Context())
-		unwritableStateDir(t, path)
-		watch.round(t.Context())
-		if len(*got) != 0 {
-			t.Fatalf("host offline notices on a round whose save failed = %d, want 0: %+v", len(*got), *got)
-		}
-		if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		watch.round(t.Context())
-
-		if len(*got) != 1 {
-			t.Fatalf("host offline notices after the save recovered = %d, want 1: %+v", len(*got), *got)
-		}
-		requireFleetNotices(t, *got)
-		if (*got)[0].Code != contracts.CodeHostOffline {
-			t.Fatalf("notice code = %v, want CodeHostOffline", (*got)[0].Code)
-		}
-	})
 }
 
 func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {

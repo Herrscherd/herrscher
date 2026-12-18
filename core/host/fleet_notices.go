@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"maps"
 	"strconv"
 	"sync"
 	"time"
@@ -59,35 +60,54 @@ func (n *sessionNotices) fleet(notice contracts.Notice) {
 
 type hostReach func(ctx context.Context, host state.Host) bool
 
+type hostMemory struct {
+	seenUp     bool
+	observedAt time.Time
+}
+
 type hostWatch struct {
-	store     *state.State
-	reach     hostReach
-	notices   *sessionNotices
-	announced map[string]struct{}
-	primed    bool
+	store   *state.State
+	reach   hostReach
+	notices *sessionNotices
+	hosts   map[string]hostMemory
 }
 
 func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
-	return &hostWatch{store: store, reach: reach, notices: notices, announced: make(map[string]struct{})}
+	return &hostWatch{store: store, reach: reach, notices: notices, hosts: make(map[string]hostMemory)}
 }
 
 func (w *hostWatch) run(ctx context.Context) {
+	w.round(ctx)
 	everyUntilDone(ctx, hostWatchEvery, w.round)
 }
 
 func (w *hostWatch) round(ctx context.Context) {
 	hosts := w.store.SnapshotHosts()
-	baseline := !w.primed
-	w.primed = true
+	w.forgetAbsent(hosts)
 	for index := range hosts {
 		if ctx.Err() != nil {
 			return
 		}
-		w.check(ctx, &hosts[index], baseline)
+		w.check(ctx, &hosts[index])
 	}
 }
 
-func (w *hostWatch) check(ctx context.Context, host *state.Host, baseline bool) {
+func (w *hostWatch) forgetAbsent(hosts []state.Host) {
+	present := make(map[string]struct{}, len(hosts))
+	for _, host := range hosts {
+		present[host.Name] = struct{}{}
+	}
+	maps.DeleteFunc(w.hosts, func(name string, _ hostMemory) bool {
+		_, kept := present[name]
+		return !kept
+	})
+}
+
+func (w *hostWatch) check(ctx context.Context, host *state.Host) {
+	memory := w.hosts[host.Name]
+	if storeSaysUpSince(host, memory.observedAt) {
+		memory.seenUp = true
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
 	defer cancel()
 	reachable := w.reach(probeCtx, *host)
@@ -95,35 +115,21 @@ func (w *hostWatch) check(ctx context.Context, host *state.Host, baseline bool) 
 		return
 	}
 	now := time.Now()
-	var wasReachable bool
 	_, err := w.store.UpdateHost(host.Name, func(current *state.Host) error {
-		wasReachable = current.Reachable != nil && *current.Reachable
 		current.Reachable, current.ReachableAt = &reachable, &now
 		return nil
 	})
 	if err != nil {
 		slog.Warn("host reachability not recorded", "host", host.Name, "err", err)
-		return
 	}
-	w.observe(host.Name, reachable, wasReachable, baseline)
+	if !reachable && memory.seenUp {
+		w.notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", host.Name)}})
+	}
+	w.hosts[host.Name] = hostMemory{seenUp: reachable, observedAt: now}
 }
 
-func (w *hostWatch) observe(name string, reachable, wasReachable, baseline bool) {
-	if reachable {
-		delete(w.announced, name)
-		return
-	}
-	if wasReachable {
-		delete(w.announced, name)
-	}
-	if _, done := w.announced[name]; done {
-		return
-	}
-	w.announced[name] = struct{}{}
-	if baseline {
-		return
-	}
-	w.notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
+func storeSaysUpSince(host *state.Host, since time.Time) bool {
+	return host.Reachable != nil && *host.Reachable && host.ReachableAt != nil && host.ReachableAt.After(since)
 }
 
 func hostReachability(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout) hostReach {

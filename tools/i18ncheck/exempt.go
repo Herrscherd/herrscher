@@ -84,6 +84,8 @@ const (
 	reportFile         = "report.go"
 	mainFile           = "main.go"
 	handoffFile        = "handoff.go"
+	hostDirectory      = "core/host"
+	fleetNoticesFile   = "fleet_notices.go"
 )
 
 func exemptions() []exemption {
@@ -94,6 +96,7 @@ func exemptions() []exemption {
 		{directory: cliDirectory, file: cliRegistry, text: "param %q: %w", why: programmerError},
 		{directory: managerDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
 		{directory: managerDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
+		{directory: hostDirectory, file: fleetNoticesFile, text: "host was removed or replaced while it was probed", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},

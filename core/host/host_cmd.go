@@ -215,6 +215,7 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	withinRound(ctx, plan.rounds.version, func(roundCtx context.Context) {
 		version = sourceVersionOf(roundCtx, store)
 	})
+	measuredAt := time.Now()
 	var rep hostReport
 	withinRound(ctx, plan.rounds.reach, func(roundCtx context.Context) {
 		rep = checkHost(roundCtx, run, host, version, checkNotes{messages: cliMessages, lang: lang()})
@@ -227,6 +228,7 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	withinRound(ctx, plan.rounds.probe, func(roundCtx context.Context) {
 		probe = probeHost(roundCtx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
 	})
+	probe.measuredAt = measuredAt
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHost(name, probe.apply)
 	if err != nil {

@@ -178,6 +178,7 @@ type State struct {
 	openingPR       map[string]bool                                        `json:"-"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
+	hostGone        []func(name string)                                    `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`

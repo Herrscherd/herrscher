@@ -142,18 +142,32 @@ func (s *State) UpdateHost(name string, change func(*Host) error) (Host, error) 
 	return Host{}, fmt.Errorf("%w: %q", ErrUnknownHost, name)
 }
 
-// RemoveHost drops a host and reports whether it was there.
+// RemoveHost drops a host and reports whether it was there, notifying observers once saved.
 func (s *State) RemoveHost(name string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Hosts {
-		if s.Hosts[idx].Name == name {
-			previous := slices.Clone(s.Hosts)
-			s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
-			return true, s.saveOrRevertLocked(func() { s.Hosts = previous })
+		if s.Hosts[idx].Name != name {
+			continue
 		}
+		previous := slices.Clone(s.Hosts)
+		s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
+		if err := s.saveOrRevertLocked(func() { s.Hosts = previous }); err != nil {
+			return true, err
+		}
+		for _, observe := range s.hostGone {
+			observe(name)
+		}
+		return true, nil
 	}
 	return false, nil
+}
+
+// OnHostRemoved registers observe to run, under the state lock, with each host name RemoveHost drops.
+func (s *State) OnHostRemoved(observe func(name string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hostGone = append(s.hostGone, observe)
 }
 
 // SessionsOn counts the live sessions placed on host name. Archived sessions hold

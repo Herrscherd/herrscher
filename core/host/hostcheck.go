@@ -127,7 +127,6 @@ func (probe *hostProbe) addSessionNotes(cliMessages *clitext.Messages, lang i18n
 }
 
 func (probe *hostProbe) apply(host *state.Host) error {
-	probe.measuredAt = time.Now()
 	if probe.scanned != "" && host.HostKey == probe.pinned && probe.scanned != host.HostKey {
 		host.KeyChanged = probe.scanned
 	}

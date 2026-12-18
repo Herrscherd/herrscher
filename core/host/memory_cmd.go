@@ -233,19 +233,24 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 const (
 	skillOriginLearned   = "learned"
 	skillOriginInstalled = "installed"
+	skillScopeAgent      = "agent"
+	skillScopeProject    = "project"
+	skillScopeUser       = "user"
 )
 
 type skillRow struct {
-	Name        string `json:"name"`
-	Origin      string `json:"origin"`
-	State       string `json:"state,omitempty"`
-	Approved    bool   `json:"approved"`
-	Sharing     string `json:"sharing,omitempty"`
-	LastSeen    string `json:"lastSeen,omitempty"`
-	Description string `json:"description,omitempty"`
-	Version     string `json:"version,omitempty"`
-	MenuTokens  int    `json:"menuTokens"`
-	Path        string `json:"path,omitempty"`
+	Name        string   `json:"name"`
+	Origin      string   `json:"origin"`
+	State       string   `json:"state,omitempty"`
+	Approved    bool     `json:"approved"`
+	Sharing     string   `json:"sharing,omitempty"`
+	Scope       string   `json:"scope"`
+	Agents      []string `json:"agents,omitempty"`
+	LastSeen    string   `json:"lastSeen,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Version     string   `json:"version,omitempty"`
+	MenuTokens  int      `json:"menuTokens"`
+	Path        string   `json:"path,omitempty"`
 }
 
 func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
@@ -257,12 +262,15 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 	for _, hit := range hits {
 		name := path.Base(hit.Key)
 		approved := hit.Meta[contracts.MetaApproved] != ""
+		scope, agents := learnedScopeOf(hit.Key, approved)
 		rows = append(rows, skillRow{
 			Name:        name,
 			Origin:      skillOriginLearned,
 			State:       skillStateOf(hit),
 			Approved:    approved,
 			Sharing:     skillSharingOf(approved),
+			Scope:       scope,
+			Agents:      agents,
 			LastSeen:    hit.Meta[contracts.MetaLastSeen],
 			Description: hit.Title,
 			MenuTokens:  skills.MenuTokens(name, hit.Title),
@@ -272,6 +280,7 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 		rows = append(rows, skillRow{
 			Name:        installed.Name,
 			Origin:      skillOriginInstalled,
+			Scope:       skillScopeUser,
 			Description: installed.Description,
 			Version:     installed.Version,
 			MenuTokens:  skills.MenuTokens(installed.Name, installed.Description),
@@ -314,6 +323,21 @@ func skillStateOf(n contracts.Node) string {
 		return value
 	}
 	return contracts.StateActive
+}
+
+func learnedScopeOf(key string, approved bool) (string, []string) {
+	if approved {
+		return skillScopeProject, nil
+	}
+	return skillScopeAgent, learnedOwnerOf(key)
+}
+
+func learnedOwnerOf(key string) []string {
+	parts := strings.Split(key, "/")
+	if len(parts) != 4 || parts[0] != "agents" || parts[2] != "skills" || parts[1] == "" {
+		return nil
+	}
+	return []string{parts[1]}
 }
 
 func skillSharingOf(approved bool) string {

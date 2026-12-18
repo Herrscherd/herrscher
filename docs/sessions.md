@@ -510,7 +510,11 @@ A skill writes and revises itself freely in its agent's private scope, but
 crosses to the shared project scope only on a `herrscher skill approve --key <key>`, the
 orchestrator's verb (`--revoke` takes it back), which marks the learned skill approved and
 keeps its fields. `herrscher skill list --json` lists the learned and the installed skills,
-each with its origin and its `approved` state. Its body
+each with its origin and its `approved` state. Each row also carries its `scope`: `agent` for a
+learned skill still private to the agent named in `agents`, `project` for an approved learned
+skill, which every agent of the project loads, and `user` for a skill installed in the home
+directory. The `agents` field is present only for `agent`: no per-agent skill selection exists,
+so a `project` or `user` skill has no list of agents and is loaded by all of them. Its body
 comes from the journal, which carries chat messages and web pages, and promotion
 is the one place where the blast radius goes from what this agent believes to
 what every agent executes.

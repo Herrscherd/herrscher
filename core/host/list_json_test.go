@@ -190,3 +190,44 @@ func TestSkillListJSONCarriesTheInstalledVersionAndMenuTokens(t *testing.T) {
 		t.Fatalf("installed rows = %+v, want version 14 and its menu tokens", rows)
 	}
 }
+
+func TestSkillListJSONScopesAPrivateLearnedSkillToItsAgent(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy", nil))
+	if len(rows) != 1 || rows[0].Scope != skillScopeAgent || len(rows[0].Agents) != 1 || rows[0].Agents[0] != "alpha" {
+		t.Fatalf("rows = %+v, want scope agent owned by alpha", rows)
+	}
+}
+
+func TestSkillListJSONScopesAnApprovedLearnedSkillToTheProject(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	meta := map[string]string{contracts.MetaApproved: "true"}
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy", meta))
+	if len(rows) != 1 || rows[0].Scope != skillScopeProject || len(rows[0].Agents) != 0 {
+		t.Fatalf("rows = %+v, want scope project with no owner", rows)
+	}
+}
+
+func TestSkillListJSONScopesAnInstalledSkillToTheUser(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	installed := filepath.Join(home, filepath.FromSlash(declaration.SkillsDirs()[0]), "ship")
+	if err := os.MkdirAll(installed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(installed, "SKILL.md"), []byte("---\nname: ship\ndescription: Ship\n---\nbody\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows := skillRowsFor(t)
+	if len(rows) != 1 || rows[0].Scope != skillScopeUser || len(rows[0].Agents) != 0 {
+		t.Fatalf("rows = %+v, want scope user with no owner", rows)
+	}
+}
+
+func TestSkillListJSONNamesNoOwnerOutsideTheAgentLayout(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t, learnedSkillNode("notes/alpha/skills/deploy", "Deploy", nil))
+	if len(rows) != 1 || len(rows[0].Agents) != 0 {
+		t.Fatalf("rows = %+v, want no owner for a key outside agents/<name>/skills", rows)
+	}
+}

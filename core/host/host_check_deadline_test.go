@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"os/exec"
 	"strings"
@@ -21,6 +23,7 @@ const (
 	checkTestSafety   = 3 * time.Second
 	checkStallFor     = "5"
 	checkTestPath     = "/srv/herrscher"
+	checkTestBin      = "/srv/herrscher/bin/herrscher"
 	checkTestSSH      = "build1.example"
 	checkTestPinned   = "SHA256:pinned"
 )
@@ -56,6 +59,20 @@ func argvStarts(first string) func(argv []string) bool {
 	}
 }
 
+func argvIsOneOf(names ...string) func(argv []string) bool {
+	return func(argv []string) bool {
+		if len(argv) == 0 {
+			return false
+		}
+		for _, name := range names {
+			if argv[0] == name {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 type checkOutcome struct {
 	text    string
 	elapsed time.Duration
@@ -63,72 +80,130 @@ type checkOutcome struct {
 	err     error
 }
 
-func runCheckWithStalls(t *testing.T, stalls func(argv []string) bool, rounds checkRounds, lang i18n.Language) checkOutcome {
+func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.Language, spec state.Host, asJSON bool) checkOutcome {
 	t.Helper()
 	const name = "build1"
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.AddHost(state.Host{Name: name}); err != nil {
+	spec.Name = name
+	if err := st.AddHost(spec); err != nil {
 		t.Fatal(err)
 	}
 	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
-		return checkStallRunner{stalls: stalls}, nil
+		return run, nil
 	}
 	plan := checkPlan{open: open, rounds: rounds}
 	ctx, cancel := context.WithTimeout(t.Context(), checkTestSafety)
 	defer cancel()
 
 	started := time.Now()
-	text, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}})
+	text, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}, JSON: asJSON})
 	elapsed := time.Since(started)
 	host, _ := st.FindHost(name)
 	return checkOutcome{text: text, elapsed: elapsed, host: host, err: err}
 }
 
-func TestHostCheckReachStepStopsAtItsRound(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
+type langCase struct {
+	name string
+	lang i18n.Language
+	want string
+}
+
+func timeoutLangs() []langCase {
+	return []langCase{
 		{name: "fr", lang: i18n.French, want: "délai dépassé"},
 		{name: "en", lang: i18n.English, want: "timed out"},
-	} {
+	}
+}
+
+func TestHostCheckReachStepStopsAtItsRound(t *testing.T) {
+	for _, tc := range timeoutLangs() {
 		t.Run(tc.name, func(t *testing.T) {
 			rounds := checkRounds{version: checkTestRound, reach: checkTestStall, probe: checkTestRound}
-			out := runCheckWithStalls(t, argvStarts(valueTrue), rounds, tc.lang)
+			spec := state.Host{Bin: checkTestBin, Workspace: checkTestPath}
+			out := runCheck(t, checkStallRunner{stalls: argvStarts(valueTrue)}, rounds, tc.lang, spec, false)
 			assertStoppedByRound(t, out)
 			assertLocalizedTimeout(t, out.text, tc.want)
-			assertNoReadingsRecorded(t, out.host)
+			assertSummaryLines(t, out.text, tc.lang, clitext.HostUnknown, clitext.HostUnknown, clitext.HostUnknown)
+			assertNoReadingsRecorded(t, out.host, false)
 		})
 	}
 }
 
+func TestHostCheckBlockedStepIsUnknownWhileOthersAnswer(t *testing.T) {
+	for _, tc := range timeoutLangs() {
+		t.Run(tc.name, func(t *testing.T) {
+			rounds := checkRounds{version: checkTestRound, reach: checkTestStall, probe: checkTestRound}
+			spec := state.Host{Bin: checkTestBin, Workspace: checkTestPath}
+			out := runCheck(t, checkStallRunner{stalls: argvStarts(checkTestBin)}, rounds, tc.lang, spec, false)
+			assertStoppedByRound(t, out)
+			assertLocalizedTimeout(t, out.text, tc.want)
+			assertSummaryLines(t, out.text, tc.lang, clitext.HostUnknown, clitext.HostYes, clitext.HostYes)
+		})
+	}
+}
+
+func TestHostCheckRefusedStepsAreAbsences(t *testing.T) {
+	for _, tc := range timeoutLangs() {
+		t.Run(tc.name, func(t *testing.T) {
+			rounds := checkRounds{version: checkTestRound, reach: checkTestRound, probe: checkTestRound}
+			spec := state.Host{Bin: checkTestBin, Workspace: checkTestPath}
+			run := checkStallRunner{refuses: argvIsOneOf(checkTestBin, "test")}
+			out := runCheck(t, run, rounds, tc.lang, spec, false)
+			if out.err != nil {
+				t.Fatalf("check against refusing steps answered %v, want a report", out.err)
+			}
+			if strings.Contains(out.text, renderedNote(t, tc.lang, clitext.HostFaultTimedOut, nil)) {
+				t.Fatalf("refusals reported a timeout: %q", out.text)
+			}
+			assertSummaryLines(t, out.text, tc.lang, clitext.HostAbsent, clitext.HostNo, clitext.HostYes)
+		})
+	}
+}
+
+func TestHostCheckJSONLeavesAnUnknownStateUnanswered(t *testing.T) {
+	rounds := checkRounds{version: checkTestRound, reach: checkTestStall, probe: checkTestRound}
+	spec := state.Host{Bin: checkTestBin, Workspace: checkTestPath}
+	out := runCheck(t, checkStallRunner{stalls: argvStarts(valueTrue)}, rounds, i18n.English, spec, true)
+	var report map[string]any
+	if err := json.Unmarshal([]byte(out.text), &report); err != nil {
+		t.Fatalf("json report %q: %v", out.text, err)
+	}
+	for _, field := range []string{"herrscher", "workspace", "git"} {
+		if _, ok := report[field]; ok {
+			t.Fatalf("json reports %s although its state is unknown: %v", field, report)
+		}
+	}
+	if got := fmt.Sprint(report["unknown"]); got != "[herrscher workspace git]" {
+		t.Fatalf("json unknown = %s, want the three checks", got)
+	}
+}
+
 func TestHostCheckProbeStepStopsAtItsRound(t *testing.T) {
-	rounds := checkRounds{version: checkTestRound, reach: checkTestRound, probe: checkTestStall}
-	out := runCheckWithStalls(t, argvStarts("sh"), rounds, i18n.English)
-	if out.err != nil {
-		t.Fatalf("check with a stalled probe answered %v, want a report", out.err)
-	}
-	if out.elapsed >= checkTestSafety {
-		t.Fatalf("probe step ran %v, want it stopped by its round", out.elapsed)
-	}
-	if out.host.Reachable == nil || !*out.host.Reachable {
-		t.Fatal("the reach step succeeded, the host must be recorded reachable")
-	}
-	if out.host.Load != nil || out.host.Cores != 0 || out.host.MemoryBytes != 0 {
-		t.Fatalf("probe recorded readings at the deadline: load=%v cores=%d memory=%d", out.host.Load, out.host.Cores, out.host.MemoryBytes)
+	for _, tc := range timeoutLangs() {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeSSH(t, "exec sleep "+checkStallFor)
+			rounds := checkRounds{version: checkTestRound, reach: checkTestRound, probe: checkTestStall}
+			spec := state.Host{SSH: checkTestSSH, HostKey: checkTestPinned}
+			out := runCheck(t, checkStallRunner{stalls: argvStarts("sh")}, rounds, tc.lang, spec, false)
+			if out.err != nil {
+				t.Fatalf("check with a stalled probe answered %v, want a report", out.err)
+			}
+			if out.elapsed >= checkTestSafety {
+				t.Fatalf("probe step ran %v, want it stopped by its round", out.elapsed)
+			}
+			if !flagTrue(out.host.Reachable) {
+				t.Fatal("the reach step succeeded, the host must be recorded reachable")
+			}
+			if out.host.Load != nil || out.host.Cores != 0 || out.host.MemoryBytes != 0 {
+				t.Fatalf("probe recorded readings at the deadline: load=%v cores=%d memory=%d", out.host.Load, out.host.Cores, out.host.MemoryBytes)
+			}
+			assertLocalizedTimeout(t, out.text, tc.want)
+		})
 	}
 }
 
 func TestHostKeyScanStopsAtItsRoundLocalized(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{name: "fr", lang: i18n.French, want: "délai dépassé"},
-		{name: "en", lang: i18n.English, want: "timed out"},
-	} {
+	for _, tc := range timeoutLangs() {
 		t.Run(tc.name, func(t *testing.T) {
 			host, probe := runKeyScanUnderRound(t, tc.lang)
 			assertLocalizedTimeout(t, strings.Join(probe.notes, "\n"), tc.want)
@@ -159,14 +234,7 @@ func workspaceStep(ctx context.Context, run hostRunner, notes checkNotes) checkS
 }
 
 func TestWorkspaceCheckTimeoutIsNotAnAbsence(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{name: "fr", lang: i18n.French, want: "délai dépassé"},
-		{name: "en", lang: i18n.English, want: "timed out"},
-	} {
+	for _, tc := range timeoutLangs() {
 		t.Run(tc.name, func(t *testing.T) {
 			notes := stepNotes(t, workspaceStep, checkStallRunner{stalls: argvStarts("test")}, checkTestStall, tc.lang)
 			assertStepTimedOut(t, notes, tc.want, renderedNote(t, tc.lang, clitext.HostCheckWorkspaceMissing, clitext.Params{clitext.ParamPath: checkTestPath}))
@@ -175,13 +243,7 @@ func TestWorkspaceCheckTimeoutIsNotAnAbsence(t *testing.T) {
 }
 
 func TestWorkspaceCheckRefusalIsAnAbsence(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		lang i18n.Language
-	}{
-		{name: "fr", lang: i18n.French},
-		{name: "en", lang: i18n.English},
-	} {
+	for _, tc := range timeoutLangs() {
 		t.Run(tc.name, func(t *testing.T) {
 			notes := stepNotes(t, workspaceStep, checkStallRunner{refuses: argvStarts("test")}, checkTestRound, tc.lang)
 			assertNotesAre(t, notes, renderedNote(t, tc.lang, clitext.HostCheckWorkspaceMissing, clitext.Params{clitext.ParamPath: checkTestPath}))
@@ -190,14 +252,7 @@ func TestWorkspaceCheckRefusalIsAnAbsence(t *testing.T) {
 }
 
 func TestGitCheckTimeoutIsNotAnAbsence(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{name: "fr", lang: i18n.French, want: "délai dépassé"},
-		{name: "en", lang: i18n.English, want: "timed out"},
-	} {
+	for _, tc := range timeoutLangs() {
 		t.Run(tc.name, func(t *testing.T) {
 			notes := stepNotes(t, checkGit, checkStallRunner{stalls: argvStarts("git")}, checkTestStall, tc.lang)
 			assertStepTimedOut(t, notes, tc.want, renderedNote(t, tc.lang, clitext.HostCheckGitMissing, nil))
@@ -206,13 +261,7 @@ func TestGitCheckTimeoutIsNotAnAbsence(t *testing.T) {
 }
 
 func TestGitCheckRefusalIsAnAbsence(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		lang i18n.Language
-	}{
-		{name: "fr", lang: i18n.French},
-		{name: "en", lang: i18n.English},
-	} {
+	for _, tc := range timeoutLangs() {
 		t.Run(tc.name, func(t *testing.T) {
 			notes := stepNotes(t, checkGit, checkStallRunner{refuses: argvStarts("git")}, checkTestRound, tc.lang)
 			assertNotesAre(t, notes, renderedNote(t, tc.lang, clitext.HostCheckGitMissing, nil))
@@ -234,6 +283,25 @@ func renderedNote(t *testing.T, lang i18n.Language, key clitext.Key, params clit
 		t.Fatal(err)
 	}
 	return text
+}
+
+func renderedLine(t *testing.T, lang i18n.Language, key clitext.Key, value string) string {
+	t.Helper()
+	return renderedNote(t, lang, key, clitext.Params{clitext.ParamValue: value})
+}
+
+func assertSummaryLines(t *testing.T, text string, lang i18n.Language, herrscher, workspace, git clitext.Key) {
+	t.Helper()
+	lines := []string{
+		renderedLine(t, lang, clitext.HostReportHerrscher, renderedNote(t, lang, herrscher, nil)),
+		renderedLine(t, lang, clitext.HostReportWorkspace, renderedNote(t, lang, workspace, nil)),
+		renderedLine(t, lang, clitext.HostReportGit, renderedNote(t, lang, git, nil)),
+	}
+	for _, line := range lines {
+		if !strings.Contains(text, line) {
+			t.Fatalf("report %q lacks the summary line %q", text, line)
+		}
+	}
 }
 
 func assertStepTimedOut(t *testing.T, notes []string, want, absence string) {
@@ -274,9 +342,16 @@ func assertLocalizedTimeout(t *testing.T, text, want string) {
 	}
 }
 
-func assertNoReadingsRecorded(t *testing.T, host state.Host) {
+func assertNoReadingsRecorded(t *testing.T, host state.Host, wantReachable bool) {
 	t.Helper()
 	if host.Load != nil || host.Cores != 0 || host.MemoryBytes != 0 || host.KeyChanged != "" {
 		t.Fatalf("host recorded readings at the deadline: load=%v cores=%d memory=%d key=%q", host.Load, host.Cores, host.MemoryBytes, host.KeyChanged)
 	}
+	if flagTrue(host.Reachable) != wantReachable {
+		t.Fatalf("host recorded reachable=%v at the deadline, want %t", flagTrue(host.Reachable), wantReachable)
+	}
+}
+
+func flagTrue(flag *bool) bool {
+	return flag != nil && *flag
 }

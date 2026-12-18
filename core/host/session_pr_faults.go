@@ -48,6 +48,13 @@ func (p sessionPRs) faultError(language i18n.Language, err error, facts prFacts)
 	return p.messages.CausedFailure(language, lineError{err}, clitext.SessionPRFailed, nil)
 }
 
+func (p sessionPRs) retryOnDeadline(ctx context.Context, name string, err error) error {
+	if err == nil || !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return err
+	}
+	return p.messages.Failure(namedSessionLanguage(p.store, name, p.lang()), err, clitext.SessionPRTimedOutLater, nil)
+}
+
 func whenErr(target error) func(error, prFacts) bool {
 	return func(err error, _ prFacts) bool {
 		return errors.Is(err, target)

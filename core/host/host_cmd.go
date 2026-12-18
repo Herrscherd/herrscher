@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -245,9 +246,9 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 	var body strings.Builder
 	fmt.Fprintf(&body, "%s (%s)\n", rep.Host, rep.SSH)
 	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportSSH, yesNo(cliMessages, lang, rep.Reachable)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, orAbsent(cliMessages, lang, rep.Herrscher)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, yesNo(cliMessages, lang, rep.Workspace)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, yesNo(cliMessages, lang, rep.Git)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, rep.herrscherText(cliMessages, lang)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, stateText(cliMessages, lang, rep.Workspace)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, stateText(cliMessages, lang, rep.Git)))
 	fmt.Fprint(&body, hostReportLine(cliMessages, lang, clitext.HostReportResources, resourcesText(cliMessages, lang, rep.Cores, rep.MemoryBytes)))
 	for _, n := range rep.Notes {
 		fmt.Fprintf(&body, "\n  %s", n)
@@ -382,6 +383,20 @@ func yesNo(messages *clitext.Messages, lang i18n.Language, b bool) string {
 		return presentedWord(messages, lang, clitext.HostYes)
 	}
 	return presentedWord(messages, lang, clitext.HostNo)
+}
+
+func (rep *hostReport) herrscherText(messages *clitext.Messages, lang i18n.Language) string {
+	if slices.Contains(rep.Unknown, checkItemHerrscher) {
+		return presentedWord(messages, lang, clitext.HostUnknown)
+	}
+	return orAbsent(messages, lang, rep.Herrscher)
+}
+
+func stateText(messages *clitext.Messages, lang i18n.Language, flag *bool) string {
+	if flag == nil {
+		return presentedWord(messages, lang, clitext.HostUnknown)
+	}
+	return yesNo(messages, lang, *flag)
 }
 
 func orAbsent(messages *clitext.Messages, lang i18n.Language, text string) string {

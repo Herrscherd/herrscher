@@ -17,8 +17,6 @@ import (
 
 const blockingGateFallback = 20 * time.Second
 
-var errGatePastItsBound = errors.New("the repository gate ran past its bound")
-
 type blockingRepositoryGate struct{}
 
 func (blockingRepositoryGate) ForgeCredentials(ctx context.Context, _ connectors.Caller, _ contracts.ForgeRepoRef, _ contracts.Effect) (contracts.ForgeCredentials, error) {
@@ -26,7 +24,7 @@ func (blockingRepositoryGate) ForgeCredentials(ctx context.Context, _ connectors
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-time.After(blockingGateFallback):
-		return nil, errGatePastItsBound
+		return nil, errors.New("the repository gate ran past its bound")
 	}
 }
 
@@ -52,6 +50,15 @@ func TestPRStatusGivesUpWhenItsLocalWorkStaysBlocked(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("status with a blocked repository gate = %v, want the deadline", err)
 	}
+	assertRetryLater(t, err)
+}
+
+func assertRetryLater(t *testing.T, err error) {
+	t.Helper()
+	want := renderedNote(t, i18n.English, clitext.SessionPRTimedOutLater, nil)
+	if err.Error() != want {
+		t.Fatalf("blocked read reports %q, want %q", err.Error(), want)
+	}
 }
 
 func TestPRShowGivesUpWhenItsLocalWorkStaysBlocked(t *testing.T) {
@@ -66,4 +73,5 @@ func TestPRShowGivesUpWhenItsLocalWorkStaysBlocked(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("show with a blocked repository gate = %v, want the deadline", err)
 	}
+	assertRetryLater(t, err)
 }

@@ -21,6 +21,7 @@ const (
 	HostAbsent          = "cli.host.value.absent"
 	HostYes             = "cli.host.value.yes"
 	HostNo              = "cli.host.value.no"
+	HostUnknown         = "cli.host.value.unknown"
 )
 
 // Parameter names of the rows that host listings, approvals, reports and whoami print.
@@ -57,5 +58,6 @@ func hostRowKeys() map[Key][]string {
 		HostAbsent:          nil,
 		HostYes:             nil,
 		HostNo:              nil,
+		HostUnknown:         nil,
 	}
 }

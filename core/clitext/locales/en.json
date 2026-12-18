@@ -8283,6 +8283,16 @@
     "other": "no"
   },
   {
+    "id": "cli.host.value.unknown",
+    "description": "Word shown for a host check step that did not answer before its round ended, so its state is not known: cli.host.value.unknown",
+    "other": "unknown"
+  },
+  {
+    "id": "cli.session.pr.timed_out_later",
+    "description": "Error: the forge did not answer within the time limit on a status or show read, the caller may retry later",
+    "other": "the forge did not answer in time: try again later"
+  },
+  {
     "id": "cli.whoami.empty",
     "description": "First line of whoami when git knows no identity here: cli.whoami.empty",
     "other": "git has nothing to say about you here."

@@ -86,7 +86,7 @@ func TestCheckReportsTheFourPoints(t *testing.T) {
 		"true",
 	}}
 	rep := checkHost(context.Background(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234", checkNotes{messages: clitext.NewMessages(), lang: i18n.English})
-	if !rep.Reachable || !rep.Workspace || !rep.Git || rep.Herrscher == "" {
+	if !rep.Reachable || !flagTrue(rep.Workspace) || !flagTrue(rep.Git) || rep.Herrscher == "" {
 		t.Fatalf("report = %+v", rep)
 	}
 	if rep.Drift {
@@ -170,7 +170,7 @@ func (s *steppedRunner) Describe() string { return "stepped" }
 func TestCheckRunsItsIndependentChecksTogether(t *testing.T) {
 	run := newSteppedRunner(nil, false)
 	rep := checkHost(t.Context(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234", checkNotes{messages: clitext.NewMessages(), lang: i18n.English})
-	if rep.Herrscher != "abc1234" || !rep.Workspace || !rep.Git {
+	if rep.Herrscher != "abc1234" || !flagTrue(rep.Workspace) || !flagTrue(rep.Git) {
 		t.Fatalf("the checks did not all answer together: %+v", rep)
 	}
 }

@@ -1361,3 +1361,28 @@ func TestGrantableToSessionIsStewardAlone(t *testing.T) {
 		t.Fatalf("ParseSessionHolder(owner) = %v, want ErrUnknownRole", err)
 	}
 }
+
+func TestAMountedLeafWithoutResourceIsJudgedAtTheLevelOfItsEffectUnlessItIsSelf(t *testing.T) {
+	cases := []struct {
+		name    string
+		holder  Holder
+		session string
+		rule    Rule
+		allowed bool
+	}{
+		{"viewer writes", Human(RoleViewer), "", Rule{Mounted: true, Role: contracts.RoleViewer, Level: contracts.LevelWrite}, false},
+		{"viewer writes on itself", Human(RoleViewer), "", Rule{Mounted: true, Role: contracts.RoleViewer, Level: contracts.LevelWrite, Self: true}, true},
+		{"member administers", Human(RoleMember), "", Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelAdmin}, false},
+		{"session administers", Agent(), "revue", Rule{Mounted: true, Role: contracts.RoleViewer, Sessions: contracts.SessionAll, Level: contracts.LevelAdmin}, false},
+	}
+	for _, tc := range cases {
+		request := Request{Principal: Principal{ID: "chat:1", Session: tc.session}, Path: []string{"acme", "leaf"}, Rule: tc.rule}
+		ok, why := Decide(request, tc.holder)
+		if ok != tc.allowed {
+			t.Fatalf("%s: allowed = %v (%+v), want %v", tc.name, ok, why, tc.allowed)
+		}
+		if !tc.allowed && (why.Kind != RefusalNoLevel || why.Level != tc.rule.Level) {
+			t.Fatalf("%s: refusal %+v, want RefusalNoLevel at %v", tc.name, why, tc.rule.Level)
+		}
+	}
+}

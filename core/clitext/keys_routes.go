@@ -6,9 +6,8 @@ const (
 	ParamPin        = "Pin"
 )
 
-// Keys of the route replies and help texts.
+// Keys of the route replies.
 const (
-	CmdHelpRoutes      = "cli.help.cmd.routes"
 	HostRouteNone      = "cli.host.route.none"
 	HostRouteRow       = "cli.host.route.row"
 	HostRouteProxy     = "cli.host.route.proxy"
@@ -17,7 +16,6 @@ const (
 
 func routeKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpRoutes:      nil,
 		HostRouteNone:      nil,
 		HostRouteRow:       {ParamPreference, ParamKind, ParamTarget},
 		HostRouteProxy:     nil,

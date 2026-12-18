@@ -82,12 +82,16 @@ func announceRoutes(listeners []*deviceListener) servedRoutes {
 	return announced
 }
 
-func routesVerb(cliMessages *clitext.Messages, lang languageSource, announced servedRoutes) (contracts.Cmd, error) {
-	return contracts.New("routes").Reads().
-		Help(clitext.CmdHelpRoutes).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(announced.render(cliMessages, lang(), input.JSON))
-		})
+const routesName = "routes"
+
+func routesNode(cliMessages *clitext.Messages, lang languageSource, announced servedRoutes) (contracts.LeafNode, error) {
+	name, err := contracts.ParseName(routesName)
+	if err != nil {
+		return contracts.LeafNode{}, err
+	}
+	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(announced.render(cliMessages, lang(), input.JSON))
+	}).Role(contracts.RoleViewer), nil
 }
 
 func (r servedRoutes) render(cliMessages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {

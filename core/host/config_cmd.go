@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
@@ -59,42 +60,55 @@ func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 }
 
 func fileVerbs(cliMessages *clitext.Messages, options Options, edits *editLock) ([]contracts.Cmd, error) {
-	configPath := func() string { return configPathOr(options.ConfigPath) }
 	var decls cli.Declared
-	decls.All(configVerbs(cliMessages, options.live.Get, configPath, edits))
 	decls.All(vaultVerbs(cliMessages, options.live.Get, consoleSecrets()))
 	decls.All(settingsVerbs(cliMessages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins))
 	return decls.Result()
 }
 
-func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.Add(contracts.New(nsConfig, "get").Reads().
-		Help(clitext.CmdHelpConfigGet).
-		ValueParam(paramKey, clitext.CmdParamConfigGetKey, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			doc, err := config.ReadDocument(path())
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(doc.Get(firstOf(input.Get(paramKey), input.Rest)))
+const configResource = contracts.Resource(nsConfig)
+
+func configFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsConfig), contracts.RoleOperator,
+		contracts.Leaf(name("get"), contracts.EffectRead, configGetRun(path)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false),
+		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).
+			Param(paramKey, clitext.CmdParamConfigSetKey, true).
+			Param(paramValue, clitext.CmdParamConfigSetValue, true),
+		contracts.Leaf(name("unset"), contracts.EffectAdmin, configUnsetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).
+			Param(paramKey, clitext.CmdParamConfigUnsetKey, true),
+	)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
+func configGetRun(path func() string) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		doc, err := config.ReadDocument(path())
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return cli.Data(doc.Get(firstOf(input.Get(paramKey), input.Rest)))
+	}
+}
+
+func configSetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigSet, edits, func(doc *config.Document, key string) error {
+			return doc.Set(key, input.Get(paramValue))
 		}))
-	decls.Add(contracts.New(nsConfig, "set").Access(nsConfig, contracts.LevelAdmin).
-		Help(clitext.CmdHelpConfigSet).
-		Param(paramKey, clitext.CmdParamConfigSetKey, true).
-		Param(paramValue, clitext.CmdParamConfigSetValue, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigSet, edits, func(doc *config.Document, key string) error {
-				return doc.Set(key, input.Get(paramValue))
-			}))
-		}))
-	decls.Add(contracts.New(nsConfig, "unset").Access(nsConfig, contracts.LevelAdmin).
-		Help(clitext.CmdHelpConfigUnset).
-		Param(paramKey, clitext.CmdParamConfigUnsetKey, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigUnset, edits, (*config.Document).Unset))
-		}))
-	return decls.Result()
+	}
+}
+
+func configUnsetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigUnset, edits, (*config.Document).Unset))
+	}
 }
 
 func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey string, done clitext.Key, edits *editLock, edit func(*config.Document, string) error) (string, error) {

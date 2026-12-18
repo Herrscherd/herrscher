@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
@@ -42,7 +41,9 @@ func TestConfigSetSweepsTheStagingFilesOfTheConfigFile(t *testing.T) {
 	fresh := filepath.Join(dir, ".config.json.4242611")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	set := verbNamed(t, mustCmds(configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock())), "set")
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountConfigFamily(t, reg, path)
+	set := mountedLeaf(t, reg, []string{nsConfig, "set"})
 
 	if _, err := set.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "language", paramValue: "fr"}}); err != nil {
 		t.Fatalf("config set: %v", err)
@@ -62,7 +63,9 @@ func TestConfigUnsetSweepsTheStagingFilesOfTheConfigFile(t *testing.T) {
 	fresh := filepath.Join(dir, ".config.json.4242621")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	unset := verbNamed(t, mustCmds(configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock())), "unset")
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountConfigFamily(t, reg, path)
+	unset := mountedLeaf(t, reg, []string{nsConfig, "unset"})
 
 	if _, err := unset.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "language"}}); err != nil {
 		t.Fatalf("config unset: %v", err)
@@ -70,15 +73,4 @@ func TestConfigUnsetSweepsTheStagingFilesOfTheConfigFile(t *testing.T) {
 
 	stagingtest.Absent(t, stale)
 	stagingtest.Present(t, fresh)
-}
-
-func verbNamed(t *testing.T, verbs []contracts.Cmd, name string) contracts.Cmd {
-	t.Helper()
-	for index := range verbs {
-		if verbs[index].Path[len(verbs[index].Path)-1] == name {
-			return verbs[index]
-		}
-	}
-	t.Fatalf("no verb named %s", name)
-	return contracts.Cmd{}
 }

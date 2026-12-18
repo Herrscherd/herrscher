@@ -49,6 +49,13 @@ func TestProxyReportsASocketItCannotOpenWithItsCause(t *testing.T) {
 	}
 }
 
+func TestProxyDialTimeoutOnAnAbsentSocketReportsNoDaemon(t *testing.T) {
+	err := proxyDialError(t.Context(), os.ErrDeadlineExceeded, testSocketPath(t, "absent.sock"))
+	if !errors.Is(err, errProxyDaemonAbsent) {
+		t.Fatalf("proxyDialError = %v, want errProxyDaemonAbsent for a socket that does not exist", err)
+	}
+}
+
 func TestProxyWithoutAnInstanceIDReportsNoDaemonWithoutDialingTheNamelessSocket(t *testing.T) {
 	layout := testRuntime(t)
 	dialed := make(chan struct{}, 1)

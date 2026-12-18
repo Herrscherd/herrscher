@@ -193,6 +193,9 @@ linters:
       - path: ^(cmd|tools)/
         linters: [gosec]
         text: "^G(304|703):"
+      - path: ^core/host/socket_absent\.go$
+        linters: [gosec]
+        text: "^G703:"
       - path: ^tools/membench/runner\.go$
         linters: [gosec]
         text: "^G204:"

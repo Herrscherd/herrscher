@@ -56,9 +56,18 @@ func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
 			t.Errorf("bare commands omits %q", path)
 		}
 	}
+	requireMountedLeavesListed(t, reg, have, listed)
+}
+
+func requireMountedLeavesListed(t *testing.T, reg *cli.Registry, inJSON, inHelp map[string]bool) {
+	t.Helper()
 	for _, mounted := range [][]string{{"commands"}, {"health"}, {"whoami"}} {
 		if _, ok := reg.Index().Mounted(mounted); !ok {
 			t.Fatalf("%v is not a mounted leaf, the test proves nothing about mounted commands", mounted)
+		}
+		path := strings.Join(mounted, " ")
+		if !inJSON[path] || !inHelp[path] {
+			t.Errorf("the mounted leaf %q is missing from commands: json %t, help %t", path, inJSON[path], inHelp[path])
 		}
 	}
 }

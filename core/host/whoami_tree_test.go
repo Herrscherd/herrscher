@@ -2,27 +2,13 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func productionRegistry(t *testing.T) *cli.Registry {
-	t.Helper()
-	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English, Warnings: io.Discard}
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, options)
-	if err != nil {
-		t.Fatalf("the production registry refused to start: %v", err)
-	}
-	return reg
-}
 
 func TestAViewerRunsTheMountedWhoamiLeafAndWritesNothing(t *testing.T) {
 	reg := productionRegistry(t)

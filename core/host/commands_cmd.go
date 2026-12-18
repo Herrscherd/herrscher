@@ -37,7 +37,7 @@ func commandsNode(cliMessages *clitext.Messages, lang languageSource, reg *cli.R
 			return contracts.Result{}, renderErr
 		}
 		return contracts.DataResult(help + "\n" + warning + cliMessages.CauseDetail(lang(), helpErr)), nil
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Stewards(contracts.SessionAll), nil
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
 }
 
 type paramJSON struct {

@@ -42,7 +42,7 @@ func projectJoin() []string {
 	return []string{"project", "join", "token"}
 }
 
-func projectRefusal(ctx context.Context, h *hub, args []string) (authz.RefusalKind, bool) {
+func hubRefusal(ctx context.Context, h *hub, args []string) (authz.RefusalKind, bool) {
 	_, err := h.authorize(ctx, args)
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed {
@@ -65,7 +65,7 @@ func TestAViewerReadsTheMountedProjectsAndWritesNothing(t *testing.T) {
 		}
 	}
 	for _, args := range append(projectMemberWrites(), projectOperatorWrites()...) {
-		kind, typed := projectRefusal(contracts.WithPrincipal(context.Background(), "chat:1"), h, args)
+		kind, typed := hubRefusal(contracts.WithPrincipal(context.Background(), "chat:1"), h, args)
 		if !typed || kind != authz.RefusalNeedsRole {
 			t.Fatalf("a viewer running %v: refusal = %v, want needs-role", args[:2], kind)
 		}
@@ -93,7 +93,7 @@ func TestAMemberChangesAProjectButOnlyAnOperatorCreatesOneOrMovesItsRepositories
 		}
 	}
 	for _, args := range projectOperatorWrites() {
-		kind, typed := projectRefusal(member, h, args)
+		kind, typed := hubRefusal(member, h, args)
 		if !typed || kind != authz.RefusalNeedsRole {
 			t.Fatalf("a member running %v: refusal = %v, want needs-role", args[:2], kind)
 		}
@@ -114,13 +114,13 @@ func TestASessionListsTheMountedProjectsAndNeverRunsAnotherProjectVerb(t *testin
 	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), list); err != nil {
 		t.Fatalf("a session was refused project list through the hub: %v", err)
 	}
-	if kind, typed := projectRefusal(withSessionPrincipal(context.Background(), "lead"), h, list); !typed || kind != authz.RefusalNeverForSession {
+	if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "lead"), h, list); !typed || kind != authz.RefusalNeverForSession {
 		t.Fatalf("a steward listing the projects: refusal = %v, want never-for-session", kind)
 	}
 	others := append(append([][]string{projectReads()[1], projectJoin()}, projectMemberWrites()...), projectOperatorWrites()...)
 	for _, args := range others {
 		for _, session := range []string{"revue", "lead"} {
-			if kind, typed := projectRefusal(withSessionPrincipal(context.Background(), session), h, args); !typed || kind != authz.RefusalNeverForSession {
+			if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), session), h, args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %q running %v: refusal = %v, want never-for-session", session, args[:2], kind)
 			}
 		}

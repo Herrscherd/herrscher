@@ -31,7 +31,6 @@ var (
 	errSettingUndeclared = localized.NewSentinel(clitext.HostFaultSettingsUndeclared, "the plugin declares no setting with this key")
 	errSettingNoEnv      = localized.NewSentinel(clitext.HostFaultSettingsNoEnv, "the setting names no environment variable, so the daemon has nowhere to keep its value")
 	errSettingNoValue    = localized.NewSentinel(clitext.HostFaultSettingsNoValue, "give the value as the third argument: an empty string clears the setting")
-	errSettingSession    = localized.NewSentinel(clitext.HostFaultSettingsSession, "a session never reads or sets a plugin setting: ask the operator")
 	errSettingSecretName = localized.NewSentinel(clitext.HostFaultSettingSecretName, "a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
 )
 
@@ -71,73 +70,68 @@ type settingsValues struct {
 	Settings []settingValueView `json:"settings"`
 }
 
-func settingsVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.Add(settingsDescribeVerb(plugins))
-	decls.Add(settingsGetVerb(plugins, path))
-	decls.Add(settingsSetVerb(cliMessages, lang, path, edits, plugins))
-	return decls.Result()
+const settingsResource = contracts.Resource(nsSettings)
+
+func settingsFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsSettings), contracts.RoleMember,
+		contracts.Leaf(name(verbSettingsDescribe), contracts.EffectRead, settingsDescribeRun(plugins)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+			ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false),
+		contracts.Leaf(name(verbSettingsGet), contracts.EffectRead, settingsGetRun(plugins, path)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false),
+		contracts.Leaf(name(verbSettingsSet), contracts.EffectAdmin, settingsSetRun(cliMessages, lang, path, edits, plugins)).Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(settingsResource).
+			Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
+			Param(paramKey, clitext.CmdParamSettingsKey, true).
+			Param(paramValue, clitext.CmdParamSettingsValue, false),
+	)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
 }
 
-func settingsDescribeVerb(plugins func() []contracts.Plugin) (contracts.Cmd, error) {
-	return contracts.New(nsSettings, verbSettingsDescribe).
-		Help(clitext.CmdHelpSettingsDescribe).
-		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
-		Reads().
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(encodeSettingsJSON(describeSettings(plugin)))
-		})
+func settingsDescribeRun(plugins func() []contracts.Plugin) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return cli.Data(encodeSettingsJSON(describeSettings(plugin)))
+	}
 }
 
-func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) (contracts.Cmd, error) {
-	return contracts.New(nsSettings, verbSettingsGet).
-		Help(clitext.CmdHelpSettingsGet).
-		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
-		Reads().
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			if principalOf(ctx).Session != "" {
-				return contracts.Result{}, errSettingSession
-			}
-			plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			values, err := currentSettings(ctx, plugin, path())
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(encodeSettingsJSON(values))
-		})
+func settingsGetRun(plugins func() []contracts.Plugin, path func() string) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		values, err := currentSettings(ctx, plugin, path())
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return cli.Data(encodeSettingsJSON(values))
+	}
 }
 
-func settingsSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) (contracts.Cmd, error) {
-	return contracts.New(nsSettings, verbSettingsSet).Access(nsSettings, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSettingsSet).
-		Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
-		Param(paramKey, clitext.CmdParamSettingsKey, true).
-		Param(paramValue, clitext.CmdParamSettingsValue, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			if principalOf(ctx).Session != "" {
-				return contracts.Result{}, errSettingSession
-			}
-			plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			setting, err := settingNamed(plugin, settingsArg(input, paramKey, settingKeyIndex))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			value, given := settingsValueArg(input, paramValue, settingValueIndex)
-			if !given {
-				return contracts.Result{}, errSettingNoValue
-			}
-			return cli.Data(storeSetting(ctx, cliMessages, lang, path(), edits, setting, value))
-		})
+func settingsSetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		setting, err := settingNamed(plugin, settingsArg(input, paramKey, settingKeyIndex))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		value, given := settingsValueArg(input, paramValue, settingValueIndex)
+		if !given {
+			return contracts.Result{}, errSettingNoValue
+		}
+		return cli.Data(storeSetting(ctx, cliMessages, lang, path(), edits, setting, value))
+	}
 }
 
 func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, file string, edits *editLock, setting *contracts.Setting, value string) (string, error) {

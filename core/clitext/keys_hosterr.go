@@ -117,7 +117,6 @@ const (
 	HostFaultSettingsUndeclared           = "cli.host.fault.settings_undeclared"
 	HostFaultSettingsNoEnv                = "cli.host.fault.settings_no_env"
 	HostFaultSettingsNoValue              = "cli.host.fault.settings_no_value"
-	HostFaultSettingsSession              = "cli.host.fault.settings_session"
 	HostFaultSettingSecretName            = "cli.host.fault.setting_secret_name"
 	HostFaultSettingRequired              = "cli.host.fault.setting_required"
 	HostFaultSettingURL                   = "cli.host.fault.setting_url"
@@ -303,7 +302,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultSettingsUndeclared:           nil,
 		HostFaultSettingsNoEnv:                nil,
 		HostFaultSettingsNoValue:              nil,
-		HostFaultSettingsSession:              nil,
 		HostFaultSettingSecretName:            nil,
 		HostFaultSettingRequired:              nil,
 		HostFaultSettingURL:                   nil,

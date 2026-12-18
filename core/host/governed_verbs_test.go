@@ -125,7 +125,7 @@ func governedLevels() map[string]contracts.Level {
 	m["device deny"] = contracts.LevelAdmin
 	m["device pair"] = contracts.LevelAdmin
 	m["device revoke"] = contracts.LevelAdmin
-	m["env request"] = contracts.LevelSend
+	m["env request"] = contracts.LevelWrite
 	m["env set"] = contracts.LevelAdmin
 	m["env unset"] = contracts.LevelAdmin
 	m["host add"] = contracts.LevelAdmin

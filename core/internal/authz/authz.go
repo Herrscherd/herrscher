@@ -413,7 +413,7 @@ func agentVerbs() []string {
 		"agent list", "agent show",
 		"memory restore",
 		"approve ask", "approve list", "approve granted", "approve rules",
-		"schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
+		"schedule list", "host list", "plugin list", "connect status", "setup check",
 		"config get", "session issue list", "session issue show",
 		connectionRequest,
 	}
@@ -461,7 +461,7 @@ func viewerVerbs() []string {
 		"host list",
 		"schedule list",
 		"session issue list", "session issue show",
-		"config get", "env get", "plugin list", "connect status", "setup check",
+		"config get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
 	}
@@ -510,7 +510,7 @@ func mcpWrites() []string {
 }
 
 func stewardAsks() []string {
-	return append([]string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset"}, mcpWrites()...)
+	return append([]string{"approve rule", "approve mode", sessionCreate, "config set", "config unset"}, mcpWrites()...)
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {
@@ -932,13 +932,14 @@ func readWords() []string {
 	return []string{"list", "show", "get", "read", "status", "info", "checks", "comments", "log", "history", "search", "locate", "who", "scrollback", "watch", "checkpoints"}
 }
 
-// Writes reports whether a verb changes something, which is what the daemon announces when a session runs it.
+// Writes reports whether a verb changes something, which the daemon announces when a session runs it unless the command
+// declares it is not announced.
 // A verb that declared itself read only is a read. Among the daemon's own verbs, so is what a viewer runs and a verb whose
-// last word names a read; a plugin's verb is a read only when it declared it. approve ask and env request say so on their own.
+// last word names a read; a plugin's verb is a read only when it declared it. approve ask says so on its own.
 // A connector verb is declared read only exactly when its class is a read.
 func Writes(req Request) bool {
 	verb := strings.Join(req.Path, " ")
-	if req.ReadOnly || verb == "approve ask" || verb == "env request" || len(req.Path) == 0 {
+	if req.ReadOnly || verb == "approve ask" || len(req.Path) == 0 {
 		return false
 	}
 	if req.Contributed {

@@ -327,55 +327,63 @@ func (s *noticeSlot) deliver(pick func() noticeFunc, session string, notice cont
 	return true
 }
 
-func envVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, notices *noticeSlot) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.Add(envRequestVerb(cliMessages, lang, notices))
-	decls.Add(envGetVerb(path))
-	decls.Add(envSetVerb(cliMessages, lang, path, edits))
-	decls.Add(envUnsetVerb(cliMessages, lang, path, edits))
-	return decls.Result()
+const envResource = contracts.Resource(nsEnv)
+
+func envFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, notices *noticeSlot) (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsEnv), contracts.RoleOperator,
+		contracts.Leaf(name("get"), contracts.EffectRead, envGetRun(path)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+			ValueParam(paramKey, clitext.CmdParamEnvKey, false),
+		contracts.Leaf(name("request"), contracts.EffectWrite, envRequestRun(cliMessages, lang, notices)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Announced(false).Access(envResource).
+			Param(paramKey, clitext.CmdParamEnvKey, true).
+			ValueParam(paramReason, clitext.CmdParamEnvReason, false),
+		contracts.Leaf(name("set"), contracts.EffectAdmin, envSetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(envResource).
+			Param(paramKey, clitext.CmdParamEnvKey, true).
+			Param(paramValue, clitext.CmdParamEnvValue, true),
+		contracts.Leaf(name("unset"), contracts.EffectAdmin, envUnsetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(envResource).
+			Param(paramKey, clitext.CmdParamEnvKey, true),
+	)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
 }
 
-func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices *noticeSlot) (contracts.Cmd, error) {
-	return contracts.New(nsEnv, "request").Access(nsEnv, contracts.LevelSend).
-		Help(clitext.CmdHelpEnvRequest).
-		Param(paramKey, clitext.CmdParamEnvKey, true).
-		ValueParam(paramReason, clitext.CmdParamEnvReason, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			key := strings.TrimSpace(input.Get(paramKey))
-			if err := checkEnvKey(key); err != nil {
-				return contracts.Result{}, err
-			}
-			session := principalOf(ctx).Session
-			if session == "" {
-				return contracts.Result{}, errEnvRequestOutside
-			}
-			if !notices.send(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
-				return contracts.Result{}, errEnvRequestUnheard
-			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil
-		})
+func envRequestRun(cliMessages *clitext.Messages, lang languageSource, notices *noticeSlot) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		key := strings.TrimSpace(input.Get(paramKey))
+		if err := checkEnvKey(key); err != nil {
+			return contracts.Result{}, err
+		}
+		session := principalOf(ctx).Session
+		if session == "" {
+			return contracts.Result{}, errEnvRequestOutside
+		}
+		if !notices.send(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
+			return contracts.Result{}, errEnvRequestUnheard
+		}
+		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil
+	}
 }
 
-func envGetVerb(path func() string) (contracts.Cmd, error) {
-	return contracts.New(nsEnv, "get").Reads().
-		Help(clitext.CmdHelpEnvGet).
-		ValueParam(paramKey, clitext.CmdParamEnvKey, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			file := path()
-			if file == "" {
-				return contracts.Result{}, errEnvNoFile
-			}
-			doc, err := readEnvDocument(file)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			secrets, err := vault.EnvNames(ctx, vault.DefaultDir())
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(renderEnv(doc, secrets, strings.TrimSpace(firstOf(input.Get(paramKey), input.Rest))))
-		})
+func envGetRun(path func() string) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		file := path()
+		if file == "" {
+			return contracts.Result{}, errEnvNoFile
+		}
+		doc, err := readEnvDocument(file)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		secrets, err := vault.EnvNames(ctx, vault.DefaultDir())
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return cli.Data(renderEnv(doc, secrets, strings.TrimSpace(firstOf(input.Get(paramKey), input.Rest))))
+	}
 }
 
 type envMissingError struct {
@@ -415,55 +423,48 @@ func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.Cmd, error) {
-	return contracts.New(nsEnv, "set").Access(nsEnv, contracts.LevelAdmin).
-		Help(clitext.CmdHelpEnvSet).
-		Param(paramKey, clitext.CmdParamEnvKey, true).
-		Param(paramValue, clitext.CmdParamEnvValue, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			key, value := strings.TrimSpace(input.Get(paramKey)), input.Get(paramValue)
-			if err := refuseSecretFromSession(ctx, key); err != nil {
+func envSetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		key, value := strings.TrimSpace(input.Get(paramKey)), input.Get(paramValue)
+		if err := refuseSecretFromSession(ctx, key); err != nil {
+			return contracts.Result{}, err
+		}
+		if err := checkStoredValue(key, value); err != nil {
+			return contracts.Result{}, err
+		}
+		if vault.IsSecretEnv(key) {
+			if err := checkEnvKey(key); err != nil {
 				return contracts.Result{}, err
 			}
-			if err := checkStoredValue(key, value); err != nil {
-				return contracts.Result{}, err
-			}
-			if vault.IsSecretEnv(key) {
-				if err := checkEnvKey(key); err != nil {
-					return contracts.Result{}, err
+			return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
+				if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
+					return "", err
 				}
-				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
-					if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
-						return "", err
-					}
-					return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
-				}))
-			}
-			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigSet, edits, func(doc *envDocument) error {
-				return doc.set(key, value)
+				return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
 			}))
-		})
+		}
+		return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigSet, edits, func(doc *envDocument) error {
+			return doc.set(key, value)
+		}))
+	}
 }
 
-func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.Cmd, error) {
-	return contracts.New(nsEnv, "unset").Access(nsEnv, contracts.LevelAdmin).
-		Help(clitext.CmdHelpEnvUnset).
-		Param(paramKey, clitext.CmdParamEnvKey, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			key := strings.TrimSpace(input.Get(paramKey))
-			if err := refuseSecretFromSession(ctx, key); err != nil {
-				return contracts.Result{}, err
+func envUnsetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		key := strings.TrimSpace(input.Get(paramKey))
+		if err := refuseSecretFromSession(ctx, key); err != nil {
+			return contracts.Result{}, err
+		}
+		if vault.IsSecretEnv(key) {
+			return cli.Data(unsetVaultEnv(ctx, cliMessages, lang(), key))
+		}
+		return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigUnset, edits, func(doc *envDocument) error {
+			if !doc.unset(key) {
+				return &envMissingError{Key: key}
 			}
-			if vault.IsSecretEnv(key) {
-				return cli.Data(unsetVaultEnv(ctx, cliMessages, lang(), key))
-			}
-			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigUnset, edits, func(doc *envDocument) error {
-				if !doc.unset(key) {
-					return &envMissingError{Key: key}
-				}
-				return nil
-			}))
-		})
+			return nil
+		}))
+	}
 }
 
 func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, key string) (string, error) {

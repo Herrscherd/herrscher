@@ -71,11 +71,11 @@ func (w hostWatch) run(ctx context.Context) {
 
 func (w hostWatch) round(ctx context.Context) {
 	hosts := w.store.SnapshotHosts()
-	for i := range hosts {
+	for index := range hosts {
 		if ctx.Err() != nil {
 			return
 		}
-		w.check(ctx, &hosts[i])
+		w.check(ctx, &hosts[index])
 	}
 }
 
@@ -137,8 +137,8 @@ func (w *quotaWatch) run(ctx context.Context) {
 }
 
 func (w *quotaWatch) observe(readings []usage.AccountLimits) {
-	for i := range readings {
-		reading := &readings[i]
+	for index := range readings {
+		reading := &readings[index]
 		if reading.Status != usage.LimitsReady {
 			continue
 		}

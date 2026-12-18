@@ -295,7 +295,7 @@ func (r *Registry) Commands() []contracts.Cmd {
 }
 
 func (r *Registry) mountedCmd(facts contracts.Facts) contracts.Cmd {
-	cmd := contracts.Cmd{Path: facts.Path, Params: facts.Params, Help: facts.Help, Run: r.runnerAt(facts.Path), ReadOnly: facts.Effect == contracts.EffectRead, UIReach: facts.Reach}
+	cmd := contracts.Cmd{Path: facts.Path, Params: facts.Params, Help: facts.Help, Run: r.runnerAt(facts.Path), ReadOnly: facts.Effect == contracts.EffectRead, UIReach: facts.Reach, Bound: facts.Bound}
 	if access := mountedAccess(facts); access != nil {
 		cmd.Access = *access
 	}
@@ -392,7 +392,7 @@ func (r *Registry) ReadOnly(path []string) bool {
 	return cmd.ReadOnly
 }
 
-// DeclaredBound returns the bound the command named by args declares, zero when it declares none.
+// DeclaredBound returns the bound of the command named by args: zero for a listed command that declares none, DefaultBound for a mounted leaf that declares none.
 func (r *Registry) DeclaredBound(args []string) time.Duration {
 	cmd, _, ok := r.lookup(args)
 	if !ok {

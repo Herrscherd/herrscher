@@ -74,7 +74,6 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	verbs.All(fileVerbs(sessions.cliMessages, options, notices))
 	verbs.Extend(options.HostCommands)
 	verbs.Add(memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get))
-	verbs.Add(usageVerb(options.usage))
 	if err := verbs.AddTo(reg); err != nil {
 		return err
 	}
@@ -90,7 +89,11 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf)
+	usageLeaf, err := usageNode(options.usage)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf)
 }
 
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {

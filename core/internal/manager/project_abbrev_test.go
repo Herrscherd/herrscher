@@ -14,11 +14,11 @@ func TestProjectAbbrevIsSetShownAndCleared(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := h.projectAbbrevSetRun(ctx, jsonArgs("project", "herrscher", "abbrev", "HR"))
+	res, err := h.projectAbbrevSetRun(ctx, jsonArgs("project", "herrscher", "abbrev", "KM"))
 	if err != nil {
 		t.Fatalf("set: %v", err)
 	}
-	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"HR","repos":[]}`; got != want {
+	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"KM","repos":[]}`; got != want {
 		t.Fatalf("set --json = %s, want %s", got, want)
 	}
 
@@ -26,7 +26,7 @@ func TestProjectAbbrevIsSetShownAndCleared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := jsonBody(t, res), `[{"name":"herrscher","abbrev":"HR","repos":[]}]`; got != want {
+	if got, want := jsonBody(t, res), `[{"name":"herrscher","abbrev":"KM","repos":[]}]`; got != want {
 		t.Fatalf("list --json = %s, want %s", got, want)
 	}
 
@@ -34,7 +34,7 @@ func TestProjectAbbrevIsSetShownAndCleared(t *testing.T) {
 	if err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	if got, want := jsonBody(t, res), `{"name":"herrscher","repos":[]}`; got != want {
+	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"HR","repos":[]}`; got != want {
 		t.Fatalf("clear --json = %s, want %s", got, want)
 	}
 }
@@ -45,12 +45,12 @@ func TestProjectAbbrevLowercaseIsStoredUppercase(t *testing.T) {
 	if _, err := h.projectCreateRun(ctx, args("name", "herrscher")); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.projectAbbrevSetRun(ctx, jsonArgs("project", "herrscher", "abbrev", "hr"))
+	res, err := h.projectAbbrevSetRun(ctx, jsonArgs("project", "herrscher", "abbrev", "km"))
 	if err != nil {
-		t.Fatalf("set hr: %v", err)
+		t.Fatalf("set km: %v", err)
 	}
-	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"HR","repos":[]}`; got != want {
-		t.Fatalf("set hr --json = %s, want %s", got, want)
+	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"KM","repos":[]}`; got != want {
+		t.Fatalf("set km --json = %s, want %s", got, want)
 	}
 }
 

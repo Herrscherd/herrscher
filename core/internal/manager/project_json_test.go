@@ -40,19 +40,19 @@ func TestProjectVerbsAnswerTheWireFormWithJSON(t *testing.T) {
 	}{
 		{"create", func() (contracts.Result, error) {
 			return h.projectCreateRun(ctx, jsonArgs("name", "shop"))
-		}, `{"name":"shop","repos":[]}`},
+		}, `{"name":"shop","abbrev":"SP","repos":[]}`},
 		{"repo-add", func() (contracts.Result, error) {
 			return h.projectRepoAddRun(ctx, jsonArgs("project", "shop", "repo", "api"))
-		}, `{"name":"shop","repos":["api"]}`},
+		}, `{"name":"shop","abbrev":"SP","repos":["api"]}`},
 		{"show", func() (contracts.Result, error) {
 			return h.projectShowRun(ctx, jsonArgs("name", "shop"))
-		}, `{"name":"shop","repos":["api"]}`},
+		}, `{"name":"shop","abbrev":"SP","repos":["api"]}`},
 		{"list", func() (contracts.Result, error) {
 			return h.projectListRun(ctx, jsonArgs())
-		}, `[{"name":"shop","repos":["api"]}]`},
+		}, `[{"name":"shop","abbrev":"SP","repos":["api"]}]`},
 		{"repo-remove", func() (contracts.Result, error) {
 			return h.projectRepoRemoveRun(ctx, jsonArgs("project", "shop", "repo", "api"))
-		}, `{"name":"shop","repos":[]}`},
+		}, `{"name":"shop","abbrev":"SP","repos":[]}`},
 	}
 	for _, step := range steps {
 		res, err := step.run()

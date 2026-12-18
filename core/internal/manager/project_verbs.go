@@ -262,7 +262,7 @@ func (h *Handler) projectReply(input contracts.Input, project state.Project, tex
 }
 
 func projectInfo(project state.Project) contracts.ProjectInfo {
-	return contracts.ProjectInfo{Name: project.Name, Abbrev: project.Abbrev.String(), Repos: project.Repos}
+	return contracts.ProjectInfo{Name: project.Name, Abbrev: project.ShownAbbrev().String(), Repos: project.Repos}
 }
 
 func jsonResult(value any) (contracts.Result, error) {

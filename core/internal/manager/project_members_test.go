@@ -222,7 +222,7 @@ func TestAgentListsOnlyTheProjectsItsPersonSees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := jsonBody(t, res); got != `[{"name":"shop","repos":["api"]}]` {
+	if got := jsonBody(t, res); got != `[{"name":"shop","abbrev":"SP","repos":["api"]}]` {
 		t.Fatalf("an agent of lea listed %s, want only shop, which lea is a member of", got)
 	}
 }

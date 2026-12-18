@@ -97,8 +97,8 @@ func (w *hostWatch) round(ctx context.Context) {
 
 func (w *hostWatch) forgetAbsent(hosts []state.Host) {
 	listed := make(map[string]struct{}, len(hosts))
-	for _, host := range hosts {
-		listed[host.Name] = struct{}{}
+	for index := range hosts {
+		listed[hosts[index].Name] = struct{}{}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()

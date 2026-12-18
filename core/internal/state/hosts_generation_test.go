@@ -19,34 +19,28 @@ func TestUpdateHostAtAppliesOnlyWhileTheHostIsTheOneRead(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			st := NewState(filepath.Join(t.TempDir(), "s.json"))
-			if err := st.AddHost(Host{Name: "build1"}); err != nil {
-				t.Fatal(err)
-			}
-			generation := st.HostGeneration("build1")
-			if tc.remove {
-				if _, err := st.RemoveHost("build1"); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if tc.readd {
-				if err := st.AddHost(Host{Name: "build1"}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			applied := false
-			_, err := st.UpdateHostAt("build1", generation, func(host *Host) error {
-				applied = true
-				host.Cores = 4
-				return nil
-			})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("UpdateHostAt answered %v, want %v", err, tc.wantErr)
-			}
-			if applied != (tc.wantErr == nil) {
-				t.Fatalf("change applied = %v, want %v", applied, tc.wantErr == nil)
-			}
+			checkUpdateHostAt(t, tc.remove, tc.readd, tc.wantErr)
 		})
+	}
+}
+
+func checkUpdateHostAt(t *testing.T, remove, readd bool, wantErr error) {
+	t.Helper()
+	st := NewState(filepath.Join(t.TempDir(), "s.json"))
+	requireNoError(t, st.AddHost(Host{Name: "build1"}))
+	generation := st.HostGeneration("build1")
+	replaceBuild1(t, st, remove, readd)
+	applied := false
+	_, err := st.UpdateHostAt("build1", generation, func(host *Host) error {
+		applied = true
+		host.Cores = 4
+		return nil
+	})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("UpdateHostAt answered %v, want %v", err, wantErr)
+	}
+	if applied != (wantErr == nil) {
+		t.Fatalf("change applied = %v, want %v", applied, wantErr == nil)
 	}
 }
 

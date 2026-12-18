@@ -79,14 +79,24 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err := verbs.AddTo(reg); err != nil {
 		return err
 	}
-	if err := mountWhoami(reg, sessions.cliMessages, options.operatorLanguage, hostState); err != nil {
+	whoamiLeaf, err := whoamiNode(sessions.cliMessages, options.operatorLanguage, hostState)
+	if err != nil {
 		return err
 	}
 	healthLeaf, err := healthNode(options.health)
 	if err != nil {
 		return err
 	}
-	return reg.Mount(contracts.Native(), healthLeaf)
+	return mountNative(reg, whoamiLeaf, healthLeaf)
+}
+
+func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
+	for _, node := range nodes {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {

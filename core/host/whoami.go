@@ -131,14 +131,6 @@ func whoamiPersonOf(store *state.State, principal authz.Principal) (string, stri
 
 const whoamiName = "whoami"
 
-func mountWhoami(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	leaf, err := whoamiNode(cliMessages, lang, store)
-	if err != nil {
-		return err
-	}
-	return reg.Mount(contracts.Native(), leaf)
-}
-
 func whoamiNode(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.LeafNode, error) {
 	name, err := contracts.ParseName(whoamiName)
 	if err != nil {

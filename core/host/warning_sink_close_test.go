@@ -143,6 +143,20 @@ func TestCloseWaitsForAWriteThatFinishesWithinTheBudget(t *testing.T) {
 	}
 }
 
+func TestCloseBehindAFrozenWriterWaitsItsConfiguredBudgetNotTheDefault(t *testing.T) {
+	writer := newGatedWarnings("frozen")
+	t.Cleanup(writer.open)
+	messages := newHostMessages()
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withWriteBudget(time.Millisecond))
+	_ = sink.Enqueue([]byte("frozen\n"))
+	awaitGatedWrite(t, writer)
+	started := time.Now()
+	sink.Close()
+	if elapsed := time.Since(started); elapsed >= warningWriteBudget {
+		t.Fatalf("Close behind a frozen writer held %v with a write budget of %v, want it under the default budget %v it must not fall back to", elapsed.Round(time.Millisecond), time.Millisecond, warningWriteBudget)
+	}
+}
+
 func TestCloseNamesAnUnconfirmedWriteEvenWhenNothingWasLost(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")

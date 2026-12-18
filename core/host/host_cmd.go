@@ -163,13 +163,26 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
+const (
+	hostCheckRoundLimit = 20 * time.Second
+	hostCheckLimit      = 4 * hostCheckRoundLimit
+)
+
 func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return contracts.New("host", "check").Reads().
+	return contracts.New("host", "check").Reads().Bound(hostCheckLimit).
 		Help(clitext.CmdHelpHostCheck).
 		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			ctx, cancel := context.WithTimeout(ctx, hostCheckLimit)
+			defer cancel()
 			return cli.Data(checkRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
 		})
+}
+
+func withinRound(ctx context.Context, round time.Duration, fn func(context.Context)) {
+	ctx, cancel := context.WithTimeout(ctx, round)
+	defer cancel()
+	fn(ctx)
 }
 
 func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
@@ -182,12 +195,22 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	if err != nil {
 		return "", err
 	}
-	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store), checkNotes{messages: cliMessages, lang: lang()})
+	var version string
+	withinRound(ctx, hostCheckRoundLimit, func(roundCtx context.Context) {
+		version = sourceVersionOf(roundCtx, store)
+	})
+	var rep hostReport
+	withinRound(ctx, 2*hostCheckRoundLimit, func(roundCtx context.Context) {
+		rep = checkHost(roundCtx, run, host, version, checkNotes{messages: cliMessages, lang: lang()})
+	})
 	var answering hostRunner
 	if rep.Reachable {
 		answering = run
 	}
-	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
+	var probe hostProbe
+	withinRound(ctx, hostCheckRoundLimit, func(roundCtx context.Context) {
+		probe = probeHost(roundCtx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
+	})
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHost(name, probe.apply)
 	if err != nil {

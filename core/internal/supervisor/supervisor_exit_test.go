@@ -4,8 +4,11 @@ package supervisor
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -41,10 +44,25 @@ func TestBridgeEndingCleanlyIsNotReported(t *testing.T) {
 	}
 }
 
+func longRunningBridge(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "bridge")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nexec sleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestBridgeStoppedByTheOperatorIsNotReported(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if stages := exitStages(ctx, bridgeStandIn(t, "false")); len(stages) != 0 {
-		t.Fatalf("stages = %v, want none for a bridge the operator stopped", stages)
+	defer cancel()
+	time.AfterFunc(200*time.Millisecond, cancel)
+	started := time.Now()
+	stages := exitStages(ctx, bridgeStandIn(t, longRunningBridge(t)))
+	if time.Since(started) > 10*time.Second {
+		t.Fatal("bridge outlived the operator stop")
+	}
+	if len(stages) != 0 {
+		t.Fatalf("stages = %v, want none for a bridge the operator stopped while running", stages)
 	}
 }

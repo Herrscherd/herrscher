@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -69,6 +70,14 @@ func oauthServerAt(provider *httptest.Server) state.MCPServer {
 	}
 }
 
+func inProviderBubble(t *testing.T, provider *httptest.Server, body func(t *testing.T)) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		defer provider.Client().CloseIdleConnections()
+		body(t)
+	})
+}
+
 func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]string) (*state.State, error) {
 	t.Helper()
 	useVaultState(t)
@@ -100,33 +109,37 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 
 func TestRestartOfAnOAuthServerThatRefusesEvenARenewedTokenSaysItsSignInExpired(t *testing.T) {
 	provider, tokenCalls := oauthProviderServing(t, "AT-someone-else")
-	store, err := restartAgainstProvider(t, provider, nil)
-	if err == nil {
-		t.Fatal("restart succeeded against a server that refuses the renewed token")
-	}
-	record, _ := store.FindMCPServer(oauthTestServer)
-	if record.Cause != mcpregistry.CauseOAuthExpired {
-		t.Fatalf("cause after the refusal = %q, want %q", record.Cause, mcpregistry.CauseOAuthExpired)
-	}
-	if got := tokenCalls.Load(); got != 1 {
-		t.Fatalf("%d token renewals, want exactly one", got)
-	}
+	inProviderBubble(t, provider, func(t *testing.T) {
+		store, err := restartAgainstProvider(t, provider, nil)
+		if err == nil {
+			t.Fatal("restart succeeded against a server that refuses the renewed token")
+		}
+		record, _ := store.FindMCPServer(oauthTestServer)
+		if record.Cause != mcpregistry.CauseOAuthExpired {
+			t.Fatalf("cause after the refusal = %q, want %q", record.Cause, mcpregistry.CauseOAuthExpired)
+		}
+		if got := tokenCalls.Load(); got != 1 {
+			t.Fatalf("%d token renewals, want exactly one", got)
+		}
+	})
 }
 
 func TestRestartRenewsARefusedTokenOnceAndProbesWithTheRenewedOne(t *testing.T) {
 	provider, tokenCalls := oauthProviderServing(t, "AT-renewed")
-	var probed []string
-	store, err := restartAgainstProvider(t, provider, &probed)
-	if err != nil {
-		t.Fatalf("restart after a renewal the server accepts: %v", err)
-	}
-	if len(probed) != 1 || probed[0] != "Bearer AT-renewed" {
-		t.Fatalf("probes = %q, want one probe with the renewed token", probed)
-	}
-	if got := tokenCalls.Load(); got != 1 {
-		t.Fatalf("%d token renewals, want one", got)
-	}
-	if record, _ := store.FindMCPServer(oauthTestServer); record.Status != state.MCPConnected {
-		t.Fatalf("status after the accepted restart = %q, want connected", record.Status)
-	}
+	inProviderBubble(t, provider, func(t *testing.T) {
+		var probed []string
+		store, err := restartAgainstProvider(t, provider, &probed)
+		if err != nil {
+			t.Fatalf("restart after a renewal the server accepts: %v", err)
+		}
+		if len(probed) != 1 || probed[0] != "Bearer AT-renewed" {
+			t.Fatalf("probes = %q, want one probe with the renewed token", probed)
+		}
+		if got := tokenCalls.Load(); got != 1 {
+			t.Fatalf("%d token renewals, want one", got)
+		}
+		if record, _ := store.FindMCPServer(oauthTestServer); record.Status != state.MCPConnected {
+			t.Fatalf("status after the accepted restart = %q, want connected", record.Status)
+		}
+	})
 }

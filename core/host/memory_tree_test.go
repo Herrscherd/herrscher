@@ -104,8 +104,10 @@ func TestAPluginMemoryVerbUnderTheMountedMemoryFamilyKeepsItsDecision(t *testing
 	var warnings bytes.Buffer
 	restorePath := []string{memoryFamily, "restore"}
 	restore := neutralMemoryVerbAt(restorePath, &contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite})
+	probePath := []string{memoryFamily, "probe"}
+	probe := neutralMemoryVerbAt(probePath, &contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite})
 	closed := []string{uiFamily, "probe"}
-	reg, err := buildRegistryWithPluginMemoryVerbs(t, i18n.English, &warnings, restore, neutralMemoryVerbAt(closed, adminAccess()))
+	reg, err := buildRegistryWithPluginMemoryVerbs(t, i18n.English, &warnings, restore, probe, neutralMemoryVerbAt(closed, adminAccess()))
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -124,6 +126,12 @@ func TestAPluginMemoryVerbUnderTheMountedMemoryFamilyKeepsItsDecision(t *testing
 	}
 	if kind, typed := hubRefusal(contracts.WithPrincipal(context.Background(), "chat:1"), h, restorePath); !typed || kind != authz.RefusalNeedsRole {
 		t.Fatalf("a viewer running the plugin memory restore: refusal = %v, want needs-role", kind)
+	}
+	if kind, typed := hubRefusal(contracts.WithPrincipal(context.Background(), "chat:2"), h, probePath); !typed || kind != authz.RefusalNeedsRole {
+		t.Fatalf("a member running another plugin memory verb: refusal = %v, want needs-role", kind)
+	}
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), probePath); err != nil {
+		t.Fatalf("the session was refused another plugin memory verb through the hub: %v", err)
 	}
 }
 

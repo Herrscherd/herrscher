@@ -43,19 +43,21 @@ type coordinationHarness struct {
 	reg      *cli.Registry
 	events   *coordinationNotices
 	warnings *strings.Builder
+	mergeMu  *ctxMutex
 }
 
 func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions sessionFinder, operator languageSource) coordinationHarness {
 	t.Helper()
 	events := &coordinationNotices{}
 	warnings := &strings.Builder{}
+	mergeMu := &ctxMutex{}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, newHostMessages(), clitext.NewMessages(), sessions, operator, events.notices(), warnings, &coordinatorSlot{coord: coord})
+	addSessionCoordinationVerbs(&verbs, newHostMessages(), clitext.NewMessages(), sessions, operator, events.notices(), warnings, &coordinatorSlot{coord: coord}, mergeMu)
 	if err := verbs.AddTo(reg); err != nil {
 		t.Fatal(err)
 	}
-	return coordinationHarness{reg: reg, events: events, warnings: warnings}
+	return coordinationHarness{reg: reg, events: events, warnings: warnings, mergeMu: mergeMu}
 }
 
 func (h coordinationHarness) ctx(t *testing.T) context.Context {
@@ -426,6 +428,31 @@ func TestSessionDoneSendsTheCallerAndTheSummaryAndReportsTheParent(t *testing.T)
 	}
 }
 
+func TestSessionMergeEndsWhenTheCallerDeadlinePassesWhileWaitingForTheLock(t *testing.T) {
+	rc := &recordingCoord{}
+	h := newCoordinationHarness(t, rc, nil, fixedLanguageSource(i18n.English))
+	h.mergeMu.Lock()
+	defer h.mergeMu.Unlock()
+	ctx, cancel := context.WithTimeout(h.ctx(t), 20*time.Millisecond)
+	defer cancel()
+	answered := make(chan error, 1)
+	go func() {
+		_, err := h.reg.Run(ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}})
+		answered <- err
+	}()
+	select {
+	case err := <-answered:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("merge waiting on a held lock answered %v, want the caller's deadline", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("merge kept waiting for the lock past the caller's deadline")
+	}
+	if len(rc.merges) != 0 {
+		t.Fatalf("Merge calls = %d, want none once the lock was never taken", len(rc.merges))
+	}
+}
+
 func TestSessionMergeVerbsNeverOverlap(t *testing.T) {
 	coord := &overlapMergeCoord{recordingCoord: &recordingCoord{}}
 	h := newCoordinationHarness(t, coord, nil, fixedLanguageSource(i18n.English))
@@ -519,7 +546,7 @@ func (r *reentrantSealCoord) Seal(ctx context.Context, req contracts.SealRequest
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
 	var verbs cli.Declared
-	addSessionCoordinationVerbs(&verbs, h.messages, h.cliMessages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}})
+	addSessionCoordinationVerbs(&verbs, h.messages, h.cliMessages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}}, &ctxMutex{})
 	if err := verbs.AddTo(h.reg); err != nil {
 		t.Fatal(err)
 	}

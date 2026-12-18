@@ -144,8 +144,8 @@ func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contra
 	return handle(coord, from)
 }
 
-func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot) {
-	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: &ctxMutex{}}
+func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot, mergeMu *ctxMutex) {
+	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: mergeMu}
 	verbs.Add(sessionDelegateVerb(deps))
 	verbs.Add(sessionFanoutVerb(deps))
 	verbs.Add(sessionRouteVerb(deps))

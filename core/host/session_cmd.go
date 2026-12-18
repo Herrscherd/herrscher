@@ -42,7 +42,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 	{
 		var verbs cli.Declared
 		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
-		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord)
+		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
 		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))
@@ -103,6 +103,8 @@ func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, 
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
 		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
+			cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
+			defer cancel()
 			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger))
 		})
 }

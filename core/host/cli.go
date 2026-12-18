@@ -117,6 +117,18 @@ func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
 	return nil
 }
 
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, instID string) error {
+	worktreeNode, err := worktreeFamilyNode(messages, options.languageSource(), hostState, worktrees, instID, operatorLogger(options.Warnings))
+	if err != nil {
+		return err
+	}
+	projectNode, err := hdl.ProjectFamily()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, worktreeNode, projectNode)
+}
+
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
@@ -160,15 +172,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	worktreeNode, err := worktreeFamilyNode(sessions.cliMessages, options.languageSource(), hostState, worktrees, instID, operatorLogger(options.Warnings))
-	if err != nil {
-		return nil, hostDeps{}, err
-	}
-	projectNode, err := hdl.ProjectFamily()
-	if err != nil {
-		return nil, hostDeps{}, err
-	}
-	err = mountNative(reg, worktreeNode, projectNode)
+	err = mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}

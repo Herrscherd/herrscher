@@ -102,14 +102,6 @@ func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedCo
 
 const uiResource = contracts.Resource(uiFamily)
 
-func treeName(text string, failures *[]error) contracts.Name {
-	name, err := contracts.ParseName(text)
-	if err != nil {
-		*failures = append(*failures, err)
-	}
-	return name
-}
-
 func uiContributionsRun(served func() []uiServed, userApps func(context.Context) []uiServed) func(context.Context, contracts.Input) (contracts.Result, error) {
 	pluginBundles := sync.OnceValue(func() protocol.UIContributions {
 		return uiBundlesOf(served())

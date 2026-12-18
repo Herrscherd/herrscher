@@ -164,7 +164,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	err = mountNative(reg, worktreeNode)
+	projectNode, err := hdl.ProjectFamily()
+	if err != nil {
+		return nil, hostDeps{}, err
+	}
+	err = mountNative(reg, worktreeNode, projectNode)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}

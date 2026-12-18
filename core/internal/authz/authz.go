@@ -161,8 +161,6 @@ const (
 	personFamily      = "person *"
 	connFamily        = "connection *"
 	orgFamily         = "org *"
-	projectFamily     = "project *"
-	projectList       = "project list"
 	attachProject     = "session open-project"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
@@ -261,19 +259,21 @@ type Request struct {
 }
 
 // Rule is the access a mounted command declares in the command tree. A Request whose Rule is mounted is decided by it, not by
-// the lists of this package.
+// the lists of this package: its Level is the level of the leaf's effect, which every holder must hold unless the leaf acts on
+// the caller itself (Self).
 type Rule struct {
 	Mounted  bool
 	Role     contracts.Role
 	Sessions contracts.SessionAccess
 	Stewards contracts.SessionAccess
-	Read     bool
+	Level    contracts.Level
+	Self     bool
 }
 
 func (rule Rule) reaches(holder Holder) bool {
 	switch holder {
 	case Agent():
-		return rule.Sessions == contracts.SessionAll || rule.Sessions == contracts.SessionReads && rule.Read
+		return rule.Sessions == contracts.SessionAll || rule.Sessions == contracts.SessionReads && rule.Level == contracts.LevelRead
 	case Steward():
 		return rule.Stewards == contracts.SessionAll
 	}
@@ -383,8 +383,8 @@ func definitionOf(holder Holder) (definition, bool) {
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
 		allow := append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...)
-		allow = append(allow, attachProject, projectList)
-		return definition{allow: allow, deny: append(agentDenies(), projectFamily), exempt: []string{connectionRequest, projectList}, plugins: true}, true
+		allow = append(allow, attachProject)
+		return definition{allow: allow, deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
 	case Steward():
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	}
@@ -466,12 +466,11 @@ func viewerVerbs() []string {
 		"config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
-		"project list", "project show", "project join",
 	}
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "session commits", "settings get", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project abbrev-set", "project abbrev-clear", "project element", "project invite", "project invite-revoke"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "session commits", "settings get", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -479,11 +478,22 @@ func memberConnectionVerbs() []string {
 }
 
 func levelRefused(req Request, holder Holder) bool {
-	return req.Access != nil && !req.Contributed && req.Connector == NotConnector && !slices.Contains(holder.Levels(), req.Access.Level)
+	level, judged := req.level()
+	return judged && !slices.Contains(holder.Levels(), level)
+}
+
+func (req Request) level() (contracts.Level, bool) {
+	if req.Rule.Mounted {
+		return req.Rule.Level, !req.Rule.Self
+	}
+	if req.Access == nil || req.Contributed || req.Connector != NotConnector {
+		return 0, false
+	}
+	return req.Access.Level, true
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, projectFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily, "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (
@@ -569,7 +579,8 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 		return false, refusal(req, holder, verb)
 	}
 	if levelRefused(req, holder) {
-		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: req.Access.Level}
+		level, _ := req.level()
+		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: level}
 	}
 	if req.Principal.Session != "" && verb == attachProject && req.Subject.Session != req.Principal.Session {
 		return false, Refusal{Kind: RefusalAttachOther, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}

@@ -285,7 +285,8 @@ func TestGovernedDecisionsOnTheRealRegistry(t *testing.T) {
 	}
 	for _, tc := range cases {
 		path := strings.Fields(tc.verb)
-		req := authz.Request{Principal: authz.Principal{ID: "matrix"}, Path: path, Access: reg.AccessOf(path), Connector: authz.NotConnector}
+		req := authz.RequestOf(reg.Index().Verb(path))
+		req.Principal = authz.Principal{ID: "matrix"}
 		got, why := authz.Decide(req, tc.role)
 		if got != tc.want {
 			t.Errorf("%q as %q: allowed = %v (%+v), want %v", tc.verb, tc.role, got, why, tc.want)

@@ -113,7 +113,7 @@ type offlineHarness struct {
 	got     *[]recordedNotice
 	answer  atomic.Bool
 	pending struct {
-		sync.Mutex
+		mu     sync.Mutex
 		change probeChange
 	}
 }
@@ -206,16 +206,16 @@ func (h *offlineHarness) reach(context.Context, state.Host) bool {
 }
 
 func (h *offlineHarness) armProbeChange(change probeChange) {
-	h.pending.Lock()
-	defer h.pending.Unlock()
+	h.pending.mu.Lock()
+	defer h.pending.mu.Unlock()
 	h.pending.change = change
 }
 
 func (h *offlineHarness) runProbeChange() {
-	h.pending.Lock()
+	h.pending.mu.Lock()
 	change := h.pending.change
 	h.pending.change = probeUnchanged
-	h.pending.Unlock()
+	h.pending.mu.Unlock()
 	var err error
 	switch change {
 	case probeUnchanged:

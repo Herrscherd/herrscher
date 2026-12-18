@@ -147,17 +147,18 @@ func (s *State) RemoveHost(name string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Hosts {
-		if s.Hosts[idx].Name == name {
-			previous := slices.Clone(s.Hosts)
-			s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
-			if err := s.saveOrRevertLocked(func() { s.Hosts = previous }); err != nil {
-				return true, err
-			}
-			for _, observe := range s.hostGone {
-				observe(name)
-			}
-			return true, nil
+		if s.Hosts[idx].Name != name {
+			continue
 		}
+		previous := slices.Clone(s.Hosts)
+		s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
+		if err := s.saveOrRevertLocked(func() { s.Hosts = previous }); err != nil {
+			return true, err
+		}
+		for _, observe := range s.hostGone {
+			observe(name)
+		}
+		return true, nil
 	}
 	return false, nil
 }

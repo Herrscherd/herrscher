@@ -47,7 +47,7 @@ type hostReadings struct {
 }
 
 func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner, reachable bool, running int) hostProbe {
-	probe := hostProbe{pinned: host.HostKey, reachable: reachable, measuredAt: time.Now()}
+	probe := hostProbe{pinned: host.HostKey, reachable: reachable}
 	readings := readHost(ctx, messages, host, run)
 	probe.checkHostKey(messages, cliMessages, lang, host, readings)
 	if run != nil {

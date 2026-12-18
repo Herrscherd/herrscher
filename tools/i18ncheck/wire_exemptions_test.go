@@ -63,6 +63,7 @@ func TestWireValueExemptionsAreFrozen(t *testing.T) {
 func TestInternalSentinelExemptionsAreFrozen(t *testing.T) {
 	t.Parallel()
 	want := []string{
+		"core/host/fleet_notices.go: host was removed or replaced while it was probed",
 		"tools/contextab/catalog.go: contextab locales",
 		"tools/contextab/catalog.go: contextab: message key not declared",
 		"tools/contextab/catalog.go: contextab: message params do not match the key",

@@ -498,6 +498,11 @@
     "other": "le binaire déposé sur {{.Host}} échoue à son test de fumée"
   },
   {
+    "id": "provision.deadline",
+    "description": "The host provision verb ran past its time limit, Limit gives that limit and Detail carries the cause",
+    "other": "host provision a dépassé sa limite de {{.Limit}}"
+  },
+  {
     "id": "approval.prompt",
     "description": "La question qui demande à l'opérateur d'autoriser une demande d'outil, Request nomme l'outil et son sujet",
     "other": "autoriser {{.Request}} ?"
@@ -621,6 +626,11 @@
     "id": "remote.no_remote",
     "description": "No remote of this category has announced itself, Category names the category and Detail carries the cause",
     "other": "résolveur : aucun distant {{.Category}} n'a annoncé son adresse"
+  },
+  {
+    "id": "seed.timeout_above_cap",
+    "description": "Refusal of a seed timeout above the cap of one turn, Source names the flag or variable, Value the timeout given, Max the cap",
+    "other": "le délai du seed {{.Value}} venant de {{.Source}} dépasse le plafond de {{.Max}}"
   },
   {
     "id": "seed.consolidate",

@@ -162,20 +162,26 @@ type remoteStepError struct {
 	Step  string
 	Where string
 	Msg   string
+	Cause error
 }
 
 func (e *remoteStepError) Error() string {
 	return fmt.Sprintf("%s on %s: %s", e.Step, e.Where, e.Msg)
 }
 
+func (e *remoteStepError) Unwrap() error { return e.Cause }
+
 type copyError struct {
 	Where string
 	Msg   string
+	Cause error
 }
 
 func (e *copyError) Error() string {
 	return fmt.Sprintf("copy herrscher to %s: %s", e.Where, e.Msg)
 }
+
+func (e *copyError) Unwrap() error { return e.Cause }
 
 type platformUnreadableError struct {
 	Output string

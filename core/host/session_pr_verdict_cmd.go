@@ -33,7 +33,7 @@ type reviewTarget struct {
 }
 
 func (p sessionPRs) approveVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRApprove).
+	return contracts.New(nsSession, verbPR, verbPRApprove).Bound(sessionPRForgeLimit).
 		Help(clitext.CmdHelpSessionPRApprove).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -44,7 +44,7 @@ func (p sessionPRs) approveVerb() (contracts.Cmd, error) {
 }
 
 func (p sessionPRs) requestChangesVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRRequestChanges).
+	return contracts.New(nsSession, verbPR, verbPRRequestChanges).Bound(sessionPRForgeLimit).
 		Help(clitext.CmdHelpSessionPRRequestChanges).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -55,7 +55,7 @@ func (p sessionPRs) requestChangesVerb() (contracts.Cmd, error) {
 }
 
 func (p sessionPRs) mergeVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRMerge).
+	return contracts.New(nsSession, verbPR, verbPRMerge).Bound(sessionPRForgeLimit).
 		Help(clitext.CmdHelpSessionPRMerge).
 		Access(nsSession, contracts.LevelAdmin).
 		Param(paramName, clitext.CmdParamSessionName, true).

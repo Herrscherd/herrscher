@@ -279,7 +279,7 @@ func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store 
 }
 
 func scheduleRunVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) (contracts.Cmd, error) {
-	return contracts.New(nsSchedule, "run").Access(nsSchedule, contracts.LevelSend).
+	return contracts.New(nsSchedule, "run").Bound(fireTimeout).Access(nsSchedule, contracts.LevelSend).
 		Help(clitext.CmdHelpScheduleRun).
 		Param(paramName, clitext.CmdParamScheduleName, true).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {

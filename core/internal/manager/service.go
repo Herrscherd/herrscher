@@ -2,11 +2,15 @@ package manager
 
 import (
 	"context"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
+
+// ServiceBuildTimeout bounds the build of the daemon binary during a service update.
+const ServiceBuildTimeout = 5 * time.Minute
 
 func (h *Handler) serviceRestartRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	if h.up == nil {

@@ -81,6 +81,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"provision": {
 			{msgProvisionSmoke, map[string]any{"Host": "h", "Detail": "boom"}, "le binaire déposé sur h échoue à son test de fumée : boom", "the binary put on h fails its smoke test: boom"},
+			{msgProvisionDeadline, map[string]any{"Limit": "5m0s", "Detail": "boom"}, "host provision a dépassé sa limite de 5m0s : boom", "host provision ran past its 5m0s limit: boom"},
 		},
 		"hosts": {
 			{msgHostsClone, map[string]any{"Project": "p", "Host": "h", "Detail": "boom"}, "impossible de cloner p sur h : boom", "cannot clone p onto h: boom"},

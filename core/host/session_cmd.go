@@ -42,7 +42,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 	{
 		var verbs cli.Declared
 		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
-		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord)
+		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
 		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))
@@ -95,15 +95,17 @@ func localUsageLedger(partDir string, store *state.State, messages *hostMessages
 }
 
 func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbSeed).
+	return contracts.New(nsSession, verbSeed).Bound(seedLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeed).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
 		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false).
-		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger))
+		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+			cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
+			defer cancel()
+			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, ledger))
 		})
 }
 
@@ -113,7 +115,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err != nil {
 		return "", err
 	}
-	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv)
+	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv, messages)
 	if err != nil {
 		return "", err
 	}
@@ -298,7 +300,7 @@ func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, se
 const verbCompact = "compact"
 
 func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbCompact).
+	return contracts.New(nsSession, verbCompact).Bound(historyCallTimeout+compactionCallTimeout).
 		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionCompact).
 		Param(paramName, clitext.CmdParamSessionName, true).

@@ -11,7 +11,7 @@ import (
 // so the registry holding these stays agnostic of the gateway, git, or the backend.
 func (h *Handler) Commands() ([]contracts.Cmd, error) {
 	var decls cli.Declared
-	decls.Add(contracts.New("session", "create").
+	decls.Add(contracts.New("session", "create").Bound(HostRoomWait+CloneTimeout+supervisorGrace).
 		Help(clitext.CmdHelpSessionCreate).
 		Access("session", contracts.LevelWrite).
 		Param("name", clitext.CmdParamSessionCreateName, true).
@@ -52,7 +52,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param(nameParam, clitext.CmdParamSessionSetProjectName, true).
 		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
 		Do(h.sessionSetProjectRun))
-	decls.Add(contracts.New("session", "open-project").
+	decls.Add(contracts.New("session", "open-project").Bound(CloneTimeout+supervisorGrace).
 		Access("session", contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionOpenProject).
 		Param(nameParam, clitext.CmdParamSessionOpenProjectName, true).
@@ -169,12 +169,12 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("name", clitext.CmdParamSessionName, true).
 		Param("since", clitext.CmdParamSessionHistorySince, false).
 		Do(h.sessionHistoryRun))
-	decls.Add(contracts.New("session", "resume").
+	decls.Add(contracts.New("session", "resume").Bound(HostRoomWait+supervisorGrace).
 		Access("session", contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionResume).
 		Param("name", clitext.CmdParamSessionName, true).
 		Do(h.sessionResumeRun))
-	decls.Add(contracts.New("session", "switch").
+	decls.Add(contracts.New("session", "switch").Bound(MCPOperationTimeout).
 		Access("session", contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSwitch).
 		Param("name", clitext.CmdParamSessionName, true).
@@ -193,7 +193,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("cohort-token-cap", clitext.CmdParamSessionSetBudgetCohortTokCap, false).
 		Param("scope", clitext.CmdParamSessionSetBudgetScope, false).
 		Do(h.sessionSetBudgetRun))
-	decls.Add(contracts.New("session", "set-mode").
+	decls.Add(contracts.New("session", "set-mode").Bound(MCPOperationTimeout).
 		Access("session", contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSetMode).
 		Param("name", clitext.CmdParamSessionName, true).
@@ -315,7 +315,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 	decls.Add(contracts.New("service", "restart").Access("service", contracts.LevelAdmin).
 		Help(clitext.CmdHelpServiceRestart).
 		Do(h.serviceRestartRun))
-	decls.Add(contracts.New("service", "update").Access("service", contracts.LevelAdmin).
+	decls.Add(contracts.New("service", "update").Bound(ServiceBuildTimeout).Access("service", contracts.LevelAdmin).
 		Help(clitext.CmdHelpServiceUpdate).
 		Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false).
 		Do(h.serviceUpdateRun))

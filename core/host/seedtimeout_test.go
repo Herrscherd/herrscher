@@ -1,6 +1,8 @@
 package host
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -8,7 +10,7 @@ import (
 func noEnv(string) string { return "" }
 
 func TestResolveSeedTimeoutUnsetMeansZero(t *testing.T) {
-	got, err := resolveSeedTimeout("", noEnv)
+	got, err := resolveSeedTimeout("", noEnv, newHostMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout: %v", err)
 	}
@@ -24,12 +26,12 @@ func TestResolveSeedTimeoutParamWins(t *testing.T) {
 		}
 		return ""
 	}
-	got, err := resolveSeedTimeout("30m", env)
+	got, err := resolveSeedTimeout("5m", env, newHostMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout: %v", err)
 	}
-	if got != 30*time.Minute {
-		t.Fatalf("got %v, want 30m", got)
+	if got != 5*time.Minute {
+		t.Fatalf("got %v, want 5m", got)
 	}
 }
 
@@ -40,7 +42,7 @@ func TestResolveSeedTimeoutFallsBackToEnv(t *testing.T) {
 		}
 		return ""
 	}
-	got, err := resolveSeedTimeout("", env)
+	got, err := resolveSeedTimeout("", env, newHostMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout: %v", err)
 	}
@@ -60,6 +62,8 @@ func TestResolveSeedTimeoutRefusesBadValues(t *testing.T) {
 		{"param négatif", "-1m", ""},
 		{"env illisible", "", "bientôt"},
 		{"env nul", "", "0"},
+		{"param au-dessus du plafond", "31m", ""},
+		{"env au-dessus du plafond", "", "1h"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -69,9 +73,29 @@ func TestResolveSeedTimeoutRefusesBadValues(t *testing.T) {
 				}
 				return ""
 			}
-			if _, err := resolveSeedTimeout(tc.raw, env); err == nil {
+			if _, err := resolveSeedTimeout(tc.raw, env, newHostMessages()); err == nil {
 				t.Fatalf("resolveSeedTimeout(%q, env=%q) accepted a value it must refuse", tc.raw, tc.env)
 			}
 		})
+	}
+}
+
+func TestResolveSeedTimeoutAcceptsTheCap(t *testing.T) {
+	got, err := resolveSeedTimeout(seedMaxTurnTimeout.String(), noEnv, newHostMessages())
+	if err != nil {
+		t.Fatalf("resolveSeedTimeout at the cap: %v", err)
+	}
+	if got != seedMaxTurnTimeout {
+		t.Fatalf("got %v, want %v", got, seedMaxTurnTimeout)
+	}
+}
+
+func TestResolveSeedTimeoutAboveCapNamesTheCap(t *testing.T) {
+	_, err := resolveSeedTimeout("31m", noEnv, newHostMessages())
+	if !errors.Is(err, errSeedTimeout) {
+		t.Fatalf("err = %v, want errSeedTimeout", err)
+	}
+	if !strings.Contains(err.Error(), seedMaxTurnTimeout.String()) {
+		t.Fatalf("err = %q, want it to name the cap %s", err, seedMaxTurnTimeout)
 	}
 }

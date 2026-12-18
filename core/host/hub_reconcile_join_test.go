@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func TestReconcileReturnsOnlyAfterItsRetiredSessionExits(t *testing.T) {
 	}
 	h.stopBridge = func(string) error { return nil }
 
-	if _, err := h.reconciling(t.Context(), func() (contracts.Result, error) {
+	if _, err := h.reconciling(t.Context(), 0, func(context.Context) (contracts.Result, error) {
 		return contracts.Result{}, nil
 	}); err != nil {
 		t.Fatalf("reconciling = %v, want nil: a refused start belongs to reconcile, not to the command", err)

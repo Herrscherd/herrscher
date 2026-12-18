@@ -18,7 +18,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-const cloneTimeout = 10 * time.Minute
+// CloneTimeout bounds the clone of a project into the worktree of a new session.
+const CloneTimeout = 10 * time.Minute
+
+// HostRoomWait bounds the wait for a free room on a host before a session is placed or resumed there.
+const HostRoomWait = 10 * time.Minute
 
 type workspace struct {
 	path    string
@@ -110,7 +114,7 @@ func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hos
 		if hostName != "" {
 			return "", h.failure(clitext.HostErrCloneUnsupported, clitext.Params{clitext.ParamHost: hostName}, ErrCloneUnsupported)
 		}
-		cctx, cancel := context.WithTimeout(ctx, cloneTimeout)
+		cctx, cancel := context.WithTimeout(ctx, CloneTimeout)
 		dir, err := h.fg.Clone(cctx, spec, wtRoot)
 		cancel()
 		if err != nil {

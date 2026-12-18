@@ -6,7 +6,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -54,7 +53,7 @@ type coordinationVerbDeps struct {
 	operator    languageSource
 	notices     *sessionNotices
 	seedCoord   *coordinatorSlot
-	mergeMu     *sync.Mutex
+	mergeMu     *ctxMutex
 	cliMessages *clitext.Messages
 	warnings    io.Writer
 }
@@ -145,8 +144,8 @@ func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contra
 	return handle(coord, from)
 }
 
-func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot) {
-	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: &sync.Mutex{}}
+func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot, mergeMu *ctxMutex) {
+	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: mergeMu}
 	verbs.Add(sessionDelegateVerb(deps))
 	verbs.Add(sessionFanoutVerb(deps))
 	verbs.Add(sessionRouteVerb(deps))
@@ -157,13 +156,15 @@ func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cl
 }
 
 func sessionDelegateVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbDelegate).
+	return contracts.New(nsSession, verbDelegate).Bound(sessionSpawnLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionDelegate).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
 		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
+			ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
+			defer cancel()
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				agent := input.Get(paramAgent)
 				target, err := coord.Delegate(ctx, contracts.DelegateRequest{
@@ -185,12 +186,14 @@ func sessionDelegateVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 }
 
 func sessionFanoutVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbFanout).
+	return contracts.New(nsSession, verbFanout).Bound(sessionSpawnLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionFanout).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
 		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
+			ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
+			defer cancel()
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				spawned, err := coord.FanOut(ctx, contracts.FanOutRequest{
 					FromSession: from, ToAgent: input.Get(paramAgent), Tasks: input.Rest, Role: input.Get(paramRole),
@@ -248,13 +251,17 @@ func sessionSealVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 }
 
 func sessionMergeVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbMerge).
+	return contracts.New(nsSession, verbMerge).Bound(sessionMergeLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionMerge).
 		Param(paramWorker, clitext.CmdParamSessionCoordWorker, true).
 		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
+			ctx, cancel := context.WithTimeout(ctx, sessionMergeLimit)
+			defer cancel()
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
-				deps.mergeMu.Lock()
+				if err := deps.mergeMu.LockContext(ctx); err != nil {
+					return "", wrapHost(deps.messages, err, msgCoordinationMergeRefused, nil)
+				}
 				lead, err := coord.Merge(ctx, contracts.MergeRequest{FromSession: from, Worker: input.Get(paramWorker)})
 				deps.mergeMu.Unlock()
 				if err != nil {

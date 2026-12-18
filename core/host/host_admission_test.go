@@ -155,6 +155,28 @@ func TestCheckProjectRefusesBeforeAnyPlaceIsTaken(t *testing.T) {
 	}
 }
 
+func TestWaitAdmissionEndsAtTheWaitLimitWhenTheBinaryCheckHangs(t *testing.T) {
+	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
+	p.waitLimit, p.pollInterval = 30*time.Millisecond, time.Hour
+	p.binaryVerifier = func(ctx context.Context, _ runner.SSH, _, _ string) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	answered := make(chan error, 1)
+	go func() {
+		_, err := p.awaitRoom(t.Context(), "build1")
+		answered <- err
+	}()
+	select {
+	case err := <-answered:
+		if !errors.Is(err, errHostWaitLimit) {
+			t.Fatalf("a binary check that hangs must end the wait at its limit, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the wait for a room outlived its limit while the binary check hung")
+	}
+}
+
 func TestWaitingEndsWithTheLastRealAttempt(t *testing.T) {
 	if err := withLastAttempt(errHostWaitLimit, nil); !errors.Is(err, errHostWaitLimit) || errors.Is(err, errHostFull) {
 		t.Fatalf("a wait that never tried a room must name only the limit, got %v", err)

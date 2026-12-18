@@ -24,7 +24,7 @@ const (
 	paramUnder          = "under"
 	paramChannel        = "channel-id"
 	paramParent         = "parent"
-	handoffBriefTimeout = "10m"
+	handoffBriefWait    = 10 * time.Minute
 	shellSafeChars      = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:=+-"
 	handoffAgentPerHour = 3
 	handoffWindow       = time.Hour
@@ -109,7 +109,7 @@ type handoffBrief func(ctx context.Context, source string) (string, error)
 
 func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) handoffBrief {
 	return func(ctx context.Context, source string) (string, error) {
-		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefTimeout}}
+		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefWait.String()}}
 		return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger)
 	}
 }
@@ -189,7 +189,7 @@ func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
 }
 
 func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbHandoff).
+	return contracts.New(nsSession, verbHandoff).Bound(handoffLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionHandoff).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
@@ -201,7 +201,11 @@ func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
 		Param("account", clitext.CmdParamSessionHandoffAccount, false).
 		Param(paramUnder, clitext.CmdParamSessionHandoffUnder, false).
 		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false).
-		Do(cli.Handler(deps.run))
+		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
+			ctx, cancel := context.WithTimeout(ctx, handoffLimit)
+			defer cancel()
+			return deps.run(ctx, input)
+		}))
 }
 
 func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, error) {

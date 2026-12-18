@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -20,12 +21,12 @@ func TestRunThenReconcileHoldsDispatchLockInRunAndInReconcileBridging(t *testing
 		dispatchFreeDuringBridge = append(dispatchFreeDuringBridge, dispatchFree(h))
 		return errBridgeRefusedStart
 	}
-	run := func() (contracts.Result, error) {
+	run := func(context.Context) (contracts.Result, error) {
 		dispatchFreeDuringRun = append(dispatchFreeDuringRun, dispatchFree(h))
 		return contracts.Result{}, nil
 	}
 
-	if _, err := h.reconciling(t.Context(), run); err != nil {
+	if _, err := h.reconciling(t.Context(), 0, run); err != nil {
 		t.Fatalf("reconciling = %v, want nil", err)
 	}
 	if len(dispatchFreeDuringRun) != 1 {

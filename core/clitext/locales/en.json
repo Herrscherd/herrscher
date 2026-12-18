@@ -2200,7 +2200,7 @@
   {
     "id": "cli.help.param.session.seed.timeout",
     "description": "Help of the --timeout param of the command session seed",
-    "other": "cap this turn (Go duration, e.g. 30m); default HERRSCHER_SEED_TIMEOUT then 120s"
+    "other": "cap this turn (Go duration, e.g. 90s, at most 30m0s); default HERRSCHER_SEED_TIMEOUT then 120s"
   },
   {
     "id": "cli.help.param.session.send.text",

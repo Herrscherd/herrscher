@@ -10,12 +10,19 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
+)
+
+const (
+	provisionRemoteLimit = 5 * time.Minute
+	provisionLimit       = manager.ServiceBuildTimeout + provisionRemoteLimit
 )
 
 type hostRunner interface {
@@ -72,7 +79,7 @@ func capture(ctx context.Context, run hostRunner, argv ...string) (string, error
 		if msg == "" {
 			msg = err.Error()
 		}
-		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg}
+		return "", &remoteStepError{Step: argv[0], Where: run.Describe(), Msg: msg, Cause: ctx.Err()}
 	}
 	return stdout.String(), nil
 }
@@ -117,27 +124,68 @@ func verifyCopiedBinary(ctx context.Context, run hostRunner, name, bin, want str
 	return nil
 }
 
+type remoteTarget struct {
+	goos, goarch, home string
+}
+
+func probeRemoteTarget(ctx context.Context, run hostRunner, host state.Host) (remoteTarget, error) {
+	unameOut, err := capture(ctx, run, "uname", "-sm")
+	if err != nil {
+		return remoteTarget{}, err
+	}
+	goos, goarch, err := platformFromUname(unameOut)
+	if err != nil {
+		return remoteTarget{}, fmt.Errorf("%s: %w", host.Name, err)
+	}
+	homeOut, err := capture(ctx, run, "pwd")
+	if err != nil {
+		return remoteTarget{}, err
+	}
+	home := strings.TrimSpace(homeOut)
+	if home == "" {
+		return remoteTarget{}, &remoteHomeUnresolvedError{Host: host.Name}
+	}
+	return remoteTarget{goos: goos, goarch: goarch, home: home}, nil
+}
+
+func copyStaged(ctx context.Context, run hostRunner, staged, incoming string) error {
+	copied := run.Copy(ctx, staged, incoming)
+	var cpErr bytes.Buffer
+	copied.Stderr = &cpErr
+	if err := copied.Run(); err != nil {
+		msg := strings.TrimSpace(cpErr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return &copyError{Where: run.Describe(), Msg: msg, Cause: ctx.Err()}
+	}
+	return nil
+}
+
+func installStaged(ctx context.Context, run hostRunner, host state.Host, staged, digest, binDir, bin string) error {
+	incoming := binDir + "/herrscher.incoming"
+	if err := copyStaged(ctx, run, staged, incoming); err != nil {
+		return err
+	}
+	if err := verifyCopiedBinary(ctx, run, host.Name, incoming, digest); err != nil {
+		return err
+	}
+	if _, err := capture(ctx, run, "chmod", "+x", incoming); err != nil {
+		return err
+	}
+	_, err := capture(ctx, run, "mv", "-f", incoming, bin)
+	return err
+}
+
 func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
 	if src == "" {
 		return host, &noSourceCheckoutError{Host: host.Name}
 	}
-	unameOut, err := capture(ctx, run, "uname", "-sm")
+	target, err := probeRemoteTarget(ctx, run, host)
 	if err != nil {
 		return host, err
 	}
-	goos, goarch, err := platformFromUname(unameOut)
-	if err != nil {
-		return host, fmt.Errorf("%s: %w", host.Name, err)
-	}
-	homeOut, err := capture(ctx, run, "pwd")
-	if err != nil {
-		return host, err
-	}
-	home := strings.TrimSpace(homeOut)
-	if home == "" {
-		return host, &remoteHomeUnresolvedError{Host: host.Name}
-	}
-	binDir := home + "/.herrscher/bin"
+	binDir := target.home + "/.herrscher/bin"
 	bin := binDir + "/herrscher"
 	if _, captureErr := capture(ctx, run, "mkdir", "-p", binDir); captureErr != nil {
 		return host, captureErr
@@ -149,35 +197,21 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 	}
 	defer func() { logCleanup(os.RemoveAll(stage)) }()
 	staged := filepath.Join(stage, "herrscher")
-	if buildErr := service.BuildFor(ctx, cliMessages, clitext.CallerLanguage(ctx, lang), src, staged, goos, goarch); buildErr != nil {
+	if buildErr := service.BuildFor(ctx, cliMessages, clitext.CallerLanguage(ctx, lang), src, staged, target.goos, target.goarch); buildErr != nil {
 		return host, buildErr
 	}
-
 	stagedDigest, err := runner.FileSHA256(staged)
 	if err != nil {
 		return host, err
 	}
-	copied := run.Copy(ctx, staged, bin)
-	var cpErr bytes.Buffer
-	copied.Stderr = &cpErr
-	if err = copied.Run(); err != nil {
-		msg := strings.TrimSpace(cpErr.String())
-		if msg == "" {
-			msg = err.Error()
-		}
-		return host, &copyError{Where: run.Describe(), Msg: msg}
-	}
-	if verifyErr := verifyCopiedBinary(ctx, run, host.Name, bin, stagedDigest); verifyErr != nil {
-		return host, verifyErr
-	}
-	if _, err = capture(ctx, run, "chmod", "+x", bin); err != nil {
+	if err := installStaged(ctx, run, host, staged, stagedDigest, binDir, bin); err != nil {
 		return host, err
 	}
 	if _, err := capture(ctx, run, bin, "--help"); err != nil {
 		return host, wrapHost(messages, err, msgProvisionSmoke, map[string]any{"Host": host.Name})
 	}
 
-	host.Bin, host.GOOS, host.GOARCH, host.BinSHA256 = bin, goos, goarch, stagedDigest
+	host.Bin, host.GOOS, host.GOARCH, host.BinSHA256 = bin, target.goos, target.goarch, stagedDigest
 	host.Version = service.SourceVersion(ctx, src)
 	return host, nil
 }

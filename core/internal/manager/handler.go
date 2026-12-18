@@ -97,15 +97,15 @@ func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 	return worktrees, workspaceRoot, nil
 }
 
-const (
-	mcpOperationTimeout = 2 * time.Minute
-	mcpRollbackTimeout  = 2 * time.Minute
-)
+// MCPOperationTimeout bounds one MCP change, from the wait for its slot to the refresh of the sessions it touches.
+const MCPOperationTimeout = 2 * time.Minute
+
+const mcpRollbackTimeout = 2 * time.Minute
 
 func (h *Handler) mcpOperationContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	budget := h.mcpBudget
 	if budget == 0 {
-		budget = mcpOperationTimeout
+		budget = MCPOperationTimeout
 	}
 	return context.WithTimeout(ctx, budget)
 }

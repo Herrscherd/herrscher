@@ -190,7 +190,7 @@
   {
     "id": "command.socket_dial",
     "description": "Le socket de commandes existe mais son démon refuse ou coupe la connexion, Path nomme ce socket, Detail porte la cause",
-    "other": "socket de commandes {{.Path}} : le démon a refusé ou coupé la connexion : {{.Detail}}"
+    "other": "socket de commandes {{.Path}} : le démon a refusé ou coupé la connexion"
   },
   {
     "id": "compaction.at",

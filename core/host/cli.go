@@ -108,14 +108,6 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return mountNative(reg, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func treeName(text string, failures *[]error) contracts.Name {
-	name, err := contracts.ParseName(text)
-	if err != nil {
-		*failures = append(*failures, err)
-	}
-	return name
-}
-
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
 	for _, node := range nodes {
 		if err := reg.Mount(contracts.Native(), node); err != nil {

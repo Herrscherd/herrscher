@@ -6,6 +6,15 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+// TreeName parses text as the name of a command tree node, and records in failures the refusal of an invalid one.
+func TreeName(text string, failures *[]error) contracts.Name {
+	name, err := contracts.ParseName(text)
+	if err != nil {
+		*failures = append(*failures, err)
+	}
+	return name
+}
+
 // Declared collects the commands of one declaration block and the errors of the refused ones.
 type Declared struct {
 	cmds []contracts.Cmd

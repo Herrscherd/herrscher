@@ -135,8 +135,8 @@ const (
 func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
-		treeName(modelsFamily, &failures), contracts.RoleViewer,
-		contracts.Leaf(treeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,
+		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			entries, err := listCatalog(input.Bool(modelsParamAll), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
 			if err != nil {
 				return contracts.Result{}, err
@@ -148,7 +148,7 @@ func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 		}).Sessions(contracts.SessionReads).
 			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
 			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),
-		contracts.Leaf(treeName(modelsRefreshName, &failures), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		contracts.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			ctx, cancel := context.WithTimeout(ctx, modelsRefreshLimit)
 			defer cancel()
 			return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))

@@ -116,6 +116,9 @@ func (p *fakeOAuthProvider) revoke(writer http.ResponseWriter, request *http.Req
 	if p.holdRevoke != nil {
 		p.holdRevoke(request.Context())
 	}
+	if request.Context().Err() != nil {
+		panic(http.ErrAbortHandler)
+	}
 	if p.revokeRefused {
 		writer.WriteHeader(http.StatusInternalServerError)
 		return

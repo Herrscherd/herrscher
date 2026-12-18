@@ -8,7 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
@@ -125,4 +127,16 @@ func whoamiPersonOf(store *state.State, principal authz.Principal) (string, stri
 	}
 	found, _ := store.FindPerson(personID)
 	return personID, found.Name
+}
+
+const whoamiName = "whoami"
+
+func whoamiNode(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.LeafNode, error) {
+	name, err := contracts.ParseName(whoamiName)
+	if err != nil {
+		return contracts.LeafNode{}, err
+	}
+	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		return cli.Data(whoamiDaemonOut(ctx, cliMessages, lang(), in.JSON, store))
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Stewards(contracts.SessionAll), nil
 }

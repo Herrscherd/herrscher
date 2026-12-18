@@ -341,14 +341,6 @@ func limitOf(raw string, fallback int) int {
 	return fallback
 }
 
-func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("whoami").Reads().
-		Help(clitext.CmdHelpIdentity).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(whoamiDaemonOut(ctx, cliMessages, lang(), in.JSON, store))
-		})
-}
-
 func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry) (contracts.Cmd, error) {
 	return contracts.New("commands").Reads().
 		Help(clitext.CmdHelpCommands).

@@ -70,18 +70,19 @@ func (w hostWatch) run(ctx context.Context) {
 }
 
 func (w hostWatch) round(ctx context.Context) {
-	for _, host := range w.store.SnapshotHosts() {
+	hosts := w.store.SnapshotHosts()
+	for i := range hosts {
 		if ctx.Err() != nil {
 			return
 		}
-		w.check(ctx, host)
+		w.check(ctx, &hosts[i])
 	}
 }
 
-func (w hostWatch) check(ctx context.Context, host state.Host) {
+func (w hostWatch) check(ctx context.Context, host *state.Host) {
 	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
 	defer cancel()
-	reachable := w.reach(probeCtx, host)
+	reachable := w.reach(probeCtx, *host)
 	if ctx.Err() != nil {
 		return
 	}
@@ -136,7 +137,8 @@ func (w *quotaWatch) run(ctx context.Context) {
 }
 
 func (w *quotaWatch) observe(readings []usage.AccountLimits) {
-	for _, reading := range readings {
+	for i := range readings {
+		reading := &readings[i]
 		if reading.Status != usage.LimitsReady {
 			continue
 		}
@@ -154,7 +156,7 @@ func (w *quotaWatch) observe(readings []usage.AccountLimits) {
 	}
 }
 
-func quotaNotice(reading usage.AccountLimits, limit contracts.Limit) contracts.Notice {
+func quotaNotice(reading *usage.AccountLimits, limit contracts.Limit) contracts.Notice {
 	account := reading.Account
 	if account == "" {
 		account = reading.Vendor

@@ -66,19 +66,19 @@ func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {
 	watch := newQuotaWatch(nil, notices)
 	reset := time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC)
 	low := usage.AccountLimits{
-		Vendor:  "claude",
+		Vendor:  "vendora",
 		Account: "main",
 		Status:  usage.LimitsReady,
 		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 95, ResetsAt: reset}},
 	}
 	nextWindow := usage.AccountLimits{
-		Vendor:  "claude",
+		Vendor:  "vendora",
 		Account: "main",
 		Status:  usage.LimitsReady,
 		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 92, ResetsAt: reset.Add(5 * time.Hour)}},
 	}
 	belowThreshold := usage.AccountLimits{
-		Vendor:  "claude",
+		Vendor:  "vendora",
 		Account: "main",
 		Status:  usage.LimitsReady,
 		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 89, ResetsAt: reset.Add(10 * time.Hour)}},
@@ -104,7 +104,7 @@ func TestQuotaLowIgnoresReadingsThatAreNotReady(t *testing.T) {
 	notices, got := recordedNotices()
 	watch := newQuotaWatch(nil, notices)
 	stale := usage.AccountLimits{
-		Vendor: "claude",
+		Vendor: "vendora",
 		Status: usage.LimitsStatus(0),
 		Limits: []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 99}},
 	}

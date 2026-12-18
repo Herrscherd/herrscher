@@ -33,10 +33,10 @@ because a remote host has no scratch folder to give it.
 
 The new project is announced to every gateway of the session, so a chat room
 remembers it for the next sessions it opens. The announcement waits for the turn
-in progress to end. It reaches only a session that is running, and it shares a
-queue of 32 events with the compaction notes: when that queue is full the
-announcement is dropped with a warning in the daemon's log, and the room keeps
-its earlier project until the next change.
+in progress to end. It reaches only a session that is running. Each path of the
+announcement goes through a queue of 32 events shared with the compaction notes:
+when one of those queues is full, the copy on that path is dropped with a warning
+in the daemon's log, and the room keeps its earlier project until the next change.
 
 A session that adopts a conversation of its one gateway (`--gateways telegram`)
 is announced in that conversation: its banner and its account notice go through

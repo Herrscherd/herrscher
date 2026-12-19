@@ -317,8 +317,7 @@ func TestProjectableMemoryRecallResolvesEachLinkTargetOnce(t *testing.T) {
 	}
 }
 
-func TestProjectableMemoryRecallBoundsLinkLookups(t *testing.T) {
-	const targets = maxLinkLookups + 44
+func overLinkedProject(targets int) map[string]contracts.Node {
 	var links []contracts.Link
 	nodes := make(map[string]contracts.Node)
 	for i := range targets {
@@ -327,9 +326,23 @@ func TestProjectableMemoryRecallBoundsLinkLookups(t *testing.T) {
 		links = append(links, contracts.Link{To: key, Rel: "has"})
 	}
 	nodes[projectKey] = contracts.Node{Key: projectKey, Kind: contracts.KindProject, Links: links}
-	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: nodes}}
+	return nodes
+}
 
-	sg, err := ProjectableMemory(testLogger(), mem).Recall(context.Background(), projectKey, 0)
+func linkBoundWarning(logs *bytes.Buffer) []string {
+	for line := range strings.Lines(logs.String()) {
+		if strings.Contains(line, "link resolution bound reached") {
+			return strings.Fields(line)
+		}
+	}
+	return nil
+}
+
+func TestProjectableMemoryRecallBoundsLinkLookupsAndWarns(t *testing.T) {
+	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: overLinkedProject(maxLinkLookups + 44)}}
+	var logs bytes.Buffer
+
+	sg, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), mem).Recall(context.Background(), projectKey, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,6 +351,24 @@ func TestProjectableMemoryRecallBoundsLinkLookups(t *testing.T) {
 	}
 	if got := len(sg.Edges); got != maxLinkLookups {
 		t.Fatalf("edges = %d, want the first %d targets, the others dropped past the bound", got, maxLinkLookups)
+	}
+	if fields := linkBoundWarning(&logs); !slices.Contains(fields, "root="+projectKey) || !slices.Contains(fields, "dropped_links=44") {
+		t.Fatalf("log = %q, want a warning naming the root and the 44 dropped links", logs.String())
+	}
+}
+
+func TestProjectableMemoryRecallUnderTheLinkBoundDoesNotWarn(t *testing.T) {
+	var logs bytes.Buffer
+
+	sg, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), keyedMemory{nodes: overLinkedProject(maxLinkLookups)}).Recall(context.Background(), projectKey, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(sg.Edges); got != maxLinkLookups {
+		t.Fatalf("edges = %d, want all %d kept", got, maxLinkLookups)
+	}
+	if fields := linkBoundWarning(&logs); fields != nil {
+		t.Fatalf("log = %q, want no warning when no link is dropped", logs.String())
 	}
 }
 
@@ -571,59 +602,29 @@ func TestProjectableMemorySearchResolvesASharedTargetOnceAcrossBatches(t *testin
 }
 
 func TestProjectableMemorySearchBoundsLinkLookupsForTheWholeSearch(t *testing.T) {
-	const targets = maxLinkLookups + 44
-	var links []contracts.Link
-	nodes := make(map[string]contracts.Node)
-	for i := range targets {
-		key := fmt.Sprintf("projects/p/notes/%03d", i)
-		nodes[key] = contracts.Node{Key: key, Kind: contracts.KindProject, Title: "note"}
-		links = append(links, contracts.Link{To: key, Rel: "has"})
-	}
-	nodes[projectKey] = contracts.Node{Key: projectKey, Kind: contracts.KindProject, Links: links}
+	const visibleNote = "projects/p/notes/v"
+	nodes := overLinkedProject(maxLinkLookups + 44)
 	nodes[archivedOld] = archivedSkill(archivedOld)
 	nodes[archivedLate] = archivedSkill(archivedLate)
-	nodes["projects/p/notes/v"] = contracts.Node{Key: "projects/p/notes/v", Kind: contracts.KindProject, Title: "v"}
-	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: nodes, order: []string{projectKey, archivedOld, archivedLate, "projects/p/notes/v"}}}
+	nodes[visibleNote] = contracts.Node{Key: visibleNote, Kind: contracts.KindProject, Title: "v"}
+	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: nodes, order: []string{visibleNote, archivedOld, projectKey, archivedLate}}}
 	var logs bytes.Buffer
 
 	hits, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), mem).Search(context.Background(), contracts.Query{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := keysOf(hits), []string{projectKey, "projects/p/notes/v"}; !slices.Equal(got, want) {
+	if got, want := keysOf(hits), []string{visibleNote, projectKey}; !slices.Equal(got, want) {
 		t.Fatalf("searched %v, want %v", got, want)
 	}
 	if got := len(mem.recalls); got != maxLinkLookups {
 		t.Fatalf("raw recalls = %d, want %d: the bound counts the whole search, not each batch", got, maxLinkLookups)
 	}
-	if got := len(hits[0].Links); got != maxLinkLookups {
-		t.Fatalf("root keeps %d links, want the first %d", got, maxLinkLookups)
+	if got := len(hits[1].Links); got != maxLinkLookups {
+		t.Fatalf("%s keeps %d links, want the first %d", projectKey, got, maxLinkLookups)
 	}
-	if out := logs.String(); !strings.Contains(out, "root="+projectKey) || !strings.Contains(out, "dropped_links=44") {
-		t.Fatalf("log = %q, want a warning naming the root and the 44 dropped links", out)
-	}
-}
-
-func TestProjectableMemoryRecallWarnsWhenTheLinkBoundDropsLinks(t *testing.T) {
-	const targets = maxLinkLookups + 44
-	var links []contracts.Link
-	nodes := make(map[string]contracts.Node)
-	for i := range targets {
-		key := fmt.Sprintf("projects/p/notes/%03d", i)
-		nodes[key] = contracts.Node{Key: key, Kind: contracts.KindProject, Title: "note"}
-		links = append(links, contracts.Link{To: key, Rel: "has"})
-	}
-	nodes[projectKey] = contracts.Node{Key: projectKey, Kind: contracts.KindProject, Links: links}
-	var logs bytes.Buffer
-
-	sg, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), keyedMemory{nodes: nodes}).Recall(context.Background(), projectKey, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(sg.Edges); got != maxLinkLookups {
-		t.Fatalf("edges = %d, want %d", got, maxLinkLookups)
-	}
-	if out := logs.String(); !strings.Contains(out, "root="+projectKey) || !strings.Contains(out, "dropped_links=44") {
-		t.Fatalf("log = %q, want a warning naming the root and the 44 dropped links", out)
+	fields := linkBoundWarning(&logs)
+	if !slices.Contains(fields, "root="+projectKey) || !slices.Contains(fields, "dropped_links=44") {
+		t.Fatalf("log = %q, want a warning naming %s, the node whose links were dropped, and the 44 dropped links", logs.String(), projectKey)
 	}
 }

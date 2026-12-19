@@ -67,11 +67,7 @@ type Options struct {
 	// vendor's prompt cache reuses the stable part. False keeps the historical order,
 	// memory first.
 	StablePrefix bool
-	// Scope decides which memory project a session's conversation is actually
-	// about, on its first prompt. It is injected because the answer lives in the
-	// store and the bridge package holds no memory of its own, which is also
-	// what lets the turn driver be tested without one. Nil never settles
-	// anything, and neither does a session whose project a human already chose.
+	// Scope settles, on a session's first prompt, which memory project its conversation is about.
 	Scope    ScopeResolver
 	CanPin   func(project string) bool
 	Governed func(project string) bool

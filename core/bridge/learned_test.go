@@ -66,6 +66,10 @@ func (m recallMemory) Recall(context.Context, string, int) (contracts.Subgraph, 
 	return contracts.Subgraph{Nodes: m.nodes}, nil
 }
 
+func (m recallMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+	return m.nodes, nil
+}
+
 func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
 	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
 	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
@@ -87,6 +91,30 @@ func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
 	want := []string{"projects/p/skills/deploy", "projects/p"}
 	if strings.Join(keys, ",") != strings.Join(want, ",") {
 		t.Fatalf("recalled %v, want %v", keys, want)
+	}
+}
+
+func TestProjectableMemorySearchLeavesOutWhatTheProjectionRejects(t *testing.T) {
+	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
+	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
+	mem := ProjectableMemory(recallMemory{nodes: []contracts.Node{
+		learnedNode("agents/alpha/skills/deploy", "Private", " "),
+		archived,
+		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
+		{Key: "projects/p", Kind: contracts.KindProject, Title: "p"},
+	}})
+
+	hits, err := mem.Search(context.Background(), contracts.Query{Text: "deploy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, node := range hits {
+		keys = append(keys, node.Key)
+	}
+	want := []string{"projects/p/skills/deploy", "projects/p"}
+	if strings.Join(keys, ",") != strings.Join(want, ",") {
+		t.Fatalf("searched %v, want %v", keys, want)
 	}
 }
 
@@ -207,7 +235,7 @@ func TestRenderSkillRefusesWhatMustNotBeProjected(t *testing.T) {
 		{"a space in the tail", contracts.Node{Key: "agents/a/skills/x y", Kind: contracts.KindSkill, Body: "b"}, false},
 		{"a control character in the tail", contracts.Node{Key: "agents/a/skills/x\x01y", Kind: contracts.KindSkill, Body: "b"}, false},
 		{"a delete character in the tail", contracts.Node{Key: "agents/a/skills/x\x7fy", Kind: contracts.KindSkill, Body: "b"}, false},
-		{"a slash ending the key", contracts.Node{Key: "agents/a/skills/x/", Kind: contracts.KindSkill, Body: "b"}, false},
+		{"an empty tail because the key ends with a slash", contracts.Node{Key: "agents/a/skills/x/", Kind: contracts.KindSkill, Body: "b"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -50,7 +50,7 @@ type projectableMemory struct {
 	contracts.Memory
 }
 
-// ProjectableMemory is the memory an orchestrator recalls from: the skills IsProjectedSkill rejects are left out of every recall, so the orchestrator's de-duplication never keeps one of them over a projectable skill of the same name.
+// ProjectableMemory is the memory an orchestrator recalls from and searches: the skills IsProjectedSkill rejects are left out of every recall and search, so the orchestrator's de-duplication never keeps one of them over a projectable skill of the same name.
 func ProjectableMemory(mem contracts.Memory) contracts.Memory {
 	if mem == nil {
 		return nil
@@ -63,8 +63,20 @@ func (m projectableMemory) Recall(ctx context.Context, key string, depth int) (c
 	if err != nil {
 		return subgraph, err
 	}
-	subgraph.Nodes = slices.DeleteFunc(slices.Clone(subgraph.Nodes), unprojectableSkill)
+	subgraph.Nodes = projectableNodes(subgraph.Nodes)
 	return subgraph, nil
+}
+
+func (m projectableMemory) Search(ctx context.Context, q contracts.Query) ([]contracts.Node, error) {
+	nodes, err := m.Memory.Search(ctx, q)
+	if err != nil {
+		return nodes, err
+	}
+	return projectableNodes(nodes), nil
+}
+
+func projectableNodes(nodes []contracts.Node) []contracts.Node {
+	return slices.DeleteFunc(slices.Clone(nodes), unprojectableSkill)
 }
 
 func unprojectableSkill(node contracts.Node) bool {
@@ -136,7 +148,7 @@ func IsProjectedSkill(node contracts.Node) bool {
 	}
 	name := skillName(node)
 	return strings.TrimSpace(node.Body) != "" && name != "" && name != "." && name != ".." &&
-		!strings.ContainsAny(name, `/\`) && !strings.ContainsFunc(name, unsafeInName)
+		!strings.ContainsRune(name, '\\') && !strings.ContainsFunc(name, unsafeInName)
 }
 
 func isLiveSkillState(state string) bool {

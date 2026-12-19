@@ -537,12 +537,12 @@ skills, one row each:
     configured roots, and keeps the first skill of each name, so an installed skill hides a configured root
     of the same name.
   - an archived learned skill, or one with an empty body, or one whose last segment cannot name a folder
-    (empty, `.`, `..`, or containing `/`, `\`, a space or a control character), is never offered, and it
+    (empty, `.`, `..`, or containing `\`, a space or a control character), is never offered, and it
     does not count as a learned skill at all: every local orchestrator, whether a session seed or a bridge,
-    recalls from a memory that leaves it out, so the orchestrator's choice of one skill per name never keeps
-    it over a shared skill of the same name. The projection and this list apply that same rule. A remote
-    orchestrator receives no memory from herrscher, so its recall is not filtered here; its learned skills
-    still pass through the projection's check before they are written.
+    recalls and searches a memory that leaves it out, so the orchestrator's choice of one skill per name never
+    keeps it over a shared skill of the same name. The projection and this list apply that same rule. A remote
+    orchestrator receives no memory from herrscher, so its recall and search are not filtered here; its learned
+    skills still pass through the projection's check before they are written.
 
   A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
   builds, not what such a backend loads. The list does not see the skills of the working repository: one of

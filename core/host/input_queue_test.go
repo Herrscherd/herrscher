@@ -35,6 +35,7 @@ func TestInputQueueKeepsAWakeupWhileMessagesRemain(t *testing.T) {
 	q := newInputQueue(4)
 	q.push(t.Context(), inputFrame("leo", "un"), nil)
 	q.push(t.Context(), inputFrame("leo", "deux"), nil)
+	<-q.wakeup()
 	q.take()
 	select {
 	case <-q.wakeup():

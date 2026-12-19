@@ -99,6 +99,10 @@ type MCPWeight struct {
 func (s *State) SnapshotMCPServers() []MCPServer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.sortedMCPServersLocked()
+}
+
+func (s *State) sortedMCPServersLocked() []MCPServer {
 	servers := append([]MCPServer(nil), s.MCPServers...)
 	slices.SortFunc(servers, func(a, b MCPServer) int {
 		return cmp.Compare(a.Name, b.Name)

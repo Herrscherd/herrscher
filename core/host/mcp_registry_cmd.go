@@ -146,11 +146,10 @@ type mcpListEntry struct {
 }
 
 func (r mcpRegistry) listEntries() []mcpListEntry {
-	_, defaults := r.store.MCPUseSnapshot()
+	listing := r.store.MCPListingSnapshot()
 	var entries []mcpListEntry
-	servers := r.store.SnapshotMCPServers()
-	for idx := range servers {
-		entries = append(entries, mcpListEntry{MCPServer: servers[idx], DefaultUse: slices.Contains(defaults, servers[idx].Name)})
+	for idx := range listing.Servers {
+		entries = append(entries, mcpListEntry{MCPServer: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, listing.Servers[idx].Name)})
 	}
 	return entries
 }
@@ -408,16 +407,16 @@ func (r mcpRegistry) transportFailure(err error) error {
 
 func (r mcpRegistry) list() string {
 	text := r.text()
-	servers := r.store.SnapshotMCPServers()
+	listing := r.store.MCPListingSnapshot()
+	servers := listing.Servers
 	if len(servers) == 0 {
 		return text.Text(clitext.MCPListNone, nil)
 	}
-	agentUses, defaults := r.store.MCPUseSnapshot()
 	var body strings.Builder
 	for idx := range servers {
-		r.writeServerLines(&body, text, servers[idx], agentUses, defaults)
+		r.writeServerLines(&body, text, servers[idx], listing.AgentUse, listing.Defaults)
 	}
-	_, _ = body.WriteString(r.weightTotals(text, servers, agentUses, defaults))
+	_, _ = body.WriteString(r.weightTotals(text, servers, listing.AgentUse, listing.Defaults))
 	return strings.TrimSuffix(body.String(), "\n")
 }
 

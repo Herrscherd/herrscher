@@ -61,7 +61,7 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	if err != nil {
 		return "", err
 	}
-	servers, selection, err := weightServers(found, req.role)
+	servers, selection, err := weightServers(found, declared, req.role)
 	if err != nil {
 		return "", localizedMCPProfileError(cliMessages, lang, req.agent, err)
 	}
@@ -74,8 +74,8 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	return renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection), nil
 }
 
-func weightServers(found agent.Agent, role string) ([]agent.MCPServer, agent.MCPSelection, error) {
-	selection, err := found.SelectMCP(role)
+func weightServers(found agent.Agent, declared []agent.MCPServer, role string) ([]agent.MCPServer, agent.MCPSelection, error) {
+	selection, err := found.SelectMCPFrom(role, declared)
 	if err != nil {
 		return nil, agent.MCPSelection{}, err
 	}

@@ -133,9 +133,6 @@ func sessionArgs() map[string]string {
 		"session issue show":         paramName,
 		"session issue open":         paramName,
 		"session issue comment":      paramName,
-		"approve ask":                paramSession,
-		"approve mode":               paramSession,
-		"approve rules":              paramSession,
 		"connection revoke":          paramSession,
 	}
 }

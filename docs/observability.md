@@ -180,6 +180,25 @@ daemon cannot be reached. An unreachable daemon is reported on stderr with the
 socket it was looked for, so a stopped daemon reads as a finding rather than a
 silent failure.
 
+## Notices of the daemon's own processes
+
+A bridge that ends by itself, by a signal or a failing exit, publishes one
+`unexpected` notice on the events socket, with its session. When the bridge was
+killed with SIGKILL and the kernel counted an out-of-memory kill in its cgroup
+(`oom_kill` in `memory.events`) between the start and the end of the run, the
+notice carries a memory ceiling code instead. `CodeMemoryCeilingLimit` (`Name` and
+`Limit`, in bytes) when the cgroup's `memory.max` is finite; `CodeMemoryCeiling`
+(`Name` only) when it is not, because the daemon sets no memory ceiling of its
+own and names none. A SIGKILL with no counted OOM kill, such as a manual kill or
+earlyoom, keeps the ordinary exit notice, which is `unexpected` with its detail.
+
+The count belongs to the cgroup, not to the bridge: an OOM kill of another process
+in the same unit during the same run is counted too. The check applies only to a
+bridge the daemon runs on its own machine. A session on another host is started
+over ssh, so the process the daemon measures is the local ssh client, whose cgroup
+is the daemon's: such a session keeps the ordinary exit notice. A tool process that
+dies inside a bridge is not seen by the daemon: only the bridge's own end is.
+
 ## Condensed tool output, through rtk
 
 The switch, its default and its risks, next to the other reductions, are in [Context tokens](context.md#2-condense-bash-output-with-rtk).

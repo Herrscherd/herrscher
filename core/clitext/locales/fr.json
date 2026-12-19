@@ -12490,5 +12490,50 @@
     "id": "cli.usage.forge.verbs",
     "description": "Ligne d'usage : les verbes forge",
     "other": "dépôts de projet vus depuis le forge, sans session"
+  },
+  {
+    "id": "cli.help.cmd.approve.quiet",
+    "description": "Aide de la commande approve quiet",
+    "other": "affiche ou règle la plage ne pas déranger (--from, --to, à l'heure de l'hôte) et le délai de relance d'un accord (--remind) ; --from off efface la plage"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.from",
+    "description": "Aide du paramètre approve quiet --from",
+    "other": "début de la plage ne pas déranger au format HH:MM, ou off pour effacer la plage"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.to",
+    "description": "Aide du paramètre approve quiet --to",
+    "other": "fin de la plage ne pas déranger au format HH:MM, ou off pour effacer la plage"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.remind",
+    "description": "Aide du paramètre approve quiet --remind",
+    "other": "délai au bout duquel un accord resté sans réponse est relancé une fois sur les passerelles de sa session, par exemple 2m ; 0 désactive la relance"
+  },
+  {
+    "id": "cli.host.notifications",
+    "description": "Réponse d'une commande hôte, approve quiet, les réglages en vigueur ; From et To sont la plage ne pas déranger, Remind le délai de relance d'un accord, off quand rien n'est réglé",
+    "other": "ne pas déranger de {{.From}} à {{.To}}, relance d'un accord après {{.Remind}}"
+  },
+  {
+    "id": "cli.host.fault.quiet_pair",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet, une seule borne de la plage donnée)",
+    "other": "la plage est invalide avec une seule borne : donne --from et --to ensemble, ou off pour l'effacer"
+  },
+  {
+    "id": "cli.host.fault.quiet_time",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet, heure qui n'est pas HH:MM ou bornes égales), Value est la valeur donnée",
+    "other": "{{.Value}} est une heure invalide : utilise HH:MM pour chaque borne, et deux heures différentes"
+  },
+  {
+    "id": "cli.host.fault.quiet_remind",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet, délai de relance hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "{{.Value}} est un délai de relance invalide : donne 0 ou une durée de 10s à {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.quiet_session",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet appelé depuis une session)",
+    "other": "approve quiet est réservé à l'opérateur : une session ne modifie pas les réglages de notification du démon"
   }
 ]

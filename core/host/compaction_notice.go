@@ -23,9 +23,15 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 	}
 	notice, queueable := d.renderableNotice(err)
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if queueable && d.queueNotice(index, gateway, notice, d.failedFallback(trigger, notice)) {
+		if d.quiet.active() {
 			d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
 			return
+		}
+		if queueable {
+			if outcome := d.queueNotice(index, gateway, notice, d.failedFallback(trigger, notice)); outcome != noticeDropped {
+				d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
+				return
+			}
 		}
 		d.emitToGateway(ctx, index, gateway, d.stamp(event))
 	})
@@ -147,13 +153,14 @@ func isKnownNotice(notice contracts.Notice) bool {
 }
 
 type noticeDelivery struct {
-	sink     contracts.NoticeSink
-	conv     contracts.Conversation
-	lang     languageSource
-	notice   contracts.Notice
-	index    int
-	gateway  contracts.GatewaySet
-	fallback func() contracts.Event
+	sink      contracts.NoticeSink
+	conv      contracts.Conversation
+	lang      languageSource
+	notice    contracts.Notice
+	index     int
+	gateway   contracts.GatewaySet
+	fallback  func() contracts.Event
+	agreement bool
 }
 
 type relayedEvent struct {
@@ -161,6 +168,7 @@ type relayedEvent struct {
 	gateway         contracts.GatewaySet
 	event           contracts.Event
 	bypassElsewhere bool
+	notice          *contracts.Notice
 }
 
 func (d *sessionDriver) notifyGateways(notice contracts.Notice, fallback func() contracts.Event) {
@@ -184,16 +192,16 @@ func (d *sessionDriver) tellAllGateways(notice contracts.Notice) {
 		if gateway.Gateway == nil {
 			return
 		}
-		d.enqueueNotice(index, gateway, notice)
+		d.enqueueNotice(index, gateway, notice, false)
 	})
 }
 
-func (d *sessionDriver) enqueueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice) bool {
+func (d *sessionDriver) enqueueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice, agreement bool) {
 	sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
 	if !ok {
-		return false
+		return
 	}
-	return d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
+	d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway, agreement: agreement})
 }
 
 func (d *sessionDriver) tellLanguage() i18n.Language {
@@ -203,10 +211,10 @@ func (d *sessionDriver) tellLanguage() i18n.Language {
 	return i18n.English
 }
 
-func (d *sessionDriver) queueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice, fallback func() contracts.Event) bool {
+func (d *sessionDriver) queueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice, fallback func() contracts.Event) noticeSend {
 	sink, ok := gateway.Gateway.(contracts.NoticeSink)
 	if !ok {
-		return false
+		return noticeDropped
 	}
 	return d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.textLanguage(), notice: notice, index: index, gateway: gateway, fallback: fallback})
 }
@@ -215,13 +223,24 @@ func (d *sessionDriver) noticeConversation(gateway contracts.GatewaySet) contrac
 	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
 }
 
-func (d *sessionDriver) sendNoticeDelivery(delivery noticeDelivery) bool {
+type noticeSend int
+
+const (
+	noticeQueued noticeSend = iota
+	noticeHeld
+	noticeDropped
+)
+
+func (d *sessionDriver) sendNoticeDelivery(delivery noticeDelivery) noticeSend {
+	if d.quiet.holds(delivery.notice, delivery.agreement) {
+		return noticeHeld
+	}
 	select {
 	case d.notices <- delivery:
-		return true
+		return noticeQueued
 	default:
 		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
-		return false
+		return noticeDropped
 	}
 }
 
@@ -237,6 +256,9 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
+	if d.quiet.holds(delivery.notice, delivery.agreement) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), noticeTimeout)
 	defer cancel()
 	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)
@@ -248,7 +270,7 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 		return
 	}
 	logCleanup(err)
-	d.relayNotice(parent, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback()})
+	d.relayNotice(parent, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback(), notice: &delivery.notice})
 }
 
 func (d *sessionDriver) relayNotice(parent context.Context, relay relayedEvent) {
@@ -259,6 +281,9 @@ func (d *sessionDriver) relayNotice(parent context.Context, relay relayedEvent) 
 }
 
 func (d *sessionDriver) relayToGateways(event contracts.Event) {
+	if d.quiet.holdsEvent(event) {
+		return
+	}
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
 		if gateway.Gateway == nil {
 			return
@@ -274,6 +299,9 @@ func (d *sessionDriver) relayToGateways(event contracts.Event) {
 
 func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
 	if d.saidElsewhere && !relay.bypassElsewhere {
+		return
+	}
+	if d.quiet.holdsEvent(relay.event) || (relay.notice != nil && d.quiet.holds(*relay.notice, false)) {
 		return
 	}
 	d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(relay.event))

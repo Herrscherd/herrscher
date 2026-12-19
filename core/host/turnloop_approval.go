@@ -140,3 +140,12 @@ func askApprovalOn(ctx context.Context, sessions *sessionTable, session, approva
 	}
 	driver.askApproval(ctx, approvalID, req, deadline)
 }
+
+func (d *sessionDriver) remindApproval(approvalID string) {
+	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(nameParam, d.name), contracts.Text(approvalParam, approvalID)}}
+	d.eachGatewayFor(deliveryAgreement, func(index int, gateway contracts.GatewaySet) {
+		if gateway.Gateway != nil {
+			d.enqueueNotice(index, gateway, notice, true)
+		}
+	})
+}

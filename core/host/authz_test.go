@@ -100,12 +100,12 @@ func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 
 func TestASessionMayNotSpeakForAnother(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
-	h := authzHub(t, st, []string{"approve", "ask"})
+	h := authzHubOver(t, st, productionRegistry(t))
 	ctx := withSessionPrincipal(context.Background(), "revue")
-	if _, err := h.authorize(ctx, []string{"approve", "ask", "--session", "revue"}); err != nil {
+	if _, err := h.authorize(ctx, []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}); err != nil {
 		t.Fatalf("a session must ask for itself: %v", err)
 	}
-	_, err := h.authorize(ctx, []string{"approve", "ask", "--session", "release"})
+	_, err := h.authorize(ctx, []string{"approve", "ask", "--session", "release", "--tool", "Bash"})
 	if err == nil {
 		t.Fatal("a session must not open an approval in another session's name")
 	}

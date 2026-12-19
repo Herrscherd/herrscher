@@ -86,6 +86,14 @@ func (d *sessionDriver) fanOut(ctx context.Context, event contracts.Event) {
 	d.fanOutReply(ctx, event, outbox.Frame{})
 }
 
+func (d *sessionDriver) fanOutHost(ctx context.Context, event contracts.Event) {
+	if d.quiet.active() {
+		d.tapEvent(d.stamp(event))
+		return
+	}
+	d.fanOut(ctx, event)
+}
+
 func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notice) {
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
 }
@@ -100,7 +108,9 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	d.tapEvent(d.stamp(shown))
 	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
 		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
-		d.emitToGateway(ctx, index, gateway, d.stamp(d.withUnsentFiles(event, files, canSend)))
+		if !d.quiet.holdsEvent(event) {
+			d.emitToGateway(ctx, index, gateway, d.stamp(d.gatewayReply(event, files, canSend)))
+		}
 		if canSend {
 			d.sendReplyFiles(ctx, index, gateway, sender, files.Files)
 		}
@@ -147,7 +157,14 @@ func (d *sessionDriver) revet(files outbox.Frame) outbox.Frame {
 	return files
 }
 
-func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+func (d *sessionDriver) gatewayReply(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+	if d.quiet.active() && len(d.unsentNotices(files, canSend)) > 0 {
+		return event
+	}
+	return d.withUnsentFiles(event, files, canSend)
+}
+
+func (d *sessionDriver) unsentNotices(files outbox.Frame, canSend bool) []string {
 	var notices []string
 	if len(files.Refused) > 0 {
 		notices = append(notices, d.hostText(msgOutboundRefused, map[string]any{namesParam: d.noticeNames(files.Refused)}))
@@ -155,6 +172,11 @@ func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Fram
 	if !canSend && len(files.Files) > 0 {
 		notices = append(notices, d.hostText(msgOutboundUnsent, map[string]any{namesParam: d.noticeNames(fileNames(files.Files))}))
 	}
+	return notices
+}
+
+func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+	notices := d.unsentNotices(files, canSend)
 	if len(notices) == 0 {
 		return event
 	}

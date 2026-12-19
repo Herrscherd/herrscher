@@ -234,7 +234,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
-	approvals := newApprovalTable(options.Warnings).withRules(store).withLedger(store).withMessages(messages, options.languageSource())
+	approvals := newApprovalTable(options.Warnings).withRules(store).withLedger(store).withNotifications(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
 	options.usage = newUsageSource(messages, partDir, log)
@@ -255,7 +255,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
-	sessions.ledger = newOperatorPostLedger(partDir)
+	sessions.quiet = noticeGate{store: store, now: time.Now}
+	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
@@ -282,7 +283,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
 	sessions.gateways = gws
-	notices := newGatewayNotices(gws, sessions.notices)
+	notices := newGatewayNotices(gws, sessions.notices).withQuiet(sessions.quiet)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)
 	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: sessions.tellGateways, relay: sessions.relayToGateways})

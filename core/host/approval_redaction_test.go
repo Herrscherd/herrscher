@@ -42,12 +42,14 @@ func redactionHub(t *testing.T) *hub {
 		optionalNoopCommand([]string{"agent", "create"}, "name", "mcp", "cmd"),
 		optionalNoopCommand([]string{nsSession, "create"}, "name", "clone", "cmd"),
 		optionalNoopCommand([]string{nsSession, "shell"}, "name", "cmd"),
-		optionalNoopCommand([]string{nsApprove, "ask"}, "session", "tool", "subject"),
 	}
 	for index := range cmds {
 		if err := reg.Add(cmds[index]); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
+		t.Fatal(err)
 	}
 	return &hub{reg: reg}
 }

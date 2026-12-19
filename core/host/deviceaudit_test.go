@@ -441,7 +441,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	if err := registerVerbs(rig.reg, mustCmd(approveAllowVerb(clitext.NewMessages(), fixedLanguage(i18n.English), rig.hub.approvals, nil, nil))); err != nil {
+	if err := mountApproveFamily(rig.reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), approvals: rig.hub.approvals}); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")

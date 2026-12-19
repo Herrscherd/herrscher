@@ -547,8 +547,9 @@ skills, one row each:
     so is an absent target. Each distinct target is resolved once per recall or per search call, whatever the number
     of batches it takes, and one call resolves at most 256 targets: the links past that bound are dropped, and the
     logger gets one warning naming the root key and the number of links dropped (for a search, the key of the first
-    node that lost a link). A resolution that fails with any other error makes the recall or the search return that
-    error, wrapped with the key of the target, so a memory outage is never shown as a missing link.
+    node of the last batch that lost a link, and the links dropped in that batch). A resolution that fails with any
+    other error makes the recall or the search return that error, wrapped with the key of the target, so a memory
+    outage is never shown as a missing link.
     The cost at worst is therefore bounded per call: a recall makes one raw recall of its root and at most 256 raw
     recalls for its targets. A search makes at most 10 raw searches, one per batch (the batch size starts at the
     limit and doubles up to 512, so a limit of 1 gives the most batches), each returning up to 512 nodes, and at most

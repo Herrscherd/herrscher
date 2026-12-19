@@ -44,6 +44,7 @@ type Registry struct {
 	commands    map[string]map[string]bool
 	tools       map[string]bool
 	contributed map[string]bool
+	shown       map[string]shownMarks
 }
 
 // MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
@@ -175,10 +176,16 @@ type shownMarks struct {
 }
 
 func (r *Registry) declaredShown(path []string) shownMarks {
-	marks := shownMarks{secrets: make(map[string]bool), commands: make(map[string]bool), credentials: make(map[string]bool)}
+	return r.shown[key(path)]
+}
+
+func (r *Registry) indexShown() {
+	index := make(map[string]shownMarks)
 	for _, spec := range r.tree.Specs() {
-		if key(spec.Path) != key(path) {
-			continue
+		marks, known := index[key(spec.Path)]
+		if !known {
+			marks = shownMarks{secrets: make(map[string]bool), commands: make(map[string]bool), credentials: make(map[string]bool)}
+			index[key(spec.Path)] = marks
 		}
 		for _, param := range spec.Params {
 			switch param.Shown {
@@ -192,7 +199,7 @@ func (r *Registry) declaredShown(path []string) shownMarks {
 			}
 		}
 	}
-	return marks
+	r.shown = index
 }
 
 func unionMarks(legacy, declared map[string]bool) map[string]bool {
@@ -237,6 +244,7 @@ func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
 		}
 	}
 	r.tree = candidate
+	r.indexShown()
 	return nil
 }
 

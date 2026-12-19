@@ -38,7 +38,7 @@ func TestAViewerAndAMemberReadTheMountedWorktreesAndWriteNothing(t *testing.T) {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); routing.writes {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); routing.writes {
 			t.Fatalf("%v routed as a write: %+v", args[:2], routing)
 		}
 	}
@@ -57,7 +57,7 @@ func TestOnlyAnOperatorDeletesABranchThroughTheMountedWorktree(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteBranchArgs()); err != nil {
 		t.Fatalf("an operator was refused worktree delete-branch through the hub: %v", err)
 	}
-	if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, []string{nsWorktree, verbWorktreeDeleteBranch})); !routing.writes {
+	if routing := mountedRouteOf(reg, mountedLeaf(t, reg, []string{nsWorktree, verbWorktreeDeleteBranch})); !routing.writes {
 		t.Fatalf("worktree delete-branch routed as a read: %+v", routing)
 	}
 }

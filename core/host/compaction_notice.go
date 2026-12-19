@@ -141,7 +141,7 @@ func knownCompactFailure(err error) (string, bool) {
 func (d *sessionDriver) announceCompaction(ctx context.Context, trigger contracts.CompactTrigger, result contracts.CompactResult) {
 	tokens := measuredTokens(result)
 	if result.Notice.Code == 0 || !deliverableNotice(result.Notice) {
-		d.fanOut(ctx, d.compactionDone(trigger, nil, result.Note, tokens))
+		d.fanOutHost(ctx, d.compactionDone(trigger, nil, result.Note, tokens))
 		return
 	}
 	d.notifyGateways(result.Notice, d.compactedFallback(trigger, result.Notice, tokens))

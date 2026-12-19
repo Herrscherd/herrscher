@@ -6,6 +6,7 @@ const (
 	CmdParamApproveQuietTo     = "cli.help.param.approve.quiet.to"
 	CmdParamApproveQuietRemind = "cli.help.param.approve.quiet.remind"
 	HostNotifications          = "cli.host.notifications"
+	HostHeldByQuietWindow      = "cli.host.held_by_quiet_window"
 	HostFaultQuietPair         = "cli.host.fault.quiet_pair"
 	HostFaultQuietTime         = "cli.host.fault.quiet_time"
 	HostFaultQuietRemind       = "cli.host.fault.quiet_remind"
@@ -19,6 +20,7 @@ func notificationKeys() map[Key][]string {
 		CmdParamApproveQuietTo:     nil,
 		CmdParamApproveQuietRemind: nil,
 		HostNotifications:          {ParamFrom, ParamTo, ParamRemind},
+		HostHeldByQuietWindow:      nil,
 		HostFaultQuietPair:         nil,
 		HostFaultQuietTime:         {ParamValue},
 		HostFaultQuietRemind:       {ParamValue, ParamMax},

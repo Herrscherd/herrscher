@@ -83,22 +83,18 @@ func (d *sessionDriver) deliverPendingReply(text string) {
 }
 
 func (d *sessionDriver) fanOut(ctx context.Context, event contracts.Event) {
-	d.fanOutReply(ctx, event, outbox.Frame{})
+	d.fanOutReply(ctx, event, outbox.Frame{}, false)
 }
 
 func (d *sessionDriver) fanOutHost(ctx context.Context, event contracts.Event) {
-	if d.quiet.active() {
-		d.tapEvent(d.stamp(event))
-		return
-	}
-	d.fanOut(ctx, event)
+	d.fanOutReply(ctx, event, outbox.Frame{}, true)
 }
 
 func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notice) {
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
 }
 
-func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
+func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame, hostText bool) contracts.Event {
 	if d.saidElsewhere {
 		shown := d.withElsewhereNotice(event, files)
 		d.tapEvent(d.stamp(shown))
@@ -108,7 +104,7 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	d.tapEvent(d.stamp(shown))
 	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
 		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
-		if !d.quiet.holdsEvent(event) {
+		if !d.quiet.holdsEvent(event) && (!hostText || !d.quiet.active()) {
 			d.emitToGateway(ctx, index, gateway, d.stamp(d.gatewayReply(event, files, canSend)))
 		}
 		if canSend {
@@ -141,7 +137,7 @@ func (d *sessionDriver) carriesFiles() bool {
 }
 
 func (d *sessionDriver) deliverReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
-	return d.fanOutReply(ctx, event, d.revet(files))
+	return d.fanOutReply(ctx, event, d.revet(files), false)
 }
 
 func (d *sessionDriver) revet(files outbox.Frame) outbox.Frame {

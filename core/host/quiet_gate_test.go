@@ -238,7 +238,7 @@ func TestQuietWindowHoldsTheRefusedAttachmentTextButNotTheReply(t *testing.T) {
 	driver.emitTap = func(contracts.Event) {}
 	reply := contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}
 
-	driver.fanOutReply(t.Context(), reply, outbox.Frame{Refused: []string{"secret.bin"}})
+	driver.fanOutReply(t.Context(), reply, outbox.Frame{Refused: []string{"secret.bin"}}, false)
 
 	replies := 0
 	for _, event := range gateway.events {
@@ -259,7 +259,7 @@ func TestOutsideTheQuietWindowTheRefusedAttachmentTextReachesTheGateway(t *testi
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
 
-	driver.fanOutReply(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}, outbox.Frame{Refused: []string{"secret.bin"}})
+	driver.fanOutReply(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}, outbox.Frame{Refused: []string{"secret.bin"}}, false)
 
 	for _, event := range gateway.events {
 		if strings.Contains(event.Text, "secret.bin") {
@@ -406,4 +406,33 @@ func TestQuietWindowLetsTheAgentReplyAndASignInThrough(t *testing.T) {
 	if !reply || !signIn {
 		t.Fatalf("during the quiet window the reply passed %v and the sign-in passed %v, want both", reply, signIn)
 	}
+}
+
+func TestQuietWindowHoldsThePluginNoteOfACompaction(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+
+	driver.announceCompaction(t.Context(), contracts.TriggerManual, contracts.CompactResult{Note: "note du plugin"})
+
+	for _, event := range gateway.events {
+		if strings.Contains(event.Text, "note du plugin") {
+			t.Fatalf("a plugin note reached the gateway during the quiet window: %+v", event)
+		}
+	}
+}
+
+func TestOutsideTheQuietWindowThePluginNoteReachesTheGateway(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAfterNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+
+	driver.announceCompaction(t.Context(), contracts.TriggerManual, contracts.CompactResult{Note: "note du plugin"})
+
+	for _, event := range gateway.events {
+		if strings.Contains(event.Text, "note du plugin") {
+			return
+		}
+	}
+	t.Fatalf("outside the quiet window the plugin note never reached the gateway: %v", gateway.events)
 }

@@ -4,7 +4,10 @@ import (
 	"context"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -66,5 +69,40 @@ func TestApproveDefaultsIsRefusedToEverySessionRoleThroughTheTree(t *testing.T) 
 		if !refused || kind != authz.RefusalNeverForSession {
 			t.Fatalf("session %q ran approve defaults or was refused as %v (typed %v), want never-for-session", session, kind, refused)
 		}
+	}
+}
+
+func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
+		t.Fatal(err)
+	}
+	allow := commandRouteOf(reg.Index(), []string{nsApprove, verbAllow}, false)
+	if allow.daemon != contracts.DaemonIfRunning || !allow.writes {
+		t.Fatalf("approve allow route = %+v, want daemon if running and writes", allow)
+	}
+	ask := commandRouteOf(reg.Index(), []string{nsApprove, "ask"}, false)
+	if ask.daemon != contracts.DaemonRequired || !ask.writes {
+		t.Fatalf("approve ask route = %+v, want daemon required and writes", ask)
+	}
+}
+
+func TestApproveAllowReconcilesAndAskDoesNotHoldTheDispatchLock(t *testing.T) {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
+		t.Fatal(err)
+	}
+	h := &hub{reg: reg}
+	if !h.reconciles([]string{nsApprove, verbAllow}) {
+		t.Fatal("approve allow does not reconcile through the tree")
+	}
+	if h.reconciles([]string{nsApprove, "ask"}) {
+		t.Fatal("approve ask reconciles: it would hold the dispatch lock for the whole wait for an answer")
+	}
+	if announcedRun(reg.Index(), []string{nsApprove, "ask"}) {
+		t.Fatal("approve ask is announced, but the hook asks at each tool call")
+	}
+	if !announcedRun(reg.Index(), []string{nsApprove, verbAllow}) {
+		t.Fatal("approve allow is not announced")
 	}
 }

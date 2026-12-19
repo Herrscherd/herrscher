@@ -40,7 +40,7 @@ func TestAViewerReadsTheMountedConfigAndAMemberEditsNothing(t *testing.T) {
 	if _, err := h.authorize(viewer, configGet()); err != nil {
 		t.Fatalf("a viewer was refused config get through the hub: %v", err)
 	}
-	if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, configGet())); routing.writes || routing.daemon != contracts.DaemonNone {
+	if routing := mountedRouteOf(reg, mountedLeaf(t, reg, configGet())); routing.writes || routing.daemon != contracts.DaemonNone {
 		t.Fatalf("config get routed as %+v, want a read run where it is called", routing)
 	}
 	for _, args := range configOperatorWrites() {
@@ -61,7 +61,7 @@ func TestOnlyAnOperatorSetsAndUnsetsAKeyThroughTheMountedConfigLeaves(t *testing
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 	}

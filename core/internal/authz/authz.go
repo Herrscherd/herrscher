@@ -938,11 +938,10 @@ func readWords() []string {
 // Writes reports whether a verb changes something, which the daemon announces when a session runs it unless the command
 // declares it is not announced.
 // A verb that declared itself read only is a read. Among the daemon's own verbs, so is what a viewer runs and a verb whose
-// last word names a read; a plugin's verb is a read only when it declared it. approve ask says so on its own.
+// last word names a read; a plugin's verb is a read only when it declared it.
 // A connector verb is declared read only exactly when its class is a read.
 func Writes(req Request) bool {
-	verb := strings.Join(req.Path, " ")
-	if req.ReadOnly || verb == "approve ask" || len(req.Path) == 0 {
+	if req.ReadOnly || len(req.Path) == 0 {
 		return false
 	}
 	if req.Contributed {

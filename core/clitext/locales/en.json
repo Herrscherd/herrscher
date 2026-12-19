@@ -12535,5 +12535,10 @@
     "id": "cli.host.fault.quiet_session",
     "description": "Error of a host command rendered to the operator (approve quiet called from a session)",
     "other": "approve quiet is reserved to the operator: a session cannot change the notification settings of the daemon"
+  },
+  {
+    "id": "cli.host.held_by_quiet_window",
+    "description": "Text of the error that marks a notice held by the do-not-disturb window; never shown to the operator as such, the held notice is simply not sent",
+    "other": "the notice was held by the do-not-disturb window"
   }
 ]

@@ -69,7 +69,7 @@ func TestMountedLeafRouteIsReadFromItsNode(t *testing.T) {
 		{[]string{"ui", "apps", "list"}, false},
 		{[]string{"ui", "apps", "delete"}, true},
 	} {
-		route := commandRouteOf(reg.Index(), mountedLeaf(t, reg, tc.path))
+		route := mountedRouteOf(reg, mountedLeaf(t, reg, tc.path))
 		if route.daemon != contracts.DaemonNone || route.stateLocked || route.writes != tc.writes {
 			t.Fatalf("%v routed as %+v, want daemon none, unlocked, writes %v", tc.path, route, tc.writes)
 		}

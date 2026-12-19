@@ -612,9 +612,6 @@ func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 			t.Errorf("%v does not count as a write", path)
 		}
 	}
-	if Writes(Request{Path: []string{"approve", "ask"}}) {
-		t.Error("approve ask, asked by the hook at each tool call, counts as a write")
-	}
 }
 
 func TestOperatorAnswersApprovalsAndReadsTheRest(t *testing.T) {

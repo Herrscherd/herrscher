@@ -46,7 +46,7 @@ func TestEveryPersonLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing
 	reg := productionRegistry(t)
 	for _, args := range personLeaves() {
 		want := commandRoute{daemon: contracts.DaemonNone, writes: slices.Contains(personChanges(), args[1])}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); routing != want {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", args[:2], routing, want)
 		}
 	}

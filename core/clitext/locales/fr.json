@@ -12535,5 +12535,10 @@
     "id": "cli.host.fault.quiet_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet appelé depuis une session)",
     "other": "approve quiet est réservé à l'opérateur : une session ne modifie pas les réglages de notification du démon"
+  },
+  {
+    "id": "cli.host.held_by_quiet_window",
+    "description": "Text of the error that marks a notice held by the do-not-disturb window; never shown to the operator as such, the held notice is simply not sent",
+    "other": "la notice a été retenue par la plage ne pas déranger"
   }
 ]

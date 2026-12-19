@@ -520,7 +520,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if principal.ID == authz.LocalPrincipal || len(path) != 2 {
 		return nil
 	}
-	approvalID, scope, answers, err := answeredApproval(path, input)
+	approvalID, scope, answers, err := answeredApproval(h.reg.Index(), path, input)
 	if err != nil || !answers {
 		return err
 	}
@@ -543,14 +543,15 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	return nil
 }
 
-func answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
-	switch {
-	case path[0] == "approve" && path[1] == verbAllow:
+func answeredApproval(index cli.CommandIndex, path []string, input contracts.Input) (string, approvalScope, bool, error) {
+	if facts, mounted := index.Mounted(path); mounted && facts.Answers {
+		if path[len(path)-1] == verbDeny {
+			return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
+		}
 		approvalID, scope, err := allowOperands(input)
 		return approvalID, scope, err == nil, err
-	case path[0] == "approve" && path[1] == verbDeny:
-		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
-	case path[0] == nsSession && path[1] == verbPick:
+	}
+	if path[0] == nsSession && path[1] == verbPick {
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
 		return approvalID, answer.scope, ok, nil
 	}

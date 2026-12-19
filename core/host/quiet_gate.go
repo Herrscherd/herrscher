@@ -1,16 +1,22 @@
 package host
 
 import (
-	"errors"
 	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var errHeldByQuietWindow = errors.New("held by the quiet window")
+type heldByQuietWindowError struct{}
+
+func (heldByQuietWindowError) Error() string {
+	return string(clitext.HostHeldByQuietWindow)
+}
+
+var errHeldByQuietWindow error = heldByQuietWindowError{}
 
 type noticeGate struct {
 	store *state.State

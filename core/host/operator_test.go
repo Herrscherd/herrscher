@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -26,7 +27,6 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 		mustCmd(contracts.New("session", "seed").Param("name", "session name", true).
 			Param("task", "opening task", true).Do(local("seed"))),
 		mustCmd(contracts.New("host", "add").Param("name", "host name", true).Do(local("host add"))),
-		mustCmd(contracts.New("approve", "ask").Param("session", "session name", true).Do(local("approve ask"))),
 		mustCmd(contracts.New("approve", "list").Do(local("approve list"))),
 		mustCmd(contracts.New("memory", "record").Param("key", "node key", true).Do(local("record"))),
 	}
@@ -103,22 +103,29 @@ func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
 }
 
 func TestApproveAskWithNoDaemonFailsFastInsteadOfWaiting(t *testing.T) {
-	var ran []string
-	reg := operatorReg(t, &ran)
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
+		t.Fatal(err)
+	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
 		return "", false, nil
 	}, false)
 
-	_, err := reg.Dispatch(context.Background(), []string{"approve", "ask", "--session", "s1"})
+	_, err := reg.Dispatch(context.Background(), []string{"approve", "ask", "--session", "s1", "--tool", "Bash"})
 	if err == nil {
 		t.Fatal("want an error naming the daemon that is not there")
 	}
 	if !strings.Contains(err.Error(), "daemon") {
 		t.Fatalf("err = %v, want the missing daemon named", err)
 	}
-	if len(ran) != 0 {
-		t.Fatalf("ran locally: %v, want no request opened in a process that exits", ran)
-	}
+}
+
+func TestOtherApproveVerbsStillFallBackLocallyWithoutADaemon(t *testing.T) {
+	var ran []string
+	reg := operatorReg(t, &ran)
+	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
+		return "", false, nil
+	}, false)
 
 	if out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "list"})); err != nil || out != "local approve list" {
 		t.Fatalf("out = %q err = %v, want the other approve verbs to still fall back", out, err)

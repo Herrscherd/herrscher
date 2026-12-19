@@ -213,7 +213,7 @@ func TestForgedTurnIDDuringAPickIsReplacedOnEveryGateway(t *testing.T) {
 	if !ok || pick.TurnID == "" || pick.TurnID == "turn-last" {
 		t.Fatalf("pick = %+v, ok %v: want a fresh TurnID from the driver", pick, ok)
 	}
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}, outbox.Frame{})
+	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}, outbox.Frame{}, false)
 
 	for _, got := range [][]contracts.Event{plain.events, routed.events} {
 		if len(got) != 1 || got[0].T != eventwire.EventReply || got[0].TurnID != pick.TurnID {

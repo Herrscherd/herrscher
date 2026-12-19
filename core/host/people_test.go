@@ -27,7 +27,7 @@ func linkedHub(t *testing.T, sessions []state.Session) (*hub, *state.State) {
 			t.Fatal(err)
 		}
 	}
-	return authzHub(t, st, []string{"session", "send"}, []string{"person", "add"}, []string{"person", "link"}, []string{"vault", "rm"}), st
+	return withPersonFamily(t, authzHub(t, st, []string{"session", "send"}, []string{"vault", "rm"})), st
 }
 
 func TestAGatewayIdentityLinkedToAlexCannotActForSam(t *testing.T) {
@@ -149,7 +149,7 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err = addPersonCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err = mountPersonFamily(reg, personFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st}); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()

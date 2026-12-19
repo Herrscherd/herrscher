@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -23,6 +25,48 @@ func needsRoleRefusals() []error {
 
 func ownerOrLocalRefusals() []error {
 	return []error{errHumanAnswerRole, errRoleNeedsLocal}
+}
+
+type unknownRoleRefusalError struct {
+	Path string
+	Key  string
+}
+
+func (e *unknownRoleRefusalError) Error() string {
+	return fmt.Sprintf("the command %s declares the role refusal %s, which names no known refusal", e.Path, e.Key)
+}
+
+func (e *unknownRoleRefusalError) MessageKey() clitext.Key {
+	return clitext.HostFaultUnknownRoleRefusal
+}
+
+func (e *unknownRoleRefusalError) MessageParams() map[string]any {
+	return map[string]any{clitext.ParamCommand: e.Path, clitext.ParamName: e.Key}
+}
+
+func roleRefusalOf(key string) error {
+	for _, refusal := range slices.Concat(needsRoleRefusals(), ownerOrLocalRefusals()) {
+		if keyed, ok := errors.AsType[localized.SentinelError](refusal); ok && string(keyed.Key()) == key {
+			return refusal
+		}
+	}
+	return nil
+}
+
+func checkRoleRefusals(reg *cli.Registry) error {
+	var unknown []error
+	commands := reg.Commands()
+	for index := range commands {
+		path := commands[index].Path
+		facts, mounted := reg.Index().Mounted(path)
+		if !mounted || facts.RoleRefusal == "" {
+			continue
+		}
+		if roleRefusalOf(facts.RoleRefusal) == nil {
+			unknown = append(unknown, &unknownRoleRefusalError{Path: strings.Join(path, " "), Key: facts.RoleRefusal})
+		}
+	}
+	return errors.Join(unknown...)
 }
 
 func accessRefusalSentinels() []error {

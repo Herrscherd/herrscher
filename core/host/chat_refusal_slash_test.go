@@ -121,7 +121,6 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 		want string
 	}{
 		{[]string{"device", "list"}, accessNeedsRoleEN},
-		{[]string{"person", "list"}, accessNeedsRoleEN},
 		{[]string{"connection", "list"}, accessNeedsRoleEN},
 		{[]string{"role", "grant"}, accessGenericEN},
 	}

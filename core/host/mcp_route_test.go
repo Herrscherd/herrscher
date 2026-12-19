@@ -32,9 +32,14 @@ func weighedRunner(context.Context, contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult("weighed"), nil
 }
 
+func mcpRouteHub(t *testing.T) *hub {
+	t.Helper()
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpRouteRegistry(t, weighedRunner), live: make(map[string]liveSession)})
+}
+
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
-	reg := mcpRouteRegistry(t, weighedRunner)
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := mcpRouteHub(t)
 
 	h.dispatchMu.Lock()
 	defer h.dispatchMu.Unlock()
@@ -57,8 +62,7 @@ func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 }
 
 func TestEveryOtherMCPLeafWaitsForTheDispatchLock(t *testing.T) {
-	reg := mcpRouteRegistry(t, weighedRunner)
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: state.NewState(filepath.Join(t.TempDir(), "state.json")), reg: reg, live: make(map[string]liveSession)})
+	h := mcpRouteHub(t)
 
 	h.dispatchMu.Lock()
 	done := make(chan error, 1)

@@ -112,7 +112,7 @@ func TestNoSessionChangesTheMCPRegistryNorAsksTheOperatorForIt(t *testing.T) {
 	}
 }
 
-func TestASessionPutsTheOperatorLeavesToTheOperatorWhileAStewardRunsThem(t *testing.T) {
+func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *testing.T) {
 	h := mcpSessionsHub(t)
 	for _, args := range mcpOperatorLeaves() {
 		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {

@@ -18,6 +18,7 @@ const (
 	nsForge         = "forge"
 	verbForgeIssues = "issues"
 	verbForgePulls  = "pulls"
+	pullRequestOpen = "open"
 )
 
 type forgeListingError struct {
@@ -26,19 +27,9 @@ type forgeListingError struct {
 
 func (r forgeListingError) Error() string { return string(r.key) }
 
-type pullRequestView struct {
-	Number int    `json:"number"`
-	Title  string `json:"title"`
-	URL    string `json:"url"`
-	Head   string `json:"head"`
-	Base   string `json:"base"`
-	Draft  bool   `json:"draft"`
-	Author string `json:"author"`
-}
-
 type pullListing struct {
-	PullRequests []pullRequestView `json:"pullRequests"`
-	Truncated    bool              `json:"truncated"`
+	PullRequests []prStatusView `json:"pullRequests"`
+	Truncated    bool           `json:"truncated"`
 }
 
 func forgeFamilyNode(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener) (contracts.FamilyNode, error) {
@@ -100,7 +91,7 @@ func forgePullsLeaf(name contracts.Name, prs sessionPRs, messages *clitext.Messa
 		if err != nil {
 			return contracts.Result{}, prs.failure(target.language, err)
 		}
-		views := make([]pullRequestView, 0, len(pulls))
+		views := make([]prStatusView, 0, len(pulls))
 		for index := range pulls {
 			views = append(views, viewOfPullRequest(pulls[index]))
 		}
@@ -113,14 +104,15 @@ func forgePullsLeaf(name contracts.Name, prs sessionPRs, messages *clitext.Messa
 
 func keepEveryPullRequest(contracts.PullRequestSummary) bool { return true }
 
-func viewOfPullRequest(pull contracts.PullRequestSummary) pullRequestView {
-	return pullRequestView{
+func viewOfPullRequest(pull contracts.PullRequestSummary) prStatusView {
+	return prStatusView{
 		Number: pull.Ref().Number(),
 		Title:  pull.Title(),
 		URL:    pull.URL(),
+		State:  pullRequestOpen,
+		Draft:  pull.Draft(),
 		Head:   pull.Head().String(),
 		Base:   pull.Base().String(),
-		Draft:  pull.Draft(),
 		Author: pull.Author(),
 	}
 }

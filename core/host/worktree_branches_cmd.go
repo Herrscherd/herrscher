@@ -178,12 +178,13 @@ func readWorktreeBranches(ctx context.Context, store *state.State, project, name
 		return view, err
 	}
 	view.Default = base
-	checkedOut, err := sessiondiff.CheckedOutBranches(ctx, repo)
+	worktrees, err := sessiondiff.Worktrees(ctx, repo)
 	if err != nil {
 		return view, err
 	}
+	checkedOut := sessiondiff.CheckedOut(worktrees)
 	view.CheckedOut = checkedOut
-	owners := sessionBranches(ctx, store)
+	owners := sessionOwners(store, worktrees)
 	branches, truncated, err := sessiondiff.LocalBranches(ctx, repo, base)
 	if err != nil {
 		return view, err
@@ -199,7 +200,13 @@ func readWorktreeBranches(ctx context.Context, store *state.State, project, name
 	return view, nil
 }
 
-func sessionBranches(ctx context.Context, store *state.State) map[string]string {
+func sessionOwners(store *state.State, worktrees []sessiondiff.Worktree) map[string]string {
+	branchAt := make(map[string]string, len(worktrees))
+	for _, worktree := range worktrees {
+		if worktree.Branch != "" {
+			branchAt[resolvedPath(worktree.Path)] = worktree.Branch
+		}
+	}
 	owners := make(map[string]string)
 	sessions := store.SnapshotSessions()
 	for index := range sessions {
@@ -207,13 +214,18 @@ func sessionBranches(ctx context.Context, store *state.State) map[string]string 
 		if sess.Host != "" || sess.Archived || sess.Worktree == "" {
 			continue
 		}
-		branch, err := sessiondiff.Branch(ctx, sess.Worktree)
-		if err != nil || branch == "" {
-			continue
+		if branch, ok := branchAt[resolvedPath(sess.Worktree)]; ok {
+			owners[branch] = sess.Name
 		}
-		owners[branch] = sess.Name
 	}
 	return owners
+}
+
+func resolvedPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	return filepath.Clean(path)
 }
 
 func localBranchViews(branches []sessiondiff.LocalBranch, checkedOut []string, owners map[string]string) []localBranchView {

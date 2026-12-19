@@ -9,6 +9,7 @@ const (
 	WorktreeAttachUnknown        = "cli.worktree.attach.unknown"
 	WorktreeAttachBadName        = "cli.worktree.attach.bad_name"
 	WorktreePruneUnconfirmed     = "cli.worktree.prune_merged.unconfirmed"
+	WorktreePruneTruncated       = "cli.worktree.prune_merged.truncated"
 	ForgePullsUnsupported        = "cli.forge.pulls.unsupported"
 )
 
@@ -27,6 +28,7 @@ func inventoryKeys() map[Key][]string {
 		WorktreeAttachUnknown:    {ParamName},
 		WorktreeAttachBadName:    {ParamName},
 		WorktreePruneUnconfirmed: {ParamValue},
+		WorktreePruneTruncated:   nil,
 		ForgePullsUnsupported:    {ParamName},
 	}
 }

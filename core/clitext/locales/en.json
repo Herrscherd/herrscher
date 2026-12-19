@@ -12475,5 +12475,15 @@
     "id": "cli.forge.pulls.unsupported",
     "description": "Error: the forge plugin cannot list pull requests",
     "other": "the forge {{.Name}} cannot list pull requests yet"
+  },
+  {
+    "id": "cli.worktree.prune_merged.truncated",
+    "description": "Error: the list of merged branches is truncated, so nothing is deleted",
+    "other": "the list of merged branches is longer than the listing bound, so nothing is deleted; delete the older branches first"
+  },
+  {
+    "id": "cli.usage.forge.verbs",
+    "description": "Usage line: the forge verbs",
+    "other": "forge repositories of a project, without a session"
   }
 ]

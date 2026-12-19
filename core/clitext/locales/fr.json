@@ -12475,5 +12475,15 @@
     "id": "cli.forge.pulls.unsupported",
     "description": "Erreur : le plugin de forge ne sait pas lister les pull requests",
     "other": "le forge {{.Name}} ne sait pas encore lister les pull requests"
+  },
+  {
+    "id": "cli.worktree.prune_merged.truncated",
+    "description": "Erreur : la liste des branches fusionnées est tronquée, rien n'est supprimé",
+    "other": "la liste des branches fusionnées dépasse la borne du listage, rien n'est supprimé ; supprimez d'abord les plus anciennes"
+  },
+  {
+    "id": "cli.usage.forge.verbs",
+    "description": "Ligne d'usage : les verbes forge",
+    "other": "dépôts de projet vus depuis le forge, sans session"
   }
 ]

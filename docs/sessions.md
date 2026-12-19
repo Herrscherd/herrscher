@@ -434,40 +434,57 @@ of the repository (`origin/main`, `origin/feat/x`), each with `name`,
 `lastCommit`, `ahead`, `behind` and `merged` against the default. The symbolic
 `origin/HEAD` is left out, `remoteTruncated` is true past 500 branches, and
 `remote` is an empty array when the repository has no remote. Each `local` entry
-carries `session`: the name of the live session whose worktree has that branch
-checked out, or `null`. Archived sessions and sessions run on another host do not
-count.
+carries `session`: the name of the live session whose worktree belongs to this
+repository and has that branch checked out, or `null`. A session of another
+repository that happens to use the same branch name does not count, and neither
+do archived sessions or sessions run on another host.
 
 `herrscher worktree attach --project=<name> --branch=<name> --json` checks out an
 existing local branch in a new worktree under
 `.herrscher-sessions/<instance>/<branch>`, with `/` replaced by `-`, and no
 session behind it. It answers `{"branch": "<name>", "path": "<path>"}` and needs
 write access to the project folder. `worktree list` then shows that worktree with
-`session` at `null`. The command refuses a name that is not a valid branch and a
-branch that is not a local branch of the repository. Git refuses a branch that a
-worktree already has checked out.
+`session` at `null`, also when the project repository has no session at all. The
+command refuses a name that is not a valid branch and a branch that is not a
+local branch of the repository. Git refuses a branch that a worktree already has
+checked out.
 
 `herrscher worktree prune-merged --project=<name> [--repo=<name>] [--confirm=<fingerprint>] --json`
 deletes the local branches already merged into the default. It is an admin verb:
-an owner or an operator runs it, a member or a viewer is refused, and an agent
-session is refused as a session acting alone. Without `--confirm`
-it deletes nothing and answers `candidates` (each with `name` and `commit`) and
-`fingerprint`, a digest of the base and of that list. With `--confirm` equal to
-the fingerprint, it deletes each candidate at the commit it listed, so a branch
-that moved in between is kept and reported as not deleted. It never deletes the
-default branch, a branch checked out in any worktree, or a branch of a live
-session. A stale or wrong fingerprint is refused, with the current one named, and
-nothing is deleted. Remote branches are never deleted.
+an owner or an operator runs it, a member or a viewer is refused, and every
+session and steward is refused whatever its role (`never-for-session`). Without
+`--confirm` it deletes nothing and answers `candidates` (each with `name` and
+`commit`), `fingerprint`, a digest of the base and of that list, and `truncated`.
+With `--confirm` equal to the fingerprint, it deletes each candidate at the commit
+it listed. A stale or wrong fingerprint is refused, with the current one named,
+and nothing is deleted.
+
+The protected branches are never candidates: the default branch, and every branch
+checked out in a worktree of the repository, which includes the worktrees of live
+sessions. Remote branches are never deleted.
+
+A listing bounded at 500 branches is `truncated`: a confirmed prune of a truncated
+listing is refused, and nothing is deleted, because the branches past the bound
+would be missed without any sign.
+
+Each candidate is deleted only while it still points to the commit listed. A
+branch that moved, or that a worktree checked out in the gap between the check and
+the delete, is not lost: a branch a worktree checked out in the gap is restored at
+its commit, so that worktree keeps a valid `HEAD`. Every branch the confirmed call
+keeps is reported in `kept` with a `reason`: `moved` when it changed since the
+listing, `checked_out` when a worktree had it checked out. The answer is
+`{"project", "repo", "base", "fingerprint", "truncated", "candidates", "deleted", "kept"}`.
 
 `herrscher forge issues --project=<name> [--repo=<name>] --json` lists the open
 issues of the project's repository, read through the forge of its `origin` remote
 with no session. Pull requests are left out. The answer is
 `{"issues": [...], "truncated": <bool>}`. `herrscher forge pulls` takes the same
 parameters and answers `{"pullRequests": [...], "truncated": <bool>}`, each entry
-with `number`, `title`, `url`, `head`, `base`, `draft` and `author`. It goes
-through the forge's pull request listing port. A forge plugin that does not
-implement that port answers a refusal that it cannot list pull requests yet.
-Both listings are readable by the interface.
+with the same keys as a session's pull request status (`number`, `title`, `url`,
+`state` at `open`, `draft`, `head`, `base`, and `author`). It goes through the
+forge's pull request listing port. A forge plugin that does not implement that
+port answers a refusal that it cannot list pull requests yet. Both listings are
+readable by the interface.
 
 ## The transcript of a session
 

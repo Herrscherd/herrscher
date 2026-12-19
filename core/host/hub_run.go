@@ -256,7 +256,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sessions.telemetry = telemetry
 	sessions.store = store
 	sessions.quiet = noticeGate{store: store, now: time.Now}
-	sessions.ledger = newOperatorPostLedger(partDir)
+	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}

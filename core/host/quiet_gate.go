@@ -33,5 +33,5 @@ func blocksQuietWindow(code contracts.Code) bool {
 }
 
 func operatorActionCodes() []contracts.Code {
-	return []contracts.Code{contracts.CodeMCPSignInRequired, contracts.CodeConnectorSignIn, contracts.CodeConnectorSignInOAuth, contracts.CodeConnectorReconnect}
+	return []contracts.Code{contracts.CodeMCPSignInRequired, contracts.CodeConnectorSignIn, contracts.CodeConnectorSignInOAuth, contracts.CodeConnectorSignInLinkStays, contracts.CodeConnectorReconnect}
 }

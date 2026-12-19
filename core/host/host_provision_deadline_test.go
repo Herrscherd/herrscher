@@ -40,11 +40,8 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
 		return blockingRunner{}, nil
 	}
-	cmd, err := provisionVerb(50*time.Millisecond, open, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), io.Discard, st, RuntimeLayout{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = cmd.Run(t.Context(), contracts.Input{Args: map[string]string{paramName: "build1"}})
+	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	_, err := family.provisionRun(50*time.Millisecond, open)(t.Context(), contracts.Input{Args: map[string]string{paramName: "build1"}})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("provision past its limit answered %v, want the deadline", err)
 	}
@@ -54,5 +51,23 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "50ms") {
 		t.Fatalf("deadline message %q does not name the limit 50ms", err.Error())
+	}
+}
+
+func TestAddVerbPastItsBoundNamesItsLimit(t *testing.T) {
+	st := state.NewState(t.TempDir() + "/s.json")
+	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	_, err := family.addRun(ctx, contracts.Input{Args: map[string]string{paramName: "build1", "ssh": "me@203.0.113.1", "workspace": "/srv/work", paramAllowAll: "true"}})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("add past its bound answered %v, want the deadline", err)
+	}
+	wrapped, ok := errors.AsType[*hostWrapError](err)
+	if !ok || string(wrapped.Key()) != string(msgProvisionDeadline) {
+		t.Fatalf("add past its bound answered %v, want the deadline message", err)
+	}
+	if !strings.Contains(err.Error(), hostAddLimit.String()) {
+		t.Fatalf("deadline message %q does not name the bound %v", err.Error(), hostAddLimit)
 	}
 }

@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -26,29 +25,6 @@ const (
 	paramWhenFull     = "when-full"
 	sha256Prefix      = "SHA256:"
 )
-
-func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("host", "trust").Access("host", contracts.LevelAdmin).
-		Help(clitext.CmdHelpHostTrust).
-		ValueParam(paramName, clitext.CmdParamHostSetName, false).
-		ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(trustHost(ctx, messages, cliMessages, lang, store, input))
-		})
-}
-
-func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("host", "set").Access("host", contracts.LevelAdmin).
-		Help(clitext.CmdHelpHostSet).
-		ValueParam(paramName, clitext.CmdParamHostSetName, false).
-		ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).
-		Param(paramAllowAll, clitext.CmdParamHostSetAllowAll, false).
-		ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
-		ValueParam(paramWhenFull, clitext.CmdParamHostSetWhenFull, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setHost(cliMessages, lang, store, input))
-		})
-}
 
 func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)

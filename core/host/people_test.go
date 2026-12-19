@@ -27,7 +27,7 @@ func linkedHub(t *testing.T, sessions []state.Session) (*hub, *state.State) {
 			t.Fatal(err)
 		}
 	}
-	return authzHub(t, st, []string{"session", "send"}, []string{"person", "add"}, []string{"person", "link"}, []string{"host", "rm"}), st
+	return authzHub(t, st, []string{"session", "send"}, []string{"person", "add"}, []string{"person", "link"}, []string{"vault", "rm"}), st
 }
 
 func TestAGatewayIdentityLinkedToAlexCannotActForSam(t *testing.T) {
@@ -57,7 +57,7 @@ func TestAnUnlinkedGatewayIdentityIsRefusedOnceRolesExist(t *testing.T) {
 	if _, err := st.SetRole("chat:9", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), []string{"host", "rm"})
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), []string{"vault", "rm"})
 	if !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("an unlinked identity gave %v, want errIdentityUnlinked", err)
 	}
@@ -106,8 +106,8 @@ func TestWithNoRoleAnUnlinkedGatewayIdentityIsRefusedWithItsRemedy(t *testing.T)
 	if _, err := h.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("an unlinked identity linked a person with no role granted: %v", err)
 	}
-	if _, err := h.authorize(ctx, []string{"host", "rm", "build1"}); !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked identity ran a host verb with no role granted: %v", err)
+	if _, err := h.authorize(ctx, []string{"vault", "rm", "build1"}); !errors.Is(err, errIdentityUnlinked) {
+		t.Fatalf("an unlinked identity ran a vault verb with no role granted: %v", err)
 	}
 }
 
@@ -123,8 +123,8 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 	if _, err := h.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, errPersonNeedsOperator) {
 		t.Fatalf("a linked identity with no role ran a person verb: %v, want errPersonNeedsOperator", err)
 	}
-	if _, err := h.authorize(ctx, []string{"host", "rm", "build1"}); err != nil {
-		t.Fatalf("a linked identity with no role was refused a host verb: %v", err)
+	if _, err := h.authorize(ctx, []string{"vault", "rm", "build1"}); err != nil {
+		t.Fatalf("a linked identity with no role was refused a vault verb: %v", err)
 	}
 }
 

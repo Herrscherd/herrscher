@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -30,19 +29,6 @@ const (
 )
 
 var errTailnetPort = localized.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
-
-func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New("host", "discover").Reads().
-		Help(clitext.CmdHelpHostDiscover).
-		ValueParam(paramTailnetPort, clitext.CmdParamDiscoverTailnetPort, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			port, err := tailnetProbePort(messages, input)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(discoverHosts(ctx, cliMessages, lang, port, input.JSON))
-		})
-}
 
 func tailnetProbePort(messages *hostMessages, in contracts.Input) (int, error) {
 	raw, given := in.Lookup(paramTailnetPort)

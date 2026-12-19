@@ -14,7 +14,7 @@ func req(principal Principal, path ...string) Request {
 }
 
 func TestOwnerRunsEverythingIncludingRole(t *testing.T) {
-	for _, path := range [][]string{{"role", "grant"}, {"approve", "rule"}, {"host", "rm"}, {"session", "close"}} {
+	for _, path := range [][]string{{"role", "grant"}, {"approve", "rule"}, {"vault", "rm"}, {"session", "close"}} {
 		if ok, why := Decide(req(Principal{ID: LocalPrincipal}, path...), Human(RoleOwner)); !ok {
 			t.Fatalf("owner refused %v: %+v", path, why)
 		}
@@ -155,7 +155,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"approve", "rule"},
 		{"approve", "mode"},
 		{"approve", "allow"},
-		{"host", "rm"},
+		{"vault", "rm"},
 		{"role", "grant"},
 		{"skill", "approve"},
 		{"session", "create"},
@@ -252,7 +252,7 @@ func TestScopeDoesNotBindHumans(t *testing.T) {
 }
 
 func TestRoleNoneDecidesNothing(t *testing.T) {
-	if ok, _ := Decide(req(Principal{ID: "chat:1"}, "host", "rm"), Human(RoleNone)); !ok {
+	if ok, _ := Decide(req(Principal{ID: "chat:1"}, "vault", "rm"), Human(RoleNone)); !ok {
 		t.Fatal("no role means the daemon does not decide, which is not the same as refusing")
 	}
 }
@@ -315,8 +315,8 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "create"}, asks, asks},
 		{[]string{"session", "set-budget"}, asks, runs},
 		{[]string{"connect", "status"}, runs, runs},
-		{[]string{"host", "list"}, runs, runs},
-		{[]string{"host", "add"}, asks, runs},
+		{[]string{"agent", "list"}, runs, runs},
+		{[]string{"session", "switch"}, asks, runs},
 		{[]string{"agent", "create"}, asks, runs},
 		{[]string{"approve", "list"}, runs, runs},
 		{[]string{"approve", "rules"}, runs, runs},
@@ -371,7 +371,7 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 		role Holder
 		want bool
 	}{
-		{"a configuration verb", req(session, "host", "add"), Agent(), true},
+		{"a verb the agent is denied", req(session, "session", "switch"), Agent(), true},
 		{"a verb no list names", req(session, "agent", "create"), Agent(), true},
 		{"a verb the agent already runs", req(session, "session", "list"), Agent(), false},
 		{"granting a role", req(session, "role", "grant"), Agent(), false},
@@ -379,7 +379,7 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 		{"a lifecycle verb outside the subtree", Request{Principal: session, Path: []string{"session", "close"}, Subject: Subject{Session: "other"}}, Agent(), true},
 		{"a lifecycle verb in its own subtree runs at once", Request{Principal: session, Path: []string{"session", "close"}, Subject: Subject{Session: "revue", InSubtree: true}}, Agent(), false},
 		{"a verb outside the subtree that is not a lifecycle verb", Request{Principal: session, Path: []string{"session", "send"}, Subject: Subject{Session: "other"}}, Agent(), false},
-		{"a human viewer", req(Principal{ID: "chat:1"}, "host", "add"), Human(RoleViewer), false},
+		{"a human viewer", req(Principal{ID: "chat:1"}, "session", "switch"), Human(RoleViewer), false},
 	}
 	for _, tc := range cases {
 		if got := Escalable(tc.req, tc.role); got != tc.want {
@@ -612,7 +612,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 
 func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"host", "list"}, {"connect", "status"}} {
+	for _, path := range [][]string{{"agent", "list"}, {"connect", "status"}} {
 		if ok, why := Decide(req(human, path...), Human(RoleViewer)); !ok {
 			t.Errorf("viewer refused %v: %+v", path, why)
 		}
@@ -662,7 +662,7 @@ func TestApproveRulesIsARead(t *testing.T) {
 
 func TestOperatorAnswersApprovalsAndReadsTheRest(t *testing.T) {
 	p := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"approve", "list"}, {"approve", "allow"}, {"approve", "deny"}, {"session", "list"}, {"host", "list"}} {
+	for _, path := range [][]string{{"approve", "list"}, {"approve", "allow"}, {"approve", "deny"}, {"session", "list"}, {"agent", "list"}} {
 		if ok, why := Decide(req(p, path...), Human(RoleOperator)); !ok {
 			t.Fatalf("operator refused %v: %+v", path, why)
 		}
@@ -1242,7 +1242,7 @@ func TestRoleNoneStillAllowsALinkedCallerOnADeclaredVerb(t *testing.T) {
 }
 
 func TestRoleNoneRefusesAnUnnamedMutationEvenWithoutADeclaration(t *testing.T) {
-	ok, why := Decide(req(Principal{}, "host", "rm"), Human(RoleNone))
+	ok, why := Decide(req(Principal{}, "vault", "rm"), Human(RoleNone))
 	if ok || why.Kind != RefusalNoPrincipal {
 		t.Fatalf("a call naming no identity ran a mutating verb it did not declare: ok=%v why=%+v", ok, why)
 	}

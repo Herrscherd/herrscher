@@ -282,11 +282,11 @@ func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 
 func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "owner"})
-	h := authzHub(t, st, []string{"host", "rm"})
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"host", "rm"}); err != nil {
+	h := authzHub(t, st, []string{"vault", "rm"})
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"vault", "rm"}); err != nil {
 		t.Fatalf("the owner was refused: %v", err)
 	}
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"host", "rm"})
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"vault", "rm"})
 	if err == nil {
 		t.Fatal("an unnamed account must be a viewer once the table holds anything")
 	}
@@ -654,8 +654,8 @@ func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 }
 
 func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
-	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"host", "rm"})
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"host", "rm"}); err != nil {
+	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"vault", "rm"})
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"vault", "rm"}); err != nil {
 		t.Fatalf("a linked human on a role-less install was refused a plain verb: %v", err)
 	}
 }

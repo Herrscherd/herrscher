@@ -14,44 +14,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
-
-func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout) error {
-	{
-		var verbs cli.Declared
-		verbs.Add(hostAddVerb(messages, cliMessages, lang, warn, hostState, layout))
-		verbs.Add(hostListVerb(cliMessages, lang, hostState))
-		verbs.Add(hostCheckVerb(messages, cliMessages, lang, warn, hostState, layout))
-		verbs.Add(hostProvisionVerb(messages, cliMessages, lang, warn, hostState, layout))
-		verbs.Add(hostTrustVerb(messages, cliMessages, lang, hostState))
-		verbs.Add(hostSetVerb(cliMessages, lang, hostState))
-		verbs.Add(hostRmVerb(hostState))
-		verbs.Add(hostDiscoverVerb(messages, cliMessages, lang))
-		return verbs.AddTo(reg)
-	}
-}
-
-func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return contracts.New("host", "add").Access("host", contracts.LevelAdmin).
-		Help(clitext.CmdHelpHostAdd).
-		ValueParam(paramName, clitext.CmdParamHostAddName, false).
-		Param("ssh", clitext.CmdParamHostAddSSH, true).
-		Param("workspace", clitext.CmdParamHostAddWorkspace, true).
-		ValueParam(paramHostKey, clitext.CmdParamHostAddHostKey, false).
-		ValueParam(paramAllowProject, clitext.CmdParamHostAddProjects, false).
-		Param(paramAllowAll, clitext.CmdParamHostAddAllowAll, false).
-		ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
-		ValueParam(paramWhenFull, clitext.CmdParamHostAddWhenFull, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(addHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
-		})
-}
 
 func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (string, error) {
 	host := state.Host{
@@ -138,14 +106,6 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 	return nil
 }
 
-func hostListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("host", "list").Reads().
-		Help(clitext.CmdHelpHostList).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(listHosts(cliMessages, lang(), store, in.JSON))
-		})
-}
-
 func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
 	hosts := store.SnapshotHosts()
 	sort.Slice(hosts, func(i, j int) bool { return hosts[i].Name < hosts[j].Name })
@@ -183,16 +143,6 @@ type checkPlan struct {
 
 func defaultCheckRounds() checkRounds {
 	return checkRounds{version: hostCheckRoundLimit, reach: hostCheckReachLimit, probe: hostCheckRoundLimit}
-}
-
-func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	plan := checkPlan{open: runnerFor, rounds: defaultCheckRounds()}
-	return contracts.New("host", "check").Reads().Bound(hostCheckLimit).
-		Help(clitext.CmdHelpHostCheck).
-		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(checkRegisteredHost(ctx, plan, messages, cliMessages, lang, warn, layout, store, input))
-		})
 }
 
 func withinRound(ctx context.Context, round time.Duration, step func(context.Context)) {
@@ -261,25 +211,6 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 
 type runnerOpener func(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host) (hostRunner, error)
 
-func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return provisionVerb(provisionLimit, runnerFor, messages, cliMessages, lang, warn, store, layout)
-}
-
-func provisionVerb(limit time.Duration, open runnerOpener, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) (contracts.Cmd, error) {
-	return contracts.New("host", "provision").Bound(limit).Access("host", contracts.LevelAdmin).
-		Help(clitext.CmdHelpHostProvision).
-		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			ctx, cancel := context.WithTimeout(ctx, limit)
-			defer cancel()
-			text, err := provisionRegisteredHost(ctx, open, messages, cliMessages, lang, warn, layout, store, input)
-			if errors.Is(err, context.DeadlineExceeded) {
-				err = wrapHost(messages, err, msgProvisionDeadline, map[string]any{limitParam: limit.String()})
-			}
-			return cli.Data(text, err)
-		})
-}
-
 func provisionRegisteredHost(ctx context.Context, open runnerOpener, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, in contracts.Input) (string, error) {
 	name := targetHostName(store, in)
 	host, ok := store.FindHost(name)
@@ -306,15 +237,6 @@ func recordProvisioned(provisioned state.Host) func(*state.Host) error {
 		host.GOOS, host.GOARCH, host.BinSHA256 = provisioned.GOOS, provisioned.GOARCH, provisioned.BinSHA256
 		return nil
 	}
-}
-
-func hostRmVerb(store *state.State) (contracts.Cmd, error) {
-	return contracts.New("host", "rm").Access("host", contracts.LevelAdmin).
-		Help(clitext.CmdHelpHostRm).
-		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(forgetHost(store, in))
-		})
 }
 
 func forgetHost(store *state.State, in contracts.Input) (string, error) {

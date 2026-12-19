@@ -15,9 +15,12 @@ import (
 )
 
 const (
-	keyHintSecret     = "sk-ant-api03-Qw3rTyUiOpAsDfGhJkLzXcVbNm-middle-segment-4f2a"
-	keyHintConnection = "testbackend:key-1"
-	keyHintWant       = `"keyHint":"sk-ant…4f2a"`
+	keyHintSecret       = "sk-ant-api03-Qw3rTyUiOpAsDfGhJkLzXcVbNm-middle-segment-4f2a"
+	keyHintConnection   = "testbackend:key-1"
+	keyHintWant         = `"keyHint":"sk-ant…4f2a"`
+	keyHintOwnerSession = "ana-session"
+	keyHintLocalSession = "local-session"
+	keyHintGuestSession = "guest-session"
 )
 
 func keyHintFixture(t *testing.T, owner string) tokenFixture {
@@ -31,6 +34,16 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 	live := fx.catalog.liveness(newHostMessages())
 	if err := fx.store.AddDeclaredConnection(keyHintConnection, backendfixture.Kind, owner, false, live); err != nil {
 		t.Fatal(err)
+	}
+	sessions := []state.Session{
+		{Name: keyHintOwnerSession, Person: "ana"},
+		{Name: keyHintLocalSession, Person: state.LocalPersonID},
+		{Name: keyHintGuestSession, Guest: true},
+	}
+	for idx := range sessions {
+		if err := fx.store.AddSessionInSlot(sessions[idx], nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := fx.tokens.store(t.Context(), keyHintConnection, keyHintSecret); err != nil {
 		t.Fatal(err)
@@ -70,6 +83,9 @@ func TestKeyHintIsShownOnlyToTheOwnerOrTheOperator(t *testing.T) {
 		{name: "another person gets no hint", owner: "ana", ctx: principalKeyHintCtx("bob"), want: false},
 		{name: "the local owner's connection is hidden from a linked person", owner: state.LocalPersonID, ctx: principalKeyHintCtx("bob"), want: false},
 		{name: "a caller without a principal gets no hint", owner: state.LocalPersonID, ctx: context.Background, want: false},
+		{name: "a session acting for the owner gets no hint", owner: "ana", ctx: sessionKeyHintCtx(keyHintOwnerSession), want: false},
+		{name: "a session of the local person gets no hint on a local connection", owner: state.LocalPersonID, ctx: sessionKeyHintCtx(keyHintLocalSession), want: false},
+		{name: "a guest session gets no hint", owner: "ana", ctx: sessionKeyHintCtx(keyHintGuestSession), want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -98,6 +114,38 @@ func principalKeyHintCtx(id string) func() context.Context {
 	}
 }
 
+func sessionKeyHintCtx(session string) func() context.Context {
+	return func() context.Context {
+		return context.WithValue(context.Background(), corePrincipalKey{}, authz.SessionPrincipal(session))
+	}
+}
+
+func TestKeyHintStaysHiddenFromAnUnlinkedCallerWhenTheOwnerIsEmpty(t *testing.T) {
+	fx := keyHintFixture(t, state.LocalPersonID)
+	for idx := range fx.store.ConnectionMarks {
+		if fx.store.ConnectionMarks[idx].ID == keyHintConnection {
+			fx.store.ConnectionMarks[idx].Owner = ""
+		}
+	}
+	out, err := listKeyHintJSON(principalKeyHintCtx("unlinked")(), fx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"id":"`+keyHintConnection+`"`) {
+		t.Fatalf("connection list --json = %s, want the connection listed", out)
+	}
+	if strings.Contains(out, keyHintWant) || strings.Contains(out, keyHintSecret) {
+		t.Fatalf("connection list --json shows the hint of an empty owner to an unlinked caller: %s", out)
+	}
+	shown, err := listKeyHintJSON(WithLocalOperator(t.Context()), fx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(shown, keyHintWant) {
+		t.Fatalf("the operator control does not show the hint, the test proves nothing: %s", shown)
+	}
+}
+
 func TestConnectionListAnswersWhenTheVaultCannotBeRead(t *testing.T) {
 	fx := keyHintFixture(t, state.LocalPersonID)
 	if err := os.WriteFile(vault.FilePath(fx.tokens.dir), []byte("not a vault"), 0o600); err != nil {
@@ -122,7 +170,7 @@ func TestKeyHintShowsAtMostThePublicVendorPrefixAndTheLastFourCharacters(t *test
 	tests := []struct {
 		name, key, want string
 	}{
-		{name: "an sk-ant key keeps its public prefix", key: keyHintSecret, want: "sk-ant…4f2a"},
+		{name: "a known vendor prefix is kept", key: keyHintSecret, want: "sk-ant…4f2a"},
 		{name: "a project key keeps its public prefix", key: "sk-proj-AbCdEfGhIjKlMnOpQrStUv-4f2a", want: "sk-proj…4f2a"},
 		{name: "a generic sk key keeps its public prefix", key: "sk-abcdefghijklmnopqrstuvwxyz0123wxyz", want: "sk…wxyz"},
 		{name: "a short key has no hint", key: "sk-ant-short-4f2a", want: ""},

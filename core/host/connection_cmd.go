@@ -429,6 +429,9 @@ func withKeyHints(ctx context.Context, store *state.State, rows []connectionRow)
 
 func keyHintViewer(ctx context.Context, store *state.State) (func(owner string) bool, error) {
 	principal := principalOf(ctx)
+	if principal.Session != "" {
+		return func(string) bool { return false }, nil
+	}
 	operator, err := isOperatorPrincipal(store, principal)
 	if err != nil {
 		return nil, err

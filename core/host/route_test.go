@@ -18,7 +18,7 @@ func TestNativeRouteComesFromTheListedVerbs(t *testing.T) {
 		{"session gateways is locked locally", []string{nsSession, "gateways"}, contracts.DaemonIfRunning, true},
 		{"session seed runs locally", []string{nsSession, verbSeed}, contracts.DaemonNone, false},
 		{"session close is owned by the running daemon", []string{nsSession, "close"}, contracts.DaemonIfRunning, false},
-		{"host add is owned by the running daemon", []string{"host", "add"}, contracts.DaemonIfRunning, false},
+		{"role grant is owned by the running daemon", []string{"role", "grant"}, contracts.DaemonIfRunning, false},
 		{"approve list is owned by the running daemon", []string{nsApprove, "list"}, contracts.DaemonIfRunning, false},
 		{"memory record stays local", []string{"memory", "record"}, contracts.DaemonNone, false},
 	}

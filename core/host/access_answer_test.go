@@ -211,7 +211,10 @@ func requireNoToken(t *testing.T, where, text string) {
 }
 
 func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.T) {
-	isolateTokenTest(t)
+	fx := isolateTokenTest(t)
+	if err := fx.tokens.store(t.Context(), shareTestConnection, tokenSentinel); err != nil {
+		t.Fatal(err)
+	}
 	store := shareTestStore(t, shareTestConnection)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)

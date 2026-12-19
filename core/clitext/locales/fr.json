@@ -3520,6 +3520,11 @@
     "other": "compte \"{{.Account}}\" et connexion \"{{.Connection}}\" : une session prend soit un compte (abonnement), soit une connexion (clé d'API), pas les deux ; retirez l'un des deux"
   },
   {
+    "id": "cli.host.err.connection_unverified",
+    "description": "Reply of a host command, err connection unverified",
+    "other": "connexion \"{{.Connection}}\" : le démon ne peut pas vérifier cette connexion, donc la session ne peut pas l'utiliser ; relancez le démon ou retirez la connexion"
+  },
+  {
     "id": "cli.host.err.connection_vendor",
     "description": "Reply of a host command, err connection vendor",
     "other": "connexion \"{{.Connection}}\" : aucun fournisseur connu pour cette session, donc sa clé ne peut pas être vérifiée ; passez --vendor ou réglez HERRSCHER_BACKEND"

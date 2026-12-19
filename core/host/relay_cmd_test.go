@@ -466,7 +466,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, newJournalSpy())
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: state.LocalPersonID}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID}
 
 	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

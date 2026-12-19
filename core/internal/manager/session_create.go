@@ -244,7 +244,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}
 	runtime, account, accountNotice, outageNotice := h.settleCreateAccount(ctx, runtime, hostName, planned, explicitAccount)
 	connection, _ := input.Lookup("connection")
-	if connErr := h.checkSessionConnection(runtime, account, connection); connErr != nil {
+	if connErr := h.checkSessionConnection(ctx, runtime, account, connection); connErr != nil {
 		return createRequest{}, connErr
 	}
 	repo, _ := input.Lookup(repoParam)

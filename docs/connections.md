@@ -180,7 +180,7 @@ offers is therefore this same list, for every connection type.
 
 | Command | What it does | Who runs it |
 |---------|--------------|-------------|
-| `connection list [--json]` | Lists the connections with their identifier, type, owner, default, last use and origin (`computed` or `declared`). | `owner`, `operator` |
+| `connection list [--json]` | Lists the connections with their identifier, type, owner, default, last use and origin (`computed` or `declared`). With `--json`, a declared connection that holds a token also carries `keyHint`: the vendor prefix (at most eight characters, such as `sk-ant`) and the last four characters of its key, for example `sk-ant…4f2a`. A key shorter than twenty characters has no hint, and the full key never appears in any output. | `owner`, `operator` |
 | `connection add <type[:name]> [--owner <person>] [--default] [--token]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. `--token` reads a Claude OAuth token from the prompt and stores it in the vault (see [Claude tokens](#claude-tokens)). | `owner`, `operator` |
 | `connection remove <type:name>` | Deletes a declared connection and its token, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
@@ -309,6 +309,13 @@ the vault; a refused removal keeps both. If the token cannot be deleted, the
 connection stays removed, the token stays in the vault, and the error prints the
 `herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
 repaired automatically.
+
+A declared connection can be chosen for a session only while its token is in the
+vault. `session create --connection <type:name>` refuses a declared connection
+that holds no token, and names the `connection add <type:name> --token` command
+that stores one. A session already bound to such a connection refuses to launch
+when its token is missing, and never falls back to the default account: store the
+token again, then start the session.
 
 Before a session starts on a token connection, the daemon reads the limits of the
 token, with the same reader as the usage display. The read runs with the token as

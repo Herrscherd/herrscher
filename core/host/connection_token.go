@@ -131,6 +131,9 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 		return nil, noRelease, false, wrapHost(messages, err, msgAccountTokenRead, nil)
 	}
 	if !found {
+		if _, declared := connectionTokenOf(req.Connection); declared {
+			return nil, noRelease, false, fmt.Errorf("%w: %q", errConnectionNoToken, req.Connection)
+		}
 		return nil, noRelease, false, nil
 	}
 	upstream, upstreamDeclared := declaration.UpstreamOf(vendor)

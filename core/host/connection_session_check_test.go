@@ -8,21 +8,22 @@ import (
 )
 
 func TestSessionConnectionAdmitsOnlyAKeyOfTheVendor(t *testing.T) {
+	fx := isolateTokenTest(t)
 	messages := newHostMessages()
-	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "max-1")
-	st := connectionTestState(t)
-	live := catalog.liveness(messages)
-	if err := st.AddDeclaredConnection("testbackend:key-1", backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
+	createTestProfile(t, fx.catalog, "max-1")
+	live := fx.catalog.liveness(messages)
+	for _, connID := range []string{"testbackend:key-1", "testbackend:sub-1"} {
+		if err := fx.store.AddDeclaredConnection(connID, backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
+			t.Fatal(err)
+		}
+		if err := fx.tokens.store(t.Context(), connID, tokenSentinel); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := fx.store.SetConnectionSubscription("testbackend:sub-1", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddDeclaredConnection("testbackend:sub-1", backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.SetConnectionSubscription("testbackend:sub-1", true); err != nil {
-		t.Fatal(err)
-	}
-	entries, err := connectionsOf(messages, catalog, st)
+	entries, err := connectionsOf(messages, fx.catalog, fx.store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,10 +39,27 @@ func TestSessionConnectionAdmitsOnlyAKeyOfTheVendor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := admitSessionConnection(messages, st, entries, tt.vendor, tt.connID)
+			err := admitSessionConnection(t.Context(), messages, fx.store, entries, tt.vendor, tt.connID)
 			if (err != nil) != tt.refused {
 				t.Fatalf("admitSessionConnection(%q, %q) error = %v, refused want %v", tt.vendor, tt.connID, err, tt.refused)
 			}
 		})
+	}
+}
+
+func TestSessionConnectionRefusesADeclaredKeyWithoutItsToken(t *testing.T) {
+	fx := isolateTokenTest(t)
+	messages := newHostMessages()
+	live := fx.catalog.liveness(messages)
+	if err := fx.store.AddDeclaredConnection("testbackend:key-2", backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := connectionsOf(messages, fx.catalog, fx.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = admitSessionConnection(t.Context(), messages, fx.store, entries, backendfixture.Kind, "testbackend:key-2")
+	if err == nil {
+		t.Fatal("admitSessionConnection admitted a declared key holding no token in the vault")
 	}
 }

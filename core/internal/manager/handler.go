@@ -53,7 +53,7 @@ type Handler struct {
 	modelOwner         func(modelID string) (string, error)
 	validateEffort     func(cmd, modelID, effort string) error
 	validateAccount    func(vendor, profile string) error
-	validateConnection func(vendor, connID string) error
+	validateConnection func(ctx context.Context, vendor, connID string) error
 	gate               func(vendor string) (grain, why string)
 	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool
 	trackedQuestions   agent.TrackedQuestions
@@ -346,7 +346,7 @@ func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.v
 func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
 
 // SetConnectionValidator wires the check that a connection exists, belongs to the vendor and is an API key.
-func (h *Handler) SetConnectionValidator(fn func(vendor, connID string) error) {
+func (h *Handler) SetConnectionValidator(fn func(ctx context.Context, vendor, connID string) error) {
 	h.validateConnection = fn
 }
 
@@ -380,6 +380,9 @@ var ErrAccountConnection = localized.CauseError("a session takes either an accou
 // ErrAccountRemote is returned when an account is requested while the backend runs
 // on a remote host, which resolves accounts in its own store.
 var ErrAccountRemote = localized.CauseError("an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account")
+
+// ErrConnectionUnverified is returned when a session names a connection the daemon cannot check.
+var ErrConnectionUnverified = localized.CauseError("the daemon has no way to check this connection, so the session cannot use it")
 
 type approvalGate struct {
 	enforced bool

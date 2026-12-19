@@ -56,6 +56,7 @@ type connectionRow struct {
 	Source   string     `json:"source"`
 	Default  bool       `json:"default"`
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	KeyHint  string     `json:"keyHint,omitempty"`
 }
 
 func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub, sessions *sessionTable) error {
@@ -339,17 +340,20 @@ func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, l
 			if input.Bool(connSharedParam) {
 				return cli.Data(listShares(ctx, cliMessages, lang(), store, input))
 			}
-			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, input.JSON))
+			return cli.Data(listConnections(ctx, messages, cliMessages, lang(), store, catalog, input.JSON))
 		})
 }
 
-func listConnections(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
+func listConnections(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {
 		return "", err
 	}
 	rows := connectionRows(sortedConnections(entries), store.SnapshotConnectionMarks())
 	if asJSON {
+		if hintErr := withKeyHints(ctx, messages, rows); hintErr != nil {
+			return "", hintErr
+		}
 		body, marshalErr := json.Marshal(rows)
 		return string(body), marshalErr
 	}
@@ -385,6 +389,52 @@ func connectionRows(entries []connectionEntry, marks []state.ConnectionMark) []c
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+const (
+	keyHintMinLength = 20
+	keyHintTail      = 4
+	keyHintPrefixMax = 8
+)
+
+func withKeyHints(ctx context.Context, messages *hostMessages, rows []connectionRow) error {
+	tokens := defaultConnectionTokens()
+	for index := range rows {
+		if rows[index].Source != connectionSourceDeclared {
+			continue
+		}
+		token, found, err := tokens.load(ctx, rows[index].ID)
+		if err != nil {
+			return wrapHost(messages, err, msgAccountTokenRead, nil)
+		}
+		if found {
+			rows[index].KeyHint = keyHint(token)
+		}
+	}
+	return nil
+}
+
+func keyHint(key string) string {
+	if len(key) < keyHintMinLength {
+		return ""
+	}
+	return keyPrefixHint(key) + "…" + key[len(key)-keyHintTail:]
+}
+
+func keyPrefixHint(key string) string {
+	first := strings.IndexByte(key, '-')
+	if first < 0 {
+		return ""
+	}
+	second := strings.IndexByte(key[first+1:], '-')
+	if second < 0 {
+		return ""
+	}
+	prefix := key[:first+1+second]
+	if len(prefix) > keyHintPrefixMax {
+		return ""
+	}
+	return prefix
 }
 
 func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *time.Time) string {

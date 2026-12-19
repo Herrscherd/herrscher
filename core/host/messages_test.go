@@ -376,6 +376,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgConnectionLimitInvalid):          {"Name"},
 		string(msgConnectionLimitTooLarge):         {"Name", "Max"},
 		string(msgConnectionNotKey):                {"Name"},
+		string(msgConnectionNoToken):               {"Name"},
 		string(msgConnectionVendor):                {"Name", "Vendor"},
 		string(msgServeConnectionLog):              nil,
 		string(msgHostNameRequired):                {"Verb", "Known"},

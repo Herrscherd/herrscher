@@ -47,8 +47,12 @@ func TestProjectionLeavesAnEmptyPrivateSkillUnwrittenAndWritesItsSharedTwin(t *t
 	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
 		t.Fatal("a private skill with an empty body was projected")
 	}
-	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("projects/p/skills/deploy"), "SKILL.md")); err != nil {
+	body, err := os.ReadFile(filepath.Join(root, skills.LearnedDirName("projects/p/skills/deploy"), "SKILL.md"))
+	if err != nil {
 		t.Fatalf("the shared skill of the same name is not projected: %v", err)
+	}
+	if !strings.Contains(string(body), "Run make ship.") {
+		t.Fatalf("the shared SKILL.md body = %q, want the shared body", body)
 	}
 }
 

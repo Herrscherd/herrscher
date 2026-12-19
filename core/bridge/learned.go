@@ -3,10 +3,11 @@ package bridge
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -50,7 +51,7 @@ type projectableMemory struct {
 	contracts.Memory
 }
 
-// ProjectableMemory is the memory an orchestrator recalls from and searches: the skills IsProjectedSkill rejects are left out of every recall and search, so the orchestrator's de-duplication never keeps one of them over a projectable skill of the same name.
+// ProjectableMemory hides every skill IsProjectedSkill rejects: from recalls, searches, edges and links, and a recall of its key reports fs.ErrNotExist as an absent key does.
 func ProjectableMemory(mem contracts.Memory) contracts.Memory {
 	if mem == nil {
 		return nil
@@ -58,25 +59,98 @@ func ProjectableMemory(mem contracts.Memory) contracts.Memory {
 	return projectableMemory{Memory: mem}
 }
 
+const maxSearchRounds = 4
+
 func (m projectableMemory) Recall(ctx context.Context, key string, depth int) (contracts.Subgraph, error) {
 	subgraph, err := m.Memory.Recall(ctx, key, depth)
 	if err != nil {
 		return subgraph, err
 	}
-	subgraph.Nodes = projectableNodes(subgraph.Nodes)
-	return subgraph, nil
-}
-
-func (m projectableMemory) Search(ctx context.Context, q contracts.Query) ([]contracts.Node, error) {
-	nodes, err := m.Memory.Search(ctx, q)
-	if err != nil {
-		return nodes, err
+	if unprojectableSkill(subgraph.Root) {
+		return contracts.Subgraph{}, fmt.Errorf("recall %q: %w", key, fs.ErrNotExist)
 	}
-	return projectableNodes(nodes), nil
+	vis := newVisibility(m.Memory, append([]contracts.Node{subgraph.Root}, subgraph.Nodes...))
+	return contracts.Subgraph{
+		Root:  vis.node(ctx, subgraph.Root),
+		Nodes: vis.nodes(ctx, subgraph.Nodes),
+		Edges: vis.links(ctx, subgraph.Edges),
+	}, nil
 }
 
-func projectableNodes(nodes []contracts.Node) []contracts.Node {
-	return slices.DeleteFunc(slices.Clone(nodes), unprojectableSkill)
+func (m projectableMemory) Search(ctx context.Context, query contracts.Query) ([]contracts.Node, error) {
+	fetch := query.Limit
+	for round := 1; ; round++ {
+		probe := query
+		probe.Limit = fetch
+		raw, err := m.Memory.Search(ctx, probe)
+		if err != nil {
+			return nil, err
+		}
+		visible := newVisibility(m.Memory, raw).nodes(ctx, raw)
+		if query.Limit <= 0 || len(visible) >= query.Limit || len(raw) < fetch || round == maxSearchRounds {
+			return truncated(visible, query.Limit), nil
+		}
+		fetch = len(raw) + query.Limit - len(visible)
+	}
+}
+
+func truncated(nodes []contracts.Node, limit int) []contracts.Node {
+	if limit > 0 && len(nodes) > limit {
+		return nodes[:limit]
+	}
+	return nodes
+}
+
+type visibility struct {
+	mem   contracts.Memory
+	known map[string]bool
+}
+
+func newVisibility(mem contracts.Memory, nodes []contracts.Node) visibility {
+	known := make(map[string]bool, len(nodes))
+	for _, node := range nodes {
+		known[node.Key] = !unprojectableSkill(node)
+	}
+	return visibility{mem: mem, known: known}
+}
+
+func (v visibility) visible(ctx context.Context, key string) bool {
+	if ok, seen := v.known[key]; seen {
+		return ok
+	}
+	ok := v.lookup(ctx, key)
+	v.known[key] = ok
+	return ok
+}
+
+func (v visibility) lookup(ctx context.Context, key string) bool {
+	sg, err := v.mem.Recall(ctx, key, 0)
+	return err == nil && !unprojectableSkill(sg.Root)
+}
+
+func (v visibility) nodes(ctx context.Context, nodes []contracts.Node) []contracts.Node {
+	var out []contracts.Node
+	for _, node := range nodes {
+		if v.visible(ctx, node.Key) {
+			out = append(out, v.node(ctx, node))
+		}
+	}
+	return out
+}
+
+func (v visibility) node(ctx context.Context, node contracts.Node) contracts.Node {
+	node.Links = v.links(ctx, node.Links)
+	return node
+}
+
+func (v visibility) links(ctx context.Context, links []contracts.Link) []contracts.Link {
+	var out []contracts.Link
+	for _, link := range links {
+		if v.visible(ctx, link.To) {
+			out = append(out, link)
+		}
+	}
+	return out
 }
 
 func unprojectableSkill(node contracts.Node) bool {

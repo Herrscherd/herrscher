@@ -188,12 +188,12 @@ func (d *sessionDriver) tellAllGateways(notice contracts.Notice) {
 	})
 }
 
-func (d *sessionDriver) enqueueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice) bool {
+func (d *sessionDriver) enqueueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice) {
 	sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
 	if !ok {
-		return false
+		return
 	}
-	return d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
+	d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
 }
 
 func (d *sessionDriver) tellLanguage() i18n.Language {

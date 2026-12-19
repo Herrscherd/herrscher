@@ -180,6 +180,17 @@ daemon cannot be reached. An unreachable daemon is reported on stderr with the
 socket it was looked for, so a stopped daemon reads as a finding rather than a
 silent failure.
 
+## Notices of the daemon's own processes
+
+A bridge that ends by itself, by a signal or a failing exit, publishes one
+`unexpected` notice on the events socket, with its session. When the end is a
+SIGKILL (exit status 137, or a signal the kernel sends when a memory ceiling or the
+out-of-memory killer ends the process), the notice is the memory ceiling one
+instead: its text says the process was killed with SIGKILL, most likely by the
+memory ceiling of its unit. The daemon sets no memory ceiling of its own and reads
+none from the unit, so the notice never names a value. A tool process that dies
+inside a bridge is not seen by the daemon: only the bridge's own end is.
+
 ## Condensed tool output, through rtk
 
 The switch, its default and its risks, next to the other reductions, are in [Context tokens](context.md#2-condense-bash-output-with-rtk).

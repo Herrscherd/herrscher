@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
@@ -139,4 +140,22 @@ func askApprovalOn(ctx context.Context, sessions *sessionTable, session, approva
 		return
 	}
 	driver.askApproval(ctx, approvalID, req, deadline)
+}
+
+func (d *sessionDriver) remindApproval(approvalID string) {
+	lang := d.tellLanguage()
+	detail, err := d.cliMessages.Text(lang, clitext.SessionApprovalReminder, clitext.Params{
+		clitext.ParamName:    d.name,
+		clitext.ParamCommand: "approve allow|deny " + approvalID,
+	})
+	if err != nil {
+		d.noticeLog.Warn("approval reminder not rendered", keySession, d.name, "err", err)
+		return
+	}
+	notice := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(detailParam, detail)}}
+	d.eachGatewayFor(deliveryAgreement, func(index int, gateway contracts.GatewaySet) {
+		if gateway.Gateway != nil {
+			d.enqueueNotice(index, gateway, notice)
+		}
+	})
 }

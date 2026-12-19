@@ -40,6 +40,7 @@ func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *
 		verbs.Add(approveRuleVerb(cliMessages, lang, hostState))
 		verbs.Add(approveRulesVerb(cliMessages, lang, hostState))
 		verbs.Add(approveDefaultsVerb(cliMessages, lang, hostState))
+		verbs.Add(approveQuietVerb(cliMessages, lang, hostState))
 		verbs.Add(approveAskVerb(desk))
 		verbs.Add(approveModeVerb(cliMessages, hostState, lang, hook))
 		verbs.Add(sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions))

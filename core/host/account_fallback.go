@@ -111,11 +111,17 @@ func gatewayOfSession(gws []Deps, home state.HomeRef, gateways []string) (Deps, 
 type gatewayNotices struct {
 	gateways   []Deps
 	socket     *sessionNotices
+	quiet      quietGate
 	delivering *sync.WaitGroup
 }
 
 func newGatewayNotices(gateways []Deps, socket *sessionNotices) gatewayNotices {
 	return gatewayNotices{gateways: gateways, socket: socket, delivering: &sync.WaitGroup{}}
+}
+
+func (r gatewayNotices) withQuiet(quiet quietGate) gatewayNotices {
+	r.quiet = quiet
+	return r
 }
 
 func (r gatewayNotices) Wait() {
@@ -124,6 +130,9 @@ func (r gatewayNotices) Wait() {
 
 func (r gatewayNotices) Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
 	r.socket.notice(session, notice)
+	if r.quiet.holds(notice) {
+		return
+	}
 	gateway, ok := gatewayOfSession(r.gateways, home, gateways)
 	if !ok {
 		slog.Warn("account notice dropped, no gateway for the home", "code", notice.Code)

@@ -198,6 +198,7 @@ const (
 	approveAllow      = "approve allow"
 	approveDeny       = "approve deny"
 	approveDefaults   = "approve defaults"
+	approveQuiet      = "approve quiet"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -516,7 +517,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}
+	return []string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, approveQuiet, vaultFamily}
 }
 
 func stewardAsks() []string {

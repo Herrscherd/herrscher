@@ -12415,5 +12415,60 @@
     "id": "cli.host.device.role_ungrantable",
     "description": "Refusal of a device pairing that names a role a device cannot be given, followed by the cause",
     "other": "un appareil ne peut recevoir qu'un rôle que herrscher accorde"
+  },
+  {
+    "id": "cli.help.cmd.approve.quiet",
+    "description": "Aide de la commande approve quiet",
+    "other": "affiche ou règle la plage ne pas déranger (--from, --to, à l'heure de l'hôte) et le délai de relance d'un accord (--remind) ; --from off efface la plage"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.from",
+    "description": "Aide du paramètre approve quiet --from",
+    "other": "début de la plage ne pas déranger au format HH:MM, ou off pour effacer la plage"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.to",
+    "description": "Aide du paramètre approve quiet --to",
+    "other": "fin de la plage ne pas déranger au format HH:MM, ou off pour effacer la plage"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.remind",
+    "description": "Aide du paramètre approve quiet --remind",
+    "other": "délai au bout duquel un accord resté sans réponse est relancé une fois sur les passerelles de sa session, par exemple 2m ; 0 désactive la relance"
+  },
+  {
+    "id": "cli.host.notifications",
+    "description": "Réponse d'une commande hôte, approve quiet, les réglages en vigueur ; From et To sont la plage ne pas déranger, Remind le délai de relance d'un accord, off quand rien n'est réglé",
+    "other": "ne pas déranger de {{.From}} à {{.To}}, relance d'un accord après {{.Remind}}"
+  },
+  {
+    "id": "cli.host.fault.quiet_pair",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet, une seule borne de la plage donnée)",
+    "other": "la plage est invalide avec une seule borne : donne --from et --to ensemble, ou off pour l'effacer"
+  },
+  {
+    "id": "cli.host.fault.quiet_time",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet, heure qui n'est pas HH:MM ou bornes égales), Value est la valeur donnée",
+    "other": "{{.Value}} est une heure invalide : utilise HH:MM pour chaque borne, et deux heures différentes"
+  },
+  {
+    "id": "cli.host.fault.quiet_remind",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet, délai de relance hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "{{.Value}} est un délai de relance invalide : donne 0 ou une durée de 10s à {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.quiet_session",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet appelé depuis une session)",
+    "other": "approve quiet est réservé à l'opérateur : une session ne modifie pas les réglages de notification du démon"
+  },
+  {
+    "id": "cli.session.approval.reminder",
+    "description": "Notice à l'humain d'une session : un accord attend toujours une réponse, Command est la commande qui répond",
+    "other": "Session {{.Name}} : un accord attend toujours une réponse, réponds-y avec {{.Command}}."
+  },
+  {
+    "id": "cli.session.memory.ceiling",
+    "description": "Notice à l'humain d'une session : son pont a été tué par SIGKILL, ce qui est la fin d'un process par le plafond mémoire de son unité ou par le tueur OOM du noyau ; le démon ne connaît pas le plafond",
+    "other": "Session {{.Name}} : son process a été tué par SIGKILL, probablement par le plafond mémoire de son unité (à court de mémoire), le démon ne connaît pas le plafond, il redémarre."
   }
 ]

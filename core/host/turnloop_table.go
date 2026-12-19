@@ -210,7 +210,7 @@ func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
 	if driver == nil {
 		return false
 	}
-	driver.tellAllGateways(notice)
+	t.tellAll(driver, notice)
 	return true
 }
 
@@ -282,9 +282,22 @@ func pendingRecordsOf(targets []operatorTarget, abandon abandonedWait) []operato
 	return pending
 }
 
+func (t *sessionTable) remindApproval(session, approvalID string) {
+	if driver := t.approvalDriver(session); driver != nil {
+		driver.remindApproval(approvalID)
+	}
+}
+
+func (t *sessionTable) tellAll(driver *sessionDriver, notice contracts.Notice) {
+	if (quietGate{store: t.store}).holds(notice) {
+		return
+	}
+	driver.tellAllGateways(notice)
+}
+
 func (t *sessionTable) tellGateways(session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		driver.tellAllGateways(notice)
+		t.tellAll(driver, notice)
 	}
 }
 
@@ -300,14 +313,14 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		return func(context.Context) {}
 	}
 	if abandon.Code == 0 {
-		driver.tellAllGateways(notice)
+		t.tellAll(driver, notice)
 		return func(context.Context) {}
 	}
 	gateways := driver.noticeGateways()
 	reserved, err := ledger.reserve(driver.gatewayRecords(gateways, abandon))
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
-		driver.tellAllGateways(notice)
+		t.tellAll(driver, notice)
 		return func(context.Context) {}
 	}
 	var posts []operatorPost

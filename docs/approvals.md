@@ -231,8 +231,8 @@ behalf: only you run it.
 
 ## Who may change the approvals
 
-`approve allow`, `approve deny`, `approve rule`, `approve mode` and `approve defaults`
-go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
+`approve allow`, `approve deny`, `approve rule`, `approve mode`, `approve defaults` and
+`approve quiet` go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
 (`core/host/cmdsocket_remote.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
@@ -244,6 +244,22 @@ daemon's user account is the operator, as far as the daemon can tell.
 
 An `approve rule` that names no rule writes nothing and is refused before any
 question: the rules are listed with `approve rules`.
+
+`approve quiet` sets the do-not-disturb window and the approval reminder. It is
+refused to every session, steward and agent alike, as `approve defaults` is.
+`--from HH:MM --to HH:MM` sets a daily window in the daemon's zone (a window that
+starts after it ends runs over midnight), `--from off` clears it, and `--remind`
+sets how long an approval may wait unanswered before its session's gateways are
+reminded once: `2m` by default, `0` to turn the reminder off, and between `10s`
+and the 13 minutes 30 seconds ceiling otherwise. `--json` answers the settings in
+force, with `quiet_active` telling whether the window holds now.
+
+During the window the daemon holds the notices it would send to gateways (the
+account notices of new sessions, the project and turn notices of a session). The
+event on the events socket is still published, so a client that follows the socket
+sees everything. The notices that ask the operator to act now are never held: the
+sign-in requests of an MCP server or a connector. The approval asks and their
+reminder are not held either.
 
 `approve defaults` is refused to every session, steward and agent alike: the
 defaults it writes decide for every session that comes after, so only the

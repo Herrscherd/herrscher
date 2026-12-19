@@ -431,7 +431,16 @@ func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefau
 		Default: isDefault,
 		Read:    limitReader(plugin.Manifest.Config, plugin.Limits, getenv),
 		Access:  contracts.ProbeAccess{Getenv: getenv, Account: account},
+		Auth:    authModeOf(plugin.Manifest.Kind, getenv),
 	}
+}
+
+func authModeOf(kind string, getenv func(string) string) usage.AuthMode {
+	decl, declared := declaration.Token(kind)
+	if declared && getenv(decl.Env) != "" {
+		return usage.AuthKey
+	}
+	return usage.AuthSubscription
 }
 
 func limitReader(settings []contracts.Setting, read contracts.LimitReader, getenv func(string) string) contracts.LimitReader {

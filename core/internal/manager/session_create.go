@@ -21,6 +21,7 @@ type createRequest struct {
 	options    sessionOptions
 	hostName   string
 	account    string
+	connection string
 	repo       string
 	notice     *contracts.Notice
 	outage     *contracts.Notice
@@ -242,23 +243,28 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, err
 	}
 	runtime, account, accountNotice, outageNotice := h.settleCreateAccount(ctx, runtime, hostName, planned, explicitAccount)
+	connection, _ := input.Lookup("connection")
+	if connErr := h.checkSessionConnection(runtime, account, connection); connErr != nil {
+		return createRequest{}, connErr
+	}
 	repo, _ := input.Lookup(repoParam)
 	return createRequest{
-		repo:     repo,
-		lang:     choices.lang,
-		name:     name,
-		base:     choices.base,
-		home:     home,
-		admin:    admin,
-		adopted:  adopted,
-		runtime:  runtime,
-		options:  options,
-		hostName: hostName,
-		account:  account,
-		notice:   accountNotice,
-		outage:   outageNotice,
-		mode:     choices.mode,
-		shared:   input.Bool("shared"),
+		connection: connection,
+		repo:       repo,
+		lang:       choices.lang,
+		name:       name,
+		base:       choices.base,
+		home:       home,
+		admin:      admin,
+		adopted:    adopted,
+		runtime:    runtime,
+		options:    options,
+		hostName:   hostName,
+		account:    account,
+		notice:     accountNotice,
+		outage:     outageNotice,
+		mode:       choices.mode,
+		shared:     input.Bool("shared"),
 	}, nil
 }
 
@@ -303,7 +309,7 @@ func newSessionRecord(req createRequest, space workspace, project, repo, runDir 
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,
 		CohortCostCap: options.caps.cohortCost, CohortTokenCap: options.caps.cohortTokens, Host: req.hostName,
-		Account: req.account, Language: req.lang,
+		Account: req.account, Connection: req.connection, Language: req.lang,
 	}
 }
 

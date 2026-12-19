@@ -2739,6 +2739,11 @@
     "other": "provision the session from a durable agent (its persona + MCP + zero-prompt settings)"
   },
   {
+    "id": "cli.help.param.session.create.connection",
+    "description": "Help of the --connection param of the command session create",
+    "other": "API key connection this session spends on (an id from `herrscher connection list`); exclusive of --account; empty = automatic connection choice"
+  },
+  {
     "id": "cli.help.param.session.create.account",
     "description": "Help of the --account param of the command session create",
     "other": "account profile this session spends on (a profile name, or native); empty = the agent's, then the vendor default"
@@ -3508,6 +3513,16 @@
     "id": "cli.host.err.account_remote",
     "description": "Reply of a host command, err account remote",
     "other": "account \"{{.Account}}\": an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account"
+  },
+  {
+    "id": "cli.host.err.account_connection",
+    "description": "Reply of a host command, err account connection",
+    "other": "account \"{{.Account}}\" and connection \"{{.Connection}}\": a session takes either an account (subscription) or a connection (API key), not both; drop one of them"
+  },
+  {
+    "id": "cli.host.err.connection_vendor",
+    "description": "Reply of a host command, err connection vendor",
+    "other": "connection \"{{.Connection}}\": no backend vendor is known for this session, so its key cannot be checked; pass --vendor, or set HERRSCHER_BACKEND"
   },
   {
     "id": "cli.host.err.account_host",

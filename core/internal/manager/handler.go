@@ -23,53 +23,54 @@ import (
 // Commands (commands.go) turns its methods into declared contracts.Cmd values
 // the CLI dispatches.
 type Handler struct {
-	log              *slog.Logger
-	d                channelAdmin
-	td               channelAdmin
-	gatewayAdmins    map[string]contracts.ChannelAdmin
-	fallback         accountFallback
-	outage           vendorOutage
-	notices          noticeRouter
-	projects         projectChanges
-	sup              supervisor
-	wt               Worktrees
-	fg               forges
-	up               updater
-	agents           agentStore
-	botTokens        botTokens
-	knownHost        func(name string) bool
-	st               *state.State
-	mcpKeeper        *mcpregistry.Keeper
-	mcpSource        func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource
-	messages         *clitext.Messages
-	defaultCmd       string
-	defaultGateways  []string
-	partDir          string
-	folds            *transcripts.Cache
-	resolveVendor    func(vendor, modelID, cmd string) (string, error)
-	coord            coordinationReader
-	seed             func(name, task string) bool
-	validateModel    func(vendor, modelID string) error
-	modelOwner       func(modelID string) (string, error)
-	validateEffort   func(cmd, modelID, effort string) error
-	validateAccount  func(vendor, profile string) error
-	gate             func(vendor string) (grain, why string)
-	trackedConsent   func(ctx context.Context, session, rel string, ask bool) bool
-	trackedQuestions agent.TrackedQuestions
-	gatewayOnly      func() bool
-	defaultModel     string
-	vendorDefault    func(vendor string) string
-	hs               Hosts
-	workspaces       agent.Workspaces
-	remoteBackend    bool
-	langMu           sync.RWMutex
-	lang             i18n.Language
-	defaultLang      i18n.Language
-	onLanguage       func(i18n.Language)
-	writes           WriteTracker
-	mcpSlot          chan struct{}
-	mcpSlotOnce      sync.Once
-	mcpBudget        time.Duration
+	log                *slog.Logger
+	d                  channelAdmin
+	td                 channelAdmin
+	gatewayAdmins      map[string]contracts.ChannelAdmin
+	fallback           accountFallback
+	outage             vendorOutage
+	notices            noticeRouter
+	projects           projectChanges
+	sup                supervisor
+	wt                 Worktrees
+	fg                 forges
+	up                 updater
+	agents             agentStore
+	botTokens          botTokens
+	knownHost          func(name string) bool
+	st                 *state.State
+	mcpKeeper          *mcpregistry.Keeper
+	mcpSource          func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource
+	messages           *clitext.Messages
+	defaultCmd         string
+	defaultGateways    []string
+	partDir            string
+	folds              *transcripts.Cache
+	resolveVendor      func(vendor, modelID, cmd string) (string, error)
+	coord              coordinationReader
+	seed               func(name, task string) bool
+	validateModel      func(vendor, modelID string) error
+	modelOwner         func(modelID string) (string, error)
+	validateEffort     func(cmd, modelID, effort string) error
+	validateAccount    func(vendor, profile string) error
+	validateConnection func(vendor, connID string) error
+	gate               func(vendor string) (grain, why string)
+	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool
+	trackedQuestions   agent.TrackedQuestions
+	gatewayOnly        func() bool
+	defaultModel       string
+	vendorDefault      func(vendor string) string
+	hs                 Hosts
+	workspaces         agent.Workspaces
+	remoteBackend      bool
+	langMu             sync.RWMutex
+	lang               i18n.Language
+	defaultLang        i18n.Language
+	onLanguage         func(i18n.Language)
+	writes             WriteTracker
+	mcpSlot            chan struct{}
+	mcpSlotOnce        sync.Once
+	mcpBudget          time.Duration
 }
 
 // SetHosts wires the placement resolver. Without it every session is local,
@@ -344,6 +345,11 @@ func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.v
 // SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
 func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
 
+// SetConnectionValidator wires the check that a connection exists, belongs to the vendor and is an API key.
+func (h *Handler) SetConnectionValidator(fn func(vendor, connID string) error) {
+	h.validateConnection = fn
+}
+
 // SetEffortValidator wires the check of `--effort` on session create against the efforts the resolved model offers.
 func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error) {
 	h.validateEffort = fn
@@ -366,6 +372,10 @@ var ErrAccountVendor = localized.CauseError("no backend vendor is known for this
 // ErrAccountHost is returned when an account is requested for a session placed on
 // another host, which resolves accounts in its own store.
 var ErrAccountHost = localized.CauseError("an account cannot be used for a session placed on another host; run the session on this host or drop the account")
+
+// ErrAccountConnection is returned when a session names both an account and a connection, which would
+// leave the connection unused by the account the session spends on.
+var ErrAccountConnection = localized.CauseError("a session takes either an account (a subscription) or a connection (an API key), not both; drop one of them")
 
 // ErrAccountRemote is returned when an account is requested while the backend runs
 // on a remote host, which resolves accounts in its own store.

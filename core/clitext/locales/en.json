@@ -12460,20 +12460,5 @@
     "id": "cli.host.fault.quiet_session",
     "description": "Error of a host command rendered to the operator (approve quiet called from a session)",
     "other": "approve quiet is reserved to the operator: a session cannot change the notification settings of the daemon"
-  },
-  {
-    "id": "cli.session.approval.reminder",
-    "description": "Notice to the human of a session: an approval is still waiting for an answer, Command is the command that answers it",
-    "other": "Session {{.Name}}: an approval is still waiting for an answer, answer it with {{.Command}}."
-  },
-  {
-    "id": "cli.session.memory.ceiling",
-    "description": "Notice to the human of a session: its bridge was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, and the unit has no finite memory limit",
-    "other": "Session {{.Name}}: its process was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, so the memory ceiling was reached, it restarts."
-  },
-  {
-    "id": "cli.session.memory.ceiling_limit",
-    "description": "Notice to the human of a session: its bridge was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, at the finite memory limit Limit in bytes",
-    "other": "Session {{.Name}}: its process reached the memory ceiling of {{.Limit}} bytes and was killed with SIGKILL, it restarts."
   }
 ]

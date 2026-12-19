@@ -250,7 +250,7 @@ refused to every session, steward and agent alike, as `approve defaults` is.
 `--from HH:MM --to HH:MM` sets a daily window in the daemon's zone (a window that
 starts after it ends runs over midnight), `--from off` clears it, and `--remind`
 sets how long an approval may wait unanswered before its session's gateways are
-reminded once: `2m` by default, `0` to turn the reminder off, and between `10s`
+reminded once, with the `CodeApprovalReminder` notice (`Name` and `Approval`): `2m` by default, `0` to turn the reminder off, and between `10s`
 and the 13 minutes 30 seconds ceiling otherwise. `--json` answers the settings in
 force, with `quiet_active` telling whether the window holds now.
 

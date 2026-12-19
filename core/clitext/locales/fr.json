@@ -12460,20 +12460,5 @@
     "id": "cli.host.fault.quiet_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve quiet appelé depuis une session)",
     "other": "approve quiet est réservé à l'opérateur : une session ne modifie pas les réglages de notification du démon"
-  },
-  {
-    "id": "cli.session.approval.reminder",
-    "description": "Notice à l'humain d'une session : un accord attend toujours une réponse, Command est la commande qui répond",
-    "other": "Session {{.Name}} : un accord attend toujours une réponse, réponds-y avec {{.Command}}."
-  },
-  {
-    "id": "cli.session.memory.ceiling",
-    "description": "Notice à l'humain d'une session : son pont a été tué par SIGKILL après qu'un tueur OOM a été compté dans son unité, et l'unité n'a pas de limite mémoire finie",
-    "other": "Session {{.Name}} : son process a atteint le plafond mémoire, le noyau a compté un tué par manque de mémoire dans son unité, il a été tué par SIGKILL et redémarre."
-  },
-  {
-    "id": "cli.session.memory.ceiling_limit",
-    "description": "Notice to the human of a session: its bridge was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, at the finite memory limit Limit in bytes",
-    "other": "Session {{.Name}} : son process a atteint le plafond mémoire de {{.Limit}} octets, il a été tué par SIGKILL et redémarre."
   }
 ]

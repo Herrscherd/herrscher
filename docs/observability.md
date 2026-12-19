@@ -186,10 +186,11 @@ A bridge that ends by itself, by a signal or a failing exit, publishes one
 `unexpected` notice on the events socket, with its session. When the bridge was
 killed with SIGKILL and the kernel counted an out-of-memory kill in its cgroup
 (`oom_kill` in `memory.events`) between the start and the end of the run, the
-notice is the memory ceiling one instead. If the cgroup's `memory.max` is finite,
-the notice names that limit in bytes; otherwise it names no value, because the
-daemon sets no memory ceiling of its own. A SIGKILL with no counted OOM kill, such
-as a manual kill or earlyoom, keeps the ordinary exit notice.
+notice carries a memory ceiling code instead. `CodeMemoryCeilingLimit` (`Name` and
+`Limit`, in bytes) when the cgroup's `memory.max` is finite; `CodeMemoryCeiling`
+(`Name` only) when it is not, because the daemon sets no memory ceiling of its
+own and names none. A SIGKILL with no counted OOM kill, such as a manual kill or
+earlyoom, keeps the ordinary exit notice, which is `unexpected` with its detail.
 
 The count belongs to the cgroup, not to the bridge: an OOM kill of another process
 in the same unit during the same run is counted too. A tool process that dies

@@ -19,9 +19,12 @@ func (h *hub) failureNotice(name string, stage supervisor.Stage, cause error) (c
 }
 
 func (h *hub) exitNotice(name string, cause error) (contracts.Notice, bool) {
+	var ceiling *supervisor.MemoryCeilingError
+	if errors.As(cause, &ceiling) {
+		return memoryCeilingNotice(name, ceiling), true
+	}
 	lang := h.sessionLanguageSource(name)()
-	key, params := exitMessage(name, cause)
-	detail, err := h.cliMessages.Text(lang, key, params)
+	detail, err := h.cliMessages.Text(lang, clitext.SessionBridgeExited, clitext.Params{clitext.ParamName: name, clitext.ParamDetail: cause.Error()})
 	if err != nil {
 		slog.Error("session exit notice not rendered", "session", name, "err", err)
 		return contracts.Notice{}, false
@@ -29,13 +32,9 @@ func (h *hub) exitNotice(name string, cause error) (contracts.Notice, bool) {
 	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(detailParam, detail)}}, true
 }
 
-func exitMessage(name string, cause error) (clitext.Key, clitext.Params) {
-	var ceiling *supervisor.MemoryCeilingError
-	if errors.As(cause, &ceiling) {
-		if ceiling.Bounded {
-			return clitext.SessionMemoryCeilingLimit, clitext.Params{clitext.ParamName: name, clitext.ParamLimit: strconv.FormatUint(ceiling.Limit, 10)}
-		}
-		return clitext.SessionMemoryCeiling, clitext.Params{clitext.ParamName: name}
+func memoryCeilingNotice(name string, ceiling *supervisor.MemoryCeilingError) contracts.Notice {
+	if ceiling.Bounded {
+		return contracts.Notice{Code: contracts.CodeMemoryCeilingLimit, Args: []contracts.Arg{contracts.Text(nameParam, name), contracts.Text(limitParam, strconv.FormatUint(ceiling.Limit, 10))}}
 	}
-	return clitext.SessionBridgeExited, clitext.Params{clitext.ParamName: name, clitext.ParamDetail: cause.Error()}
+	return contracts.Notice{Code: contracts.CodeMemoryCeiling, Args: []contracts.Arg{contracts.Text(nameParam, name)}}
 }

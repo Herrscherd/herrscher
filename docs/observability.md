@@ -193,8 +193,11 @@ own and names none. A SIGKILL with no counted OOM kill, such as a manual kill or
 earlyoom, keeps the ordinary exit notice, which is `unexpected` with its detail.
 
 The count belongs to the cgroup, not to the bridge: an OOM kill of another process
-in the same unit during the same run is counted too. A tool process that dies
-inside a bridge is not seen by the daemon: only the bridge's own end is.
+in the same unit during the same run is counted too. The check applies only to a
+bridge the daemon runs on its own machine. A session on another host is started
+over ssh, so the process the daemon measures is the local ssh client, whose cgroup
+is the daemon's: such a session keeps the ordinary exit notice. A tool process that
+dies inside a bridge is not seen by the daemon: only the bridge's own end is.
 
 ## Condensed tool output, through rtk
 

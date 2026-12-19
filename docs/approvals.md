@@ -254,15 +254,24 @@ reminded once, with the `CodeApprovalReminder` notice (`Name` and `Approval`): `
 and the 13 minutes 30 seconds ceiling otherwise. `--json` answers the settings in
 force, with `quiet_active` telling whether the window holds now.
 
-During the window the daemon holds every notice it would send to a gateway: the
-account notices of new sessions, the project and turn notices of a session, the
-backend notices and the compaction notices, and the events that carry a notice
-toward a gateway. All of them pass one rule, so a new send that goes through the
-notice path is held the same way. The event on the events socket is still
-published, so a client that follows the socket sees everything. Three kinds are
-never held: the sign-in requests of an MCP server or a connector, which the operator
-must act on now, the approval asks, and the approval reminder. The reminder is
-relayed to the gateways of its session even inside the window.
+During the window the daemon holds every notice it would send to a gateway. The
+rule is checked at each send: the account notices of new sessions, the project and
+turn notices of a session, the backend and compaction notices, the events that
+carry a notice toward a gateway, the posts a session makes to the operator (a
+connector's notice, the turn notice recorded after a restart), and the re-post of
+an abandoned turn after a restart. A notice that is held is not sent. A connector's
+notice is the one exception to dropping: the connector retries a notice it could not
+deliver, so it reaches the operator once the window ends. Three kinds are never
+held: the sign-in requests of an MCP server or a connector, including the link of a
+connection that could not be withdrawn, the approval asks, and the approval reminder.
+The reminder is relayed to the gateways of its session even inside the window.
+
+The events socket is never held. Its events are read by the command-line client
+and by the desktop interface on the same machine, which show them on screen, and by
+no messaging gateway: the gateways receive notices in-process, through their own
+send calls, and those are the calls the window holds. The status texts that answer
+an operator's action inside a running turn (files refused or not sent) are not held
+either; they are part of the turn's answer, not a notice to the operator.
 
 The approval reminder and the window are settings of the operator's socket. An
 approved agent shell reaches that socket as the local principal, so it can run

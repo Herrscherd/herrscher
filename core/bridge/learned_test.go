@@ -64,7 +64,7 @@ func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 func TestProjectionIsStableAcrossRuns(t *testing.T) {
 	cwd := t.TempDir()
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/x", "t", "b")}}
-	path := filepath.Join(skills.LearnedRoots(cwd)[0], "x", "SKILL.md")
+	path := filepath.Join(skills.LearnedRoots(cwd)[0], skills.LearnedDirName("agents/a/skills/x"), "SKILL.md")
 
 	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 	first, err := os.ReadFile(path)
@@ -152,7 +152,7 @@ func TestRenderSkillRefusesWhatMustNotBeProjected(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, ok := renderSkill(tc.node); ok != tc.ok {
+			if _, ok := renderSkill(tc.node); ok != tc.ok {
 				t.Errorf("ok = %v, want %v", ok, tc.ok)
 			}
 		})
@@ -162,7 +162,7 @@ func TestRenderSkillRefusesWhatMustNotBeProjected(t *testing.T) {
 func TestRenderSkillCollapsesADescriptionThatWouldEscape(t *testing.T) {
 	n := learnedNode("agents/a/skills/x", "line one\n---\nname: impostor\ndescription: hijacked", "body")
 
-	_, md, ok := renderSkill(n)
+	md, ok := renderSkill(n)
 	if !ok {
 		t.Fatal("refused a renderable skill")
 	}
@@ -256,7 +256,7 @@ func TestProjectionRefusesALinkedSkillDirectory(t *testing.T) {
 	if err := os.MkdirAll(skills.LearnedRoots(cwd)[0], 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(skills.LearnedRoots(cwd)[0], "retry-http")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(skills.LearnedRoots(cwd)[0], skills.LearnedDirName("agents/a/skills/retry-http"))); err != nil {
 		t.Fatal(err)
 	}
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
@@ -274,7 +274,7 @@ func TestProjectionReplacesALinkedSkillFileWithoutWritingItsTarget(t *testing.T)
 		t.Fatal(err)
 	}
 	cwd := t.TempDir()
-	dir := filepath.Join(skills.LearnedRoots(cwd)[0], "retry-http")
+	dir := filepath.Join(skills.LearnedRoots(cwd)[0], skills.LearnedDirName("agents/a/skills/retry-http"))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -314,8 +314,37 @@ func TestRunUntilClosedInListsTheSkillsOfItsDirectory(t *testing.T) {
 }
 
 func TestRenderSkillJoinsTheWordsOfTheDescription(t *testing.T) {
-	_, md, ok := renderSkill(learnedNode("agents/a/skills/deploy", "  Deploy   the branch ", "body"))
+	md, ok := renderSkill(learnedNode("agents/a/skills/deploy", "  Deploy   the branch ", "body"))
 	if !ok || !strings.Contains(md, "\ndescription: Deploy the branch\n") {
 		t.Fatalf("rendered %q, want the description joined to %q", md, "Deploy the branch")
+	}
+}
+
+func TestProjectionGivesEachLearnedKeyItsOwnFolder(t *testing.T) {
+	cwd := t.TempDir()
+	orch := &learnedOrch{nodes: []contracts.Node{
+		learnedNode("agents/alpha/skills/deploy", "alpha deploy", "Alpha body."),
+		learnedNode("agents/beta/skills/deploy", "beta deploy", "Beta body."),
+	}}
+
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
+
+	root := skills.LearnedRoots(cwd)[0]
+	found := skills.Discover([]string{root})
+	if len(found) != 1 || found[0].Name != "deploy" {
+		t.Fatalf("Discover found %+v, want one skill named deploy", found)
+	}
+	for _, key := range []string{"agents/alpha/skills/deploy", "agents/beta/skills/deploy"} {
+		content, err := os.ReadFile(filepath.Join(root, skills.LearnedDirName(key), "SKILL.md"))
+		if err != nil {
+			t.Fatalf("learned %q has no projected folder: %v", key, err)
+		}
+		want := map[string]string{
+			"agents/alpha/skills/deploy": "Alpha body.",
+			"agents/beta/skills/deploy":  "Beta body.",
+		}[key]
+		if !strings.Contains(string(content), want) {
+			t.Fatalf("folder of %q = %q, want its own body %q", key, content, want)
+		}
 	}
 }

@@ -87,7 +87,7 @@ func TestSkillListJSONCarriesLearnedAndInstalledSkills(t *testing.T) {
 	mem := &fakeMemory{nodes: map[string]contracts.Node{
 		"deploy": {Key: "deploy", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaApproved: "yes", contracts.MetaLastSeen: "2026-12-01"}},
 	}}
-	res, err := listSkillsJSON(context.Background(), mem, config.Config{}, contracts.Input{JSON: true})
+	res, err := listSkillsJSON(context.Background(), mem, &config.Config{}, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("skill list --json: %v", err)
 	}
@@ -124,7 +124,7 @@ func skillRowsWithConfig(t *testing.T, cfg config.Config, nodes ...contracts.Nod
 	for _, n := range nodes {
 		mem.nodes[n.Key] = n
 	}
-	res, err := listSkillsJSON(context.Background(), mem, cfg, contracts.Input{JSON: true})
+	res, err := listSkillsJSON(context.Background(), mem, &cfg, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("skill list --json: %v", err)
 	}
@@ -143,7 +143,7 @@ func learnedSkillNode(key, description string, meta map[string]string) contracts
 	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: description, Meta: meta}
 }
 
-func writeInstalledSkill(t *testing.T, home, name, body string) string {
+func writeInstalledSkill(t *testing.T, home, name, body string) {
 	t.Helper()
 	dir := filepath.Join(home, filepath.FromSlash(declaration.SkillsDirs()[0]), name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -152,7 +152,6 @@ func writeInstalledSkill(t *testing.T, home, name, body string) string {
 	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return dir
 }
 
 func TestSkillListJSONNamesALearnedSkillByItsKeyAndLabelsItByItsTail(t *testing.T) {
@@ -346,5 +345,95 @@ func TestSkillListJSONNamesNoOwnerOutsideTheAgentLayout(t *testing.T) {
 	rows := skillRowsFor(t, learnedSkillNode("notes/alpha/skills/deploy", "Deploy", nil))
 	if len(rows) != 1 || len(rows[0].Agents) != 0 {
 		t.Fatalf("rows = %+v, want no owner for a key outside agents/<name>/skills", rows)
+	}
+}
+
+func TestSkillListJSONOffersOnlyTheFirstLearnedSkillOfAName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeInstalledSkill(t, home, "deploy", "---\nname: deploy\ndescription: Installed\n---\nbody\n")
+	rows := skillRowsFor(t,
+		learnedSkillNode("agents/alpha/skills/deploy", "Alpha", nil),
+		learnedSkillNode("agents/beta/skills/deploy", "Beta", nil),
+	)
+	offered := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		offered[row.Origin+"/"+row.Name] = row.Offered
+	}
+	want := map[string]bool{
+		skillOriginLearned + "/agents/alpha/skills/deploy": true,
+		skillOriginLearned + "/agents/beta/skills/deploy":  false,
+		skillOriginInstalled + "/deploy":                   false,
+	}
+	if len(offered) != len(want) {
+		t.Fatalf("rows = %+v, want %d rows", rows, len(want))
+	}
+	for key, value := range want {
+		if offered[key] != value {
+			t.Fatalf("offered[%q] = %v, want %v in %+v", key, offered[key], value, rows)
+		}
+	}
+}
+
+func TestSkillListJSONOffersNoConfiguredSkillMaskedByAnInstalledOne(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeInstalledSkill(t, home, "ship", "---\nname: ship\ndescription: Installed\n---\nbody\n")
+	root := t.TempDir()
+	dir := filepath.Join(root, "ship")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: ship\ndescription: Configured\n---\nbody\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows := skillRowsWithConfig(t, config.Config{Skills: &config.SkillsConfig{Roots: []string{root}}})
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v, want the installed and the configured ship", rows)
+	}
+	for _, row := range rows {
+		if row.Origin == skillOriginInstalled && !row.Offered {
+			t.Fatalf("installed ship is not offered in %+v", rows)
+		}
+		if row.Origin == skillOriginConfig && row.Offered {
+			t.Fatalf("configured ship is offered although the installed one wins in %+v", rows)
+		}
+	}
+}
+
+func TestSkillListJSONListsWithoutOfferingWhenConfigIsUnreadable(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	writeInstalledSkill(t, home, "ship", "---\nname: ship\ndescription: Ship\n---\nbody\n")
+	configPath := config.DefaultPath()
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mem := &fakeMemory{nodes: map[string]contracts.Node{
+		"agents/alpha/skills/deploy": learnedSkillNode("agents/alpha/skills/deploy", "Deploy", nil),
+	}}
+	res, err := listSkillsJSONFromDisk(context.Background(), mem, contracts.Input{JSON: true})
+	if err != nil {
+		t.Fatalf("skill list --json with an unreadable config failed: %v", err)
+	}
+	text, ok := res.Data().(string)
+	if !ok {
+		t.Fatal("skill list --json returned no text")
+	}
+	var rows []skillRow
+	if err := json.Unmarshal([]byte(text), &rows); err != nil {
+		t.Fatalf("unmarshal %q: %v", text, err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v, want the learned and the installed skill", rows)
+	}
+	for _, row := range rows {
+		if row.Offered {
+			t.Fatalf("row %+v is offered while the config is unreadable", row)
+		}
 	}
 }

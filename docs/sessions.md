@@ -516,7 +516,9 @@ skills, one row each:
   so two agents that learned the same skill name are two rows. For an installed skill it is the
   skill name. For a configured skill it is the directory of the skill, because two roots may declare
   the same name.
-- `label` is the name the menu shows: the last segment of a learned key, or the skill name.
+- `label` is the name the menu shows: the last segment of a learned key, or the skill name. Two learned
+  skills of the same last segment share that name in the menu; the engine keeps the first of them in
+  the order of their projected folders, which are named from the full key.
 - `origin` is `learned`, `installed` (the home directory) or `config` (a root of `skills.roots` in
   `config.json`, searched by the engine after the repository, learned and home directories).
 - `scope` is `agent` for a learned skill still private to the agent named in `agents`, `project` for
@@ -524,8 +526,15 @@ skills, one row each:
   or a configured root.
 - `approved` and `sharing` (`approved` or `private`) describe learned skills only. An installed or
   configured skill has no `sharing`: nothing approves it, it is simply present in its directory.
-- `offered` says whether the engine proposes the skill. It is `false` on every row when
-  `"skills": {"enabled": false}` is set in `config.json`, because the engine then proposes no skill.
+- `offered` says that herrscher's skill engine would propose the skill: the `skills.enabled` switch
+  in `config.json` is on, and the engine keeps this row among the skills of its name. The engine searches
+  learned skills first, then installed skills, then configured roots, and keeps the first skill of each
+  name, so an installed skill hides a configured root of the same name and a learned skill hides a later
+  one of the same label. A backend that loads its skills natively does not receive this menu, so `offered`
+  does not tell what that backend loads. The list does not see the skills of the working repository: one
+  of them with the same name hides a listed skill at run time while `offered` still says true. When
+  `config.json` is unreadable, no row is offered and no configured root is listed; the daemon logs a
+  warning and the rest of the list is still returned.
 
 The `agents` field is present only for `agent`: no per-agent skill selection exists,
 so a `project` or `user` skill has no list of agents and is loaded by all of them. Its body

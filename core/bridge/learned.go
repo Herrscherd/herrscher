@@ -52,17 +52,18 @@ func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 		return
 	}
 	kept := make(map[string]bool, len(nodes))
-	for _, n := range nodes {
-		name, body, ok := renderSkill(n)
+	for _, node := range nodes {
+		body, ok := renderSkill(node)
 		if !ok {
 			continue
 		}
-		dir := filepath.Join(root, name)
+		folder := skills.LearnedDirName(node.Key)
+		dir := filepath.Join(root, folder)
 		if err := writeSkillFile(dir, body); err != nil {
 			log.Warn("cannot write a learned skill", "dir", dir, "err", err)
 			continue
 		}
-		kept[name] = true
+		kept[folder] = true
 	}
 	pruneProjection(log, root, kept)
 }
@@ -95,15 +96,15 @@ func pruneProjection(log *slog.Logger, root string, kept map[string]bool) {
 	}
 }
 
-func renderSkill(node contracts.Node) (string, string, bool) {
+func renderSkill(node contracts.Node) (string, bool) {
 	if node.Kind != contracts.KindSkill {
-		return "", "", false
+		return "", false
 	}
 	name := node.Key[strings.LastIndex(node.Key, "/")+1:]
 	body := strings.TrimSpace(node.Body)
 	if body == "" || name == "" || name == "." || name == ".." ||
 		strings.ContainsAny(name, `/\`) || strings.ContainsFunc(name, unsafeInName) {
-		return "", "", false
+		return "", false
 	}
 	var out strings.Builder
 	out.WriteString("---\nname: ")
@@ -113,7 +114,7 @@ func renderSkill(node contracts.Node) (string, string, bool) {
 	out.WriteString("\n---\n")
 	out.WriteString(body)
 	_ = out.WriteByte('\n')
-	return name, out.String(), true
+	return out.String(), true
 }
 
 func unsafeInName(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }

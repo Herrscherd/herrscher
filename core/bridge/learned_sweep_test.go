@@ -14,7 +14,7 @@ import (
 
 func TestProjectionSweepsAStaleStagingFileBesideASkill(t *testing.T) {
 	cwd := t.TempDir()
-	skillDir := filepath.Join(skills.LearnedRoots(cwd)[0], "retry-http")
+	skillDir := filepath.Join(skills.LearnedRoots(cwd)[0], skills.LearnedDirName("agents/a/skills/retry-http"))
 	if err := os.MkdirAll(skillDir, 0o700); err != nil {
 		t.Fatal(err)
 	}

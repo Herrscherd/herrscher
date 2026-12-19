@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,23 @@ func LearnedRoots(dir string) []string {
 		dirs = []string{undeclaredRootDir}
 	}
 	return under(LearnedHome(dir), dirs)
+}
+
+// LearnedDirName is the folder a learned skill is projected under: its full key with every byte outside ASCII letters, digits, '-' and '_' percent-escaped, so distinct keys never share a folder.
+func LearnedDirName(key string) string {
+	var out strings.Builder
+	for idx := range len(key) {
+		if symbol := key[idx]; isDirByte(symbol) {
+			_ = out.WriteByte(symbol)
+		} else {
+			fmt.Fprintf(&out, "%%%02X", symbol)
+		}
+	}
+	return out.String()
+}
+
+func isDirByte(c byte) bool {
+	return c == '-' || c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 }
 
 // LinkedLearnedDir names the first directory of the projection under dir that is a symbolic link, or "".

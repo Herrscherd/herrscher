@@ -107,3 +107,11 @@ func TestDiscoverReadsTheVersionFromFrontmatter(t *testing.T) {
 		})
 	}
 }
+
+func TestRetainedKeepsTheFirstOfEachName(t *testing.T) {
+	got := Retained([]string{"deploy", "ship", "deploy", "ship", "lint"})
+	want := []bool{true, true, false, false, true}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Retained = %v, want %v", got, want)
+	}
+}

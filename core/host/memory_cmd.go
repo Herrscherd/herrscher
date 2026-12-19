@@ -1,10 +1,12 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"path"
 	"slices"
@@ -222,11 +224,7 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if input.JSON {
-					cfg, err := config.Load(config.DefaultPath())
-					if err != nil {
-						return contracts.Result{}, err
-					}
-					return listSkillsJSON(cmdCtx, mem, cfg, input)
+					return listSkillsJSONFromDisk(cmdCtx, mem, input)
 				}
 				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
 			})
@@ -261,12 +259,11 @@ type skillRow struct {
 	Offered     bool     `json:"offered"`
 }
 
-func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg config.Config, input contracts.Input) (contracts.Result, error) {
+func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg *config.Config, input contracts.Input) (contracts.Result, error) {
 	hits, err := mem.Search(ctx, skillsQuery(input))
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	offered := cfg.SkillsOn()
 	rows := make([]skillRow, 0, len(hits))
 	for _, hit := range hits {
 		label := path.Base(hit.Key)
@@ -285,7 +282,6 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg config.Config
 			LastSeen:    hit.Meta[contracts.MetaLastSeen],
 			Description: description,
 			MenuTokens:  skills.MenuTokens(label, description),
-			Offered:     offered,
 		})
 	}
 	for _, installed := range skills.Installed() {
@@ -298,23 +294,65 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg config.Config
 			Version:     installed.Version,
 			MenuTokens:  skills.MenuTokens(installed.Name, installed.Description),
 			Path:        installed.Dir,
-			Offered:     offered,
 		})
 	}
-	for _, configured := range skills.Discover(cfg.SkillRoots()) {
-		rows = append(rows, skillRow{
-			Name:        configured.Dir,
-			Label:       configured.Name,
-			Origin:      skillOriginConfig,
-			Scope:       skillScopeUser,
-			Description: configured.Description,
-			Version:     configured.Version,
-			MenuTokens:  skills.MenuTokens(configured.Name, configured.Description),
-			Path:        configured.Dir,
-			Offered:     offered,
-		})
+	if cfg != nil {
+		for _, configured := range skills.Discover(cfg.SkillRoots()) {
+			rows = append(rows, skillRow{
+				Name:        configured.Dir,
+				Label:       configured.Name,
+				Origin:      skillOriginConfig,
+				Scope:       skillScopeUser,
+				Description: configured.Description,
+				Version:     configured.Version,
+				MenuTokens:  skills.MenuTokens(configured.Name, configured.Description),
+				Path:        configured.Dir,
+			})
+		}
 	}
+	markOffered(rows, cfg != nil && cfg.SkillsOn())
 	return jsonDataResult(rows)
+}
+
+func listSkillsJSONFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		slog.Default().Warn("skill config unreadable; no skill is offered and no configured root is listed", "err", err)
+		return listSkillsJSON(ctx, mem, nil, input)
+	}
+	return listSkillsJSON(ctx, mem, &cfg, input)
+}
+
+func engineRankOf(origin string) int {
+	return slices.Index([]string{skillOriginLearned, skillOriginInstalled, skillOriginConfig}, origin)
+}
+
+func markOffered(rows []skillRow, enabled bool) {
+	order := make([]int, len(rows))
+	for idx := range order {
+		order[idx] = idx
+	}
+	slices.SortStableFunc(order, func(left, right int) int {
+		if c := cmp.Compare(engineRankOf(rows[left].Origin), engineRankOf(rows[right].Origin)); c != 0 {
+			return c
+		}
+		return cmp.Compare(engineKeyOf(rows[left]), engineKeyOf(rows[right]))
+	})
+	names := make([]string, len(order))
+	for pos, idx := range order {
+		names[pos] = rows[idx].Label
+	}
+	kept := skills.Retained(names)
+	for pos, idx := range order {
+		rows[idx].Offered = enabled && kept[pos]
+	}
+}
+
+func engineKeyOf(row skillRow) string {
+	if row.Origin == skillOriginLearned {
+		return skills.LearnedDirName(row.Name)
+	}
+	return row.Name
 }
 
 func skillsQuery(input contracts.Input) contracts.Query {

@@ -53,3 +53,21 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 		t.Fatalf("deadline message %q does not name the limit 50ms", err.Error())
 	}
 }
+
+func TestAddVerbPastItsBoundNamesItsLimit(t *testing.T) {
+	st := state.NewState(t.TempDir() + "/s.json")
+	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	_, err := family.addRun(ctx, contracts.Input{Args: map[string]string{paramName: "build1", "ssh": "me@203.0.113.1", "workspace": "/srv/work", paramAllowAll: "true"}})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("add past its bound answered %v, want the deadline", err)
+	}
+	wrapped, ok := errors.AsType[*hostWrapError](err)
+	if !ok || string(wrapped.Key()) != string(msgProvisionDeadline) {
+		t.Fatalf("add past its bound answered %v, want the deadline message", err)
+	}
+	if !strings.Contains(err.Error(), hostAddLimit.String()) {
+		t.Fatalf("deadline message %q does not name the bound %v", err.Error(), hostAddLimit)
+	}
+}

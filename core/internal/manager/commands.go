@@ -29,6 +29,7 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("shared", clitext.CmdParamSessionCreateShared, false).
 		Param("agent", clitext.CmdParamSessionCreateAgent, false).
 		Param("account", clitext.CmdParamSessionCreateAccount, false).
+		Param("connection", clitext.CmdParamSessionCreateConnection, false).
 		Param("host", clitext.CmdParamSessionCreateHost, false).
 		Param("approvals", clitext.CmdParamSessionCreateApprovals, false).
 		Param("memory-project", clitext.CmdParamSessionCreateMemoryProject, false).

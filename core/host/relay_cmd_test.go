@@ -466,7 +466,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, newJournalSpy())
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: state.LocalPersonID}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID}
 
 	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)
@@ -477,5 +477,30 @@ func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	}
 	if ended := proxy.RevokeConnection(connectionProviderPrefix + backendfixture.Provider); ended != 1 {
 		t.Fatalf("provider connection held %d grants, want 1", ended)
+	}
+}
+
+func TestDeclaredConnectionKeyCallsBelongToTheDeclaredConnection(t *testing.T) {
+	fx := isolateTokenTest(t)
+	live := fx.catalog.liveness(newHostMessages())
+	if err := fx.store.AddDeclaredConnection(keyHintConnection, backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.tokens.store(t.Context(), keyHintConnection, keyHintSecret); err != nil {
+		t.Fatal(err)
+	}
+	root, _ := profileRoot(t)
+	proxy := relayTestProxy(t, newJournalSpy())
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID, Connection: keyHintConnection}
+
+	if _, _, err := sessionEnv(WithLocalOperator(t.Context()), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
+		t.Fatalf("sessionEnv: %v", err)
+	}
+
+	if ended := proxy.RevokeConnection(connectionProviderPrefix + backendfixture.Provider); ended != 0 {
+		t.Fatalf("provider connection held %d grants, want none", ended)
+	}
+	if ended := proxy.RevokeConnection(keyHintConnection); ended != 1 {
+		t.Fatalf("declared connection held %d grants, want 1", ended)
 	}
 }

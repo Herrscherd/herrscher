@@ -7,9 +7,12 @@ const (
 	msgConnectionLimitInvalid         messageKey = "connection.limit_invalid"
 	msgConnectionLimitTooLarge        messageKey = "connection.limit_too_large"
 	msgConnectionNameInvalid          messageKey = "connection.name_invalid"
+	msgConnectionNoToken              messageKey = "connection.no_token"
+	msgConnectionNotKey               messageKey = "connection.not_key"
 	msgConnectionTokenForget          messageKey = "connection.token_forget"
 	msgConnectionTokenStore           messageKey = "connection.token_store"
 	msgConnectionTypeUnknown          messageKey = "connection.type_unknown"
 	msgConnectionUnknown              messageKey = "connection.unknown"
 	msgConnectionUnknownOwner         messageKey = "connection.unknown_owner"
+	msgConnectionVendor               messageKey = "connection.vendor"
 )

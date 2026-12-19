@@ -36,6 +36,7 @@ const (
 	ruleParam     = "Rule"
 	countParam    = "Count"
 	sourceParam   = "Source"
+	vendorParam   = "Vendor"
 )
 
 const nilErrorText = "<nil>"

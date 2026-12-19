@@ -2749,6 +2749,11 @@
     "other": "créer la session à partir d'un agent durable (son persona + MCP + réglages sans invite)"
   },
   {
+    "id": "cli.help.param.session.create.connection",
+    "description": "Help of the --connection param of the command session create",
+    "other": "connexion de clé d'API que cette session consomme (un identifiant de `herrscher connection list`) ; exclusive de --account ; vide = choix automatique de la connexion"
+  },
+  {
     "id": "cli.help.param.session.create.account",
     "description": "Help of the --account param of the command session create",
     "other": "profil de compte que cette session consomme (un nom de profil, ou native) ; vide = celui de l'agent, puis le défaut du fournisseur"
@@ -3518,6 +3523,21 @@
     "id": "cli.host.err.account_remote",
     "description": "Reply of a host command, err account remote",
     "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"
+  },
+  {
+    "id": "cli.host.err.account_connection",
+    "description": "Reply of a host command, err account connection",
+    "other": "compte \"{{.Account}}\" et connexion \"{{.Connection}}\" : une session prend soit un compte (abonnement), soit une connexion (clé d'API), pas les deux ; retirez l'un des deux"
+  },
+  {
+    "id": "cli.host.err.connection_unverified",
+    "description": "Reply of a host command, err connection unverified",
+    "other": "connexion \"{{.Connection}}\" : le démon ne peut pas vérifier cette connexion, donc la session ne peut pas l'utiliser ; relancez le démon ou retirez la connexion"
+  },
+  {
+    "id": "cli.host.err.connection_vendor",
+    "description": "Reply of a host command, err connection vendor",
+    "other": "connexion \"{{.Connection}}\" : aucun fournisseur connu pour cette session, donc sa clé ne peut pas être vérifiée ; passez --vendor ou réglez HERRSCHER_BACKEND"
   },
   {
     "id": "cli.host.err.account_host",

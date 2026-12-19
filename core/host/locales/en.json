@@ -1445,6 +1445,21 @@
     "other": "herrscher: no connection named {{.Name}}; list them with `herrscher connection list`"
   },
   {
+    "id": "connection.not_key",
+    "description": "session create --connection names a connection that is a subscription, not an API key; Name is that identifier",
+    "other": "herrscher: connection {{.Name}} is a subscription, not an API key; only an API key can be chosen when a session is created"
+  },
+  {
+    "id": "connection.vendor",
+    "description": "session create --connection names a connection of another vendor than the session's; Name is that identifier, Vendor the vendor of the session",
+    "other": "herrscher: connection {{.Name}} is not a connection of vendor {{.Vendor}}"
+  },
+  {
+    "id": "connection.no_token",
+    "description": "session create --connection names a declared connection that holds no API key in the vault; Name is that identifier",
+    "other": "herrscher: connection {{.Name}} holds no API key in the vault: add its key with `herrscher connection add {{.Name}} --token`, then create the session again"
+  },
+  {
     "id": "connection.in_use",
     "description": "connection remove refuses a declared connection a live session uses; Name is that identifier, Session the session using it",
     "other": "herrscher: connection {{.Name}} is used by the live session {{.Session}}; close that session or change its connection, then remove it again"

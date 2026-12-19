@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -56,6 +58,7 @@ type connectionRow struct {
 	Source   string     `json:"source"`
 	Default  bool       `json:"default"`
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	KeyHint  string     `json:"keyHint,omitempty"`
 }
 
 func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub, sessions *sessionTable) error {
@@ -339,17 +342,18 @@ func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, l
 			if input.Bool(connSharedParam) {
 				return cli.Data(listShares(ctx, cliMessages, lang(), store, input))
 			}
-			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, input.JSON))
+			return cli.Data(listConnections(ctx, messages, cliMessages, lang(), store, catalog, input.JSON))
 		})
 }
 
-func listConnections(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
+func listConnections(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {
 		return "", err
 	}
 	rows := connectionRows(sortedConnections(entries), store.SnapshotConnectionMarks())
 	if asJSON {
+		withKeyHints(ctx, store, rows)
 		body, marshalErr := json.Marshal(rows)
 		return string(body), marshalErr
 	}
@@ -385,6 +389,78 @@ func connectionRows(entries []connectionEntry, marks []state.ConnectionMark) []c
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+const (
+	keyHintMinLength = 20
+	keyHintTail      = 4
+)
+
+func withKeyHints(ctx context.Context, store *state.State, rows []connectionRow) {
+	visible, err := keyHintViewer(ctx, store)
+	if err != nil {
+		slog.Warn("connection key hints skipped", "err", err)
+		return
+	}
+	tokens := defaultConnectionTokens()
+	if !tokens.present() {
+		return
+	}
+	opened, err := vault.Open(ctx, tokens.dir)
+	if err != nil {
+		slog.Warn("connection key hints skipped, the vault cannot be read", "err", err)
+		return
+	}
+	read := func(_ context.Context, name string) (string, error) { return opened.Value(name) }
+	for index := range rows {
+		if rows[index].Source != connectionSourceDeclared || !visible(rows[index].Owner) {
+			continue
+		}
+		token, found, loadErr := loadConnectionToken(ctx, read, rows[index].ID)
+		if loadErr != nil {
+			slog.Warn("connection key hint skipped", "connection", rows[index].ID, "err", loadErr)
+			continue
+		}
+		if found {
+			rows[index].KeyHint = keyHint(token)
+		}
+	}
+}
+
+func keyHintViewer(ctx context.Context, store *state.State) (func(owner string) bool, error) {
+	principal := principalOf(ctx)
+	if principal.Session != "" {
+		return func(string) bool { return false }, nil
+	}
+	operator, err := isOperatorPrincipal(store, principal)
+	if err != nil {
+		return nil, err
+	}
+	if operator {
+		return func(string) bool { return true }, nil
+	}
+	person := personOf(store, principal)
+	return func(owner string) bool { return person != "" && owner == person }, nil
+}
+
+func keyHint(key string) string {
+	if len(key) < keyHintMinLength {
+		return ""
+	}
+	return keyPrefixHint(key) + "…" + key[len(key)-keyHintTail:]
+}
+
+func keyPrefixHint(key string) string {
+	for _, vendor := range publicKeyVendors() {
+		if strings.HasPrefix(key, vendor+"-") {
+			return vendor
+		}
+	}
+	return ""
+}
+
+func publicKeyVendors() []string {
+	return []string{"sk-proj", "sk-ant", "sk"}
 }
 
 func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *time.Time) string {

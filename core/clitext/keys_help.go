@@ -170,6 +170,7 @@ const (
 	CmdParamSessionCloseForce             = "cli.help.param.session.close.force"
 	CmdParamSessionCompactInstruction     = "cli.help.param.session.compact.instruction"
 	CmdParamSessionCreateAccount          = "cli.help.param.session.create.account"
+	CmdParamSessionCreateConnection       = "cli.help.param.session.create.connection"
 	CmdParamSessionCreateAgent            = "cli.help.param.session.create.agent"
 	CmdParamSessionCreateApprovals        = "cli.help.param.session.create.approvals"
 	CmdParamSessionCreateBackend          = "cli.help.param.session.create.backend"
@@ -417,6 +418,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCloseForce:             nil,
 		CmdParamSessionCompactInstruction:     nil,
 		CmdParamSessionCreateAccount:          nil,
+		CmdParamSessionCreateConnection:       nil,
 		CmdParamSessionCreateAgent:            nil,
 		CmdParamSessionCreateApprovals:        {ParamModes},
 		CmdParamSessionCreateBackend:          nil,

@@ -61,6 +61,7 @@ type Target struct {
 	Read       contracts.LimitReader
 	Access     contracts.ProbeAccess
 	Credential string
+	Auth       AuthMode
 }
 
 // AccountLimits is the limits of one account as they were read.
@@ -68,6 +69,7 @@ type AccountLimits struct {
 	Vendor       string            `json:"vendor"`
 	Account      string            `json:"account,omitempty"`
 	Default      bool              `json:"default,omitempty"`
+	Auth         AuthMode          `json:"authMode,omitzero"`
 	Status       LimitsStatus      `json:"status"`
 	ReadAt       time.Time         `json:"readAt"`
 	Plan         string            `json:"plan,omitempty"`
@@ -145,6 +147,12 @@ func (c *LimitsCache) readAll(ctx context.Context, targets []Target, staleAllowe
 }
 
 func (c *LimitsCache) readOne(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
+	entry := c.readLimits(ctx, target, staleAllowed)
+	entry.Auth = target.Auth
+	return entry
+}
+
+func (c *LimitsCache) readLimits(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
 	key := limitsKey{AccountKey: AccountKey{Vendor: target.Vendor, Account: string(target.Account)}, credential: target.Credential}
 	now := c.Now()
 	reading, failure := c.cached(key)

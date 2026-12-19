@@ -1,0 +1,23 @@
+package host
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestSessionOnADeclaredConnectionWithoutItsTokenFailsInsteadOfFallingBack(t *testing.T) {
+	isolateTokenTest(t)
+	root, store := profileRoot(t, "perso")
+	perso := mustProfile(t, "perso")
+	if err := store.SetDefault(t.Context(), backendfixture.Kind, perso); err != nil {
+		t.Fatal(err)
+	}
+	req := BackendRequest{AccountRoot: root, Connection: "testbackend:key-1", Person: state.LocalPersonID}
+	env, _, err := sessionEnv(t.Context(), newHostMessages(), req, backendfixture.Kind, modelRoute{})
+	if !errors.Is(err, errConnectionNoToken) {
+		t.Fatalf("sessionEnv err = %v, env = %v; want errConnectionNoToken, not a fallback to the default account", err, env)
+	}
+}

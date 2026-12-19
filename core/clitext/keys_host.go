@@ -129,6 +129,9 @@ const (
 	HostErrAccountResolve           = "cli.host.err.account_resolve"
 	HostErrAccountRemote            = "cli.host.err.account_remote"
 	HostErrAccountHost              = "cli.host.err.account_host"
+	HostErrAccountConnection        = "cli.host.err.account_connection"
+	HostErrConnectionVendor         = "cli.host.err.connection_vendor"
+	HostErrConnectionUnverified     = "cli.host.err.connection_unverified"
 	HostScheduleScheduled           = "cli.host.schedule.scheduled"
 	HostScheduleNoSession           = "cli.host.schedule.no_session"
 	HostScheduleLastRun             = "cli.host.schedule.last_run"
@@ -343,6 +346,9 @@ func hostKeys() map[Key][]string {
 		HostErrAccountResolve:           {ParamAccount},
 		HostErrAccountRemote:            {ParamAccount},
 		HostErrAccountHost:              {ParamAccount, ParamHost},
+		HostErrAccountConnection:        {ParamAccount, ParamConnection},
+		HostErrConnectionVendor:         {ParamConnection},
+		HostErrConnectionUnverified:     {ParamConnection},
 		HostScheduleScheduled:           {ParamName, ParamCadence},
 		HostScheduleNoSession:           {ParamName},
 		HostScheduleLastRun:             {ParamWhen},

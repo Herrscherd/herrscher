@@ -137,18 +137,19 @@ daemon without asking. A `steward` runs what an `operator` runs, with these
 exceptions on top of the verbs never run for a session, still put to the
 operator: the `add` and `remove` of every connector family and each of its
 write operations, such as `drive add`, `drive write` and `drive remove`, so
-every instance connected and every write to one is asked; `approve rule` and `approve mode`, which change the policy every
-session answers to; `session create`, which opens a session outside the
-steward's subtree; `session pr approve`, `session pr request-changes` and `session pr
-merge`, which review or merge on the forge; and `config set|unset` and `env set|unset`,
-which decide who
-commands the daemon (the owner, the gateway allow lists) and where the API keys
-go (`keys.*`). Aimed at a session outside its subtree, it runs no verb except
-the three lifecycle verbs below, which are put to the operator. Inside its
-subtree it also runs `session resume`, `session switch` and
-`session set-budget`. It is the one role a session can be granted, and granting
-it to a session does not turn the humans of the gateways into viewers, as the
-first human grant does.
+every instance connected and every write to one is asked; `approve rule` and
+`approve mode`, which change the policy every session answers to; `session
+create`, which opens a session outside the steward's subtree; `session pr
+approve`, `session pr request-changes` and `session pr merge`, which review or
+merge on the forge; and `config set|unset` and `env set|unset`, which decide
+who commands the daemon (the owner, the gateway allow lists) and where the API
+keys go (`keys.*`). Aimed at a session outside its subtree, it runs no verb
+except the three lifecycle verbs below, which are put to the operator; every
+other verb aimed there, the three forge verdicts included, is refused
+outright. Inside its subtree it also runs `session resume`, `session switch`
+and `session set-budget`. It is the one role a session can be granted, and
+granting it to a session does not turn the humans of the gateways into
+viewers, as the first human grant does.
 
 ### Closing, archiving and interrupting sessions
 

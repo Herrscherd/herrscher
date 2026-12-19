@@ -233,10 +233,10 @@ session records, and `session pr request-changes` refuses an empty text before i
 the host anything. `session pr merge` merges with a merge commit at the head that
 `--confirm` names, which must be the head `session pr show` gives: the forge is read
 once, and a head that moved since then is refused without a merge. The operator runs
-the three verdict verbs. A steward session does not run them itself: it puts them to
-the operator, as it does `approve rule` and `session create`. An agent session cannot
-run them on any session, its own included: the host refuses the call and puts it to
-the operator.
+the three verdict verbs. No session runs them itself, a steward or an agent, its own
+session included. Aimed at its own session or one of its subtree, the call is refused
+and put to the operator, as `approve rule` and `session create` are for a steward.
+Aimed at a session outside its subtree, it is refused outright and nobody is asked.
 
 A repository that no connection covers at the level asked is refused for everyone,
 the operator included, with the same message whether the repository is unknown to

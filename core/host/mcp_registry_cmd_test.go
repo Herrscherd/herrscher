@@ -52,8 +52,9 @@ func mcpFamilyCommands(t *testing.T, registry mcpRegistry, weigh, header cli.Run
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range reg.Commands() {
-		cmds[cmd.Path[1]] = cmd
+	commands := reg.Commands()
+	for index := range commands {
+		cmds[commands[index].Path[1]] = commands[index]
 	}
 	return cmds
 }

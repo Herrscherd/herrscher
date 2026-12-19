@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -45,7 +46,7 @@ func mcpRolesHub(t *testing.T) (*hub, *cli.Registry) {
 	return authzHubOver(t, st, reg), reg
 }
 
-func checkMCPRoles(t *testing.T, h *hub, args []string, allowed, refused []string) {
+func checkMCPRoles(t *testing.T, h *hub, args, allowed, refused []string) {
 	t.Helper()
 	for _, principal := range allowed {
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
@@ -133,9 +134,13 @@ func TestASessionPutsTheOperatorLeavesToTheOperatorWhileAStewardRunsThem(t *test
 	}
 }
 
-func mcpHeaderRefusalIn(lang i18n.Language, session string) string {
-	refusal := nameRefusal(newHostMessages(), errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
-	return refusal.(*hostRefusalError).render(newHostMessages(), lang)
+func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string {
+	t.Helper()
+	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(newHostMessages(), errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
+	if !typed {
+		t.Fatal("the refusal of mcp header is not a host refusal")
+	}
+	return refusal.render(newHostMessages(), lang)
 }
 
 func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterNames(t *testing.T) {
@@ -146,7 +151,7 @@ func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterName
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
 	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
-	if mcpHeaderRefusalIn(i18n.English, "lead") == mcpHeaderRefusalIn(i18n.French, "lead") {
+	if mcpHeaderRefusalIn(t, i18n.English, "lead") == mcpHeaderRefusalIn(t, i18n.French, "lead") {
 		t.Fatal("the french and english refusals of mcp header are identical, the test proves nothing")
 	}
 	cases := []struct {
@@ -158,7 +163,7 @@ func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterName
 	}
 	for _, tc := range cases {
 		_, err := reg.Dispatch(context.Background(), mcpHeaderFor(tc.session))
-		if want := mcpHeaderRefusalIn(tc.lang, tc.session); err == nil || !strings.Contains(err.Error(), want) {
+		if want := mcpHeaderRefusalIn(t, tc.lang, tc.session); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("mcp header --session %s --name docs gave %v, want %q in the language of the session it names, not of the server named docs", tc.session, err, want)
 		}
 	}

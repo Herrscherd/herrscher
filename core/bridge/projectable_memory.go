@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -13,13 +12,14 @@ import (
 const (
 	maxSearchFetch    = 512
 	searchFetchGrowth = 2
+	maxLinkLookups    = 256
 )
 
 type projectableMemory struct {
 	contracts.Memory
 }
 
-// ProjectableMemory hides every skill IsProjectedSkill rejects from recalls, searches, edges and links, and fails a recall of an absent or hidden key with the same error.
+// ProjectableMemory hides, whatever its key, every skill IsProjectedSkill rejects from recalls, searches, edges and links, and fails a recall of an absent or hidden key with the same error.
 func ProjectableMemory(mem contracts.Memory) contracts.Memory {
 	if mem == nil {
 		return nil
@@ -86,25 +86,27 @@ func truncated(nodes []contracts.Node, limit int) []contracts.Node {
 }
 
 type visibility struct {
-	mem   contracts.Memory
-	known map[string]bool
+	mem     contracts.Memory
+	known   map[string]bool
+	lookups int
 }
 
-func newVisibility(mem contracts.Memory, nodes []contracts.Node) visibility {
+func newVisibility(mem contracts.Memory, nodes []contracts.Node) *visibility {
 	known := make(map[string]bool, len(nodes))
 	for _, node := range nodes {
 		known[node.Key] = !unprojectableSkill(node)
 	}
-	return visibility{mem: mem, known: known}
+	return &visibility{mem: mem, known: known}
 }
 
-func (v visibility) visible(ctx context.Context, key string) (bool, error) {
+func (v *visibility) visible(ctx context.Context, key string) (bool, error) {
 	if ok, seen := v.known[key]; seen {
 		return ok, nil
 	}
-	if !hasSkillKeyShape(key) {
-		return true, nil
+	if v.lookups >= maxLinkLookups {
+		return false, nil
 	}
+	v.lookups++
 	ok, err := v.lookup(ctx, key)
 	if err != nil {
 		return false, err
@@ -113,7 +115,7 @@ func (v visibility) visible(ctx context.Context, key string) (bool, error) {
 	return ok, nil
 }
 
-func (v visibility) lookup(ctx context.Context, key string) (bool, error) {
+func (v *visibility) lookup(ctx context.Context, key string) (bool, error) {
 	subgraph, err := v.mem.Recall(ctx, key, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -124,7 +126,7 @@ func (v visibility) lookup(ctx context.Context, key string) (bool, error) {
 	return !unprojectableSkill(subgraph.Root), nil
 }
 
-func (v visibility) nodes(ctx context.Context, nodes []contracts.Node) ([]contracts.Node, error) {
+func (v *visibility) nodes(ctx context.Context, nodes []contracts.Node) ([]contracts.Node, error) {
 	var out []contracts.Node
 	for _, node := range nodes {
 		ok, err := v.visible(ctx, node.Key)
@@ -143,7 +145,7 @@ func (v visibility) nodes(ctx context.Context, nodes []contracts.Node) ([]contra
 	return out, nil
 }
 
-func (v visibility) node(ctx context.Context, node contracts.Node) (contracts.Node, error) {
+func (v *visibility) node(ctx context.Context, node contracts.Node) (contracts.Node, error) {
 	links, err := v.links(ctx, node.Links)
 	if err != nil {
 		return contracts.Node{}, err
@@ -152,7 +154,7 @@ func (v visibility) node(ctx context.Context, node contracts.Node) (contracts.No
 	return node, nil
 }
 
-func (v visibility) links(ctx context.Context, links []contracts.Link) ([]contracts.Link, error) {
+func (v *visibility) links(ctx context.Context, links []contracts.Link) ([]contracts.Link, error) {
 	var out []contracts.Link
 	for _, link := range links {
 		ok, err := v.visible(ctx, link.To)
@@ -168,8 +170,4 @@ func (v visibility) links(ctx context.Context, links []contracts.Link) ([]contra
 
 func unprojectableSkill(node contracts.Node) bool {
 	return node.Kind == contracts.KindSkill && !IsProjectedSkill(node)
-}
-
-func hasSkillKeyShape(key string) bool {
-	return path.Base(path.Dir(key)) == "skills"
 }

@@ -542,15 +542,18 @@ skills, one row each:
     that hides it. A recall of its key fails with `fs.ErrNotExist` and the same message as a recall of any absent
     key, `recall "<key>": file does not exist`: the memory's own message, which may name a path on disk, is replaced
     for every absent or hidden key, so a plugin cannot tell them apart. No node, edge or link the memory returns
-    names it, and a link to it is dropped exactly as a link to an absent key is. Only a link whose target has the
-    shape `.../skills/<name>` is resolved to decide whether it is visible; any other link is kept without a call.
-    A link whose target is absent is dropped. A resolution that fails with any other error makes the recall or the
-    search return that error, so a memory outage is never shown as a missing link. A search returns up to its limit
-    of visible nodes: when the memory hid some, the search asks again for twice as many nodes, up to 512 per call,
-    and stops as soon as the limit is met or the memory returns fewer nodes than it was asked for. It can therefore
-    return fewer than its limit when the memory runs out or the ceiling is reached. The projection and this list apply that same rule. A remote orchestrator receives no memory from herrscher, so its
-    recall and search are not filtered here; its learned skills still pass through the projection's check before
-    they are written.
+    names it, and a link to it is dropped exactly as a link to an absent key is. Every link target is resolved,
+    whatever its key: a target that the memory returns as a skill that `IsProjectedSkill` rejects is dropped, and
+    so is an absent target. Each distinct target is resolved once per recall or per search batch, and one pass
+    resolves at most 256 targets: the links past that bound are dropped. A resolution that fails with any other
+    error makes the recall or the search return that error, so a memory outage is never shown as a missing link.
+    A search returns up to its limit of visible nodes: when the memory hid some, the search asks again for twice
+    as many nodes, up to 512 nodes requested per call, and stops as soon as the limit is met or the memory returns
+    fewer nodes than it was asked for. It can therefore return fewer than its limit when the memory runs out or
+    the ceiling is reached. Without a limit (0 or less), the memory is asked once, with that same value, and every
+    visible node it returns is kept. The projection and this list apply that same rule. A remote orchestrator
+    receives no memory from herrscher, so its recall and search are not filtered here; its learned skills still
+    pass through the projection's check before they are written.
 
   A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
   builds, not what such a backend loads. The list does not see the skills of the working repository: one of

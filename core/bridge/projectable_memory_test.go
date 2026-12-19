@@ -246,13 +246,16 @@ func (m *endlessMemory) Recall(context.Context, string, int) (contracts.Subgraph
 	return contracts.Subgraph{}, fs.ErrNotExist
 }
 
+const endlessBatchMax = 1024
+
 func (m *endlessMemory) Search(_ context.Context, q contracts.Query) ([]contracts.Node, error) {
 	m.searches++
-	if m.searches > 64 {
-		return nil, errors.New("search never ends")
+	if m.searches > 12 {
+		return nil, nil
 	}
-	out := make([]contracts.Node, 0, q.Limit)
-	for i := range q.Limit {
+	n := min(q.Limit, endlessBatchMax)
+	out := make([]contracts.Node, 0, n)
+	for i := range n {
 		out = append(out, archivedSkill(fmt.Sprintf("agents/x%d/skills/old", i)))
 	}
 	return out, nil
@@ -287,11 +290,35 @@ func TestProjectableMemoryRecallRendersAHiddenKeyLikeAnAbsentOne(t *testing.T) {
 	}
 }
 
-func TestProjectableMemoryRecallResolvesNoTargetOutsideTheSkillsDirectory(t *testing.T) {
+func TestProjectableMemoryRecallResolvesEachLinkTargetOnce(t *testing.T) {
 	var links []contracts.Link
 	nodes := make(map[string]contracts.Node)
 	for i := range 5 {
 		key := fmt.Sprintf("projects/p/notes/%d", i)
+		nodes[key] = contracts.Node{Key: key, Kind: contracts.KindProject, Title: "note"}
+		links = append(links, contracts.Link{To: key, Rel: "has"}, contracts.Link{To: key, Rel: "mentions"})
+	}
+	nodes[projectKey] = contracts.Node{Key: projectKey, Kind: contracts.KindProject, Links: links}
+	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: nodes}}
+
+	sg, err := ProjectableMemory(mem).Recall(context.Background(), projectKey, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(mem.recalls); got != 6 {
+		t.Fatalf("raw recalls = %d (%v), want 6: the root and each of the 5 notes once", got, mem.recalls)
+	}
+	if got := len(sg.Edges); got != 10 {
+		t.Fatalf("edges = %d, want the 10 links kept", got)
+	}
+}
+
+func TestProjectableMemoryRecallBoundsLinkLookups(t *testing.T) {
+	const targets = maxLinkLookups + 44
+	var links []contracts.Link
+	nodes := make(map[string]contracts.Node)
+	for i := range targets {
+		key := fmt.Sprintf("projects/p/notes/%03d", i)
 		nodes[key] = contracts.Node{Key: key, Kind: contracts.KindProject, Title: "note"}
 		links = append(links, contracts.Link{To: key, Rel: "has"})
 	}
@@ -302,11 +329,84 @@ func TestProjectableMemoryRecallResolvesNoTargetOutsideTheSkillsDirectory(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(mem.recalls); got != 1 {
-		t.Fatalf("raw recalls = %d (%v), want 1: only the root", got, mem.recalls)
+	if got := len(mem.recalls); got != 1+maxLinkLookups {
+		t.Fatalf("raw recalls = %d, want %d: the root and one resolution per target up to the bound", got, 1+maxLinkLookups)
 	}
-	if got := len(sg.Edges); got != 5 {
-		t.Fatalf("edges = %d, want the 5 notes kept without a resolution", got)
+	if got := len(sg.Edges); got != maxLinkLookups {
+		t.Fatalf("edges = %d, want the first %d targets, the others dropped past the bound", got, maxLinkLookups)
+	}
+}
+
+func TestProjectableMemoryRecallHidesAHiddenSkillWhateverItsKey(t *testing.T) {
+	for _, key := range []string{"agents/alpha/notes/deploy", "agents/alpha/skills/x/", "agents/alpha/skills/a/b"} {
+		t.Run(key, func(t *testing.T) {
+			world := keyedMemory{
+				nodes: map[string]contracts.Node{
+					projectKey: {Key: projectKey, Kind: contracts.KindProject, Links: []contracts.Link{{To: key, Rel: "has"}}},
+					key:        archivedSkill(key),
+				},
+				order: []string{key, projectKey},
+			}
+			assertSkillHidden(t, ProjectableMemory(world), key)
+		})
+	}
+}
+
+func assertSkillHidden(t *testing.T, mem contracts.Memory, key string) {
+	t.Helper()
+	sg, err := mem.Recall(context.Background(), projectKey, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := linksTo(sg.Edges); len(got) != 0 {
+		t.Fatalf("edges to %v, want none: the target is an archived skill outside the walk", got)
+	}
+	if got := linksTo(sg.Root.Links); len(got) != 0 {
+		t.Fatalf("root links to %v, want none: the target is an archived skill", got)
+	}
+	if _, absent := mem.Recall(context.Background(), key, 0); !errors.Is(absent, fs.ErrNotExist) {
+		t.Fatalf("Recall(%q) error = %v, want an absent key (fs.ErrNotExist)", key, absent)
+	}
+	hits, err := mem.Search(context.Background(), contracts.Query{Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := keysOf(hits), []string{projectKey}; !slices.Equal(got, want) {
+		t.Fatalf("searched %v, want %v", got, want)
+	}
+}
+
+func TestProjectableMemoryRecallKeepsAProjectableSkillWhateverItsKey(t *testing.T) {
+	for _, key := range []string{"agents/alpha/notes/deploy", "agents/alpha/skills/a/b"} {
+		t.Run(key, func(t *testing.T) {
+			world := keyedMemory{nodes: map[string]contracts.Node{
+				projectKey: {Key: projectKey, Kind: contracts.KindProject, Links: []contracts.Link{{To: key, Rel: "has"}}},
+				key:        learnedNode(key, "Live", "Run make ship."),
+			}}
+
+			sg, err := ProjectableMemory(world).Recall(context.Background(), projectKey, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := linksTo(sg.Edges), []string{key}; !slices.Equal(got, want) {
+				t.Fatalf("edges to %v, want %v: the skill is projectable", got, want)
+			}
+		})
+	}
+}
+
+func TestProjectableMemorySearchWithoutALimitReturnsEveryVisibleNodeInOneCall(t *testing.T) {
+	mem := &tallyMemory{keyedMemory: hiddenThenVisibleWorld(2, 3)}
+
+	hits, err := ProjectableMemory(mem).Search(context.Background(), contracts.Query{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := keysOf(hits), []string{"projects/p/skills/live0", "projects/p/skills/live1", "projects/p/skills/live2"}; !slices.Equal(got, want) {
+		t.Fatalf("searched %v, want %v", got, want)
+	}
+	if mem.searches != 1 {
+		t.Fatalf("searches = %d, want 1: without a limit the memory answers in one call", mem.searches)
 	}
 }
 

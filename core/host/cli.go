@@ -154,7 +154,11 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode)
+	forgeNode, err := forgeFamilyNode(messages, options.languageSource(), hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode, forgeNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
@@ -292,7 +296,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 }
 
 func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState}); err != nil {
 		return err
 	}
 	return addOrgCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, options.usage, &sessions.relay)
@@ -535,6 +539,9 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return nil, err
 	}
 	if err := reg.Index().Check(authz.LegacyPaths(), texts); err != nil {
+		return nil, err
+	}
+	if err := checkRoleRefusals(reg); err != nil {
 		return nil, err
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)

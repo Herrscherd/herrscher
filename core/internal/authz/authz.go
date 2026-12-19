@@ -189,7 +189,6 @@ const (
 	roleFamily        = "role *"
 	deviceFamily      = "device *"
 	vaultFamily       = "vault *"
-	personFamily      = "person *"
 	connFamily        = "connection *"
 	orgFamily         = "org *"
 	attachProject     = "session open-project"
@@ -447,7 +446,7 @@ func agentVerbs() []string {
 
 func agentDenies() []string {
 	return []string{
-		roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
+		roleFamily, deviceFamily, connFamily, vaultFamily,
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",
@@ -510,7 +509,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, vaultFamily}
+	return []string{roleFamily, deviceFamily, connFamily, orgFamily, vaultFamily}
 }
 
 func stewardAsks() []string {

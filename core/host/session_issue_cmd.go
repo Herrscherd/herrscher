@@ -105,19 +105,7 @@ func (p sessionPRs) issueTarget(ctx context.Context, name string, effect contrac
 	if err != nil {
 		return issueTarget{}, err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return issueTarget{}, p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, effect)
-	if err != nil {
-		return issueTarget{}, err
-	}
-	client, err := p.opener(ctx, repo.Host(), credentials)
-	if err != nil {
-		return issueTarget{}, p.failure(language, err)
-	}
-	return issueTarget{language: language, forge: client, repo: repo}, nil
+	return p.originTarget(ctx, language, dir, effect)
 }
 
 func (p sessionPRs) issueRef(target issueTarget, raw string) (contracts.IssueRef, error) {

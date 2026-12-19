@@ -88,6 +88,7 @@ type prStatusView struct {
 	Base       string `json:"base"`
 	HeadSHA    string `json:"headSha"`
 	Unrecorded bool   `json:"unrecorded,omitempty"`
+	Author     string `json:"author,omitempty"`
 }
 
 type prCheckView struct {

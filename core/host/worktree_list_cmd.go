@@ -54,7 +54,7 @@ type worktreeCandidate struct {
 
 func worktreeListLeaf(name contracts.Name, store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		candidates, err := worktreeCandidates(store, instanceID)
+		candidates, err := worktreeCandidates(store, instanceID, log)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -67,7 +67,30 @@ func worktreeListLeaf(name contracts.Name, store *state.State, worktrees *worktr
 	}).Reach(contracts.UIReachAll())
 }
 
-func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandidate, error) {
+func worktreeCandidates(store *state.State, instanceID string, log *slog.Logger) ([]worktreeCandidate, error) {
+	candidates, linked, repos := sessionWorktrees(store)
+	for repo := range repos {
+		orphans, err := orphanWorktrees(repo, instanceID, linked)
+		if err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, orphans...)
+	}
+	for _, repo := range projectRepoPaths(store) {
+		if repos[repo] {
+			continue
+		}
+		orphans, err := orphanWorktrees(repo, instanceID, linked)
+		if err != nil {
+			log.Warn("worktree list: a project repository cannot be scanned, skipped", "path", repo, "err", err)
+			continue
+		}
+		candidates = append(candidates, orphans...)
+	}
+	return candidates, nil
+}
+
+func sessionWorktrees(store *state.State) ([]worktreeCandidate, map[string]bool, map[string]bool) {
 	var candidates []worktreeCandidate
 	linked := make(map[string]bool)
 	repos := make(map[string]bool)
@@ -90,14 +113,24 @@ func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandid
 			repos[manager.RepoFor(workspace, sess.RepoName())] = true
 		}
 	}
-	for repo := range repos {
-		orphans, err := orphanWorktrees(repo, instanceID, linked)
-		if err != nil {
-			return nil, err
-		}
-		candidates = append(candidates, orphans...)
+	return candidates, linked, repos
+}
+
+func projectRepoPaths(store *state.State) []string {
+	workspace := store.WorkspaceRoot()
+	if workspace == "" {
+		return nil
 	}
-	return candidates, nil
+	var paths []string
+	projects := store.SnapshotProjects()
+	for index := range projects {
+		project := &projects[index]
+		paths = append(paths, manager.RepoFor(workspace, project.Name))
+		for _, repo := range project.Repos {
+			paths = append(paths, manager.RepoFor(workspace, repo))
+		}
+	}
+	return paths
 }
 
 func repoOfSessionWorktree(path string) string {

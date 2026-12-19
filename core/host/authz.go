@@ -500,13 +500,16 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 	if !ok || len(path) == 0 {
 		return nil
 	}
+	if facts, mounted := h.reg.Index().Mounted(path); mounted {
+		if refusal := roleRefusalOf(facts.RoleRefusal); refusal != nil {
+			return h.localized(refusal)
+		}
+	}
 	switch path[0] {
 	case "device":
 		return h.localized(errDeviceNeedsRoles)
 	case "role":
 		return h.localized(errRoleNeedsLocal)
-	case nsPerson:
-		return h.localized(errPersonNeedsOperator)
 	case nsConnection:
 		return h.localized(errConnectionNeedsOperator)
 	}

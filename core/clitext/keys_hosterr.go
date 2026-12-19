@@ -178,6 +178,7 @@ const (
 	HostFaultUnknownShellSession          = "cli.host.fault.unknown_shell_session"
 	HostFaultRemoteShellSession           = "cli.host.fault.remote_shell_session"
 	HostFaultAccessRefusalTextUnavailable = "cli.host.fault.access_refusal_text_unavailable"
+	HostFaultUnknownRoleRefusal           = "cli.host.fault.unknown_role_refusal"
 )
 
 // HostErrorParams returns the params each host failure key declares.
@@ -363,5 +364,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultUnknownShellSession:          nil,
 		HostFaultRemoteShellSession:           nil,
 		HostFaultAccessRefusalTextUnavailable: nil,
+		HostFaultUnknownRoleRefusal:           {ParamCommand, ParamName},
 	}
 }

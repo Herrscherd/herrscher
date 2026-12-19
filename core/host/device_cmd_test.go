@@ -160,15 +160,6 @@ func TestASecondPairingWindowIsRefused(t *testing.T) {
 	}
 }
 
-func deviceFrenchRefusal(t *testing.T) string {
-	t.Helper()
-	text, err := clitext.Text(i18n.French, clitext.HostDeviceRoleUngrantable, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return text
-}
-
 func TestPairRefusesARoleThatIsNotGrantableWithItsReason(t *testing.T) {
 	cases := []struct {
 		name string
@@ -176,7 +167,7 @@ func TestPairRefusesARoleThatIsNotGrantableWithItsReason(t *testing.T) {
 		want string
 	}{
 		{"English", i18n.English, `a device can only be given a role herrscher grants: unknown role: "archduke"`},
-		{"French", i18n.French, deviceFrenchRefusal(t) + ` : rôle inconnu : "archduke"`},
+		{"French", i18n.French, `un appareil ne peut recevoir qu'un rôle que herrscher accorde : rôle inconnu : "archduke"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

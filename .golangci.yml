@@ -328,6 +328,9 @@ linters:
       - path: ^core/host/access_question\.go$
         linters: [misspell]
         text: "^`administrer` is a misspelling"
+      - path: ^core/host/device_cmd_test\.go$
+        linters: [misspell]
+        text: "^`appareil` is a misspelling"
       - path: ^core/host/backendenv\.go$
         linters: [gosec]
         text: "^G101:"

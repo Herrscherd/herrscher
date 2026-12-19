@@ -468,7 +468,8 @@ func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error 
 		return v.messages.CausedFailure(lang, journal.Cause, journal.Key(), nil)
 	}
 	if stalled, found := errors.AsType[*connectors.ForgetStalledError](err); found {
-		return v.messages.CausedFailure(lang, stalled.Cause, clitext.HostFaultConnectorForgetStalled, nil)
+		failure := v.messages.CausedFailure(lang, stalled.Cause, clitext.HostFaultConnectorForgetStalled, nil)
+		return localizedHostError{text: failure.Error(), cause: err}
 	}
 	var keyed localized.Keyed
 	if !errors.As(err, &keyed) {

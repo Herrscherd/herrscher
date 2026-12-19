@@ -99,6 +99,9 @@ func TestAForgetStalledFailureReadsInTheOperatorLanguageWithItsCause(t *testing.
 			if !errors.Is(err, cause) {
 				t.Fatalf("error %v lost its cause", err)
 			}
+			if !errors.Is(err, connectors.ErrRemoveAgain) {
+				t.Fatalf("error %v lost ErrRemoveAgain, so the remove again hint would be unreachable", err)
+			}
 		})
 	}
 }

@@ -290,9 +290,10 @@ func TestAStewardSessionLeavesHumansWithoutARole(t *testing.T) {
 }
 
 func TestASessionIsNeverAHumanHolderWhateverItIsGranted(t *testing.T) {
+	principal := SessionPrincipal("revue")
 	grants := []Holder{Human(RoleOwner), Human(RoleOperator), Human(RoleMember), Human(RoleViewer), Steward()}
 	for _, grant := range grants {
-		got := HolderOf(SessionPrincipal("revue"), map[string]Holder{"session:revue": grant})
+		got := HolderOf(principal, map[string]Holder{principal.ID: grant})
 		if got != Agent() && got != Steward() {
 			t.Errorf("HolderOf(session granted %v) = %v, want agent or steward: a session is never a human", grant, got)
 		}

@@ -7,9 +7,7 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -17,15 +15,6 @@ import (
 )
 
 const verbMCPConnect = "connect"
-
-func (r mcpRegistry) connectVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPConnect).Bound(mcpSignInWait+manager.MCPOperationTimeout).Access(nsMCP, contracts.LevelWrite).
-		Help(clitext.CmdHelpMCPConnect).
-		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.connect(ctx, input))
-		})
-}
 
 func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string, error) {
 	name := mcpNameOf(input)

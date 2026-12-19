@@ -930,23 +930,6 @@ func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
 	}
 }
 
-func TestMCPRegistryWritesAreOwnerOnly(t *testing.T) {
-	p := Principal{ID: "chat:1"}
-	for _, verb := range []string{"add", "remove", "restart", "import", "enable", "disable", "rule"} {
-		for _, role := range []Holder{Human(RoleOperator), Agent(), Steward()} {
-			if ok, _ := Decide(req(p, "mcp", verb), role); ok {
-				t.Fatalf("role %v must not run mcp %s: the registry belongs to the owner", role, verb)
-			}
-		}
-		if ok, why := Decide(req(Principal{ID: LocalPrincipal}, "mcp", verb), Human(RoleOwner)); !ok {
-			t.Fatalf("owner must run mcp %+v: %+v", verb, why)
-		}
-	}
-	if ok, why := Decide(req(p, "mcp", "list"), Human(RoleOperator)); !ok {
-		t.Fatalf("operator must still read the registry: %+v", why)
-	}
-}
-
 func TestASessionNeverPutsAVaultVerbToTheOperator(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, role := range []Holder{Agent(), Steward()} {

@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -31,13 +32,30 @@ func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, 
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
-	cmds := make(map[string]contracts.Cmd)
-	verbs := mustCmds(mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, testKeeper(t), nil))
-	for index := range verbs {
-		cmd := &verbs[index]
-		cmds[cmd.Path[1]] = *cmd
-	}
+	cmds := mcpRegistryCommands(t, newMCPRegistry(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, testKeeper(t), nil))
 	return cmds, store, path
+}
+
+func mcpRegistryCommands(t *testing.T, registry mcpRegistry) map[string]contracts.Cmd {
+	t.Helper()
+	unused := func(context.Context, contracts.Input) (contracts.Result, error) {
+		t.Error("a registry test ran mcp weight or mcp header")
+		return contracts.Result{}, nil
+	}
+	return mcpFamilyCommands(t, registry, unused, unused)
+}
+
+func mcpFamilyCommands(t *testing.T, registry mcpRegistry, weigh, header cli.Runner) map[string]contracts.Cmd {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountMCPFamily(reg, registry, weigh, header); err != nil {
+		t.Fatalf("mountMCPFamily: %v", err)
+	}
+	cmds := make(map[string]contracts.Cmd)
+	for _, cmd := range reg.Commands() {
+		cmds[cmd.Path[1]] = cmd
+	}
+	return cmds
 }
 
 func runMCP(t *testing.T, cmds map[string]contracts.Cmd, verb string, args map[string]string) (string, error) {
@@ -299,10 +317,7 @@ func TestMCPRemoveKeepsTheVaultWhenTheRegistryCannotSave(t *testing.T) {
 		}
 		return os.WriteFile(name, data, perm)
 	})
-	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mustCmds(mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true), nil, nil, testKeeper(t), nil)) {
-		cmds[cmd.Path[1]] = cmd
-	}
+	cmds := mcpRegistryCommands(t, newMCPRegistry(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true), nil, nil, testKeeper(t), nil))
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
 		t.Fatal(err)
 	}

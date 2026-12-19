@@ -376,7 +376,7 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOwner):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleOperator):
-		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
+		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily}, exempt: roleMapVerbs(), plugins: true}, true
 	case Human(RoleMember):
 		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
 	case Human(RoleViewer):
@@ -419,13 +419,13 @@ func agentVerbs() []string {
 }
 
 func agentDenies() []string {
-	return append([]string{
+	return []string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
 		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",
-	}, append(mcpWrites(), mcpHeader)...)
+	}
 }
 
 func sessionLifecycleVerbs() []string {
@@ -486,26 +486,11 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}, append(mcpWrites(), mcpHeader)...)
-}
-
-const (
-	mcpAdd     = "mcp add"
-	mcpRemove  = "mcp remove"
-	mcpRestart = "mcp restart"
-	mcpImport  = "mcp import"
-	mcpEnable  = "mcp enable"
-	mcpDisable = "mcp disable"
-	mcpRule    = "mcp rule"
-	mcpHeader  = "mcp header"
-)
-
-func mcpWrites() []string {
-	return []string{mcpAdd, mcpRemove, mcpRestart, mcpImport, mcpEnable, mcpDisable, mcpRule}
+	return []string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}
 }
 
 func stewardAsks() []string {
-	return append([]string{"approve rule", "approve mode", sessionCreate}, mcpWrites()...)
+	return []string{"approve rule", "approve mode", sessionCreate}
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {

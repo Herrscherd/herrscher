@@ -31,25 +31,20 @@ var (
 	errMCPHeaderNoDaemon        = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
 )
 
-func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPHeader).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpMCPHeader).
-		ValueParam(paramSession, clitext.CmdParamMCPHeaderSession, true).
-		ValueParam(paramName, clitext.CmdParamMCPName, true).
-		ValueParam(paramRenew, clitext.CmdParamMCPHeaderRenew, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			session := strings.TrimSpace(input.Get(paramSession))
-			if !sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-				return contracts.Result{}, nameRefusal(messages, errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
-			}
-			renew := strings.TrimSpace(input.Get(paramRenew)) == renewRequested
-			headers, err := sessionMCPHeaders(ctx, messages, store, keeper, session, strings.TrimSpace(input.Get(paramName)), renew)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			payload, err := json.Marshal(headers)
-			return contracts.DataResult(string(payload)), err
-		})
+func mcpHeaderRun(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) cli.Runner {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		session := strings.TrimSpace(input.Get(paramSession))
+		if !sessions.tokenMatches(session, callerTokenFrom(ctx)) {
+			return contracts.Result{}, nameRefusal(messages, errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
+		}
+		renew := strings.TrimSpace(input.Get(paramRenew)) == renewRequested
+		headers, err := sessionMCPHeaders(ctx, messages, store, keeper, session, strings.TrimSpace(input.Get(paramName)), renew)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		payload, err := json.Marshal(headers)
+		return contracts.DataResult(string(payload)), err
+	}
 }
 
 func sessionMCPHeaders(ctx context.Context, messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, session, name string, renew bool) (map[string]string, error) {

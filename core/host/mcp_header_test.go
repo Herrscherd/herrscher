@@ -84,8 +84,7 @@ func runHeader(t *testing.T, fx headerFixture, token, session string) (map[strin
 
 func runHeaderArgs(t *testing.T, fx headerFixture, args map[string]string, token string) (map[string]string, error) {
 	t.Helper()
-	cmd := mustCmd(mcpHeaderVerb(newHostMessages(), fx.store, fx.keeper, fx.sessions))
-	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: args})
+	res, err := mcpHeaderRun(newHostMessages(), fx.store, fx.keeper, fx.sessions)(withCallerToken(t.Context(), token), contracts.Input{Args: args})
 	if err != nil {
 		return nil, err
 	}

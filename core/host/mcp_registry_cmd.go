@@ -16,7 +16,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -97,46 +96,10 @@ type mcpRegistry struct {
 	linkTo      func(string)
 }
 
-func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) ([]contracts.Cmd, error) {
+func newMCPRegistry(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) mcpRegistry {
 	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), signIns: signIns}
 	registry.linkTo = registry.printLink
-	var decls cli.Declared
-	decls.Add(registry.addVerb())
-	decls.Add(registry.listVerb())
-	decls.Add(registry.removeVerb())
-	decls.Add(registry.restartVerb())
-	decls.Add(registry.importVerb())
-	decls.Add(registry.toggleVerb(verbMCPEnable, clitext.CmdHelpMCPEnable, false))
-	decls.Add(registry.toggleVerb(verbMCPDisable, clitext.CmdHelpMCPDisable, true))
-	decls.Add(registry.ruleVerb())
-	decls.Add(registry.connectVerb())
-	return decls.Result()
-}
-
-func (r mcpRegistry) addVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPAdd).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpMCPAdd).
-		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		ValueParam(paramMCPCmd, clitext.CmdParamMCPCommand, false).
-		ValueParam(paramMCPArgs, clitext.CmdParamMCPArgs, false).
-		ValueParam(paramMCPURL, clitext.CmdParamMCPURL, false).
-		ValueParam(paramMCPTrans, clitext.CmdParamMCPTransport, false).
-		ValueParam(paramMCPEnv, clitext.CmdParamMCPEnv, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.add(ctx, input))
-		})
-}
-
-func (r mcpRegistry) listVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPList).
-		Help(clitext.CmdHelpMCPList).
-		Reads().
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			if input.JSON {
-				return jsonDataResult(r.listEntries())
-			}
-			return cli.Data(r.list(), nil)
-		})
+	return registry
 }
 
 type mcpListEntry struct {
@@ -152,59 +115,6 @@ func (r mcpRegistry) listEntries() []mcpListEntry {
 		entries = append(entries, mcpListEntry{MCPServer: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, listing.Servers[idx].Name)})
 	}
 	return entries
-}
-
-func (r mcpRegistry) removeVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPRemove).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpMCPRemove).
-		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.remove(ctx, input))
-		})
-}
-
-func (r mcpRegistry) restartVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPRestart).Bound(mcpRestartLimit).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpMCPRestart).
-		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			ctx, cancel := context.WithTimeout(ctx, mcpRestartLimit)
-			defer cancel()
-			return cli.Data(r.restart(ctx, input))
-		})
-}
-
-func (r mcpRegistry) importVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPImport).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpMCPImport).
-		ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
-		Param(paramMCPTrust, clitext.CmdParamMCPTrust, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.importFile(ctx, input))
-		})
-}
-
-func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verb).Bound(manager.MCPOperationTimeout).Access(nsMCP, contracts.LevelAdmin).
-		Help(help).
-		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
-		ValueParam(paramSession, clitext.CmdParamMCPSession, false).
-		Param(paramMCPDefault, clitext.CmdParamMCPDefault, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.toggle(ctx, input, disabled))
-		})
-}
-
-func (r mcpRegistry) ruleVerb() (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbMCPRule).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpMCPRule).
-		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		ValueParam(paramMCPTool, clitext.CmdParamMCPTool, false).
-		ValueParam(paramMCPRule, clitext.CmdParamMCPRule, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.rule(ctx, input))
-		})
 }
 
 func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, error) {

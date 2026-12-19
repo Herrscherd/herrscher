@@ -281,13 +281,20 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 		return h.reg.Dispatch(ctx, args)
 	}
 
-	if isReadOnlyCommand(args) || h.connectors.isAdd(args) {
+	if !h.reconciles(args) || h.connectors.isAdd(args) {
 		return h.reg.Dispatch(ctx, args)
 	}
 
 	return h.reconciling(ctx, h.reg.DeclaredBound(args), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Dispatch(runCtx, args)
 	})
+}
+
+func (h *hub) reconciles(args []string) bool {
+	index := h.reg.Index()
+	path, _, _ := index.Resolve(args)
+	facts, mounted := index.Mounted(path)
+	return !mounted || facts.Reconciled
 }
 
 func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {

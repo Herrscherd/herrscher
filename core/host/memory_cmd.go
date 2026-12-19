@@ -368,9 +368,7 @@ func markOffered(learned, others []skillRow, enabled bool) {
 func agentScopes(learned []skillRow) []string {
 	scopes := map[string]bool{"": true}
 	for idx := range learned {
-		if learned[idx].projectable {
-			scopes[agentKeyOf(learned[idx].Name)] = true
-		}
+		scopes[agentKeyOf(learned[idx].Name)] = true
 	}
 	return slices.Sorted(maps.Keys(scopes))
 }

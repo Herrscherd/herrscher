@@ -342,7 +342,7 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 		s.localPrepare(ctx, sess)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-	if err := s.runWatched(cmd); err != nil {
+	if err := s.runCommand(cmd, sess); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
 		if ctx.Err() == nil {
 			s.reportExit(sess, err)

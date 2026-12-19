@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os/exec"
 	"syscall"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 // MemoryCeilingError reports a bridge killed by SIGKILL while the kernel counted an out-of-memory kill in its cgroup during the run; Limit is the cgroup's memory.max when Bounded is set.
@@ -21,6 +23,13 @@ func (e *MemoryCeilingError) Error() string {
 // Unwrap returns the exit error that ended the bridge.
 func (e *MemoryCeilingError) Unwrap() error {
 	return e.Cause
+}
+
+func (s *Supervisor) runCommand(cmd *exec.Cmd, sess state.Session) error {
+	if sess.Host != "" {
+		return cmd.Run()
+	}
+	return s.runWatched(cmd)
 }
 
 func (s *Supervisor) runWatched(cmd *exec.Cmd) error {

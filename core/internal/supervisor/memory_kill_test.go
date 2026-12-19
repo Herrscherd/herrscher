@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os/exec"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fakeMemory struct {
@@ -76,5 +78,59 @@ func TestAnUnwatchedSigkillIsAnOrdinaryExit(t *testing.T) {
 	var ceiling *MemoryCeilingError
 	if err := s.runWatched(shell(t, "kill -9 $$")); errors.As(err, &ceiling) {
 		t.Fatalf("a bridge with no cgroup to read became a memory ceiling: %v", err)
+	}
+}
+
+type vanishingMemory struct {
+	before memoryCounters
+}
+
+func (f vanishingMemory) watch(int) (func() (memoryCounters, bool), bool) {
+	reads := 0
+	return func() (memoryCounters, bool) {
+		reads++
+		if reads == 1 {
+			return f.before, true
+		}
+		return memoryCounters{oomKills: 9, limit: 1, bounded: true}, false
+	}, true
+}
+
+func TestASessionOnAnotherHostIsNeverAMemoryCeiling(t *testing.T) {
+	s := &Supervisor{memory: fakeMemory{before: memoryCounters{oomKills: 3}, after: memoryCounters{oomKills: 4, limit: 1 << 30, bounded: true}}}
+	var ceiling *MemoryCeilingError
+	err := s.runCommand(shell(t, "kill -9 $$"), state.Session{Name: "remote", Host: "far"})
+	if errors.As(err, &ceiling) {
+		t.Fatalf("a remote bridge became a memory ceiling from the local cgroup: %v", err)
+	}
+	if !killedBySIGKILL(err) {
+		t.Fatalf("the remote exit %v is not the SIGKILL it was", err)
+	}
+}
+
+func TestALocalSessionWithAnOOMKillIsAMemoryCeiling(t *testing.T) {
+	s := &Supervisor{memory: fakeMemory{before: memoryCounters{oomKills: 3}, after: memoryCounters{oomKills: 4, limit: 1 << 30, bounded: true}}}
+	var ceiling *MemoryCeilingError
+	if err := s.runCommand(shell(t, "kill -9 $$"), state.Session{Name: "local"}); !errors.As(err, &ceiling) {
+		t.Fatalf("a local SIGKILL with oom_kill counted up is %v, want a memory ceiling", err)
+	}
+}
+
+func TestAVanishedCgroupEventsIsAnOrdinaryExit(t *testing.T) {
+	s := &Supervisor{memory: vanishingMemory{before: memoryCounters{oomKills: 3}}}
+	var ceiling *MemoryCeilingError
+	if err := s.runWatched(shell(t, "kill -9 $$")); errors.As(err, &ceiling) {
+		t.Fatalf("a cgroup whose memory.events vanished at the exit became a memory ceiling: %v", err)
+	}
+}
+
+func TestAnOOMKillInAnUnboundedCgroupIsAMemoryCeilingWithoutALimit(t *testing.T) {
+	s := &Supervisor{memory: fakeMemory{before: memoryCounters{oomKills: 3}, after: memoryCounters{oomKills: 4}}}
+	var ceiling *MemoryCeilingError
+	if err := s.runWatched(shell(t, "kill -9 $$")); !errors.As(err, &ceiling) {
+		t.Fatalf("a SIGKILL with oom_kill counted up in an unbounded cgroup is %v, want a memory ceiling", err)
+	}
+	if ceiling.Bounded {
+		t.Fatalf("the ceiling names a limit %+v, but the cgroup has no finite memory.max", ceiling)
 	}
 }

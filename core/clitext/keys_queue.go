@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the queue verbs: their parameters, their refusals and their replies.
 const (
 	CmdParamQueueID   = "cli.help.param.queue.id"
 	CmdParamQueueText = "cli.help.param.queue.text"

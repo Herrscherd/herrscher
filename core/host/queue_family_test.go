@@ -44,13 +44,16 @@ func (f *queueFixture) run(args ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, _ := res.Data().(string)
+	text, isText := res.Data().(string)
+	if !isText {
+		f.t.Fatalf("the command answered %T, want text", res.Data())
+	}
 	return text, nil
 }
 
 func TestQueueListShowsEachWaitingMessageWithItsIdentifier(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Origin: "terminal", Text: "reprends ici", Attachments: []string{"a.png"}}}, nil)
+	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Origin: "terminal", Text: "reprends ici", Attachments: []string{"a.png"}}})
 	id := queue.snapshot()[0].id
 	out, err := fx.run("queue", "list", "--name", "api")
 	if err != nil {
@@ -76,8 +79,8 @@ func TestQueueListShowsEachWaitingMessageWithItsIdentifier(t *testing.T) {
 
 func TestQueueDropAndEditActOnTheMessageNamedByItsIdentifier(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "avant"}}, nil)
-	queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "à retirer"}}, nil)
+	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "avant"}})
+	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "à retirer"}})
 	ids := []string{queue.snapshot()[0].id, queue.snapshot()[1].id}
 	if _, err := fx.run("queue", "edit", "--name", "api", "--id", ids[0], "--text", "après"); err != nil {
 		t.Fatalf("queue edit: %v", err)
@@ -96,7 +99,7 @@ func TestQueueDropAndEditActOnTheMessageNamedByItsIdentifier(t *testing.T) {
 
 func TestQueueRefusesAnIdentifierTheTurnAlreadyTookWithATypedError(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "pris"}}, nil)
+	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "pris"}})
 	id := queue.snapshot()[0].id
 	queue.take()
 	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)

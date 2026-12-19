@@ -209,10 +209,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
-	err = mountQueueFamily(reg, queueFamily{store: hostState, sessions: sessions, cliMessages: sessions.cliMessages, lang: options.live.Get})
-	if err != nil {
-		return nil, hostDeps{}, err
-	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, managerCmds, hostState, sessions, brief, hdl.PreflightAccount)
 	if err != nil {

@@ -67,8 +67,11 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionLangVerb(cliMessages, store, lang))
 		verbs.Add(sessionTitleVerb(cliMessages, store, lang))
 		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
-		return verbs.AddTo(reg)
+		if err := verbs.AddTo(reg); err != nil {
+			return err
+		}
 	}
+	return mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, cliMessages: cliMessages, lang: lang})
 }
 
 func sessionSeenVerb(seen *seenTable) (contracts.Cmd, error) {

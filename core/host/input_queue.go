@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"crypto/rand"
 	"errors"
 	"slices"
@@ -46,7 +45,7 @@ func (q *inputQueue) pending() int {
 	return len(q.entries)
 }
 
-func (q *inputQueue) push(ctx context.Context, item queued, wait <-chan time.Time) bool {
+func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Time) bool {
 	for {
 		q.mu.Lock()
 		if len(q.entries) < q.limit {
@@ -61,7 +60,7 @@ func (q *inputQueue) push(ctx context.Context, item queued, wait <-chan time.Tim
 		case <-freed:
 		case <-wait:
 			return false
-		case <-ctx.Done():
+		case <-done:
 			return false
 		}
 	}
@@ -103,10 +102,10 @@ func (q *inputQueue) snapshot() []pendingInput {
 	return out
 }
 
-func (q *inputQueue) drop(id string) error {
+func (q *inputQueue) drop(messageID string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	idx := q.indexOf(id)
+	idx := q.indexOf(messageID)
 	if idx < 0 {
 		return errQueueNotWaiting
 	}
@@ -123,10 +122,10 @@ func (q *inputQueue) drop(id string) error {
 	return nil
 }
 
-func (q *inputQueue) edit(id, text string) error {
+func (q *inputQueue) edit(messageID, text string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	idx := q.indexOf(id)
+	idx := q.indexOf(messageID)
 	if idx < 0 || q.entries[idx].item.ev.T != eventwire.EventInput {
 		return errQueueNotWaiting
 	}
@@ -134,8 +133,8 @@ func (q *inputQueue) edit(id, text string) error {
 	return nil
 }
 
-func (q *inputQueue) indexOf(id string) int {
-	return slices.IndexFunc(q.entries, func(entry *pendingInput) bool { return entry.id == id })
+func (q *inputQueue) indexOf(messageID string) int {
+	return slices.IndexFunc(q.entries, func(entry *pendingInput) bool { return entry.id == messageID })
 }
 
 func newQueueID() string {

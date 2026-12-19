@@ -17,7 +17,7 @@ func (d *sessionDriver) Pick(value string) bool {
 
 func (d *sessionDriver) enqueue(item queued) bool {
 	item.interrupts = d.interrupts.Load()
-	return d.queue.push(context.Background(), item, time.After(d.enqueueTimeout))
+	return d.queue.push(nil, item, time.After(d.enqueueTimeout))
 }
 
 const (
@@ -71,7 +71,7 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 	d.seenMu.Lock()
 	d.pendingReply = reply
 	d.seenMu.Unlock()
-	if !d.queue.push(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load()}, nil) {
+	if !d.queue.push(ctx.Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load()}, nil) {
 		d.seenMu.Lock()
 		d.pendingReply = nil
 		d.seenMu.Unlock()
@@ -227,7 +227,7 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) b
 		AuthorName:  inbound.Author,
 		Attachments: inbound.Attachments,
 	})
-	return d.queue.push(ctx, queued{
+	return d.queue.push(ctx.Done(), queued{
 		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
 		origin:     inbound.Conversation,
 		interrupts: d.interrupts.Load(),

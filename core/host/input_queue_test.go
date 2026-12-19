@@ -9,14 +9,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func inputFrame(who, text string) queued {
-	return queued{ev: contracts.Event{T: eventwire.EventInput, Who: who, Text: text}}
+func inputFrame(text string) queued {
+	return queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: text}}
+}
+
+func mustPush(t *testing.T, q *inputQueue, item queued) {
+	t.Helper()
+	if !q.push(t.Context().Done(), item, nil) {
+		t.Fatal("push refused on a queue with room")
+	}
 }
 
 func TestInputQueueTakesInArrivalOrder(t *testing.T) {
 	q := newInputQueue(4)
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if !q.push(t.Context(), inputFrame("leo", text), nil) {
+		if !q.push(t.Context().Done(), inputFrame(text), nil) {
 			t.Fatalf("push %q refused on a queue with room", text)
 		}
 	}
@@ -33,8 +40,8 @@ func TestInputQueueTakesInArrivalOrder(t *testing.T) {
 
 func TestInputQueueKeepsAWakeupWhileMessagesRemain(t *testing.T) {
 	q := newInputQueue(4)
-	q.push(t.Context(), inputFrame("leo", "un"), nil)
-	q.push(t.Context(), inputFrame("leo", "deux"), nil)
+	mustPush(t, q, inputFrame("un"))
+	mustPush(t, q, inputFrame("deux"))
 	<-q.wakeup()
 	q.take()
 	select {
@@ -46,8 +53,8 @@ func TestInputQueueKeepsAWakeupWhileMessagesRemain(t *testing.T) {
 
 func TestInputQueueDropRemovesAWaitingMessage(t *testing.T) {
 	q := newInputQueue(4)
-	q.push(t.Context(), inputFrame("leo", "à retirer"), nil)
-	q.push(t.Context(), inputFrame("leo", "à garder"), nil)
+	mustPush(t, q, inputFrame("à retirer"))
+	mustPush(t, q, inputFrame("à garder"))
 	id := q.snapshot()[0].id
 	if err := q.drop(id); err != nil {
 		t.Fatalf("drop of a waiting message: %v", err)
@@ -64,7 +71,7 @@ func TestInputQueueDropRemovesAWaitingMessage(t *testing.T) {
 func TestInputQueueEditReplacesTheTextAndKeepsTheRest(t *testing.T) {
 	q := newInputQueue(4)
 	frame := queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Origin: "terminal", Text: "avant", Attachments: []string{"a.png"}}}
-	q.push(t.Context(), frame, nil)
+	mustPush(t, q, frame)
 	id := q.snapshot()[0].id
 	if err := q.edit(id, "après"); err != nil {
 		t.Fatalf("edit of a waiting message: %v", err)
@@ -80,7 +87,7 @@ func TestInputQueueEditReplacesTheTextAndKeepsTheRest(t *testing.T) {
 
 func TestInputQueueRefusesEditAndDropOnceTheTurnHasTakenIt(t *testing.T) {
 	q := newInputQueue(4)
-	q.push(t.Context(), inputFrame("leo", "pris"), nil)
+	mustPush(t, q, inputFrame("pris"))
 	id := q.snapshot()[0].id
 	q.take()
 	if err := q.edit(id, "trop tard"); !errors.Is(err, errQueueNotWaiting) {
@@ -93,7 +100,7 @@ func TestInputQueueRefusesEditAndDropOnceTheTurnHasTakenIt(t *testing.T) {
 
 func TestInputQueueRefusesToDropACoordinatorSeed(t *testing.T) {
 	q := newInputQueue(4)
-	q.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}}, nil)
+	mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}})
 	id := q.snapshot()[0].id
 	if err := q.drop(id); !errors.Is(err, errQueueSeedDrop) {
 		t.Fatalf("drop of a seed = %v, want errQueueSeedDrop", err)
@@ -105,8 +112,8 @@ func TestInputQueueRefusesToDropACoordinatorSeed(t *testing.T) {
 
 func TestInputQueueListsOnlyMessages(t *testing.T) {
 	q := newInputQueue(4)
-	q.push(t.Context(), inputFrame("leo", "message"), nil)
-	q.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventPick, Value: "choix"}}, nil)
+	mustPush(t, q, inputFrame("message"))
+	mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventPick, Value: "choix"}})
 	listed := q.snapshot()
 	if len(listed) != 1 || listed[0].item.ev.Text != "message" {
 		t.Fatalf("listed %+v, want the one message and not the pick", listed)
@@ -115,16 +122,16 @@ func TestInputQueueListsOnlyMessages(t *testing.T) {
 
 func TestInputQueueRefusesAPushWhenFullAndAcceptsAfterATake(t *testing.T) {
 	q := newInputQueue(1)
-	if !q.push(t.Context(), inputFrame("leo", "un"), nil) {
+	if !q.push(t.Context().Done(), inputFrame("un"), nil) {
 		t.Fatal("first push refused")
 	}
 	expired := make(chan time.Time)
 	close(expired)
-	if q.push(t.Context(), inputFrame("leo", "deux"), expired) {
+	if q.push(t.Context().Done(), inputFrame("deux"), expired) {
 		t.Fatal("a push on a full queue succeeded: the bound is gone")
 	}
 	q.take()
-	if !q.push(t.Context(), inputFrame("leo", "deux"), expired) {
+	if !q.push(t.Context().Done(), inputFrame("deux"), expired) {
 		t.Fatal("a push after the take was refused: the freed room is not seen")
 	}
 }

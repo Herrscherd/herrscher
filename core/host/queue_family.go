@@ -19,7 +19,7 @@ const (
 	paramQueueText = "text"
 )
 
-var queueResource = contracts.Resource(nsSession)
+const queueResource = contracts.Resource(nsSession)
 
 type queueFamily struct {
 	store       *state.State
@@ -66,8 +66,8 @@ func (f queueFamily) node() (contracts.FamilyNode, error) {
 	return node, nil
 }
 
-func (f queueFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	name := SessionSlug(in.Get(paramName))
+func (f queueFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name := SessionSlug(input.Get(paramName))
 	if _, ok := f.store.FindSession(name); !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
@@ -75,13 +75,14 @@ func (f queueFamily) listRun(_ context.Context, in contracts.Input) (contracts.R
 	if driver := f.sessions.lookup(name); driver != nil {
 		entries = driver.queue.snapshot()
 	}
-	return cli.Data(f.renderList(name, entries, in.JSON))
+	return cli.Data(f.renderList(name, entries, input.JSON))
 }
 
 func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool) (string, error) {
 	lang := f.lang()
 	views := make([]queueView, 0, len(entries))
-	for _, entry := range entries {
+	for idx := range entries {
+		entry := &entries[idx]
 		views = append(views, queueView{
 			ID:          entry.id,
 			Author:      entry.item.ev.Who,
@@ -113,45 +114,45 @@ func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool
 	return strings.Join(rows, "\n"), nil
 }
 
-func (f queueFamily) dropRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	name := SessionSlug(in.Get(paramName))
-	id := in.Get(paramQueueID)
+func (f queueFamily) dropRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name := SessionSlug(input.Get(paramName))
+	messageID := input.Get(paramQueueID)
 	if _, ok := f.store.FindSession(name); !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	driver := f.sessions.lookup(name)
 	if driver == nil {
-		return contracts.Result{}, f.refusal(errQueueNotWaiting, id)
+		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
 	}
-	if err := driver.queue.drop(id); err != nil {
-		return contracts.Result{}, f.refusal(err, id)
+	if err := driver.queue.drop(messageID); err != nil {
+		return contracts.Result{}, f.refusal(err, messageID)
 	}
-	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: id, clitext.ParamName: name}), nil)
+	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
-func (f queueFamily) editRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	name := SessionSlug(in.Get(paramName))
-	id := in.Get(paramQueueID)
+func (f queueFamily) editRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name := SessionSlug(input.Get(paramName))
+	messageID := input.Get(paramQueueID)
 	if _, ok := f.store.FindSession(name); !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	driver := f.sessions.lookup(name)
 	if driver == nil {
-		return contracts.Result{}, f.refusal(errQueueNotWaiting, id)
+		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
 	}
-	if err := driver.queue.edit(id, in.Get(paramQueueText)); err != nil {
-		return contracts.Result{}, f.refusal(err, id)
+	if err := driver.queue.edit(messageID, input.Get(paramQueueText)); err != nil {
+		return contracts.Result{}, f.refusal(err, messageID)
 	}
-	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: id, clitext.ParamName: name}), nil)
+	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
-func (f queueFamily) refusal(err error, id string) error {
+func (f queueFamily) refusal(err error, messageID string) error {
 	lang := f.lang()
 	switch {
 	case errors.Is(err, errQueueSeedDrop):
 		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueSeedDrop, nil), cause: err}
 	case errors.Is(err, errQueueNotWaiting):
-		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: id}), cause: err}
+		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
 	}
 	return err
 }

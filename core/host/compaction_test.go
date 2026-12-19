@@ -177,7 +177,7 @@ func expectNoFrame(t *testing.T, f *compactFixture) {
 
 func openTurn(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}, nil)
+	f.driver.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -243,7 +243,7 @@ func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
-	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}, nil)
+	f.driver.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -403,7 +403,7 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	queue := newInputQueue(1)
-	queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput}}, nil)
+	queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput}}, nil)
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
 	first := make(chan [2]bool, 1)
 	registered := make(chan struct{})
@@ -453,7 +453,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	openTurn(t, f, 150_000)
 	expectNoFrame(t, f)
 	percent.Store(50)
-	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}}, nil)
+	f.driver.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}

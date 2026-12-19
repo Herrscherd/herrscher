@@ -73,7 +73,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
-	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "premier"}}, nil)
+	f.driver.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "premier"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput || in.Text != "premier" {
 		t.Fatalf("frame = %+v, want the first turn", in)
 	}

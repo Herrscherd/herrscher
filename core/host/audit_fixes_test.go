@@ -88,7 +88,7 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 			d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "full", nil, make(chan contracts.Event, 1), make(chan contracts.Event), io.Discard)
 			d.enqueueTimeout = 50 * time.Millisecond
 			for d.queue.pending() < d.queue.limit {
-				d.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput}}, nil)
+				d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput}}, nil)
 			}
 			done := make(chan bool, 1)
 			go func() { done <- tc.call(d) }()

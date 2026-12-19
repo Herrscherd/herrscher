@@ -269,9 +269,17 @@ The reminder is relayed to the gateways of its session even inside the window.
 The events socket is never held. Its events are read by the command-line client
 and by the desktop interface on the same machine, which show them on screen, and by
 no messaging gateway: the gateways receive notices in-process, through their own
-send calls, and those are the calls the window holds. The status texts that answer
-an operator's action inside a running turn (files refused or not sent) are not held
-either; they are part of the turn's answer, not a notice to the operator.
+send calls, and those are the calls the window holds. Every host text that a
+gateway receives is a notice and follows the same rule: the texts that say a file
+was refused or not sent are held, whether they come as a status or appended to a
+reply. The reply itself is still sent, without those lines. No host text is left
+outside the window.
+
+A request made with `env request` during the window is not sent to the gateways and
+is not kept anywhere: nothing lists it once the window ends. The operator finds it
+again only if the session asks once more after the window, with `env request`, which
+posts it on the gateways with the command to type. The session is told the request
+was posted, even when the window held it.
 
 The approval reminder and the window are settings of the operator's socket. An
 approved agent shell reaches that socket as the local principal, so it can run

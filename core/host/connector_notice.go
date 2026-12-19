@@ -148,6 +148,14 @@ func (v *connectorVerbs) warnStuck(notices *noticeSlot, sessions []string, key n
 	}
 }
 
+func reportUnheardConnectorNotice(log *slog.Logger, heldByWindow bool, family, instance, key string) {
+	if heldByWindow {
+		log.Debug("connector notice held by the quiet window", "family", family, "instance", instance, "key", key)
+		return
+	}
+	log.Warn("connector notice held back, the operator was not reached", "family", family, "instance", instance, "key", key)
+}
+
 func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notices *noticeSlot, sessions func() []string, gateways func() []Deps) {
 	if c == nil {
 		return
@@ -162,7 +170,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 						log.Warn("connector notice post reported an error", "family", verbs.family, "instance", instance, "key", notice.Key, "err", err)
 					}
 					if !delivered {
-						log.Warn("connector notice held back, the operator was not reached", "family", verbs.family, "instance", instance, "key", notice.Key)
+						reportUnheardConnectorNotice(log, notices.quietActive(), verbs.family, instance, notice.Key)
 					}
 					return delivered
 				},

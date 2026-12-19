@@ -213,6 +213,7 @@ type operatorChannel struct {
 	post     func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error)
 	tell     func(ctx context.Context, session string, notice contracts.Notice)
 	language func(session string) i18n.Language
+	held     func() bool
 }
 
 type noticeSlot struct {
@@ -281,6 +282,11 @@ func (s *noticeSlot) operatorFor() operatorChannel {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.operator
+}
+
+func (s *noticeSlot) quietActive() bool {
+	channel := s.operatorFor()
+	return channel.held != nil && channel.held()
 }
 
 func (s *noticeSlot) reachesOperator(session string) bool {

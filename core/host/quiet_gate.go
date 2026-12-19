@@ -15,10 +15,18 @@ type noticeGate struct {
 }
 
 func (g noticeGate) holds(notice contracts.Notice, agreement bool) bool {
-	if g.store == nil || agreement || blocksQuietWindow(notice.Code) {
+	if agreement || blocksQuietWindow(notice.Code) {
 		return false
 	}
-	return g.store.Notifications().Quiet.Contains(g.instant())
+	return g.active()
+}
+
+func (g noticeGate) holdsEvent(event contracts.Event) bool {
+	return event.Notice != nil && g.holds(*event.Notice, false)
+}
+
+func (g noticeGate) active() bool {
+	return g.store != nil && g.store.Notifications().Quiet.Contains(g.instant())
 }
 
 func (g noticeGate) instant() time.Time {

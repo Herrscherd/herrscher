@@ -2,20 +2,26 @@ package host
 
 import (
 	"crypto/rand"
-	"errors"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errQueueNotWaiting = errors.New("herrscher: the queued message is no longer waiting")
-	errQueueSeedDrop   = localized.NewSentinel(clitext.HostFaultQueueSeedDrop, "herrscher: a message a coordinator waits on cannot be dropped")
+	errQueueNotWaiting = queueError{clitext.HostFaultQueueNotWaiting}
+	errQueueSeedDrop   = queueError{clitext.HostFaultQueueSeedDrop}
 )
+
+type queueError struct {
+	key clitext.Key
+}
+
+func (e queueError) Error() string {
+	return string(e.key)
+}
 
 type pendingInput struct {
 	id    string

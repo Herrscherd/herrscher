@@ -11602,6 +11602,11 @@
     "other": "réveiller une session à intervalle régulier"
   },
   {
+    "id": "cli.usage.queue.verbs",
+    "description": "Ligne d'usage : les verbes de file",
+    "other": "messages en attente dans la file d'une session : lister, retirer, modifier"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Ligne d'usage : les verbes de worktree",
     "other": "worktrees gérés par herrscher"

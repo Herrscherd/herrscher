@@ -75,6 +75,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("person   <add|link|list>", clitext.UsagePersonVerbs),
 			row("project  <create|list|show|…>", clitext.UsageProjectVerbs),
 			row("schedule <add|list|run|…>", clitext.UsageScheduleVerbs),
+			row("queue    <list|drop|edit>", clitext.UsageQueueVerbs),
 			row("worktree <list|branches|attach|prune-merged>", clitext.UsageWorktreeVerbs),
 			row("forge    <issues|pulls>", clitext.UsageForgeVerbs),
 			row("skill    list", clitext.UsageSkillVerbs),

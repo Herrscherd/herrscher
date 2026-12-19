@@ -520,8 +520,13 @@ dropped or edited before the take, never a mix of the two.
 
 A message the turn has already taken refuses both verbs with the error that it is
 no longer waiting, naming the identifier. A message whose sender waits for the answer
-of its turn, which a host-side seed does, can be edited but not dropped: dropping
-it would leave that sender waiting for an answer that never comes.
+of its turn, which a host-side seed does, can be edited but not dropped: `queue drop`
+refuses it with the error that a coordinator waits on it, because dropping it would
+leave that sender waiting for an answer that never comes. A message the turn has
+already taken refuses both verbs with the error that it is no longer waiting.
+
+`queue list` shows only the messages: the pick and compaction requests that wait in
+the same queue are left out.
 
 Listing needs the viewer role, and dropping or editing needs the member role. A
 session never reaches these verbs, its own queue included, and a steward never

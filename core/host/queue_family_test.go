@@ -118,3 +118,19 @@ func TestQueueListOnAnUnknownSessionIsNotFound(t *testing.T) {
 		t.Fatalf("queue list on an unknown session = %v, want a NotFoundError", err)
 	}
 }
+
+func TestQueueDropOfACoordinatorSeedIsRefusedWithItsCatalogText(t *testing.T) {
+	fx, queue := newQueueFixture(t)
+	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}})
+	id := queue.snapshot()[0].id
+	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	if !errors.Is(err, errQueueSeedDrop) {
+		t.Fatalf("drop of a seed = %v, want errQueueSeedDrop", err)
+	}
+	if !strings.Contains(err.Error(), "cannot be dropped") {
+		t.Fatalf("the refusal %q does not carry its catalog text", err)
+	}
+	if queue.pending() != 1 {
+		t.Fatal("the refused seed left the queue")
+	}
+}

@@ -11602,6 +11602,11 @@
     "other": "wake a session on a cadence"
   },
   {
+    "id": "cli.usage.queue.verbs",
+    "description": "Usage line: the queue verbs",
+    "other": "messages waiting in a session queue: list, drop, edit"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Usage line: the worktree verbs",
     "other": "worktrees herrscher manages"

@@ -21,6 +21,7 @@ const (
 	UsagePersonVerbs      = "cli.usage.person.verbs"
 	UsageProjectVerbs     = "cli.usage.project.verbs"
 	UsageScheduleVerbs    = "cli.usage.schedule.verbs"
+	UsageQueueVerbs       = "cli.usage.queue.verbs"
 	UsageWorktreeVerbs    = "cli.usage.worktree.verbs"
 	UsageForgeVerbs       = "cli.usage.forge.verbs"
 	UsageSkillVerbs       = "cli.usage.skill.verbs"
@@ -84,6 +85,7 @@ func usageKeys() map[Key][]string {
 		UsagePersonVerbs:      nil,
 		UsageProjectVerbs:     nil,
 		UsageScheduleVerbs:    nil,
+		UsageQueueVerbs:       nil,
 		UsageWorktreeVerbs:    nil,
 		UsageForgeVerbs:       nil,
 		UsageSkillVerbs:       nil,

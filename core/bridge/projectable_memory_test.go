@@ -207,7 +207,7 @@ type vaultMemory struct {
 
 func (m vaultMemory) Recall(ctx context.Context, key string, depth int) (contracts.Subgraph, error) {
 	if _, ok := m.nodes[key]; !ok {
-		return contracts.Subgraph{}, fmt.Errorf("obsidian: load %q: openat /vault/%s.md: %w", key, key, fs.ErrNotExist)
+		return contracts.Subgraph{}, fmt.Errorf("store: load %q: openat /notes/%s.md: %w", key, key, fs.ErrNotExist)
 	}
 	return m.keyedMemory.Recall(ctx, key, depth)
 }

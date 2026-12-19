@@ -19,9 +19,14 @@ func clockAt(t *testing.T, raw string) ClockTime {
 }
 
 func TestParseClockTimeAcceptsOnlyPaddedTimesOfDay(t *testing.T) {
-	for _, raw := range []string{"7:00", "24:00", "12:60", "ab:cd", "2200", "", "-1:00"} {
-		if _, err := ParseClockTime(raw); err == nil {
-			t.Fatalf("ParseClockTime(%q) accepted a value that is not HH:MM", raw)
+	for _, raw := range []string{"7:00", "ab:cd", "2200", "", "-1:00", "+1:+2", "-0:00", "١٢:٠٠"} {
+		if _, err := ParseClockTime(raw); !errors.Is(err, errClockFormat) {
+			t.Fatalf("ParseClockTime(%q) gives %v, want the format error: it is not two digits per field", raw, err)
+		}
+	}
+	for _, raw := range []string{"24:00", "12:60"} {
+		if _, err := ParseClockTime(raw); !errors.Is(err, errClockRange) {
+			t.Fatalf("ParseClockTime(%q) gives %v, want the range error", raw, err)
 		}
 	}
 	if got := clockAt(t, "07:05").String(); got != "07:05" {
@@ -102,5 +107,21 @@ func TestFailedNotificationSaveLeavesTheSettingsAsTheyWere(t *testing.T) {
 	}
 	if got := st.Notifications(); got != before {
 		t.Fatalf("a refused change moved the settings to %+v", got)
+	}
+}
+
+func TestAHandEditedReminderOutsideTheRuleReadsAsTheDefault(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	if _, err := st.ChangeNotifications(func(current Notifications) (Notifications, error) {
+		current.Remind = 5 * time.Second
+		return current, nil
+	}); err != nil {
+		t.Fatalf("ChangeNotifications: %v", err)
+	}
+	if got := st.Notifications().Remind; got != DefaultApprovalRemind {
+		t.Fatalf("a reminder of 5s, under the minimum, reads as %v, want the default %v", got, DefaultApprovalRemind)
 	}
 }

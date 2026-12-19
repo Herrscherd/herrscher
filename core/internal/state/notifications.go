@@ -3,7 +3,6 @@ package state
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -28,15 +27,29 @@ type ClockTime int
 // ParseClockTime reads a 24-hour HH:MM time of day.
 func ParseClockTime(raw string) (ClockTime, error) {
 	hours, minutes, ok := strings.Cut(raw, ":")
-	if !ok || len(hours) != 2 || len(minutes) != 2 {
+	if !ok {
 		return 0, fmt.Errorf("%w: %q", errClockFormat, raw)
 	}
-	hour, errHour := strconv.Atoi(hours)
-	minute, errMinute := strconv.Atoi(minutes)
-	if errHour != nil || errMinute != nil || hour < 0 || hour >= clockHours || minute < 0 || minute >= minutesPerHour {
+	hour, okHour := twoDigits(hours)
+	minute, okMinute := twoDigits(minutes)
+	if !okHour || !okMinute {
+		return 0, fmt.Errorf("%w: %q", errClockFormat, raw)
+	}
+	if hour >= clockHours || minute >= minutesPerHour {
 		return 0, fmt.Errorf("%w: %q", errClockRange, raw)
 	}
 	return ClockTime(hour*minutesPerHour + minute), nil
+}
+
+func twoDigits(raw string) (int, bool) {
+	if len(raw) != 2 || !isDigit(raw[0]) || !isDigit(raw[1]) {
+		return 0, false
+	}
+	return int(raw[0]-'0')*10 + int(raw[1]-'0'), true
+}
+
+func isDigit(b byte) bool {
+	return b >= '0' && b <= '9'
 }
 
 // String renders the time of day as HH:MM.
@@ -50,7 +63,7 @@ type QuietHours struct {
 	Set      bool
 }
 
-// Contains reports whether the instant at lies in the window; an unset window contains nothing.
+// Contains reports whether instant falls in the window; an unset window contains nothing.
 func (q QuietHours) Contains(instant time.Time) bool {
 	if !q.Set {
 		return false
@@ -118,12 +131,17 @@ func (s *State) quietHoursLocked() QuietHours {
 	return QuietHours{From: start, To: end, Set: true}
 }
 
+// ValidApprovalRemind reports whether remind is a reminder delay the daemon accepts: zero, which turns the reminder off, or a delay from MinApprovalRemind up to MaxApprovalWait.
+func ValidApprovalRemind(remind time.Duration) bool {
+	return remind == 0 || (remind >= MinApprovalRemind && remind <= MaxApprovalWait)
+}
+
 func (s *State) approvalRemindLocked() time.Duration {
 	if s.ApprovalRemind == "" {
 		return DefaultApprovalRemind
 	}
 	remind, err := time.ParseDuration(s.ApprovalRemind)
-	if err != nil || remind < 0 {
+	if err != nil || !ValidApprovalRemind(remind) {
 		return DefaultApprovalRemind
 	}
 	return remind

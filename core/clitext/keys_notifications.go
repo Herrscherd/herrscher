@@ -1,6 +1,6 @@
 package clitext
 
-// Keys of the do-not-disturb and approval reminder settings, their parameters, the host replies that report them, and the notices that tell the operator of a reminder or a memory kill.
+// Keys of the do-not-disturb settings, their replies, and the approval reminder and memory ceiling notices.
 const (
 	CmdHelpApproveQuiet        = "cli.help.cmd.approve.quiet"
 	CmdParamApproveQuietFrom   = "cli.help.param.approve.quiet.from"
@@ -13,6 +13,7 @@ const (
 	HostFaultQuietSession      = "cli.host.fault.quiet_session"
 	SessionApprovalReminder    = "cli.session.approval.reminder"
 	SessionMemoryCeiling       = "cli.session.memory.ceiling"
+	SessionMemoryCeilingLimit  = "cli.session.memory.ceiling_limit"
 	ParamRemind                = "Remind"
 )
 
@@ -29,5 +30,6 @@ func notificationKeys() map[Key][]string {
 		HostFaultQuietSession:      nil,
 		SessionApprovalReminder:    {ParamName, ParamCommand},
 		SessionMemoryCeiling:       {ParamName},
+		SessionMemoryCeilingLimit:  {ParamName, ParamLimit},
 	}
 }

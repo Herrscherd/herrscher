@@ -254,12 +254,22 @@ reminded once: `2m` by default, `0` to turn the reminder off, and between `10s`
 and the 13 minutes 30 seconds ceiling otherwise. `--json` answers the settings in
 force, with `quiet_active` telling whether the window holds now.
 
-During the window the daemon holds the notices it would send to gateways (the
-account notices of new sessions, the project and turn notices of a session). The
-event on the events socket is still published, so a client that follows the socket
-sees everything. The notices that ask the operator to act now are never held: the
-sign-in requests of an MCP server or a connector. The approval asks and their
-reminder are not held either.
+During the window the daemon holds every notice it would send to a gateway: the
+account notices of new sessions, the project and turn notices of a session, the
+backend notices and the compaction notices, and the events that carry a notice
+toward a gateway. All of them pass one rule, so a new send that goes through the
+notice path is held the same way. The event on the events socket is still
+published, so a client that follows the socket sees everything. Three kinds are
+never held: the sign-in requests of an MCP server or a connector, which the operator
+must act on now, the approval asks, and the approval reminder. The reminder is
+relayed to the gateways of its session even inside the window.
+
+The approval reminder and the window are settings of the operator's socket. An
+approved agent shell reaches that socket as the local principal, so it can run
+`approve quiet` as it can run `approve defaults`: the do-not-disturb window and the
+reminder delay are not protected from an agent that the operator approved to run
+shell commands. This is the same trust model as the other approval settings, and
+the code does not change it.
 
 `approve defaults` is refused to every session, steward and agent alike: the
 defaults it writes decide for every session that comes after, so only the

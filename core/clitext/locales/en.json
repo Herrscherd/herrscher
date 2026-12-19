@@ -12468,7 +12468,12 @@
   },
   {
     "id": "cli.session.memory.ceiling",
-    "description": "Notice to the human of a session: its bridge was killed with SIGKILL, which is how the memory ceiling of its unit or the kernel OOM killer ends a process; the daemon does not know the ceiling",
-    "other": "Session {{.Name}}: its process was killed with SIGKILL, most likely by the memory ceiling of its unit (out of memory), the daemon does not know the ceiling, it restarts."
+    "description": "Notice to the human of a session: its bridge was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, and the unit has no finite memory limit",
+    "other": "Session {{.Name}}: its process was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, so the memory ceiling was reached, it restarts."
+  },
+  {
+    "id": "cli.session.memory.ceiling_limit",
+    "description": "Notice to the human of a session: its bridge was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, at the finite memory limit Limit in bytes",
+    "other": "Session {{.Name}}: its process reached the memory ceiling of {{.Limit}} bytes and was killed with SIGKILL, it restarts."
   }
 ]

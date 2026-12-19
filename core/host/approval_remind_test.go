@@ -15,17 +15,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+type fixedSettings struct {
+	remind time.Duration
+}
+
+func (f fixedSettings) Notifications() state.Notifications {
+	return state.Notifications{Remind: f.remind}
+}
+
 func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*approvalTable, *sessionTable, *noticeGateway) {
 	t.Helper()
 	store := storeWithWindow(t, window)
-	if _, err := store.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
-		current.Remind = remind
-		return current, nil
-	}); err != nil {
-		t.Fatalf("ChangeNotifications: %v", err)
-	}
-	approvals := newApprovalTable(io.Discard).withNotifications(store)
+	approvals := newApprovalTable(io.Discard).withNotifications(fixedSettings{remind: remind})
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.store = store
+	sessions.quiet = noticeGate{store: store, now: quietNoon}
 	gateway := newNoticeGateway()
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -74,5 +78,21 @@ func TestAZeroReminderDelayRelaysNothing(t *testing.T) {
 	case record := <-gateway.delivered:
 		t.Fatalf("a reminder was relayed with the delay at zero: %+v", record)
 	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func TestAnAnswerAlreadyGivenIsNotFollowedByAReminder(t *testing.T) {
+	approvals := newApprovalTable(io.Discard).withNotifications(fixedSettings{remind: time.Nanosecond})
+	pending := &pendingApproval{answer: make(chan approvalVerdict, 1)}
+	reminders := 0
+	for range 200 {
+		pending.answer <- approvalVerdict{decision: approval.Allow}
+		verdict, _ := approvals.awaitVerdict(context.Background(), pending, time.Second, func() { reminders++ })
+		if verdict.decision != approval.Allow {
+			t.Fatalf("the buffered answer was lost: got %+v", verdict)
+		}
+	}
+	if reminders != 0 {
+		t.Fatalf("%d reminders sent after an answer was already waiting, want none", reminders)
 	}
 }

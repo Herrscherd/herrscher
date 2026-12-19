@@ -37,6 +37,7 @@ type sessionTable struct {
 	persists     *persistWrites
 	compaction   compactionPolicy
 	store        *state.State
+	quiet        noticeGate
 	outboxRoot   string
 	signIns      *signInWaits
 	ledger       *operatorPostLedger
@@ -84,6 +85,7 @@ func (t *sessionTable) oneShotPersists() *persistWrites {
 
 func (t *sessionTable) register(name string, driver *sessionDriver) {
 	t.mu.Lock()
+	driver.quiet = t.quiet
 	t.m[name] = driver
 	onRegister := t.onRegister
 	t.mu.Unlock()
@@ -210,7 +212,7 @@ func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
 	if driver == nil {
 		return false
 	}
-	t.tellAll(driver, notice)
+	driver.tellAllGateways(notice)
 	return true
 }
 
@@ -288,16 +290,9 @@ func (t *sessionTable) remindApproval(session, approvalID string) {
 	}
 }
 
-func (t *sessionTable) tellAll(driver *sessionDriver, notice contracts.Notice) {
-	if (quietGate{store: t.store}).holds(notice) {
-		return
-	}
-	driver.tellAllGateways(notice)
-}
-
 func (t *sessionTable) tellGateways(session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		t.tellAll(driver, notice)
+		driver.tellAllGateways(notice)
 	}
 }
 
@@ -313,14 +308,14 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		return func(context.Context) {}
 	}
 	if abandon.Code == 0 {
-		t.tellAll(driver, notice)
+		driver.tellAllGateways(notice)
 		return func(context.Context) {}
 	}
 	gateways := driver.noticeGateways()
 	reserved, err := ledger.reserve(driver.gatewayRecords(gateways, abandon))
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
-		t.tellAll(driver, notice)
+		driver.tellAllGateways(notice)
 		return func(context.Context) {}
 	}
 	var posts []operatorPost

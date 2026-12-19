@@ -12468,7 +12468,12 @@
   },
   {
     "id": "cli.session.memory.ceiling",
-    "description": "Notice à l'humain d'une session : son pont a été tué par SIGKILL, ce qui est la fin d'un process par le plafond mémoire de son unité ou par le tueur OOM du noyau ; le démon ne connaît pas le plafond",
-    "other": "Session {{.Name}} : son process a été tué par SIGKILL, probablement par le plafond mémoire de son unité (à court de mémoire), le démon ne connaît pas le plafond, il redémarre."
+    "description": "Notice à l'humain d'une session : son pont a été tué par SIGKILL après qu'un tueur OOM a été compté dans son unité, et l'unité n'a pas de limite mémoire finie",
+    "other": "Session {{.Name}} : son process a atteint le plafond mémoire, le noyau a compté un tué par manque de mémoire dans son unité, il a été tué par SIGKILL et redémarre."
+  },
+  {
+    "id": "cli.session.memory.ceiling_limit",
+    "description": "Notice to the human of a session: its bridge was killed with SIGKILL after the kernel counted an out-of-memory kill in its unit, at the finite memory limit Limit in bytes",
+    "other": "Session {{.Name}} : son process a atteint le plafond mémoire de {{.Limit}} octets, il a été tué par SIGKILL et redémarre."
   }
 ]

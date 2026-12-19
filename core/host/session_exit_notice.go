@@ -1,7 +1,9 @@
 package host
 
 import (
+	"errors"
 	"log/slog"
+	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -28,7 +30,11 @@ func (h *hub) exitNotice(name string, cause error) (contracts.Notice, bool) {
 }
 
 func exitMessage(name string, cause error) (clitext.Key, clitext.Params) {
-	if supervisor.MemoryKilled(cause) {
+	var ceiling *supervisor.MemoryCeilingError
+	if errors.As(cause, &ceiling) {
+		if ceiling.Bounded {
+			return clitext.SessionMemoryCeilingLimit, clitext.Params{clitext.ParamName: name, clitext.ParamLimit: strconv.FormatUint(ceiling.Limit, 10)}
+		}
 		return clitext.SessionMemoryCeiling, clitext.Params{clitext.ParamName: name}
 	}
 	return clitext.SessionBridgeExited, clitext.Params{clitext.ParamName: name, clitext.ParamDetail: cause.Error()}

@@ -297,6 +297,11 @@ func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApprov
 			return verdict, denial{}
 		case <-reminder:
 			reminder = nil
+			select {
+			case verdict := <-pending.answer:
+				return verdict, denial{}
+			default:
+			}
 			remind()
 		case <-expiry.C:
 			return approvalVerdict{closed: approvalExpired}, denial{key: msgApprovalTimeout, params: map[string]any{"Wait": humanWait(wait)}}

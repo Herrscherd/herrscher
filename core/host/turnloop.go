@@ -82,6 +82,7 @@ type sessionDriver struct {
 	outboxRoot    string
 	saidElsewhere bool
 	notices       chan noticeDelivery
+	quiet         noticeGate
 	relays        chan relayedEvent
 	noticeLog     *slog.Logger
 	bindMu        sync.RWMutex

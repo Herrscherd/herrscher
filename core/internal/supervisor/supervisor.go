@@ -65,6 +65,7 @@ type Supervisor struct {
 	controlWarn      sync.Once
 	localPrepare     func(ctx context.Context, sess state.Session)
 	sshVersion       *runner.SSHVersion
+	memory           memoryWatch
 }
 
 // SetHostLookup installs the resolver from a session's host name to a placement.
@@ -170,6 +171,7 @@ func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout
 		now:          time.Now,
 		runtime:      layout,
 		sshVersion:   sshVersion,
+		memory:       defaultMemoryWatch(),
 	}
 	sup.runBridge = sup.runBridgeCommand
 	sup.run = sup.runLoop
@@ -340,7 +342,7 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 		s.localPrepare(ctx, sess)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-	if err := cmd.Run(); err != nil {
+	if err := s.runWatched(cmd); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
 		if ctx.Err() == nil {
 			s.reportExit(sess, err)

@@ -155,7 +155,7 @@ func (d *sessionDriver) remindApproval(approvalID string) {
 	notice := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(detailParam, detail)}}
 	d.eachGatewayFor(deliveryAgreement, func(index int, gateway contracts.GatewaySet) {
 		if gateway.Gateway != nil {
-			d.enqueueNotice(index, gateway, notice)
+			d.enqueueNotice(index, gateway, notice, true)
 		}
 	})
 }

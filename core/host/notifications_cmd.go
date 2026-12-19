@@ -108,7 +108,7 @@ func applyRemind(next *state.Notifications, cliMessages *clitext.Messages, lang 
 		return nil
 	}
 	remind, err := time.ParseDuration(raw)
-	if err != nil || (remind != 0 && (remind < remindFloor || remind > approvalWaitCeiling())) {
+	if err != nil || !state.ValidApprovalRemind(remind) {
 		return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultQuietRemind, clitext.Params{
 			clitext.ParamValue: raw,
 			clitext.ParamMax:   approvalWaitCeiling().String(),

@@ -23,7 +23,7 @@ func stateLockedLocally() map[string]bool {
 }
 
 func daemonOwned() [][]string {
-	return [][]string{{nsSession}, {"host"}, {nsApprove}, {"role"}, {nsMCP}, {paramProject}}
+	return [][]string{{nsSession}, {nsHost}, {nsApprove}, {"role"}, {nsMCP}, {paramProject}}
 }
 
 func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwarder {

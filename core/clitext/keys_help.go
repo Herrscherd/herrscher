@@ -37,12 +37,6 @@ const (
 	CmdHelpApproveRule                    = "cli.help.cmd.approve.rule"
 	CmdHelpApproveRules                   = "cli.help.cmd.approve.rules"
 	CmdHelpCommandsWarning                = "cli.help.commands_warning"
-	CmdHelpHostAdd                        = "cli.help.cmd.host.add"
-	CmdHelpHostCheck                      = "cli.help.cmd.host.check"
-	CmdHelpHostList                       = "cli.help.cmd.host.list"
-	CmdHelpHostProvision                  = "cli.help.cmd.host.provision"
-	CmdHelpHostRm                         = "cli.help.cmd.host.rm"
-	CmdHelpHostDiscover                   = "cli.help.cmd.host.discover"
 	CmdParamDiscoverTailnetPort           = "cli.help.param.discover.tailnet_port"
 	CmdParamUIProfile                     = "cli.help.param.ui.profile"
 	CmdParamUIRevision                    = "cli.help.param.ui.revision"
@@ -272,12 +266,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpApproveRule:                    nil,
 		CmdHelpApproveRules:                   nil,
 		CmdHelpCommandsWarning:                nil,
-		CmdHelpHostAdd:                        nil,
-		CmdHelpHostCheck:                      nil,
-		CmdHelpHostList:                       nil,
-		CmdHelpHostProvision:                  nil,
-		CmdHelpHostRm:                         nil,
-		CmdHelpHostDiscover:                   nil,
 		CmdParamDiscoverTailnetPort:           nil,
 		CmdParamUIProfile:                     nil,
 		CmdParamUIRevision:                    nil,

@@ -93,6 +93,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 	rounds := defaultCheckRounds()
 	terms := map[string][]time.Duration{
 		"host check":       {rounds.version, rounds.reach, rounds.probe},
+		"host add":         {contracts.DefaultBound, manager.ServiceBuildTimeout, 5 * time.Minute},
 		"session shell":    {state.MaxApprovalWait, shellTimeout},
 		"session move":     {moveWaitLimit, moveRunLimit},
 		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},

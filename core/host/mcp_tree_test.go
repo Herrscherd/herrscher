@@ -46,7 +46,7 @@ func mcpRolesHub(t *testing.T) (*hub, *cli.Registry) {
 	return authzHubOver(t, st, reg), reg
 }
 
-func checkMCPRoles(t *testing.T, h *hub, args, allowed, refused []string) {
+func checkLeafRoles(t *testing.T, h *hub, args, allowed, refused []string) {
 	t.Helper()
 	for _, principal := range allowed {
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
@@ -63,7 +63,7 @@ func checkMCPRoles(t *testing.T, h *hub, args, allowed, refused []string) {
 func TestOnlyTheOwnerChangesTheMCPRegistryThroughTheMountedLeaves(t *testing.T) {
 	h, reg := mcpRolesHub(t)
 	for _, args := range mcpOwnerWrites() {
-		checkMCPRoles(t, h, args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
+		checkLeafRoles(t, h, args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
 		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write the daemon runs when it listens", args[:2], routing)
 		}
@@ -73,7 +73,7 @@ func TestOnlyTheOwnerChangesTheMCPRegistryThroughTheMountedLeaves(t *testing.T) 
 func TestAnOperatorReadsConnectsWeighsAndFetchesHeadersButAMemberDoesNot(t *testing.T) {
 	h, reg := mcpRolesHub(t)
 	for _, args := range append(mcpOperatorLeaves(), mcpHeaderFor("revue")) {
-		checkMCPRoles(t, h, args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
+		checkLeafRoles(t, h, args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
 	}
 	want := map[string]commandRoute{
 		verbMCPList:    {daemon: contracts.DaemonIfRunning},

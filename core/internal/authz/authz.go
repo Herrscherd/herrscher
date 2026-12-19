@@ -443,7 +443,7 @@ func agentVerbs() []string {
 		"agent list", "agent show",
 		"memory restore",
 		"approve ask", "approve list", "approve granted", "approve rules",
-		"host list", "connect status",
+		"connect status",
 		"session issue list", "session issue show",
 		connectionRequest,
 	}
@@ -452,7 +452,7 @@ func agentVerbs() []string {
 func agentDenies() []string {
 	return []string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
-		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
+		roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",
@@ -485,7 +485,6 @@ func viewerVerbs() []string {
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"approve list", "approve granted", "approve rules",
-		"host list",
 		"session issue list", "session issue show",
 		"connect status",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",

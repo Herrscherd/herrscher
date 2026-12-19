@@ -21,7 +21,7 @@ import (
 func hostRegistryAt(t *testing.T, st *state.State, layout RuntimeLayout) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addHostCommands(reg, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout); err != nil {
+	if err := mountHostFamily(reg, hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: layout}); err != nil {
 		t.Fatal(err)
 	}
 	return reg

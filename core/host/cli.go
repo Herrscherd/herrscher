@@ -276,7 +276,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountScheduleFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, agents, schedSlot); err != nil {
 		return err
 	}
-	if err := addHostCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime); err != nil {
+	if err := mountHostFamily(reg, hostFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, warn: options.Warnings, store: hostState, layout: options.Runtime}); err != nil {
 		return err
 	}
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {

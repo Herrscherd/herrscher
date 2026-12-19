@@ -68,8 +68,6 @@ const (
 	HostFaultTLSPartial       = "cli.host.fault.tls_partial"
 	HostFaultTLSCAFile        = "cli.host.fault.tls_ca_file"
 	CmdParamHostAddAllowAll   = "cli.help.param.host.add.allow_all_projects"
-	CmdHelpHostTrust          = "cli.help.cmd.host.trust"
-	CmdHelpHostSet            = "cli.help.cmd.host.set"
 	CmdParamHostAddHostKey    = "cli.help.param.host.add.host_key"
 	CmdParamHostAddProjects   = "cli.help.param.host.add.allow_project"
 	CmdParamHostAddMax        = "cli.help.param.host.add.max_sessions"
@@ -157,8 +155,6 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultTLSPartial:       {ParamSettings},
 		HostFaultTLSCAFile:        {ParamFile},
 		CmdParamHostAddAllowAll:   nil,
-		CmdHelpHostTrust:          nil,
-		CmdHelpHostSet:            nil,
 		CmdParamHostAddHostKey:    nil,
 		CmdParamHostAddProjects:   nil,
 		CmdParamHostAddMax:        nil,

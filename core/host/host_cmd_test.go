@@ -17,7 +17,7 @@ func hostRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addHostCommands(reg, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t)); err != nil {
+	if err := mountHostFamily(reg, hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: testRuntime(t)}); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

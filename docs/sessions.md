@@ -478,7 +478,12 @@ The restore only creates the branch while no branch of that name exists. When a
 commit made in the meantime already recreated the branch, that commit is left in
 place and nothing is overwritten. When the restore cannot create the branch, the
 branch stays absent, the prune goes on, and the branch is reported as
-`not_restored`.
+`not_restored`, and the cause is written to the daemon log at the warn level.
+
+A worktree attached after the listing can commit in the window between the delete
+and the restore. That commit has no parent, since the branch is unborn at that
+point, and the branch is kept as `checked_out` rather than overwritten. This is
+an accepted trade-off: the commit stays reachable from the branch.
 
 The `kept` list gives every branch the confirmed call keeps, with its `reason`:
 `moved`, `checked_out` or `not_restored`. The answer is

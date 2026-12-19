@@ -1,8 +1,10 @@
 package host
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,12 +50,12 @@ func TestPruneMergedIsRefusedToStewardsAndSessions(t *testing.T) {
 	}
 }
 
-func TestPruneMergedKeepsABranchAttachedInTheGapBeforeItsDelete(t *testing.T) {
+func TestDeleteCandidateKeepsABranchAttachedInTheGap(t *testing.T) {
 	repo, _ := pruneFixture(t)
 	candidate := listedCandidate(t, repo, "merged")
 	gap := filepath.Join(t.TempDir(), "gap")
 	gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
-	reason, err := deleteCandidate(t.Context(), repo, candidate)
+	reason, err := deleteCandidate(t.Context(), repo, candidate, discardLogger())
 	if err != nil || reason != keptCheckedOut {
 		t.Fatalf("deleteCandidate answered %q, %v; want merged kept as checked out", reason, err)
 	}
@@ -75,7 +77,7 @@ func TestPruneSettleKeepsARefRecreatedInTheGap(t *testing.T) {
 	if gapCommit == candidate.Commit {
 		t.Fatal("the commit made in the gap did not move the branch")
 	}
-	reason, err := pruneSettle(t.Context(), repo, candidate)
+	reason, err := pruneSettle(t.Context(), repo, candidate, discardLogger())
 	if err != nil || reason != keptCheckedOut {
 		t.Fatalf("settle answered %q, %v; want merged kept as checked out", reason, err)
 	}
@@ -94,9 +96,13 @@ func TestPruneSettleKeepsTheBranchWhenItCannotBeRecreated(t *testing.T) {
 	if err := os.WriteFile(lock, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	reason, err := pruneSettle(t.Context(), repo, candidate)
+	var logged bytes.Buffer
+	reason, err := pruneSettle(t.Context(), repo, candidate, slog.New(slog.NewTextHandler(&logged, nil)))
 	if err != nil || reason != keptNotRestored {
 		t.Fatalf("settle answered %q, %v; want merged kept as not_restored without failing the prune", reason, err)
+	}
+	if !strings.Contains(logged.String(), "refs/heads/merged") || !strings.Contains(logged.String(), "branch not restored") {
+		t.Fatalf("the warning does not name the ref and the cause: %q", logged.String())
 	}
 	if hasLocalBranch(t, repo, "merged") {
 		t.Fatal("a branch was created while its ref was locked")

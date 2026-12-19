@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -45,7 +46,7 @@ type prunedBranch struct {
 	Reason string `json:"reason"`
 }
 
-func worktreePruneLeaf(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+func worktreePruneLeaf(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, log *slog.Logger) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		project, repo := input.Get(paramProject), input.Get(paramRepo)
 		if err := repoOfProject(store, project, repo); err != nil {
@@ -55,7 +56,7 @@ func worktreePruneLeaf(name contracts.Name, messages *clitext.Messages, lang lan
 		if refusal.key != "" {
 			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
 		}
-		view, key, err := pruneMerged(ctx, dir, strings.TrimSpace(input.Get(paramConfirm)))
+		view, key, err := pruneMerged(ctx, dir, strings.TrimSpace(input.Get(paramConfirm)), log)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -78,7 +79,7 @@ func worktreePruneLeaf(name contracts.Name, messages *clitext.Messages, lang lan
 		ValueParam(paramConfirm, clitext.CmdParamWorktreePruneConfirm, false)
 }
 
-func pruneMerged(ctx context.Context, dir, confirm string) (worktreePruneView, clitext.Key, error) {
+func pruneMerged(ctx context.Context, dir, confirm string, log *slog.Logger) (worktreePruneView, clitext.Key, error) {
 	base, err := sessiondiff.ResolveBase(ctx, dir)
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return worktreePruneView{}, clitext.WorktreeDeleteBranchNoBase, nil
@@ -110,7 +111,7 @@ func pruneMerged(ctx context.Context, dir, confirm string) (worktreePruneView, c
 	if confirm != view.Fingerprint {
 		return view, clitext.WorktreePruneUnconfirmed, nil
 	}
-	if err := deleteCandidates(ctx, dir, candidates, &view); err != nil {
+	if err := deleteCandidates(ctx, dir, candidates, &view, log); err != nil {
 		return view, "", err
 	}
 	return view, "", nil
@@ -154,9 +155,9 @@ func keptBranches(ctx context.Context, dir, base string) (map[string]bool, error
 	return kept, nil
 }
 
-func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandidate, view *worktreePruneView) error {
+func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandidate, view *worktreePruneView, log *slog.Logger) error {
 	for _, candidate := range candidates {
-		reason, err := deleteCandidate(ctx, dir, candidate)
+		reason, err := deleteCandidate(ctx, dir, candidate, log)
 		if err != nil {
 			return err
 		}
@@ -169,7 +170,7 @@ func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandida
 	return nil
 }
 
-func deleteCandidate(ctx context.Context, dir string, candidate pruneCandidate) (string, error) {
+func deleteCandidate(ctx context.Context, dir string, candidate pruneCandidate, log *slog.Logger) (string, error) {
 	moved, err := pruneDelete(ctx, dir, candidate)
 	if err != nil {
 		return "", err
@@ -177,7 +178,7 @@ func deleteCandidate(ctx context.Context, dir string, candidate pruneCandidate) 
 	if moved {
 		return keptMoved, nil
 	}
-	return pruneSettle(ctx, dir, candidate)
+	return pruneSettle(ctx, dir, candidate, log)
 }
 
 func pruneDelete(ctx context.Context, dir string, candidate pruneCandidate) (bool, error) {
@@ -188,7 +189,7 @@ func pruneDelete(ctx context.Context, dir string, candidate pruneCandidate) (boo
 	return false, err
 }
 
-func pruneSettle(ctx context.Context, dir string, candidate pruneCandidate) (string, error) {
+func pruneSettle(ctx context.Context, dir string, candidate pruneCandidate, log *slog.Logger) (string, error) {
 	checked, err := checkedOutAt(ctx, dir, candidate.Name)
 	if err != nil || !checked {
 		return "", err
@@ -198,6 +199,7 @@ func pruneSettle(ctx context.Context, dir string, candidate pruneCandidate) (str
 		return keptCheckedOut, nil
 	}
 	if errors.Is(err, sessiondiff.ErrBranchNotRestored) {
+		log.Warn("worktree prune: a branch checked out in a worktree could not be restored, kept as not_restored", "ref", "refs/heads/"+candidate.Name, "err", err)
 		return keptNotRestored, nil
 	}
 	return keptCheckedOut, err

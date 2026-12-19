@@ -23,13 +23,6 @@ func RestoreBranch(ctx context.Context, dir, name, commit string) error {
 	if _, exists := resolveCommit(ctx, dir, ref); exists {
 		return ErrBranchExists
 	}
-	err = createBranchRef(ctx, dir, ref, commit)
-	if err == nil {
-		return nil
-	}
-	if _, exists := resolveCommit(ctx, dir, ref); exists {
-		return ErrBranchExists
-	}
 	return fmt.Errorf("%w: %w", ErrBranchNotRestored, err)
 }
 

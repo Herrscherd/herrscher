@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -26,7 +27,22 @@ func ownerOrLocalRefusals() []error {
 	return []error{errHumanAnswerRole, errRoleNeedsLocal}
 }
 
-var errUnknownRoleRefusal = errors.New("host: a mounted leaf declares a role refusal that names no known refusal")
+type unknownRoleRefusalError struct {
+	Path string
+	Key  string
+}
+
+func (e *unknownRoleRefusalError) Error() string {
+	return fmt.Sprintf("the command %s declares the role refusal %s, which names no known refusal", e.Path, e.Key)
+}
+
+func (e *unknownRoleRefusalError) MessageKey() clitext.Key {
+	return clitext.HostFaultUnknownRoleRefusal
+}
+
+func (e *unknownRoleRefusalError) MessageParams() map[string]any {
+	return map[string]any{clitext.ParamCommand: e.Path, clitext.ParamName: e.Key}
+}
 
 func roleRefusalOf(key string) error {
 	for _, refusal := range slices.Concat(needsRoleRefusals(), ownerOrLocalRefusals()) {
@@ -47,7 +63,7 @@ func checkRoleRefusals(reg *cli.Registry) error {
 			continue
 		}
 		if roleRefusalOf(facts.RoleRefusal) == nil {
-			unknown = append(unknown, fmt.Errorf("%w: %v declares %q", errUnknownRoleRefusal, path, facts.RoleRefusal))
+			unknown = append(unknown, &unknownRoleRefusalError{Path: strings.Join(path, " "), Key: facts.RoleRefusal})
 		}
 	}
 	return errors.Join(unknown...)

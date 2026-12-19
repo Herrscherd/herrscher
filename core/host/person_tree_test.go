@@ -123,8 +123,8 @@ func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *te
 	if err := mountNative(reg, node); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkRoleRefusals(reg); !errors.Is(err, errUnknownRoleRefusal) {
-		t.Fatalf("a mounted leaf with an unknown role refusal gave %v, want the startup refusal", err)
+	if _, refused := errors.AsType[*unknownRoleRefusalError](checkRoleRefusals(reg)); !refused {
+		t.Fatal("a mounted leaf with an unknown role refusal did not refuse the startup")
 	}
 	if err := checkRoleRefusals(productionRegistry(t)); err != nil {
 		t.Fatalf("the production registry declares an unknown role refusal: %v", err)

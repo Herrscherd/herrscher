@@ -643,11 +643,6 @@ func TestRoleLessInstallRefusesALinkedHumanOnRoleVerbs(t *testing.T) {
 	assertRefusedBeforeRunning(t, h, []string{"role", "list"}, errRoleNeedsLocal)
 }
 
-func TestRoleLessInstallRefusesALinkedHumanOnPersonVerbs(t *testing.T) {
-	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsPerson, "list"})
-	assertRefusedBeforeRunning(t, h, []string{nsPerson, "list"}, errPersonNeedsOperator)
-}
-
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsConnection, "list"})
 	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
@@ -668,7 +663,6 @@ func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 		{[]string{"role", "list"}, errRoleNeedsLocal},
 		{[]string{"role", "map", "add"}, errRoleNeedsLocal},
 		{[]string{"device", "list"}, errDeviceNeedsRoles},
-		{[]string{nsPerson, "list"}, errPersonNeedsOperator},
 	}
 	for _, tc := range cases {
 		st := authzState(t, nil, nil)

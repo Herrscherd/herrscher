@@ -23,23 +23,53 @@ var (
 	errIdentityUnlinked    = localized.NewSentinel(clitext.HostFaultIdentityUnlinked, "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`")
 )
 
-func addPersonCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	{
-		var verbs cli.Declared
-		verbs.Add(personAddVerb(messages, cliMessages, lang, store))
-		verbs.Add(personLinkVerb(messages, cliMessages, lang, store))
-		verbs.Add(personListVerb(cliMessages, lang, store))
-		return verbs.AddTo(reg)
-	}
+const (
+	paramPersonID  = "id"
+	personResource = contracts.Resource(nsPerson)
+)
+
+type personFamily struct {
+	messages    *hostMessages
+	cliMessages *clitext.Messages
+	lang        languageSource
+	store       *state.State
 }
 
-func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("person", "add").Access("person", contracts.LevelAdmin).
-		Help(clitext.CmdHelpPersonAdd).
-		ValueParam("id", clitext.CmdParamPersonID, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(addPerson(cliMessages, lang(), store, messages, in))
-		})
+func mountPersonFamily(reg *cli.Registry, family personFamily) error {
+	node, err := family.node()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, node)
+}
+
+func (f personFamily) node() (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsPerson), contracts.RoleOperator,
+		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).Access(personResource).
+			ValueParam(paramPersonID, clitext.CmdParamPersonID, false),
+		contracts.Leaf(name("link"), contracts.EffectAdmin, f.linkRun).Access(personResource).
+			ValueParam(paramPersonID, clitext.CmdParamPersonID, false),
+		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(errPersonNeedsOperator.Key()))
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
+func (f personFamily) addRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(addPerson(f.cliMessages, f.lang(), f.store, f.messages, in))
+}
+
+func (f personFamily) linkRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(linkPerson(f.cliMessages, f.lang(), f.store, f.messages, in))
+}
+
+func (f personFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(listPeople(f.cliMessages, f.lang(), f.store, in.JSON))
 }
 
 func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
@@ -51,15 +81,6 @@ func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		return "", personStoreError(messages, err, personID)
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
-}
-
-func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("person", "link").Access("person", contracts.LevelAdmin).
-		Help(clitext.CmdHelpPersonLink).
-		ValueParam("id", clitext.CmdParamPersonID, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(linkPerson(cliMessages, lang(), store, messages, in))
-		})
 }
 
 func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
@@ -88,14 +109,6 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
 }
 
-func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("person", "list").Reads().
-		Help(clitext.CmdHelpPersonList).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(listPeople(cliMessages, lang(), store, in.JSON))
-		})
-}
-
 func listPeople(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
 	people := store.SnapshotPeople()
 	if asJSON {
@@ -111,7 +124,7 @@ func listPeople(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 }
 
 func personIDOperand(in contracts.Input) (string, error) {
-	personID := strings.TrimSpace(firstOf(in.Get("id"), in.Rest))
+	personID := strings.TrimSpace(firstOf(in.Get(paramPersonID), in.Rest))
 	if personID == "" {
 		return "", errPersonIDMissing
 	}
@@ -124,7 +137,7 @@ func personIDOperand(in contracts.Input) (string, error) {
 func linkOperands(input contracts.Input) []string {
 	var out []string
 	rest := input.Rest
-	if strings.TrimSpace(input.Get("id")) == "" && len(rest) > 0 {
+	if strings.TrimSpace(input.Get(paramPersonID)) == "" && len(rest) > 0 {
 		rest = rest[1:]
 	}
 	for _, identity := range rest {

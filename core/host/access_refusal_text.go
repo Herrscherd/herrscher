@@ -25,6 +25,15 @@ func ownerOrLocalRefusals() []error {
 	return []error{errHumanAnswerRole, errRoleNeedsLocal}
 }
 
+func roleRefusalOf(key string) error {
+	for _, refusal := range slices.Concat(needsRoleRefusals(), ownerOrLocalRefusals()) {
+		if keyed, ok := refusal.(localized.SentinelError); ok && string(keyed.Key()) == key {
+			return refusal
+		}
+	}
+	return localized.NewSentinel(localized.Key(key), key)
+}
+
 func accessRefusalSentinels() []error {
 	return slices.Concat([]error{errIdentityUnlinked, errVerbUndeclared}, needsRoleRefusals(), ownerOrLocalRefusals())
 }

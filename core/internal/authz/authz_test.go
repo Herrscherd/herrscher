@@ -861,22 +861,6 @@ func TestAConnectorVerbNeverRunsAsAContributedOne(t *testing.T) {
 	}
 }
 
-func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
-	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"person", "add"}, {"person", "link"}, {"person", "list"}} {
-		for _, role := range []Holder{Human(RoleOwner), Human(RoleOperator)} {
-			if ok, why := Decide(req(human, path...), role); !ok {
-				t.Fatalf("%+v refused %v: %+v", role, path, why)
-			}
-		}
-		for _, role := range []Holder{Human(RoleViewer), Human(RoleMember)} {
-			if ok, _ := Decide(req(human, path...), role); ok {
-				t.Fatalf("%s must not run %v", role, path)
-			}
-		}
-	}
-}
-
 func TestOnlyOwnerAndOperatorRunConnectionVerbs(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}, {"connection", "default"}, {"connection", "share"}, {"connection", "unshare"}, {"connection", "move"}} {
@@ -934,20 +918,6 @@ func TestASessionNeverPutsAVaultVerbToTheOperator(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, role := range []Holder{Agent(), Steward()} {
 		for _, path := range [][]string{{"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}, {"vault", "export"}} {
-			if Escalable(req(session, path...), role) {
-				t.Fatalf("a %s session may put %v to the operator", role, path)
-			}
-		}
-	}
-}
-
-func TestAnAgentNeverAddsAPerson(t *testing.T) {
-	session := SessionPrincipal("revue")
-	for _, role := range []Holder{Agent(), Steward()} {
-		for _, path := range [][]string{{"person", "add"}, {"person", "link"}} {
-			if ok, _ := Decide(req(session, path...), role); ok {
-				t.Fatalf("a %s session ran %v", role, path)
-			}
 			if Escalable(req(session, path...), role) {
 				t.Fatalf("a %s session may put %v to the operator", role, path)
 			}

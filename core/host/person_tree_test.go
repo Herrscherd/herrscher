@@ -1,0 +1,98 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func withPersonFamily(t *testing.T, h *hub) *hub {
+	t.Helper()
+	family := personFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
+	if err := mountPersonFamily(h.reg, family); err != nil {
+		t.Fatalf("mountPersonFamily: %v", err)
+	}
+	return h
+}
+
+func personLeaves() [][]string {
+	return [][]string{
+		{nsPerson, "add", "sam"},
+		{nsPerson, "link", "sam", "chat:9"},
+		{nsPerson, "list"},
+	}
+}
+
+func personChanges() []string { return []string{"add", "link"} }
+
+func TestAnOperatorRunsEveryPersonLeafWhileAMemberAndAViewerRunNone(t *testing.T) {
+	st := authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"})
+	h := authzHubOver(t, st, productionRegistry(t))
+	for _, args := range personLeaves() {
+		checkLeafRoles(t, h, args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
+	}
+}
+
+func TestEveryPersonLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, args := range personLeaves() {
+		want := commandRoute{daemon: contracts.DaemonNone, writes: slices.Contains(personChanges(), args[1])}
+		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); routing != want {
+			t.Fatalf("%v routed as %+v, want %+v", args[:2], routing, want)
+		}
+	}
+}
+
+func TestNeitherASessionNorAStewardRunsAPersonLeafOrPutsItToTheOperator(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
+	h := authzHubOver(t, st, productionRegistry(t))
+	for _, session := range []string{"revue", "lead"} {
+		ctx := withSessionPrincipal(context.Background(), session)
+		for _, args := range personLeaves() {
+			if kind, typed := hubRefusal(ctx, h, args); !typed || kind != authz.RefusalNeverForSession {
+				t.Fatalf("session %s running %v: refusal = %v, want never-for-session", session, args[:2], kind)
+			}
+			request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
+			request.Principal = authz.SessionPrincipal(session)
+			for _, holder := range []authz.Holder{authz.Agent(), authz.Steward()} {
+				if authz.Escalable(request, holder) {
+					t.Fatalf("a %s session may put %v to the operator", holder, args[:2])
+				}
+			}
+		}
+	}
+}
+
+func TestACallerWithoutARoleGetsTheRefusalThePersonFamilyDeclares(t *testing.T) {
+	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
+	for _, args := range personLeaves() {
+		assertRefusedBeforeRunning(t, h, args, errPersonNeedsOperator)
+		if _, err := h.authorize(context.Background(), args); !errors.Is(err, errPersonNeedsOperator) {
+			t.Fatalf("%v with no identity: err = %v, want errPersonNeedsOperator", args[:2], err)
+		}
+		if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
+			t.Fatalf("the local owner was refused %v on a role-less install: %v", args[:2], err)
+		}
+	}
+}
+
+func TestAChatIdentityWithoutRoleIsToldItsRoleDoesNotAllowAPersonLeaf(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	unroledGateway(t, st)
+	h := withPersonFamily(t, chatHub(t, st))
+	_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{nsPerson, "list"})
+	if !errors.Is(err, contracts.ErrAccessRefused) {
+		t.Fatalf("the refusal gave %v, want ErrAccessRefused", err)
+	}
+	if got := err.Error(); got != accessNeedsRoleEN {
+		t.Fatalf("reason = %q, want %q", got, accessNeedsRoleEN)
+	}
+}

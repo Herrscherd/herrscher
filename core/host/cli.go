@@ -292,7 +292,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 }
 
 func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState}); err != nil {
 		return err
 	}
 	return addOrgCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, options.usage, &sessions.relay)

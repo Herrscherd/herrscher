@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"time"
@@ -19,6 +20,9 @@ var ErrUnknownFullPolicy = errors.New("when-full must be wait or refuse")
 
 // ErrUnknownHost reports an update to a host that is not registered.
 var ErrUnknownHost = errors.New("no such host")
+
+// ErrHostReplaced reports a write decided for a host that was removed or replaced since the caller read it.
+var ErrHostReplaced = errors.New("host was removed or replaced after it was read")
 
 // ErrHostExists reports an add of a host name that is already registered.
 var ErrHostExists = errors.New("the host is already registered")
@@ -120,7 +124,11 @@ func (s *State) AddHost(host Host) error {
 	}
 	previous := slices.Clone(s.Hosts)
 	s.Hosts = append(s.Hosts, host)
-	return s.saveOrRevertLocked(func() { s.Hosts = previous })
+	s.issueHostToken(host.Name)
+	return s.saveOrRevertLocked(func() {
+		s.Hosts = previous
+		delete(s.hostTokens, host.Name)
+	})
 }
 
 // UpdateHost applies change to the stored record of name, under the state lock, and saves the result. change sees
@@ -129,6 +137,20 @@ func (s *State) AddHost(host Host) error {
 func (s *State) UpdateHost(name string, change func(*Host) error) (Host, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.updateHostLocked(name, change)
+}
+
+// UpdateHostAt applies change as [State.UpdateHost] does, but only while name is still the host generation names.
+func (s *State) UpdateHostAt(name string, generation uint64, change func(*Host) error) (Host, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if token, present := s.hostTokens[name]; !present || token != generation {
+		return Host{}, ErrHostReplaced
+	}
+	return s.updateHostLocked(name, change)
+}
+
+func (s *State) updateHostLocked(name string, change func(*Host) error) (Host, error) {
 	for idx := range s.Hosts {
 		if s.Hosts[idx].Name != name {
 			continue
@@ -151,23 +173,46 @@ func (s *State) RemoveHost(name string) (bool, error) {
 			continue
 		}
 		previous := slices.Clone(s.Hosts)
+		previousToken := s.hostTokens[name]
 		s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
-		if err := s.saveOrRevertLocked(func() { s.Hosts = previous }); err != nil {
+		delete(s.hostTokens, name)
+		if err := s.saveOrRevertLocked(func() {
+			s.Hosts = previous
+			s.hostTokens[name] = previousToken
+		}); err != nil {
 			return true, err
-		}
-		for _, observe := range s.hostGone {
-			observe(name)
 		}
 		return true, nil
 	}
 	return false, nil
 }
 
-// OnHostRemoved registers observe to run, under the state lock, with each host name RemoveHost drops.
-func (s *State) OnHostRemoved(observe func(name string)) {
+func (s *State) issueHostToken(name string) {
+	if s.hostTokens == nil {
+		s.hostTokens = make(map[string]uint64, len(s.Hosts))
+	}
+	s.hostTokenSeq++
+	s.hostTokens[name] = s.hostTokenSeq
+}
+
+func (s *State) issueLoadedHostTokens() {
+	for idx := range s.Hosts {
+		s.issueHostToken(s.Hosts[idx].Name)
+	}
+}
+
+// HostGeneration returns the generation token of the host registered as name, or 0 when none is; tokens are never reused.
+func (s *State) HostGeneration(name string) uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.hostGone = append(s.hostGone, observe)
+	return s.hostTokens[name]
+}
+
+// HostGenerations returns a copy of the generation token of every registered host, read in one step.
+func (s *State) HostGenerations() map[string]uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.hostTokens)
 }
 
 // SessionsOn counts the live sessions placed on host name. Archived sessions hold

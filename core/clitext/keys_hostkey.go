@@ -57,6 +57,7 @@ const (
 	HostFaultProjectsRequired = "cli.host.fault.projects_required"
 	HostFaultProjectName      = "cli.host.fault.project_name"
 	HostFaultUnknownHost      = "cli.host.fault.unknown_host"
+	HostFaultHostReplaced     = "cli.host.fault.host_replaced"
 	HostFaultHostExists       = "cli.host.fault.host_exists"
 	HostFaultDigestCommand    = "cli.host.fault.digest_command"
 	HostFaultLoadUnread       = "cli.host.fault.load_unreadable"
@@ -145,6 +146,7 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultProjectsRequired: nil,
 		HostFaultProjectName:      nil,
 		HostFaultUnknownHost:      nil,
+		HostFaultHostReplaced:     nil,
 		HostFaultHostExists:       nil,
 		HostFaultDigestCommand:    nil,
 		HostFaultLoadUnread:       nil,

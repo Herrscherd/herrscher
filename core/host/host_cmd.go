@@ -203,6 +203,7 @@ func withinRound(ctx context.Context, round time.Duration, step func(context.Con
 
 func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
+	generation := store.HostGeneration(name)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "check")
@@ -230,7 +231,7 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	})
 	probe.measuredAt = measuredAt
 	rep.Notes = append(rep.Notes, probe.notes...)
-	host, err = store.UpdateHost(name, probe.apply)
+	host, err = store.UpdateHostAt(name, generation, probe.apply)
 	if err != nil {
 		return "", hostLookupError(store, name, "check", err)
 	}

@@ -178,7 +178,8 @@ type State struct {
 	openingPR       map[string]bool                                        `json:"-"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
-	hostGone        []func(name string)                                    `json:"-"`
+	hostTokens      map[string]uint64                                      `json:"-"`
+	hostTokenSeq    uint64                                                 `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
@@ -336,6 +337,7 @@ func readState(path string, opts ...Option) (*State, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, err
 	}
+	fresh.issueLoadedHostTokens()
 	fresh.revalidateExecutionDefaults()
 	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {

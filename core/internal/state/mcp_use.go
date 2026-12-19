@@ -189,6 +189,24 @@ func (s *State) MCPUseSnapshot() (map[string][]string, []string) {
 	return cloneAgentUse(s.MCPAgentUse), slices.Clone(s.MCPDefaultUse)
 }
 
+// MCPListing is the registry with the sets that decide its use, read together.
+type MCPListing struct {
+	Servers  []MCPServer
+	AgentUse map[string][]string
+	Defaults []string
+}
+
+// MCPListingSnapshot returns the registry sorted by name with the agents' sets and the default set, all read under one lock so a listing never mixes two states.
+func (s *State) MCPListingSnapshot() MCPListing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return MCPListing{
+		Servers:  s.sortedMCPServersLocked(),
+		AgentUse: cloneAgentUse(s.MCPAgentUse),
+		Defaults: slices.Clone(s.MCPDefaultUse),
+	}
+}
+
 // ActiveMCPNames returns the names of the registered servers a session keeps, before the global switch is applied.
 func (s *State) ActiveMCPNames(agentName, parent, session string) []string {
 	s.mu.Lock()

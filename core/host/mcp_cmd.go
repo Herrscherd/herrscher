@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -56,11 +57,16 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 		return "", &UnknownError{Kind: kindAgent, Name: req.agent}
 	}
 	found.MCPSource = mcpregistry.InventorySource(ctx, store, keeper, mcpregistry.Scope{Agent: req.agent})
-	servers, selection, err := weightServers(found, req.role)
+	declared, err := found.MCPSource()
+	if err != nil {
+		return "", err
+	}
+	servers, selection, err := weightServers(found, declared, req.role)
 	if err != nil {
 		return "", localizedMCPProfileError(cliMessages, lang, req.agent, err)
 	}
 	results := mcpWeigh(ctx, measurer, servers, req.deep)
+	results = append(results, withheldResults(declared, selection.Servers)...)
 	if req.asJSON {
 		body, encodeErr := json.Marshal(results)
 		return string(body), encodeErr
@@ -68,8 +74,8 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	return renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection), nil
 }
 
-func weightServers(found agent.Agent, role string) ([]agent.MCPServer, agent.MCPSelection, error) {
-	selection, err := found.SelectMCP(role)
+func weightServers(found agent.Agent, declared []agent.MCPServer, role string) ([]agent.MCPServer, agent.MCPSelection, error) {
+	selection, err := found.SelectMCPFrom(role, declared)
 	if err != nil {
 		return nil, agent.MCPSelection{}, err
 	}
@@ -108,6 +114,22 @@ func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []agent
 		results = append(results, mcpweight.Describe(server))
 	}
 	return mcpWeighed(results, servers)
+}
+
+func withheldResults(declared, selected []agent.MCPServer) []mcpweight.Result {
+	var results []mcpweight.Result
+	for _, server := range declared {
+		if slices.ContainsFunc(selected, func(chosen agent.MCPServer) bool { return chosen.Name == server.Name }) {
+			continue
+		}
+		switch {
+		case server.Disabled:
+			results = append(results, mcpweight.Withheld(server, mcpweight.CauseDisabled))
+		case server.Unused:
+			results = append(results, mcpweight.Withheld(server, mcpweight.CauseUnused))
+		}
+	}
+	return results
 }
 
 func mcpWeighed(results []mcpweight.Result, servers []agent.MCPServer) []mcpweight.Result {
@@ -156,11 +178,22 @@ func mcpWeightLine(text *clitext.Translator, result mcpweight.Result) string {
 	if result.Measured {
 		return mcpMeasuredLine(text, result)
 	}
+	if result.Cause == mcpweight.CauseDisabled || result.Cause == mcpweight.CauseUnused {
+		return mcpWithheldLine(text, result)
+	}
 	line := text.Text(clitext.ToolWeightFailed, clitext.Params{
 		clitext.ParamName:      result.Name,
 		clitext.ParamTransport: result.Transport,
 	}) + clitext.DetailOf(text, text.Text(mcpWeightCauseKey(result.Cause), nil))
 	return withServerStderr(text, line, result.Stderr)
+}
+
+func mcpWithheldLine(text *clitext.Translator, result mcpweight.Result) string {
+	line := text.Text(clitext.ToolWeightWithheld, clitext.Params{
+		clitext.ParamName:      result.Name,
+		clitext.ParamTransport: result.Transport,
+	})
+	return line + clitext.DetailOf(text, text.Text(mcpWeightCauseKey(result.Cause), nil))
 }
 
 func mcpMeasuredLine(text *clitext.Translator, result mcpweight.Result) string {
@@ -213,6 +246,10 @@ func mcpWeightCauseKey(cause mcpweight.Cause) clitext.Key {
 		return clitext.ToolWeightCauseStop
 	case mcpweight.CauseProtocol:
 		return clitext.ToolWeightCauseProtocol
+	case mcpweight.CauseDisabled:
+		return clitext.ToolWeightCauseDisabled
+	case mcpweight.CauseUnused:
+		return clitext.ToolWeightCauseUnused
 	}
 	return clitext.ToolWeightCauseProtocol
 }

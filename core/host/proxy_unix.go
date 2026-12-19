@@ -48,16 +48,16 @@ func dialProxySocket(ctx context.Context, layout RuntimeLayout, path string) (ne
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return nil, proxyDialError(ctx, err)
+		return nil, proxyDialError(ctx, err, path)
 	}
 	return conn, nil
 }
 
-func proxyDialError(ctx context.Context, dialErr error) error {
+func proxyDialError(ctx context.Context, dialErr error, path string) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
-	if socketAbsent(dialErr) {
+	if dialAbsent(dialErr, path) {
 		return errProxyDaemonAbsent
 	}
 	return fmt.Errorf("%w: %w", errProxyDialFailed, dialErr)

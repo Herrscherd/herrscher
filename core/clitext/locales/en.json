@@ -7179,6 +7179,21 @@
     "other": "{{.Name}} ({{.Transport}}): not measured"
   },
   {
+    "id": "cli.mcp.weight.withheld",
+    "description": "One server of the mcp weight report that is not loaded, so not measured; Name and Transport name it, the cause follows after a colon",
+    "other": "{{.Name}} ({{.Transport}}): not loaded"
+  },
+  {
+    "id": "cli.mcp.weight.cause.disabled",
+    "description": "Cause of a server the mcp weight report does not load because it is disabled",
+    "other": "the server is disabled"
+  },
+  {
+    "id": "cli.mcp.weight.cause.unused",
+    "description": "Cause of a server the mcp weight report does not load because this agent does not use it",
+    "other": "this agent does not use the server"
+  },
+  {
     "id": "cli.mcp.weight.stopped",
     "description": "A measured server whose stop failed: its tools are kept, Reason says why",
     "other": "{{.Name}}: measured, but the measure stopped"
@@ -8211,6 +8226,11 @@
     "id": "cli.host.fault.unknown_host",
     "description": "Message of host key pinning, project allow list or host load: cli.host.fault.unknown_host",
     "other": "no such host"
+  },
+  {
+    "id": "cli.host.fault.host_replaced",
+    "description": "Message of host check when the host was removed or replaced while it was probed, so the probe recorded nothing: cli.host.fault.host_replaced",
+    "other": "the host was removed or replaced while it was probed, so nothing was recorded"
   },
   {
     "id": "cli.host.fault.host_exists",
@@ -9955,11 +9975,6 @@
     "id": "cli.mcp.error.import_link",
     "description": "Refusal of mcp import on a symbolic link",
     "other": "{{.From}} is a symbolic link: mcp import reads a regular file, not a link"
-  },
-  {
-    "id": "cli.mcp.error.import_tracked",
-    "description": "Refusal of mcp import on a file git tracks, without --trust-tracked",
-    "other": "{{.From}} is tracked by git: it may carry a command that runs at the next start. Read it, then run mcp import again with --trust-tracked"
   },
   {
     "id": "cli.mcp.error.env_missing",

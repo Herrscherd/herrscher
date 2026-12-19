@@ -190,7 +190,7 @@
   {
     "id": "command.socket_dial",
     "description": "The command socket exists but its daemon refuses or drops the connection, Path names that socket, Detail carries the cause",
-    "other": "command socket {{.Path}}: the daemon refused or dropped the connection: {{.Detail}}"
+    "other": "command socket {{.Path}}: the daemon refused or dropped the connection"
   },
   {
     "id": "compaction.at",

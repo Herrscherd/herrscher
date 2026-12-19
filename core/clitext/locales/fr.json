@@ -7164,6 +7164,21 @@
     "other": "{{.Name}} ({{.Transport}}) : non mesuré"
   },
   {
+    "id": "cli.mcp.weight.withheld",
+    "description": "Une ligne du rapport mcp weight pour un serveur non chargé, donc non mesuré ; Name et Transport le nomment, la cause suit après deux-points",
+    "other": "{{.Name}} ({{.Transport}}) : non chargé"
+  },
+  {
+    "id": "cli.mcp.weight.cause.disabled",
+    "description": "Cause d'un serveur que le rapport mcp weight ne charge pas parce qu'il est désactivé",
+    "other": "le serveur est désactivé"
+  },
+  {
+    "id": "cli.mcp.weight.cause.unused",
+    "description": "Cause d'un serveur que le rapport mcp weight ne charge pas parce que cet agent ne l'utilise pas",
+    "other": "cet agent n'utilise pas le serveur"
+  },
+  {
     "id": "cli.mcp.weight.stopped",
     "description": "Un serveur mesuré dont l'arrêt a échoué : ses outils sont gardés, Reason dit pourquoi",
     "other": "{{.Name}} : mesuré, mais la mesure s’est arrêtée"
@@ -8196,6 +8211,11 @@
     "id": "cli.host.fault.unknown_host",
     "description": "Message of host key pinning, project allow list or host load: cli.host.fault.unknown_host",
     "other": "hôte inconnu"
+  },
+  {
+    "id": "cli.host.fault.host_replaced",
+    "description": "Message of host check when the host was removed or replaced while it was probed, so the probe recorded nothing: cli.host.fault.host_replaced",
+    "other": "l'hôte a été supprimé ou remplacé pendant la sonde, rien n'a été enregistré"
   },
   {
     "id": "cli.host.fault.host_exists",
@@ -9940,11 +9960,6 @@
     "id": "cli.mcp.error.import_link",
     "description": "Refus de mcp import sur un lien symbolique",
     "other": "{{.From}} est un lien symbolique : mcp import ne lit qu'un fichier régulier"
-  },
-  {
-    "id": "cli.mcp.error.import_tracked",
-    "description": "Refus de mcp import sur un fichier suivi par git, sans --trust-tracked",
-    "other": "{{.From}} est suivi par git : il peut porter une commande lancée au prochain démarrage. Relisez-le, puis relancez mcp import avec --trust-tracked"
   },
   {
     "id": "cli.mcp.error.env_missing",

@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -124,7 +125,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgCheckpointIndex):                 {"Got"},
 		string(msgCommandSocketDecode):             nil,
 		string(msgCommandSocketAbsent):             {"Path"},
-		string(msgCommandSocketDial):               {"Path", "Detail"},
+		string(msgCommandSocketDial):               {"Path"},
 		string(msgCompactionAt):                    nil,
 		string(msgCompactionStack):                 nil,
 		string(msgCompactionStackNamed):            {"Name"},
@@ -403,6 +404,46 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgSessionChoiceRefused):            {"Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
+	for key, names := range declared {
+		if slices.Contains(names, detailParam) {
+			t.Errorf("%s declares the cause parameter %s, which splitCauses takes out of the template params", key, detailParam)
+		}
+	}
+}
+
+func TestHostCatalogNeverInterpolatesTheCause(t *testing.T) {
+	for _, file := range []string{"en.json", "fr.json"} {
+		for _, entry := range readCatalogEntries(t, file) {
+			for field, text := range templateFields(entry) {
+				if strings.Contains(text, "."+detailParam) {
+					t.Errorf("%s: %v %s interpolates %s, which splitCauses takes out of the template params and appends after the text", file, entry["id"], field, detailParam)
+				}
+			}
+		}
+	}
+}
+
+func readCatalogEntries(t *testing.T, file string) []map[string]any {
+	t.Helper()
+	raw, err := fs.ReadFile(hostLocaleSource(t), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []map[string]any
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+func templateFields(entry map[string]any) map[string]string {
+	fields := make(map[string]string)
+	for field, value := range entry {
+		if text, isText := value.(string); isText && field != "id" && field != "description" {
+			fields[field] = text
+		}
+	}
+	return fields
 }
 
 func renderedHostText(lang i18n.Language, key messageKey, params map[string]any) string {

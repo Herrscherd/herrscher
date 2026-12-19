@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -144,17 +145,29 @@ func TestCloseWaitsForAWriteThatFinishesWithinTheBudget(t *testing.T) {
 }
 
 func TestCloseBehindAFrozenWriterWaitsItsConfiguredBudgetNotTheDefault(t *testing.T) {
-	writer := newGatedWarnings("frozen")
-	t.Cleanup(writer.open)
-	messages := newHostMessages()
-	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withWriteBudget(time.Millisecond))
-	_ = sink.Enqueue([]byte("frozen\n"))
-	awaitGatedWrite(t, writer)
-	started := time.Now()
-	sink.Close()
-	if elapsed := time.Since(started); elapsed >= warningWriteBudget {
-		t.Fatalf("Close behind a frozen writer held %v with a write budget of %v, want it under the default budget %v it must not fall back to", elapsed.Round(time.Millisecond), time.Millisecond, warningWriteBudget)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		logs := captureDefaultLog(t)
+		budget := time.Millisecond
+		writer := newGatedWarnings("frozen")
+		t.Cleanup(writer.open)
+		messages := newHostMessages()
+		sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withWriteBudget(budget))
+		_ = sink.Enqueue([]byte("frozen\n"))
+		awaitGatedWrite(t, writer)
+		started := time.Now()
+		sink.Close()
+		elapsed := time.Since(started)
+		if elapsed < budget {
+			t.Fatalf("Close behind a frozen writer returned after %v, want at least its configured write budget %v: it must wait for the frozen write up to that budget", elapsed.Round(time.Millisecond), budget)
+		}
+		if elapsed >= warningWriteBudget {
+			t.Fatalf("Close behind a frozen writer held %v with a write budget of %v, want it under the default budget %v it must not fall back to", elapsed.Round(time.Millisecond), budget, warningWriteBudget)
+		}
+		awaitSinkLog(t, sink)
+		if n := strings.Count(logs.String(), englishStillRunningLine(messages)); n != 1 {
+			t.Fatalf("Close returned with the frozen write still running and logged the note %d times, want once: it waits its budget then names the write: %q", n, logs.String())
+		}
+	})
 }
 
 func TestCloseNamesAnUnconfirmedWriteEvenWhenNothingWasLost(t *testing.T) {

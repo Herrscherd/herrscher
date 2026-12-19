@@ -101,17 +101,21 @@ func TestNeitherASessionNorAStewardRunsARoleLeafOrPutsItToTheOperator(t *testing
 
 func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsARoleLeaf(t *testing.T) {
 	callers := []struct {
-		name  string
-		state *state.State
-		ctx   context.Context
+		name      string
+		state     *state.State
+		principal string
 	}{
-		{"a call without identity", authzState(t, nil, nil), context.Background()},
-		{"a linked human", roleLessInstallWithLinkedHuman(t), contracts.WithPrincipal(context.Background(), "chat:1")},
+		{"a call without identity", authzState(t, nil, nil), ""},
+		{"a linked human", roleLessInstallWithLinkedHuman(t), "chat:1"},
 	}
 	for _, caller := range callers {
 		h := authzHubOver(t, caller.state, productionRegistry(t))
+		ctx := context.Background()
+		if caller.principal != "" {
+			ctx = contracts.WithPrincipal(ctx, caller.principal)
+		}
 		for _, leaf := range roleLeaves() {
-			if _, err := h.authorize(caller.ctx, leaf.args); !errors.Is(err, errRoleNeedsLocal) {
+			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, errRoleNeedsLocal) {
 				t.Fatalf("%s running %v without a role table: err = %v, want errRoleNeedsLocal", caller.name, leaf.path, err)
 			}
 			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
@@ -122,12 +121,6 @@ func (e *ForgetStalledError) Error() string {
 }
 
 func (e *ForgetStalledError) Unwrap() error { return e.Cause }
-
-// MessageKey names the catalogue text of the error for the operator.
-func (e *ForgetStalledError) MessageKey() clitext.Key { return clitext.HostFaultConnectorForgetStalled }
-
-// MessageParams gives no parameter: the catalogue text names no value.
-func (e *ForgetStalledError) MessageParams() map[string]any { return nil }
 
 // Remove disconnects an instance, revoking its OAuth tokens at the provider before it forgets them.
 func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, error) {

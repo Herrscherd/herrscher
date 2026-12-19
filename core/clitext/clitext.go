@@ -110,7 +110,7 @@ func Locales() (fs.FS, error) {
 }
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys(), authzKeys())
 }
 
 var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
@@ -465,7 +465,18 @@ func (m *Messages) renderCause(lang i18n.Language, cause error) string {
 			return text
 		}
 	}
+	if keyed, found := RootKeyed(cause); found {
+		if text, err := m.Text(lang, keyed.MessageKey(), keyed.MessageParams()); err == nil {
+			return text
+		}
+	}
 	return cause.Error()
+}
+
+// RootKeyed reports whether err itself, not an error it wraps, carries a catalog key.
+func RootKeyed(err error) (localized.Keyed, bool) {
+	keyed, found := any(err).(localized.Keyed)
+	return keyed, found
 }
 
 // Text renders key in lang with params against a catalog built for this call.

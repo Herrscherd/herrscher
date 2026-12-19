@@ -57,3 +57,19 @@ func TestAFailedConnectorRemovalIsReported(t *testing.T) {
 		t.Fatalf("remove gave %v, want the service failure", err)
 	}
 }
+
+func TestARemoveThatStallsReadsInTheOperatorLanguageThroughTheVerb(t *testing.T) {
+	st := connectionTestState(t)
+	cause := errors.New("disk full")
+	stalled := errors.Join(connectors.ErrRemoveAgain, &connectors.ForgetStalledError{Name: "perso", Cause: cause})
+	verbs := connectorRemoveVerbs(st, &fakeConnectorRemover{err: stalled})
+	verbs.lang = fixedLanguage(i18n.French)
+	_, err := verbs.remove(context.Background(), removeInput("perso"))
+	want := "le connecteur n'a pas fini de retirer cette instance : relancez remove pour finir : disk full"
+	if err == nil || err.Error() != want {
+		t.Fatalf("remove gave %v, want the French text %q", err, want)
+	}
+	if !errors.Is(err, cause) || !errors.Is(err, connectors.ErrRemoveAgain) {
+		t.Fatalf("remove gave %v, want the cause and ErrRemoveAgain both reachable", err)
+	}
+}

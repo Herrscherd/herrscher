@@ -11,6 +11,13 @@ type Key string
 // Params carries the named arguments of a message.
 type Params = map[string]any
 
+// Keyed is a failure whose message is a catalog key with its params, rendered in the language of the person who reads it.
+type Keyed interface {
+	error
+	MessageKey() Key
+	MessageParams() Params
+}
+
 // Renderer renders the message of key in lang with params.
 type Renderer interface {
 	Text(lang i18n.Language, key Key, params Params) (string, error)

@@ -92,7 +92,7 @@ func grantRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	ops := parseGrantOperands(input)
 	principal, role := ops.principal, ops.role
 	if err := grantable(principal, role); err != nil {
-		return "", err
+		return "", localizedGrantRefusal(cliMessages, lang, err)
 	}
 	assignments, err := assignmentsOf(store)
 	if err != nil {
@@ -211,6 +211,14 @@ func principalNamed(principal string) authz.Principal {
 		return authz.SessionPrincipal(session)
 	}
 	return authz.Principal{ID: principal}
+}
+
+func localizedGrantRefusal(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
+	refusal, refused := any(err).(roleRefusal)
+	if !refused {
+		return err
+	}
+	return cliMessages.Failure(lang, err, refusal.refusalKey(), refusal.refusalParams(lang))
 }
 
 func grantable(principal, role string) error {

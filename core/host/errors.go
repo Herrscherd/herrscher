@@ -597,20 +597,42 @@ func (e *noRoleError) Error() string {
 	return e.Principal + " holds no role"
 }
 
+type roleRefusal interface {
+	error
+	refusalKey() clitext.Key
+	refusalParams(lang i18n.Language) clitext.Params
+}
+
+func englishRefusal(refusal roleRefusal) string {
+	text, err := clitext.Text(i18n.English, refusal.refusalKey(), refusal.refusalParams(i18n.English))
+	if err != nil {
+		return err.Error()
+	}
+	return text
+}
+
 type sessionRoleError struct {
 	Principal string
 }
 
-func (e *sessionRoleError) Error() string {
-	return fmt.Sprintf("%#q is a session: it is `agent`, and the one role it can be granted is `steward`", e.Principal)
+func (e *sessionRoleError) Error() string { return englishRefusal(e) }
+
+func (e *sessionRoleError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantSession }
+
+func (e *sessionRoleError) refusalParams(_ i18n.Language) clitext.Params {
+	return clitext.Params{clitext.ParamPrincipal: fmt.Sprintf("%#q", e.Principal)}
 }
 
 type roleRequiredError struct {
 	Grantable []string
 }
 
-func (e *roleRequiredError) Error() string {
-	return "name a role: one of " + clitext.Choices(e.Grantable).Text(i18n.English)
+func (e *roleRequiredError) Error() string { return englishRefusal(e) }
+
+func (e *roleRequiredError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantRequired }
+
+func (e *roleRequiredError) refusalParams(lang i18n.Language) clitext.Params {
+	return clitext.Params{clitext.ParamChoices: clitext.Choices(e.Grantable).Text(lang)}
 }
 
 type unknownRoleError struct {
@@ -618,8 +640,12 @@ type unknownRoleError struct {
 	Grantable []string
 }
 
-func (e *unknownRoleError) Error() string {
-	return fmt.Sprintf("unknown role %q: grant one of %s", e.Role, clitext.Choices(e.Grantable).Text(i18n.English))
+func (e *unknownRoleError) Error() string { return englishRefusal(e) }
+
+func (e *unknownRoleError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantUnknown }
+
+func (e *unknownRoleError) refusalParams(lang i18n.Language) clitext.Params {
+	return clitext.Params{clitext.ParamName: e.Role, clitext.ParamChoices: clitext.Choices(e.Grantable).Text(lang)}
 }
 
 type scheduleExistsError struct {

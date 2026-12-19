@@ -12375,5 +12375,45 @@
     "id": "cli.help.param.session.coord.summary",
     "description": "Aide du param --summary de session done",
     "other": "summary of the work done"
+  },
+  {
+    "id": "cli.authz.role.unknown",
+    "description": "Refusal of a role name that the authorization model does not define",
+    "other": "unknown role: \"{{.Name}}\""
+  },
+  {
+    "id": "cli.authz.role.not_session_holder",
+    "description": "Refusal of a name given as the holder of a session, when it is not a session holder",
+    "other": "unknown role: \"{{.Name}}\" is not a session holder"
+  },
+  {
+    "id": "cli.authz.role.session_cannot_hold",
+    "description": "Refusal of a role stored for a session that a session cannot hold",
+    "other": "unknown role: a session cannot hold \"{{.Name}}\""
+  },
+  {
+    "id": "cli.authz.role.not_grantable",
+    "description": "Refusal of a role stored for a person that no one can be granted",
+    "other": "unknown role: \"{{.Name}}\" is not grantable"
+  },
+  {
+    "id": "cli.authz.role.grant_required",
+    "description": "Refusal of a role grant that names no role, listing the roles that can be granted",
+    "other": "name a role: one of {{.Choices}}"
+  },
+  {
+    "id": "cli.authz.role.grant_unknown",
+    "description": "Refusal of a role grant that names a role herrscher cannot grant, listing the roles that can be granted",
+    "other": "unknown role \"{{.Name}}\": grant one of {{.Choices}}"
+  },
+  {
+    "id": "cli.authz.role.grant_session",
+    "description": "Refusal of a role grant to a session, which can only hold the one role a session may be granted",
+    "other": "{{.Principal}} is a session: it is `agent`, and the one role it can be granted is `steward`"
+  },
+  {
+    "id": "cli.host.device.role_ungrantable",
+    "description": "Refusal of a device pairing that names a role a device cannot be given, followed by the cause",
+    "other": "a device can only be given a role herrscher grants"
   }
 ]

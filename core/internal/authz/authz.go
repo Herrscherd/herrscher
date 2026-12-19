@@ -521,7 +521,7 @@ func neverForSessions() []string {
 }
 
 func stewardAsks() []string {
-	return []string{"approve rule", "approve mode", sessionCreate}
+	return []string{"approve rule", "approve mode", sessionCreate, "session pr approve", "session pr request-changes", "session pr merge"}
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {

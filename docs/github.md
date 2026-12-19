@@ -232,9 +232,11 @@ requesting changes is `send`, as opening a pull request is, and merging is `admi
 session records, and `session pr request-changes` refuses an empty text before it asks
 the host anything. `session pr merge` merges with a merge commit at the head that
 `--confirm` names, which must be the head `session pr show` gives: the forge is read
-once, and a head that moved since then is refused without a merge. The operator and a
-steward session run the three verdict verbs; an agent session cannot run them on any
-session, its own included.
+once, and a head that moved since then is refused without a merge. The operator runs
+the three verdict verbs. No session runs them itself, a steward or an agent, its own
+session included. Aimed at its own session or one of its subtree, the call is refused
+and put to the operator, as `approve rule` and `session create` are for a steward.
+Aimed at a session outside its subtree, it is refused outright and nobody is asked.
 
 A repository that no connection covers at the level asked is refused for everyone,
 the operator included, with the same message whether the repository is unknown to

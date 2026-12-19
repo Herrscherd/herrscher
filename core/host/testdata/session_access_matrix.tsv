@@ -354,19 +354,19 @@ session end	viewer	false	6
 session end	agent	false	9
 session pr approve	owner	true	0
 session pr approve	operator	true	0
-session pr approve	steward	true	0
+session pr approve	steward	false	5
 session pr approve	member	false	6
 session pr approve	viewer	false	6
 session pr approve	agent	false	5
 session pr request-changes	owner	true	0
 session pr request-changes	operator	true	0
-session pr request-changes	steward	true	0
+session pr request-changes	steward	false	5
 session pr request-changes	member	false	6
 session pr request-changes	viewer	false	6
 session pr request-changes	agent	false	5
 session pr merge	owner	true	0
 session pr merge	operator	true	0
-session pr merge	steward	true	0
+session pr merge	steward	false	5
 session pr merge	member	false	6
 session pr merge	viewer	false	6
 session pr merge	agent	false	5

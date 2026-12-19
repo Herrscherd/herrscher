@@ -37,7 +37,7 @@ type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, ta
 type reviewCheck func(ref contracts.PullRequestRef) error
 
 func (p sessionPRs) readyVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRReady).Bound(sessionPRForgeLimit).
+	return contracts.New(nsSession, verbPR, verbPRReady).Bound(sessionPRForgeLimit).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionPRReady).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -45,7 +45,7 @@ func (p sessionPRs) readyVerb() (contracts.Cmd, error) {
 }
 
 func (p sessionPRs) resolveVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRResolve).Bound(sessionPRForgeLimit).
+	return contracts.New(nsSession, verbPR, verbPRResolve).Bound(sessionPRForgeLimit).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionPRResolve).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -54,7 +54,7 @@ func (p sessionPRs) resolveVerb() (contracts.Cmd, error) {
 }
 
 func (p sessionPRs) commentLineVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRCommentLine).Bound(sessionPRForgeLimit).
+	return contracts.New(nsSession, verbPR, verbPRCommentLine).Bound(sessionPRForgeLimit).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionPRLine).
 		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionName, true).

@@ -20,11 +20,6 @@ func inventoryKeys() map[Key][]string {
 		CmdParamForgeProject:         nil,
 		CmdParamForgeRepo:            nil,
 
-		"cli.help.cmd.worktree.attach":       nil,
-		"cli.help.cmd.worktree.prune_merged": nil,
-		"cli.help.cmd.forge.issues":          nil,
-		"cli.help.cmd.forge.pulls":           nil,
-
 		WorktreeAttachUnknown:    {ParamName},
 		WorktreeAttachBadName:    {ParamName},
 		WorktreePruneUnconfirmed: {ParamValue},

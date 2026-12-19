@@ -27,7 +27,7 @@ func ownerOrLocalRefusals() []error {
 
 func roleRefusalOf(key string) error {
 	for _, refusal := range slices.Concat(needsRoleRefusals(), ownerOrLocalRefusals()) {
-		if keyed, ok := refusal.(localized.SentinelError); ok && string(keyed.Key()) == key {
+		if keyed, ok := errors.AsType[localized.SentinelError](refusal); ok && string(keyed.Key()) == key {
 			return refusal
 		}
 	}

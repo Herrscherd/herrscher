@@ -705,6 +705,11 @@ func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
 	if _, phrased := errors.AsType[PhrasedError](err); phrased {
 		return err
 	}
+	if _, rendered := errors.AsType[*localized.Error](err); !rendered {
+		if keyed, found := errors.AsType[localized.Keyed](err); found {
+			return localizeKeyed(messages, err, keyed, orEnglish(lang))
+		}
+	}
 	var noticed contracts.NoticeError
 	if err == nil || !errors.As(err, &noticed) {
 		return err
@@ -714,6 +719,14 @@ func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
 		return err
 	}
 	return renderedError{text: text, err: err}
+}
+
+func localizeKeyed(messages *clitext.Messages, err error, keyed localized.Keyed, lang i18n.Language) error {
+	key, params := keyed.MessageKey(), keyed.MessageParams()
+	if _, textErr := messages.Text(lang, key, params); textErr != nil {
+		return err
+	}
+	return messages.Failure(lang, err, key, params)
 }
 
 // KeptBranchError is a refusal that leaves a branch in place, which its rendering names.

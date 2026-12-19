@@ -12375,5 +12375,25 @@
     "id": "cli.help.param.session.coord.summary",
     "description": "Aide du param --summary de session done",
     "other": "résumé du travail accompli"
+  },
+  {
+    "id": "cli.authz.role.unknown",
+    "description": "Refusal of a role name that the authorization model does not define",
+    "other": "rôle inconnu : \"{{.Name}}\""
+  },
+  {
+    "id": "cli.authz.role.not_session_holder",
+    "description": "Refusal of a name given as the holder of a session, when it is not a session holder",
+    "other": "rôle inconnu : \"{{.Name}}\" n'est pas un titulaire de session"
+  },
+  {
+    "id": "cli.authz.role.session_cannot_hold",
+    "description": "Refusal of a role stored for a session that a session cannot hold",
+    "other": "rôle inconnu : une session ne peut pas tenir \"{{.Name}}\""
+  },
+  {
+    "id": "cli.authz.role.not_grantable",
+    "description": "Refusal of a role stored for a person that no one can be granted",
+    "other": "rôle inconnu : \"{{.Name}}\" n'est pas attribuable"
   }
 ]

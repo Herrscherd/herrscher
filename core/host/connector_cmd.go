@@ -462,17 +462,12 @@ func (v *connectorVerbs) runFailure(ctx context.Context, caller connectors.Calle
 	return v.localizedFailure(ctx, err)
 }
 
-type messageKeyed interface {
-	MessageKey() clitext.Key
-	MessageParams() map[string]any
-}
-
 func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error {
 	lang := i18n.Resolve(v.language(ctx))
 	if journal, journaled := errors.AsType[*connectors.JournalError](err); journaled {
 		return v.messages.CausedFailure(lang, journal.Cause, journal.Key(), nil)
 	}
-	var keyed messageKeyed
+	var keyed localized.Keyed
 	if !errors.As(err, &keyed) {
 		return err
 	}

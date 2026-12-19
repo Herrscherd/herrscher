@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // Role is a standing that a human holds. The roles are defined here and not
@@ -34,6 +36,32 @@ const (
 
 // ErrUnknownRole reports a role name this package does not define.
 var ErrUnknownRole = errors.New("unknown role")
+
+type roleError struct {
+	key  localized.Key
+	name string
+	text string
+}
+
+func unknownRole(key localized.Key, name, reason string) error {
+	return &roleError{key: key, name: name, text: ErrUnknownRole.Error() + ": " + reason}
+}
+
+func (f *roleError) Error() string {
+	return f.text
+}
+
+func (f *roleError) Unwrap() error {
+	return ErrUnknownRole
+}
+
+func (f *roleError) MessageKey() localized.Key {
+	return f.key
+}
+
+func (f *roleError) MessageParams() localized.Params {
+	return localized.Params{clitext.ParamName: f.name}
+}
 
 // String is the name stored in the assignment table; RoleNone is the empty name.
 func (r Role) String() string {
@@ -81,7 +109,7 @@ func ParseRole(name string) (Role, error) {
 			return role, nil
 		}
 	}
-	return 0, fmt.Errorf("%w: %q", ErrUnknownRole, name)
+	return 0, unknownRole(clitext.AuthzRoleUnknown, name, fmt.Sprintf("%q", name))
 }
 
 const noneName = "none"
@@ -699,7 +727,7 @@ func ParseSessionHolder(name string) (Holder, error) {
 	case Agent().String():
 		return Agent(), nil
 	}
-	return Holder{}, fmt.Errorf("%w: %q is not a session holder", ErrUnknownRole, name)
+	return Holder{}, unknownRole(clitext.AuthzRoleNotSessionHolder, name, fmt.Sprintf("%q is not a session holder", name))
 }
 
 // GrantableToSession reports whether an operator may grant holder to a session:
@@ -717,7 +745,7 @@ func ParseAssignment(principal, name string) (Holder, error) {
 			return Holder{}, err
 		}
 		if !GrantableToSession(holder) {
-			return Holder{}, fmt.Errorf("%w: a session cannot hold %q", ErrUnknownRole, name)
+			return Holder{}, unknownRole(clitext.AuthzRoleSessionCannotHold, name, fmt.Sprintf("a session cannot hold %q", name))
 		}
 		return holder, nil
 	}
@@ -726,7 +754,7 @@ func ParseAssignment(principal, name string) (Holder, error) {
 		return Holder{}, err
 	}
 	if !Grantable(role) {
-		return Holder{}, fmt.Errorf("%w: %q is not grantable", ErrUnknownRole, name)
+		return Holder{}, unknownRole(clitext.AuthzRoleNotGrantable, name, fmt.Sprintf("%q is not grantable", name))
 	}
 	return Human(role), nil
 }

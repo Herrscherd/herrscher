@@ -29,19 +29,30 @@ type worktreeBranchesError struct {
 func (r worktreeBranchesError) Error() string { return string(r.key) }
 
 type worktreeBranchesView struct {
-	Project        string            `json:"project"`
-	Repo           string            `json:"repo"`
-	Current        string            `json:"current"`
-	Default        string            `json:"default"`
-	CheckedOut     []string          `json:"checkedOut"`
-	Local          []localBranchView `json:"local"`
-	LocalTruncated bool              `json:"localTruncated"`
+	Project         string             `json:"project"`
+	Repo            string             `json:"repo"`
+	Current         string             `json:"current"`
+	Default         string             `json:"default"`
+	CheckedOut      []string           `json:"checkedOut"`
+	Local           []localBranchView  `json:"local"`
+	LocalTruncated  bool               `json:"localTruncated"`
+	Remote          []remoteBranchView `json:"remote"`
+	RemoteTruncated bool               `json:"remoteTruncated"`
 }
 
 type localBranchView struct {
+	Name       string  `json:"name"`
+	LastCommit int64   `json:"lastCommit"`
+	CheckedOut bool    `json:"checkedOut"`
+	Session    *string `json:"session"`
+	Ahead      *int    `json:"ahead"`
+	Behind     *int    `json:"behind"`
+	Merged     *bool   `json:"merged"`
+}
+
+type remoteBranchView struct {
 	Name       string `json:"name"`
 	LastCommit int64  `json:"lastCommit"`
-	CheckedOut bool   `json:"checkedOut"`
 	Ahead      *int   `json:"ahead"`
 	Behind     *int   `json:"behind"`
 	Merged     *bool  `json:"merged"`
@@ -62,7 +73,7 @@ func worktreeBranchesLeaf(name contracts.Name, messages *clitext.Messages, lang 
 		if refusal.key != "" {
 			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
 		}
-		view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
+		view, err := readWorktreeBranches(ctx, store, project, repoName(project, repo), dir)
 		if errors.Is(err, sessiondiff.ErrStaleBase) {
 			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: clitext.WorktreeBaseStale}, clitext.WorktreeBaseStale, clitext.Params{clitext.ParamName: escapeLine(project)})
 		}
@@ -73,7 +84,8 @@ func worktreeBranchesLeaf(name contracts.Name, messages *clitext.Messages, lang 
 		return contracts.DataResult(string(b)), err
 	}).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
-		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false)
+		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
+		Reach(contracts.UIReachAll())
 }
 
 func repoOfProject(store *state.State, project, repo string) error {
@@ -154,7 +166,7 @@ func within(root, path string) bool {
 	return !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func readWorktreeBranches(ctx context.Context, project, name, repo string) (worktreeBranchesView, error) {
+func readWorktreeBranches(ctx context.Context, store *state.State, project, name, repo string) (worktreeBranchesView, error) {
 	view := worktreeBranchesView{Project: project, Repo: name}
 	current, err := sessiondiff.Branch(ctx, repo)
 	if err != nil {
@@ -166,21 +178,57 @@ func readWorktreeBranches(ctx context.Context, project, name, repo string) (work
 		return view, err
 	}
 	view.Default = base
-	checkedOut, err := sessiondiff.CheckedOutBranches(ctx, repo)
+	worktrees, err := sessiondiff.Worktrees(ctx, repo)
 	if err != nil {
 		return view, err
 	}
+	checkedOut := sessiondiff.CheckedOut(worktrees)
 	view.CheckedOut = checkedOut
+	owners := sessionOwners(store, worktrees)
 	branches, truncated, err := sessiondiff.LocalBranches(ctx, repo, base)
 	if err != nil {
 		return view, err
 	}
-	view.Local = localBranchViews(branches, checkedOut)
+	view.Local = localBranchViews(branches, checkedOut, owners)
 	view.LocalTruncated = truncated
+	remotes, remoteTruncated, err := sessiondiff.RemoteBranches(ctx, repo, base)
+	if err != nil {
+		return view, err
+	}
+	view.Remote = remoteBranchViews(remotes)
+	view.RemoteTruncated = remoteTruncated
 	return view, nil
 }
 
-func localBranchViews(branches []sessiondiff.LocalBranch, checkedOut []string) []localBranchView {
+func sessionOwners(store *state.State, worktrees []sessiondiff.Worktree) map[string]string {
+	branchAt := make(map[string]string, len(worktrees))
+	for _, worktree := range worktrees {
+		if worktree.Branch != "" {
+			branchAt[resolvedPath(worktree.Path)] = worktree.Branch
+		}
+	}
+	owners := make(map[string]string)
+	sessions := store.SnapshotSessions()
+	for index := range sessions {
+		sess := &sessions[index]
+		if sess.Host != "" || sess.Archived || sess.Worktree == "" {
+			continue
+		}
+		if branch, ok := branchAt[resolvedPath(sess.Worktree)]; ok {
+			owners[branch] = sess.Name
+		}
+	}
+	return owners
+}
+
+func resolvedPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	return filepath.Clean(path)
+}
+
+func localBranchViews(branches []sessiondiff.LocalBranch, checkedOut []string, owners map[string]string) []localBranchView {
 	views := make([]localBranchView, 0, len(branches))
 	for _, branch := range branches {
 		view := localBranchView{
@@ -188,11 +236,29 @@ func localBranchViews(branches []sessiondiff.LocalBranch, checkedOut []string) [
 			LastCommit: branch.LastCommit,
 			CheckedOut: slices.Contains(checkedOut, branch.Name),
 		}
-		if branch.Compared {
-			ahead, behind, merged := branch.Ahead, branch.Behind, branch.IsMerged()
-			view.Ahead, view.Behind, view.Merged = &ahead, &behind, &merged
+		if owner, ok := owners[branch.Name]; ok {
+			view.Session = &owner
 		}
+		view.Ahead, view.Behind, view.Merged = distanceOf(branch)
 		views = append(views, view)
 	}
 	return views
+}
+
+func remoteBranchViews(branches []sessiondiff.LocalBranch) []remoteBranchView {
+	views := make([]remoteBranchView, 0, len(branches))
+	for _, branch := range branches {
+		view := remoteBranchView{Name: branch.Name, LastCommit: branch.LastCommit}
+		view.Ahead, view.Behind, view.Merged = distanceOf(branch)
+		views = append(views, view)
+	}
+	return views
+}
+
+func distanceOf(branch sessiondiff.LocalBranch) (*int, *int, *bool) {
+	if !branch.Compared {
+		return nil, nil, nil
+	}
+	aheadCount, behindCount, isMerged := branch.Ahead, branch.Behind, branch.IsMerged()
+	return &aheadCount, &behindCount, &isMerged
 }

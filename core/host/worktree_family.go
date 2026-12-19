@@ -24,6 +24,8 @@ func worktreeFamilyNode(messages *clitext.Messages, lang languageSource, store *
 		worktreeListLeaf(cli.TreeName(verbWorktreeList, &failures), store, worktrees, instanceID, log),
 		worktreeBranchesLeaf(cli.TreeName(verbWorktreeBranches, &failures), messages, lang, store),
 		worktreeDeleteBranchLeaf(cli.TreeName(verbWorktreeDeleteBranch, &failures), messages, lang, store),
+		worktreeAttachLeaf(cli.TreeName(verbWorktreeAttach, &failures), messages, lang, store, worktrees),
+		worktreePruneLeaf(cli.TreeName(verbWorktreePrune, &failures), messages, lang, store, log),
 	)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

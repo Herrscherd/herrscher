@@ -77,7 +77,7 @@ func TestLocalBranchesFormatsTheResolvedCommitNotTheBaseName(t *testing.T) {
 		return aheadBehindAtom(arg)
 	}
 
-	if _, _, err := localBranches(t.Context(), dir, odd, recordAtom); err != nil {
+	if _, _, err := localBranches(t.Context(), dir, odd, localRefPrefix, recordAtom); err != nil {
 		t.Fatal(err)
 	}
 	if len(formatted) == 0 {
@@ -104,7 +104,7 @@ func TestLocalBranchesFallsBackToRevListWhenAheadBehindIsUnavailable(t *testing.
 	}
 
 	noSuchAtom := func(string) string { return "%(no-such-atom)" }
-	fallback, fallbackTruncated, err := localBranches(t.Context(), dir, "main", noSuchAtom)
+	fallback, fallbackTruncated, err := localBranches(t.Context(), dir, "main", localRefPrefix, noSuchAtom)
 	if err != nil {
 		t.Fatal(err)
 	}

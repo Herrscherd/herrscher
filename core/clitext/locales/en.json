@@ -12420,5 +12420,75 @@
     "id": "cli.host.device.role_ungrantable",
     "description": "Refusal of a device pairing that names a role a device cannot be given, followed by the cause",
     "other": "a device can only be given a role herrscher grants"
+  },
+  {
+    "id": "cli.help.cmd.worktree.attach",
+    "description": "Help of the worktree attach command",
+    "other": "check out an existing local branch in a worktree with no session"
+  },
+  {
+    "id": "cli.help.param.worktree.attach.branch",
+    "description": "Help of the --branch param of the command worktree attach",
+    "other": "name of the existing local branch to check out"
+  },
+  {
+    "id": "cli.help.cmd.worktree.prune_merged",
+    "description": "Help of the command worktree prune-merged",
+    "other": "delete the local branches already merged into the base, after confirmation with the fingerprint of the list"
+  },
+  {
+    "id": "cli.help.param.worktree.prune_merged.confirm",
+    "description": "Help of the --confirm param of the command worktree prune-merged",
+    "other": "fingerprint of the list of branches to delete, as printed without this flag"
+  },
+  {
+    "id": "cli.help.cmd.forge.issues",
+    "description": "Help of the command forge issues",
+    "other": "list the open issues of a project repository, without a session"
+  },
+  {
+    "id": "cli.help.cmd.forge.pulls",
+    "description": "Help of the command forge pulls",
+    "other": "list the open pull requests of a project repository, without a session"
+  },
+  {
+    "id": "cli.help.param.forge.project",
+    "description": "Help of the --project param of the forge commands",
+    "other": "the project that holds the repository"
+  },
+  {
+    "id": "cli.help.param.forge.repo",
+    "description": "Help of the --repo param of the forge commands",
+    "other": "the repository of the project, when the project holds several"
+  },
+  {
+    "id": "cli.worktree.attach.unknown",
+    "description": "Error: the branch is not a local branch of the repository",
+    "other": "branch {{.Name}} is not a local branch of the repository"
+  },
+  {
+    "id": "cli.worktree.attach.bad_name",
+    "description": "Error: the branch name is not valid",
+    "other": "branch name {{.Name}} is not valid"
+  },
+  {
+    "id": "cli.worktree.prune_merged.unconfirmed",
+    "description": "Error: the confirmation does not match the list of merged branches",
+    "other": "the merged branches changed since they were listed; the current fingerprint is {{.Value}}, confirm it to delete them"
+  },
+  {
+    "id": "cli.forge.pulls.unsupported",
+    "description": "Error: the forge plugin cannot list pull requests",
+    "other": "the forge {{.Name}} cannot list pull requests yet"
+  },
+  {
+    "id": "cli.worktree.prune_merged.truncated",
+    "description": "Error: the list of merged branches is truncated, so nothing is deleted",
+    "other": "the list of merged branches is longer than the listing bound, so nothing is deleted; delete the older branches first"
+  },
+  {
+    "id": "cli.usage.forge.verbs",
+    "description": "Usage line: the forge verbs",
+    "other": "forge repositories of a project, without a session"
   }
 ]

@@ -41,7 +41,7 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
-		name(nsHost), contracts.RoleOperator,
+		name(nsHost), contracts.RoleMember,
 		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).Bound(hostAddLimit).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostAddName, false).
 			Param("ssh", clitext.CmdParamHostAddSSH, true).

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -317,15 +318,15 @@ func TestProjectableMemoryRecallResolvesEachLinkTargetOnce(t *testing.T) {
 	}
 }
 
-func overLinkedProject(targets int) map[string]contracts.Node {
+func overLinkedProject(root string, targets int) map[string]contracts.Node {
 	var links []contracts.Link
 	nodes := make(map[string]contracts.Node)
 	for i := range targets {
-		key := fmt.Sprintf("projects/p/notes/%03d", i)
+		key := fmt.Sprintf("%s/notes/%03d", root, i)
 		nodes[key] = contracts.Node{Key: key, Kind: contracts.KindProject, Title: "note"}
 		links = append(links, contracts.Link{To: key, Rel: "has"})
 	}
-	nodes[projectKey] = contracts.Node{Key: projectKey, Kind: contracts.KindProject, Links: links}
+	nodes[root] = contracts.Node{Key: root, Kind: contracts.KindProject, Links: links}
 	return nodes
 }
 
@@ -339,7 +340,7 @@ func linkBoundWarning(logs *bytes.Buffer) []string {
 }
 
 func TestProjectableMemoryRecallBoundsLinkLookupsAndWarns(t *testing.T) {
-	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: overLinkedProject(maxLinkLookups + 44)}}
+	mem := &tallyMemory{keyedMemory: keyedMemory{nodes: overLinkedProject(projectKey, maxLinkLookups+44)}}
 	var logs bytes.Buffer
 
 	sg, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), mem).Recall(context.Background(), projectKey, 0)
@@ -360,7 +361,7 @@ func TestProjectableMemoryRecallBoundsLinkLookupsAndWarns(t *testing.T) {
 func TestProjectableMemoryRecallUnderTheLinkBoundDoesNotWarn(t *testing.T) {
 	var logs bytes.Buffer
 
-	sg, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), keyedMemory{nodes: overLinkedProject(maxLinkLookups)}).Recall(context.Background(), projectKey, 0)
+	sg, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), keyedMemory{nodes: overLinkedProject(projectKey, maxLinkLookups)}).Recall(context.Background(), projectKey, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -603,7 +604,7 @@ func TestProjectableMemorySearchResolvesASharedTargetOnceAcrossBatches(t *testin
 
 func TestProjectableMemorySearchBoundsLinkLookupsForTheWholeSearch(t *testing.T) {
 	const visibleNote = "projects/p/notes/v"
-	nodes := overLinkedProject(maxLinkLookups + 44)
+	nodes := overLinkedProject(projectKey, maxLinkLookups+44)
 	nodes[archivedOld] = archivedSkill(archivedOld)
 	nodes[archivedLate] = archivedSkill(archivedLate)
 	nodes[visibleNote] = contracts.Node{Key: visibleNote, Kind: contracts.KindProject, Title: "v"}
@@ -626,5 +627,54 @@ func TestProjectableMemorySearchBoundsLinkLookupsForTheWholeSearch(t *testing.T)
 	fields := linkBoundWarning(&logs)
 	if !slices.Contains(fields, "root="+projectKey) || !slices.Contains(fields, "dropped_links=44") {
 		t.Fatalf("log = %q, want a warning naming %s, the node whose links were dropped, and the 44 dropped links", logs.String(), projectKey)
+	}
+}
+
+type reorderingMemory struct {
+	keyedMemory
+
+	batches  [][]string
+	searches int
+}
+
+func (m *reorderingMemory) Search(_ context.Context, q contracts.Query) ([]contracts.Node, error) {
+	batch := m.batches[min(m.searches, len(m.batches)-1)]
+	m.searches++
+	var out []contracts.Node
+	for _, key := range batch[:min(q.Limit, len(batch))] {
+		out = append(out, m.nodes[key])
+	}
+	return out, nil
+}
+
+func TestProjectableMemorySearchWarnsAboutTheFirstCutNodeOfTheLastBatch(t *testing.T) {
+	const (
+		earlyHub   = "projects/p/early"
+		firstHub   = "projects/p/first"
+		secondHub  = "projects/p/second"
+		freshNotes = maxLinkLookups + 44
+	)
+	nodes := overLinkedProject(earlyHub, freshNotes)
+	maps.Copy(nodes, overLinkedProject(firstHub, freshNotes))
+	maps.Copy(nodes, overLinkedProject(secondHub, freshNotes))
+	nodes[archivedOld] = archivedSkill(archivedOld)
+	nodes[archivedLate] = archivedSkill(archivedLate)
+	mem := &reorderingMemory{keyedMemory: keyedMemory{nodes: nodes}, batches: [][]string{
+		{earlyHub, archivedOld},
+		{firstHub, archivedOld, archivedLate, secondHub},
+	}}
+	var logs bytes.Buffer
+
+	hits, err := ProjectableMemory(obs.NewLogger(&logs, slog.LevelDebug), mem).Search(context.Background(), contracts.Query{Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := keysOf(hits), []string{firstHub, secondHub}; !slices.Equal(got, want) {
+		t.Fatalf("searched %v, want %v", got, want)
+	}
+	fields := linkBoundWarning(&logs)
+	want := fmt.Sprintf("dropped_links=%d", 2*freshNotes)
+	if !slices.Contains(fields, "root="+firstHub) || !slices.Contains(fields, want) {
+		t.Fatalf("log = %q, want root=%s and %s: the warning names the first cut node of the batch returned, and counts only that batch", logs.String(), firstHub, want)
 	}
 }

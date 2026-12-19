@@ -22,14 +22,30 @@ func (e *roleMapRefusedError) Error() string {
 	return e.Message
 }
 
-func roleMapAddVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("role", "map", "add").Access("role", contracts.LevelAdmin).
-		Help(clitext.CmdHelpRoleMapAdd).
-		ValueParam("group", clitext.CmdParamRoleMapGroup, false).
-		ValueParam("role", clitext.CmdParamRoleMapRole, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(addRoleMapping(cliMessages, lang(), store, in))
-		})
+const paramRoleGroup = "group"
+
+func (f roleFamily) mapGroup(name func(string) contracts.Name) contracts.GroupNode {
+	return contracts.Group(
+		name("map"),
+		contracts.Leaf(name("add"), contracts.EffectAdmin, f.mapAddRun).Access(roleResource).
+			ValueParam(paramRoleGroup, clitext.CmdParamRoleMapGroup, false).
+			ValueParam(paramRole, clitext.CmdParamRoleMapRole, false),
+		contracts.Leaf(name("remove"), contracts.EffectAdmin, f.mapRemoveRun).Access(roleResource).
+			ValueParam(paramRoleGroup, clitext.CmdParamRoleMapGroup, false),
+		contracts.Leaf(name("list"), contracts.EffectRead, f.mapListRun),
+	).Role(contracts.RoleOperator)
+}
+
+func (f roleFamily) mapAddRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(addRoleMapping(f.cliMessages, f.lang(), f.store, in))
+}
+
+func (f roleFamily) mapRemoveRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(removeRoleMapping(f.cliMessages, f.lang(), f.store, in))
+}
+
+func (f roleFamily) mapListRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(listRoleMappings(f.cliMessages, f.lang(), f.store, in.JSON))
 }
 
 func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
@@ -50,15 +66,6 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 	return text.Text(clitext.HostRoleMapAdded, clitext.Params{clitext.ParamGroup: group, clitext.ParamRole: role}), nil
 }
 
-func roleMapRemoveVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("role", "map", "remove").Access("role", contracts.LevelAdmin).
-		Help(clitext.CmdHelpRoleMapRemove).
-		ValueParam("group", clitext.CmdParamRoleMapGroup, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(removeRoleMapping(cliMessages, lang(), store, in))
-		})
-}
-
 func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	group, _ := parseMapOperands(in)
 	text := replyText(cliMessages, lang)
@@ -73,14 +80,6 @@ func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store 
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapAbsent, clitext.Params{clitext.ParamGroup: group})}
 	}
 	return text.Text(clitext.HostRoleMapRemoved, clitext.Params{clitext.ParamGroup: group}), nil
-}
-
-func roleMapListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("role", "map", "list").Reads().
-		Help(clitext.CmdHelpRoleMapList).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(listRoleMappings(cliMessages, lang(), store, in.JSON))
-		})
 }
 
 func listRoleMappings(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
@@ -101,11 +100,11 @@ func listRoleMappings(cliMessages *clitext.Messages, lang i18n.Language, store *
 
 func parseMapOperands(input contracts.Input) (string, string) {
 	rest := input.Rest
-	group := strings.TrimSpace(input.Get("group"))
+	group := strings.TrimSpace(input.Get(paramRoleGroup))
 	if group == "" && len(rest) > 0 {
 		group, rest = strings.TrimSpace(rest[0]), rest[1:]
 	}
-	role := strings.TrimSpace(input.Get("role"))
+	role := strings.TrimSpace(input.Get(paramRole))
 	if role == "" && len(rest) > 0 {
 		role = strings.TrimSpace(rest[len(rest)-1])
 	}

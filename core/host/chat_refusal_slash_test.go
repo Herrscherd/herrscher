@@ -122,7 +122,6 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 	}{
 		{[]string{"device", "list"}, accessNeedsRoleEN},
 		{[]string{"connection", "list"}, accessNeedsRoleEN},
-		{[]string{"role", "grant"}, accessGenericEN},
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {

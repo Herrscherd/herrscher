@@ -69,11 +69,18 @@ func (t connectionTokens) read(ctx context.Context, name string) (string, error)
 }
 
 func (t connectionTokens) load(ctx context.Context, connID string) (string, bool, error) {
-	decl, declared := connectionTokenOf(connID)
-	if !declared || !t.present() {
+	if !t.present() {
 		return "", false, nil
 	}
-	loader := keyproxy.Loader{Vault: t.read}
+	return loadConnectionToken(ctx, t.read, connID)
+}
+
+func loadConnectionToken(ctx context.Context, read func(context.Context, string) (string, error), connID string) (string, bool, error) {
+	decl, declared := connectionTokenOf(connID)
+	if !declared {
+		return "", false, nil
+	}
+	loader := keyproxy.Loader{Vault: read}
 	secret, err := loader.Load(ctx, config.KeySource{Name: connID, Vault: tokenVaultName(decl.VaultPrefix, connID)})
 	if errors.Is(err, vault.ErrNotFound) {
 		return "", false, nil

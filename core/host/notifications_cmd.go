@@ -30,28 +30,23 @@ type notificationsJSON struct {
 	RemindMax      string `json:"approval_remind_max"`
 }
 
-func approveQuietVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, verbQuiet).Access(nsApprove, contracts.LevelAdmin).
-		Help(clitext.CmdHelpApproveQuiet).
-		ValueParam(flagFrom, clitext.CmdParamApproveQuietFrom, false).
-		ValueParam(flagTo, clitext.CmdParamApproveQuietTo, false).
-		ValueParam(flagRemind, clitext.CmdParamApproveQuietRemind, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			operator := lang()
-			if principalOf(ctx).Session != "" {
-				return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultQuietSession, nil)}
-			}
-			if !wantsNotificationChange(input) {
-				return cli.Data(renderNotifications(cliMessages, operator, store.Notifications(), input.JSON))
-			}
-			next, err := store.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
-				return notificationChange(cliMessages, operator, current, input)
-			})
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(renderNotifications(cliMessages, operator, next, input.JSON))
+func approveQuietRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		operator := lang()
+		if principalOf(ctx).Session != "" {
+			return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultQuietSession, nil)}
+		}
+		if !wantsNotificationChange(input) {
+			return cli.Data(renderNotifications(cliMessages, operator, store.Notifications(), input.JSON))
+		}
+		next, err := store.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
+			return notificationChange(cliMessages, operator, current, input)
 		})
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return cli.Data(renderNotifications(cliMessages, operator, next, input.JSON))
+	}
 }
 
 func wantsNotificationChange(input contracts.Input) bool {

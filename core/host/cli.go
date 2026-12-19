@@ -354,7 +354,6 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
-	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
 	addProjectHelp(reg)
 	return reg
 }

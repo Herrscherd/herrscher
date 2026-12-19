@@ -83,7 +83,14 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		}
 		return authz.NotConnector
 	}
-	pair := CapabilityEnvPair(specs, specVerbs(specs, class), func(family string) bool { return family == "chat" })
+	reg := productionRegistry(t)
+	verbOf := func(path []string) authz.Verb {
+		if path[0] == nsApprove {
+			return verbFacts(reg.Index(), class, path)
+		}
+		return specVerbs(specs, class)(path)
+	}
+	pair := CapabilityEnvPair(specs, verbOf, func(family string) bool { return family == "chat" })
 	for _, promised := range []string{"send", "ask", "chat: channel read", "record: read"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)

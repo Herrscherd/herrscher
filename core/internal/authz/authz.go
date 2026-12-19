@@ -195,10 +195,6 @@ const (
 	attachProject     = "session open-project"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
-	approveAllow      = "approve allow"
-	approveDeny       = "approve deny"
-	approveDefaults   = "approve defaults"
-	approveQuiet      = "approve quiet"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -443,7 +439,6 @@ func agentVerbs() []string {
 		"session issue open", "session issue comment",
 		"agent list", "agent show",
 		"memory restore",
-		"approve ask", "approve list", "approve granted", "approve rules",
 		"connect status",
 		"session issue list", "session issue show",
 		connectionRequest,
@@ -452,7 +447,6 @@ func agentVerbs() []string {
 
 func agentDenies() []string {
 	return []string{
-		approveAllow, approveDeny, "approve rule", "approve mode",
 		roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		sessionCreate,
 		"session resume",
@@ -485,7 +479,6 @@ func viewerVerbs() []string {
 	return []string{
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
-		"approve list", "approve granted", "approve rules",
 		"session issue list", "session issue show",
 		"connect status",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
@@ -517,11 +510,11 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, approveQuiet, vaultFamily}
+	return []string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, vaultFamily}
 }
 
 func stewardAsks() []string {
-	return []string{"approve rule", "approve mode", sessionCreate, "session pr approve", "session pr request-changes", "session pr merge"}
+	return []string{sessionCreate, "session pr approve", "session pr request-changes", "session pr merge"}
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {

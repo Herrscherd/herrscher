@@ -327,12 +327,11 @@ func TestReadAgentPolicyMissingFile(t *testing.T) {
 func TestApproveModeHooksTheSessionItSets(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "s1"})
 	var hooked []string
-	verb := mustCmd(approveModeVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English), func(_ context.Context, session string) string {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st, hook: func(_ context.Context, session string) string {
 		hooked = append(hooked, session+" "+sessionMode(st, session))
 		return " (ungated)"
-	}))
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, verb); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"approve", "mode", "s1", "strict"}))

@@ -31,21 +31,12 @@ type hookWriter func(ctx context.Context, session string) string
 
 func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
-	{
-		var verbs cli.Declared
-		verbs.Add(approveListVerb(cliMessages, lang, hostState, approvals, sessions))
-		verbs.Add(approveGrantedVerb(hostState))
-		verbs.Add(approveAllowVerb(cliMessages, lang, approvals, hostState, sessions))
-		verbs.Add(approveDenyVerb(cliMessages, lang, approvals, hostState, sessions))
-		verbs.Add(approveRuleVerb(cliMessages, lang, hostState))
-		verbs.Add(approveRulesVerb(cliMessages, lang, hostState))
-		verbs.Add(approveDefaultsVerb(cliMessages, lang, hostState))
-		verbs.Add(approveQuietVerb(cliMessages, lang, hostState))
-		verbs.Add(approveAskVerb(desk))
-		verbs.Add(approveModeVerb(cliMessages, hostState, lang, hook))
-		verbs.Add(sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions))
-		return verbs.AddTo(reg)
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: cliMessages, lang: lang, warn: warn, store: hostState, approvals: approvals, sessions: sessions, desk: desk, hook: hook}); err != nil {
+		return err
 	}
+	var verbs cli.Declared
+	verbs.Add(sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions))
+	return verbs.AddTo(reg)
 }
 
 func allowOperands(input contracts.Input) (string, approvalScope, error) {
@@ -80,50 +71,42 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 	return operands[0], scope, nil
 }
 
-func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "rules").Reads().
-		Help(clitext.CmdHelpApproveRules).
-		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			session := firstOf(input.Get(paramSession), input.Rest)
-			if session == "" {
-				session = principalOf(ctx).Session
-			}
-			if session == "" {
-				return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
-			}
-			return cli.Data(listSessionRules(cliMessages, lang(), store, session, input.JSON))
-		})
+func approveRulesRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		session := firstOf(input.Get(paramSession), input.Rest)
+		if session == "" {
+			session = principalOf(ctx).Session
+		}
+		if session == "" {
+			return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
+		}
+		return cli.Data(listSessionRules(cliMessages, lang(), store, session, input.JSON))
+	}
 }
 
-func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "rule").Access(nsApprove, contracts.LevelAdmin).
-		Help(clitext.CmdHelpApproveRule).
-		ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
-		ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
-		ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			scope := strings.TrimSpace(input.Get(paramSession))
-			if caller := principalOf(ctx).Session; caller != "" {
-				if scope == "" {
-					scope = caller
-				}
-				if !inSubtreeOf(store, caller, scope) {
-					return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
-				}
+func approveRuleRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		scope := strings.TrimSpace(input.Get(paramSession))
+		if caller := principalOf(ctx).Session; caller != "" {
+			if scope == "" {
+				scope = caller
 			}
-			removal, raw := ruleArgs(input)
-			if noRuleNamed(removal, raw) {
-				return contracts.Result{}, errApproveRuleUsesRules
+			if !inSubtreeOf(store, caller, scope) {
+				return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
 			}
-			if scope != "" {
-				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, removal, raw))
-			}
-			if removal != "" {
-				return cli.Data(removeApprovalRule(cliMessages, lang(), store, removal))
-			}
-			return cli.Data(addApprovalRule(cliMessages, lang(), store, raw))
-		})
+		}
+		removal, raw := ruleArgs(input)
+		if noRuleNamed(removal, raw) {
+			return contracts.Result{}, errApproveRuleUsesRules
+		}
+		if scope != "" {
+			return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, removal, raw))
+		}
+		if removal != "" {
+			return cli.Data(removeApprovalRule(cliMessages, lang(), store, removal))
+		}
+		return cli.Data(addApprovalRule(cliMessages, lang(), store, raw))
+	}
 }
 
 func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session, removal, raw string) (string, error) {
@@ -308,42 +291,33 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func approveAskVerb(desk *approvalDesk) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "ask").Bound(state.MaxApprovalWait).Access(nsApprove, contracts.LevelSend).
-		Help(clitext.CmdHelpApproveAsk).
-		ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
-		ValueParam("tool", clitext.CmdParamApproveAskTool, true).
-		ValueParam("subject", clitext.CmdParamApproveAskSubject, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			session := strings.TrimSpace(input.Get(paramSession))
-			if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-				return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
-			}
-			req := approval.Request{
-				Tool:    strings.TrimSpace(input.Get("tool")),
-				Subject: input.Get("subject"),
-			}
-			decision, reason := desk.decideFor(ctx, tokenConsumer, session, req)
-			payload, err := json.Marshal(struct {
-				Decision string `json:"decision"`
-				Reason   string `json:"reason,omitempty"`
-			}{Decision: decision.String(), Reason: reason})
-			return contracts.DataResult(string(payload)), err
-		})
+func approveAskRun(desk *approvalDesk) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		session := strings.TrimSpace(input.Get(paramSession))
+		if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
+			return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
+		}
+		req := approval.Request{
+			Tool:    strings.TrimSpace(input.Get("tool")),
+			Subject: input.Get("subject"),
+		}
+		decision, reason := desk.decideFor(ctx, tokenConsumer, session, req)
+		payload, err := json.Marshal(struct {
+			Decision string `json:"decision"`
+			Reason   string `json:"reason,omitempty"`
+		}{Decision: decision.String(), Reason: reason})
+		return contracts.DataResult(string(payload)), err
+	}
 }
 
-func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "mode").Access(nsApprove, contracts.LevelAdmin).
-		Help(clitext.CmdHelpApproveMode).
-		ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
-		ValueParam("mode", clitext.CmdParamApproveModeMode, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			reply, err := setApprovalMode(cliMessages, store, lang(), input)
-			if err == nil && hook != nil {
-				reply += hook(ctx, parseModeOperands(input).session)
-			}
-			return cli.Data(reply, err)
-		})
+func approveModeRun(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		reply, err := setApprovalMode(cliMessages, store, lang(), input)
+		if err == nil && hook != nil {
+			reply += hook(ctx, parseModeOperands(input).session)
+		}
+		return cli.Data(reply, err)
+	}
 }
 
 func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, in contracts.Input) (string, error) {

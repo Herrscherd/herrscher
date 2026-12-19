@@ -13,9 +13,3 @@ func TestLegacyPathsKeepsAFamilyPatternAsItsPrefix(t *testing.T) {
 		}
 	}
 }
-
-func TestLegacyPathsKeepsAnExactVerbAsItsPath(t *testing.T) {
-	if !slices.ContainsFunc(LegacyPaths(), func(path []string) bool { return slices.Equal(path, []string{"approve", "allow"}) }) {
-		t.Fatal("LegacyPaths lacks the exact verb approve allow")
-	}
-}

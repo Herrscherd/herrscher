@@ -41,40 +41,32 @@ func approvalWaitCeiling() time.Duration {
 	return state.MaxApprovalWait
 }
 
-func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "defaults").Access(nsApprove, contracts.LevelAdmin).
-		Help(clitext.CmdHelpApproveDefaults).
-		ValueParam("wait", clitext.CmdParamApproveDefaultsWait, false).
-		ValueParam("mode", clitext.CmdParamApproveDefaultsMode, false).
-		ValueParam("session-cost", clitext.CmdParamApproveDefaultsCost, false).
-		ValueParam("day-cost", clitext.CmdParamApproveDefaultsDay, false).
-		ValueParam("subagents", clitext.CmdParamApproveDefaultsAgents, false).
-		ValueParam("subscriptions", clitext.CmdParamApproveDefaultsSubs, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			operator := lang()
-			if principalOf(ctx).Session != "" {
-				return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultExecutionSession, nil)}
-			}
-			if !wantsExecutionChange(input) {
-				return cli.Data(renderExecutionDefaults(cliMessages, operator, store.ExecutionDefaults(), input.JSON))
-			}
-			var previous state.ExecutionDefaults
-			next, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
-				previous = current
-				return executionChange(cliMessages, operator, current, input)
-			})
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if next != previous {
-				logExecutionChange(store, next)
-			}
-			reply, err := renderExecutionDefaults(cliMessages, operator, next, input.JSON)
-			if err == nil && !input.JSON && setsSmartMode(input) && !riskModelConfigured() {
-				reply += "\n" + replyText(cliMessages, operator).Text(clitext.HostExecutionSmartNoBackend, nil)
-			}
-			return cli.Data(reply, err)
+func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		operator := lang()
+		if principalOf(ctx).Session != "" {
+			return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultExecutionSession, nil)}
+		}
+		if !wantsExecutionChange(input) {
+			return cli.Data(renderExecutionDefaults(cliMessages, operator, store.ExecutionDefaults(), input.JSON))
+		}
+		var previous state.ExecutionDefaults
+		next, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
+			previous = current
+			return executionChange(cliMessages, operator, current, input)
 		})
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if next != previous {
+			logExecutionChange(store, next)
+		}
+		reply, err := renderExecutionDefaults(cliMessages, operator, next, input.JSON)
+		if err == nil && !input.JSON && setsSmartMode(input) && !riskModelConfigured() {
+			reply += "\n" + replyText(cliMessages, operator).Text(clitext.HostExecutionSmartNoBackend, nil)
+		}
+		return cli.Data(reply, err)
+	}
 }
 
 func logExecutionChange(store *state.State, next state.ExecutionDefaults) {

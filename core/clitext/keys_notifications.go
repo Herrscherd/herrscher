@@ -2,7 +2,6 @@ package clitext
 
 // Keys of the do-not-disturb settings and their replies.
 const (
-	CmdHelpApproveQuiet        = "cli.help.cmd.approve.quiet"
 	CmdParamApproveQuietFrom   = "cli.help.param.approve.quiet.from"
 	CmdParamApproveQuietTo     = "cli.help.param.approve.quiet.to"
 	CmdParamApproveQuietRemind = "cli.help.param.approve.quiet.remind"
@@ -16,7 +15,6 @@ const (
 
 func notificationKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpApproveQuiet:        nil,
 		CmdParamApproveQuietFrom:   nil,
 		CmdParamApproveQuietTo:     nil,
 		CmdParamApproveQuietRemind: nil,

@@ -246,7 +246,8 @@ An `approve rule` that names no rule writes nothing and is refused before any
 question: the rules are listed with `approve rules`.
 
 `approve quiet` sets the do-not-disturb window and the approval reminder. It is
-refused to every session, steward and agent alike, as `approve defaults` is.
+refused to every session, steward and agent alike: its node in the command tree
+sets `SessionNever` for them, as `approve defaults` does.
 `--from HH:MM --to HH:MM` sets a daily window in the daemon's zone (a window that
 starts after it ends runs over midnight), `--from off` clears it, and `--remind`
 sets how long an approval may wait unanswered before its session's gateways are
@@ -290,9 +291,9 @@ reminder delay are not protected from an agent that the operator approved to run
 shell commands. This is the same trust model as the other approval settings, and
 the code does not change it.
 
-`approve defaults` is refused to every session, steward and agent alike: the
-defaults it writes decide for every session that comes after, so only the
-operator's socket changes them. The approval wait is bounded to 1 minute at least
+`approve defaults` is refused to every session, steward and agent alike: its node
+in the command tree sets `SessionNever` for them. The defaults it writes decide for
+every session that comes after, so only the operator's socket changes them. The approval wait is bounded to 1 minute at least
 and 13 minutes 30 seconds at most. That ceiling, reported as `wait_max` in the JSON
 answer, is the effective common ceiling: the minimum of the bridge path and the hook
 path, each of which leaves room for its own answer before the vendor kills the hook

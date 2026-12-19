@@ -186,7 +186,6 @@ func (h Holder) isSession() bool {
 }
 
 const (
-	roleFamily        = "role *"
 	deviceFamily      = "device *"
 	vaultFamily       = "vault *"
 	connFamily        = "connection *"
@@ -406,7 +405,7 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOwner):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleOperator):
-		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily}, exempt: roleMapVerbs(), plugins: true}, true
+		return definition{allowAll: true, deny: []string{"device approve", vaultFamily}, plugins: true}, true
 	case Human(RoleMember):
 		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
 	case Human(RoleViewer):
@@ -419,16 +418,6 @@ func definitionOf(holder Holder) (definition, bool) {
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	}
 	return definition{}, false
-}
-
-const (
-	roleMapAdd    = "role map add"
-	roleMapRemove = "role map remove"
-	roleMapList   = "role map list"
-)
-
-func roleMapVerbs() []string {
-	return []string{roleMapAdd, roleMapRemove, roleMapList}
 }
 
 func agentVerbs() []string {
@@ -451,7 +440,7 @@ func agentVerbs() []string {
 func agentDenies() []string {
 	return []string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
-		roleFamily, deviceFamily, connFamily, vaultFamily,
+		deviceFamily, connFamily, vaultFamily,
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",
@@ -515,7 +504,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}
+	return []string{deviceFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}
 }
 
 func stewardAsks() []string {

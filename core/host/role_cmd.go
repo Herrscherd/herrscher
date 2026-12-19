@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -23,28 +24,67 @@ func displayNames[T fmt.Stringer](values []T) []string {
 	return names
 }
 
-func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, hostState *state.State, classOf connectorClassOf) error {
-	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(displayNames(authz.GrantableRoles()))})
-	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(displayNames(authz.MappableRoles()))})
-	{
-		var verbs cli.Declared
-		verbs.Add(roleListVerb(cliMessages, lang, hostState))
-		verbs.Add(roleGrantVerb(cliMessages, lang, hostState))
-		verbs.Add(roleRevokeVerb(cliMessages, lang, hostState))
-		verbs.Add(roleShowVerb(cliMessages, lang, hostState, reg, classOf))
-		verbs.Add(roleMapAddVerb(cliMessages, lang, hostState))
-		verbs.Add(roleMapRemoveVerb(cliMessages, lang, hostState))
-		verbs.Add(roleMapListVerb(cliMessages, lang, hostState))
-		return verbs.AddTo(reg)
-	}
+const (
+	nsRole         = "role"
+	paramPrincipal = "principal"
+	paramRoleLabel = "label"
+	roleResource   = contracts.Resource(nsRole)
+)
+
+type roleFamily struct {
+	cliMessages *clitext.Messages
+	lang        languageSource
+	store       *state.State
+	reg         *cli.Registry
+	classOf     connectorClassOf
 }
 
-func roleListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("role", "list").Reads().
-		Help(clitext.CmdHelpRoleList).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(listRoles(cliMessages, lang(), store, in.JSON))
-		})
+func mountRoleFamily(reg *cli.Registry, family roleFamily) error {
+	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(displayNames(authz.GrantableRoles()))})
+	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(displayNames(authz.MappableRoles()))})
+	node, err := family.node()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, node)
+}
+
+func (f roleFamily) node() (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsRole), contracts.RoleOwner,
+		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun),
+		contracts.Leaf(name("grant"), contracts.EffectAdmin, f.grantRun).Access(roleResource).
+			ValueParam(paramPrincipal, clitext.CmdParamRoleGrantPrincipal, false).
+			ValueParam(paramRole, clitext.CmdParamRoleGrantRole, false).
+			ValueParam(paramRoleLabel, clitext.CmdParamRoleGrantLabel, false),
+		contracts.Leaf(name("revoke"), contracts.EffectAdmin, f.revokeRun).Access(roleResource).
+			ValueParam(paramPrincipal, clitext.CmdParamRoleShowPrincipal, false),
+		contracts.Leaf(name("show"), contracts.EffectRead, f.showRun).
+			ValueParam(paramPrincipal, clitext.CmdParamRoleShowPrincipal, false),
+		f.mapGroup(name),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Daemon(contracts.DaemonIfRunning).RoleRefusal(string(errRoleNeedsLocal.Key()))
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
+func (f roleFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(listRoles(f.cliMessages, f.lang(), f.store, in.JSON))
+}
+
+func (f roleFamily) grantRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(grantRole(f.cliMessages, f.lang(), f.store, in))
+}
+
+func (f roleFamily) revokeRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(revokeRole(f.cliMessages, f.lang(), f.store, in))
+}
+
+func (f roleFamily) showRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	return cli.Data(showRole(f.cliMessages, f.lang(), f.store, f.reg.Index(), f.classOf, in))
 }
 
 func listRoles(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
@@ -77,17 +117,6 @@ func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, bod
 	_, _ = body.WriteString("\n")
 }
 
-func roleGrantVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("role", "grant").Access("role", contracts.LevelAdmin).
-		Help(clitext.CmdHelpRoleGrant).
-		ValueParam("principal", clitext.CmdParamRoleGrantPrincipal, false).
-		ValueParam("role", clitext.CmdParamRoleGrantRole, false).
-		ValueParam("label", clitext.CmdParamRoleGrantLabel, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(grantRole(cliMessages, lang(), store, in))
-		})
-}
-
 func grantRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
 	ops := parseGrantOperands(input)
 	principal, role := ops.principal, ops.role
@@ -99,7 +128,7 @@ func grantRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		return "", err
 	}
 	firstHuman := !isSessionPrincipal(principal) && !authz.HoldsHumanAssignment(assignments)
-	if _, err := store.SetRole(principal, role, strings.TrimSpace(input.Get("label"))); err != nil {
+	if _, err := store.SetRole(principal, role, strings.TrimSpace(input.Get(paramRoleLabel))); err != nil {
 		return "", err
 	}
 	out := replyText(cliMessages, lang).Text(clitext.HostRoleGranted, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: role})
@@ -116,28 +145,19 @@ type grantOperands struct {
 
 func parseGrantOperands(input contracts.Input) grantOperands {
 	rest := input.Rest
-	principal := strings.TrimSpace(input.Get("principal"))
+	principal := strings.TrimSpace(input.Get(paramPrincipal))
 	if principal == "" && len(rest) > 0 {
 		principal, rest = strings.TrimSpace(rest[0]), rest[1:]
 	}
-	role := strings.TrimSpace(input.Get("role"))
+	role := strings.TrimSpace(input.Get(paramRole))
 	if role == "" && len(rest) > 0 {
 		role = strings.TrimSpace(rest[len(rest)-1])
 	}
 	return grantOperands{principal: principal, role: role}
 }
 
-func roleRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New("role", "revoke").Access("role", contracts.LevelAdmin).
-		Help(clitext.CmdHelpRoleRevoke).
-		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(revokeRole(cliMessages, lang(), store, in))
-		})
-}
-
 func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
-	principal := strings.TrimSpace(firstOf(in.Get("principal"), in.Rest))
+	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
 	}
@@ -158,17 +178,8 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
 }
 
-func roleShowVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, reg *cli.Registry, classOf connectorClassOf) (contracts.Cmd, error) {
-	return contracts.New("role", "show").Reads().
-		Help(clitext.CmdHelpRoleShow).
-		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(showRole(cliMessages, lang(), store, reg.Index(), classOf, in))
-		})
-}
-
 func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, classOf connectorClassOf, in contracts.Input) (string, error) {
-	principal := strings.TrimSpace(firstOf(in.Get("principal"), in.Rest))
+	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
 	}

@@ -47,15 +47,8 @@ const (
 	CmdParamSettingsPlugin                = "cli.help.param.settings.plugin"
 	CmdParamSettingsKey                   = "cli.help.param.settings.key"
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
-	CmdHelpRoleGrant                      = "cli.help.cmd.role.grant"
-	CmdHelpRoleList                       = "cli.help.cmd.role.list"
 	CmdParamPersonID                      = "cli.help.param.person.id"
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
-	CmdHelpRoleRevoke                     = "cli.help.cmd.role.revoke"
-	CmdHelpRoleMapAdd                     = "cli.help.cmd.role.map.add"
-	CmdHelpRoleMapRemove                  = "cli.help.cmd.role.map.remove"
-	CmdHelpRoleMapList                    = "cli.help.cmd.role.map.list"
-	CmdHelpRoleShow                       = "cli.help.cmd.role.show"
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
 	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
 	CmdHelpSessionCheckpoints             = "cli.help.cmd.session.checkpoints"
@@ -273,15 +266,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSettingsPlugin:                nil,
 		CmdParamSettingsKey:                   nil,
 		CmdParamSettingsValue:                 nil,
-		CmdHelpRoleGrant:                      nil,
-		CmdHelpRoleList:                       nil,
 		CmdParamPersonID:                      nil,
 		CmdParamPersonIdentity:                nil,
-		CmdHelpRoleRevoke:                     nil,
-		CmdHelpRoleMapAdd:                     nil,
-		CmdHelpRoleMapRemove:                  nil,
-		CmdHelpRoleMapList:                    nil,
-		CmdHelpRoleShow:                       nil,
 		CmdHelpSessionAccounts:                nil,
 		CmdHelpSessionArchive:                 nil,
 		CmdHelpSessionCheckpoints:             nil,

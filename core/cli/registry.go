@@ -141,9 +141,10 @@ func (r *Registry) Masks(path []string, input contracts.Input) bool {
 }
 
 func (r *Registry) argv(path []string, input contracts.Input, redact bool) []string {
-	marked := r.secrets[key(path)]
-	credentials := r.credentials[key(path)]
-	commands := r.commands[key(path)]
+	declared := r.declaredShown(path)
+	marked := unionMarks(r.secrets[key(path)], declared.secrets)
+	credentials := unionMarks(r.credentials[key(path)], declared.credentials)
+	commands := unionMarks(r.commands[key(path)], declared.commands)
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
 	for name := range input.Args {
@@ -167,6 +168,42 @@ func (r *Registry) argv(path []string, input contracts.Input, redact bool) []str
 		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token, redact))
 	}
 	return tokens
+}
+
+type shownMarks struct {
+	secrets, commands, credentials map[string]bool
+}
+
+func (r *Registry) declaredShown(path []string) shownMarks {
+	marks := shownMarks{secrets: make(map[string]bool), commands: make(map[string]bool), credentials: make(map[string]bool)}
+	for _, spec := range r.tree.Specs() {
+		if key(spec.Path) != key(path) {
+			continue
+		}
+		for _, param := range spec.Params {
+			switch param.Shown {
+			case contracts.ShownSecret:
+				marks.secrets[param.Name] = true
+			case contracts.ShownCommand:
+				marks.commands[param.Name] = true
+			case contracts.ShownCredentialURL:
+				marks.credentials[param.Name] = true
+			case contracts.ShownPlain:
+			}
+		}
+	}
+	return marks
+}
+
+func unionMarks(legacy, declared map[string]bool) map[string]bool {
+	union := make(map[string]bool, len(legacy)+len(declared))
+	for name := range legacy {
+		union[name] = true
+	}
+	for name := range declared {
+		union[name] = true
+	}
+	return union
 }
 
 func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string, redact bool) string {

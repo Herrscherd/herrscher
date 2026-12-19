@@ -98,10 +98,3 @@ func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
 	}
 	return cmd
 }
-
-func mustCmds(cmds []contracts.Cmd, err error) []contracts.Cmd {
-	if err != nil {
-		panic(err)
-	}
-	return cmds
-}

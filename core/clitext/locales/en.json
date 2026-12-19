@@ -105,6 +105,16 @@
     "other": "edit the compiled-in plugin set + rebuild"
   },
   {
+    "id": "cli.usage.setup.verbs",
+    "description": "Usage line: the setup check verb",
+    "other": "report each section of the setup, without changing anything"
+  },
+  {
+    "id": "cli.usage.connect.verbs",
+    "description": "Usage line: the connect verbs",
+    "other": "sign in to a provider, or show the forge connections of the host"
+  },
+  {
     "id": "cli.usage.update",
     "description": "Usage line: update",
     "other": "bump every unpinned plugin + rebuild + reinstall"
@@ -9139,6 +9149,16 @@
     "id": "cli.host.fault.connector_prune_target",
     "description": "Error of a connector verb shown to the operator",
     "other": "name what to prune: --session <name>, or --gone for every session the daemon no longer holds"
+  },
+  {
+    "id": "cli.host.fault.host_verb_binary",
+    "description": "Error of a host verb the daemon runs as a child process",
+    "other": "herrscher: this binary cannot name itself, so the daemon cannot run the verb"
+  },
+  {
+    "id": "cli.host.fault.plugin_module_flag",
+    "description": "Error of a host verb the daemon runs as a child process",
+    "other": "herrscher plugin: a module path never starts with -"
   },
   {
     "id": "cli.host.fault.connector_agent_missing",

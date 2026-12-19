@@ -41,8 +41,12 @@ func TestEveryCatalogMessageIsDeclaredByAKeysFileOrAMountedLeaf(t *testing.T) {
 	reg := operatorRegistryForTest(t)
 	declared := clitext.DeclaredKeys()
 	for _, cmd := range reg.Commands() {
+		key := string(clitext.CommandHelpKey(cmd.Path))
+		if _, declaredByAKeysFile := declared[key]; declaredByAKeysFile {
+			continue
+		}
 		if _, mounted := reg.Index().Mounted(cmd.Path); mounted {
-			declared[string(clitext.CommandHelpKey(cmd.Path))] = nil
+			declared[key] = nil
 		}
 	}
 	locales, err := clitext.Locales()

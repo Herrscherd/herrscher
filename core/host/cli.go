@@ -73,7 +73,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	edits := newEditLock()
 	var verbs cli.Declared
 	verbs.All(vaultVerbs(sessions.cliMessages, options.live.Get, consoleSecrets()))
-	verbs.Extend(options.HostCommands)
+	verbs.Add(connectStatusCmd())
 	if err := verbs.AddTo(reg); err != nil {
 		return err
 	}
@@ -117,7 +117,15 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	setupNode, err := setupFamilyNode()
+	if err != nil {
+		return err
+	}
+	pluginNode, err := pluginFamilyNode()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf, setupNode, pluginNode)
 }
 
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {

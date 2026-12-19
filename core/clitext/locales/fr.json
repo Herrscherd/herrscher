@@ -105,6 +105,16 @@
     "other": "modifie l'ensemble des plugins compilés et recompile"
   },
   {
+    "id": "cli.usage.setup.verbs",
+    "description": "Ligne d'aide : le verbe setup check",
+    "other": "donne l'état de chaque section de la configuration, sans rien changer"
+  },
+  {
+    "id": "cli.usage.connect.verbs",
+    "description": "Ligne d'aide : les verbes de connect",
+    "other": "connecte un fournisseur, ou affiche les connexions forge de l'hôte"
+  },
+  {
     "id": "cli.usage.update",
     "description": "Ligne d'aide : update",
     "other": "met à jour chaque plugin non épinglé, recompile et réinstalle"
@@ -9124,6 +9134,16 @@
     "id": "cli.host.fault.connector_prune_target",
     "description": "Error of a connector verb shown to the operator",
     "other": "nomme ce qu'il faut retirer : --session <nom>, ou --gone pour toutes les sessions que le démon ne tient plus"
+  },
+  {
+    "id": "cli.host.fault.host_verb_binary",
+    "description": "Error of a host verb the daemon runs as a child process",
+    "other": "herrscher : ce binaire ne peut pas se nommer lui-même, le démon ne peut donc pas lancer le verbe"
+  },
+  {
+    "id": "cli.host.fault.plugin_module_flag",
+    "description": "Error of a host verb the daemon runs as a child process",
+    "other": "herrscher plugin : un chemin de module ne commence jamais par -"
   },
   {
     "id": "cli.host.fault.connector_agent_missing",

@@ -1,0 +1,153 @@
+package host
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func hostVerbReads() [][]string {
+	return [][]string{setupCheckPath(), {nsPlugin, verbList}}
+}
+
+func pluginChanges() [][]string {
+	return [][]string{
+		{nsPlugin, verbAdd, "example.test/acme/beta"},
+		{nsPlugin, verbRm, "example.test/acme/beta"},
+	}
+}
+
+func TestAViewerReadsTheSetupCheckAndThePluginListWhereTheyAreCalled(t *testing.T) {
+	reg := productionRegistry(t)
+	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:4": "viewer"}), reg)
+	for _, args := range hostVerbReads() {
+		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:4"), args); err != nil {
+			t.Fatalf("a viewer was refused %v through the hub: %v", args, err)
+		}
+		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args)); routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+			t.Fatalf("%v routed as %+v, want an unlocked read run where it is called", args, routing)
+		}
+	}
+}
+
+func TestOnlyAnOperatorAddsOrRemovesAPluginThroughTheMountedLeaves(t *testing.T) {
+	reg := productionRegistry(t)
+	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
+	for _, args := range pluginChanges() {
+		for _, principal := range []string{"chat:1", "chat:2"} {
+			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
+			}
+		}
+		for _, principal := range []string{"chat:3", "chat:4"} {
+			if kind, typed := hubRefusal(contracts.WithPrincipal(context.Background(), principal), h, args); !typed || kind != authz.RefusalNeedsRole {
+				t.Fatalf("%s running %v: refusal = %v, want needs-role", principal, args[:2], kind)
+			}
+		}
+	}
+}
+
+func TestAPluginChangeIsAnUnlockedWriteOnThePluginResource(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, args := range pluginChanges() {
+		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
+		}
+		if facts, _ := reg.Index().Mounted(args[:2]); facts.Resource != pluginResource {
+			t.Fatalf("%v touches %q, want the plugin resource", args[:2], facts.Resource)
+		}
+	}
+}
+
+func sessionAndSteward(t *testing.T) (*hub, *cli.Registry) {
+	t.Helper()
+	reg := productionRegistry(t)
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
+	return authzHubOver(t, st, reg), reg
+}
+
+func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
+	h, _ := sessionAndSteward(t)
+	for _, args := range hostVerbReads() {
+		for _, session := range []string{"revue", "lead"} {
+			if _, err := h.authorize(withSessionPrincipal(context.Background(), session), args); err != nil {
+				t.Fatalf("session %q was refused %v through the hub: %v", session, args, err)
+			}
+		}
+	}
+}
+
+func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *testing.T) {
+	h, reg := sessionAndSteward(t)
+	for _, args := range pluginChanges() {
+		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
+		}
+		request := authz.RequestOf(reg.Index().Verb(args[:2]))
+		request.Principal = authz.SessionPrincipal("revue")
+		if !authz.Escalable(request, authz.Agent()) {
+			t.Fatalf("a session's %v is not put to the operator", args[:2])
+		}
+		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		if err != nil {
+			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
+		}
+		if admitted.session != "lead" || admitted.how != admittedSteward {
+			t.Fatalf("the steward's %v was admitted as %+v, want a steward act announced under its name", args[:2], admitted)
+		}
+	}
+}
+
+func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
+	reg := productionRegistry(t)
+	cases := []struct {
+		path    []string
+		wait    time.Duration
+		verdict bool
+	}{
+		{setupCheckPath(), hostVerbReadWait, true},
+		{[]string{nsPlugin, verbList}, hostVerbReadWait, false},
+		{[]string{nsPlugin, verbAdd}, hostVerbBuildWait, false},
+		{[]string{nsPlugin, verbRm}, hostVerbBuildWait, false},
+	}
+	for _, tc := range cases {
+		facts, mounted := reg.Index().Mounted(tc.path)
+		if !mounted {
+			t.Fatalf("%v is not a mounted leaf", tc.path)
+		}
+		if facts.Wait != tc.wait || facts.Bound != tc.wait || reg.DeclaredBound(tc.path) != tc.wait {
+			t.Fatalf("%v waits %v and is bounded at %v, want both at %v", tc.path, facts.Wait, facts.Bound, tc.wait)
+		}
+		if facts.ExitIsVerdict != tc.verdict {
+			t.Fatalf("%v takes a failed exit with output as a verdict: %t, want %t", tc.path, facts.ExitIsVerdict, tc.verdict)
+		}
+		if !facts.Announced || facts.Self {
+			t.Fatalf("%v is announced %t and self %t, want an announced run on another subject", tc.path, facts.Announced, facts.Self)
+		}
+	}
+}
+
+func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
+	reg := productionRegistry(t)
+	add, remove := mountedLeaf(t, reg, []string{nsPlugin, verbAdd}), mountedLeaf(t, reg, []string{nsPlugin, verbRm})
+	if !slices.Equal(add.Params, remove.Params) {
+		t.Fatalf("plugin rm declares %v, plugin add declares %v, want the same parameters", remove.Params, add.Params)
+	}
+	for _, param := range add.Params {
+		if param.Required {
+			t.Fatalf("plugin add requires %q, want every parameter optional so the module may be named as a word", param.Name)
+		}
+	}
+	if !slices.ContainsFunc(add.Params, func(param contracts.Param) bool {
+		return param.Name == paramModule && param.ValueRequired
+	}) {
+		t.Fatalf("plugin add declares no %s value parameter", paramModule)
+	}
+}

@@ -235,7 +235,7 @@ linters:
       - path: ^core/discovery/tailnet_probe_tls\.go$
         linters: [gosec]
         text: "^G402:"
-      - path: ^(host_verbs|core/host/selftools)\.go$
+      - path: ^core/host/(host_verbs|selftools)\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/internal/agent/agent\.go$

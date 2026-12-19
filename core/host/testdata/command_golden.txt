@@ -1,4 +1,4 @@
-total	217
+total	222
 node	account	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	agent create	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*,soul,mcp,backend,cmd,host,tags
 node	agent delete	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*
@@ -36,7 +36,7 @@ node	config set	read_only=false	access=config/administrer	reach=all=false own=tr
 node	config unset	read_only=false	access=config/administrer	reach=all=false own=true other=false	params=key*
 node	connect login	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	connect logout	read_only=false	access=-	reach=all=false own=true other=false	params=
-node	connect status	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	connect status	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	connection add	read_only=false	access=connection/écrire	reach=all=false own=true other=false	params=ref,owner,default,token,subscription
 node	connection default	read_only=false	access=connection/écrire	reach=all=false own=true other=false	params=ref
 node	connection list	read_only=true	access=-	reach=all=true own=true other=true	params=shared
@@ -94,9 +94,9 @@ node	org usage	read_only=true	access=-	reach=all=false own=true other=false	para
 node	person add	read_only=false	access=person/administrer	reach=all=false own=true other=false	params=id
 node	person link	read_only=false	access=person/administrer	reach=all=false own=true other=false	params=id
 node	person list	read_only=true	access=-	reach=all=false own=true other=false	params=
-node	plugin add	read_only=false	access=-	reach=all=false own=true other=false	params=
-node	plugin list	read_only=false	access=-	reach=all=false own=true other=false	params=
-node	plugin rm	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	plugin add	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,no-build,no_build
+node	plugin list	read_only=true	access=-	reach=all=false own=true other=false	params=
+node	plugin rm	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,no-build,no_build
 node	project abbrev-clear	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*
 node	project abbrev-set	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*,abbrev*
 node	project add	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*,member*,role*
@@ -208,7 +208,7 @@ node	settings describe	read_only=true	access=-	reach=all=false own=true other=fa
 node	settings get	read_only=true	access=-	reach=all=false own=true other=false	params=plugin
 node	settings set	read_only=false	access=settings/administrer	reach=all=false own=true other=false	params=plugin*,key*,value
 node	setup	read_only=false	access=-	reach=all=false own=true other=false	params=
-node	setup check	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	setup check	read_only=true	access=-	reach=all=false own=true other=false	params=probe
 node	skill list	read_only=true	access=-	reach=all=true own=true other=true	params=limit
 node	ui apps delete	read_only=false	access=ui/écrire	reach=all=false own=true other=false	params=id*,if-revision
 node	ui apps get	read_only=true	access=-	reach=all=false own=true other=false	params=id*
@@ -267,7 +267,7 @@ decide	config set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	ope
 decide	config unset	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	connect login	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	connect logout	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	connect status	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	connect status	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	connection add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	connection default	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	connection list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -326,7 +326,7 @@ decide	person add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	ope
 decide	person link	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	person list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	plugin add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	plugin list	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	plugin list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	plugin rm	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	project abbrev-clear	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project abbrev-set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -439,7 +439,7 @@ decide	settings describe	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	
 decide	settings get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	settings set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=refuse:needs-role	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	setup	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	setup check	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	setup check	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	skill list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	ui apps delete	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	ui apps get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -811,8 +811,8 @@ dispatch	connect login	ran=false	restarter=false	forker=false	seed_runtime=false
 usage	connect login	ran=false	en=unknown command "connect login --golden-unknown-flag"	fr=commande inconnue "connect login --golden-unknown-flag"
 dispatch	connect logout	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
 usage	connect logout	ran=false	en=unknown command "connect logout --golden-unknown-flag"	fr=commande inconnue "connect logout --golden-unknown-flag"
-dispatch	connect status	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
-usage	connect status	ran=false	en=unknown command "connect status --golden-unknown-flag"	fr=commande inconnue "connect status --golden-unknown-flag"
+dispatch	connect status	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+usage	connect status	ran=false	en=connect status: unknown flag --golden-unknown-flag	fr=connect status : option inconnue --golden-unknown-flag
 dispatch	connection add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
 usage	connection add	ran=false	en=connection add: unknown flag --golden-unknown-flag	fr=connection add : option inconnue --golden-unknown-flag
 dispatch	connection default	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
@@ -927,12 +927,12 @@ dispatch	person link	ran=true	restarter=true	forker=false	seed_runtime=false	err
 usage	person link	ran=false	en=person link: unknown flag --golden-unknown-flag	fr=person link : option inconnue --golden-unknown-flag
 dispatch	person list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
 usage	person list	ran=false	en=person list: unknown flag --golden-unknown-flag	fr=person list : option inconnue --golden-unknown-flag
-dispatch	plugin add	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
-usage	plugin add	ran=false	en=unknown command "plugin add --golden-unknown-flag"	fr=commande inconnue "plugin add --golden-unknown-flag"
-dispatch	plugin list	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
-usage	plugin list	ran=false	en=unknown command "plugin list --golden-unknown-flag"	fr=commande inconnue "plugin list --golden-unknown-flag"
-dispatch	plugin rm	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
-usage	plugin rm	ran=false	en=unknown command "plugin rm --golden-unknown-flag"	fr=commande inconnue "plugin rm --golden-unknown-flag"
+dispatch	plugin add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+usage	plugin add	ran=false	en=plugin add: unknown flag --golden-unknown-flag	fr=plugin add : option inconnue --golden-unknown-flag
+dispatch	plugin list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+usage	plugin list	ran=false	en=plugin list: unknown flag --golden-unknown-flag	fr=plugin list : option inconnue --golden-unknown-flag
+dispatch	plugin rm	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+usage	plugin rm	ran=false	en=plugin rm: unknown flag --golden-unknown-flag	fr=plugin rm : option inconnue --golden-unknown-flag
 dispatch	project abbrev-clear	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
 usage	project abbrev-clear	ran=false	en=project abbrev-clear: unknown flag --golden-unknown-flag	fr=project abbrev-clear : option inconnue --golden-unknown-flag
 dispatch	project abbrev-set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
@@ -1155,8 +1155,8 @@ dispatch	settings set	ran=false	restarter=false	forker=false	seed_runtime=false	
 usage	settings set	ran=false	en=settings set: unknown flag --golden-unknown-flag	fr=settings set : option inconnue --golden-unknown-flag
 dispatch	setup	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
 usage	setup	ran=false	en=unknown command "setup --golden-unknown-flag"	fr=commande inconnue "setup --golden-unknown-flag"
-dispatch	setup check	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
-usage	setup check	ran=false	en=unknown command "setup check --golden-unknown-flag"	fr=commande inconnue "setup check --golden-unknown-flag"
+dispatch	setup check	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+usage	setup check	ran=false	en=setup check: unknown flag --golden-unknown-flag	fr=setup check : option inconnue --golden-unknown-flag
 dispatch	skill list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
 usage	skill list	ran=false	en=skill list: unknown flag --golden-unknown-flag	fr=skill list : option inconnue --golden-unknown-flag
 dispatch	ui apps delete	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
@@ -1310,8 +1310,8 @@ caller	connect login	device	ran=false	err=host.localizedHostError
 caller	connect logout	session	ran=false	err=cli.renderedError
 caller	connect logout	operator	ran=false	err=cli.renderedError
 caller	connect logout	device	ran=false	err=host.localizedHostError
-caller	connect status	session	ran=false	err=cli.renderedError
-caller	connect status	operator	ran=false	err=cli.renderedError
+caller	connect status	session	ran=true	err=-
+caller	connect status	operator	ran=true	err=-
 caller	connect status	device	ran=false	err=host.localizedHostError
 caller	connection add	session	ran=false	err=host.localizedHostError
 caller	connection add	operator	ran=true	err=-
@@ -1484,14 +1484,14 @@ caller	person link	device	ran=false	err=host.localizedHostError
 caller	person list	session	ran=false	err=host.localizedHostError
 caller	person list	operator	ran=true	err=-
 caller	person list	device	ran=false	err=host.localizedHostError
-caller	plugin add	session	ran=false	err=cli.renderedError
-caller	plugin add	operator	ran=false	err=cli.renderedError
+caller	plugin add	session	ran=false	err=host.localizedHostError
+caller	plugin add	operator	ran=true	err=-
 caller	plugin add	device	ran=false	err=host.localizedHostError
-caller	plugin list	session	ran=false	err=cli.renderedError
-caller	plugin list	operator	ran=false	err=cli.renderedError
+caller	plugin list	session	ran=true	err=-
+caller	plugin list	operator	ran=true	err=-
 caller	plugin list	device	ran=false	err=host.localizedHostError
-caller	plugin rm	session	ran=false	err=cli.renderedError
-caller	plugin rm	operator	ran=false	err=cli.renderedError
+caller	plugin rm	session	ran=false	err=host.localizedHostError
+caller	plugin rm	operator	ran=true	err=-
 caller	plugin rm	device	ran=false	err=host.localizedHostError
 caller	project abbrev-clear	session	ran=false	err=host.localizedHostError
 caller	project abbrev-clear	operator	ran=false	err=cli.renderedError
@@ -1826,8 +1826,8 @@ caller	settings set	device	ran=false	err=host.localizedHostError
 caller	setup	session	ran=false	err=cli.renderedError
 caller	setup	operator	ran=false	err=cli.renderedError
 caller	setup	device	ran=false	err=host.localizedHostError
-caller	setup check	session	ran=false	err=cli.renderedError
-caller	setup check	operator	ran=false	err=cli.renderedError
+caller	setup check	session	ran=true	err=-
+caller	setup check	operator	ran=true	err=-
 caller	setup check	device	ran=false	err=host.localizedHostError
 caller	skill list	session	ran=true	err=-
 caller	skill list	operator	ran=true	err=-
@@ -1966,8 +1966,8 @@ argv	connect login	json=false
 argv	connect login	json=true	--json
 argv	connect logout	json=false	
 argv	connect logout	json=true	--json
-argv	connect status	json=false	
-argv	connect status	json=true	--json
+argv	connect status	json=false	connect status
+argv	connect status	json=true	connect status --json
 argv	connection add	json=false	connection add --ref golden-value --owner golden-value --default golden-value --token golden-value --subscription golden-value
 argv	connection add	json=true	connection add --ref golden-value --owner golden-value --default golden-value --token golden-value --subscription golden-value --json
 argv	connection default	json=false	connection default --ref golden-value
@@ -2082,12 +2082,12 @@ argv	person link	json=false	person link --id golden-value
 argv	person link	json=true	person link --id golden-value --json
 argv	person list	json=false	person list
 argv	person list	json=true	person list --json
-argv	plugin add	json=false	
-argv	plugin add	json=true	--json
-argv	plugin list	json=false	
-argv	plugin list	json=true	--json
-argv	plugin rm	json=false	
-argv	plugin rm	json=true	--json
+argv	plugin add	json=false	plugin add --module golden-value --no-build golden-value --no_build golden-value
+argv	plugin add	json=true	plugin add --module golden-value --no-build golden-value --no_build golden-value --json
+argv	plugin list	json=false	plugin list
+argv	plugin list	json=true	plugin list --json
+argv	plugin rm	json=false	plugin rm --module golden-value --no-build golden-value --no_build golden-value
+argv	plugin rm	json=true	plugin rm --module golden-value --no-build golden-value --no_build golden-value --json
 argv	project abbrev-clear	json=false	project abbrev-clear --project golden-value
 argv	project abbrev-clear	json=true	project abbrev-clear --project golden-value --json
 argv	project abbrev-set	json=false	project abbrev-set --project golden-value --abbrev golden-value
@@ -2310,8 +2310,8 @@ argv	settings set	json=false	settings set --plugin golden-value --key golden-val
 argv	settings set	json=true	settings set --plugin golden-value --key golden-value --value golden-value --json
 argv	setup	json=false	
 argv	setup	json=true	--json
-argv	setup check	json=false	
-argv	setup check	json=true	--json
+argv	setup check	json=false	setup check --probe golden-value
+argv	setup check	json=true	setup check --probe golden-value --json
 argv	skill list	json=false	skill list --limit golden-value
 argv	skill list	json=true	skill list --limit golden-value --json
 argv	ui apps delete	json=false	ui apps delete --id golden-value --if-revision golden-value
@@ -2521,6 +2521,12 @@ shown	org usage	member	masked=false	canary=true
 shown	org usage	range	masked=false	canary=true
 shown	person add	id	masked=false	canary=true
 shown	person link	id	masked=false	canary=true
+shown	plugin add	module	masked=false	canary=true
+shown	plugin add	no-build	masked=false	canary=true
+shown	plugin add	no_build	masked=false	canary=true
+shown	plugin rm	module	masked=false	canary=true
+shown	plugin rm	no-build	masked=false	canary=true
+shown	plugin rm	no_build	masked=false	canary=true
 shown	project abbrev-clear	project	masked=false	canary=true
 shown	project abbrev-set	project	masked=false	canary=true
 shown	project abbrev-set	abbrev	masked=false	canary=true
@@ -2762,6 +2768,7 @@ shown	settings get	plugin	masked=false	canary=true
 shown	settings set	plugin	masked=false	canary=true
 shown	settings set	key	masked=false	canary=true
 shown	settings set	value	masked=true	canary=false
+shown	setup check	probe	masked=false	canary=true
 shown	skill list	limit	masked=false	canary=true
 shown	ui apps delete	id	masked=false	canary=true
 shown	ui apps delete	if-revision	masked=false	canary=true
@@ -2863,7 +2870,6 @@ missing	config unset	en=config unset: missing required --key	fr=config unset : -
 novalue	config unset	key	en=config unset: flag --key needs a value	fr=config unset : l'option --key attend une valeur
 missing	connect login	en=unknown command "connect login"	fr=commande inconnue "connect login"
 missing	connect logout	en=unknown command "connect logout"	fr=commande inconnue "connect logout"
-missing	connect status	en=unknown command "connect status"	fr=commande inconnue "connect status"
 novalue	connection add	ref	en=connection add: flag --ref needs a value	fr=connection add : l'option --ref attend une valeur
 novalue	connection add	owner	en=connection add: flag --owner needs a value	fr=connection add : l'option --owner attend une valeur
 novalue	connection default	ref	en=connection default: flag --ref needs a value	fr=connection default : l'option --ref attend une valeur
@@ -2955,9 +2961,8 @@ novalue	models refresh	state	en=models refresh: flag --state needs a value	fr=mo
 novalue	org invite	role	en=org invite: flag --role needs a value	fr=org invite : l'option --role attend une valeur
 novalue	person add	id	en=person add: flag --id needs a value	fr=person add : l'option --id attend une valeur
 novalue	person link	id	en=person link: flag --id needs a value	fr=person link : l'option --id attend une valeur
-missing	plugin add	en=unknown command "plugin add"	fr=commande inconnue "plugin add"
-missing	plugin list	en=unknown command "plugin list"	fr=commande inconnue "plugin list"
-missing	plugin rm	en=unknown command "plugin rm"	fr=commande inconnue "plugin rm"
+novalue	plugin add	module	en=plugin add: flag --module needs a value	fr=plugin add : l'option --module attend une valeur
+novalue	plugin rm	module	en=plugin rm: flag --module needs a value	fr=plugin rm : l'option --module attend une valeur
 missing	project abbrev-clear	en=project abbrev-clear: missing required --project	fr=project abbrev-clear : --project est obligatoire
 novalue	project abbrev-clear	project	en=project abbrev-clear: flag --project needs a value	fr=project abbrev-clear : l'option --project attend une valeur
 missing	project abbrev-set	en=project abbrev-set: missing required --project	fr=project abbrev-set : --project est obligatoire
@@ -3217,7 +3222,6 @@ missing	settings set	en=settings set: missing required --plugin	fr=settings set 
 novalue	settings set	plugin	en=settings set: flag --plugin needs a value	fr=settings set : l'option --plugin attend une valeur
 novalue	settings set	key	en=settings set: flag --key needs a value	fr=settings set : l'option --key attend une valeur
 missing	setup	en=unknown command "setup"	fr=commande inconnue "setup"
-missing	setup check	en=unknown command "setup check"	fr=commande inconnue "setup check"
 missing	ui apps delete	en=ui apps delete: missing required --id	fr=ui apps delete : --id est obligatoire
 novalue	ui apps delete	id	en=ui apps delete: flag --id needs a value	fr=ui apps delete : l'option --id attend une valeur
 novalue	ui apps delete	if-revision	en=ui apps delete: flag --if-revision needs a value	fr=ui apps delete : l'option --if-revision attend une valeur
@@ -3360,6 +3364,7 @@ help	en	  commands: list every command this daemon dispatches, with its params
 help	en	  config get [--key <key>]: print config.json, or the value at one dotted key
 help	en	  config set --key <key> --value <value>: set one dotted key of config.json, checked as the daemon reads it
 help	en	  config unset --key <key>: remove one dotted key of config.json
+help	en	  connect status: show the forge connections of the host and where each token comes from
 help	en	  connection add [--ref <ref>] [--owner <owner>] [--default] [--token] [--subscription]: declare a connection of a vendor type for an owner, such as `connection add vendor:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type
 help	en	  connection default [--ref <ref>]: make a connection the default of its type
 help	en	  connection list [--shared]: list the connections: identifier, type, owner, source, default and last use; no secret is shown
@@ -3416,6 +3421,9 @@ help	en	  org usage [--member] [--range]: show the calls and spend of an organis
 help	en	  person add [--id <id>]: add a person, a second human the daemon names
 help	en	  person link [--id <id>]: link identities to a person, so the sessions and approvals of those identities are that person's
 help	en	  person list: list the people the daemon knows and the identities each holds
+help	en	  plugin add [--module <module>] [--no-build] [--no_build]: add a module and rebuild the binary from source
+help	en	  plugin list: list the modules compiled into the binary, with their versions
+help	en	  plugin rm [--module <module>] [--no-build] [--no_build]: remove a module and rebuild the binary from source
 help	en	  project abbrev-clear --project <project>: clear the abbreviation of a project
 help	en	  project abbrev-set --project <project> --abbrev <abbrev>: set the short abbreviation of a project, one to three ASCII letters, stored in uppercase
 help	en	  project add --project <project> --member <member> --role <role>: add a person or an organisation to a project with a role
@@ -3524,6 +3532,7 @@ help	en	  set source --path <path>: set the source checkout `service update` bui
 help	en	  settings describe [--plugin <plugin>]: print the settings a plugin declares, with their kind, default and choices, as JSON
 help	en	  settings get [--plugin <plugin>]: print the current value of each setting of a plugin, as JSON; a secret only says whether it is set
 help	en	  settings set --plugin <plugin> --key <key> [--value]: write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start
+help	en	  setup check [--probe]: report each section of the setup as ok, warning, bad or off, without changing anything
 help	en	  skill list [--limit]: list the skills agents wrote for themselves, with their state, approval and last use
 help	en	  ui apps delete --id <id> [--if-revision <if-revision>]: delete an app of the person
 help	en	  ui apps get --id <id>: print one app of the person with its revision: {"revision": ..., "app": ...}
@@ -3577,6 +3586,7 @@ help	fr	  commands: lister toutes les commandes que ce démon route, avec leurs 
 help	fr	  config get [--key <key>]: afficher config.json, ou la valeur d'une clé pointée
 help	fr	  config set --key <key> --value <value>: régler une clé pointée de config.json, vérifiée comme le démon la lit
 help	fr	  config unset --key <key>: retirer une clé pointée de config.json
+help	fr	  connect status: afficher les connexions forge de l'hôte et l'origine de chaque jeton
 help	fr	  connection add [--ref <ref>] [--owner <owner>] [--default] [--token] [--subscription]: déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add fournisseur:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type
 help	fr	  connection default [--ref <ref>]: faire de cette connexion celle par défaut de son type
 help	fr	  connection list [--shared]: lister les connexions : identifiant, type, propriétaire, source, défaut et dernier usage ; aucun secret n’est affiché
@@ -3633,6 +3643,9 @@ help	fr	  org usage [--member] [--range]: afficher les appels et la dépense des
 help	fr	  person add [--id <id>]: ajoute une personne, un second humain que le démon nomme
 help	fr	  person link [--id <id>]: lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne
 help	fr	  person list: liste les personnes connues du démon et les identités de chacune
+help	fr	  plugin add [--module <module>] [--no-build] [--no_build]: ajouter un module et recompiler le binaire depuis les sources
+help	fr	  plugin list: lister les modules compilés dans le binaire, avec leurs versions
+help	fr	  plugin rm [--module <module>] [--no-build] [--no_build]: retirer un module et recompiler le binaire depuis les sources
 help	fr	  project abbrev-clear --project <project>: effacer l'abréviation d'un projet
 help	fr	  project abbrev-set --project <project> --abbrev <abbrev>: régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules
 help	fr	  project add --project <project> --member <member> --role <role>: ajouter une personne ou une organisation à un projet, avec un rôle
@@ -3741,6 +3754,7 @@ help	fr	  set source --path <path>: régler la copie source à partir de laquell
 help	fr	  settings describe [--plugin <plugin>]: afficher les réglages déclarés par un plugin, avec leur type, leur défaut et leurs choix, en JSON
 help	fr	  settings get [--plugin <plugin>]: afficher la valeur courante de chaque réglage d'un plugin, en JSON ; un secret dit seulement s'il est posé
 help	fr	  settings set --plugin <plugin> --key <key> [--value]: écrire un réglage d'un plugin, vérifié contre sa déclaration ; une valeur vide l'efface, et le plugin le lit à son prochain démarrage
+help	fr	  setup check [--probe]: donner l'état de chaque section de la configuration (ok, warning, bad ou off), sans rien changer
 help	fr	  skill list [--limit]: lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage
 help	fr	  ui apps delete --id <id> [--if-revision <if-revision>]: supprime une app de la personne
 help	fr	  ui apps get --id <id>: affiche une app de la personne avec sa révision : {"revision": ..., "app": ...}
@@ -3794,6 +3808,7 @@ specs-json	en	[{"path":["commands"],"help":"list every command this daemon dispa
 specs-json	en	[{"path":["config","get"],"help":"print config.json, or the value at one dotted key","params":[{"Name":"key","Help":"dotted key, such as telemetry.enabled; empty prints the whole file","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["config","set"],"help":"set one dotted key of config.json, checked as the daemon reads it","params":[{"Name":"key","Help":"dotted key, such as compactAt or skills.enabled","Required":true,"ValueRequired":true},{"Name":"value","Help":"the value, as JSON (80, true, [\"a\"]) or as plain text","Required":true,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["config","unset"],"help":"remove one dotted key of config.json","params":[{"Name":"key","Help":"dotted key to remove","Required":true,"ValueRequired":true}],"bound_seconds":60}]
+specs-json	en	[{"path":["connect","status"],"help":"show the forge connections of the host and where each token comes from","bound_seconds":60}]
 specs-json	en	[{"path":["connection","add"],"help":"declare a connection of a vendor type for an owner, such as `connection add vendor:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type","params":[{"Name":"ref","Help":"the connection as type:name, such as vendor:work, as `herrscher connection list` shows it","Required":false,"ValueRequired":true},{"Name":"owner","Help":"the person the connection belongs to; the local person when it is left out","Required":false,"ValueRequired":true},{"Name":"default","Help":"make the new connection the default of its owner and type","Required":false,"ValueRequired":false},{"Name":"token","Help":"read the backend's token from a hidden prompt and store it in the vault, never on the command line","Required":false,"ValueRequired":false},{"Name":"subscription","Help":"declare the connection as a subscription login: its usage is valued at API price and counts toward the caps only when subscriptions are counted","Required":false,"ValueRequired":false}],"bound_seconds":60}]
 specs-json	en	[{"path":["connection","default"],"help":"make a connection the default of its type","params":[{"Name":"ref","Help":"the connection as type:name, such as vendor:work, as `herrscher connection list` shows it","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["connection","list"],"help":"list the connections: identifier, type, owner, source, default and last use; no secret is shown","params":[{"Name":"shared","Help":"list the shares instead of the connections","Required":false,"ValueRequired":false}],"bound_seconds":60}]
@@ -3850,6 +3865,9 @@ specs-json	en	[{"path":["org","usage"],"help":"show the calls and spend of an or
 specs-json	en	[{"path":["person","add"],"help":"add a person, a second human the daemon names","params":[{"Name":"id","Help":"the person's identifier, without spaces, such as sam","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["person","link"],"help":"link identities to a person, so the sessions and approvals of those identities are that person's","params":[{"Name":"id","Help":"the person's identifier, without spaces, such as sam","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["person","list"],"help":"list the people the daemon knows and the identities each holds","bound_seconds":60}]
+specs-json	en	[{"path":["plugin","add"],"help":"add a module and rebuild the binary from source","params":[{"Name":"module","Help":"the module path, optionally with @version","Required":false,"ValueRequired":true},{"Name":"no-build","Help":"edit the module list without rebuilding","Required":false,"ValueRequired":false},{"Name":"no_build","Help":"edit the module list without rebuilding","Required":false,"ValueRequired":false}],"bound_seconds":900}]
+specs-json	en	[{"path":["plugin","list"],"help":"list the modules compiled into the binary, with their versions","bound_seconds":120}]
+specs-json	en	[{"path":["plugin","rm"],"help":"remove a module and rebuild the binary from source","params":[{"Name":"module","Help":"the module path, optionally with @version","Required":false,"ValueRequired":true},{"Name":"no-build","Help":"edit the module list without rebuilding","Required":false,"ValueRequired":false},{"Name":"no_build","Help":"edit the module list without rebuilding","Required":false,"ValueRequired":false}],"bound_seconds":900}]
 specs-json	en	[{"path":["project","abbrev-clear"],"help":"clear the abbreviation of a project","params":[{"Name":"project","Help":"the project that holds the repository","Required":true,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["project","abbrev-set"],"help":"set the short abbreviation of a project, one to three ASCII letters, stored in uppercase","params":[{"Name":"project","Help":"the project that holds the repository","Required":true,"ValueRequired":true},{"Name":"abbrev","Help":"one to three ASCII letters, such as HR or hr","Required":true,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["project","add"],"help":"add a person or an organisation to a project with a role","params":[{"Name":"project","Help":"the project that holds the repository","Required":true,"ValueRequired":true},{"Name":"member","Help":"the person, or the organisation written org:NAME","Required":true,"ValueRequired":true},{"Name":"role","Help":"one of: admin, write, read","Required":true,"ValueRequired":true}],"bound_seconds":60}]
@@ -3958,6 +3976,7 @@ specs-json	en	[{"path":["set","source"],"help":"set the source checkout `service
 specs-json	en	[{"path":["settings","describe"],"help":"print the settings a plugin declares, with their kind, default and choices, as JSON","params":[{"Name":"plugin","Help":"the kind of the plugin whose settings are meant","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["settings","get"],"help":"print the current value of each setting of a plugin, as JSON; a secret only says whether it is set","params":[{"Name":"plugin","Help":"the kind of the plugin whose settings are meant","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["settings","set"],"help":"write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start","params":[{"Name":"plugin","Help":"the kind of the plugin whose settings are meant","Required":true,"ValueRequired":true},{"Name":"key","Help":"the key of the setting, as settings describe shows it","Required":true,"ValueRequired":true},{"Name":"value","Help":"the value to keep, checked against the kind of the setting; a secret goes to the vault and never comes back to a client","Required":false,"ValueRequired":false}],"bound_seconds":60}]
+specs-json	en	[{"path":["setup","check"],"help":"report each section of the setup as ok, warning, bad or off, without changing anything","params":[{"Name":"probe","Help":"also check each account against its service (no sign-in is opened)","Required":false,"ValueRequired":false}],"bound_seconds":120}]
 specs-json	en	[{"path":["skill","list"],"help":"list the skills agents wrote for themselves, with their state, approval and last use","params":[{"Name":"limit","Help":"max rows (default 50)","Required":false,"ValueRequired":false}],"bound_seconds":60}]
 specs-json	en	[{"path":["ui","apps","delete"],"help":"delete an app of the person","params":[{"Name":"id","Help":"The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen","Required":true,"ValueRequired":true},{"Name":"if-revision","Help":"save only if the stored profile still has this revision, the one ui prefs get printed","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	en	[{"path":["ui","apps","get"],"help":"print one app of the person with its revision: {\"revision\": ..., \"app\": ...}","params":[{"Name":"id","Help":"The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen","Required":true,"ValueRequired":true}],"bound_seconds":60}]
@@ -4011,6 +4030,7 @@ specs-json	fr	[{"path":["commands"],"help":"lister toutes les commandes que ce d
 specs-json	fr	[{"path":["config","get"],"help":"afficher config.json, ou la valeur d'une clé pointée","params":[{"Name":"key","Help":"clé pointée, comme telemetry.enabled ; vide affiche tout le fichier","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["config","set"],"help":"régler une clé pointée de config.json, vérifiée comme le démon la lit","params":[{"Name":"key","Help":"clé pointée, comme compactAt ou skills.enabled","Required":true,"ValueRequired":true},{"Name":"value","Help":"la valeur, en JSON (80, true, [\"a\"]) ou en texte brut","Required":true,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["config","unset"],"help":"retirer une clé pointée de config.json","params":[{"Name":"key","Help":"clé pointée à retirer","Required":true,"ValueRequired":true}],"bound_seconds":60}]
+specs-json	fr	[{"path":["connect","status"],"help":"afficher les connexions forge de l'hôte et l'origine de chaque jeton","bound_seconds":60}]
 specs-json	fr	[{"path":["connection","add"],"help":"déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add fournisseur:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type","params":[{"Name":"ref","Help":"la connexion sous la forme type:nom, par exemple fournisseur:travail, telle que `herrscher connection list` l’affiche","Required":false,"ValueRequired":true},{"Name":"owner","Help":"la personne à qui appartient la connexion ; la personne locale quand l’option est omise","Required":false,"ValueRequired":true},{"Name":"default","Help":"faire de la nouvelle connexion le défaut de son propriétaire et de son type","Required":false,"ValueRequired":false},{"Name":"token","Help":"lit le jeton du backend dans une saisie masquée et le range au coffre, jamais sur la ligne de commande","Required":false,"ValueRequired":false},{"Name":"subscription","Help":"déclare la connexion comme un abonnement : son usage est valorisé au prix API et ne compte dans les plafonds que si les abonnements sont comptés","Required":false,"ValueRequired":false}],"bound_seconds":60}]
 specs-json	fr	[{"path":["connection","default"],"help":"faire de cette connexion celle par défaut de son type","params":[{"Name":"ref","Help":"la connexion sous la forme type:nom, par exemple fournisseur:travail, telle que `herrscher connection list` l’affiche","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["connection","list"],"help":"lister les connexions : identifiant, type, propriétaire, source, défaut et dernier usage ; aucun secret n’est affiché","params":[{"Name":"shared","Help":"lister les partages au lieu des connexions","Required":false,"ValueRequired":false}],"bound_seconds":60}]
@@ -4067,6 +4087,9 @@ specs-json	fr	[{"path":["org","usage"],"help":"afficher les appels et la dépens
 specs-json	fr	[{"path":["person","add"],"help":"ajoute une personne, un second humain que le démon nomme","params":[{"Name":"id","Help":"l'identifiant de la personne, sans espace, par exemple sam","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["person","link"],"help":"lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne","params":[{"Name":"id","Help":"l'identifiant de la personne, sans espace, par exemple sam","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["person","list"],"help":"liste les personnes connues du démon et les identités de chacune","bound_seconds":60}]
+specs-json	fr	[{"path":["plugin","add"],"help":"ajouter un module et recompiler le binaire depuis les sources","params":[{"Name":"module","Help":"le chemin du module, avec @version au besoin","Required":false,"ValueRequired":true},{"Name":"no-build","Help":"modifier la liste des modules sans recompiler","Required":false,"ValueRequired":false},{"Name":"no_build","Help":"modifier la liste des modules sans recompiler","Required":false,"ValueRequired":false}],"bound_seconds":900}]
+specs-json	fr	[{"path":["plugin","list"],"help":"lister les modules compilés dans le binaire, avec leurs versions","bound_seconds":120}]
+specs-json	fr	[{"path":["plugin","rm"],"help":"retirer un module et recompiler le binaire depuis les sources","params":[{"Name":"module","Help":"le chemin du module, avec @version au besoin","Required":false,"ValueRequired":true},{"Name":"no-build","Help":"modifier la liste des modules sans recompiler","Required":false,"ValueRequired":false},{"Name":"no_build","Help":"modifier la liste des modules sans recompiler","Required":false,"ValueRequired":false}],"bound_seconds":900}]
 specs-json	fr	[{"path":["project","abbrev-clear"],"help":"effacer l'abréviation d'un projet","params":[{"Name":"project","Help":"le projet qui détient le dépôt","Required":true,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["project","abbrev-set"],"help":"régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules","params":[{"Name":"project","Help":"le projet qui détient le dépôt","Required":true,"ValueRequired":true},{"Name":"abbrev","Help":"d'une à trois lettres ASCII, comme HR ou hr","Required":true,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["project","add"],"help":"ajouter une personne ou une organisation à un projet, avec un rôle","params":[{"Name":"project","Help":"le projet qui détient le dépôt","Required":true,"ValueRequired":true},{"Name":"member","Help":"la personne, ou l'organisation écrite org:NOM","Required":true,"ValueRequired":true},{"Name":"role","Help":"l'un de : admin, write, read","Required":true,"ValueRequired":true}],"bound_seconds":60}]
@@ -4175,6 +4198,7 @@ specs-json	fr	[{"path":["set","source"],"help":"régler la copie source à parti
 specs-json	fr	[{"path":["settings","describe"],"help":"afficher les réglages déclarés par un plugin, avec leur type, leur défaut et leurs choix, en JSON","params":[{"Name":"plugin","Help":"le genre du plugin dont on veut les réglages","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["settings","get"],"help":"afficher la valeur courante de chaque réglage d'un plugin, en JSON ; un secret dit seulement s'il est posé","params":[{"Name":"plugin","Help":"le genre du plugin dont on veut les réglages","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["settings","set"],"help":"écrire un réglage d'un plugin, vérifié contre sa déclaration ; une valeur vide l'efface, et le plugin le lit à son prochain démarrage","params":[{"Name":"plugin","Help":"le genre du plugin dont on veut les réglages","Required":true,"ValueRequired":true},{"Name":"key","Help":"la clé du réglage, telle que settings describe l'affiche","Required":true,"ValueRequired":true},{"Name":"value","Help":"la valeur à garder, vérifiée selon le type du réglage ; un secret part au coffre et ne revient jamais à un client","Required":false,"ValueRequired":false}],"bound_seconds":60}]
+specs-json	fr	[{"path":["setup","check"],"help":"donner l'état de chaque section de la configuration (ok, warning, bad ou off), sans rien changer","params":[{"Name":"probe","Help":"vérifier aussi chaque compte auprès de son service (aucune connexion n'est ouverte)","Required":false,"ValueRequired":false}],"bound_seconds":120}]
 specs-json	fr	[{"path":["skill","list"],"help":"lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage","params":[{"Name":"limit","Help":"nombre maximal de lignes (défaut 50)","Required":false,"ValueRequired":false}],"bound_seconds":60}]
 specs-json	fr	[{"path":["ui","apps","delete"],"help":"supprime une app de la personne","params":[{"Name":"id","Help":"l'identifiant de l'app, en minuscules, chiffres et tirets","Required":true,"ValueRequired":true},{"Name":"if-revision","Help":"n'enregistrer que si le profil gardé a encore cette révision, celle renvoyée par ui prefs get","Required":false,"ValueRequired":true}],"bound_seconds":60}]
 specs-json	fr	[{"path":["ui","apps","get"],"help":"affiche une app de la personne avec sa révision : {\"revision\": ..., \"app\": ...}","params":[{"Name":"id","Help":"l'identifiant de l'app, en minuscules, chiffres et tirets","Required":true,"ValueRequired":true}],"bound_seconds":60}]
@@ -4229,6 +4253,7 @@ exposure	commands	core=false
 exposure	config get	core=true
 exposure	config set	core=false
 exposure	config unset	core=false
+exposure	connect status	core=false
 exposure	connection add	core=false
 exposure	connection default	core=false
 exposure	connection list	core=false
@@ -4285,6 +4310,9 @@ exposure	org usage	core=false
 exposure	person add	core=false
 exposure	person link	core=false
 exposure	person list	core=false
+exposure	plugin add	core=false
+exposure	plugin list	core=false
+exposure	plugin rm	core=false
 exposure	project abbrev-clear	core=false
 exposure	project abbrev-set	core=false
 exposure	project add	core=false
@@ -4393,6 +4421,7 @@ exposure	set source	core=false
 exposure	settings describe	core=false
 exposure	settings get	core=false
 exposure	settings set	core=false
+exposure	setup check	core=false
 exposure	skill list	core=true
 exposure	ui apps delete	core=false
 exposure	ui apps get	core=false

@@ -507,8 +507,7 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 			return h.localized(refusal)
 		}
 	}
-	switch path[0] {
-	case nsConnection:
+	if path[0] == nsConnection {
 		return h.localized(errConnectionNeedsOperator)
 	}
 	return h.refuseUnsafeAnswer(principal, authz.Human(authz.RoleNone), path, input)

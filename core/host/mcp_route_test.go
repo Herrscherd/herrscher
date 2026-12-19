@@ -19,10 +19,10 @@ import (
 func mcpRouteRegistry(t *testing.T, weigh cli.Runner) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	listed := func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.DataResult("listed"), nil
+	headerAnswered := func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("header answered"), nil
 	}
-	if err := mountMCPFamily(reg, mcpRegistry{}, weigh, listed); err != nil {
+	if err := mountMCPFamily(reg, mcpRegistry{}, weigh, headerAnswered); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
 	return reg

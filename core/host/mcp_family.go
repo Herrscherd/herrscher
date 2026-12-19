@@ -23,8 +23,11 @@ func mountMCPFamily(reg *cli.Registry, registry mcpRegistry, weigh, header cli.R
 func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	sessionless := func(leaf contracts.LeafNode) contracts.LeafNode {
+		return leaf.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(mcpResource)
+	}
 	ownerOnly := func(leaf contracts.LeafNode) contracts.LeafNode {
-		return leaf.Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(mcpResource)
+		return sessionless(leaf).Role(contracts.RoleOwner)
 	}
 	node := contracts.Family(
 		name(nsMCP), contracts.RoleOperator,
@@ -47,7 +50,7 @@ func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.Fa
 			ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
 			ValueParam(paramSession, clitext.CmdParamMCPSession, false).
 			Param(paramMCPDefault, clitext.CmdParamMCPDefault, false),
-		contracts.Leaf(name(verbMCPHeader), contracts.EffectAdmin, header).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(mcpResource).
+		sessionless(contracts.Leaf(name(verbMCPHeader), contracts.EffectAdmin, header)).
 			ValueParam(paramSession, clitext.CmdParamMCPHeaderSession, true).
 			SessionParam(paramSession).
 			ValueParam(paramName, clitext.CmdParamMCPName, true).

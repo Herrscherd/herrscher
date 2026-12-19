@@ -90,6 +90,9 @@ func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandid
 			repos[manager.RepoFor(workspace, sess.RepoName())] = true
 		}
 	}
+	for _, repo := range projectRepoPaths(store) {
+		repos[repo] = true
+	}
 	for repo := range repos {
 		orphans, err := orphanWorktrees(repo, instanceID, linked)
 		if err != nil {
@@ -98,6 +101,23 @@ func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandid
 		candidates = append(candidates, orphans...)
 	}
 	return candidates, nil
+}
+
+func projectRepoPaths(store *state.State) []string {
+	workspace := store.WorkspaceRoot()
+	if workspace == "" {
+		return nil
+	}
+	var paths []string
+	projects := store.SnapshotProjects()
+	for index := range projects {
+		project := &projects[index]
+		paths = append(paths, manager.RepoFor(workspace, project.Name))
+		for _, repo := range project.Repos {
+			paths = append(paths, manager.RepoFor(workspace, repo))
+		}
+	}
+	return paths
 }
 
 func repoOfSessionWorktree(path string) string {

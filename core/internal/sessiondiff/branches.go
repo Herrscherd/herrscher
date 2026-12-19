@@ -3,6 +3,7 @@ package sessiondiff
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -34,16 +35,32 @@ func (b LocalBranch) IsMerged() bool {
 	return b.Compared && b.Ahead == 0
 }
 
+const (
+	localRefPrefix   = "refs/heads/"
+	remoteRefPrefix  = "refs/remotes/"
+	originHeadSuffix = "/HEAD"
+)
+
 // LocalBranches returns up to maxLocalBranches local branches of the repository at dir, most recently committed first, each compared with base when base resolves to a commit, and whether the list was truncated.
 func LocalBranches(ctx context.Context, dir, base string) ([]LocalBranch, bool, error) {
-	return localBranches(ctx, dir, base, aheadBehindAtom)
+	return localBranches(ctx, dir, base, localRefPrefix, aheadBehindAtom)
 }
 
-func localBranches(ctx context.Context, dir, base string, atom func(string) string) ([]LocalBranch, bool, error) {
+// RemoteBranches returns up to maxLocalBranches remote-tracking branches of the repository at dir, the symbolic HEAD of each remote left out, each compared with base like LocalBranches, and whether the list was truncated.
+func RemoteBranches(ctx context.Context, dir, base string) ([]LocalBranch, bool, error) {
+	branches, truncated, err := localBranches(ctx, dir, base, remoteRefPrefix, aheadBehindAtom)
+	return slices.DeleteFunc(branches, isSymbolicHead), truncated, err
+}
+
+func isSymbolicHead(branch LocalBranch) bool {
+	return strings.HasSuffix(branch.Name, originHeadSuffix)
+}
+
+func localBranches(ctx context.Context, dir, base, prefix string, atom func(string) string) ([]LocalBranch, bool, error) {
 	commit, resolved := resolveCommit(ctx, dir, base)
-	branches, truncated, err := listBranches(ctx, dir, commit, resolved, atom)
+	branches, truncated, err := listBranches(ctx, dir, prefix, commit, resolved, atom)
 	if err != nil && resolved {
-		branches, truncated, err = listBranchesByRevList(ctx, dir, commit)
+		branches, truncated, err = listBranchesByRevList(ctx, dir, prefix, commit)
 	}
 	return branches, truncated, err
 }
@@ -72,14 +89,14 @@ func resolveCommit(ctx context.Context, dir, base string) (string, bool) {
 	return commit, true
 }
 
-func listBranches(ctx context.Context, dir, commit string, compared bool, atom func(string) string) ([]LocalBranch, bool, error) {
+func listBranches(ctx context.Context, dir, prefix, commit string, compared bool, atom func(string) string) ([]LocalBranch, bool, error) {
 	format := "%(refname:lstrip=2)" + branchFieldSeparator + "%(committerdate:unix)"
 	if compared {
 		format += branchFieldSeparator + atom(commit)
 	}
 	out, err := gitRaw(ctx, dir, "for-each-ref",
 		"--sort=refname", "--sort=-committerdate", "--count="+strconv.Itoa(maxLocalBranches+1),
-		"--format="+format, "refs/heads/")
+		"--format="+format, prefix)
 	if err != nil {
 		return nil, false, err
 	}
@@ -99,13 +116,13 @@ func listBranches(ctx context.Context, dir, commit string, compared bool, atom f
 	return branches, truncated, nil
 }
 
-func listBranchesByRevList(ctx context.Context, dir, commit string) ([]LocalBranch, bool, error) {
-	branches, truncated, err := listBranches(ctx, dir, "", false, aheadBehindAtom)
+func listBranchesByRevList(ctx context.Context, dir, prefix, commit string) ([]LocalBranch, bool, error) {
+	branches, truncated, err := listBranches(ctx, dir, prefix, "", false, aheadBehindAtom)
 	if err != nil {
 		return nil, false, err
 	}
 	for index := range branches {
-		ahead, behind, err := countDistance(ctx, dir, commit, "refs/heads/"+branches[index].Name)
+		ahead, behind, err := countDistance(ctx, dir, commit, prefix+branches[index].Name)
 		if err != nil {
 			return nil, false, err
 		}

@@ -427,6 +427,48 @@ not refuse a branch checked out by a worktree created in the gap between the
 check and the delete, so the checked-out test is made just before the delete and
 is not atomic with it.
 
+## Inventory and cleanup without a session
+
+`herrscher worktree branches` also answers `remote`, the remote-tracking branches
+of the repository (`origin/main`, `origin/feat/x`), each with `name`,
+`lastCommit`, `ahead`, `behind` and `merged` against the default. The symbolic
+`origin/HEAD` is left out, `remoteTruncated` is true past 500 branches, and
+`remote` is an empty array when the repository has no remote. Each `local` entry
+carries `session`: the name of the live session whose worktree has that branch
+checked out, or `null`. Archived sessions and sessions run on another host do not
+count.
+
+`herrscher worktree attach --project=<name> --branch=<name> --json` checks out an
+existing local branch in a new worktree under
+`.herrscher-sessions/<instance>/<branch>`, with `/` replaced by `-`, and no
+session behind it. It answers `{"branch": "<name>", "path": "<path>"}` and needs
+write access to the project folder. `worktree list` then shows that worktree with
+`session` at `null`. The command refuses a name that is not a valid branch and a
+branch that is not a local branch of the repository. Git refuses a branch that a
+worktree already has checked out.
+
+`herrscher worktree prune-merged --project=<name> [--repo=<name>] [--confirm=<fingerprint>] --json`
+deletes the local branches already merged into the default. It is an admin verb:
+an owner or an operator runs it, a member or a viewer is refused, and an agent
+session is refused as a session acting alone. Without `--confirm`
+it deletes nothing and answers `candidates` (each with `name` and `commit`) and
+`fingerprint`, a digest of the base and of that list. With `--confirm` equal to
+the fingerprint, it deletes each candidate at the commit it listed, so a branch
+that moved in between is kept and reported as not deleted. It never deletes the
+default branch, a branch checked out in any worktree, or a branch of a live
+session. A stale or wrong fingerprint is refused, with the current one named, and
+nothing is deleted. Remote branches are never deleted.
+
+`herrscher forge issues --project=<name> [--repo=<name>] --json` lists the open
+issues of the project's repository, read through the forge of its `origin` remote
+with no session. Pull requests are left out. The answer is
+`{"issues": [...], "truncated": <bool>}`. `herrscher forge pulls` takes the same
+parameters and answers `{"pullRequests": [...], "truncated": <bool>}`, each entry
+with `number`, `title`, `url`, `head`, `base`, `draft` and `author`. It goes
+through the forge's pull request listing port. A forge plugin that does not
+implement that port answers a refusal that it cannot list pull requests yet.
+Both listings are readable by the interface.
+
 ## The transcript of a session
 
 `herrscher session log --name <session> --json` returns the newest entries of the session's transcript in file order, oldest first, as a JSON array. The entries of a session are capped at 200 by default, and `--limit` gives another cap.

@@ -50,30 +50,44 @@ func TestPruneMergedIsRefusedToStewardsAndSessions(t *testing.T) {
 
 func TestPruneMergedKeepsABranchAttachedInTheGapBeforeItsDelete(t *testing.T) {
 	repo, _ := pruneFixture(t)
-	dry, _, err := pruneMerged(t.Context(), repo, "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	candidate := pruneCandidate{Name: "merged", Commit: gitOut(t, repo, "rev-parse", "merged")}
 	gap := filepath.Join(t.TempDir(), "gap")
-	view, key, err := pruneMerged(t.Context(), repo, dry.Fingerprint, func(name string) {
-		if name == "merged" {
-			gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
-		}
-	})
-	if err != nil || key != "" {
-		t.Fatalf("confirmed prune answered key %q, %v", key, err)
+	gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
+	moved, err := pruneDelete(t.Context(), repo, candidate)
+	if err != nil || moved {
+		t.Fatalf("delete answered moved=%v, err=%v", moved, err)
 	}
-	if len(view.Deleted) != 0 {
-		t.Fatalf("deleted = %v, want nothing: the branch is checked out in the gap", view.Deleted)
+	reason, err := pruneSettle(t.Context(), repo, candidate)
+	if err != nil || reason != keptCheckedOut {
+		t.Fatalf("settle answered %q, %v; want merged kept as checked out", reason, err)
 	}
 	if !hasLocalBranch(t, repo, "merged") {
-		t.Fatal("the branch checked out in the gap was deleted, leaving its worktree without a branch")
+		t.Fatal("the branch checked out in the gap was not restored, leaving its worktree without a branch")
 	}
 	if head := gitOut(t, gap, "rev-parse", "--abbrev-ref", "HEAD"); head != "merged" {
 		t.Fatalf("the worktree in the gap has HEAD %q, want merged", head)
 	}
-	if len(view.Kept) != 1 || view.Kept[0].Name != "merged" || view.Kept[0].Reason != keptCheckedOut {
-		t.Fatalf("kept = %+v, want merged kept as checked out", view.Kept)
+}
+
+func TestPruneGapCommitSurvivesTheSettle(t *testing.T) {
+	repo, _ := pruneFixture(t)
+	candidate := pruneCandidate{Name: "merged", Commit: gitOut(t, repo, "rev-parse", "merged")}
+	gap := filepath.Join(t.TempDir(), "gap")
+	gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
+	if moved, err := pruneDelete(t.Context(), repo, candidate); err != nil || moved {
+		t.Fatalf("delete answered moved=%v, err=%v", moved, err)
+	}
+	gitIn(t.Context(), t, gap, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "made in the gap")
+	gapCommit := gitOut(t, repo, "rev-parse", "refs/heads/merged")
+	if gapCommit == candidate.Commit {
+		t.Fatal("the commit made in the gap did not move the branch")
+	}
+	reason, err := pruneSettle(t.Context(), repo, candidate)
+	if err != nil || reason != keptCheckedOut {
+		t.Fatalf("settle answered %q, %v; want merged kept as checked out", reason, err)
+	}
+	if got := gitOut(t, repo, "rev-parse", "refs/heads/merged"); got != gapCommit {
+		t.Fatalf("refs/heads/merged = %s after the settle, want the commit made in the gap %s: that commit is no longer reachable", got, gapCommit)
 	}
 }
 

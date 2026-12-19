@@ -468,11 +468,14 @@ listing is refused, and nothing is deleted, because the branches past the bound
 would be missed without any sign.
 
 Each candidate is deleted only while it still points to the commit listed. A
-branch that moved, or that a worktree checked out in the gap between the check and
-the delete, is not lost: a branch a worktree checked out in the gap is restored at
-its commit, so that worktree keeps a valid `HEAD`. Every branch the confirmed call
-keeps is reported in `kept` with a `reason`: `moved` when it changed since the
-listing, `checked_out` when a worktree had it checked out. The answer is
+branch that moved between the listing and the delete is kept and reported as
+`moved`. A branch that a worktree checked out in the gap between the check and
+the delete is restored at its listed commit, so that the worktree keeps a valid
+`HEAD`, but only while no branch of that name exists. When a commit made in the
+gap already recreated the branch, that commit is left in place: nothing is
+overwritten, and the branch is reported as `checked_out` in `kept`. Every branch
+the confirmed call keeps is reported in `kept` with a `reason`: `moved` when it
+changed since the listing, `checked_out` when a worktree had it checked out. The answer is
 `{"project", "repo", "base", "fingerprint", "truncated", "candidates", "deleted", "kept"}`.
 
 `herrscher forge issues --project=<name> [--repo=<name>] --json` lists the open

@@ -1,9 +1,23 @@
 package sessiondiff
 
-import "context"
+import (
+	"context"
+	"errors"
+	"strings"
+)
 
-// RestoreBranch points the local branch name back at commit, for a branch DeleteBranch removed while a worktree checked it out in the gap before the delete.
+// ErrBranchExists reports that RestoreBranch found a branch of that name already in place, and left it unchanged.
+var ErrBranchExists = errors.New("branch exists")
+
+// RestoreBranch creates the local branch name at commit only while no branch of that name exists: a branch that a commit made in the meantime recreated is never overwritten, and ErrBranchExists reports it.
 func RestoreBranch(ctx context.Context, dir, name, commit string) error {
-	_, err := gitRaw(ctx, dir, "update-ref", "refs/heads/"+name, commit)
+	ref := "refs/heads/" + name
+	_, err := gitRaw(ctx, dir, "update-ref", ref, commit, strings.Repeat("0", len(commit)))
+	if err == nil {
+		return nil
+	}
+	if _, exists := resolveCommit(ctx, dir, ref); exists {
+		return ErrBranchExists
+	}
 	return err
 }

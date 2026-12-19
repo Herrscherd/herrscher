@@ -54,7 +54,7 @@ func worktreePruneLeaf(name contracts.Name, messages *clitext.Messages, lang lan
 		if refusal.key != "" {
 			return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
 		}
-		view, key, err := pruneMerged(ctx, dir, strings.TrimSpace(input.Get(paramConfirm)), nil)
+		view, key, err := pruneMerged(ctx, dir, strings.TrimSpace(input.Get(paramConfirm)))
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -77,7 +77,7 @@ func worktreePruneLeaf(name contracts.Name, messages *clitext.Messages, lang lan
 		ValueParam(paramConfirm, clitext.CmdParamWorktreePruneConfirm, false)
 }
 
-func pruneMerged(ctx context.Context, dir, confirm string, beforeDelete func(string)) (worktreePruneView, clitext.Key, error) {
+func pruneMerged(ctx context.Context, dir, confirm string) (worktreePruneView, clitext.Key, error) {
 	base, err := sessiondiff.ResolveBase(ctx, dir)
 	if errors.Is(err, sessiondiff.ErrNoBase) {
 		return worktreePruneView{}, clitext.WorktreeDeleteBranchNoBase, nil
@@ -109,7 +109,7 @@ func pruneMerged(ctx context.Context, dir, confirm string, beforeDelete func(str
 	if confirm != view.Fingerprint {
 		return view, clitext.WorktreePruneUnconfirmed, nil
 	}
-	if err := deleteCandidates(ctx, dir, candidates, &view, beforeDelete); err != nil {
+	if err := deleteCandidates(ctx, dir, candidates, &view); err != nil {
 		return view, "", err
 	}
 	return view, "", nil
@@ -153,9 +153,9 @@ func keptBranches(ctx context.Context, dir, base string) (map[string]bool, error
 	return kept, nil
 }
 
-func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandidate, view *worktreePruneView, beforeDelete func(string)) error {
+func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandidate, view *worktreePruneView) error {
 	for _, candidate := range candidates {
-		reason, err := deleteCandidate(ctx, dir, candidate, beforeDelete)
+		reason, err := deleteCandidate(ctx, dir, candidate)
 		if err != nil {
 			return err
 		}
@@ -168,26 +168,39 @@ func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandida
 	return nil
 }
 
-func deleteCandidate(ctx context.Context, dir string, candidate pruneCandidate, beforeDelete func(string)) (string, error) {
+func deleteCandidate(ctx context.Context, dir string, candidate pruneCandidate) (string, error) {
 	checked, err := checkedOutAt(ctx, dir, candidate.Name)
 	if err != nil || checked {
 		return keptCheckedOut, err
 	}
-	if beforeDelete != nil {
-		beforeDelete(candidate.Name)
-	}
-	err = sessiondiff.DeleteBranch(ctx, dir, candidate.Name, candidate.Commit)
-	if errors.Is(err, sessiondiff.ErrBranchMoved) {
-		return keptMoved, nil
-	}
+	moved, err := pruneDelete(ctx, dir, candidate)
 	if err != nil {
 		return "", err
 	}
-	checked, err = checkedOutAt(ctx, dir, candidate.Name)
+	if moved {
+		return keptMoved, nil
+	}
+	return pruneSettle(ctx, dir, candidate)
+}
+
+func pruneDelete(ctx context.Context, dir string, candidate pruneCandidate) (bool, error) {
+	err := sessiondiff.DeleteBranch(ctx, dir, candidate.Name, candidate.Commit)
+	if errors.Is(err, sessiondiff.ErrBranchMoved) {
+		return true, nil
+	}
+	return false, err
+}
+
+func pruneSettle(ctx context.Context, dir string, candidate pruneCandidate) (string, error) {
+	checked, err := checkedOutAt(ctx, dir, candidate.Name)
 	if err != nil || !checked {
 		return "", err
 	}
-	return keptCheckedOut, sessiondiff.RestoreBranch(ctx, dir, candidate.Name, candidate.Commit)
+	err = sessiondiff.RestoreBranch(ctx, dir, candidate.Name, candidate.Commit)
+	if errors.Is(err, sessiondiff.ErrBranchExists) {
+		return keptCheckedOut, nil
+	}
+	return keptCheckedOut, err
 }
 
 func checkedOutAt(ctx context.Context, dir, name string) (bool, error) {

@@ -18,6 +18,7 @@ const (
 	HostDeviceRouteLocal             = "cli.host.device.route_local"
 	HostDeviceRouteTailnet           = "cli.host.device.route_tailnet"
 	HostDevicePending                = "cli.host.device.pending"
+	HostDeviceRoleUngrantable        = "cli.host.device.role_ungrantable"
 	HostDeviceStatusActive           = "cli.host.device.status_active"
 	HostDeviceStatusExpired          = "cli.host.device.status_expired"
 	HostDeviceStatusRevoked          = "cli.host.device.status_revoked"
@@ -98,6 +99,7 @@ func deviceKeys() map[Key][]string {
 		HostDeviceRouteLocal:             nil,
 		HostDeviceRouteTailnet:           {ParamNode, ParamLogin},
 		HostDevicePending:                {ParamName, ParamRole, ParamFingerprint},
+		HostDeviceRoleUngrantable:        nil,
 		HostDeviceStatusActive:           nil,
 		HostDeviceStatusExpired:          nil,
 		HostDeviceStatusRevoked:          nil,

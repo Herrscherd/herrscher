@@ -6,6 +6,9 @@ const (
 	AuthzRoleNotSessionHolder  = "cli.authz.role.not_session_holder"
 	AuthzRoleSessionCannotHold = "cli.authz.role.session_cannot_hold"
 	AuthzRoleNotGrantable      = "cli.authz.role.not_grantable"
+	AuthzRoleGrantRequired     = "cli.authz.role.grant_required"
+	AuthzRoleGrantUnknown      = "cli.authz.role.grant_unknown"
+	AuthzRoleGrantSession      = "cli.authz.role.grant_session"
 )
 
 func authzKeys() map[Key][]string {
@@ -14,5 +17,8 @@ func authzKeys() map[Key][]string {
 		AuthzRoleNotSessionHolder:  {ParamName},
 		AuthzRoleSessionCannotHold: {ParamName},
 		AuthzRoleNotGrantable:      {ParamName},
+		AuthzRoleGrantRequired:     {ParamChoices},
+		AuthzRoleGrantUnknown:      {ParamName, ParamChoices},
+		AuthzRoleGrantSession:      {ParamPrincipal},
 	}
 }

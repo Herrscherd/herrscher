@@ -467,6 +467,9 @@ func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error 
 	if journal, journaled := errors.AsType[*connectors.JournalError](err); journaled {
 		return v.messages.CausedFailure(lang, journal.Cause, journal.Key(), nil)
 	}
+	if stalled, found := errors.AsType[*connectors.ForgetStalledError](err); found {
+		return v.messages.CausedFailure(lang, stalled.Cause, clitext.HostFaultConnectorForgetStalled, nil)
+	}
 	var keyed localized.Keyed
 	if !errors.As(err, &keyed) {
 		return err
@@ -781,7 +784,7 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 			text := v.text(ctx, clitext.HostFaultConnectorRevocationUnconfirmed, clitext.Params{clitext.ParamInstance: instance})
 			return contracts.Result{}, localizedHostError{text: text, cause: err}
 		}
-		return contracts.Result{}, err
+		return contracts.Result{}, v.localizedFailure(ctx, err)
 	}
 	for _, key := range v.retained.dropInstance(ctx, instance) {
 		v.warnStuck(v.notices, sessionNames(v.store), key)

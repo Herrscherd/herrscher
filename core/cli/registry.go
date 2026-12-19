@@ -705,10 +705,8 @@ func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
 	if _, phrased := errors.AsType[PhrasedError](err); phrased {
 		return err
 	}
-	if _, rendered := errors.AsType[*localized.Error](err); !rendered {
-		if keyed, found := errors.AsType[localized.Keyed](err); found {
-			return localizeKeyed(messages, err, keyed, orEnglish(lang))
-		}
+	if keyed, isKeyed := clitext.RootKeyed(err); isKeyed {
+		return localizeKeyed(messages, err, keyed, orEnglish(lang))
 	}
 	var noticed contracts.NoticeError
 	if err == nil || !errors.As(err, &noticed) {

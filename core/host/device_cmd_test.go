@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -32,12 +33,17 @@ func deviceRegistry(t *testing.T) (*cli.Registry, *state.State) {
 
 func deviceRegistryListening(t *testing.T, listening func() (bool, error)) (*cli.Registry, *state.State) {
 	t.Helper()
+	return deviceRegistryIn(t, i18n.English, listening)
+}
+
+func deviceRegistryIn(t *testing.T, lang i18n.Language, listening func() (bool, error)) (*cli.Registry, *state.State) {
+	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listening, nil); err != nil {
+	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(lang), st, time.Now, listening, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
@@ -154,10 +160,35 @@ func TestASecondPairingWindowIsRefused(t *testing.T) {
 	}
 }
 
-func TestPairRefusesARoleThatIsNotGrantable(t *testing.T) {
-	reg, _ := deviceRegistry(t)
-	if _, err := dispatchDevice(t, reg, "device", "pair", "--role", "agent"); !errors.Is(err, devices.ErrUngrantableRole) {
-		t.Fatalf("pair --role agent = %v, want ErrUngrantableRole", err)
+func deviceFrenchRefusal(t *testing.T) string {
+	t.Helper()
+	text, err := clitext.Text(i18n.French, clitext.HostDeviceRoleUngrantable, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return text
+}
+
+func TestPairRefusesARoleThatIsNotGrantableWithItsReason(t *testing.T) {
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{"English", i18n.English, `a device can only be given a role herrscher grants: unknown role: "archduke"`},
+		{"French", i18n.French, deviceFrenchRefusal(t) + ` : rôle inconnu : "archduke"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reg, _ := deviceRegistryIn(t, tc.lang, listeningDevices)
+			_, err := dispatchDevice(t, reg, "device", "pair", "--role", "archduke")
+			if !errors.Is(err, authz.ErrUnknownRole) {
+				t.Fatalf("pair --role archduke = %v, want errors.Is ErrUnknownRole", err)
+			}
+			if err.Error() != tc.want {
+				t.Fatalf("pair --role archduke = %q, want %q", err.Error(), tc.want)
+			}
+		})
 	}
 }
 

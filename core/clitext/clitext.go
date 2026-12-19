@@ -465,7 +465,18 @@ func (m *Messages) renderCause(lang i18n.Language, cause error) string {
 			return text
 		}
 	}
+	if keyed, found := RootKeyed(cause); found {
+		if text, err := m.Text(lang, keyed.MessageKey(), keyed.MessageParams()); err == nil {
+			return text
+		}
+	}
 	return cause.Error()
+}
+
+// RootKeyed reports whether err itself, not an error it wraps, carries a catalog key.
+func RootKeyed(err error) (localized.Keyed, bool) {
+	keyed, found := any(err).(localized.Keyed)
+	return keyed, found
 }
 
 // Text renders key in lang with params against a catalog built for this call.

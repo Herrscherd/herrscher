@@ -12395,5 +12395,25 @@
     "id": "cli.authz.role.not_grantable",
     "description": "Refusal of a role stored for a person that no one can be granted",
     "other": "rôle inconnu : \"{{.Name}}\" n'est pas attribuable"
+  },
+  {
+    "id": "cli.authz.role.grant_required",
+    "description": "Refusal of a role grant that names no role, listing the roles that can be granted",
+    "other": "nommez un rôle : l'un de {{.Choices}}"
+  },
+  {
+    "id": "cli.authz.role.grant_unknown",
+    "description": "Refusal of a role grant that names a role herrscher cannot grant, listing the roles that can be granted",
+    "other": "rôle inconnu : \"{{.Name}}\", accordez l'un de {{.Choices}}"
+  },
+  {
+    "id": "cli.authz.role.grant_session",
+    "description": "Refusal of a role grant to a session, which can only hold the one role a session may be granted",
+    "other": "{{.Principal}} est une session : elle est `agent`, et le seul rôle qu'on peut lui accorder est `steward`"
+  },
+  {
+    "id": "cli.host.device.role_ungrantable",
+    "description": "Refusal of a device pairing that names a role a device cannot be given, followed by the cause",
+    "other": "un appareil ne peut recevoir qu'un rôle que herrscher accorde"
   }
 ]

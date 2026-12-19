@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -107,7 +106,7 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	if role := strings.TrimSpace(input.Get("role")); role != "" {
 		parsed, err := authz.ParseRole(role)
 		if err != nil {
-			return "", fmt.Errorf("%w: %w", devices.ErrUngrantableRole, err)
+			return "", v.cliMessages.CausedFailure(lang, err, clitext.HostDeviceRoleUngrantable, nil)
 		}
 		grantedRole = parsed
 	}

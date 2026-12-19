@@ -289,7 +289,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 
 func openTurnFromElsewhere(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	f.driver.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}, origin: contracts.Conversation{Gateway: "elsewhere"}}
+	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}, origin: contracts.Conversation{Gateway: "elsewhere"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}

@@ -1,0 +1,30 @@
+package clitext
+
+const (
+	CmdParamQueueID   = "cli.help.param.queue.id"
+	CmdParamQueueText = "cli.help.param.queue.text"
+
+	HostFaultQueueNotWaiting = "cli.host.fault.queue_not_waiting"
+	HostFaultQueueSeedDrop   = "cli.host.fault.queue_seed_drop"
+
+	QueueListEmpty    = "cli.queue.list.empty"
+	QueueListRow      = "cli.queue.list.row"
+	QueueDropped      = "cli.queue.dropped"
+	QueueEdited       = "cli.queue.edited"
+	ParamQueueAuthor  = "Author"
+	ParamQueuePreview = "Preview"
+	ParamQueueAttach  = "Attachments"
+)
+
+func queueKeys() map[Key][]string {
+	return map[Key][]string{
+		CmdParamQueueID:          nil,
+		CmdParamQueueText:        nil,
+		HostFaultQueueNotWaiting: {ParamID},
+		HostFaultQueueSeedDrop:   nil,
+		QueueListEmpty:           {ParamName},
+		QueueListRow:             {ParamID, ParamQueueAuthor, ParamOrigin, ParamWhen, ParamQueuePreview, ParamQueueAttach},
+		QueueDropped:             {ParamID, ParamName},
+		QueueEdited:              {ParamID, ParamName},
+	}
+}

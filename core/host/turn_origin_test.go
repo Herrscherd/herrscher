@@ -123,24 +123,22 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	if _, err := reg.Dispatch(WithLocalOperator(ctx), []string{"session", "send", "--name", "s1", "--text", "reprends ici", "--origin", "terminal"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.origin.Gateway != "terminal" {
 			t.Fatalf("queued origin = %+v, want the terminal it was typed in", q.origin)
 		}
-	default:
+	} else {
 		t.Fatal("session send queued nothing")
 	}
 
 	if _, err := reg.Dispatch(ctx, []string{"session", "send", "--name", "s1", "--text", "vas-y"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.origin.Gateway != "" {
 			t.Fatalf("queued origin = %+v, want none claimed", q.origin)
 		}
-	default:
+	} else {
 		t.Fatal("session send queued nothing")
 	}
 }

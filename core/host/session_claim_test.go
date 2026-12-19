@@ -31,11 +31,11 @@ func TestClaimIdleRefusesASessionWithATurnOrAQueuedMessage(t *testing.T) {
 	}
 	driver.releaseTurn()
 
-	driver.queue <- queued{}
+	driver.queue.push(t.Context(), queued{}, nil)
 	if _, ok := sessions.claimIdle("s1"); ok {
 		t.Fatal("a session with a queued message must not be claimable")
 	}
-	<-driver.queue
+	driver.queue.take()
 
 	if _, ok := sessions.claimIdle("absente"); !ok {
 		t.Fatal("a session without a running driver has nothing to race with")
@@ -53,7 +53,7 @@ func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 	defer release()
 	pumpCtx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	driver.queue <- queued{}
+	driver.queue.push(t.Context(), queued{}, nil)
 	go func() {
 		driver.pump(pumpCtx)
 		close(done)

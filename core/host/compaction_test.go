@@ -177,7 +177,7 @@ func expectNoFrame(t *testing.T, f *compactFixture) {
 
 func openTurn(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	f.driver.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}
+	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -243,7 +243,7 @@ func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
-	f.driver.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}
+	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -402,8 +402,8 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 }
 
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
-	queue := make(chan queued, 1)
-	queue <- queued{ev: contracts.Event{T: eventwire.EventInput}}
+	queue := newInputQueue(1)
+	queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput}}, nil)
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
 	first := make(chan [2]bool, 1)
 	registered := make(chan struct{})
@@ -424,7 +424,7 @@ func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	if got := <-first; got[0] || got[1] {
 		t.Fatalf("first request = merged %t accepted %t, want refused", got[0], got[1])
 	}
-	if n := len(queue); n != 1 {
+	if n := queue.pending(); n != 1 {
 		t.Fatalf("queue holds %d items, want only the filler", n)
 	}
 }
@@ -453,7 +453,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	openTurn(t, f, 150_000)
 	expectNoFrame(t, f)
 	percent.Store(50)
-	f.driver.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}}
+	f.driver.queue.push(t.Context(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}}, nil)
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}

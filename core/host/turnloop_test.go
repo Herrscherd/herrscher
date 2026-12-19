@@ -366,12 +366,11 @@ func TestSeedEnqueuesInput(t *testing.T) {
 	if !sessionTab.Seed("beta", "finir le module") {
 		t.Fatal("Seed should return true for a live session")
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Text != "finir le module" || q.ev.Who != "handoff" {
 			t.Fatalf("unexpected frame: %+v", q.ev)
 		}
-	default:
+	} else {
 		t.Fatal("no frame enqueued")
 	}
 	if sessionTab.Seed("ghost", "x") {
@@ -745,12 +744,11 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	if !sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Who != "leo" || q.ev.Text != "fix the login bug" {
 			t.Fatalf("queued %+v, want an input frame from leo", q.ev)
 		}
-	default:
+	} else {
 		t.Fatal("Submit queued nothing")
 	}
 }
@@ -771,7 +769,7 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 	defer sessionTab.unregister("s2", d)
 
 	sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"})
-	<-d.queue
+	d.queue.take()
 	b, err := os.ReadFile(d.participants)
 	if err != nil || !strings.Contains(string(b), "42") {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)

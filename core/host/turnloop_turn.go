@@ -24,8 +24,9 @@ func (d *sessionDriver) pump(ctx context.Context) {
 			return
 		case relay := <-d.relays:
 			d.relayEvent(ctx, relay)
-		case item := <-d.queue:
-			if !d.handleQueued(ctx, item) {
+		case <-d.queue.wakeup():
+			item, ok := d.queue.take()
+			if ok && !d.handleQueued(ctx, item) {
 				return
 			}
 		}

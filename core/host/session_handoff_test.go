@@ -660,7 +660,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
-		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: make(chan queued, 4)})
+		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: newInputQueue(4)})
 		return cli.Data("created", nil)
 	}))
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }

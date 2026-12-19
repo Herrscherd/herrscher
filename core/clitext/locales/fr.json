@@ -12490,5 +12490,60 @@
     "id": "cli.usage.forge.verbs",
     "description": "Ligne d'usage : les verbes forge",
     "other": "dépôts de projet vus depuis le forge, sans session"
+  },
+  {
+    "id": "cli.help.cmd.queue.list",
+    "description": "Aide de la commande queue list",
+    "other": "lister les messages en attente dans la file d'une session, avec leurs identifiants"
+  },
+  {
+    "id": "cli.help.cmd.queue.drop",
+    "description": "Aide de la commande queue drop",
+    "other": "retirer un message encore en attente dans la file d'une session, avant que son tour le prenne"
+  },
+  {
+    "id": "cli.help.cmd.queue.edit",
+    "description": "Aide de la commande queue edit",
+    "other": "remplacer le texte d'un message encore en attente dans la file d'une session, avant que son tour le prenne"
+  },
+  {
+    "id": "cli.help.param.queue.id",
+    "description": "Aide du paramètre --id des commandes queue",
+    "other": "identifiant du message en file, tel que queue list le montre"
+  },
+  {
+    "id": "cli.help.param.queue.text",
+    "description": "Aide du paramètre --text de la commande queue edit",
+    "other": "nouveau texte du message en file"
+  },
+  {
+    "id": "cli.host.fault.queue_not_waiting",
+    "description": "Erreur d'une commande queue, le message n'attend plus, ID le nomme",
+    "other": "le message {{.ID}} n'attend plus : son tour l'a pris, ou il n'est pas dans cette file"
+  },
+  {
+    "id": "cli.host.fault.queue_seed_drop",
+    "description": "Erreur d'une commande queue, un coordinateur attend le message",
+    "other": "un message qu'un coordinateur attend ne peut pas être retiré, modifie-le plutôt"
+  },
+  {
+    "id": "cli.queue.list.empty",
+    "description": "Réponse de la commande queue list, aucun message n'attend, Name nomme la session",
+    "other": "aucun message n'attend dans la file de {{.Name}}"
+  },
+  {
+    "id": "cli.queue.list.row",
+    "description": "Une ligne de la commande queue list, ID, Author, Origin, When, Preview et Attachments",
+    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.dropped",
+    "description": "Réponse de la commande queue drop, ID et Name",
+    "other": "message {{.ID}} retiré de la file de {{.Name}}"
+  },
+  {
+    "id": "cli.queue.edited",
+    "description": "Réponse de la commande queue edit, ID et Name",
+    "other": "message {{.ID}} modifié dans la file de {{.Name}}"
   }
 ]

@@ -29,7 +29,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	alpha := &sessionDriver{name: "alpha", queue: make(chan queued, 1), enqueueTimeout: time.Second}
+	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
@@ -40,7 +40,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 	if h.Pick("alpha", approvalPickPrefix+p.id+":allow") {
 		t.Fatal("hub.Pick accepted an approval already settled")
 	}
-	if len(alpha.queue) != 0 {
+	if alpha.queue.pending() != 0 {
 		t.Fatal("a settled approval's pick reached the session's driver")
 	}
 }
@@ -48,7 +48,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	alpha := &sessionDriver{name: "alpha", queue: make(chan queued, 1), enqueueTimeout: time.Second}
+	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
@@ -59,7 +59,7 @@ func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
 		if h.Pick("alpha", value) {
 			t.Fatalf("value %q: hub.Pick accepted a malformed approval pick", value)
 		}
-		if len(alpha.queue) != 0 {
+		if alpha.queue.pending() != 0 {
 			t.Fatalf("value %q: a malformed approval pick reached the session's driver", value)
 		}
 		assertSettlement(t, p, false)

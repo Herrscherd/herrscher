@@ -169,7 +169,7 @@ func (t *sessionTable) claimIdle(session string) (func(), bool) {
 	if driver == nil {
 		return func() {}, true
 	}
-	if len(driver.queue) > 0 || !driver.claimTurn() {
+	if driver.queue.pending() > 0 || !driver.claimTurn() {
 		return nil, false
 	}
 	return driver.releaseClaim, true

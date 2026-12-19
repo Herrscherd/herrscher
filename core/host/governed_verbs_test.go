@@ -58,6 +58,7 @@ func governedReads() []string {
 		"plugin list",
 		"project list",
 		"project show",
+		"queue list",
 		"role list",
 		"role map list",
 		"role show",
@@ -176,6 +177,8 @@ func governedLevels() map[string]contracts.Level {
 	m["role map add"] = contracts.LevelAdmin
 	m["role map remove"] = contracts.LevelAdmin
 	m["role revoke"] = contracts.LevelAdmin
+	m["queue drop"] = contracts.LevelWrite
+	m["queue edit"] = contracts.LevelWrite
 	m["schedule add"] = contracts.LevelWrite
 	m["schedule pause"] = contracts.LevelWrite
 	m["schedule resume"] = contracts.LevelWrite

@@ -88,22 +88,42 @@ func (e *EmptyProfileServerError) Error() string {
 
 // SelectMCP returns the servers of the daemon's MCP registry that a session of the given role keeps, enabled ones only.
 func (a Agent) SelectMCP(role string) (MCPSelection, error) {
-	if role != "" && !slices.Contains(AssignableRoles(), role) {
-		return MCPSelection{}, &UnassignableRoleError{Role: role}
-	}
-	profiles, err := a.readMCPProfiles()
-	if err != nil {
+	if err := checkRole(role); err != nil {
 		return MCPSelection{}, err
 	}
 	declared, err := a.registeredServers()
 	if err != nil {
 		return MCPSelection{}, err
 	}
+	return a.selectFrom(role, declared)
+}
+
+// SelectMCPFrom is SelectMCP over the registry already read as declared, so a caller that reports the registry selects from that same reading.
+func (a Agent) SelectMCPFrom(role string, declared []MCPServer) (MCPSelection, error) {
+	if err := checkRole(role); err != nil {
+		return MCPSelection{}, err
+	}
+	return a.selectFrom(role, declared)
+}
+
+func checkRole(role string) error {
+	if role != "" && !slices.Contains(AssignableRoles(), role) {
+		return &UnassignableRoleError{Role: role}
+	}
+	return nil
+}
+
+func (a Agent) selectFrom(role string, declared []MCPServer) (MCPSelection, error) {
+	profiles, err := a.readMCPProfiles()
+	if err != nil {
+		return MCPSelection{}, err
+	}
+	sorted := sortedByName(declared)
 	keep, applied := profiles[role]
 	if role == "" || !applied {
-		return selectionOf(role, false, enabledServers(declared), nil), nil
+		return selectionOf(role, false, enabledServers(sorted), nil), nil
 	}
-	return filterMCP(role, declared, keep)
+	return filterMCP(role, sorted, keep)
 }
 
 func (a Agent) registeredServers() ([]MCPServer, error) {
@@ -114,10 +134,15 @@ func (a Agent) registeredServers() ([]MCPServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the MCP registry: %w", err)
 	}
-	slices.SortFunc(servers, func(left, right MCPServer) int {
+	return servers, nil
+}
+
+func sortedByName(servers []MCPServer) []MCPServer {
+	sorted := slices.Clone(servers)
+	slices.SortFunc(sorted, func(left, right MCPServer) int {
 		return strings.Compare(left.Name, right.Name)
 	})
-	return servers, nil
+	return sorted
 }
 
 func (a Agent) readMCPProfiles() (map[string][]string, error) {

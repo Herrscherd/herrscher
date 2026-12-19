@@ -137,7 +137,6 @@ func sessionArgs() map[string]string {
 		"mcp header":                 paramSession,
 		"approve mode":               paramSession,
 		"approve rules":              paramSession,
-		"schedule add":               paramSession,
 		"connection revoke":          paramSession,
 	}
 }
@@ -146,8 +145,6 @@ func notASessionArgs() map[string]bool {
 	return map[string]bool{
 		"session create name":          true,
 		"agent create name":            true,
-		"project create name":          true,
-		"project show name":            true,
 		"agent show name":              true,
 		"agent set-soul name":          true,
 		"agent set-reply name":         true,
@@ -173,12 +170,7 @@ func notASessionArgs() map[string]bool {
 		"host rm name":                 true,
 		"approve allow session":        true,
 		"approve rule session":         true,
-		"schedule add name":            true,
-		"schedule rm name":             true,
 		"device pair name":             true,
-		"schedule run name":            true,
-		"schedule pause name":          true,
-		"schedule resume name":         true,
 		"mcp add name":                 true,
 		"mcp remove name":              true,
 		"mcp restart name":             true,
@@ -404,9 +396,16 @@ func verbSubject(args []string) string {
 	return strings.Join(quoted, " ")
 }
 
-func namedSession(path []string, input contracts.Input) string {
-	arg, ok := sessionArgs()[strings.Join(path, " ")]
-	if !ok {
+func sessionParamOf(index cli.CommandIndex, path []string) string {
+	if facts, mounted := index.Mounted(path); mounted {
+		return facts.SessionParam
+	}
+	return sessionArgs()[strings.Join(path, " ")]
+}
+
+func namedSession(index cli.CommandIndex, path []string, input contracts.Input) string {
+	arg := sessionParamOf(index, path)
+	if arg == "" {
 		return ""
 	}
 	name := strings.TrimSpace(input.Get(arg))
@@ -417,7 +416,7 @@ func namedSession(path []string, input contracts.Input) string {
 }
 
 func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
-	name := namedSession(path, input)
+	name := namedSession(h.reg.Index(), path, input)
 	if name == "" {
 		return authz.Subject{}
 	}
@@ -653,11 +652,12 @@ func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) err
 }
 
 func (h *hub) targetSessionOf(args []string) string {
-	path, input, ok := h.reg.Index().Resolve(args)
+	index := h.reg.Index()
+	path, input, ok := index.Resolve(args)
 	if !ok {
 		return ""
 	}
-	return namedSession(path, input)
+	return namedSession(index, path, input)
 }
 
 type refusedAccessError struct {

@@ -67,7 +67,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}), err).Error()
+	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
 	if !strings.Contains(got, phrase) || strings.Contains(got, language.ErrUnsupportedLang.Error()) {
 		t.Fatalf("error for a french session = %q, want the french phrase %q", got, phrase)
 	}
@@ -103,7 +103,7 @@ func TestCommandErrorsUseTheTargetSessionLanguage(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			in := contracts.Input{Args: tc.args}
-			if got := commandErrorLanguage(st, tc.operator, in); got != tc.want {
+			if got := commandErrorLanguage(st, tc.operator, in, paramName); got != tc.want {
 				t.Fatalf("commandErrorLanguage = %v, want %v", got, tc.want)
 			}
 		})

@@ -65,12 +65,6 @@ const (
 	CmdHelpRoleMapRemove                  = "cli.help.cmd.role.map.remove"
 	CmdHelpRoleMapList                    = "cli.help.cmd.role.map.list"
 	CmdHelpRoleShow                       = "cli.help.cmd.role.show"
-	CmdHelpScheduleAdd                    = "cli.help.cmd.schedule.add"
-	CmdHelpScheduleList                   = "cli.help.cmd.schedule.list"
-	CmdHelpSchedulePause                  = "cli.help.cmd.schedule.pause"
-	CmdHelpScheduleResume                 = "cli.help.cmd.schedule.resume"
-	CmdHelpScheduleRm                     = "cli.help.cmd.schedule.rm"
-	CmdHelpScheduleRun                    = "cli.help.cmd.schedule.run"
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
 	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
 	CmdHelpSessionCheckpoints             = "cli.help.cmd.session.checkpoints"
@@ -306,12 +300,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpRoleMapRemove:                  nil,
 		CmdHelpRoleMapList:                    nil,
 		CmdHelpRoleShow:                       nil,
-		CmdHelpScheduleAdd:                    nil,
-		CmdHelpScheduleList:                   nil,
-		CmdHelpSchedulePause:                  nil,
-		CmdHelpScheduleResume:                 nil,
-		CmdHelpScheduleRm:                     nil,
-		CmdHelpScheduleRun:                    nil,
 		CmdHelpSessionAccounts:                nil,
 		CmdHelpSessionArchive:                 nil,
 		CmdHelpSessionCheckpoints:             nil,

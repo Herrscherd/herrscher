@@ -94,7 +94,7 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, clock, listeningDevices, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
+	if err = mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
 		t.Fatal(err)
 	}
 	mountEnvFamily(t, reg, envFile, &noticeSlot{})

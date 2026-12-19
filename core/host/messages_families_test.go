@@ -124,13 +124,13 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
 	err := busyRewindError(newHostMessages(), "alpha")
-	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}), err).Error()
+	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), err).Error()
 	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}
 	wrapped := fmt.Errorf("commande refusée: %w", busyRewindError(newHostMessages(), "alpha"))
-	gotWrapped := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}), wrapped).Error()
+	gotWrapped := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
 	wantWrapped := "commande refusée: " + want
 	if gotWrapped != wantWrapped {
 		t.Fatalf("fmt-wrapped sessionless fr operator got %q, want %q", gotWrapped, wantWrapped)

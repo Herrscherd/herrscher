@@ -65,8 +65,8 @@ func TestServedOperatorSocketFollowsTheLiveLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
-		t.Fatalf("addScheduleCommands: %v", err)
+	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
+		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	layout := isolatedRuntimeDir(t)

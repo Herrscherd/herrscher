@@ -27,7 +27,7 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	for _, path := range verbs {
 		cmd := contracts.New(path...).Help("test verb")
-		if path[0] == "session" || path[0] == "schedule" {
+		if path[0] == "session" {
 			cmd = cmd.ValueParam("name", "session name", false)
 		}
 		if slices.Equal(path, []string{"session", "pick"}) {
@@ -374,7 +374,7 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	for _, spec := range specs {
 		verb := strings.Join(spec.Path, " ")
 		for _, p := range spec.Params {
-			if !classifiedArg(deps.connectors, spec.Path, p.Name) {
+			if !classifiedArg(reg.Index(), deps.connectors, spec.Path, p.Name) {
 				t.Errorf("`%s --%s` names something. Add it to sessionArg if that is a session "+
 					"the caller acts on, or to notASession with the reason if it is not.", verb, p.Name)
 			}
@@ -382,9 +382,9 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	}
 }
 
-func classifiedArg(hosted *connectorHost, path []string, param string) bool {
+func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string, param string) bool {
 	verb := strings.Join(path, " ")
-	if param != "name" && param != "session" {
+	if _, mounted := index.Mounted(path); mounted || (param != "name" && param != "session") {
 		return true
 	}
 	return sessionArgs()[verb] == param || notASessionArgs()[verb+" "+param] || hosted.notASessionArg(path, param)

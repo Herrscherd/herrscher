@@ -5,6 +5,7 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -63,13 +64,18 @@ func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contrac
 			return nil, false, err
 		}
 		ApplyOrchestratorScope(&cfg, sess.Name, memProject, memAgent, sess.Extractor, sess.Journal, sess.ConsolidateEvery, explicitProject)
-		orch, err := plugin.Orchestrator(ctx, cfg, mem)
+		orch, err := NewLocalOrchestrator(ctx, plugin, cfg, mem)
 		if err != nil {
 			return nil, false, err
 		}
 		return orch, true, nil
 	}
 	return nil, false, nil
+}
+
+// NewLocalOrchestrator starts a local orchestrator plugin on the memory it recalls from, with the skills the projection rejects left out.
+func NewLocalOrchestrator(ctx context.Context, plugin contracts.Plugin, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+	return plugin.Orchestrator(ctx, cfg, bridge.ProjectableMemory(mem))
 }
 
 func closeMemory(mem contracts.Memory) {

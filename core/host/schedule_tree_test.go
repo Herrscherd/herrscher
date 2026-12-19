@@ -32,9 +32,14 @@ func scheduleWrites() [][]string {
 	}
 }
 
-func TestAViewerListsTheMountedSchedulesAndOnlyAnOperatorChangesThem(t *testing.T) {
+func scheduleRolesHub(t *testing.T) (*hub, *cli.Registry) {
+	t.Helper()
 	reg := productionRegistry(t)
-	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
+	return authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg), reg
+}
+
+func TestEveryRoleListsTheMountedSchedulesWhereItIsCalled(t *testing.T) {
+	h, reg := scheduleRolesHub(t)
 	for _, principal := range []string{"chat:1", "chat:2", "chat:3", "chat:4"} {
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), scheduleList()); err != nil {
 			t.Fatalf("%s was refused schedule list through the hub: %v", principal, err)
@@ -43,6 +48,10 @@ func TestAViewerListsTheMountedSchedulesAndOnlyAnOperatorChangesThem(t *testing.
 	if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, scheduleList())); routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 		t.Fatalf("schedule list routed as %+v, want an unlocked read run where it is called", routing)
 	}
+}
+
+func TestOnlyAnOperatorChangesSchedulesThroughTheMountedLeaves(t *testing.T) {
+	h, reg := scheduleRolesHub(t)
 	for _, args := range scheduleWrites() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
 			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
@@ -104,7 +113,7 @@ func TestOnlyTheSessionParameterOfScheduleAddNamesASession(t *testing.T) {
 		t.Fatalf("a session scheduling a turn for another session: refusal = %v, want session-alone", kind)
 	}
 	for _, args := range scheduleWrites()[1:] {
-		named := append(args[:2:2], "--name", "revue")
+		named := []string{nsSchedule, args[1], "--name", "revue"}
 		if _, err := h.authorize(steward, named); err != nil {
 			t.Fatalf("the steward's %v on a schedule named like a session was refused: %v, a schedule name is not a session", args[:2], err)
 		}

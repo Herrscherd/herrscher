@@ -25,7 +25,8 @@ func (e *roleMapRefusedError) Error() string {
 const paramRoleGroup = "group"
 
 func (f roleFamily) mapGroup(name func(string) contracts.Name) contracts.GroupNode {
-	return contracts.Group(name("map"),
+	return contracts.Group(
+		name("map"),
 		contracts.Leaf(name("add"), contracts.EffectAdmin, f.mapAddRun).Access(roleResource).
 			ValueParam(paramRoleGroup, clitext.CmdParamRoleMapGroup, false).
 			ValueParam(paramRole, clitext.CmdParamRoleMapRole, false),

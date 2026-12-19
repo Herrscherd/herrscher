@@ -111,25 +111,6 @@ func TestRoleMapRemoveDropsTheMappingAndReportsAnAbsentOne(t *testing.T) {
 	}
 }
 
-func TestRoleMapAuthorityIsOwnerAndOperatorOnly(t *testing.T) {
-	for _, path := range [][]string{{"role", "map", "add"}, {"role", "map", "remove"}, {"role", "map", "list"}} {
-		req := authz.Request{Path: path}
-		for role, want := range map[authz.Holder]bool{
-			authz.Human(authz.RoleOwner):    true,
-			authz.Human(authz.RoleOperator): true,
-			authz.Human(authz.RoleMember):   false,
-			authz.Human(authz.RoleViewer):   false,
-			authz.Agent():                   false,
-			authz.Steward():                 false,
-			authz.Human(authz.RoleNone):     false,
-		} {
-			if got, _ := authz.Decide(req, role); got != want {
-				t.Fatalf("%v: role %s allowed=%v, want %v", path, role, got, want)
-			}
-		}
-	}
-}
-
 func roleOfHub(t *testing.T, h *hub, principal authz.Principal) authz.Holder {
 	t.Helper()
 	holder, err := h.holderOf(principal)

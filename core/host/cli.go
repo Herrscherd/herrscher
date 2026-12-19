@@ -61,7 +61,7 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 		return nil, nil, err
 	}
 	classOf := connectorClasses(hosted, options, extra, reg)
-	return hosted, classOf, addRoleCommands(reg, sessions.cliMessages, options.live.Get, hostState, classOf)
+	return hosted, classOf, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, classOf: classOf})
 }
 
 func connectorClasses(hosted *connectorHost, options Options, extra []contracts.Cmd, reg *cli.Registry) connectorClassOf {

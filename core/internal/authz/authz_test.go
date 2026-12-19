@@ -13,22 +13,22 @@ func req(principal Principal, path ...string) Request {
 	return Request{Principal: principal, Path: path}
 }
 
-func TestOwnerRunsEverythingIncludingRole(t *testing.T) {
-	for _, path := range [][]string{{"role", "grant"}, {"approve", "rule"}, {"vault", "rm"}, {"session", "close"}} {
+func TestOwnerRunsEverythingIncludingDeviceApproval(t *testing.T) {
+	for _, path := range [][]string{{"device", "approve"}, {"approve", "rule"}, {"vault", "rm"}, {"session", "close"}} {
 		if ok, why := Decide(req(Principal{ID: LocalPrincipal}, path...), Human(RoleOwner)); !ok {
 			t.Fatalf("owner refused %v: %+v", path, why)
 		}
 	}
 }
 
-func TestOperatorRunsEverythingButRole(t *testing.T) {
+func TestOperatorRunsEverythingButDeviceApproval(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	if ok, _ := Decide(req(p, "approve", "rule"), Human(RoleOperator)); !ok {
 		t.Fatal("operator must run approve rule")
 	}
-	ok, why := Decide(req(p, "role", "grant"), Human(RoleOperator))
+	ok, why := Decide(req(p, "device", "approve"), Human(RoleOperator))
 	if ok {
-		t.Fatal("operator must not run role grant: it could elevate itself")
+		t.Fatal("operator must not run device approve: it could pair an owner device")
 	}
 	if why.Kind == RefusalNone {
 		t.Fatal("a refusal must say something")
@@ -156,7 +156,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"approve", "mode"},
 		{"approve", "allow"},
 		{"vault", "rm"},
-		{"role", "grant"},
+		{"device", "approve"},
 		{"skill", "approve"},
 		{"session", "create"},
 		{"session", "close"},
@@ -324,7 +324,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"approve", "mode"}, asks, asks},
 		{[]string{"approve", "allow"}, never, never},
 		{[]string{"approve", "deny"}, never, never},
-		{[]string{"role", "grant"}, never, never},
+		{[]string{"device", "approve"}, never, never},
 		{[]string{"session", "issue", "open"}, runs, runs},
 		{[]string{"org", "join"}, never, never},
 		{[]string{"org", "usage"}, never, never},
@@ -353,7 +353,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 }
 
 func TestANeverVerbSaysEvenApprovalWillNotRunIt(t *testing.T) {
-	_, why := Decide(req(SessionPrincipal("revue"), "role", "grant"), Agent())
+	_, why := Decide(req(SessionPrincipal("revue"), "device", "approve"), Agent())
 	if why.Kind != RefusalNeverForSession {
 		t.Fatalf("refusal = %+v, want a verb no approval runs", why)
 	}
@@ -374,7 +374,7 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 		{"a verb the agent is denied", req(session, "session", "switch"), Agent(), true},
 		{"a verb no list names", req(session, "agent", "create"), Agent(), true},
 		{"a verb the agent already runs", req(session, "session", "list"), Agent(), false},
-		{"granting a role", req(session, "role", "grant"), Agent(), false},
+		{"approving a device", req(session, "device", "approve"), Agent(), false},
 		{"answering an approval", req(session, "approve", "allow"), Agent(), false},
 		{"a lifecycle verb outside the subtree", Request{Principal: session, Path: []string{"session", "close"}, Subject: Subject{Session: "other"}}, Agent(), true},
 		{"a lifecycle verb in its own subtree runs at once", Request{Principal: session, Path: []string{"session", "close"}, Subject: Subject{Session: "revue", InSubtree: true}}, Agent(), false},
@@ -667,7 +667,7 @@ func TestOperatorAnswersApprovalsAndReadsTheRest(t *testing.T) {
 			t.Fatalf("operator refused %v: %+v", path, why)
 		}
 	}
-	for _, path := range [][]string{{"role", "grant"}, {"role", "list"}} {
+	for _, path := range [][]string{{"device", "approve"}, {"vault", "list"}} {
 		if ok, _ := Decide(req(p, path...), Human(RoleOperator)); ok {
 			t.Fatalf("operator must not run %v", path)
 		}

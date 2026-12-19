@@ -544,9 +544,15 @@ skills, one row each:
     for every absent or hidden key, so a plugin cannot tell them apart. No node, edge or link the memory returns
     names it, and a link to it is dropped exactly as a link to an absent key is. Every link target is resolved,
     whatever its key: a target that the memory returns as a skill that `IsProjectedSkill` rejects is dropped, and
-    so is an absent target. Each distinct target is resolved once per recall or per search batch, and one pass
-    resolves at most 256 targets: the links past that bound are dropped. A resolution that fails with any other
-    error makes the recall or the search return that error, so a memory outage is never shown as a missing link.
+    so is an absent target. Each distinct target is resolved once per recall or per search call, whatever the number
+    of batches it takes, and one call resolves at most 256 targets: the links past that bound are dropped, and the
+    logger gets one warning naming the root key and the number of links dropped (for a search, the key of the first
+    node that lost a link). A resolution that fails with any other error makes the recall or the search return that
+    error, wrapped with the key of the target, so a memory outage is never shown as a missing link.
+    The cost at worst is therefore bounded per call: a recall makes one raw recall of its root and at most 256 raw
+    recalls for its targets. A search makes at most 10 raw searches, one per batch (the batch size starts at the
+    limit and doubles up to 512, so a limit of 1 gives the most batches), each returning up to 512 nodes, and at most
+    256 raw recalls for its targets in all, however many batches it takes.
     A search returns up to its limit of visible nodes: when the memory hid some, the search asks again for twice
     as many nodes, up to 512 nodes requested per call, and stops as soon as the limit is met or the memory returns
     fewer nodes than it was asked for. It can therefore return fewer than its limit when the memory runs out or

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -35,7 +36,7 @@ func TestSeedOrchestratorRecallLeavesOutAnEmptyPrivateSkill(t *testing.T) {
 			return seedRecallingOrchestrator{memory: mem}, nil
 		},
 	})
-	orch, found, err := buildLocalOrchestrator(context.Background(), state.Session{}, seedSharedTwinMemory{}, "p", "alpha", false)
+	orch, found, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), state.Session{}, seedSharedTwinMemory{}, "p", "alpha", false)
 	if err != nil {
 		t.Fatalf("buildLocalOrchestrator: %v", err)
 	}

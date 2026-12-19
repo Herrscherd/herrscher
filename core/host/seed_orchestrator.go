@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -41,7 +42,7 @@ func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Se
 	if orchResolved {
 		return orch, mem, nil
 	}
-	orch, found, err := buildLocalOrchestrator(ctx, sess, mem, memProject, memAgent, explicitProject)
+	orch, found, err := buildLocalOrchestrator(ctx, resolver.log, sess, mem, memProject, memAgent, explicitProject)
 	if err != nil {
 		closeMemory(mem)
 		return nil, nil, err
@@ -52,7 +53,7 @@ func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Se
 	return orch, mem, nil
 }
 
-func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool) (contracts.Orchestrator, bool, error) {
+func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool) (contracts.Orchestrator, bool, error) {
 	orchestrators := contracts.Default.Orchestrators()
 	for idx := range orchestrators {
 		plugin := orchestrators[idx]
@@ -64,7 +65,7 @@ func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contrac
 			return nil, false, err
 		}
 		ApplyOrchestratorScope(&cfg, sess.Name, memProject, memAgent, sess.Extractor, sess.Journal, sess.ConsolidateEvery, explicitProject)
-		orch, err := NewLocalOrchestrator(ctx, plugin, cfg, mem)
+		orch, err := NewLocalOrchestrator(ctx, log, plugin, cfg, mem)
 		if err != nil {
 			return nil, false, err
 		}
@@ -74,8 +75,8 @@ func buildLocalOrchestrator(ctx context.Context, sess state.Session, mem contrac
 }
 
 // NewLocalOrchestrator starts a local orchestrator plugin on the memory it recalls from, with the skills the projection rejects left out.
-func NewLocalOrchestrator(ctx context.Context, plugin contracts.Plugin, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
-	return plugin.Orchestrator(ctx, cfg, bridge.ProjectableMemory(mem))
+func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, plugin contracts.Plugin, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+	return plugin.Orchestrator(ctx, cfg, bridge.ProjectableMemory(log, mem))
 }
 
 func closeMemory(mem contracts.Memory) {

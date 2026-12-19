@@ -73,7 +73,7 @@ func (m recallMemory) Search(context.Context, contracts.Query) ([]contracts.Node
 func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
 	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
 	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
-	mem := ProjectableMemory(recallMemory{nodes: []contracts.Node{
+	mem := ProjectableMemory(testLogger(), recallMemory{nodes: []contracts.Node{
 		learnedNode("agents/alpha/skills/deploy", "Private", " "),
 		archived,
 		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
@@ -97,7 +97,7 @@ func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
 func TestProjectableMemorySearchLeavesOutWhatTheProjectionRejects(t *testing.T) {
 	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
 	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
-	mem := ProjectableMemory(recallMemory{nodes: []contracts.Node{
+	mem := ProjectableMemory(testLogger(), recallMemory{nodes: []contracts.Node{
 		learnedNode("agents/alpha/skills/deploy", "Private", " "),
 		archived,
 		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
@@ -211,9 +211,9 @@ func TestProjectionIsSilentWithoutTheCapability(t *testing.T) {
 	}
 }
 
-func TestProjectionSurvivesAnUnreachableVault(t *testing.T) {
+func TestProjectionSurvivesAnUnreachableStore(t *testing.T) {
 	cwd := t.TempDir()
-	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{err: errors.New("vault unreachable")}, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{err: errors.New("store unreachable")}, cwd)
 	if _, err := os.Stat(skills.LearnedRoots(cwd)[0]); !os.IsNotExist(err) {
 		t.Errorf("wrote a root despite the error: %v", err)
 	}

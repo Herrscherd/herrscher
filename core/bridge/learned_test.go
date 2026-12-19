@@ -205,6 +205,9 @@ func TestRenderSkillRefusesWhatMustNotBeProjected(t *testing.T) {
 		{"a separator in the tail", contracts.Node{Key: `agents/a/skills/x\y`, Kind: contracts.KindSkill, Body: "b"}, false},
 		{"a newline in the tail", contracts.Node{Key: "agents/a/skills/x\ndescription: hijacked", Kind: contracts.KindSkill, Body: "b"}, false},
 		{"a space in the tail", contracts.Node{Key: "agents/a/skills/x y", Kind: contracts.KindSkill, Body: "b"}, false},
+		{"a control character in the tail", contracts.Node{Key: "agents/a/skills/x\x01y", Kind: contracts.KindSkill, Body: "b"}, false},
+		{"a delete character in the tail", contracts.Node{Key: "agents/a/skills/x\x7fy", Kind: contracts.KindSkill, Body: "b"}, false},
+		{"a slash ending the key", contracts.Node{Key: "agents/a/skills/x/", Kind: contracts.KindSkill, Body: "b"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -532,6 +532,21 @@ func TestASessionNeverGrantsDriveAccessEvenAsSteward(t *testing.T) {
 	}
 }
 
+func TestASessionRefusesARoleTableThatGrantsItAHumanOrUnknownRole(t *testing.T) {
+	for _, role := range []string{"owner", "operator", "bogus"} {
+		t.Run(role, func(t *testing.T) {
+			rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
+			session := authz.SessionPrincipal("s1")
+			if _, err := rig.store.SetRole(session.ID, role, ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := connectorCallerOf(rig.store, session); !errors.Is(err, authz.ErrUnknownRole) {
+				t.Fatalf("connectorCallerOf with session granted %q: err = %v, want ErrUnknownRole", role, err)
+			}
+		})
+	}
+}
+
 func TestAStewardIsAskedForEveryWriteAndRemoval(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "x")

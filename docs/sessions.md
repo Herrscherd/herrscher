@@ -501,6 +501,33 @@ forge's pull request listing port. A forge plugin that does not implement that
 port answers a refusal that it cannot list pull requests yet. Both listings are
 readable by the interface.
 
+## Messages waiting in a session's queue
+
+A message sent to a session while its turn runs waits in that session's queue.
+`herrscher queue list --name <session>` lists the messages still waiting, each
+with an identifier, its author, the gateway it came from (empty when it was typed
+in the terminal), the time it was queued, a preview of its text and its number of
+attachments. `--json` answers an array of objects with `id`, `author`, `origin`,
+`since` (RFC 3339), `preview` and `attachments`. Only messages are listed: a pick
+or a compaction request waits in the same queue but is not shown.
+
+`herrscher queue drop --name <session> --id <id>` removes a message that is still
+waiting, and `herrscher queue edit --name <session> --id <id> --text <text>`
+replaces its text. Both keep the author, the origin and the attachments. The turn
+takes the queue in arrival order, and it reads the queue under the same lock as
+the edit and the drop: a message is either taken with its text as it was, or it is
+dropped or edited before the take, never a mix of the two.
+
+A message the turn has already taken refuses both verbs with the error that it is
+no longer waiting, naming the identifier. A message whose sender waits for the answer
+of its turn, which a host-side seed does, can be edited but not dropped: dropping
+it would leave that sender waiting for an answer that never comes.
+
+Listing needs the viewer role, and dropping or editing needs the member role. A
+session never reaches these verbs, its own queue included, and a steward never
+does. The verbs change the queue and write nothing to the state
+file.
+
 ## The transcript of a session
 
 `herrscher session log --name <session> --json` returns the newest entries of the session's transcript in file order, oldest first, as a JSON array. The entries of a session are capped at 200 by default, and `--limit` gives another cap.

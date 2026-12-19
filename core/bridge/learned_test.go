@@ -348,3 +348,28 @@ func TestProjectionGivesEachLearnedKeyItsOwnFolder(t *testing.T) {
 		}
 	}
 }
+
+func TestLearnedProjectionPrunesLegacyFoldersWhenReadFails(t *testing.T) {
+	cwd := t.TempDir()
+	root := skills.LearnedRoots(cwd)[0]
+	legacy := filepath.Join(root, "deploy")
+	current := filepath.Join(root, skills.LearnedDirName("agents/a/skills/x"))
+	for _, dir := range []string{legacy, current} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: x\n---\nb\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	orch := &learnedOrch{err: errors.New("memory down")}
+
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
+
+	if _, err := os.Stat(legacy); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy folder survived a failed read: %v", err)
+	}
+	if _, err := os.Stat(current); err != nil {
+		t.Fatalf("current folder removed on a failed read: %v", err)
+	}
+}

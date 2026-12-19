@@ -517,8 +517,8 @@ skills, one row each:
   skill name. For a configured skill it is the directory of the skill, because two roots may declare
   the same name.
 - `label` is the name the menu shows: the last segment of a learned key, or the skill name. Two learned
-  skills of the same last segment share that name in the menu; the engine keeps the first of them in
-  the order of their projected folders, which are named from the full key.
+  skills of the same last segment can both be listed, one per agent, and a session is handed at most one
+  of them: its agent's private skill, or else the shared one.
 - `origin` is `learned`, `installed` (the home directory) or `config` (a root of `skills.roots` in
   `config.json`, searched by the engine after the repository, learned and home directories).
 - `scope` is `agent` for a learned skill still private to the agent named in `agents`, `project` for
@@ -526,15 +526,33 @@ skills, one row each:
   or a configured root.
 - `approved` and `sharing` (`approved` or `private`) describe learned skills only. An installed or
   configured skill has no `sharing`: nothing approves it, it is simply present in its directory.
-- `offered` says that herrscher's skill engine would propose the skill: the `skills.enabled` switch
-  in `config.json` is on, and the engine keeps this row among the skills of its name. The engine searches
-  learned skills first, then installed skills, then configured roots, and keeps the first skill of each
-  name, so an installed skill hides a configured root of the same name and a learned skill hides a later
-  one of the same label. A backend that loads its skills natively does not receive this menu, so `offered`
-  does not tell what that backend loads. The list does not see the skills of the working repository: one
-  of them with the same name hides a listed skill at run time while `offered` still says true. When
-  `config.json` is unreadable, no row is offered and no configured root is listed; the daemon logs a
-  warning and the rest of the list is still returned.
+- `offered` says that herrscher's skill engine proposes the skill. It is false on every row when the
+  `skills.enabled` switch in `config.json` is off. Otherwise:
+  - a private learned skill is offered when it is the first of its agent's private skills of its label, by
+    key, so one agent's private skill never hides another agent's;
+  - a shared learned skill is offered when it is the first shared skill of its label, by key, and the
+    sessions that have no private skill of that label load it;
+  - an installed or configured skill is offered when no shared learned skill has its label, and the engine
+    keeps it among the skills of its name: it searches learned skills first, then installed skills, then
+    configured roots, and keeps the first skill of each name, so an installed skill hides a configured root
+    of the same name.
+  - an archived learned skill, or one with an empty body, or one whose last segment cannot name a folder
+    (empty, `.`, `..`, or containing `/`, `\`, a space or a control character), is never offered.
+
+  A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
+  builds, not what such a backend loads. The list does not see the skills of the working repository: one of
+  them with the same name hides a listed skill at run time while `offered` still says true. Ranking runs over
+  the whole list, and `limit` (50 by default) only truncates the learned rows returned afterwards; installed
+  and configured rows are always returned. When `config.json` is unreadable, no row is offered and no configured
+  root is listed; the daemon logs a warning and the rest of the list is still returned.
+
+Each learned skill is projected to a `SKILL.md` under the learned root of the working directory, in a folder
+named from its key: every byte outside ASCII letters, digits, `-` and `_` is percent-escaped. An escape longer
+than 200 bytes keeps a prefix of itself, a `.`, and the first 16 bytes of the SHA-256 of the key in hexadecimal,
+so no folder exceeds the 255-byte name limit and two keys never share one. Folders of skills that are no longer
+active are removed. When the orchestrator cannot list learned skills, the session keeps the folders on disk and
+removes only the legacy ones, those whose name has no `%`. When a directory of the projection is a symbolic link,
+nothing is written or removed and a warning is logged.
 
 The `agents` field is present only for `agent`: no per-agent skill selection exists,
 so a `project` or `user` skill has no list of agents and is loaded by all of them. Its body

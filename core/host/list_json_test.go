@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -140,7 +141,7 @@ func skillRowsWithConfig(t *testing.T, cfg config.Config, nodes ...contracts.Nod
 }
 
 func learnedSkillNode(key, description string, meta map[string]string) contracts.Node {
-	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: description, Meta: meta}
+	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: description, Body: "corps", Meta: meta}
 }
 
 func writeInstalledSkill(t *testing.T, home, name, body string) {
@@ -348,7 +349,7 @@ func TestSkillListJSONNamesNoOwnerOutsideTheAgentLayout(t *testing.T) {
 	}
 }
 
-func TestSkillListJSONOffersOnlyTheFirstLearnedSkillOfAName(t *testing.T) {
+func TestSkillListJSONOffersEachAgentsOwnDeployAndTheInstalledOneBehindThem(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	writeInstalledSkill(t, home, "deploy", "---\nname: deploy\ndescription: Installed\n---\nbody\n")
@@ -362,8 +363,8 @@ func TestSkillListJSONOffersOnlyTheFirstLearnedSkillOfAName(t *testing.T) {
 	}
 	want := map[string]bool{
 		skillOriginLearned + "/agents/alpha/skills/deploy": true,
-		skillOriginLearned + "/agents/beta/skills/deploy":  false,
-		skillOriginInstalled + "/deploy":                   false,
+		skillOriginLearned + "/agents/beta/skills/deploy":  true,
+		skillOriginInstalled + "/deploy":                   true,
 	}
 	if len(offered) != len(want) {
 		t.Fatalf("rows = %+v, want %d rows", rows, len(want))
@@ -434,6 +435,109 @@ func TestSkillListJSONListsWithoutOfferingWhenConfigIsUnreadable(t *testing.T) {
 	for _, row := range rows {
 		if row.Offered {
 			t.Fatalf("row %+v is offered while the config is unreadable", row)
+		}
+	}
+}
+
+func TestSkillListJSONOffersNoArchivedNorEmptyLearnedSkill(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeInstalledSkill(t, home, "ship", "---\nname: ship\ndescription: Installed\n---\nbody\n")
+	writeInstalledSkill(t, home, "stub", "---\nname: stub\ndescription: Installed\n---\nbody\n")
+	archived := learnedSkillNode("agents/alpha/skills/ship", "Archived", map[string]string{contracts.MetaState: contracts.StateArchived})
+	empty := learnedSkillNode("agents/alpha/skills/stub", "Empty", nil)
+	empty.Body = " \n"
+	rows := skillRowsFor(t,
+		archived,
+		empty,
+		learnedSkillNode("agents/alpha/skills/live", "Live", nil),
+	)
+	offered := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		offered[row.Origin+"/"+row.Name] = row.Offered
+	}
+	want := map[string]bool{
+		skillOriginLearned + "/agents/alpha/skills/ship": false,
+		skillOriginLearned + "/agents/alpha/skills/stub": false,
+		skillOriginLearned + "/agents/alpha/skills/live": true,
+		skillOriginInstalled + "/ship":                   true,
+		skillOriginInstalled + "/stub":                   true,
+	}
+	if len(offered) != len(want) {
+		t.Fatalf("rows = %+v, want %d rows", rows, len(want))
+	}
+	for key, value := range want {
+		if offered[key] != value {
+			t.Fatalf("offered[%q] = %v, want %v in %+v", key, offered[key], value, rows)
+		}
+	}
+}
+
+func TestSkillListJSONRanksOverTheWholeListNotOnePage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeInstalledSkill(t, home, "ship", "---\nname: ship\ndescription: Installed\n---\nbody\n")
+	nodes := []contracts.Node{learnedSkillNode("projects/p/skills/ship", "Shared", nil)}
+	for idx := range 50 {
+		nodes = append(nodes, learnedSkillNode(fmt.Sprintf("agents/alpha/skills/s%02d", idx), "Filler", nil))
+	}
+	rows := skillRowsFor(t, nodes...)
+	learned := 0
+	for _, row := range rows {
+		switch row.Origin {
+		case skillOriginLearned:
+			learned++
+		case skillOriginInstalled:
+			if row.Offered {
+				t.Fatalf("installed ship is offered although the shared ship wins in the whole list: %+v", rows)
+			}
+		}
+	}
+	if learned != 50 {
+		t.Fatalf("%d learned rows listed, want the page of 50", learned)
+	}
+}
+
+func TestSkillListJSONOffersEachAgentItsOwnPrivateSkill(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t,
+		learnedSkillNode("agents/alpha/skills/alpha", "Alpha", nil),
+		learnedSkillNode("agents/beta/skills/alpha", "Beta", nil),
+	)
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v, want both private skills", rows)
+	}
+	for _, row := range rows {
+		if !row.Offered {
+			t.Fatalf("%s is not offered although its agent loads it, in %+v", row.Name, rows)
+		}
+	}
+}
+
+func TestSkillListJSONKeepsASharedSkillBesideTheAgentPrivateOnesOfItsName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeInstalledSkill(t, home, "alpha", "---\nname: alpha\ndescription: Installed\n---\nbody\n")
+	rows := skillRowsFor(t,
+		learnedSkillNode("agents/alpha/skills/alpha", "Alpha", nil),
+		learnedSkillNode("agents/beta/skills/alpha", "Beta", nil),
+		learnedSkillNode("projects/p/skills/shared", "Shared", nil),
+		learnedSkillNode("agents/alpha/skills/shared", "Private", nil),
+	)
+	offered := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		offered[row.Origin+"/"+row.Name] = row.Offered
+	}
+	want := map[string]bool{
+		skillOriginLearned + "/agents/alpha/skills/alpha":  true,
+		skillOriginLearned + "/agents/beta/skills/alpha":   true,
+		skillOriginLearned + "/projects/p/skills/shared":   true,
+		skillOriginLearned + "/agents/alpha/skills/shared": true,
+		skillOriginInstalled + "/alpha":                    true,
+	}
+	for key, value := range want {
+		if offered[key] != value {
+			t.Fatalf("offered[%q] = %v, want %v in %+v", key, offered[key], value, rows)
 		}
 	}
 }

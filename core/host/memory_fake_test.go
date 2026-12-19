@@ -1,8 +1,10 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -29,9 +31,15 @@ func (m *fakeMemory) Record(_ context.Context, n contracts.Node) error {
 
 func (m *fakeMemory) Search(_ context.Context, q contracts.Query) ([]contracts.Node, error) {
 	m.lastQuery = q
-	var hits []contracts.Node
+	hits := make([]contracts.Node, 0, len(m.nodes))
 	for _, n := range m.nodes {
 		hits = append(hits, n)
+	}
+	slices.SortFunc(hits, func(left, right contracts.Node) int {
+		return cmp.Compare(left.Key, right.Key)
+	})
+	if q.Limit > 0 && len(hits) > q.Limit {
+		hits = hits[:q.Limit]
 	}
 	return hits, nil
 }

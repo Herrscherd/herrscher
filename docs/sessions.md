@@ -537,7 +537,10 @@ skills, one row each:
     configured roots, and keeps the first skill of each name, so an installed skill hides a configured root
     of the same name.
   - an archived learned skill, or one with an empty body, or one whose last segment cannot name a folder
-    (empty, `.`, `..`, or containing `/`, `\`, a space or a control character), is never offered.
+    (empty, `.`, `..`, or containing `/`, `\`, a space or a control character), is never offered, and it
+    does not count as a learned skill at all: the memory the orchestrator recalls from leaves it out, so
+    the orchestrator's choice of one skill per name never keeps it over a shared skill of the same name.
+    The projection and this list apply that same rule.
 
   A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
   builds, not what such a backend loads. The list does not see the skills of the working repository: one of
@@ -546,13 +549,15 @@ skills, one row each:
   and configured rows are always returned. When `config.json` is unreadable, no row is offered and no configured
   root is listed; the daemon logs a warning and the rest of the list is still returned.
 
-Each learned skill is projected to a `SKILL.md` under the learned root of the working directory, in a folder
-named from its key: every byte outside ASCII letters, digits, `-` and `_` is percent-escaped. An escape longer
-than 200 bytes keeps a prefix of itself, a `.`, and the first 16 bytes of the SHA-256 of the key in hexadecimal,
-so no folder exceeds the 255-byte name limit and two keys never share one. Folders of skills that are no longer
-active are removed. When the orchestrator cannot list learned skills, the session keeps the folders on disk and
-removes only the legacy ones, those whose name has no `%`. When a directory of the projection is a symbolic link,
-nothing is written or removed and a warning is logged.
+Each active learned skill with a body, whose last segment names a folder, is projected to a `SKILL.md` under
+the learned root of the working directory, in a folder named from its key: every byte outside ASCII letters,
+digits, `-` and `_` is percent-escaped. An escape longer than 200 bytes keeps a prefix of itself, a `.`, and
+the first 16 bytes of the SHA-256 of the key in hexadecimal, so no folder exceeds the 255-byte name limit and
+two keys never share one. Folders of skills that are no longer active are removed. When the orchestrator
+cannot list learned skills, the session keeps the folders on disk and removes only the legacy ones, those
+whose name has no `%`. When a directory of the projection is a symbolic link, nothing is written or removed
+and a warning is logged. An empty private skill is not projected, so the shared skill of the same name takes
+its place in that agent's session.
 
 The `agents` field is present only for `agent`: no per-agent skill selection exists,
 so a `project` or `user` skill has no list of agents and is loaded by all of them. Its body

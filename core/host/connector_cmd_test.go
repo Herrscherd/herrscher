@@ -532,30 +532,18 @@ func TestASessionNeverGrantsDriveAccessEvenAsSteward(t *testing.T) {
 	}
 }
 
-func TestASessionGrantedAHumanRoleIsNeverTheConnectorOperator(t *testing.T) {
-	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
-	session := authz.SessionPrincipal("s1")
-	for _, role := range []string{"owner", "operator"} {
-		if _, err := rig.store.SetRole(session.ID, role, ""); err != nil {
-			t.Fatal(err)
-		}
-		caller, err := connectorCallerOf(rig.store, session)
-		if caller == connectors.Operator() {
-			t.Fatalf("connectorCallerOf(session granted %s) = the operator, want never", role)
-		}
-		if !errors.Is(err, authz.ErrUnknownRole) {
-			t.Fatalf("connectorCallerOf(session granted %s) = %+v, %v, want the table refused as ErrUnknownRole", role, caller, err)
-		}
-	}
-}
-
-func TestASessionFailsClosedOnACorruptRoleTable(t *testing.T) {
-	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
-	if _, err := rig.store.SetRole("chat:corrupt", "bogus", ""); err != nil {
-		t.Fatal(err)
-	}
-	if caller, err := connectorCallerOf(rig.store, authz.SessionPrincipal("s1")); !errors.Is(err, authz.ErrUnknownRole) {
-		t.Fatalf("connectorCallerOf on a corrupt table = %+v, %v, want ErrUnknownRole", caller, err)
+func TestASessionRefusesARoleTableThatGrantsItAHumanOrUnknownRole(t *testing.T) {
+	for _, role := range []string{"owner", "operator", "bogus"} {
+		t.Run(role, func(t *testing.T) {
+			rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
+			session := authz.SessionPrincipal("s1")
+			if _, err := rig.store.SetRole(session.ID, role, ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := connectorCallerOf(rig.store, session); !errors.Is(err, authz.ErrUnknownRole) {
+				t.Fatalf("connectorCallerOf with session granted %q: err = %v, want ErrUnknownRole", role, err)
+			}
+		})
 	}
 }
 

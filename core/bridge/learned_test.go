@@ -34,6 +34,58 @@ func learnedNode(key, title, body string) contracts.Node {
 	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: title, Body: body}
 }
 
+func TestProjectionLeavesAnEmptyPrivateSkillUnwrittenAndWritesItsSharedTwin(t *testing.T) {
+	cwd := t.TempDir()
+	orch := &learnedOrch{nodes: []contracts.Node{
+		learnedNode("agents/alpha/skills/deploy", "Private", " \n"),
+		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
+	}}
+
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
+
+	root := skills.LearnedRoots(cwd)[0]
+	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
+		t.Fatal("a private skill with an empty body was projected")
+	}
+	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("projects/p/skills/deploy"), "SKILL.md")); err != nil {
+		t.Fatalf("the shared skill of the same name is not projected: %v", err)
+	}
+}
+
+type recallMemory struct {
+	contracts.Memory
+
+	nodes []contracts.Node
+}
+
+func (m recallMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
+	return contracts.Subgraph{Nodes: m.nodes}, nil
+}
+
+func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
+	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
+	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
+	mem := ProjectableMemory(recallMemory{nodes: []contracts.Node{
+		learnedNode("agents/alpha/skills/deploy", "Private", " "),
+		archived,
+		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
+		{Key: "projects/p", Kind: contracts.KindProject, Title: "p"},
+	}})
+
+	sg, err := mem.Recall(context.Background(), "projects/p", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, node := range sg.Nodes {
+		keys = append(keys, node.Key)
+	}
+	want := []string{"projects/p/skills/deploy", "projects/p"}
+	if strings.Join(keys, ",") != strings.Join(want, ",") {
+		t.Fatalf("recalled %v, want %v", keys, want)
+	}
+}
+
 func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 	cwd := t.TempDir()
 	orch := &learnedOrch{nodes: []contracts.Node{

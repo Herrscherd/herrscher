@@ -332,7 +332,7 @@ func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMess
 			return disabled(plugin.Manifest.Kind, err)
 		}
 		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery, learn.explicitProject)
-		orch, err := plugin.Orchestrator(ctx, cfg, mem)
+		orch, err := plugin.Orchestrator(ctx, cfg, bridge.ProjectableMemory(mem))
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)
 		}

@@ -442,26 +442,21 @@ func TestSkillListJSONListsWithoutOfferingWhenConfigIsUnreadable(t *testing.T) {
 func TestSkillListJSONOffersNoArchivedNorEmptyLearnedSkill(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	writeInstalledSkill(t, home, "ship", "---\nname: ship\ndescription: Installed\n---\nbody\n")
-	writeInstalledSkill(t, home, "stub", "---\nname: stub\ndescription: Installed\n---\nbody\n")
+	writeInstalledSkill(t, home, "deploy", "---\nname: deploy\ndescription: Installed\n---\nbody\n")
 	archived := learnedSkillNode("agents/alpha/skills/ship", "Archived", map[string]string{contracts.MetaState: contracts.StateArchived})
-	empty := learnedSkillNode("agents/alpha/skills/stub", "Empty", nil)
+	empty := learnedSkillNode("agents/alpha/skills/deploy", "Empty", nil)
 	empty.Body = " \n"
-	rows := skillRowsFor(t,
-		archived,
-		empty,
-		learnedSkillNode("agents/alpha/skills/live", "Live", nil),
-	)
+	shared := learnedSkillNode("projects/p/skills/deploy", "Shared", nil)
+	rows := skillRowsFor(t, archived, empty, shared)
 	offered := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		offered[row.Origin+"/"+row.Name] = row.Offered
 	}
 	want := map[string]bool{
-		skillOriginLearned + "/agents/alpha/skills/ship": false,
-		skillOriginLearned + "/agents/alpha/skills/stub": false,
-		skillOriginLearned + "/agents/alpha/skills/live": true,
-		skillOriginInstalled + "/ship":                   true,
-		skillOriginInstalled + "/stub":                   true,
+		skillOriginLearned + "/agents/alpha/skills/ship":   false,
+		skillOriginLearned + "/agents/alpha/skills/deploy": false,
+		skillOriginLearned + "/projects/p/skills/deploy":   true,
+		skillOriginInstalled + "/deploy":                   false,
 	}
 	if len(offered) != len(want) {
 		t.Fatalf("rows = %+v, want %d rows", rows, len(want))

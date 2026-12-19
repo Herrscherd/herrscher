@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -43,6 +44,31 @@ func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.
 	for _, root := range skills.LearnedRoots(cwd) {
 		projectSkills(log, root, nodes)
 	}
+}
+
+type projectableMemory struct {
+	contracts.Memory
+}
+
+// ProjectableMemory is the memory an orchestrator recalls from: the skills IsProjectedSkill rejects are left out of every recall, so the orchestrator's de-duplication never keeps one of them over a projectable skill of the same name.
+func ProjectableMemory(mem contracts.Memory) contracts.Memory {
+	if mem == nil {
+		return nil
+	}
+	return projectableMemory{Memory: mem}
+}
+
+func (m projectableMemory) Recall(ctx context.Context, key string, depth int) (contracts.Subgraph, error) {
+	subgraph, err := m.Memory.Recall(ctx, key, depth)
+	if err != nil {
+		return subgraph, err
+	}
+	subgraph.Nodes = slices.DeleteFunc(slices.Clone(subgraph.Nodes), unprojectableSkill)
+	return subgraph, nil
+}
+
+func unprojectableSkill(node contracts.Node) bool {
+	return node.Kind == contracts.KindSkill && !IsProjectedSkill(node)
 }
 
 func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {

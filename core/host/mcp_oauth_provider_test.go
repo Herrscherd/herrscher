@@ -11,7 +11,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -135,12 +134,7 @@ func restartAgainstProvider(t *testing.T, client *http.Client, probed *[]string)
 		}
 		return mcpweight.Result{Measured: true}
 	}
-	cmds := make(map[string]contracts.Cmd)
-	verbs := mustCmds(mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, client), newSignInWaits()))
-	for index := range verbs {
-		cmd := &verbs[index]
-		cmds[cmd.Path[1]] = *cmd
-	}
+	cmds := mcpRegistryCommands(t, newMCPRegistry(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, client), newSignInWaits()))
 	_, err := runMCP(t, cmds, "restart", map[string]string{paramName: oauthTestServer})
 	return store, err
 }

@@ -28,10 +28,6 @@ const (
 // MCPWeightDeadline is how long the operator waits for the daemon's mcp weight report: the whole measure budget plus the margin for the servers still stopping.
 const MCPWeightDeadline = mcpweight.DefaultBudget + mcpweight.ReplyMargin
 
-func isReadOnlyCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsMCP && args[1] == verbWeight
-}
-
 type mcpWeightRequest struct {
 	agent  string
 	role   string
@@ -39,16 +35,11 @@ type mcpWeightRequest struct {
 	asJSON bool
 }
 
-func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) (contracts.Cmd, error) {
-	return contracts.New(nsMCP, verbWeight).Access(nsMCP, contracts.LevelAdmin).
-		Help(clitext.CmdHelpToolWeight).
-		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
-		Param(paramMCPDeep, clitext.CmdParamToolWeightDeep, false).
-		ValueParam(paramMCPRole, clitext.CmdParamToolWeightRole, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep), asJSON: in.JSON}
-			return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req))
-		})
+func mcpWeightRun(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) cli.Runner {
+	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep), asJSON: in.JSON}
+		return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req))
+	}
 }
 
 func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (string, error) {

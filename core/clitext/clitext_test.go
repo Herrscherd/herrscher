@@ -286,7 +286,7 @@ func TestUntextedIsEmptyForADeclaredKeyWithItsText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if missing := texts.Untexted(CmdHelpMCPList); len(missing) != 0 {
+	if missing := texts.Untexted(CmdHelpSessionList); len(missing) != 0 {
 		t.Fatalf("Untexted = %v, want none", missing)
 	}
 }

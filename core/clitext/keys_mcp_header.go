@@ -1,8 +1,6 @@
 package clitext
 
 const (
-	// CmdHelpMCPHeader is the help key of the MCP header verb.
-	CmdHelpMCPHeader = "cli.help.cmd.mcp.header"
 	// CmdParamMCPHeaderSession is the help key of the session parameter of the MCP header verb.
 	CmdParamMCPHeaderSession = "cli.help.param.mcp.header.session"
 	// CmdParamMCPHeaderRenew is the help key of the renew parameter of the MCP header verb.
@@ -15,7 +13,6 @@ const (
 
 func mcpHeaderKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpMCPHeader:         nil,
 		CmdParamMCPHeaderSession: nil,
 		CmdParamMCPHeaderRenew:   nil,
 		MCPErrSessionName:        nil,

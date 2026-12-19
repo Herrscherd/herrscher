@@ -216,13 +216,15 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		var verbs cli.Declared
 		verbs.Add(sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir, moves))
 		verbs.Extend([]contracts.Cmd{handoff})
-		verbs.Add(mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()))
-		verbs.Add(mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
-		verbs.All(mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns))
 		err = verbs.AddTo(reg)
 		if err != nil {
 			return nil, hostDeps{}, err
 		}
+	}
+	registry := newMCPRegistry(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)
+	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderRun(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
+	if err != nil {
+		return nil, hostDeps{}, err
 	}
 	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals)
 	if err != nil {

@@ -1,8 +1,6 @@
 package clitext
 
 const (
-	// CmdHelpMCPConnect is the help key of the MCP connect command.
-	CmdHelpMCPConnect = "cli.help.cmd.mcp.connect"
 	// MCPConnectLink is the line that shows the authorization link.
 	MCPConnectLink = "cli.mcp.connect.link"
 	// MCPConnectPageSuccess is the browser page of a sign in that succeeded.
@@ -47,7 +45,6 @@ const (
 
 func mcpConnectKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpMCPConnect:           nil,
 		MCPConnectLink:              {ParamLink},
 		MCPConnectPageSuccess:       nil,
 		MCPConnectPageFailure:       nil,

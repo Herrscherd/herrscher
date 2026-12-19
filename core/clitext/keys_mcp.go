@@ -2,7 +2,6 @@ package clitext
 
 // Keys of the MCP tool weight command.
 const (
-	CmdHelpToolWeight         = "cli.help.cmd.mcp.weight"
 	CmdParamToolWeightAgent   = "cli.help.param.mcp.weight.agent"
 	CmdParamToolWeightDeep    = "cli.help.param.mcp.weight.deep"
 	CmdParamToolWeightRole    = "cli.help.param.mcp.weight.role"
@@ -33,11 +32,6 @@ const (
 	ToolWeightCauseTooMany    = "cli.mcp.weight.cause.too_many_pages"
 	ToolWeightCauseStop       = "cli.mcp.weight.cause.stop"
 
-	CmdHelpMCPAdd         = "cli.help.cmd.mcp.add"
-	CmdHelpMCPList        = "cli.help.cmd.mcp.list"
-	CmdHelpMCPRemove      = "cli.help.cmd.mcp.remove"
-	CmdHelpMCPRestart     = "cli.help.cmd.mcp.restart"
-	CmdHelpMCPImport      = "cli.help.cmd.mcp.import"
 	CmdParamMCPName       = "cli.help.param.mcp.name"
 	CmdParamMCPCommand    = "cli.help.param.mcp.command"
 	CmdParamMCPArgs       = "cli.help.param.mcp.args"
@@ -65,8 +59,6 @@ const (
 	MCPErrEnv             = "cli.mcp.error.env"
 	MCPErrImportRead      = "cli.mcp.error.import_read"
 	MCPErrImportParse     = "cli.mcp.error.import_parse"
-	CmdHelpMCPEnable      = "cli.help.cmd.mcp.enable"
-	CmdHelpMCPDisable     = "cli.help.cmd.mcp.disable"
 	MCPEnabled            = "cli.mcp.enabled"
 	MCPDisabled           = "cli.mcp.disabled"
 	MCPStatusDisabled     = "cli.mcp.status.disabled"
@@ -107,7 +99,6 @@ const (
 	MCPListWeightNone     = "cli.mcp.list.weight_none"
 	MCPListAgents         = "cli.mcp.list.agents"
 	MCPListDefault        = "cli.mcp.list.default"
-	CmdHelpMCPRule        = "cli.help.cmd.mcp.rule"
 	CmdParamMCPTool       = "cli.help.param.mcp.tool"
 	CmdParamMCPRule       = "cli.help.param.mcp.rule"
 	MCPToolRuleSet        = "cli.mcp.tool_rule.set"
@@ -129,7 +120,6 @@ const (
 
 func mcpKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpToolWeight:         nil,
 		CmdParamToolWeightAgent:   nil,
 		CmdParamToolWeightDeep:    nil,
 		CmdParamToolWeightRole:    nil,
@@ -159,11 +149,6 @@ func mcpKeys() map[Key][]string {
 		ToolWeightCauseTooLarge:   nil,
 		ToolWeightCauseTooMany:    nil,
 		ToolWeightCauseStop:       nil,
-		CmdHelpMCPAdd:             nil,
-		CmdHelpMCPList:            nil,
-		CmdHelpMCPRemove:          nil,
-		CmdHelpMCPRestart:         nil,
-		CmdHelpMCPImport:          nil,
 		CmdParamMCPName:           nil,
 		CmdParamMCPCommand:        nil,
 		CmdParamMCPArgs:           nil,
@@ -191,8 +176,6 @@ func mcpKeys() map[Key][]string {
 		MCPErrEnv:                 nil,
 		MCPErrImportRead:          {ParamFrom},
 		MCPErrImportParse:         {ParamFrom},
-		CmdHelpMCPEnable:          nil,
-		CmdHelpMCPDisable:         nil,
 		MCPEnabled:                {ParamName},
 		MCPDisabled:               {ParamName},
 		MCPStatusDisabled:         nil,
@@ -233,7 +216,6 @@ func mcpKeys() map[Key][]string {
 		MCPListWeightNone:         nil,
 		MCPListAgents:             {ParamAgents},
 		MCPListDefault:            nil,
-		CmdHelpMCPRule:            nil,
 		CmdParamMCPTool:           nil,
 		CmdParamMCPRule:           {ParamChoices},
 		MCPToolRuleSet:            {ParamName, ParamTool, ParamRule},

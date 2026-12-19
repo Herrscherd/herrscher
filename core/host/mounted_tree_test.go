@@ -33,3 +33,22 @@ func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
 	t.Fatalf("%v is not mounted", path)
 	return contracts.Cmd{}
 }
+
+func TestOnlyMCPWeightSkipsTheReconciliationAmongTheMountedLeaves(t *testing.T) {
+	reg := productionRegistry(t)
+	weight := []string{nsMCP, verbWeight}
+	mounted := 0
+	for _, cmd := range reg.Commands() {
+		facts, ok := reg.Index().Mounted(cmd.Path)
+		if !ok {
+			continue
+		}
+		mounted++
+		if want := !slices.Equal(cmd.Path, weight); facts.Reconciled != want {
+			t.Errorf("%v reconciles = %v, want %v: only mcp weight skips the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
+		}
+	}
+	if mounted == 0 {
+		t.Fatal("no mounted leaf in the production registry, the test proves nothing")
+	}
+}

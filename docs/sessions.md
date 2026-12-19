@@ -537,12 +537,15 @@ skills, one row each:
     configured roots, and keeps the first skill of each name, so an installed skill hides a configured root
     of the same name.
   - an archived learned skill, or one with an empty body, or one whose last segment cannot name a folder
-    (empty, `.`, `..`, or containing `\`, a space or a control character), is never offered, and it
-    does not count as a learned skill at all: every local orchestrator, whether a session seed or a bridge,
-    recalls and searches a memory that leaves it out, so the orchestrator's choice of one skill per name never
-    keeps it over a shared skill of the same name. The projection and this list apply that same rule. A remote
-    orchestrator receives no memory from herrscher, so its recall and search are not filtered here; its learned
-    skills still pass through the projection's check before they are written.
+    (empty, `.`, `..`, or containing `\`, a space or a control character), is never offered, and it does not
+    exist for the local orchestrators, whether a session seed or a bridge: they recall and search through a memory
+    that hides it. A recall of its key fails as an absent key (`fs.ErrNotExist`), and no node, edge or link the
+    memory returns names it, so the orchestrator's choice of one skill per name never keeps it over a shared skill
+    of the same name. A search returns up to its limit of visible nodes: when the memory hid some, the search asks
+    again for more, for at most four rounds, so it can return fewer than its limit when the rounds run out. The
+    projection and this list apply that same rule. A remote orchestrator receives no memory from herrscher, so its
+    recall and search are not filtered here; its learned skills still pass through the projection's check before
+    they are written.
 
   A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
   builds, not what such a backend loads. The list does not see the skills of the working repository: one of

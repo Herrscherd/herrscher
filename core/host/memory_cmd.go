@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -221,7 +222,11 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if input.JSON {
-					return listSkillsJSON(cmdCtx, mem, input)
+					cfg, err := config.Load(config.DefaultPath())
+					if err != nil {
+						return contracts.Result{}, err
+					}
+					return listSkillsJSON(cmdCtx, mem, cfg, input)
 				}
 				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
 			})
@@ -233,6 +238,7 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 const (
 	skillOriginLearned   = "learned"
 	skillOriginInstalled = "installed"
+	skillOriginConfig    = "config"
 	skillScopeAgent      = "agent"
 	skillScopeProject    = "project"
 	skillScopeUser       = "user"
@@ -240,6 +246,7 @@ const (
 
 type skillRow struct {
 	Name        string   `json:"name"`
+	Label       string   `json:"label"`
 	Origin      string   `json:"origin"`
 	State       string   `json:"state,omitempty"`
 	Approved    bool     `json:"approved"`
@@ -251,20 +258,24 @@ type skillRow struct {
 	Version     string   `json:"version,omitempty"`
 	MenuTokens  int      `json:"menuTokens"`
 	Path        string   `json:"path,omitempty"`
+	Offered     bool     `json:"offered"`
 }
 
-func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg config.Config, input contracts.Input) (contracts.Result, error) {
 	hits, err := mem.Search(ctx, skillsQuery(input))
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	offered := cfg.SkillsOn()
 	rows := make([]skillRow, 0, len(hits))
 	for _, hit := range hits {
-		name := path.Base(hit.Key)
+		label := path.Base(hit.Key)
+		description := skills.NormalizeDescription(hit.Title)
 		approved := hit.Meta[contracts.MetaApproved] != ""
 		scope, agents := learnedScopeOf(hit.Key, approved)
 		rows = append(rows, skillRow{
-			Name:        name,
+			Name:        hit.Key,
+			Label:       label,
 			Origin:      skillOriginLearned,
 			State:       skillStateOf(hit),
 			Approved:    approved,
@@ -272,19 +283,35 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 			Scope:       scope,
 			Agents:      agents,
 			LastSeen:    hit.Meta[contracts.MetaLastSeen],
-			Description: hit.Title,
-			MenuTokens:  skills.MenuTokens(name, hit.Title),
+			Description: description,
+			MenuTokens:  skills.MenuTokens(label, description),
+			Offered:     offered,
 		})
 	}
 	for _, installed := range skills.Installed() {
 		rows = append(rows, skillRow{
 			Name:        installed.Name,
+			Label:       installed.Name,
 			Origin:      skillOriginInstalled,
 			Scope:       skillScopeUser,
 			Description: installed.Description,
 			Version:     installed.Version,
 			MenuTokens:  skills.MenuTokens(installed.Name, installed.Description),
 			Path:        installed.Dir,
+			Offered:     offered,
+		})
+	}
+	for _, configured := range skills.Discover(cfg.SkillRoots()) {
+		rows = append(rows, skillRow{
+			Name:        configured.Dir,
+			Label:       configured.Name,
+			Origin:      skillOriginConfig,
+			Scope:       skillScopeUser,
+			Description: configured.Description,
+			Version:     configured.Version,
+			MenuTokens:  skills.MenuTokens(configured.Name, configured.Description),
+			Path:        configured.Dir,
+			Offered:     offered,
 		})
 	}
 	return jsonDataResult(rows)

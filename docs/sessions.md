@@ -509,11 +509,25 @@ a learned one.
 A skill writes and revises itself freely in its agent's private scope, but
 crosses to the shared project scope only on a `herrscher skill approve --key <key>`, the
 orchestrator's verb (`--revoke` takes it back), which marks the learned skill approved and
-keeps its fields. `herrscher skill list --json` lists the learned and the installed skills,
-each with its origin and its `approved` state. Each row also carries its `scope`: `agent` for a
-learned skill still private to the agent named in `agents`, `project` for an approved learned
-skill, which every agent of the project loads, and `user` for a skill installed in the home
-directory. The `agents` field is present only for `agent`: no per-agent skill selection exists,
+keeps its fields. `herrscher skill list --json` lists the learned, installed and configured
+skills, one row each:
+
+- `name` identifies the row. For a learned skill it is the full key, `agents/<agent>/skills/<skill>`,
+  so two agents that learned the same skill name are two rows. For an installed skill it is the
+  skill name. For a configured skill it is the directory of the skill, because two roots may declare
+  the same name.
+- `label` is the name the menu shows: the last segment of a learned key, or the skill name.
+- `origin` is `learned`, `installed` (the home directory) or `config` (a root of `skills.roots` in
+  `config.json`, searched by the engine after the repository, learned and home directories).
+- `scope` is `agent` for a learned skill still private to the agent named in `agents`, `project` for
+  an approved learned skill, which every agent of the project loads, and `user` for an installed skill
+  or a configured root.
+- `approved` and `sharing` (`approved` or `private`) describe learned skills only. An installed or
+  configured skill has no `sharing`: nothing approves it, it is simply present in its directory.
+- `offered` says whether the engine proposes the skill. It is `false` on every row when
+  `"skills": {"enabled": false}` is set in `config.json`, because the engine then proposes no skill.
+
+The `agents` field is present only for `agent`: no per-agent skill selection exists,
 so a `project` or `user` skill has no list of agents and is loaded by all of them. Its body
 comes from the journal, which carries chat messages and web pages, and promotion
 is the one place where the blast radius goes from what this agent believes to

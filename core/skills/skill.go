@@ -58,3 +58,8 @@ func stripFrontmatter(content []byte) string {
 	}
 	return body.String()
 }
+
+// NormalizeDescription joins the words of a skill description with single spaces.
+func NormalizeDescription(description string) string {
+	return strings.Join(strings.Fields(description), " ")
+}

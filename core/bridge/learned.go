@@ -109,7 +109,7 @@ func renderSkill(node contracts.Node) (string, string, bool) {
 	out.WriteString("---\nname: ")
 	out.WriteString(name)
 	out.WriteString("\ndescription: ")
-	out.WriteString(strings.Join(strings.Fields(node.Title), " "))
+	out.WriteString(skills.NormalizeDescription(node.Title))
 	out.WriteString("\n---\n")
 	out.WriteString(body)
 	_ = out.WriteByte('\n')

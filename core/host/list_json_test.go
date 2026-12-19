@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -86,7 +87,7 @@ func TestSkillListJSONCarriesLearnedAndInstalledSkills(t *testing.T) {
 	mem := &fakeMemory{nodes: map[string]contracts.Node{
 		"deploy": {Key: "deploy", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaApproved: "yes", contracts.MetaLastSeen: "2026-12-01"}},
 	}}
-	res, err := listSkillsJSON(context.Background(), mem, contracts.Input{JSON: true})
+	res, err := listSkillsJSON(context.Background(), mem, config.Config{}, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("skill list --json: %v", err)
 	}
@@ -114,11 +115,16 @@ func TestSkillListJSONCarriesLearnedAndInstalledSkills(t *testing.T) {
 
 func skillRowsFor(t *testing.T, nodes ...contracts.Node) []skillRow {
 	t.Helper()
+	return skillRowsWithConfig(t, config.Config{}, nodes...)
+}
+
+func skillRowsWithConfig(t *testing.T, cfg config.Config, nodes ...contracts.Node) []skillRow {
+	t.Helper()
 	mem := &fakeMemory{nodes: make(map[string]contracts.Node, len(nodes))}
 	for _, n := range nodes {
 		mem.nodes[n.Key] = n
 	}
-	res, err := listSkillsJSON(context.Background(), mem, contracts.Input{JSON: true})
+	res, err := listSkillsJSON(context.Background(), mem, cfg, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("skill list --json: %v", err)
 	}
@@ -137,11 +143,122 @@ func learnedSkillNode(key, description string, meta map[string]string) contracts
 	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: description, Meta: meta}
 }
 
-func TestSkillListJSONNamesALearnedSkillByItsTail(t *testing.T) {
+func writeInstalledSkill(t *testing.T, home, name, body string) string {
+	t.Helper()
+	dir := filepath.Join(home, filepath.FromSlash(declaration.SkillsDirs()[0]), name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestSkillListJSONNamesALearnedSkillByItsKeyAndLabelsItByItsTail(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy the branch", nil))
-	if len(rows) != 1 || rows[0].Name != "deploy" || rows[0].Description != "Deploy the branch" {
-		t.Fatalf("learned skill rows = %+v, want the short name and the menu description", rows)
+	if len(rows) != 1 || rows[0].Name != "agents/alpha/skills/deploy" || rows[0].Label != "deploy" || rows[0].Description != "Deploy the branch" {
+		t.Fatalf("learned skill rows = %+v, want the key as name, the tail as label and the menu description", rows)
+	}
+}
+
+func TestSkillListJSONGivesEachSkillOfTheSameTailADistinctName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeInstalledSkill(t, home, "deploy", "---\nname: deploy\ndescription: Installed\n---\nbody\n")
+	rows := skillRowsFor(t,
+		learnedSkillNode("agents/alpha/skills/deploy", "Alpha", nil),
+		learnedSkillNode("agents/beta/skills/deploy", "Beta", nil),
+	)
+	names := make(map[string]string)
+	for _, row := range rows {
+		if row.Label != "deploy" {
+			t.Fatalf("row %+v, want label deploy", row)
+		}
+		if _, dup := names[row.Name]; dup {
+			t.Fatalf("name %q is listed twice in %+v", row.Name, rows)
+		}
+		names[row.Name] = row.Origin
+	}
+	want := map[string]string{
+		"agents/alpha/skills/deploy": skillOriginLearned,
+		"agents/beta/skills/deploy":  skillOriginLearned,
+		"deploy":                     skillOriginInstalled,
+	}
+	if len(names) != len(want) {
+		t.Fatalf("names = %v, want %v", names, want)
+	}
+	for name, origin := range want {
+		if names[name] != origin {
+			t.Fatalf("names = %v, want %q from %q", names, name, origin)
+		}
+	}
+}
+
+func TestSkillListJSONKeepsTheKeyAndTheTailOfAnApprovedSkill(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	meta := map[string]string{contracts.MetaApproved: "true"}
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "Deploy", meta))
+	if len(rows) != 1 || rows[0].Name != "agents/alpha/skills/deploy" || rows[0].Label != "deploy" || rows[0].Scope != skillScopeProject {
+		t.Fatalf("approved rows = %+v, want the key as name, deploy as label and scope project", rows)
+	}
+}
+
+func TestSkillListJSONNamesNoOwnerOutsideTheSkillsDirectory(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/notes/deploy", "Deploy", nil))
+	if len(rows) != 1 || len(rows[0].Agents) != 0 || rows[0].Scope != skillScopeAgent {
+		t.Fatalf("rows = %+v, want scope agent with no owner for a key outside agents/<name>/skills", rows)
+	}
+}
+
+func TestSkillListJSONNormalizesTheMenuDescriptionAsTheEngineWritesIt(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t, learnedSkillNode("agents/alpha/skills/deploy", "  Deploy   the branch ", nil))
+	want := contextwindow.EstimateBytes(len("- deploy: Deploy the branch\n"))
+	if len(rows) != 1 || rows[0].Description != "Deploy the branch" || rows[0].MenuTokens != want {
+		t.Fatalf("rows = %+v, want description %q and menuTokens %d", rows, "Deploy the branch", want)
+	}
+}
+
+func TestSkillListJSONListsTheConfiguredRootsAsUserSkills(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root := t.TempDir()
+	dir := filepath.Join(root, "ship")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: ship\ndescription: Ship\n---\nbody\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{Skills: &config.SkillsConfig{Roots: []string{root}}}
+	rows := skillRowsWithConfig(t, cfg)
+	if len(rows) != 1 || rows[0].Origin != skillOriginConfig || rows[0].Scope != skillScopeUser || rows[0].Name != dir || rows[0].Label != "ship" || rows[0].Path != dir || !rows[0].Offered {
+		t.Fatalf("configured rows = %+v, want the config origin, scope user and the directory as name", rows)
+	}
+}
+
+func TestSkillListJSONOffersNothingWhenSkillsAreSwitchedOff(t *testing.T) {
+	off := false
+	on := true
+	cases := []struct {
+		name string
+		cfg  config.Config
+		want bool
+	}{
+		{"unset", config.Config{}, true},
+		{"on", config.Config{Skills: &config.SkillsConfig{Enabled: &on}}, true},
+		{"off", config.Config{Skills: &config.SkillsConfig{Enabled: &off}}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			rows := skillRowsWithConfig(t, tc.cfg, learnedSkillNode("agents/alpha/skills/deploy", "Deploy", nil))
+			if len(rows) != 1 || rows[0].Offered != tc.want {
+				t.Fatalf("rows = %+v, want offered %v", rows, tc.want)
+			}
+		})
 	}
 }
 

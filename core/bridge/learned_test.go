@@ -312,3 +312,10 @@ func TestRunUntilClosedInListsTheSkillsOfItsDirectory(t *testing.T) {
 		t.Fatalf("turn context %q lists no skill of the session directory, the working directory being elsewhere", be.contexts)
 	}
 }
+
+func TestRenderSkillJoinsTheWordsOfTheDescription(t *testing.T) {
+	_, md, ok := renderSkill(learnedNode("agents/a/skills/deploy", "  Deploy   the branch ", "body"))
+	if !ok || !strings.Contains(md, "\ndescription: Deploy the branch\n") {
+		t.Fatalf("rendered %q, want the description joined to %q", md, "Deploy the branch")
+	}
+}

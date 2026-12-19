@@ -232,8 +232,13 @@ only. A binding may read a verb only when the verb is read-only and its reach
 includes the interface's plugin, and an action may run a verb only when its
 reach includes that plugin. A native verb without a declared reach is usable by
 no interface. The native verbs opened to all are `health`, `skill list`, `memory
-search`, `session list`, `session overview`, `session changes`, `session
-commits`, `connection list` and `worktree list`. A broken `ui.json`, an unsafe
+search`, `connection list`, `worktree list`, `session list`, `session overview`,
+`session changes`, `session commits`, `session git`, `session follow`, `session
+unfollow`, `session commit`, `session push`, `session revert`, and the review verbs
+`session pr ready`, `session pr resolve`, `session pr comment-line`, `session pr
+approve`, `session pr request-changes` and `session pr merge`. Opening a verb to all
+interfaces does not run it for them: the holder check decides who may run it, so an
+interface whose holder is refused the verb stays refused. A broken `ui.json`, an unsafe
 icon, a text missing from the catalog, an English catalog that cannot be read or
 exceeds 256 KiB, or a verb out of reach leaves that interface out, and the
 others are still served. Each left-out interface gets a warning in the log the

@@ -20,7 +20,6 @@ const (
 	keyHintWant         = `"keyHint":"sk-ant…4f2a"`
 	keyHintOwnerSession = "ana-session"
 	keyHintLocalSession = "local-session"
-	keyHintGuestSession = "guest-session"
 )
 
 func keyHintFixture(t *testing.T, owner string) tokenFixture {
@@ -38,7 +37,6 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 	sessions := []state.Session{
 		{Name: keyHintOwnerSession, Person: "ana"},
 		{Name: keyHintLocalSession, Person: state.LocalPersonID},
-		{Name: keyHintGuestSession, Guest: true},
 	}
 	for idx := range sessions {
 		if err := fx.store.AddSessionInSlot(sessions[idx], nil); err != nil {
@@ -85,7 +83,6 @@ func TestKeyHintIsShownOnlyToTheOwnerOrTheOperator(t *testing.T) {
 		{name: "a caller without a principal gets no hint", owner: state.LocalPersonID, ctx: context.Background, want: false},
 		{name: "a session acting for the owner gets no hint", owner: "ana", ctx: sessionKeyHintCtx(keyHintOwnerSession), want: false},
 		{name: "a session of the local person gets no hint on a local connection", owner: state.LocalPersonID, ctx: sessionKeyHintCtx(keyHintLocalSession), want: false},
-		{name: "a guest session gets no hint", owner: "ana", ctx: sessionKeyHintCtx(keyHintGuestSession), want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

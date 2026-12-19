@@ -186,7 +186,6 @@ func (h Holder) isSession() bool {
 }
 
 const (
-	deviceFamily      = "device *"
 	vaultFamily       = "vault *"
 	connFamily        = "connection *"
 	orgFamily         = "org *"
@@ -405,7 +404,7 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOwner):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleOperator):
-		return definition{allowAll: true, deny: []string{"device approve", vaultFamily}, plugins: true}, true
+		return definition{allowAll: true, deny: []string{vaultFamily}, plugins: true}, true
 	case Human(RoleMember):
 		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
 	case Human(RoleViewer):
@@ -440,7 +439,7 @@ func agentVerbs() []string {
 func agentDenies() []string {
 	return []string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
-		deviceFamily, connFamily, vaultFamily,
+		connFamily, vaultFamily,
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",
@@ -504,7 +503,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{deviceFamily, connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}
+	return []string{connFamily, orgFamily, approveAllow, approveDeny, approveDefaults, vaultFamily}
 }
 
 func stewardAsks() []string {

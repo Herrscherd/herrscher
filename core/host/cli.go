@@ -286,7 +286,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
 		return err
 	}
-	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
+	if err := mountDeviceFamily(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
 		return err
 	}
 	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {

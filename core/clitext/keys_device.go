@@ -44,11 +44,6 @@ const (
 	DeviceFaultUnknown               = "cli.host.fault.device_unknown"
 	DeviceFaultAuthority             = "cli.host.fault.device_authority"
 	DeviceFaultUnspecifiedHost       = "cli.host.fault.device_unspecified_host"
-	CmdHelpDevicePair                = "cli.help.cmd.device.pair"
-	CmdHelpDeviceApprove             = "cli.help.cmd.device.approve"
-	CmdHelpDeviceDeny                = "cli.help.cmd.device.deny"
-	CmdHelpDeviceList                = "cli.help.cmd.device.list"
-	CmdHelpDeviceRevoke              = "cli.help.cmd.device.revoke"
 	CmdParamDevicePairName           = "cli.help.param.device.pair.name"
 	CmdParamDevicePairRole           = "cli.help.param.device.pair.role"
 	CmdParamDevicePairPlatform       = "cli.help.param.device.pair.platform"
@@ -125,11 +120,6 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultUnknown:               nil,
 		DeviceFaultAuthority:             nil,
 		DeviceFaultUnspecifiedHost:       nil,
-		CmdHelpDevicePair:                nil,
-		CmdHelpDeviceApprove:             nil,
-		CmdHelpDeviceDeny:                nil,
-		CmdHelpDeviceList:                nil,
-		CmdHelpDeviceRevoke:              nil,
 		CmdParamDevicePairName:           nil,
 		CmdParamDevicePairRole:           nil,
 		CmdParamDevicePairPlatform:       nil,

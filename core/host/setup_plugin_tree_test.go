@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,9 +24,9 @@ func pluginChanges() [][]string {
 	}
 }
 
-func TestAViewerReadsTheSetupCheckAndThePluginListAndOnlyAnOperatorAddsOrRemovesAPlugin(t *testing.T) {
+func TestAViewerReadsTheSetupCheckAndThePluginListWhereTheyAreCalled(t *testing.T) {
 	reg := productionRegistry(t)
-	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
+	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:4": "viewer"}), reg)
 	for _, args := range hostVerbReads() {
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:4"), args); err != nil {
 			t.Fatalf("a viewer was refused %v through the hub: %v", args, err)
@@ -34,6 +35,11 @@ func TestAViewerReadsTheSetupCheckAndThePluginListAndOnlyAnOperatorAddsOrRemoves
 			t.Fatalf("%v routed as %+v, want an unlocked read run where it is called", args, routing)
 		}
 	}
+}
+
+func TestOnlyAnOperatorAddsOrRemovesAPluginThroughTheMountedLeaves(t *testing.T) {
+	reg := productionRegistry(t)
+	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
 	for _, args := range pluginChanges() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
 			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
@@ -45,6 +51,12 @@ func TestAViewerReadsTheSetupCheckAndThePluginListAndOnlyAnOperatorAddsOrRemoves
 				t.Fatalf("%s running %v: refusal = %v, want needs-role", principal, args[:2], kind)
 			}
 		}
+	}
+}
+
+func TestAPluginChangeIsAnUnlockedWriteOnThePluginResource(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, args := range pluginChanges() {
 		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
@@ -54,10 +66,15 @@ func TestAViewerReadsTheSetupCheckAndThePluginListAndOnlyAnOperatorAddsOrRemoves
 	}
 }
 
-func TestASessionRunsTheHostReadsAndPutsAPluginChangeToTheOperatorWhileAStewardRunsIt(t *testing.T) {
+func sessionAndSteward(t *testing.T) (*hub, *cli.Registry) {
+	t.Helper()
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
-	h := authzHubOver(t, st, reg)
+	return authzHubOver(t, st, reg), reg
+}
+
+func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
+	h, _ := sessionAndSteward(t)
 	for _, args := range hostVerbReads() {
 		for _, session := range []string{"revue", "lead"} {
 			if _, err := h.authorize(withSessionPrincipal(context.Background(), session), args); err != nil {
@@ -65,6 +82,10 @@ func TestASessionRunsTheHostReadsAndPutsAPluginChangeToTheOperatorWhileAStewardR
 			}
 		}
 	}
+}
+
+func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *testing.T) {
+	h, reg := sessionAndSteward(t)
 	for _, args := range pluginChanges() {
 		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)

@@ -503,8 +503,10 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 	if !ok || len(path) == 0 {
 		return nil
 	}
-	if facts, mounted := h.reg.Index().Mounted(path); mounted && facts.RoleRefusal != "" {
-		return h.localized(roleRefusalOf(facts.RoleRefusal))
+	if facts, mounted := h.reg.Index().Mounted(path); mounted {
+		if refusal := roleRefusalOf(facts.RoleRefusal); refusal != nil {
+			return h.localized(refusal)
+		}
 	}
 	switch path[0] {
 	case "device":

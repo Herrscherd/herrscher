@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -94,5 +95,38 @@ func TestAChatIdentityWithoutRoleIsToldItsRoleDoesNotAllowAPersonLeaf(t *testing
 	}
 	if got := err.Error(); got != accessNeedsRoleEN {
 		t.Fatalf("reason = %q, want %q", got, accessNeedsRoleEN)
+	}
+}
+
+func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefusal(t *testing.T) {
+	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
+	args := []string{"env", "set", "--key", "ACME_TOKEN", "--value", "x"}
+	if facts, mounted := h.reg.Index().Mounted(args[:2]); !mounted || facts.RoleRefusal != "" {
+		t.Fatalf("env set is not a mounted leaf without a role refusal, the test proves nothing: %+v", facts)
+	}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
+		t.Fatalf("a linked human on a role-less install was refused a mounted leaf that declares no role refusal: %v", err)
+	}
+}
+
+func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *testing.T) {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	var failures []error
+	node := contracts.Family(cli.TreeName("acme", &failures), contracts.RoleOperator,
+		contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, nil
+		}),
+	).RoleRefusal("cli.host.fault.acme_needs_nobody")
+	if len(failures) > 0 {
+		t.Fatal(errors.Join(failures...))
+	}
+	if err := mountNative(reg, node); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRoleRefusals(reg); !errors.Is(err, errUnknownRoleRefusal) {
+		t.Fatalf("a mounted leaf with an unknown role refusal gave %v, want the startup refusal", err)
+	}
+	if err := checkRoleRefusals(productionRegistry(t)); err != nil {
+		t.Fatalf("the production registry declares an unknown role refusal: %v", err)
 	}
 }

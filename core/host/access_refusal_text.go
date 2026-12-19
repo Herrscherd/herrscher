@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -25,13 +26,31 @@ func ownerOrLocalRefusals() []error {
 	return []error{errHumanAnswerRole, errRoleNeedsLocal}
 }
 
+var errUnknownRoleRefusal = errors.New("host: a mounted leaf declares a role refusal that names no known refusal")
+
 func roleRefusalOf(key string) error {
 	for _, refusal := range slices.Concat(needsRoleRefusals(), ownerOrLocalRefusals()) {
 		if keyed, ok := errors.AsType[localized.SentinelError](refusal); ok && string(keyed.Key()) == key {
 			return refusal
 		}
 	}
-	return localized.NewSentinel(localized.Key(key), key)
+	return nil
+}
+
+func checkRoleRefusals(reg *cli.Registry) error {
+	var unknown []error
+	commands := reg.Commands()
+	for index := range commands {
+		path := commands[index].Path
+		facts, mounted := reg.Index().Mounted(path)
+		if !mounted || facts.RoleRefusal == "" {
+			continue
+		}
+		if roleRefusalOf(facts.RoleRefusal) == nil {
+			unknown = append(unknown, fmt.Errorf("%w: %v declares %q", errUnknownRoleRefusal, path, facts.RoleRefusal))
+		}
+	}
+	return errors.Join(unknown...)
 }
 
 func accessRefusalSentinels() []error {

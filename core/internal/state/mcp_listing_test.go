@@ -35,6 +35,7 @@ func TestMCPListingSnapshotNeverMixesADefaultWithAServerItLacks(t *testing.T) {
 	for {
 		if name, ok := orphanDefault(s.MCPListingSnapshot()); !ok {
 			t.Errorf("default %q is listed without its server in the same snapshot", name)
+			<-writerDone
 			return
 		}
 		select {

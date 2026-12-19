@@ -49,11 +49,14 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 
 func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
 	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--session-cost", "12.5", "--day-cost", "40"})); err != nil {
+		t.Fatalf("approve defaults --session-cost --day-cost: %v", err)
+	}
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--json"}))
 	if err != nil {
 		t.Fatalf("approve defaults --json: %v", err)
 	}
-	want := `{"wait":"5m0s","mode":"ask","session_cost":0,"day_cost":0,"subagents":true,"subscriptions":true,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
+	want := `{"wait":"5m0s","mode":"ask","session_cost":12.5,"day_cost":40,"subagents":true,"subscriptions":true,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
 	if out != want {
 		t.Fatalf("answered %q, want %q", out, want)
 	}

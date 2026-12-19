@@ -208,6 +208,19 @@ type SkillsConfig struct {
 	Roots   []string `json:"roots,omitempty"`
 }
 
+// SkillsOn reports whether cross-backend skill injection is on.
+func (c Config) SkillsOn() bool {
+	return c.Skills == nil || c.Skills.Enabled == nil || *c.Skills.Enabled
+}
+
+// SkillRoots returns the extra skill roots, searched after the workspace and global directories.
+func (c Config) SkillRoots() []string {
+	if c.Skills == nil {
+		return nil
+	}
+	return c.Skills.Roots
+}
+
 // AccountsConfig configures how a new session picks its account. A nil Fallback
 // means off: a new session keeps the account it was planned on.
 type AccountsConfig struct {

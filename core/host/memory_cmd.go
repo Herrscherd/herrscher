@@ -1,19 +1,24 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -220,7 +225,7 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if input.JSON {
-					return listSkillsJSON(cmdCtx, mem, input)
+					return listSkillsJSONFromDisk(cmdCtx, mem, input)
 				}
 				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
 			})
@@ -232,51 +237,204 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 const (
 	skillOriginLearned   = "learned"
 	skillOriginInstalled = "installed"
+	skillOriginConfig    = "config"
+	skillScopeAgent      = "agent"
+	skillScopeProject    = "project"
+	skillScopeUser       = "user"
 )
 
 type skillRow struct {
-	Name        string `json:"name"`
-	Origin      string `json:"origin"`
-	State       string `json:"state,omitempty"`
-	Approved    bool   `json:"approved"`
-	LastSeen    string `json:"lastSeen,omitempty"`
-	Description string `json:"description,omitempty"`
-	Path        string `json:"path,omitempty"`
+	Name        string   `json:"name"`
+	Label       string   `json:"label"`
+	Origin      string   `json:"origin"`
+	State       string   `json:"state,omitempty"`
+	Approved    bool     `json:"approved"`
+	Sharing     string   `json:"sharing,omitempty"`
+	Scope       string   `json:"scope"`
+	Agents      []string `json:"agents,omitempty"`
+	LastSeen    string   `json:"lastSeen,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Version     string   `json:"version,omitempty"`
+	MenuTokens  int      `json:"menuTokens"`
+	Path        string   `json:"path,omitempty"`
+	Offered     bool     `json:"offered"`
+	projectable bool
 }
 
-func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	hits, err := mem.Search(ctx, skillsQuery(input))
+func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg *config.Config, input contracts.Input) (contracts.Result, error) {
+	hits, err := mem.Search(ctx, skillsQuery(noLimit))
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	rows := make([]skillRow, 0, len(hits))
+	learned := make([]skillRow, 0, len(hits))
 	for _, hit := range hits {
-		rows = append(rows, skillRow{
-			Name:     hit.Key,
-			Origin:   skillOriginLearned,
-			State:    skillStateOf(hit),
-			Approved: hit.Meta[contracts.MetaApproved] != "",
-			LastSeen: hit.Meta[contracts.MetaLastSeen],
-		})
+		learned = append(learned, learnedRow(hit))
 	}
+	var others []skillRow
 	for _, installed := range skills.Installed() {
-		rows = append(rows, skillRow{
+		others = append(others, skillRow{
 			Name:        installed.Name,
+			Label:       installed.Name,
 			Origin:      skillOriginInstalled,
+			Scope:       skillScopeUser,
 			Description: installed.Description,
+			Version:     installed.Version,
+			MenuTokens:  skills.MenuTokens(installed.Name, installed.Description),
 			Path:        installed.Dir,
 		})
 	}
-	return jsonDataResult(rows)
+	if cfg != nil {
+		for _, configured := range skills.Discover(cfg.SkillRoots()) {
+			others = append(others, skillRow{
+				Name:        configured.Dir,
+				Label:       configured.Name,
+				Origin:      skillOriginConfig,
+				Scope:       skillScopeUser,
+				Description: configured.Description,
+				Version:     configured.Version,
+				MenuTokens:  skills.MenuTokens(configured.Name, configured.Description),
+				Path:        configured.Dir,
+			})
+		}
+	}
+	markOffered(learned, others, cfg != nil && cfg.SkillsOn())
+	if limit := limitOf(input.Get(skillParamLimit), defaultListLimit); len(learned) > limit {
+		learned = learned[:limit]
+	}
+	return jsonDataResult(append(learned, others...))
 }
 
-func skillsQuery(input contracts.Input) contracts.Query {
+func learnedRow(hit contracts.Node) skillRow {
+	label := path.Base(hit.Key)
+	description := skills.NormalizeDescription(hit.Title)
+	approved := hit.Meta[contracts.MetaApproved] != ""
+	scope, agents := learnedScopeOf(hit.Key, approved)
+	return skillRow{
+		Name:        hit.Key,
+		Label:       label,
+		Origin:      skillOriginLearned,
+		State:       skillStateOf(hit),
+		Approved:    approved,
+		Sharing:     skillSharingOf(approved),
+		Scope:       scope,
+		Agents:      agents,
+		LastSeen:    hit.Meta[contracts.MetaLastSeen],
+		Description: description,
+		MenuTokens:  skills.MenuTokens(label, description),
+		projectable: bridge.IsProjectedSkill(hit),
+	}
+}
+
+func listSkillsJSONFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		slog.Default().Warn("skill config unreadable; no skill is offered and no configured root is listed", "err", err)
+		return listSkillsJSON(ctx, mem, nil, input)
+	}
+	return listSkillsJSON(ctx, mem, &cfg, input)
+}
+
+func engineRankOf(origin string) int {
+	return slices.Index([]string{skillOriginLearned, skillOriginInstalled, skillOriginConfig}, origin)
+}
+
+func agentKeyOf(key string) string {
+	rest, ok := strings.CutPrefix(key, "agents/")
+	name, _, found := strings.Cut(rest, "/")
+	if !ok || !found || name == "" {
+		return ""
+	}
+	return "agents/" + name
+}
+
+func markOffered(learned, others []skillRow, enabled bool) {
+	if !enabled {
+		return
+	}
+	for _, agent := range agentScopes(learned) {
+		for idx := range sessionKept(learned, agent) {
+			if agentKeyOf(learned[idx].Name) == agent {
+				learned[idx].Offered = true
+			}
+		}
+	}
+	shadowed := make(map[string]bool)
+	for idx := range sessionKept(learned, "") {
+		shadowed[learned[idx].Label] = true
+	}
+	markOthersOffered(others, shadowed)
+}
+
+func agentScopes(learned []skillRow) []string {
+	scopes := map[string]bool{"": true}
+	for idx := range learned {
+		scopes[agentKeyOf(learned[idx].Name)] = true
+	}
+	return slices.Sorted(maps.Keys(scopes))
+}
+
+func sessionKept(learned []skillRow, agent string) map[int]bool {
+	var private, shared []int
+	for idx := range learned {
+		if !learned[idx].projectable {
+			continue
+		}
+		switch owner := agentKeyOf(learned[idx].Name); {
+		case agent != "" && owner == agent:
+			private = append(private, idx)
+		case owner == "":
+			shared = append(shared, idx)
+		}
+	}
+	byKey := func(idxs []int) {
+		slices.SortFunc(idxs, func(left, right int) int {
+			return cmp.Compare(learned[left].Name, learned[right].Name)
+		})
+	}
+	byKey(private)
+	byKey(shared)
+	kept := make(map[int]bool)
+	seen := make(map[string]bool)
+	for _, idx := range append(private, shared...) {
+		if seen[learned[idx].Label] {
+			continue
+		}
+		seen[learned[idx].Label] = true
+		kept[idx] = true
+	}
+	return kept
+}
+
+func markOthersOffered(others []skillRow, shadowed map[string]bool) {
+	order := make([]int, len(others))
+	for idx := range order {
+		order[idx] = idx
+	}
+	slices.SortStableFunc(order, func(left, right int) int {
+		if c := cmp.Compare(engineRankOf(others[left].Origin), engineRankOf(others[right].Origin)); c != 0 {
+			return c
+		}
+		return cmp.Compare(others[left].Name, others[right].Name)
+	})
+	names := make([]string, len(order))
+	for pos, idx := range order {
+		names[pos] = others[idx].Label
+	}
+	kept := skills.Retained(names)
+	for pos, idx := range order {
+		others[idx].Offered = kept[pos] && !shadowed[others[idx].Label]
+	}
+}
+
+func skillsQuery(limit int) contracts.Query {
 	return contracts.Query{
 		Kinds:           []contracts.NodeKind{contracts.KindSkill},
 		IncludeArchived: true,
-		Limit:           limitOf(input.Get(skillParamLimit), defaultListLimit),
+		Limit:           limit,
 	}
 }
+
+const noLimit = 0
 
 const (
 	defaultListLimit   = 50
@@ -284,7 +442,7 @@ const (
 )
 
 func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
-	hits, err := mem.Search(ctx, skillsQuery(input))
+	hits, err := mem.Search(ctx, skillsQuery(limitOf(input.Get(skillParamLimit), defaultListLimit)))
 	if err != nil {
 		return "", err
 	}
@@ -303,6 +461,21 @@ func skillStateOf(n contracts.Node) string {
 		return value
 	}
 	return contracts.StateActive
+}
+
+func learnedScopeOf(key string, approved bool) (string, []string) {
+	if approved {
+		return skillScopeProject, nil
+	}
+	return skillScopeAgent, learnedOwnerOf(key)
+}
+
+func learnedOwnerOf(key string) []string {
+	parts := strings.Split(key, "/")
+	if len(parts) != 4 || parts[0] != "agents" || parts[2] != "skills" || parts[1] == "" {
+		return nil
+	}
+	return []string{parts[1]}
 }
 
 func skillSharingOf(approved bool) string {

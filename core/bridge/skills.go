@@ -138,19 +138,15 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 		return nil, s.unreadable(err)
 	}
 	s.warned = ""
-	var extra []string
-	if cfg.Skills != nil {
-		if cfg.Skills.Enabled != nil && !*cfg.Skills.Enabled {
-			return nil, errSkillsOff
-		}
-		extra = cfg.Skills.Roots
+	if !cfg.SkillsOn() {
+		return nil, errSkillsOff
 	}
 	budget, err := s.currentBudget()
 	if err != nil {
 		return nil, err
 	}
 	if s.engine == nil {
-		s.engine = skills.NewEngine(skills.Roots(s.dir, extra))
+		s.engine = skills.NewEngine(skills.Roots(s.dir, cfg.SkillRoots()))
 	}
 	s.engine.SetBudget(budget)
 	if err := checkMenuFloor(s.engine, budget, s.messages); err != nil {

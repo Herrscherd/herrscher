@@ -24,6 +24,11 @@ type Notices interface {
 	ExpansionCut(name, path string) string
 }
 
+// MenuTokens estimates what one skill costs in the menu of every turn that lists it.
+func MenuTokens(name, description string) int {
+	return contextwindow.EstimateBytes(menuLineSize(name, description))
+}
+
 // MenuFloor is the fewest tokens a menu takes when no skill is listed: its header
 // and the notice that counts every skill as hidden. A menu budget below it cannot
 // be honored, so the caller rejects it.

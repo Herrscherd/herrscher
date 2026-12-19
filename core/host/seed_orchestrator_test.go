@@ -1,0 +1,57 @@
+package host
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+type seedRecallingOrchestrator struct {
+	contracts.Orchestrator
+
+	memory contracts.Memory
+}
+
+type seedSharedTwinMemory struct {
+	contracts.Memory
+}
+
+func (seedSharedTwinMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
+	return contracts.Subgraph{Nodes: []contracts.Node{
+		{Key: "agents/alpha/skills/deploy", Kind: contracts.KindSkill, Title: "Private", Body: " \n"},
+		{Key: "projects/p/skills/deploy", Kind: contracts.KindSkill, Title: "Shared", Body: "Run make ship."},
+	}}, nil
+}
+
+func TestSeedOrchestratorRecallLeavesOutAnEmptyPrivateSkill(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryOrchestrator},
+		Orchestrator: func(_ context.Context, _ contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+			return seedRecallingOrchestrator{memory: mem}, nil
+		},
+	})
+	orch, found, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), state.Session{}, seedSharedTwinMemory{}, "p", "alpha", false)
+	if err != nil {
+		t.Fatalf("buildLocalOrchestrator: %v", err)
+	}
+	if !found {
+		t.Fatal("no local orchestrator was built")
+	}
+	built, ok := orch.(seedRecallingOrchestrator)
+	if !ok {
+		t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
+	}
+	sg, err := built.memory.Recall(context.Background(), "agents/alpha", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sg.Nodes) != 1 || sg.Nodes[0].Key != "projects/p/skills/deploy" {
+		t.Fatalf("seed recall = %+v, want the shared skill alone", sg.Nodes)
+	}
+}

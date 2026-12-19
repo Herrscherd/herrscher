@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"flag"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -20,6 +23,13 @@ type recordingOrchestrator struct {
 }
 
 type quietMemory struct{ contracts.Memory }
+
+func (quietMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
+	return contracts.Subgraph{Nodes: []contracts.Node{
+		{Key: "agents/bishop/skills/empty", Kind: contracts.KindSkill, Title: "Empty"},
+		{Key: "projects/alpha", Kind: contracts.KindProject, Title: "alpha"},
+	}}, nil
+}
 
 func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 	saved := contracts.Default
@@ -38,8 +48,12 @@ func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 	if !ok {
 		t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
 	}
-	if built.memory != mem {
-		t.Fatalf("memory = %v, want the one the bridge opened", built.memory)
+	sg, err := built.memory.Recall(context.Background(), "agents/bishop", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sg.Nodes) != 1 || sg.Nodes[0].Key != "projects/alpha" {
+		t.Fatalf("recall through the memory the plugin got = %+v, want the project node alone", sg.Nodes)
 	}
 	for key, want := range map[string]string{
 		"memory.project": "alpha", "memory.agent": "bishop",
@@ -48,6 +62,38 @@ func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 		if got := built.config.Get(key); got != want {
 			t.Errorf("setting %s = %q, want %q", key, got, want)
 		}
+	}
+}
+
+type sharedTwinMemory struct {
+	contracts.Memory
+}
+
+func (sharedTwinMemory) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
+	switch key {
+	case "projects/p":
+		return contracts.Subgraph{Nodes: []contracts.Node{{Key: "projects/p/skills/deploy", Kind: contracts.KindSkill, Title: "Shared", Body: "Run make ship."}}}, nil
+	case "agents/alpha":
+		return contracts.Subgraph{Nodes: []contracts.Node{{Key: "agents/alpha/skills/deploy", Kind: contracts.KindSkill, Title: "Private"}}}, nil
+	}
+	return contracts.Subgraph{}, nil
+}
+
+func TestLearnedSkillsProjectTheSharedTwinWhenTheAgentsPrivateOneIsEmpty(t *testing.T) {
+	t.Setenv("MEMORY_LEARNED_SKILLS", "true")
+	cwd := t.TempDir()
+	orch := buildOrchestrator(context.Background(), testMessages(), host.NewMessages(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
+	bridge.ProjectLearnedSkills(context.Background(), host.Logger(false), orch, cwd)
+	root := skills.LearnedRoots(cwd)[0]
+	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
+		t.Fatal("the private skill with an empty body was projected")
+	}
+	body, err := os.ReadFile(filepath.Join(root, skills.LearnedDirName("projects/p/skills/deploy"), "SKILL.md"))
+	if err != nil {
+		t.Fatalf("the shared skill is not projected: %v", err)
+	}
+	if !strings.Contains(string(body), "Run make ship.") {
+		t.Fatalf("projected body = %q", body)
 	}
 }
 

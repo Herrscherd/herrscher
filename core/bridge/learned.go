@@ -35,6 +35,9 @@ func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.
 	nodes, err := src.LearnedSkills(ctx)
 	if err != nil {
 		log.Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
+		for _, root := range skills.LearnedRoots(cwd) {
+			pruneProjection(log, root, keepCurrent)
+		}
 		return
 	}
 	for _, root := range skills.LearnedRoots(cwd) {
@@ -44,7 +47,7 @@ func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.
 
 func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 	if len(nodes) == 0 {
-		pruneProjection(log, root, nil)
+		pruneProjection(log, root, keepNothing)
 		return
 	}
 	if err := os.MkdirAll(root, dirShared); err != nil {
@@ -52,19 +55,20 @@ func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 		return
 	}
 	kept := make(map[string]bool, len(nodes))
-	for _, n := range nodes {
-		name, body, ok := renderSkill(n)
+	for _, node := range nodes {
+		body, ok := renderSkill(node)
 		if !ok {
 			continue
 		}
-		dir := filepath.Join(root, name)
+		folder := skills.LearnedDirName(node.Key)
+		dir := filepath.Join(root, folder)
 		if err := writeSkillFile(dir, body); err != nil {
 			log.Warn("cannot write a learned skill", "dir", dir, "err", err)
 			continue
 		}
-		kept[name] = true
+		kept[folder] = true
 	}
-	pruneProjection(log, root, kept)
+	pruneProjection(log, root, func(name string) bool { return kept[name] })
 }
 
 var errLinkedSkillDir = errors.New("the skill directory is a symbolic link")
@@ -80,13 +84,17 @@ func writeSkillFile(dir, body string) error {
 	return atomicfile.Write(skillPath, []byte(body), fileSecret)
 }
 
-func pruneProjection(log *slog.Logger, root string, kept map[string]bool) {
+func keepNothing(string) bool { return false }
+
+func keepCurrent(name string) bool { return !skills.IsLegacyLearnedDir(name) }
+
+func pruneProjection(log *slog.Logger, root string, keep func(name string) bool) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return
 	}
 	for _, entry := range entries {
-		if kept[entry.Name()] {
+		if keep(entry.Name()) {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
@@ -95,25 +103,37 @@ func pruneProjection(log *slog.Logger, root string, kept map[string]bool) {
 	}
 }
 
-func renderSkill(node contracts.Node) (string, string, bool) {
-	if node.Kind != contracts.KindSkill {
-		return "", "", false
+// IsProjectedSkill reports whether a learned skill is written to a session's projection: an active skill with a body and a name a folder can carry.
+func IsProjectedSkill(node contracts.Node) bool {
+	if node.Kind != contracts.KindSkill || !isLiveSkillState(node.Meta[contracts.MetaState]) {
+		return false
 	}
-	name := node.Key[strings.LastIndex(node.Key, "/")+1:]
-	body := strings.TrimSpace(node.Body)
-	if body == "" || name == "" || name == "." || name == ".." ||
-		strings.ContainsAny(name, `/\`) || strings.ContainsFunc(name, unsafeInName) {
-		return "", "", false
+	name := skillName(node)
+	return strings.TrimSpace(node.Body) != "" && name != "" && name != "." && name != ".." &&
+		!strings.ContainsRune(name, '\\') && !strings.ContainsFunc(name, unsafeInName)
+}
+
+func isLiveSkillState(state string) bool {
+	return state == "" || state == contracts.StateActive
+}
+
+func skillName(node contracts.Node) string {
+	return node.Key[strings.LastIndex(node.Key, "/")+1:]
+}
+
+func renderSkill(node contracts.Node) (string, bool) {
+	if !IsProjectedSkill(node) {
+		return "", false
 	}
 	var out strings.Builder
 	out.WriteString("---\nname: ")
-	out.WriteString(name)
+	out.WriteString(skillName(node))
 	out.WriteString("\ndescription: ")
-	out.WriteString(strings.Join(strings.Fields(node.Title), " "))
+	out.WriteString(skills.NormalizeDescription(node.Title))
 	out.WriteString("\n---\n")
-	out.WriteString(body)
+	out.WriteString(strings.TrimSpace(node.Body))
 	_ = out.WriteByte('\n')
-	return name, out.String(), true
+	return out.String(), true
 }
 
 func unsafeInName(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }

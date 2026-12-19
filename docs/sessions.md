@@ -509,8 +509,78 @@ a learned one.
 A skill writes and revises itself freely in its agent's private scope, but
 crosses to the shared project scope only on a `herrscher skill approve --key <key>`, the
 orchestrator's verb (`--revoke` takes it back), which marks the learned skill approved and
-keeps its fields. `herrscher skill list --json` lists the learned and the installed skills,
-each with its origin and its `approved` state. Its body
+keeps its fields. `herrscher skill list --json` lists the learned, installed and configured
+skills, one row each:
+
+- `name` identifies the row. For a learned skill it is the full key, `agents/<agent>/skills/<skill>`,
+  so two agents that learned the same skill name are two rows. For an installed skill it is the
+  skill name. For a configured skill it is the directory of the skill, because two roots may declare
+  the same name.
+- `label` is the name the menu shows: the last segment of a learned key, or the skill name. Two learned
+  skills of the same last segment can both be listed, one per agent, and a session is handed at most one
+  of them: its agent's private skill, or else the shared one.
+- `origin` is `learned`, `installed` (the home directory) or `config` (a root of `skills.roots` in
+  `config.json`, searched by the engine after the repository, learned and home directories).
+- `scope` is `agent` for a learned skill still private to the agent named in `agents`, `project` for
+  an approved learned skill, which every agent of the project loads, and `user` for an installed skill
+  or a configured root.
+- `approved` and `sharing` (`approved` or `private`) describe learned skills only. An installed or
+  configured skill has no `sharing`: nothing approves it, it is simply present in its directory.
+- `offered` says that herrscher's skill engine proposes the skill. It is false on every row when the
+  `skills.enabled` switch in `config.json` is off. Otherwise:
+  - a private learned skill is offered when it is the first of its agent's private skills of its label, by
+    key, so one agent's private skill never hides another agent's;
+  - a shared learned skill is offered when it is the first shared skill of its label, by key, and the
+    sessions that have no private skill of that label load it;
+  - an installed or configured skill is offered when no shared learned skill has its label, and the engine
+    keeps it among the skills of its name: it searches learned skills first, then installed skills, then
+    configured roots, and keeps the first skill of each name, so an installed skill hides a configured root
+    of the same name.
+  - an archived learned skill, or one with an empty body, or one whose last segment cannot name a folder
+    (empty, `.`, `..`, or containing `\`, a space or a control character), is never offered, and it does not
+    exist for the local orchestrators, whether a session seed or a bridge: they recall and search through a memory
+    that hides it. A recall of its key fails with `fs.ErrNotExist` and the same message as a recall of any absent
+    key, `recall "<key>": file does not exist`: the memory's own message, which may name a path on disk, is replaced
+    for every absent or hidden key, so a plugin cannot tell them apart. No node, edge or link the memory returns
+    names it, and a link to it is dropped exactly as a link to an absent key is. Every link target is resolved,
+    whatever its key: a target that the memory returns as a skill that `IsProjectedSkill` rejects is dropped, and
+    so is an absent target. Each distinct target is resolved once per recall or per search call, whatever the number
+    of batches it takes, and one call resolves at most 256 targets: the links past that bound are dropped, and the
+    logger gets one warning naming the root key and the number of links dropped (for a search, the key of the first
+    node of the last batch that lost a link, and the links dropped in that batch). A resolution that fails with any
+    other error makes the recall or the search return that error, wrapped with the key of the target, so a memory
+    outage is never shown as a missing link.
+    The cost at worst is therefore bounded per call: a recall makes one raw recall of its root and at most 256 raw
+    recalls for its targets. A search makes at most 10 raw searches, one per batch (the batch size starts at the
+    limit and doubles up to 512, so a limit of 1 gives the most batches), each returning up to 512 nodes, and at most
+    256 raw recalls for its targets in all, however many batches it takes.
+    A search returns up to its limit of visible nodes: when the memory hid some, the search asks again for twice
+    as many nodes, up to 512 nodes requested per call, and stops as soon as the limit is met or the memory returns
+    fewer nodes than it was asked for. It can therefore return fewer than its limit when the memory runs out or
+    the ceiling is reached. Without a limit (0 or less), the memory is asked once, with that same value, and every
+    visible node it returns is kept. The projection and this list apply that same rule. A remote orchestrator
+    receives no memory from herrscher, so its recall and search are not filtered here; its learned skills still
+    pass through the projection's check before they are written.
+
+  A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
+  builds, not what such a backend loads. The list does not see the skills of the working repository: one of
+  them with the same name hides a listed skill at run time while `offered` still says true. Ranking runs over
+  the whole list, and `limit` (50 by default) only truncates the learned rows returned afterwards; installed
+  and configured rows are always returned. When `config.json` is unreadable, no row is offered and no configured
+  root is listed; the daemon logs a warning and the rest of the list is still returned.
+
+Each active learned skill with a body, whose last segment names a folder, is projected to a `SKILL.md` under
+the learned root of the working directory, in a folder named from its key: every byte outside ASCII letters,
+digits, `-` and `_` is percent-escaped. An escape longer than 200 bytes keeps a prefix of itself, a `.`, and
+the first 16 bytes of the SHA-256 of the key in hexadecimal, so no folder exceeds the 255-byte name limit and
+two keys never share one. Folders of skills that are no longer active are removed. When the orchestrator
+cannot list learned skills, the session keeps the folders on disk and removes only the legacy ones, those
+whose name has no `%`. When a directory of the projection is a symbolic link, nothing is written or removed
+and a warning is logged. An empty private skill is not projected, so the shared skill of the same name takes
+its place in that agent's session.
+
+The `agents` field is present only for `agent`: no per-agent skill selection exists,
+so a `project` or `user` skill has no list of agents and is loaded by all of them. Its body
 comes from the journal, which carries chat messages and web pages, and promotion
 is the one place where the blast radius goes from what this agent believes to
 what every agent executes.

@@ -317,7 +317,7 @@ func (l *learnedSkillSpy) LearnedSkills(context.Context) ([]contracts.Node, erro
 
 func TestASeedProjectsItsLearnedSkillsBeforeTheBackendStarts(t *testing.T) {
 	worktree := t.TempDir()
-	projected := filepath.Join(skills.LearnedRoots(worktree)[0], "brask-release", "SKILL.md")
+	projected := filepath.Join(skills.LearnedRoots(worktree)[0], skills.LearnedDirName("agents/alpha/skills/brask-release"), "SKILL.md")
 	var seenAtSpawn bool
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		_, err := os.Stat(projected)

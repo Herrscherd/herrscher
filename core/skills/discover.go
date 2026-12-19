@@ -25,9 +25,43 @@ func Discover(roots []string) []Skill {
 }
 
 func discover(roots []string, prev map[string]Skill) ([]Skill, []string) {
-	seen := make(map[string]bool)
+	found, fresh := loadRoots(roots, prev)
+	names := make([]string, len(found))
+	for idx, skill := range found {
+		names[idx] = skill.Name
+	}
+	kept := Retained(names)
 	var out []Skill
 	var reread []string
+	for idx, skill := range found {
+		if !kept[idx] {
+			continue
+		}
+		if fresh[idx] {
+			reread = append(reread, skill.bodyPath)
+		}
+		out = append(out, skill)
+	}
+	slices.SortFunc(out, func(first, second Skill) int {
+		return cmp.Compare(first.Name, second.Name)
+	})
+	return out, reread
+}
+
+// Retained reports, for skill names listed in the order the engine searches its roots, which of them the engine keeps: the first of each name.
+func Retained(names []string) []bool {
+	seen := make(map[string]bool, len(names))
+	kept := make([]bool, len(names))
+	for idx, name := range names {
+		kept[idx] = !seen[name]
+		seen[name] = true
+	}
+	return kept
+}
+
+func loadRoots(roots []string, prev map[string]Skill) ([]Skill, []bool) {
+	var found []Skill
+	var fresh []bool
 	for _, root := range roots {
 		entries, err := os.ReadDir(root)
 		if err != nil {
@@ -37,21 +71,15 @@ func discover(roots []string, prev map[string]Skill) ([]Skill, []string) {
 			if !entry.IsDir() {
 				continue
 			}
-			skill, fresh, ok := loadSkill(filepath.Join(root, entry.Name()), prev)
-			if !ok || seen[skill.Name] {
+			skill, isFresh, ok := loadSkill(filepath.Join(root, entry.Name()), prev)
+			if !ok {
 				continue
 			}
-			seen[skill.Name] = true
-			if fresh {
-				reread = append(reread, skill.bodyPath)
-			}
-			out = append(out, skill)
+			found = append(found, skill)
+			fresh = append(fresh, isFresh)
 		}
 	}
-	slices.SortFunc(out, func(first, second Skill) int {
-		return cmp.Compare(first.Name, second.Name)
-	})
-	return out, reread
+	return found, fresh
 }
 
 func loadSkill(dir string, prev map[string]Skill) (Skill, bool, bool) {
@@ -68,23 +96,29 @@ func loadSkill(dir string, prev map[string]Skill) (Skill, bool, bool) {
 	if err != nil {
 		return Skill{}, false, false
 	}
-	name, desc, ok := parseFrontmatter(content)
-	if !ok || name == "" {
+	front, ok := parseFrontmatter(content)
+	if !ok || front.name == "" {
 		return Skill{}, false, false
 	}
-	return Skill{Name: name, Description: desc, Dir: dir, bodyPath: path, stamp: now}, true, true
+	return Skill{Name: front.name, Description: front.description, Version: front.version, Dir: dir, bodyPath: path, stamp: now}, true, true
 }
 
-func parseFrontmatter(content []byte) (string, string, bool) {
-	var name, description string
+type frontmatter struct {
+	name        string
+	description string
+	version     string
+}
+
+func parseFrontmatter(content []byte) (frontmatter, bool) {
+	var front frontmatter
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	if !scanner.Scan() || strings.TrimSpace(scanner.Text()) != frontmatterFence {
-		return "", "", false
+		return frontmatter{}, false
 	}
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == frontmatterFence {
-			return name, description, true
+			return front, true
 		}
 		key, val, found := strings.Cut(line, ":")
 		if !found {
@@ -92,10 +126,12 @@ func parseFrontmatter(content []byte) (string, string, bool) {
 		}
 		switch strings.TrimSpace(key) {
 		case "name":
-			name = strings.TrimSpace(val)
+			front.name = strings.TrimSpace(val)
 		case "description":
-			description = strings.TrimSpace(val)
+			front.description = strings.TrimSpace(val)
+		case "version":
+			front.version = strings.TrimSpace(val)
 		}
 	}
-	return "", "", false
+	return frontmatter{}, false
 }

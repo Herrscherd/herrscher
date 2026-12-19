@@ -17,6 +17,7 @@ import (
 type Skill struct {
 	Name        string
 	Description string
+	Version     string
 	Dir         string
 	bodyPath    string
 	stamp       fileStamp
@@ -56,4 +57,9 @@ func stripFrontmatter(content []byte) string {
 		body.WriteByte('\n')
 	}
 	return body.String()
+}
+
+// NormalizeDescription joins the words of a skill description with single spaces.
+func NormalizeDescription(description string) string {
+	return strings.Join(strings.Fields(description), " ")
 }

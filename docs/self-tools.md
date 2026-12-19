@@ -139,7 +139,9 @@ operator: the `add` and `remove` of every connector family and each of its
 write operations, such as `drive add`, `drive write` and `drive remove`, so
 every instance connected and every write to one is asked; `approve rule` and `approve mode`, which change the policy every
 session answers to; `session create`, which opens a session outside the
-steward's subtree; and `config set|unset` and `env set|unset`, which decide who
+steward's subtree; `session pr approve`, `session pr request-changes` and `session pr
+merge`, which review or merge on the forge; and `config set|unset` and `env set|unset`,
+which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
 go (`keys.*`). Aimed at a session outside its subtree, it runs no verb except
 the three lifecycle verbs below, which are put to the operator. Inside its

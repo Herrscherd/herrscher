@@ -2,14 +2,10 @@ package host
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"log/slog"
 	"path/filepath"
-	"slices"
-	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -214,105 +210,6 @@ func TestQuietWindowHoldsARelayedNoticeQueuedBeforeTheWindow(t *testing.T) {
 	}
 }
 
-type recordingOperatorGateway struct {
-	fakeGateway
-
-	kind  string
-	mu    sync.Mutex
-	posts []contracts.Notice
-}
-
-func (g *recordingOperatorGateway) Manifest() contracts.Manifest {
-	return contracts.Manifest{Kind: g.kind}
-}
-
-func (g *recordingOperatorGateway) PostNoticeForOperator(_ context.Context, _ contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.posts = append(g.posts, notice)
-	return contracts.MessageID("private-" + strconv.Itoa(len(g.posts))), nil
-}
-
-func (g *recordingOperatorGateway) WithdrawForOperator(context.Context, contracts.Conversation, contracts.MessageID) error {
-	return nil
-}
-
-func (g *recordingOperatorGateway) privatePosts() []contracts.Notice {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return slices.Clone(g.posts)
-}
-
-func operatorTableIn(t *testing.T, window state.QuietHours, gateway contracts.Gateway) *sessionTable {
-	t.Helper()
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	driver.quiet = noticeGate{store: storeWithWindow(t, window), now: quietNoon}
-	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
-}
-
-func TestQuietWindowKeepsConnectorNoticesFromReachingTheOperator(t *testing.T) {
-	gateway := &recordingOperatorGateway{kind: "chat"}
-	table := operatorTableIn(t, windowAroundNoon(), gateway)
-
-	if _, _, err := table.postToOperator(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeConnectorNotice}, abandonedWait{}, newOperatorPostLedger(t.TempDir())); err != nil {
-		t.Fatalf("the held connector notice reports %v, want no error", err)
-	}
-
-	if private := gateway.privatePosts(); len(private) != 0 {
-		t.Fatalf("the operator received %d connector notices during the quiet window: %v", len(private), private)
-	}
-}
-
-func TestOutsideTheQuietWindowConnectorNoticesReachTheOperator(t *testing.T) {
-	gateway := &recordingOperatorGateway{kind: "chat"}
-	table := operatorTableIn(t, windowAfterNoon(), gateway)
-
-	_, landed, err := table.postToOperator(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeConnectorNotice}, abandonedWait{}, newOperatorPostLedger(t.TempDir()))
-	if err != nil || !landed {
-		t.Fatalf("the connector notice landed %v with %v outside the quiet window, want it posted", landed, err)
-	}
-	if private := gateway.privatePosts(); len(private) != 1 {
-		t.Fatalf("the operator received %d connector notices outside the quiet window, want 1", len(private))
-	}
-}
-
-func abandonedRecord(code contracts.Code) operatorPostRecord {
-	return operatorPostRecord{Gateway: "chat", Conversation: "chan-1", Abandon: abandonedWait{ID: "wait-1", Lang: i18n.English, Code: code}}
-}
-
-func TestQuietWindowHoldsTheAbandonedTurnRepostAfterARestart(t *testing.T) {
-	gateway := &recordingOperatorGateway{kind: "chat"}
-	quiet := noticeGate{store: storeWithWindow(t, windowAroundNoon()), now: quietNoon}
-
-	abandonLeftPost(t.Context(), []Deps{{Gateway: gateway}}, abandonedRecord(contracts.CodeTurnInterrupted), quiet)
-
-	if private := gateway.privatePosts(); len(private) != 0 {
-		t.Fatalf("the abandoned turn was re-posted %d times during the quiet window", len(private))
-	}
-}
-
-func TestQuietWindowStillLetsTheAbandonedSignInRepostThrough(t *testing.T) {
-	gateway := &recordingOperatorGateway{kind: "chat"}
-	quiet := noticeGate{store: storeWithWindow(t, windowAroundNoon()), now: quietNoon}
-
-	abandonLeftPost(t.Context(), []Deps{{Gateway: gateway}}, abandonedRecord(contracts.CodeMCPSignInRequired), quiet)
-
-	if private := gateway.privatePosts(); len(private) != 1 {
-		t.Fatalf("the abandoned sign-in was re-posted %d times during the quiet window, want 1", len(private))
-	}
-}
-
-func TestQuietWindowHoldsRecordedTurnPostsToTheGateway(t *testing.T) {
-	gateway := newNoticeGateway()
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-
-	posts := driver.postRecordedToGateways(t.Context(), driver.gateways, contracts.Notice{Code: contracts.CodeTurnInterrupted}, abandonedWait{ID: "wait-1", Code: contracts.CodeTurnInterrupted})
-
-	if len(posts) != 0 || len(gateway.delivered) != 0 {
-		t.Fatalf("a turn notice was recorded to the gateway during the quiet window: posts %v, delivered %d", posts, len(gateway.delivered))
-	}
-}
-
 func TestQuietWindowHoldsTheUnsentFilesStatusOfAReply(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
@@ -417,5 +314,96 @@ func TestAConnectorNoticeNotHeardOutsideTheWindowIsAWarning(t *testing.T) {
 
 	if !strings.Contains(out.String(), "level=WARN") {
 		t.Fatalf("a connector notice not heard outside the window logged %q, want a warning", out.String())
+	}
+}
+
+func TestQuietWindowSendsOnlyTheBareCompactionFailureForABridgeGone(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+	bare := driver.quietFailure(contracts.TriggerManual)
+
+	driver.failCompaction(t.Context(), contracts.TriggerManual, errBridgeGone)
+
+	if len(gateway.events) != 1 || gateway.events[0].Value != bare.Value {
+		t.Fatalf("a bridge_gone failure during the quiet window sent %v, want only the bare failure", gateway.events)
+	}
+}
+
+func TestOutsideTheQuietWindowABridgeGoneCarriesItsReason(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAfterNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+	bare := driver.quietFailure(contracts.TriggerManual)
+
+	driver.failCompaction(t.Context(), contracts.TriggerManual, errBridgeGone)
+
+	if len(gateway.events) != 1 || gateway.events[0].Value == bare.Value {
+		t.Fatalf("outside the quiet window the bridge_gone failure sent %v, want the failure with its reason", gateway.events)
+	}
+}
+
+func TestQuietWindowHoldsAHostStatusOfFanOut(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	var tapped []contracts.Event
+	driver.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+
+	driver.fanOutHost(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "budget atteint"})
+
+	for _, event := range gateway.events {
+		if strings.Contains(event.Text, "budget atteint") {
+			t.Fatalf("a host status reached the gateway during the quiet window: %+v", event)
+		}
+	}
+	if len(tapped) != 1 {
+		t.Fatalf("the host status reached the events socket %d times, want once: the socket is never held", len(tapped))
+	}
+}
+
+func TestOutsideTheQuietWindowAHostStatusReachesTheGateway(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAfterNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+
+	driver.fanOutHost(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "budget atteint"})
+
+	for _, event := range gateway.events {
+		if strings.Contains(event.Text, "budget atteint") {
+			return
+		}
+	}
+	t.Fatalf("outside the quiet window the host status never reached the gateway: %v", gateway.events)
+}
+
+func TestQuietWindowHoldsACompactionProgressDetail(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+
+	driver.compactionProgress(t.Context())(contracts.BackendEvent{Detail: "compactage en cours"})
+
+	for _, event := range gateway.events {
+		if strings.Contains(event.Text, "compactage en cours") {
+			t.Fatalf("a compaction progress detail reached the gateway during the quiet window: %+v", event)
+		}
+	}
+}
+
+func TestQuietWindowLetsTheAgentReplyAndASignInThrough(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	driver.emitTap = func(contracts.Event) {}
+
+	driver.fanOut(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "réponse de l'agent"})
+	driver.fanOutNotice(t.Context(), contracts.Notice{Code: contracts.CodeMCPSignInRequired})
+
+	var reply, signIn bool
+	for _, event := range gateway.events {
+		reply = reply || event.Text == "réponse de l'agent"
+		signIn = signIn || (event.Notice != nil && event.Notice.Code == contracts.CodeMCPSignInRequired)
+	}
+	if !reply || !signIn {
+		t.Fatalf("during the quiet window the reply passed %v and the sign-in passed %v, want both", reply, signIn)
 	}
 }

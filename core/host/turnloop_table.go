@@ -232,7 +232,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session string, notic
 		slog.Warn("the link for the operator was not posted: its ledger refused the reservation", "err", err)
 		return func(context.Context) bool { return true }, false, nil
 	}
-	posts, landed := driver.postForOperator(ctx, notice, abandon, targets)
+	posts, landed, held := driver.postForOperator(ctx, notice, abandon, targets)
 	var unrecorded error
 	if err := ledger.settle(reserved, posts); err != nil && len(posts) > 0 {
 		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
@@ -258,7 +258,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session string, notic
 	if !landed && len(posts) > 0 {
 		unconfirmed = errLinkUnconfirmed
 	}
-	return withdraw, landed, errors.Join(unrecorded, unconfirmed)
+	return withdraw, landed, errors.Join(unrecorded, unconfirmed, held)
 }
 
 func withdrawOperatorPosts(ctx context.Context, driver *sessionDriver, ledger *operatorPostLedger, posts []operatorPost) []operatorPost {

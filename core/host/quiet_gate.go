@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"slices"
 	"time"
 
@@ -8,6 +9,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+var errHeldByQuietWindow = errors.New("held by the quiet window")
 
 type noticeGate struct {
 	store *state.State

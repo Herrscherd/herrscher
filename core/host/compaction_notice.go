@@ -23,6 +23,10 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 	}
 	notice, queueable := d.renderableNotice(err)
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
+		if d.quiet.active() {
+			d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
+			return
+		}
 		if queueable {
 			if outcome := d.queueNotice(index, gateway, notice, d.failedFallback(trigger, notice)); outcome != noticeDropped {
 				d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))

@@ -269,11 +269,16 @@ The reminder is relayed to the gateways of its session even inside the window.
 The events socket is never held. Its events are read by the command-line client
 and by the desktop interface on the same machine, which show them on screen, and by
 no messaging gateway: the gateways receive notices in-process, through their own
-send calls, and those are the calls the window holds. Every host text that a
-gateway receives is a notice and follows the same rule: the texts that say a file
-was refused or not sent are held, whether they come as a status or appended to a
-reply. The reply itself is still sent, without those lines. No host text is left
-outside the window.
+send calls, and those are the calls the window holds.
+
+Every text the host writes or forwards as a status also stays in the window: a
+turn's budget refusal, a member who left, a compaction that had no effect, a pause,
+a compaction's progress detail, a compaction failure (sent to gateways as a bare
+failure, without its reason), and the lines that say a file was refused or not sent
+(a status, or appended to a reply). The reply itself is still sent, without those
+lines. What passes during the window is the agent's own reply and its bridge events
+(answer chunks, thinking, tool calls), the three exempt families, the abandoned-turn
+state event, and the text of what the operator or another person wrote.
 
 `env request` is published on the events socket and never sent to a gateway, so the
 window never holds it.

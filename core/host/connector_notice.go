@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -166,11 +167,12 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 			verbs.service.RunNotifies(ctx,
 				func(instance string, notice contracts.OperatorNotice) bool {
 					delivered, err := verbs.deliverNotice(ctx, notices, instance, sessions(), notice, gateways)
-					if err != nil {
+					heldByWindow := errors.Is(err, errHeldByQuietWindow)
+					if err != nil && !heldByWindow {
 						log.Warn("connector notice post reported an error", "family", verbs.family, "instance", instance, "key", notice.Key, "err", err)
 					}
 					if !delivered {
-						reportUnheardConnectorNotice(log, notices.quietActive(), verbs.family, instance, notice.Key)
+						reportUnheardConnectorNotice(log, heldByWindow, verbs.family, instance, notice.Key)
 					}
 					return delivered
 				},

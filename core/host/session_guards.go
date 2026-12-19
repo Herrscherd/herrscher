@@ -129,7 +129,6 @@ func clippedSubject(subject string) string {
 
 func (h *hub) operatorChannel() operatorChannel {
 	return operatorChannel{
-		held:    func() bool { return h.sessions != nil && h.sessions.quiet.active() },
 		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
 		post: func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
 			if h.sessions == nil {

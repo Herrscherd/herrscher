@@ -48,7 +48,7 @@ func (d *sessionDriver) Interrupt() {
 }
 
 func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason) {
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
+	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
 type handoffSender struct {

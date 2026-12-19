@@ -86,6 +86,14 @@ func (d *sessionDriver) fanOut(ctx context.Context, event contracts.Event) {
 	d.fanOutReply(ctx, event, outbox.Frame{})
 }
 
+func (d *sessionDriver) fanOutHost(ctx context.Context, event contracts.Event) {
+	if d.quiet.active() {
+		d.tapEvent(d.stamp(event))
+		return
+	}
+	d.fanOut(ctx, event)
+}
+
 func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notice) {
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
 }

@@ -19,8 +19,9 @@ import (
 const verbWorktreePrune = "prune-merged"
 
 const (
-	keptMoved      = "moved"
-	keptCheckedOut = "checked_out"
+	keptMoved       = "moved"
+	keptCheckedOut  = "checked_out"
+	keptNotRestored = "not_restored"
 )
 
 type worktreePruneView struct {
@@ -169,10 +170,6 @@ func deleteCandidates(ctx context.Context, dir string, candidates []pruneCandida
 }
 
 func deleteCandidate(ctx context.Context, dir string, candidate pruneCandidate) (string, error) {
-	checked, err := checkedOutAt(ctx, dir, candidate.Name)
-	if err != nil || checked {
-		return keptCheckedOut, err
-	}
 	moved, err := pruneDelete(ctx, dir, candidate)
 	if err != nil {
 		return "", err
@@ -199,6 +196,9 @@ func pruneSettle(ctx context.Context, dir string, candidate pruneCandidate) (str
 	err = sessiondiff.RestoreBranch(ctx, dir, candidate.Name, candidate.Commit)
 	if errors.Is(err, sessiondiff.ErrBranchExists) {
 		return keptCheckedOut, nil
+	}
+	if errors.Is(err, sessiondiff.ErrBranchNotRestored) {
+		return keptNotRestored, nil
 	}
 	return keptCheckedOut, err
 }

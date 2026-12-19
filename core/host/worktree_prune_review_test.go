@@ -50,33 +50,26 @@ func TestPruneMergedIsRefusedToStewardsAndSessions(t *testing.T) {
 
 func TestPruneMergedKeepsABranchAttachedInTheGapBeforeItsDelete(t *testing.T) {
 	repo, _ := pruneFixture(t)
-	candidate := pruneCandidate{Name: "merged", Commit: gitOut(t, repo, "rev-parse", "merged")}
+	candidate := listedCandidate(t, repo, "merged")
 	gap := filepath.Join(t.TempDir(), "gap")
 	gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
-	moved, err := pruneDelete(t.Context(), repo, candidate)
-	if err != nil || moved {
-		t.Fatalf("delete answered moved=%v, err=%v", moved, err)
-	}
-	reason, err := pruneSettle(t.Context(), repo, candidate)
+	reason, err := deleteCandidate(t.Context(), repo, candidate)
 	if err != nil || reason != keptCheckedOut {
-		t.Fatalf("settle answered %q, %v; want merged kept as checked out", reason, err)
+		t.Fatalf("deleteCandidate answered %q, %v; want merged kept as checked out", reason, err)
 	}
 	if !hasLocalBranch(t, repo, "merged") {
-		t.Fatal("the branch checked out in the gap was not restored, leaving its worktree without a branch")
+		t.Fatal("the branch checked out in the gap was deleted, leaving its worktree without a branch")
 	}
 	if head := gitOut(t, gap, "rev-parse", "--abbrev-ref", "HEAD"); head != "merged" {
 		t.Fatalf("the worktree in the gap has HEAD %q, want merged", head)
 	}
 }
 
-func TestPruneGapCommitSurvivesTheSettle(t *testing.T) {
+func TestPruneSettleKeepsARefRecreatedInTheGap(t *testing.T) {
 	repo, _ := pruneFixture(t)
-	candidate := pruneCandidate{Name: "merged", Commit: gitOut(t, repo, "rev-parse", "merged")}
+	candidate := listedCandidate(t, repo, "merged")
 	gap := filepath.Join(t.TempDir(), "gap")
 	gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
-	if moved, err := pruneDelete(t.Context(), repo, candidate); err != nil || moved {
-		t.Fatalf("delete answered moved=%v, err=%v", moved, err)
-	}
 	gitIn(t.Context(), t, gap, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "made in the gap")
 	gapCommit := gitOut(t, repo, "rev-parse", "refs/heads/merged")
 	if gapCommit == candidate.Commit {
@@ -89,6 +82,40 @@ func TestPruneGapCommitSurvivesTheSettle(t *testing.T) {
 	if got := gitOut(t, repo, "rev-parse", "refs/heads/merged"); got != gapCommit {
 		t.Fatalf("refs/heads/merged = %s after the settle, want the commit made in the gap %s: that commit is no longer reachable", got, gapCommit)
 	}
+}
+
+func TestPruneSettleKeepsTheBranchWhenItCannotBeRecreated(t *testing.T) {
+	repo, _ := pruneFixture(t)
+	candidate := listedCandidate(t, repo, "merged")
+	gap := filepath.Join(t.TempDir(), "gap")
+	gitIn(t.Context(), t, repo, "worktree", "add", gap, "merged")
+	gitIn(t.Context(), t, repo, "update-ref", "-d", "refs/heads/merged")
+	lock := filepath.Join(repo, ".git", "refs", "heads", "merged.lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reason, err := pruneSettle(t.Context(), repo, candidate)
+	if err != nil || reason != keptNotRestored {
+		t.Fatalf("settle answered %q, %v; want merged kept as not_restored without failing the prune", reason, err)
+	}
+	if hasLocalBranch(t, repo, "merged") {
+		t.Fatal("a branch was created while its ref was locked")
+	}
+}
+
+func listedCandidate(t *testing.T, repo, name string) pruneCandidate {
+	t.Helper()
+	candidates, _, err := mergedCandidates(t.Context(), repo, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, candidate := range candidates {
+		if candidate.Name == name {
+			return candidate
+		}
+	}
+	t.Fatalf("%s is not among the listed candidates %+v", name, candidates)
+	return pruneCandidate{}
 }
 
 func TestWorktreeBranchesNamesOnlyTheSessionsOfTheListedRepository(t *testing.T) {

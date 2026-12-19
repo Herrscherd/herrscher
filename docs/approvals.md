@@ -275,11 +275,8 @@ was refused or not sent are held, whether they come as a status or appended to a
 reply. The reply itself is still sent, without those lines. No host text is left
 outside the window.
 
-A request made with `env request` during the window is not sent to the gateways and
-is not kept anywhere: nothing lists it once the window ends. The operator finds it
-again only if the session asks once more after the window, with `env request`, which
-posts it on the gateways with the command to type. The session is told the request
-was posted, even when the window held it.
+`env request` is published on the events socket and never sent to a gateway, so the
+window never holds it.
 
 The approval reminder and the window are settings of the operator's socket. An
 approved agent shell reaches that socket as the local principal, so it can run

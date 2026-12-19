@@ -468,6 +468,44 @@ func TestSkillListJSONOffersNoArchivedNorEmptyLearnedSkill(t *testing.T) {
 	}
 }
 
+func TestSkillListJSONOffersTheSharedTwinOfAnEmptyPrivateSkill(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	empty := learnedSkillNode("agents/alpha/skills/deploy", "Private", nil)
+	empty.Body = " \n"
+	rows := skillRowsFor(t,
+		learnedSkillNode("agents/alpha/skills/ship", "Ship", nil),
+		empty,
+		learnedSkillNode("projects/p/skills/deploy", "Shared", nil),
+	)
+	offered := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		offered[row.Origin+"/"+row.Name] = row.Offered
+	}
+	if !offered[skillOriginLearned+"/projects/p/skills/deploy"] {
+		t.Fatalf("the shared deploy is not offered in place of the empty private one: %+v", rows)
+	}
+	if offered[skillOriginLearned+"/agents/alpha/skills/deploy"] {
+		t.Fatalf("the empty private deploy is offered: %+v", rows)
+	}
+}
+
+func TestSkillListJSONOffersOneSharedSkillPerLabel(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	rows := skillRowsFor(t,
+		learnedSkillNode("projects/p/skills/deploy", "Shared p", nil),
+		learnedSkillNode("projects/q/skills/deploy", "Shared q", nil),
+	)
+	var offered []string
+	for _, row := range rows {
+		if row.Label == "deploy" && row.Offered {
+			offered = append(offered, row.Name)
+		}
+	}
+	if len(offered) != 1 || offered[0] != "projects/p/skills/deploy" {
+		t.Fatalf("offered deploy rows = %v, want the first shared one alone: %+v", offered, rows)
+	}
+}
+
 func TestSkillListJSONRanksOverTheWholeListNotOnePage(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

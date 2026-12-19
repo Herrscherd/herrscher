@@ -251,6 +251,9 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
+	if d.quiet.holds(delivery.notice, delivery.agreement) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), noticeTimeout)
 	defer cancel()
 	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)
@@ -291,6 +294,9 @@ func (d *sessionDriver) relayToGateways(event contracts.Event) {
 
 func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
 	if d.saidElsewhere && !relay.bypassElsewhere {
+		return
+	}
+	if relay.event.Notice != nil && d.quiet.holds(*relay.event.Notice, false) {
 		return
 	}
 	d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(relay.event))

@@ -254,3 +254,22 @@ func TestQuietWindowHoldsRecordedTurnPostsToTheGateway(t *testing.T) {
 		t.Fatalf("a turn notice was recorded to the gateway during the quiet window: posts %v, delivered %d", posts, len(gateway.delivered))
 	}
 }
+
+func TestQuietWindowHoldsANoticeQueuedBeforeTheWindow(t *testing.T) {
+	gateway := newNoticeGateway()
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	driver.deliverNotice(t.Context(), noticeDelivery{sink: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "chan-1"}, lang: func() i18n.Language { return i18n.English }, notice: accountNotice()})
+	if len(gateway.delivered) != 0 {
+		t.Fatalf("a notice queued before the window was delivered during it: %d delivered", len(gateway.delivered))
+	}
+}
+
+func TestQuietWindowHoldsARelayedNoticeQueuedBeforeTheWindow(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	notice := accountNotice()
+	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true})
+	if len(gateway.events) != 0 {
+		t.Fatalf("a relayed notice queued before the window was emitted during it: %v", gateway.events)
+	}
+}

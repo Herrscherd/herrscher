@@ -539,11 +539,16 @@ skills, one row each:
   - an archived learned skill, or one with an empty body, or one whose last segment cannot name a folder
     (empty, `.`, `..`, or containing `\`, a space or a control character), is never offered, and it does not
     exist for the local orchestrators, whether a session seed or a bridge: they recall and search through a memory
-    that hides it. A recall of its key fails as an absent key (`fs.ErrNotExist`), and no node, edge or link the
-    memory returns names it, so the orchestrator's choice of one skill per name never keeps it over a shared skill
-    of the same name. A search returns up to its limit of visible nodes: when the memory hid some, the search asks
-    again for more, for at most four rounds, so it can return fewer than its limit when the rounds run out. The
-    projection and this list apply that same rule. A remote orchestrator receives no memory from herrscher, so its
+    that hides it. A recall of its key fails with `fs.ErrNotExist` and the same message as a recall of any absent
+    key, `recall "<key>": file does not exist`: the memory's own message, which may name a path on disk, is replaced
+    for every absent or hidden key, so a plugin cannot tell them apart. No node, edge or link the memory returns
+    names it, and a link to it is dropped exactly as a link to an absent key is. Only a link whose target has the
+    shape `.../skills/<name>` is resolved to decide whether it is visible; any other link is kept without a call.
+    A link whose target is absent is dropped. A resolution that fails with any other error makes the recall or the
+    search return that error, so a memory outage is never shown as a missing link. A search returns up to its limit
+    of visible nodes: when the memory hid some, the search asks again for twice as many nodes, up to 512 per call,
+    and stops as soon as the limit is met or the memory returns fewer nodes than it was asked for. It can therefore
+    return fewer than its limit when the memory runs out or the ceiling is reached. The projection and this list apply that same rule. A remote orchestrator receives no memory from herrscher, so its
     recall and search are not filtered here; its learned skills still pass through the projection's check before
     they are written.
 

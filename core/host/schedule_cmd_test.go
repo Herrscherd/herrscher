@@ -36,8 +36,8 @@ func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *c
 	if slot == nil {
 		slot = &schedulerSlot{}
 	}
-	if err := addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
-		t.Fatalf("addScheduleCommands: %v", err)
+	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
+		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	return reg
 }

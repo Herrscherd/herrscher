@@ -52,8 +52,8 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
-		t.Fatalf("addScheduleCommands: %v", err)
+	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{
 		Name: "digest", Session: "live", Every: "1h", Task: "t",
@@ -85,8 +85,8 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
-		t.Fatalf("addScheduleCommands: %v", err)
+	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{
 		Name: "digest", Session: "live", Every: "1h", Task: "t",
@@ -155,8 +155,8 @@ func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
-		t.Fatalf("addScheduleCommands: %v", err)
+	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	disp := h.operatorCommands()
@@ -188,8 +188,8 @@ func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *tes
 	}
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
-		t.Fatalf("addScheduleCommands: %v", err)
+	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	live.set(i18n.French)

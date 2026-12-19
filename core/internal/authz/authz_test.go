@@ -157,7 +157,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"approve", "allow"},
 		{"host", "rm"},
 		{"role", "grant"},
-		{"schedule", "add"},
 		{"skill", "approve"},
 		{"session", "create"},
 		{"session", "close"},
@@ -304,8 +303,6 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "list"}, runs, runs},
 		{[]string{"session", "create"}, asks, asks},
 		{[]string{"session", "set-budget"}, asks, runs},
-		{[]string{"schedule", "add"}, asks, runs},
-		{[]string{"schedule", "list"}, runs, runs},
 		{[]string{"connect", "status"}, runs, runs},
 		{[]string{"host", "list"}, runs, runs},
 		{[]string{"host", "add"}, asks, runs},
@@ -363,7 +360,7 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 		role Holder
 		want bool
 	}{
-		{"a configuration verb", req(session, "schedule", "add"), Agent(), true},
+		{"a configuration verb", req(session, "host", "add"), Agent(), true},
 		{"a verb no list names", req(session, "agent", "create"), Agent(), true},
 		{"a verb the agent already runs", req(session, "session", "list"), Agent(), false},
 		{"granting a role", req(session, "role", "grant"), Agent(), false},
@@ -371,7 +368,7 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 		{"a lifecycle verb outside the subtree", Request{Principal: session, Path: []string{"session", "close"}, Subject: Subject{Session: "other"}}, Agent(), true},
 		{"a lifecycle verb in its own subtree runs at once", Request{Principal: session, Path: []string{"session", "close"}, Subject: Subject{Session: "revue", InSubtree: true}}, Agent(), false},
 		{"a verb outside the subtree that is not a lifecycle verb", Request{Principal: session, Path: []string{"session", "send"}, Subject: Subject{Session: "other"}}, Agent(), false},
-		{"a human viewer", req(Principal{ID: "chat:1"}, "schedule", "add"), Human(RoleViewer), false},
+		{"a human viewer", req(Principal{ID: "chat:1"}, "host", "add"), Human(RoleViewer), false},
 	}
 	for _, tc := range cases {
 		if got := Escalable(tc.req, tc.role); got != tc.want {
@@ -604,7 +601,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 
 func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"schedule", "list"}, {"connect", "status"}} {
+	for _, path := range [][]string{{"host", "list"}, {"connect", "status"}} {
 		if ok, why := Decide(req(human, path...), Human(RoleViewer)); !ok {
 			t.Errorf("viewer refused %v: %+v", path, why)
 		}

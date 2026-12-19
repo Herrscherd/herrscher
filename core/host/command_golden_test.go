@@ -437,7 +437,7 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 			break
 		}
 	}
-	sessionArg := sessionArgs()[key]
+	sessionArg := sessionParamOf(reg.Index(), path)
 	if sessionArg == "" {
 		sessionArg = "-"
 	}

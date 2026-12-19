@@ -396,9 +396,6 @@ func connectorCallerOf(store *state.State, principal authz.Principal) (connector
 }
 
 func isOperatorPrincipal(store *state.State, principal authz.Principal) (bool, error) {
-	if principal.Session != "" {
-		return false, nil
-	}
 	holder, err := heldBy(principal, store)
 	if err != nil {
 		return false, err

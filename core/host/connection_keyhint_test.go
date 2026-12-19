@@ -122,7 +122,7 @@ func TestKeyHintShowsAtMostThePublicVendorPrefixAndTheLastFourCharacters(t *test
 	tests := []struct {
 		name, key, want string
 	}{
-		{name: "an anthropic key keeps its public prefix", key: keyHintSecret, want: "sk-ant…4f2a"},
+		{name: "an sk-ant key keeps its public prefix", key: keyHintSecret, want: "sk-ant…4f2a"},
 		{name: "a project key keeps its public prefix", key: "sk-proj-AbCdEfGhIjKlMnOpQrStUv-4f2a", want: "sk-proj…4f2a"},
 		{name: "a generic sk key keeps its public prefix", key: "sk-abcdefghijklmnopqrstuvwxyz0123wxyz", want: "sk…wxyz"},
 		{name: "a short key has no hint", key: "sk-ant-short-4f2a", want: ""},

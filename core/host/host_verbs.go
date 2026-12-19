@@ -82,13 +82,10 @@ func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.
 	}
 	bounded, cancel := context.WithTimeout(ctx, verb.wait)
 	defer cancel()
-	args, err := verb.argv(input)
+	command, err := verb.child(bounded, binary, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	command := exec.CommandContext(bounded, binary, args...)
-	command.Env = withoutSessionSocket(os.Environ())
-	command.Stdin = bytes.NewReader(nil)
 	var output bytes.Buffer
 	command.Stdout, command.Stderr = &output, &output
 	if runErr := command.Run(); runErr != nil {
@@ -98,6 +95,17 @@ func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.
 		return contracts.Result{}, &hostVerbError{verb: strings.Join(verb.path, " "), output: output.String(), cause: runErr}
 	}
 	return contracts.DataResult(strings.TrimRight(output.String(), "\n")), nil
+}
+
+func (verb selfExec) child(ctx context.Context, binary string, input contracts.Input) (*exec.Cmd, error) {
+	args, err := verb.argv(input)
+	if err != nil {
+		return nil, err
+	}
+	command := exec.CommandContext(ctx, binary, args...)
+	command.Env = withoutSessionSocket(os.Environ())
+	command.Stdin = bytes.NewReader(nil)
+	return command, nil
 }
 
 func withoutSessionSocket(environ []string) []string {
@@ -154,11 +162,33 @@ func noBuildFlag(input contracts.Input) []string {
 
 func setupCheckPath() []string { return []string{nsSetup, verbCheck} }
 
-func setupFamilyNode() (contracts.FamilyNode, error) {
-	var failures []error
-	check := selfExec{path: setupCheckPath(), wait: hostVerbReadWait, exitIsVerdict: true, argv: func(input contracts.Input) ([]string, error) {
+func setupCheckVerb() selfExec {
+	return selfExec{path: setupCheckPath(), wait: hostVerbReadWait, exitIsVerdict: true, argv: func(input contracts.Input) ([]string, error) {
 		return append(append(setupCheckPath(), flagIf(input, paramProbe, flagProbe)...), jsonIf(input)...), nil
 	}}
+}
+
+func pluginListVerb() selfExec {
+	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
+		return []string{nsPlugin, verbList}, nil
+	}}
+}
+
+func pluginAddVerb() selfExec {
+	return selfExec{path: []string{nsPlugin, verbAdd}, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
+		return pluginArgv(input, verbAdd)
+	}}
+}
+
+func pluginRemoveVerb() selfExec {
+	return selfExec{path: []string{nsPlugin, verbRm}, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
+		return pluginArgv(input, verbRemove)
+	}}
+}
+
+func setupFamilyNode() (contracts.FamilyNode, error) {
+	var failures []error
+	check := setupCheckVerb()
 	node := contracts.Family(
 		cli.TreeName(nsSetup, &failures), contracts.RoleViewer,
 		check.leaf(contracts.EffectRead, &failures).Param(paramProbe, clitext.ManageFlagSetupProbe, false),
@@ -171,15 +201,7 @@ func setupFamilyNode() (contracts.FamilyNode, error) {
 
 func pluginFamilyNode() (contracts.FamilyNode, error) {
 	var failures []error
-	list := selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
-		return []string{nsPlugin, verbList}, nil
-	}}
-	add := selfExec{path: []string{nsPlugin, verbAdd}, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
-		return pluginArgv(input, verbAdd)
-	}}
-	remove := selfExec{path: []string{nsPlugin, verbRm}, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
-		return pluginArgv(input, verbRemove)
-	}}
+	list, add, remove := pluginListVerb(), pluginAddVerb(), pluginRemoveVerb()
 	node := contracts.Family(
 		cli.TreeName(nsPlugin, &failures), contracts.RoleOperator,
 		list.leaf(contracts.EffectRead, &failures).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),

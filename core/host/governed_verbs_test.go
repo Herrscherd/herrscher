@@ -39,6 +39,7 @@ func governedReads() []string {
 		"approve rules",
 		"commands",
 		"config get",
+		"connect status",
 		"connection list",
 		"connection log",
 		"device list",
@@ -54,6 +55,7 @@ func governedReads() []string {
 		"org members",
 		"org usage",
 		"person list",
+		"plugin list",
 		"project list",
 		"project show",
 		"role list",
@@ -63,6 +65,7 @@ func governedReads() []string {
 		"schedule list",
 		"settings describe",
 		"settings get",
+		"setup check",
 		"skill list",
 		"ui apps get",
 		"ui apps list",
@@ -152,6 +155,8 @@ func governedLevels() map[string]contracts.Level {
 	m["org remove"] = contracts.LevelWrite
 	m["person add"] = contracts.LevelAdmin
 	m["person link"] = contracts.LevelAdmin
+	m["plugin add"] = contracts.LevelAdmin
+	m["plugin rm"] = contracts.LevelAdmin
 	m["project abbrev-clear"] = contracts.LevelWrite
 	m["project abbrev-set"] = contracts.LevelWrite
 	m["project add"] = contracts.LevelWrite

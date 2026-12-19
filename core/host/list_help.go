@@ -21,7 +21,7 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, mcpToolRuleNames(), clitext.CmdParamMCPRule)
 	setChoices(reg, clitext.ParamChoices, mcpTransports(), clitext.CmdParamMCPTransport)
 	setChoices(reg, clitext.ParamChoices, manager.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
-	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CmdHelpSetupCheck)
+	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(setupCheckPath()))
 	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CmdHelpApproveMode, clitext.CmdHelpSessionSetMode, clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
 }

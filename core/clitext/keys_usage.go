@@ -49,6 +49,8 @@ const (
 	UsageWhoami           = "cli.usage.whoami"
 	UsageUsage            = "cli.usage.usage"
 	UsagePluginVerbs      = "cli.usage.plugin.verbs"
+	UsageSetupVerbs       = "cli.usage.setup.verbs"
+	UsageConnectVerbs     = "cli.usage.connect.verbs"
 	UsageUpdate           = "cli.usage.update"
 	UsageInstall          = "cli.usage.install"
 	UsageHelpFooter       = "cli.usage.help.footer"
@@ -109,6 +111,8 @@ func usageKeys() map[Key][]string {
 		UsageWhoami:           nil,
 		UsageUsage:            {ParamViews},
 		UsagePluginVerbs:      nil,
+		UsageSetupVerbs:       nil,
+		UsageConnectVerbs:     nil,
 		UsageUpdate:           nil,
 		UsageInstall:          nil,
 		UsageHelpFooter:       nil,

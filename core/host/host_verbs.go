@@ -1,0 +1,206 @@
+package host
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
+)
+
+const (
+	hostVerbReadWait  = 2 * time.Minute
+	hostVerbBuildWait = 15 * time.Minute
+	paramModule       = "module"
+	paramProbe        = "probe"
+	paramNoBuild      = "no_build"
+	paramNoBuildFlag  = "no-build"
+	nsSetup           = "setup"
+	nsConnect         = "connect"
+	nsPlugin          = "plugin"
+	verbCheck         = "check"
+	verbStatus        = "status"
+	verbRm            = "rm"
+	flagYes           = "--yes"
+	flagNoBuild       = "--no-build"
+	flagProbe         = "--probe"
+	pluginResource    = contracts.Resource(nsPlugin)
+)
+
+var (
+	errHostVerbBinary = localized.NewSentinel(clitext.HostFaultHostVerbBinary, "herrscher: this binary cannot name itself, so the daemon cannot run the verb")
+	errModuleFlag     = localized.NewSentinel(clitext.HostFaultPluginModuleFlag, "herrscher plugin: a module path never starts with -")
+)
+
+type hostVerbError struct {
+	verb   string
+	output string
+	cause  error
+}
+
+func (f *hostVerbError) Error() string {
+	text := strings.TrimSpace(f.output)
+	if text == "" {
+		return "herrscher " + f.verb + ": " + f.cause.Error()
+	}
+	return text
+}
+
+func (f *hostVerbError) Unwrap() error { return f.cause }
+
+type selfExec struct {
+	path          []string
+	wait          time.Duration
+	argv          func(contracts.Input) ([]string, error)
+	exitIsVerdict bool
+}
+
+func (verb selfExec) leaf(effect contracts.Effect, failures *[]error) contracts.LeafNode {
+	leaf := contracts.Leaf(cli.TreeName(verb.path[len(verb.path)-1], failures), effect, verb.run).Wait(verb.wait).Bound(verb.wait)
+	if verb.exitIsVerdict {
+		leaf = leaf.ExitIsVerdict(true)
+	}
+	return leaf
+}
+
+func (verb selfExec) command(help string) (contracts.Cmd, error) {
+	return contracts.New(verb.path...).Help(help).Reads().Do(verb.run)
+}
+
+func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	binary, err := os.Executable()
+	if err != nil {
+		return contracts.Result{}, errHostVerbBinary
+	}
+	bounded, cancel := context.WithTimeout(ctx, verb.wait)
+	defer cancel()
+	args, err := verb.argv(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	command := exec.CommandContext(bounded, binary, args...)
+	command.Env = withoutSessionSocket(os.Environ())
+	command.Stdin = bytes.NewReader(nil)
+	var output bytes.Buffer
+	command.Stdout, command.Stderr = &output, &output
+	if runErr := command.Run(); runErr != nil {
+		if _, exited := errors.AsType[*exec.ExitError](runErr); exited && verb.exitIsVerdict && strings.TrimSpace(output.String()) != "" {
+			return contracts.DataResult(strings.TrimRight(output.String(), "\n")), nil
+		}
+		return contracts.Result{}, &hostVerbError{verb: strings.Join(verb.path, " "), output: output.String(), cause: runErr}
+	}
+	return contracts.DataResult(strings.TrimRight(output.String(), "\n")), nil
+}
+
+func withoutSessionSocket(environ []string) []string {
+	kept := make([]string, 0, len(environ))
+	for _, pair := range environ {
+		if !strings.HasPrefix(pair, SessionCommandSocketVar+"=") {
+			kept = append(kept, pair)
+		}
+	}
+	return kept
+}
+
+func flagIf(input contracts.Input, name, flag string) []string {
+	if input.Bool(name) {
+		return []string{flag}
+	}
+	return nil
+}
+
+func jsonIf(input contracts.Input) []string {
+	if input.JSON {
+		return []string{"--json"}
+	}
+	return nil
+}
+
+func moduleOf(input contracts.Input) ([]string, error) {
+	modules := input.Rest
+	if module := strings.TrimSpace(input.Get(paramModule)); module != "" {
+		modules = []string{module}
+	}
+	for _, module := range modules {
+		if strings.HasPrefix(module, "-") {
+			return nil, errModuleFlag
+		}
+	}
+	return modules, nil
+}
+
+func pluginArgv(input contracts.Input, sub string) ([]string, error) {
+	modules, err := moduleOf(input)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]string{nsPlugin, sub, flagYes}, noBuildFlag(input)...), modules...), nil
+}
+
+func noBuildFlag(input contracts.Input) []string {
+	if input.Bool(paramNoBuildFlag) || input.Bool(paramNoBuild) {
+		return []string{flagNoBuild}
+	}
+	return nil
+}
+
+func setupCheckPath() []string { return []string{nsSetup, verbCheck} }
+
+func setupFamilyNode() (contracts.FamilyNode, error) {
+	var failures []error
+	check := selfExec{path: setupCheckPath(), wait: hostVerbReadWait, exitIsVerdict: true, argv: func(input contracts.Input) ([]string, error) {
+		return append(append(setupCheckPath(), flagIf(input, paramProbe, flagProbe)...), jsonIf(input)...), nil
+	}}
+	node := contracts.Family(
+		cli.TreeName(nsSetup, &failures), contracts.RoleViewer,
+		check.leaf(contracts.EffectRead, &failures).Param(paramProbe, clitext.ManageFlagSetupProbe, false),
+	).Sessions(contracts.SessionAll)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
+func pluginFamilyNode() (contracts.FamilyNode, error) {
+	var failures []error
+	list := selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
+		return []string{nsPlugin, verbList}, nil
+	}}
+	add := selfExec{path: []string{nsPlugin, verbAdd}, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
+		return pluginArgv(input, verbAdd)
+	}}
+	remove := selfExec{path: []string{nsPlugin, verbRm}, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
+		return pluginArgv(input, verbRemove)
+	}}
+	node := contracts.Family(
+		cli.TreeName(nsPlugin, &failures), contracts.RoleOperator,
+		list.leaf(contracts.EffectRead, &failures).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		withPluginParams(add.leaf(contracts.EffectAdmin, &failures)).Access(pluginResource),
+		withPluginParams(remove.leaf(contracts.EffectAdmin, &failures)).Access(pluginResource),
+	)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
+func withPluginParams(leaf contracts.LeafNode) contracts.LeafNode {
+	return leaf.
+		ValueParam(paramModule, clitext.CmdParamPluginModule, false).
+		Param(paramNoBuildFlag, clitext.CmdParamPluginNoBuild, false).
+		Param(paramNoBuild, clitext.CmdParamPluginNoBuild, false)
+}
+
+func connectStatusCmd() (contracts.Cmd, error) {
+	return selfExec{path: []string{nsConnect, verbStatus}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
+		return []string{nsConnect, verbStatus}, nil
+	}}.command(clitext.CmdHelpConnectStatus)
+}

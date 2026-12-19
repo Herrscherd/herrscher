@@ -2,15 +2,17 @@ package clitext
 
 // Keys of the verbs a session reaches through its self tools: the configuration file, the setup check and the forge issues.
 const (
-	CmdParamConfigGetKey   = "cli.help.param.config.get.key"
-	CmdParamConfigSetKey   = "cli.help.param.config.set.key"
-	CmdParamConfigSetValue = "cli.help.param.config.set.value"
-	CmdParamConfigUnsetKey = "cli.help.param.config.unset.key"
-	HostConfigSet          = "cli.host.config.set"
-	HostConfigUnset        = "cli.host.config.unset"
-	HostConfigBackup       = "cli.host.config.backup"
-	ManageFlagSetupProbe   = "cli.manage.flag.setup_probe"
-	ManageFlagJSON         = "cli.manage.flag.json"
+	CmdParamConfigGetKey      = "cli.help.param.config.get.key"
+	CmdParamConfigSetKey      = "cli.help.param.config.set.key"
+	CmdParamConfigSetValue    = "cli.help.param.config.set.value"
+	CmdParamConfigUnsetKey    = "cli.help.param.config.unset.key"
+	HostConfigSet             = "cli.host.config.set"
+	HostConfigUnset           = "cli.host.config.unset"
+	HostConfigBackup          = "cli.host.config.backup"
+	ManageFlagSetupProbe      = "cli.manage.flag.setup_probe"
+	ManageFlagJSON            = "cli.manage.flag.json"
+	HostFaultHostVerbBinary   = "cli.host.fault.host_verb_binary"
+	HostFaultPluginModuleFlag = "cli.host.fault.plugin_module_flag"
 
 	CmdHelpSessionIssueList     = "cli.help.cmd.session.issue.list"
 	CmdHelpSessionIssueShow     = "cli.help.cmd.session.issue.show"
@@ -29,11 +31,7 @@ const (
 	SessionIssueOpenedUnlinked  = "cli.session.issue.opened_unlinked"
 	SessionIssueCommented       = "cli.session.issue.commented"
 	SessionIssueNoWriter        = "cli.session.issue.no_writer"
-	CmdHelpSetupCheck           = "cli.help.cmd.setup.check"
 	CmdHelpConnectStatus        = "cli.help.cmd.connect.status"
-	CmdHelpPluginList           = "cli.help.cmd.plugin.list"
-	CmdHelpPluginAdd            = "cli.help.cmd.plugin.add"
-	CmdHelpPluginRemove         = "cli.help.cmd.plugin.rm"
 	CmdParamPluginModule        = "cli.help.param.plugin.module"
 	CmdParamPluginNoBuild       = "cli.help.param.plugin.no_build"
 	CmdParamEnvKey              = "cli.help.param.env.key"
@@ -88,15 +86,17 @@ func ConfigFallbackKey(name string) Key {
 
 func selfToolsKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdParamConfigGetKey:   nil,
-		CmdParamConfigSetKey:   nil,
-		CmdParamConfigSetValue: nil,
-		CmdParamConfigUnsetKey: nil,
-		HostConfigSet:          {ParamKey, ParamPath},
-		HostConfigUnset:        {ParamKey, ParamPath},
-		HostConfigBackup:       {ParamPath},
-		ManageFlagSetupProbe:   nil,
-		ManageFlagJSON:         nil,
+		CmdParamConfigGetKey:      nil,
+		CmdParamConfigSetKey:      nil,
+		CmdParamConfigSetValue:    nil,
+		CmdParamConfigUnsetKey:    nil,
+		HostConfigSet:             {ParamKey, ParamPath},
+		HostConfigUnset:           {ParamKey, ParamPath},
+		HostConfigBackup:          {ParamPath},
+		ManageFlagSetupProbe:      nil,
+		ManageFlagJSON:            nil,
+		HostFaultHostVerbBinary:   nil,
+		HostFaultPluginModuleFlag: nil,
 
 		CmdHelpSessionIssueList:     nil,
 		CmdHelpSessionIssueShow:     nil,
@@ -115,11 +115,7 @@ func selfToolsKeys() map[Key][]string {
 		SessionIssueOpenedUnlinked:  {ParamNumber, ParamURL},
 		SessionIssueCommented:       {ParamNumber},
 		SessionIssueNoWriter:        nil,
-		CmdHelpSetupCheck:           {ParamChoices},
 		CmdHelpConnectStatus:        nil,
-		CmdHelpPluginList:           nil,
-		CmdHelpPluginAdd:            nil,
-		CmdHelpPluginRemove:         nil,
 		CmdParamPluginModule:        nil,
 		CmdParamPluginNoBuild:       nil,
 		CmdParamEnvKey:              nil,

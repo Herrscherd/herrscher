@@ -3,7 +3,7 @@ package authz
 import "strings"
 
 // LegacyPaths returns the verb paths still listed by authz, before their family is migrated: an exact
-// verb as its path, and a family pattern such as "role *" as its prefix.
+// verb as its path, and a family pattern such as "device *" as its prefix.
 func LegacyPaths() [][]string {
 	var paths [][]string
 	for _, verb := range legacyVerbs() {
@@ -12,7 +12,7 @@ func LegacyPaths() [][]string {
 	return paths
 }
 
-// LegacyFamilies returns the prefixes of the family patterns authz still lists, such as "role" for "role *".
+// LegacyFamilies returns the prefixes of the family patterns authz still lists, such as "device" for "device *".
 func LegacyFamilies() [][]string {
 	var families [][]string
 	for _, verb := range legacyVerbs() {
@@ -26,7 +26,7 @@ func LegacyFamilies() [][]string {
 func legacyVerbs() []string {
 	var verbs []string
 	for _, list := range [][]string{
-		viewerVerbs(), memberVerbs(), neverForSessions(), stewardAsks(), roleMapVerbs(),
+		viewerVerbs(), memberVerbs(), neverForSessions(), stewardAsks(),
 		agentVerbs(), agentDenies(), sessionLifecycleVerbs(), sessionTitleVerbs(),
 	} {
 		verbs = append(verbs, list...)

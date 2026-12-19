@@ -508,8 +508,6 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 	switch path[0] {
 	case "device":
 		return h.localized(errDeviceNeedsRoles)
-	case "role":
-		return h.localized(errRoleNeedsLocal)
 	case nsConnection:
 		return h.localized(errConnectionNeedsOperator)
 	}

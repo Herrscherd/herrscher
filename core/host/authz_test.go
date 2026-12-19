@@ -90,8 +90,8 @@ func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 
 func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"approve", "rule"}, []string{"role", "grant"})
-	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"role", "grant"}} {
+	h := authzHub(t, st, []string{"approve", "rule"}, []string{"device", "approve"})
+	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"device", "approve"}} {
 		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}
@@ -294,10 +294,10 @@ func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 
 func TestAGatewayCannotClaimToBeTheOperatorSocketOrASession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:1": "owner"})
-	h := authzHub(t, st, []string{"role", "grant"})
+	h := authzHub(t, st, []string{"device", "approve"})
 	for _, claim := range []string{authz.LocalPrincipal, authz.SessionPrefix + "revue"} {
 		ctx := contracts.WithPrincipal(context.Background(), claim)
-		if _, err := h.authorize(ctx, []string{"role", "grant"}); err == nil {
+		if _, err := h.authorize(ctx, []string{"device", "approve"}); err == nil {
 			t.Fatalf("a gateway claiming %q was believed", claim)
 		}
 	}
@@ -435,9 +435,9 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 
 func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"device:0123": "owner", "chat:1": "owner"})
-	h := authzHub(t, st, []string{"role", "grant"})
+	h := authzHub(t, st, []string{"device", "approve"})
 	ctx := contracts.WithPrincipal(context.Background(), "device:0123")
-	if _, err := h.authorize(ctx, []string{"role", "grant"}); err == nil {
+	if _, err := h.authorize(ctx, []string{"device", "approve"}); err == nil {
 		t.Fatal("a gateway claiming the identity of an owner device was believed")
 	}
 }
@@ -548,21 +548,6 @@ func TestAGatewayWithoutARoleTableCannotAnswerOnBehalfOfThePerson(t *testing.T) 
 	}
 }
 
-func TestTheRoleVerbsNeedTheLocalOperatorWhileNoRoleTableExists(t *testing.T) {
-	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"role", "grant"}, []string{"role", "list"})
-	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(gateway, []string{"role", "grant"}); err == nil {
-		t.Fatal("with no role table a gateway must not grant a role")
-	}
-	if _, err := h.authorize(gateway, []string{"role", "list"}); err == nil {
-		t.Fatal("with no role table a gateway must not list roles either")
-	}
-	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"role", "grant"}); err != nil {
-		t.Fatalf("the local operator grants the first role: %v", err)
-	}
-}
-
 func TestAGuestSessionActsWithViewerRights(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "support", Guest: true}, {Name: "revue"}}, nil)
 	h := authzHub(t, st)
@@ -647,11 +632,6 @@ func TestRoleLessInstallRefusesALinkedHumanOnDeviceVerbs(t *testing.T) {
 	assertRefusedBeforeRunning(t, h, []string{"device", "list"}, errDeviceNeedsRoles)
 }
 
-func TestRoleLessInstallRefusesALinkedHumanOnRoleVerbs(t *testing.T) {
-	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"role", "list"})
-	assertRefusedBeforeRunning(t, h, []string{"role", "list"}, errRoleNeedsLocal)
-}
-
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsConnection, "list"})
 	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
@@ -669,8 +649,6 @@ func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 		argv []string
 		want error
 	}{
-		{[]string{"role", "list"}, errRoleNeedsLocal},
-		{[]string{"role", "map", "add"}, errRoleNeedsLocal},
 		{[]string{"device", "list"}, errDeviceNeedsRoles},
 	}
 	for _, tc := range cases {

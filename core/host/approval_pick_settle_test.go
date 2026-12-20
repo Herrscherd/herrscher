@@ -12,7 +12,7 @@ import (
 )
 
 func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
@@ -27,7 +27,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 }
 
 func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: make(chan queued, 1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
@@ -46,7 +46,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 }
 
 func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: make(chan queued, 1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)

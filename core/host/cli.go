@@ -163,7 +163,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
+func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.cliMessages, instID)
@@ -192,29 +192,28 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 
 	managerCmds, err := hdl.Commands()
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
-	reg := newRegistry(sessions.cliMessages)
 	{
 		var verbs cli.Declared
 		verbs.Extend(managerCmds)
 		err = verbs.AddTo(reg)
 		if err != nil {
-			return nil, hostDeps{}, err
+			return hostDeps{}, err
 		}
 	}
 	err = addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	err = mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, managerCmds, hostState, sessions, brief, hdl.PreflightAccount)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
 	moves := newMoveRuns(ctx)
@@ -224,52 +223,52 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		verbs.Extend([]contracts.Cmd{handoff})
 		err = verbs.AddTo(reg)
 		if err != nil {
-			return nil, hostDeps{}, err
+			return hostDeps{}, err
 		}
 	}
 	registry := newMCPRegistry(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)
 	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderRun(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	err = addReadVerbs(reg, sessions, options, hostState, notices)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	var hosted *connectorHost
 	uiNode, uiRejected, err := uiFamilyNode(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	err = reg.Mount(contracts.Native(), uiNode)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
 	hosted, classOf, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	err = admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	contributed, claimedErr := setAsideConnectorKinds(sessions.messages, extra, hosted.familyNames())
 	err = admitPluginVerbs(claimedErr, options, sessions)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	err = admitPluginVerbs(addContributedVerbs(sessions.messages, reg, contributed, nil), options, sessions)
 	if err != nil {
-		return nil, hostDeps{}, err
+		return hostDeps{}, err
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter) error {
@@ -533,7 +532,8 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
-	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withLedger(hostState).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
+	reg := newRegistry(cliMessages)
+	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, newApprovalTable(options.Warnings, reg).withLedger(hostState).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err
 	}

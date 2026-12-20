@@ -529,7 +529,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if !found {
 		return nil
 	}
-	if approval.RequiresHuman(request) && holder != authz.Human(authz.RoleOwner) {
+	if approval.RequiresHuman(request, h.reg.Index()) && holder != authz.Human(authz.RoleOwner) {
 		return h.localized(errHumanAnswerRole)
 	}
 	if holder != authz.Human(authz.RoleOwner) && request.Person != "" && personOf(h.st, principal) != request.Person {

@@ -48,9 +48,9 @@ func (f personFamily) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsPerson), contracts.RoleOperator,
-		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).Access(personResource).
+		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).HumanDecides(alwaysHuman).Access(personResource).
 			ValueParam(paramPersonID, clitext.CmdParamPersonID, false),
-		contracts.Leaf(name("link"), contracts.EffectAdmin, f.linkRun).Access(personResource).
+		contracts.Leaf(name("link"), contracts.EffectAdmin, f.linkRun).HumanDecides(alwaysHuman).Access(personResource).
 			ValueParam(paramPersonID, clitext.CmdParamPersonID, false),
 		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(errPersonNeedsOperator.Key()))

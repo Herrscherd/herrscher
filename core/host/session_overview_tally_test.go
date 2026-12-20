@@ -72,7 +72,7 @@ func TestOverviewIsUnknownAndFlaggedWhenAReviewCannotBeReadWithinItsBudget(t *te
 			branches:  &fakeWTC{},
 			partDir:   partDir,
 			sessions:  newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-			approvals: newApprovalTable(io.Discard),
+			approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)),
 		}

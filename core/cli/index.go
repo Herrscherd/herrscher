@@ -92,6 +92,16 @@ func (x CommandIndex) OpenFamilies() map[string]bool {
 	return open
 }
 
+// HumanDecides reports whether the mounted leaf that args address needs a human for the arguments after it, and whether a
+// leaf is mounted there at all.
+func (x CommandIndex) HumanDecides(args []string) (bool, bool) {
+	facts, rest, ok := x.mountedLeaf(args)
+	if !ok {
+		return false, false
+	}
+	return facts.HumanDecides(rest), true
+}
+
 // Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.
 func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
 	facts, rest, ok := x.mountedLeaf(path)

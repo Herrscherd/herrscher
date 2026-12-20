@@ -9,7 +9,6 @@ import (
 const (
 	headWords   = 2
 	wordApprove = "approve"
-	wordSet     = "set"
 	wordAdd     = "add"
 )
 
@@ -29,8 +28,13 @@ func isWordBreak(char byte) bool {
 	return strings.ContainsRune(" \t\r\n;&|()`", rune(char))
 }
 
-// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, connections, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
-func RequiresHuman(req Request) bool {
+// Tree tells, for the arguments after herrscher, whether a mounted leaf addresses them and, when it does, whether a person must confirm it.
+type Tree interface {
+	HumanDecides(args []string) (decides, mounted bool)
+}
+
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that administers herrscher through a mounted leaf the tree marks for a person or through an unmounted verb that approvals, session modes, connections or skills name, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
+func RequiresHuman(req Request, tree Tree) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
 	}
@@ -39,20 +43,27 @@ func RequiresHuman(req Request) bool {
 	tokens := tokenize(command)
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
 		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
-	verbs := strings.Contains(letters, "xargs") || administersHerrscher(tokens)
+	verbs := strings.Contains(letters, "xargs") || administersHerrscher(tokens, tree)
 	if names && (verbs || passesAnExpansionToHerrscher(tokens) || hasGluedBackquote(req.Subject)) {
 		return true
 	}
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
 }
 
-func administersHerrscher(tokens []string) bool {
+func administersHerrscher(tokens []string, tree Tree) bool {
 	for idx, token := range tokens {
-		if isHerrscherWord(token) && writesHerrscher(commandArgs(tokens[idx+1:])) {
+		if isHerrscherWord(token) && administersWith(commandArgs(tokens[idx+1:]), tree) {
 			return true
 		}
 	}
 	return false
+}
+
+func administersWith(args []string, tree Tree) bool {
+	if decides, mounted := tree.HumanDecides(args); mounted {
+		return decides
+	}
+	return writesHerrscher(args)
 }
 
 func isHerrscherWord(token string) bool {
@@ -84,36 +95,24 @@ func writesHerrscher(args []string) bool {
 	case wordApprove:
 		return slices.Contains([]string{"mode", "allow", "rule"}, verb)
 	case "session":
-		return verb == "set-mode" || verb == "create" && hasFlag(args, "--approvals")
-	case "config":
-		return verb == wordSet && hasPrefixWord(args, "approvals.")
-	case "host":
-		return verb == "trust" || verb == wordSet && hasPrefixWord(args, "--allow-") || verb == wordAdd && hasFlag(args, "--host-key")
-	case "person":
-		return verb == wordAdd || verb == "link"
-	case "vault":
-		return slices.Contains([]string{wordSet, "rm", "rotate", "export"}, verb)
+		return verb == "set-mode" || verb == "create" && HasFlag(args, "--approvals")
 	case "skill":
 		return verb == wordApprove
-	case "role":
-		return verb == "grant" || verb == "revoke"
-	case "device":
-		return slices.Contains([]string{"pair", wordApprove, "deny", "revoke"}, verb)
-	case "mcp":
-		return slices.Contains([]string{wordAdd, "remove", "restart", "import", "enable", "disable", "rule"}, verb)
 	case "connection":
 		return slices.Contains([]string{wordAdd, "remove", "default"}, verb)
 	}
-	return verb == "grant" || verb == wordAdd && hasFlag(args, "--default")
+	return verb == "grant" || verb == wordAdd && HasFlag(args, "--default")
 }
 
-func hasFlag(args []string, flag string) bool {
+// HasFlag reports whether args carry flag, alone or as flag=value.
+func HasFlag(args []string, flag string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool {
 		return arg == flag || strings.HasPrefix(arg, flag+"=")
 	})
 }
 
-func hasPrefixWord(args []string, prefix string) bool {
+// HasPrefixWord reports whether one of args starts with prefix.
+func HasPrefixWord(args []string, prefix string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool {
 		return strings.HasPrefix(arg, prefix)
 	})

@@ -43,7 +43,7 @@ func deviceRegistryIn(t *testing.T, lang i18n.Language, listening func() (bool, 
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(lang), st, time.Now, listening, nil); err != nil {
+	if err := mountDeviceFamily(reg, clitext.NewMessages(), fixedLanguage(lang), st, time.Now, listening, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

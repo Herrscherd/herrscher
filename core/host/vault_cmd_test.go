@@ -29,31 +29,27 @@ import (
 
 const verbSentinel = "sk-verb-sentinel-9d2b6f11-never-print"
 
-func vaultVerbsFor(stdin string) []contracts.Cmd {
+func vaultRegistry(t *testing.T, stdin string) *cli.Registry {
+	t.Helper()
 	english := func() i18n.Language { return i18n.English }
-	return mustCmds(vaultVerbs(clitext.NewMessages(), english, secretSource{in: strings.NewReader(stdin), prompt: io.Discard}))
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountVaultFamily(reg, clitext.NewMessages(), english, secretSource{in: strings.NewReader(stdin), prompt: io.Discard}); err != nil {
+		t.Fatalf("mountVaultFamily: %v", err)
+	}
+	return reg
 }
 
 func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	verbs := vaultVerbsFor(stdin)
-	for index := range verbs {
-		cmd := &verbs[index]
-		if cmd.Path[1] != verb {
-			continue
-		}
-		result, err := cmd.Run(t.Context(), contracts.Input{Args: args})
-		if err != nil {
-			return "", err
-		}
-		text, ok := result.Data().(string)
-		if !ok {
-			t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
-		}
-		return text, nil
+	result, err := vaultRegistry(t, stdin).Run(t.Context(), []string{nsVault, verb}, contracts.Input{Args: args})
+	if err != nil {
+		return "", err
 	}
-	t.Fatalf("no vault %s verb", verb)
-	return "", nil
+	text, ok := result.Data().(string)
+	if !ok {
+		t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
+	}
+	return text, nil
 }
 
 func useVaultState(t *testing.T) {
@@ -90,8 +86,8 @@ func TestVaultSetRefusesABlankStdin(t *testing.T) {
 }
 
 func TestVaultSetDeclaresNoValueParameter(t *testing.T) {
-	for _, cmd := range vaultVerbsFor("") {
-		if cmd.Path[1] != "set" {
+	for _, cmd := range vaultRegistry(t, "").Commands() {
+		if key := cmd.Path; len(key) != 2 || key[1] != "set" {
 			continue
 		}
 		for _, param := range cmd.Params {
@@ -107,11 +103,7 @@ func TestVaultSetDeclaresNoValueParameter(t *testing.T) {
 func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
 	t.Helper()
 	h := newTestHub(t)
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, vaultVerbsFor(stdin)...); err != nil {
-		t.Fatal(err)
-	}
-	h.reg = reg
+	h.reg = vaultRegistry(t, stdin)
 	var events []contracts.Event
 	h.eventPublisher = func(_ string, event contracts.Event) {
 		events = append(events, event)

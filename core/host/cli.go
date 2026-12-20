@@ -71,8 +71,10 @@ func connectorClasses(hosted *connectorHost, options Options, extra []contracts.
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
 	edits := newEditLock()
+	if err := mountVaultFamily(reg, sessions.cliMessages, options.live.Get, consoleSecrets()); err != nil {
+		return err
+	}
 	var verbs cli.Declared
-	verbs.All(vaultVerbs(sessions.cliMessages, options.live.Get, consoleSecrets()))
 	verbs.Add(connectStatusCmd())
 	if err := verbs.AddTo(reg); err != nil {
 		return err

@@ -226,3 +226,63 @@ func mustTake(t *testing.T, q *inputQueue) queued {
 	}
 	return got
 }
+
+func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
+	q := newInputQueue(4)
+	var announcedAfterUnlock []contracts.QueueOp
+	q.changed = func(change contracts.QueueOp, _ string) {
+		if q.mu.TryLock() {
+			q.mu.Unlock()
+			announcedAfterUnlock = append(announcedAfterUnlock, change)
+		}
+	}
+	mustPush(t, q, inputFrame("un"))
+	first := q.snapshot()[0].id
+	if err := q.edit(first, "un bis"); err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	mustPush(t, q, inputFrame("trois"))
+	mustTake(t, q)
+	third := q.snapshot()[0].id
+	if err := q.drop(third); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	mustPush(t, q, inputFrame("quatre"))
+	q.drain()
+	if len(announcedAfterUnlock) != 0 {
+		t.Fatalf("announcements sent after the queue lock was released: %v", announcedAfterUnlock)
+	}
+}
+
+func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
+	q := newInputQueue(1)
+	mustPush(t, q, inputFrame("un"))
+	result := make(chan bool, 1)
+	go func() {
+		result <- q.push(t.Context().Done(), inputFrame("deux"), nil)
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for q.parkedPushers() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the second push never parked on the full queue")
+		}
+		runtime.Gosched()
+	}
+	if drained := q.drain(); len(drained) != 1 {
+		t.Fatalf("drain returned %d messages, want the one waiting", len(drained))
+	}
+	select {
+	case accepted := <-result:
+		if accepted {
+			t.Fatal("a push parked across the drain was accepted: its message would never be abandoned")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the parked push never returned after the drain")
+	}
+	if n := q.pending(); n != 0 {
+		t.Fatalf("pending after the drain = %d, want 0", n)
+	}
+	if q.push(t.Context().Done(), inputFrame("trois"), nil) {
+		t.Fatal("a push after the drain was accepted")
+	}
+}

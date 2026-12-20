@@ -129,12 +129,14 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	}
 	if !d.accessKept() {
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgTurnMemberLeft, map[string]any{nameParam: d.name})})
+		d.abandonItem(ctx, item)
 		return event, tokenGuard{}, false
 	}
 	verdict := d.gate.Check(d.name)
 	if verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgTurnBudgetRefused, map[string]any{reasonParam: d.hostText(pauseReasonLabel(verdict.Reason), nil)})})
+		d.abandonItem(ctx, item)
 		return event, tokenGuard{}, false
 	}
 	if outcome := d.awaitSignIns(ctx); outcome != signInReady {

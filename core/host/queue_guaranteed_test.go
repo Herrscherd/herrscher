@@ -24,7 +24,10 @@ func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {
 		t.Fatal("SeedFrom refused on an empty queue")
 	}
 	id := driver.queue.snapshot()[0].id
-	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	if out != "" {
+		t.Fatalf("a refused command answered %q", out)
+	}
 	if !errors.Is(err, errQueueGuaranteedDrop) {
 		t.Fatalf("drop of a handoff = %v, want errQueueGuaranteedDrop", err)
 	}
@@ -51,7 +54,10 @@ func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
 		runtime.Gosched()
 	}
 	id := driver.queue.snapshot()[0].id
-	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	if out != "" {
+		t.Fatalf("a refused command answered %q", out)
+	}
 	if !errors.Is(err, errQueueGuaranteedDrop) {
 		t.Fatalf("drop of an awaited seed = %v, want errQueueGuaranteedDrop", err)
 	}

@@ -17,10 +17,6 @@ func (d *sessionDriver) announceQueue(change contracts.QueueOp, messageID string
 
 func (d *sessionDriver) abandonDrained(ctx context.Context, drained []*pendingInput) {
 	for _, entry := range drained {
-		if entry.item.ev.T != eventwire.EventInput {
-			continue
-		}
-		d.queue.announce(contracts.QueueDropped, entry.id)
 		d.abandonItem(ctx, entry.item)
 	}
 }

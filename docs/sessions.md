@@ -532,8 +532,11 @@ terminal carry no mark and can be dropped as before.
 When the daemon stops its session's turn loop, every message still waiting is
 abandoned: each one is removed from the queue, and the session sends an `abandoned`
 event for it with its author and text. The message the turn had taken and could not
-start when the loop stopped is abandoned the same way. Nothing leaves the queue
-without that event.
+start when the loop stopped is abandoned the same way. A message the turn took and
+then refused, because its author left the organisation that owns the connection or
+because the budget is spent, is abandoned too. Once the loop has stopped the queue is
+closed: a send that arrives late, or one that was waiting for room, is refused rather
+than kept. Nothing leaves the queue without an event.
 
 `queue list` shows only the messages: the pick and compaction requests that wait in
 the same queue are left out.

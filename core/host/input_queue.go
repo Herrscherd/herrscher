@@ -36,6 +36,7 @@ type inputQueue struct {
 	limit   int
 	entries []*pendingInput
 	parked  int
+	closed  bool
 	wake    chan struct{}
 	freed   chan struct{}
 	changed func(change contracts.QueueOp, messageID string)
@@ -64,12 +65,16 @@ func (q *inputQueue) parkedPushers() int {
 func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Time) bool {
 	for {
 		q.mu.Lock()
+		if q.closed {
+			q.mu.Unlock()
+			return false
+		}
 		if len(q.entries) < q.limit {
 			entry := &pendingInput{id: newQueueID(), item: item, since: time.Now()}
 			q.entries = append(q.entries, entry)
-			q.mu.Unlock()
 			q.signal()
 			q.announceInput(contracts.QueueAdded, entry)
+			q.mu.Unlock()
 			return true
 		}
 		freed := q.freed
@@ -103,15 +108,14 @@ func (q *inputQueue) take() (queued, bool) {
 		return queued{}, false
 	}
 	head := q.entries[0]
-	q.entries[0] = nil
 	q.entries = q.entries[1:]
 	close(q.freed)
 	q.freed = make(chan struct{})
 	if len(q.entries) > 0 {
 		q.signal()
 	}
-	q.mu.Unlock()
 	q.announceInput(contracts.QueueTaken, head)
+	q.mu.Unlock()
 	return head.item, true
 }
 
@@ -119,7 +123,11 @@ func (q *inputQueue) drain() []*pendingInput {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	drained := q.entries
+	for _, entry := range drained {
+		q.announceInput(contracts.QueueDropped, entry)
+	}
 	q.entries = nil
+	q.closed = true
 	close(q.freed)
 	q.freed = make(chan struct{})
 	return drained
@@ -158,14 +166,6 @@ func (q *inputQueue) snapshot() []pendingInput {
 }
 
 func (q *inputQueue) drop(messageID string) error {
-	if err := q.removeWaiting(messageID); err != nil {
-		return err
-	}
-	q.announce(contracts.QueueDropped, messageID)
-	return nil
-}
-
-func (q *inputQueue) removeWaiting(messageID string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	idx := q.indexOf(messageID)
@@ -182,18 +182,11 @@ func (q *inputQueue) removeWaiting(messageID string) error {
 	q.entries = slices.Delete(q.entries, idx, idx+1)
 	close(q.freed)
 	q.freed = make(chan struct{})
+	q.announce(contracts.QueueDropped, messageID)
 	return nil
 }
 
 func (q *inputQueue) edit(messageID, text string) error {
-	if err := q.rewriteWaiting(messageID, text); err != nil {
-		return err
-	}
-	q.announce(contracts.QueueEdited, messageID)
-	return nil
-}
-
-func (q *inputQueue) rewriteWaiting(messageID, text string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	idx := q.indexOf(messageID)
@@ -201,6 +194,7 @@ func (q *inputQueue) rewriteWaiting(messageID, text string) error {
 		return errQueueNotWaiting
 	}
 	q.entries[idx].item.ev.Text = text
+	q.announce(contracts.QueueEdited, messageID)
 	return nil
 }
 

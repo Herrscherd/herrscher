@@ -88,10 +88,10 @@ func TestQueueDropAndEditActOnTheMessageNamedByItsIdentifier(t *testing.T) {
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "avant"}})
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "à retirer"}})
 	ids := []string{queue.snapshot()[0].id, queue.snapshot()[1].id}
-	if _, err := fx.run("queue", "edit", "--name", "api", "--id", ids[0], "--text", "après"); err != nil {
+	if out, err := fx.run("queue", "edit", "--name", "api", "--id", ids[0], "--text", "après"); err != nil || out == "" {
 		t.Fatalf("queue edit: %v", err)
 	}
-	if _, err := fx.run("queue", "drop", "--name", "api", "--id", ids[1]); err != nil {
+	if out, err := fx.run("queue", "drop", "--name", "api", "--id", ids[1]); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
 	got, ok := queue.take()
@@ -108,7 +108,10 @@ func TestQueueRefusesAnIdentifierTheTurnAlreadyTookWithATypedError(t *testing.T)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "pris"}})
 	id := queue.snapshot()[0].id
 	mustTake(t, queue)
-	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	if out != "" {
+		t.Fatalf("a refused command answered %q", out)
+	}
 	if !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("drop after the take = %v, want errQueueNotWaiting", err)
 	}
@@ -119,7 +122,10 @@ func TestQueueRefusesAnIdentifierTheTurnAlreadyTookWithATypedError(t *testing.T)
 
 func TestQueueListOnAnUnknownSessionIsNotFound(t *testing.T) {
 	fx, _ := newQueueFixture(t)
-	_, err := fx.run("queue", "list", "--name", "ghost")
+	out, err := fx.run("queue", "list", "--name", "ghost")
+	if out != "" {
+		t.Fatalf("a refused command answered %q", out)
+	}
 	if _, ok := errors.AsType[*NotFoundError](err); !ok {
 		t.Fatalf("queue list on an unknown session = %v, want a NotFoundError", err)
 	}
@@ -129,7 +135,10 @@ func TestQueueDropOfAGuaranteedMessageIsRefusedWithItsCatalogText(t *testing.T) 
 	fx, queue := newQueueFixture(t)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}, guaranteed: true})
 	id := queue.snapshot()[0].id
-	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+	if out != "" {
+		t.Fatalf("a refused command answered %q", out)
+	}
 	if !errors.Is(err, errQueueGuaranteedDrop) {
 		t.Fatalf("drop of a guaranteed message = %v, want errQueueGuaranteedDrop", err)
 	}

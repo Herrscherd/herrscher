@@ -327,6 +327,7 @@ const (
 	ParamAccount     = "Account"
 	ParamMode        = "Mode"
 	ParamModes       = "Modes"
+	ParamMaxWait     = "MaxWait"
 	ParamHome        = "Home"
 	ParamFrom        = "From"
 	ParamID          = "ID"

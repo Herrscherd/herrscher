@@ -155,7 +155,7 @@ func TestQuietWindowHoldsRelayedNoticesOnTheGateway(t *testing.T) {
 	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
 		t.Fatalf("during the quiet window the gateway got %+v, want the state without the notice", gateway.events)
 	}
-	if held := len(driver.held.relays); held != 1 {
+	if held := len(driver.held.items); held != 1 {
 		t.Fatalf("%d relayed notices held for the end of the quiet window, want one", held)
 	}
 }

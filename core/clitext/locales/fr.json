@@ -12239,7 +12239,7 @@
   {
     "id": "cli.help.param.approve.defaults.wait",
     "description": "Aide du paramètre approve defaults --wait",
-    "other": "délai d'approbation, entre 1m et 13m30s (par exemple 5m)"
+    "other": "délai d'approbation, entre 1m et {{.MaxWait}} (par exemple 5m)"
   },
   {
     "id": "cli.help.param.approve.defaults.mode",

@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -88,6 +89,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	mountConfigFamily(t, reg, envFile)
 	notices := &noticeSlot{}
 	mountEnvFamily(t, reg, envFile, notices)
+	mountProbeVerb(t, reg)
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
@@ -132,11 +134,11 @@ func (r escalationRig) dispatch(t *testing.T, argv ...string) (string, error) {
 
 func TestAVerbTheAgentMayNotRunIsPutToTheOperatorAndRunsOnAllow(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Read(*)"})
+	done := rig.dispatchAsync(t, []string{"probe", "verb", "--rule", "allow Read(*)"})
 
 	pending := onlyPending(t, rig.approvals)
-	if pending.Session != "s1" || pending.Tool != approval.VerbTool || pending.Subject != `approve rule "allow Read(*)"` {
-		t.Fatalf("pending = %+v, want the verb asked as Herrscher(approve rule \"allow Read(*)\") for s1", pending)
+	if pending.Session != "s1" || pending.Tool != approval.VerbTool || !strings.Contains(pending.Subject, "probe verb") || !strings.Contains(pending.Subject, "allow Read(*)") {
+		t.Fatalf("pending = %+v, want the verb asked as Herrscher(probe verb --rule \"allow Read(*)\") for s1", pending)
 	}
 	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
@@ -144,15 +146,11 @@ func TestAVerbTheAgentMayNotRunIsPutToTheOperatorAndRunsOnAllow(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("the allowed verb failed: %v", err)
 	}
-	own, _ := rig.store.SessionApprovalRules("s1")
-	if global := rig.store.ApprovalRules(); len(global) != 0 || len(own) != 1 {
-		t.Fatalf("daemon rules = %v, s1 rules = %v, want the allowed rule bound to s1 alone", global, own)
-	}
 }
 
 func TestAVerbTheOperatorRefusesNeverRuns(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Bash(*)"})
+	done := rig.dispatchAsync(t, []string{"probe", "verb", "--rule", "allow Bash(*)"})
 
 	pending := onlyPending(t, rig.approvals)
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {
@@ -273,7 +271,7 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 	ctx, hangUp := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), rig.socket, []string{"approve", "rule", "allow Read(*)"})
+		_, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), rig.socket, []string{"probe", "verb", "--rule", "allow Read(*)"})
 		done <- err
 	}()
 	onlyPending(t, rig.approvals)
@@ -389,7 +387,7 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 
 func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Bash(marker-alex)"})
+	done := rig.dispatchAsync(t, []string{"probe", "verb", "--rule", "allow Bash(marker-alex)"})
 	pending := onlyPending(t, rig.approvals)
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {
 		t.Fatal("the question vanished before the operator answered")
@@ -406,7 +404,22 @@ func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 			t.Fatalf("the notice to the session carries the arguments of the verb: %q", notice)
 		}
 	}
-	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "approve rule") }) {
+	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "probe verb") }) {
 		t.Fatalf("the notice does not name the verb: %q", notices)
+	}
+}
+
+func mountProbeVerb(t *testing.T, reg *cli.Registry) {
+	t.Helper()
+	var failures []error
+	run := func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ran"), nil
+	}
+	leaf := contracts.Leaf(cli.TreeName("verb", &failures), contracts.EffectWrite, run).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).ValueParam("rule", "the rule", false)
+	if err := mountNative(reg, contracts.Family(cli.TreeName("probe", &failures), contracts.RoleOperator, leaf)); err != nil {
+		t.Fatal(err)
+	}
+	if len(failures) > 0 {
+		t.Fatal(failures)
 	}
 }

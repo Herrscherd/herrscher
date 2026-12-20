@@ -22,7 +22,7 @@ const (
 
 func executionKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdParamApproveDefaultsWait:   nil,
+		CmdParamApproveDefaultsWait:   {ParamMaxWait},
 		CmdParamApproveDefaultsMode:   nil,
 		CmdParamApproveDefaultsCost:   nil,
 		CmdParamApproveDefaultsDay:    nil,

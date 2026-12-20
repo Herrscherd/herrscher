@@ -48,11 +48,11 @@ func (f approveFamily) node() (contracts.FamilyNode, error) {
 		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(f.cliMessages, f.lang, f.approvals, f.store, f.sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).Reconciled(false).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false),
-		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(f.cliMessages, f.lang, f.store)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).
+		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(f.cliMessages, f.lang, f.store)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
 			ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 			ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
-		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(f.cliMessages, f.store, f.lang, f.hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).
+		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(f.cliMessages, f.store, f.lang, f.hook)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
 			ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).SessionParam(paramSession).
 			ValueParam("mode", clitext.CmdParamApproveModeMode, false),
 		contracts.Leaf(name("defaults"), contracts.EffectAdmin, approveDefaultsRun(f.cliMessages, f.lang, f.store)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).

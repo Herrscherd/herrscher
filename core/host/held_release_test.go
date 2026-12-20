@@ -21,6 +21,36 @@ func releasingQuietDriver(t *testing.T, gateway contracts.Gateway) (*sessionDriv
 	return driver, &release
 }
 
+func scriptedDeadlines(t *testing.T, driver *sessionDriver) chan chan time.Time {
+	t.Helper()
+	requests := make(chan chan time.Time, 16)
+	driver.held.mu.Lock()
+	driver.held.deadline = func() <-chan time.Time {
+		fire := make(chan time.Time)
+		requests <- fire
+		return fire
+	}
+	driver.held.mu.Unlock()
+	return requests
+}
+
+func awaitDeadline(t *testing.T, requests chan chan time.Time) chan time.Time {
+	t.Helper()
+	select {
+	case fire := <-requests:
+		return fire
+	case <-time.After(5 * time.Second):
+		t.Fatal("the release did not ask for a deadline")
+		return nil
+	}
+}
+
+func fillRelayQueue(driver *sessionDriver, gateway contracts.Gateway) {
+	for range cap(driver.relays) {
+		driver.relays <- relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true, released: true}
+	}
+}
+
 func countNoticeEvents(gateway *emittingNoticeGateway) int {
 	count := 0
 	for index := range gateway.events {
@@ -54,24 +84,21 @@ func drainReleased(t *testing.T, driver *sessionDriver, done func() bool) {
 	}
 }
 
-func holdNotices(t *testing.T, driver *sessionDriver, gateway contracts.Gateway, count int) {
+func holdNoticesAt(t *testing.T, driver *sessionDriver, gateway contracts.Gateway, index, count int) {
 	t.Helper()
 	for range count {
 		notice := accountNotice()
-		driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true, notice: &notice})
+		driver.relayEvent(t.Context(), relayedEvent{index: index, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true, notice: &notice})
 	}
 }
 
 func TestQuietWindowReleasesEveryHeldNoticeWhenTheRelayQueueIsFull(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver, release := releasingQuietDriver(t, gateway)
-	for range cap(driver.relays) {
-		driver.relays <- relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true, released: true}
-	}
-	holdNotices(t, driver, gateway, 40)
+	fillRelayQueue(driver, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 40)
 
 	go (*release)()
-	time.Sleep(100 * time.Millisecond)
 	drainReleased(t, driver, func() bool { return countNoticeEvents(gateway) == 40 })
 	if texts := lossReports(gateway); len(texts) != 0 {
 		t.Fatalf("%d loss reports for forty notices that all fit the queue, want none: %v", len(texts), texts)
@@ -81,7 +108,7 @@ func TestQuietWindowReleasesEveryHeldNoticeWhenTheRelayQueueIsFull(t *testing.T)
 func TestQuietWindowCountsTheNoticesBeyondTheHeldBoundAndReportsThem(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver, release := releasingQuietDriver(t, gateway)
-	holdNotices(t, driver, gateway, maxHeldTexts+44)
+	holdNoticesAt(t, driver, gateway, 0, maxHeldTexts+44)
 
 	go (*release)()
 	drainReleased(t, driver, func() bool {
@@ -90,4 +117,69 @@ func TestQuietWindowCountsTheNoticesBeyondTheHeldBoundAndReportsThem(t *testing.
 	if texts := lossReports(gateway); !strings.Contains(texts[0], "44") {
 		t.Fatalf("the loss report %q does not count the 44 notices lost beyond the bound", texts[0])
 	}
+}
+
+func TestAHeldTextWhoseDeadlineIsMissedIsCountedAndReported(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, release := releasingQuietDriver(t, gateway)
+	requests := scriptedDeadlines(t, driver)
+	fillRelayQueue(driver, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 3)
+
+	go (*release)()
+	close(awaitDeadline(t, requests))
+	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 1 })
+	if delivered := countNoticeEvents(gateway); delivered != 0 {
+		t.Fatalf("%d notices reached the gateway after their deadline was missed, want none", delivered)
+	}
+	if texts := lossReports(gateway); !strings.Contains(texts[0], "3") {
+		t.Fatalf("the loss report %q does not count the 3 notices whose deadline was missed", texts[0])
+	}
+}
+
+func TestOneDeadlineCoversEveryHeldTextOfAGateway(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, release := releasingQuietDriver(t, gateway)
+	requests := scriptedDeadlines(t, driver)
+	fillRelayQueue(driver, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 40)
+
+	go (*release)()
+	close(awaitDeadline(t, requests))
+	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 1 })
+	if extra := len(requests); extra != 0 {
+		t.Fatalf("%d more deadlines were requested for the same gateway, want one for the whole release", extra)
+	}
+	if texts := lossReports(gateway); !strings.Contains(texts[0], "40") {
+		t.Fatalf("the loss report %q does not count the 40 notices after the first missed deadline", texts[0])
+	}
+}
+
+func TestAGatewayReleaseDoesNotWaitForAnother(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, release := releasingQuietDriver(t, gateway)
+	requests := scriptedDeadlines(t, driver)
+	fillRelayQueue(driver, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 2)
+	holdNoticesAt(t, driver, gateway, 1, 2)
+
+	go (*release)()
+	first := awaitDeadline(t, requests)
+	second := awaitDeadline(t, requests)
+	close(first)
+	close(second)
+	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 2 })
+}
+
+func TestTheLossReportIsNotDroppedWhenTheSessionSaidItElsewhere(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, release := releasingQuietDriver(t, gateway)
+	requests := scriptedDeadlines(t, driver)
+	fillRelayQueue(driver, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 3)
+
+	go (*release)()
+	close(awaitDeadline(t, requests))
+	driver.saidElsewhere = true
+	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 1 })
 }

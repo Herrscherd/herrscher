@@ -171,6 +171,7 @@ type relayedEvent struct {
 	bypassElsewhere bool
 	notice          *contracts.Notice
 	released        bool
+	lost            int
 }
 
 func (d *sessionDriver) notifyGateways(notice contracts.Notice, fallback func() contracts.Event) {
@@ -300,6 +301,10 @@ func (d *sessionDriver) relayToGateways(event contracts.Event) {
 
 func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
 	if d.saidElsewhere && !relay.bypassElsewhere {
+		return
+	}
+	if relay.lost > 0 {
+		d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(d.heldLossEvent(relay.lost)))
 		return
 	}
 	if !relay.released && d.heldRelay(ctx, relay) {

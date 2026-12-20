@@ -293,10 +293,38 @@ func TestQuietWindowHoldsAFallbackRelayCarryingANotice(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
 
-	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventCompactionFailed, Value: "fallback"}, bypassElsewhere: true, notice: &notice})
+	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: driver.failedFallback(contracts.TriggerManual, notice)(), bypassElsewhere: true, notice: &notice})
 
-	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
-		t.Fatalf("a fallback relay carrying a notice reached the gateway during the quiet window as %v, want the state without the notice", gateway.events)
+	if len(gateway.events) != 1 {
+		t.Fatalf("a fallback relay carrying a notice reached the gateway %d times during the quiet window, want its state once", len(gateway.events))
+	}
+	got := gateway.events[0]
+	failure, err := eventwire.DecodeCompactionFailure(got.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Notice != nil || got.Text != "" || failure.Notice != nil {
+		t.Fatalf("the notice of a fallback relay leaked to the gateway during the quiet window: %+v", got)
+	}
+}
+
+func TestQuietWindowHoldsTheNoticeOfACompactedFallback(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	notice := accountNotice()
+
+	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: driver.compactedFallback(contracts.TriggerManual, notice, 3)(), bypassElsewhere: true, notice: &notice})
+
+	if len(gateway.events) != 1 {
+		t.Fatalf("a compacted fallback reached the gateway %d times during the quiet window, want its state once", len(gateway.events))
+	}
+	got := gateway.events[0]
+	done, err := eventwire.DecodeCompactionDone(got.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Notice != nil || got.Text != "" || done.Notice != nil {
+		t.Fatalf("the notice of a compacted fallback leaked to the gateway during the quiet window: %+v", got)
 	}
 }
 

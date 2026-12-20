@@ -92,8 +92,6 @@ func writesHerrscher(args []string) bool {
 	}
 	family, verb := args[0], args[1]
 	switch family {
-	case wordApprove:
-		return slices.Contains([]string{"mode", "allow", "rule"}, verb)
 	case "session":
 		return verb == "set-mode" || verb == "create" && HasFlag(args, "--approvals")
 	case "skill":

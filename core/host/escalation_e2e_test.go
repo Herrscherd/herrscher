@@ -74,8 +74,8 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
 	}
-	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
-		t.Fatalf("addApproveCommands: %v", approveErr)
+	if approveErr := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	if err := registerVerbs(reg, mustCmd(contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("sent"), nil
@@ -408,5 +408,24 @@ func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 	}
 	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "approve rule") }) {
 		t.Fatalf("the notice does not name the verb: %q", notices)
+	}
+}
+
+func TestASessionsModeIsPutToTheOperatorAndAppliedOnAllow(t *testing.T) {
+	rig := newEscalationRig(t)
+	done := rig.dispatchAsync(t, []string{"approve", "mode", "--session", "s1", "--mode", "strict"})
+
+	pending := onlyPending(t, rig.approvals)
+	if pending.Session != "s1" {
+		t.Fatalf("pending = %+v, want the mode change asked for s1", pending)
+	}
+	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
+		t.Fatal("the question vanished before the operator answered")
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("the allowed mode change failed: %v", err)
+	}
+	if sess, found := rig.store.FindSession("s1"); !found || sess.Approvals != "strict" {
+		t.Fatalf("s1 = %+v, want the strict mode after the operator's allow", sess)
 	}
 }

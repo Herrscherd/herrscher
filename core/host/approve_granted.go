@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,12 +15,10 @@ type grantedToday struct {
 	Granted int `json:"granted"`
 }
 
-func approveGrantedVerb(hostState *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "granted").Reads().
-		Help(clitext.CmdHelpApproveGranted).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(grantedText(hostState, time.Now(), input.JSON))
-		})
+func approveGrantedRun(hostState *state.State) approveRunner {
+	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(grantedText(hostState, time.Now(), input.JSON))
+	}
 }
 
 func grantedText(store *state.State, now time.Time, asJSON bool) (string, error) {

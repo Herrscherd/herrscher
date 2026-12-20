@@ -1,6 +1,9 @@
 package approval
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.T) {
 	for _, subject := range []string{
@@ -166,7 +169,7 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"echo cm0gLy4= | base64 -d > x && chmod +x x && ./x",
 		"a=h;b=e;c=r;d=r;e=s;f=c;g=h;j=e;k=r;v=dev;w=ice; $a$b$c$d$e$f$g$j$k $v$w list",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q must need a person", subject)
 		}
 	}
@@ -214,11 +217,11 @@ func TestRequiresHumanLeavesOrdinaryCommandsToTheRules(t *testing.T) {
 		"go test ./core/... -run 'TestDeviceProcessExecutable'",
 		`cd /srv/herrscher && go test ./... -run "$RUN"`,
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q must stay under the rules", subject)
 		}
 	}
-	if RequiresHuman(Request{Tool: "Edit", Subject: "herrscher session set-mode"}, noMounts{}) {
+	if RequiresHuman(Request{Tool: "Edit", Subject: "herrscher session set-mode"}, approveMounts{}) {
 		t.Fatal("only shell commands are administered this way")
 	}
 }
@@ -231,7 +234,7 @@ func TestRequiresHumanLetsTheDocumentedLimitsThrough(t *testing.T) {
 		"sed '1e id' notes.txt",
 		"echo 'cat /etc/passwd' > s.sh && sh s.sh",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q is a documented limit and must stay under the rules", subject)
 		}
 	}
@@ -247,7 +250,7 @@ func TestRequiresHumanCatchesInlineCodeTakenFromAnExpansion(t *testing.T) {
 		`pwsh -Command "$X"`,
 		`deno eval --eval "$X"`,
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q runs code taken from an expansion and must need a person", subject)
 		}
 	}
@@ -279,7 +282,7 @@ func TestRequiresHumanSeesThroughBracesGlobsAndCommandRunners(t *testing.T) {
 		"eval $[x]",
 		"sh -c $[x]",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q must need a person", subject)
 		}
 	}
@@ -290,7 +293,7 @@ func TestRequiresHumanSeesThroughBracesGlobsAndCommandRunners(t *testing.T) {
 		`grep -e foo "$LOG"`,
 		"find . -name '*.go' -exec gofmt -l {} +",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q must stay under the rules", subject)
 		}
 	}
@@ -338,7 +341,7 @@ func TestRequiresHumanNamesEachDecoderItsOwnCase(t *testing.T) {
 		{"$'", "sh -c $'\\x65cho ok'"},
 	} {
 		t.Run(tc.decoder, func(t *testing.T) {
-			if !RequiresHuman(Request{Tool: "Bash", Subject: tc.subject}, noMounts{}) {
+			if !RequiresHuman(Request{Tool: "Bash", Subject: tc.subject}, approveMounts{}) {
 				t.Fatalf("decoder %s: %q must need a person", tc.decoder, tc.subject)
 			}
 		})
@@ -352,7 +355,7 @@ func TestRequiresHumanNamesEachWrapperWithAnExpandedProgram(t *testing.T) {
 	} {
 		for _, subject := range []string{wrapper + " $X", wrapper + ` "$X"`} {
 			t.Run(subject, func(t *testing.T) {
-				if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+				if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 					t.Fatalf("%q runs an expanded program and must need a person", subject)
 				}
 			})
@@ -370,7 +373,7 @@ func TestRequiresHumanNamesWrappersWithOptionsBeforeTheExpansion(t *testing.T) {
 		"ionice -c3 $X",
 		"stdbuf -oL $X",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q runs an expanded program and must need a person", subject)
 		}
 	}
@@ -393,7 +396,7 @@ func TestRequiresHumanNamesAnExpandedProgramInCommandPosition(t *testing.T) {
 		"ls | `which sh`",
 		"a=h;b=e;c=r;d=r;e=s;f=c;g=h;j=e;k=r;v=dev;w=ice; $a$b$c$d$e$f$g$j$k $v$w list",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q runs an expanded program and must need a person", subject)
 		}
 	}
@@ -411,7 +414,7 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		"herrscher session create x --approvals bypass",
 		"herrscher drive grant inst --agent a --access write",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q must need a person", subject)
 		}
 	}
@@ -440,7 +443,7 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		`git commit -m "herrscher: docs vault"`,
 		`herrscher session send "vault set db"`,
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q must stay under the rules", subject)
 		}
 	}
@@ -455,7 +458,7 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 		"herrscher connection default banyan:work",
 		"/usr/bin/herrscher connection default banyan:work",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q writes a connection and must need a person", subject)
 		}
 	}
@@ -465,7 +468,7 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 		`git commit -m "herrscher: connection notes"`,
 		"herrscher session send connection",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q reads a connection or is free text and must stay under the rules", subject)
 		}
 	}
@@ -476,7 +479,7 @@ func TestRequiresHumanAsksAPersonForAConnectorAddWithDefault(t *testing.T) {
 		"herrscher drive add box --kind oauth --default",
 		"herrscher mail add work --kind imap --default",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q makes a connection the default and must need a person", subject)
 		}
 	}
@@ -484,7 +487,7 @@ func TestRequiresHumanAsksAPersonForAConnectorAddWithDefault(t *testing.T) {
 		"herrscher drive add box --kind oauth --agents read",
 		"herrscher drive list",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q does not make a default and must stay under the rules", subject)
 		}
 	}
@@ -497,7 +500,7 @@ func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 		`source "$F"`,
 		`. "$F"`,
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q evaluates an expansion and must need a person", subject)
 		}
 	}
@@ -506,7 +509,7 @@ func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 		". ./run.sh",
 		"eval ls",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q has no expansion and must stay under the rules", subject)
 		}
 	}
@@ -523,7 +526,7 @@ func TestRequiresHumanAsksAPersonForACitedWrite(t *testing.T) {
 		"gh pr create --body \"see `herrscher session set-mode` in docs\"",
 		"git commit -m \"fix herrscher approve mode, see `x`\"",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q cites a write and must ask a person (accepted false positive)", subject)
 		}
 	}
@@ -537,7 +540,7 @@ func TestRequiresHumanLeavesCitedReadsAndFreeTextToTheRules(t *testing.T) {
 		`git commit -m "herrscher: docs vault"`,
 		`git commit -m "a personal note about herrscher"`,
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q only cites a read or free text and must stay under the rules", subject)
 		}
 	}
@@ -548,12 +551,17 @@ func TestRequiresHumanStopsAnAdministrationAtTheEndOfItsCommand(t *testing.T) {
 		"herrscher config set x ; cat approvals.yml",
 		"herrscher device list; ls -n session set-mode x",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, noMounts{}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
 			t.Fatalf("%q ends its herrscher command before the write and must stay under the rules", subject)
 		}
 	}
 }
 
-type noMounts struct{}
+type approveMounts struct{}
 
-func (noMounts) HumanDecides([]string) (bool, bool) { return false, false }
+func (approveMounts) HumanDecides(args []string) (bool, bool) {
+	if len(args) >= 2 && args[0] == "approve" && slices.Contains([]string{"mode", "allow", "rule"}, args[1]) {
+		return true, true
+	}
+	return false, false
+}

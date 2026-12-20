@@ -481,16 +481,21 @@ func requestLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contr
 }
 
 func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {
-	questionID, answers := accessAnswerTarget(path, input)
+	questionID, answers := h.accessAnswerTarget(path, input)
 	return answers && isAccessQuestion(h.sessions, questionID)
 }
 
-func accessAnswerTarget(path []string, input contracts.Input) (string, bool) {
+func (h *hub) answersApproval(path []string) bool {
+	facts, mounted := h.reg.Index().Mounted(path)
+	return mounted && facts.Answers
+}
+
+func (h *hub) accessAnswerTarget(path []string, input contracts.Input) (string, bool) {
 	switch {
-	case slices.Equal(path, []string{nsApprove, verbAllow}):
+	case h.answersApproval(path) && slices.Equal(path, []string{nsApprove, verbAllow}):
 		questionID, _, err := allowOperands(input)
 		return questionID, err == nil
-	case slices.Equal(path, []string{nsApprove, verbDeny}):
+	case h.answersApproval(path) && slices.Equal(path, []string{nsApprove, verbDeny}):
 		return firstOf(input.Get("id"), input.Rest), true
 	case slices.Equal(path, []string{nsSession, verbPick}):
 		questionID, _, ok := parseAccessPick(input.Get("value"))

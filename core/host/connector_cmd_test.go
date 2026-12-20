@@ -86,8 +86,8 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
-		t.Fatalf("addApproveCommands: %v", err)
+	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	notices := &noticeSlot{}
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})

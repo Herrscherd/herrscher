@@ -133,9 +133,6 @@ func sessionArgs() map[string]string {
 		"session issue show":         paramName,
 		"session issue open":         paramName,
 		"session issue comment":      paramName,
-		"approve ask":                paramSession,
-		"approve mode":               paramSession,
-		"approve rules":              paramSession,
 		"connection revoke":          paramSession,
 	}
 }
@@ -161,8 +158,6 @@ func notASessionArgs() map[string]bool {
 		"agent set-budget name":        true,
 		"agent set-memory-budget name": true,
 		"agent set-default name":       true,
-		"approve allow session":        true,
-		"approve rule session":         true,
 	}
 }
 
@@ -515,7 +510,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if principal.ID == authz.LocalPrincipal || len(path) != 2 {
 		return nil
 	}
-	approvalID, scope, answers, err := answeredApproval(path, input)
+	approvalID, scope, answers, err := h.answeredApproval(path, input)
 	if err != nil || !answers {
 		return err
 	}
@@ -538,12 +533,12 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	return nil
 }
 
-func answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
+func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
 	switch {
-	case path[0] == "approve" && path[1] == verbAllow:
+	case h.answersApproval(path) && path[1] == verbAllow:
 		approvalID, scope, err := allowOperands(input)
 		return approvalID, scope, err == nil, err
-	case path[0] == "approve" && path[1] == verbDeny:
+	case h.answersApproval(path) && path[1] == verbDeny:
 		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
 	case path[0] == nsSession && path[1] == verbPick:
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))

@@ -277,17 +277,23 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 		return h.reg.Dispatch(ctx, args)
 	}
 
-	if len(args) > 0 && args[0] == nsApprove {
-		return h.reg.Dispatch(ctx, args)
+	if !h.reconciles(args) {
+		return h.dispatchBounded(ctx, args)
 	}
 
-	if !h.reconciles(args) || h.connectors.isAdd(args) {
+	if h.connectors.isAdd(args) {
 		return h.reg.Dispatch(ctx, args)
 	}
 
 	return h.reconciling(ctx, h.reg.DeclaredBound(args), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Dispatch(runCtx, args)
 	})
+}
+
+func (h *hub) dispatchBounded(ctx context.Context, args []string) (contracts.Result, error) {
+	runCtx, cancel := withDeclaredBound(ctx, h.reg.DeclaredBound(args))
+	defer cancel()
+	return h.reg.Dispatch(runCtx, args)
 }
 
 func (h *hub) reconciles(args []string) bool {

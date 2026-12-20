@@ -35,8 +35,8 @@ func approveRegOn(t *testing.T, path string, lang i18n.Language, approvalTab *ap
 		t.Fatalf("LoadState: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
-		t.Fatalf("addApproveCommands: %v", err)
+	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg, st
 }
@@ -327,12 +327,12 @@ func TestReadAgentPolicyMissingFile(t *testing.T) {
 func TestApproveModeHooksTheSessionItSets(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "s1"})
 	var hooked []string
-	verb := mustCmd(approveModeVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English), func(_ context.Context, session string) string {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	hook := func(_ context.Context, session string) string {
 		hooked = append(hooked, session+" "+sessionMode(st, session))
 		return " (ungated)"
-	}))
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, verb); err != nil {
+	}
+	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, hook); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"approve", "mode", "s1", "strict"}))

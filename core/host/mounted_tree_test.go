@@ -44,8 +44,8 @@ func TestOnlyMCPWeightSkipsTheReconciliationAmongTheMountedLeaves(t *testing.T) 
 			continue
 		}
 		mounted++
-		if want := !slices.Equal(cmd.Path, weight); facts.Reconciled != want {
-			t.Errorf("%v reconciles = %v, want %v: only mcp weight skips the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
+		if want := !slices.Equal(cmd.Path, weight) && cmd.Path[0] != nsApprove; facts.Reconciled != want {
+			t.Errorf("%v reconciles = %v, want %v: only mcp weight and the approve family skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
 		}
 	}
 	if mounted == 0 {

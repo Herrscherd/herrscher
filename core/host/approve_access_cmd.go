@@ -17,18 +17,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveListVerb(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, "list").Reads().
-		Help(clitext.CmdHelpApproveList).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			visible := func(string) bool { return true }
-			if caller := principalOf(ctx).Session; caller != "" {
-				visible = func(session string) bool { return inSubtreeOf(hostState, caller, session) }
-			}
-			pending := slices.DeleteFunc(pendingApprovals(approvals), func(entry PendingApproval) bool { return !visible(entry.Session) })
-			pending = append(pending, accessPendingEntries(ctx, hostState, sessions, time.Now())...)
-			return cli.Data(listApprovals(cliMessages, lang(), pending, input.JSON))
-		})
+func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) approveRunner {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		visible := func(string) bool { return true }
+		if caller := principalOf(ctx).Session; caller != "" {
+			visible = func(session string) bool { return inSubtreeOf(hostState, caller, session) }
+		}
+		pending := slices.DeleteFunc(pendingApprovals(approvals), func(entry PendingApproval) bool { return !visible(entry.Session) })
+		pending = append(pending, accessPendingEntries(ctx, hostState, sessions, time.Now())...)
+		return cli.Data(listApprovals(cliMessages, lang(), pending, input.JSON))
+	}
 }
 
 func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []PendingApproval, asJSON bool) (string, error) {
@@ -52,52 +50,43 @@ func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func approveAllowVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, verbAllow).Access(nsApprove, contracts.LevelAdmin).
-		Help(clitext.CmdHelpApproveAllow).
-		ValueParam("id", clitext.CmdParamApproveAllowID, false).
-		Param(paramSession, clitext.CmdParamApproveAllowSession, false).
-		Param("always", clitext.CmdParamApproveAllowAlways, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			approvalID, scope, err := allowOperands(in)
-			if err != nil {
+func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
+	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		approvalID, scope, err := allowOperands(in)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if isAccessQuestion(sessions, approvalID) {
+			if err := answerAccessFromApprove(ctx, store, sessions, approvalID, scope); err != nil {
 				return contracts.Result{}, err
 			}
-			if isAccessQuestion(sessions, approvalID) {
-				if err := answerAccessFromApprove(ctx, store, sessions, approvalID, scope); err != nil {
-					return contracts.Result{}, err
-				}
-				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
-			}
-			if !settleApproval(approvals, approvalID, approvalAnswer{scope: scope}) {
-				return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
-			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
-		})
+		}
+		if !settleApproval(approvals, approvalID, approvalAnswer{scope: scope}) {
+			return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
+		}
+		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
+	}
 }
 
-func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsApprove, verbDeny).Access(nsApprove, contracts.LevelAdmin).
-		Help(clitext.CmdHelpApproveDeny).
-		ValueParam("id", clitext.CmdParamApproveAllowID, false).
-		ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			approvalID := firstOf(input.Get("id"), input.Rest)
-			if approvalID == "" {
-				return contracts.Result{}, errRequestNameMissing
-			}
-			if isAccessQuestion(sessions, approvalID) {
-				if err := answerAccessQuestion(ctx, store, sessions, approvalID, accessDeny); err != nil {
-					return contracts.Result{}, err
-				}
-				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
-			}
-			answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
-			if !settleApproval(approvals, approvalID, answer) {
-				return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
+func approveDenyRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		approvalID := firstOf(input.Get("id"), input.Rest)
+		if approvalID == "" {
+			return contracts.Result{}, errRequestNameMissing
+		}
+		if isAccessQuestion(sessions, approvalID) {
+			if err := answerAccessQuestion(ctx, store, sessions, approvalID, accessDeny); err != nil {
+				return contracts.Result{}, err
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
-		})
+		}
+		answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
+		if !settleApproval(approvals, approvalID, answer) {
+			return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
+		}
+		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
+	}
 }
 
 func isAccessQuestion(sessions *sessionTable, questionID string) bool {

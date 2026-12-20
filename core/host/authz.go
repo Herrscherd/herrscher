@@ -163,8 +163,6 @@ func notASessionArgs() map[string]bool {
 		"agent set-default name":       true,
 		"approve allow session":        true,
 		"approve rule session":         true,
-		"vault set name":               true,
-		"vault rm name":                true,
 	}
 }
 

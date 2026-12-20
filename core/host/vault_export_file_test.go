@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -51,23 +53,19 @@ func inProcessForward(t *testing.T) func(context.Context, []string) (string, boo
 }
 
 func runExportVerb(ctx context.Context, recipient string) (string, error) {
-	verbs := vaultVerbsFor("")
-	for index := range verbs {
-		cmd := &verbs[index]
-		if cmd.Path[1] != verbExport {
-			continue
-		}
-		result, err := cmd.Run(ctx, contracts.Input{Args: map[string]string{paramVaultTo: recipient}})
-		if err != nil {
-			return "", err
-		}
-		text, ok := result.Data().(string)
-		if !ok {
-			return "", errors.New("vault export replied with no armored text")
-		}
-		return text, nil
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); err != nil {
+		return "", err
 	}
-	return "", errors.New("no vault export verb")
+	result, err := reg.Run(ctx, []string{nsVault, verbExport}, contracts.Input{Args: map[string]string{paramVaultTo: recipient}})
+	if err != nil {
+		return "", err
+	}
+	text, ok := result.Data().(string)
+	if !ok {
+		return "", errors.New("vault export replied with no armored text")
+	}
+	return text, nil
 }
 
 func exportOutFile(t *testing.T, forward func(context.Context, []string) (string, bool, error), recipient, out string) (string, bool, error) {

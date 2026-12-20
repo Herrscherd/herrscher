@@ -26,11 +26,12 @@ func TestAnApprovalAnswerIsNotHeldBehindALongCommand(t *testing.T) {
 	}
 }
 
-func TestApproveListWaitsForTheDispatchLockLikeEveryReconciledVerb(t *testing.T) {
+func TestApproveListDoesNotWaitBehindALongCommand(t *testing.T) {
 	h := answerHub(t, nil, nil)
 	if err := h.dispatchMu.LockContext(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	defer h.dispatchMu.Unlock()
 	done := make(chan error, 1)
 	go func() {
 		_, err := h.dispatchAuthorized(t.Context(), []string{nsApprove, "list"})
@@ -38,25 +39,18 @@ func TestApproveListWaitsForTheDispatchLockLikeEveryReconciledVerb(t *testing.T)
 	}()
 	select {
 	case err := <-done:
-		h.dispatchMu.Unlock()
-		t.Fatalf("approve list ran while a long command held the dispatch lock (err %v)", err)
-	case <-time.After(300 * time.Millisecond):
-	}
-	h.dispatchMu.Unlock()
-	select {
-	case err := <-done:
 		if err != nil {
 			t.Fatal(err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("approve list did not run once the dispatch lock was released")
+		t.Fatal("approve list waited behind a long command that holds the dispatch lock")
 	}
 }
 
-func TestTheApproveAskBoundIsTheHookWait(t *testing.T) {
+func TestTheApproveAskBoundIsTheDeskBound(t *testing.T) {
 	h := answerHub(t, nil, nil)
-	got := declaredBoundOf(h.reg.Index(), []string{nsApprove, "ask", "--session", "s1", "--tool", "Bash"})
-	if got == 0 || got != approveAskBound() || got != HookAnswerWait() {
-		t.Fatalf("approve ask bound = %v, want the hook wait %v", got, HookAnswerWait())
+	got := h.reg.DeclaredBound([]string{nsApprove, "ask", "--session", "s1", "--tool", "Bash"})
+	if want := hookDeskBound(); got != want {
+		t.Fatalf("approve ask bound = %v, want the desk bound %v", got, want)
 	}
 }

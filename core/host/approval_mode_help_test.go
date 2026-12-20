@@ -27,8 +27,8 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		t.Fatalf("addVerbs: %v", err)
 	}
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, nil); err != nil {
-		t.Fatalf("addApproveCommands: %v", err)
+	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, nil); err != nil {
+		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	targets := []struct {
 		path      []string

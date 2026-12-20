@@ -284,7 +284,10 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountHostFamily(reg, hostFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, warn: options.Warnings, store: hostState, layout: options.Runtime}); err != nil {
 		return err
 	}
-	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
+	if err := mountApproveFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
+		return err
+	}
+	if err := addSessionShell(reg, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
 		return err
 	}
 	if err := mountDeviceFamily(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {

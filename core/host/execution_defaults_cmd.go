@@ -41,7 +41,7 @@ func approvalWaitCeiling() time.Duration {
 	return state.MaxApprovalWait
 }
 
-func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
 		if principalOf(ctx).Session != "" {

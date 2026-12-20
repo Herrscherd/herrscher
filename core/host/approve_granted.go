@@ -15,7 +15,7 @@ type grantedToday struct {
 	Granted int `json:"granted"`
 }
 
-func approveGrantedRun(hostState *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveGrantedRun(hostState *state.State) approveRunner {
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(grantedText(hostState, time.Now(), input.JSON))
 	}

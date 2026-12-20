@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -74,9 +73,7 @@ func TestApproveDefaultsIsRefusedToEverySessionRoleThroughTheTree(t *testing.T) 
 
 func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
-		t.Fatal(err)
-	}
+	mountApproveForTest(t, reg)
 	allow := commandRouteOf(reg.Index(), []string{nsApprove, verbAllow}, false)
 	if allow.daemon != contracts.DaemonIfRunning || !allow.writes {
 		t.Fatalf("approve allow route = %+v, want daemon if running and writes", allow)
@@ -89,9 +86,7 @@ func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 
 func TestApproveAllowDenyAndAskDoNotHoldTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
-		t.Fatal(err)
-	}
+	mountApproveForTest(t, reg)
 	h := &hub{reg: reg}
 	for _, verb := range []string{verbAllow, verbDeny} {
 		if h.reconciles([]string{nsApprove, verb}) {

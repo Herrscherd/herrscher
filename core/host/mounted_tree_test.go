@@ -22,10 +22,6 @@ func productionRegistry(t *testing.T) *cli.Registry {
 	return reg
 }
 
-func mountedRouteOf(reg *cli.Registry, cmd contracts.Cmd) commandRoute {
-	return commandRouteOf(reg.Index(), cmd.Path, cmd.ReadOnly)
-}
-
 func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
 	t.Helper()
 	commands := reg.Commands()
@@ -38,9 +34,9 @@ func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
 	return contracts.Cmd{}
 }
 
-func TestOnlyMCPWeightAndApproveAskSkipTheReconciliationAmongTheMountedLeaves(t *testing.T) {
+func TestOnlyMCPWeightSkipsTheReconciliationAmongTheMountedLeaves(t *testing.T) {
 	reg := productionRegistry(t)
-	unreconciled := [][]string{{nsMCP, verbWeight}, {nsApprove, "ask"}, {nsApprove, verbAllow}, {nsApprove, verbDeny}}
+	weight := []string{nsMCP, verbWeight}
 	mounted := 0
 	for _, cmd := range reg.Commands() {
 		facts, ok := reg.Index().Mounted(cmd.Path)
@@ -48,9 +44,8 @@ func TestOnlyMCPWeightAndApproveAskSkipTheReconciliationAmongTheMountedLeaves(t 
 			continue
 		}
 		mounted++
-		skips := slices.ContainsFunc(unreconciled, func(path []string) bool { return slices.Equal(cmd.Path, path) })
-		if want := !skips; facts.Reconciled != want {
-			t.Errorf("%v reconciles = %v, want %v: only mcp weight and the approve answers and ask skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
+		if want := !slices.Equal(cmd.Path, weight) && cmd.Path[0] != nsApprove; facts.Reconciled != want {
+			t.Errorf("%v reconciles = %v, want %v: only mcp weight and the approve family skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
 		}
 	}
 	if mounted == 0 {

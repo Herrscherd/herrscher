@@ -48,9 +48,7 @@ func redactionHub(t *testing.T) *hub {
 			t.Fatal(err)
 		}
 	}
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
-		t.Fatal(err)
-	}
+	mountApproveForTest(t, reg)
 	return &hub{reg: reg}
 }
 

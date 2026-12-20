@@ -29,16 +29,6 @@ var errScopeConflict = localized.NewSentinel(clitext.HostFaultScopeConflict, "--
 
 type hookWriter func(ctx context.Context, session string) string
 
-func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
-	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: cliMessages, lang: lang, warn: warn, store: hostState, approvals: approvals, sessions: sessions, desk: desk, hook: hook}); err != nil {
-		return err
-	}
-	var verbs cli.Declared
-	verbs.Add(sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions))
-	return verbs.AddTo(reg)
-}
-
 func allowOperands(input contracts.Input) (string, approvalScope, error) {
 	operands := append([]string{}, input.Rest...)
 	if id := input.Get("id"); id != "" {
@@ -71,7 +61,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 	return operands[0], scope, nil
 }
 
-func approveRulesRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveRulesRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := firstOf(input.Get(paramSession), input.Rest)
 		if session == "" {
@@ -84,7 +74,7 @@ func approveRulesRun(cliMessages *clitext.Messages, lang languageSource, store *
 	}
 }
 
-func approveRuleRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveRuleRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		scope := strings.TrimSpace(input.Get(paramSession))
 		if caller := principalOf(ctx).Session; caller != "" {
@@ -291,7 +281,7 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func approveAskRun(desk *approvalDesk) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveAskRun(desk *approvalDesk) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := strings.TrimSpace(input.Get(paramSession))
 		if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
@@ -310,7 +300,7 @@ func approveAskRun(desk *approvalDesk) func(context.Context, contracts.Input) (c
 	}
 }
 
-func approveModeRun(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveModeRun(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		reply, err := setApprovalMode(cliMessages, store, lang(), input)
 		if err == nil && hook != nil {
@@ -324,11 +314,11 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	ops := parseModeOperands(in)
 	name, mode := ops.session, ops.mode
 	if name == "" || mode == "" {
-		return "", approveModeUsageError(cliMessages, operator)
+		return "", approveModeUsageError(cliMessages, namedSessionLanguage(store, name, operator))
 	}
 	parsed, ok := approval.ParseMode(mode)
 	if !ok {
-		return "", unknownApproveModeError(cliMessages, operator, mode)
+		return "", unknownApproveModeError(cliMessages, namedSessionLanguage(store, name, operator), mode)
 	}
 	if _, err := manager.CheckSessionMode(store, GateFor, name, mode); err != nil {
 		return "", err

@@ -17,7 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		visible := func(string) bool { return true }
 		if caller := principalOf(ctx).Session; caller != "" {
@@ -50,7 +50,7 @@ func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		approvalID, scope, err := allowOperands(in)
 		if err != nil {
@@ -69,7 +69,7 @@ func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approva
 	}
 }
 
-func approveDenyRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveDenyRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		approvalID := firstOf(input.Get("id"), input.Rest)
 		if approvalID == "" {

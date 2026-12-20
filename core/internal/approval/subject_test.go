@@ -65,7 +65,7 @@ func TestDeclaredAliasesMeetTheModesUnderTheirRuleNames(t *testing.T) {
 	if got := SubjectOf(CanonicalTool("view"), map[string]any{"target_file": "/repo/a.go"}); got != "/repo/a.go" {
 		t.Fatalf("view subject = %q, want its target_file", got)
 	}
-	if !RequiresHuman(Request{Tool: "run", Subject: "herrscher session set-mode"}, productionTree{}) {
+	if !RequiresHuman(Request{Tool: "run", Subject: "herrscher session set-mode"}, approveMounts{}) {
 		t.Fatal("a command under its declared alias skipped the person it needs")
 	}
 }

@@ -64,7 +64,7 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 	specs := []cli.Spec{
 		{Path: []string{"session", "send"}},
 		{Path: []string{"session", "close"}},
-		{Path: []string{"approve", "ask"}},
+		{Path: []string{"connection", "request"}},
 		{Path: []string{"approve", "rule"}},
 		{Path: []string{"role", "grant"}},
 		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
@@ -83,15 +83,8 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		}
 		return authz.NotConnector
 	}
-	reg := productionRegistry(t)
-	verbOf := func(path []string) authz.Verb {
-		if path[0] == nsApprove {
-			return verbFacts(reg.Index(), class, path)
-		}
-		return specVerbs(specs, class)(path)
-	}
-	pair := CapabilityEnvPair(specs, verbOf, func(family string) bool { return family == "chat" })
-	for _, promised := range []string{"send", "ask", "chat: channel read", "record: read"} {
+	pair := CapabilityEnvPair(specs, specVerbs(specs, class), func(family string) bool { return family == "chat" })
+	for _, promised := range []string{"send", "request", "chat: channel read", "record: read"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)
 		}

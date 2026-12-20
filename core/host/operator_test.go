@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -104,9 +103,7 @@ func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
 
 func TestApproveAskWithNoDaemonFailsFastInsteadOfWaiting(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
-		t.Fatal(err)
-	}
+	mountApproveForTest(t, reg)
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
 		return "", false, nil
 	}, false)

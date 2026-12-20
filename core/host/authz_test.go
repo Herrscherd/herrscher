@@ -24,7 +24,17 @@ import (
 
 func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	t.Helper()
+	return authzHubWithApprovals(t, st, nil, verbs...)
+}
+
+func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTable, verbs ...[]string) *hub {
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
+	if approvals != nil {
+		if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, path := range verbs {
 		cmd := contracts.New(path...).Help("test verb")
 		if path[0] == "session" {
@@ -33,16 +43,15 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 		if slices.Equal(path, []string{"session", "pick"}) {
 			cmd = cmd.ValueParam("value", "picked value", false)
 		}
-		if path[0] == "approve" {
-			cmd = cmd.ValueParam("session", "session name", false)
-		}
 		if err := reg.Add(mustCmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
 		}))); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return authzHubOver(t, st, reg)
+	h := authzHubOver(t, st, reg)
+	h.approvals = approvals
+	return h
 }
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
@@ -78,7 +87,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 
 func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	h := authzHub(t, st, []string{"approve", "rule"})
+	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
 	_, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"approve", "rule", "allow Bash(*)"})
 	if err == nil {
 		t.Fatal("a session must not widen the rules that decide its own tool calls")
@@ -90,7 +99,7 @@ func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 
 func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"approve", "rule"}, []string{"vault", "rm"})
+	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard), []string{"vault", "rm"})
 	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"vault", "rm"}} {
 		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
@@ -100,7 +109,7 @@ func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 
 func TestASessionMayNotSpeakForAnother(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
-	h := authzHubOver(t, st, productionRegistry(t))
+	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
 	ctx := withSessionPrincipal(context.Background(), "revue")
 	if _, err := h.authorize(ctx, []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}); err != nil {
 		t.Fatalf("a session must ask for itself: %v", err)
@@ -457,26 +466,11 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnec
 	}
 }
 
-func approveAuthzHub(t *testing.T, st *state.State) *hub {
-	t.Helper()
-	return approveAuthzHubOn(t, st, newApprovalTable(io.Discard, cli.NewRegistry(clitext.NewMessages())))
-}
-
-func approveAuthzHubOn(t *testing.T, st *state.State, approvals *approvalTable) *hub {
-	t.Helper()
-	reg := approvals.reg
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), approvals: approvals}); err != nil {
-		t.Fatal(err)
-	}
-	h := authzHubOver(t, st, reg)
-	h.approvals = approvals
-	return h
-}
-
 func answerHub(t *testing.T, roles map[string]string, pending map[string]approval.Request) *hub {
 	t.Helper()
 	st := authzState(t, nil, roles)
-	h := approveAuthzHub(t, st)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	h := authzHubWithApprovals(t, st, approvals)
 	for id, request := range pending {
 		h.approvals.m[id] = &pendingApproval{id: id, req: request, answer: make(chan approvalVerdict, 1), deadline: time.Now().Add(time.Hour)}
 	}

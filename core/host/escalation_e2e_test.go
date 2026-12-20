@@ -29,9 +29,9 @@ type escalationRig struct {
 	sessions  *sessionTable
 	socket    string
 	socketS2  string
+	hub       *hub
 	envFile   string
 	events    *eventLog
-	hub       *hub
 }
 
 type eventLog struct {
@@ -77,8 +77,8 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
 	}
-	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
-		t.Fatalf("addApproveCommands: %v", approveErr)
+	if approveErr := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	if err := registerVerbs(reg, mustCmd(contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("sent"), nil
@@ -356,9 +356,6 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
 		t.Fatalf("bare approve rule = %v, want a refusal naming approve rules before any question", err)
 	}
-	if err := rig.refusalWithoutAQuestion(t, "approve", "mode"); err == nil {
-		t.Fatal("bare approve mode asked a person instead of refusing the agent outright")
-	}
 	if pending, notices := pendingApprovals(rig.approvals), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
 		t.Fatalf("pending = %+v, notices = %q, want a silent read", pending, notices)
 	}
@@ -423,6 +420,22 @@ func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 	}
 	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "probe verb") }) {
 		t.Fatalf("the notice does not name the verb: %q", notices)
+	}
+}
+
+func TestASessionsModeIsRefusedWithoutAQuestion(t *testing.T) {
+	rig := newEscalationRig(t)
+	done := rig.dispatchAsync(t, []string{"approve", "mode", "--session", "s1", "--mode", "strict"})
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("an agent's mode change was applied, want a refusal")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the agent's mode change waited for an answer, want a refusal without a question")
+	}
+	if waiting := pendingApprovals(rig.approvals); len(waiting) != 0 {
+		t.Fatalf("the refused mode change left %d questions pending, want none", len(waiting))
 	}
 }
 

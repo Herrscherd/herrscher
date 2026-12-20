@@ -26,9 +26,10 @@ var errWatchMoved = errors.New("issue watch moved by another read")
 // Opener returns the forge client that reads the issues of host.
 type Opener func(ctx context.Context, target Target) (contracts.Forge, error)
 
-// Creator opens a session from a spec, as the host does for schedules.
+// Creator opens a session from a spec, as the host does for schedules, and closes one it opened.
 type Creator interface {
 	Create(context.Context, contracts.CreateSession) (contracts.Result, error)
+	Close(ctx context.Context, name string, force bool) (contracts.Result, error)
 }
 
 // Store is the persisted issue trigger record the poller reads and advances.
@@ -190,7 +191,17 @@ func (p *Poller) openSession(ctx context.Context, target Target, issue contracts
 		return fmt.Errorf("issue trigger %s: open #%d: %w", repo, number, err)
 	}
 	if !p.seed(name, p.task(target.Repo, issue)) {
-		slog.Warn("issue trigger: the session opened but took no task", "repo", repo, "session", name)
+		slog.Warn("issue trigger: the session opened but took no task, it is closed and the issue is released", "repo", repo, "session", name)
+		return p.undoOpen(ctx, repo, number, name)
+	}
+	return nil
+}
+
+func (p *Poller) undoOpen(ctx context.Context, repo string, number int, name string) error {
+	_, closeErr := p.creator.Close(contracts.WithPrincipal(ctx, authz.LocalPrincipal), name, true)
+	releaseErr := p.store.ReleaseIssue(repo, number)
+	if err := errors.Join(closeErr, releaseErr); err != nil {
+		return fmt.Errorf("issue trigger %s: undo #%d: %w", repo, number, err)
 	}
 	return nil
 }

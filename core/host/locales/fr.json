@@ -813,6 +813,11 @@
     "other": "session {{.Name}} arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session"
   },
   {
+    "id": "resume.postponed",
+    "description": "Statut d'une session dont la reprise après redémarrage n'a pas eu lieu dans ce passage, Name est la session",
+    "other": "la session {{.Name}} n'a pas repris après le redémarrage : elle reste en attente et reprend au prochain démarrage"
+  },
+  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refusé"

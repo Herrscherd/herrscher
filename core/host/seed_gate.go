@@ -6,14 +6,15 @@ import (
 )
 
 type seedGate struct {
-	mu       sync.Mutex
-	closed   bool
-	inflight sync.WaitGroup
-	refused  map[messageKey]bool
-	session  string
-	messages *hostMessages
-	warn     io.Writer
-	language languageSource
+	mu        sync.Mutex
+	deliverMu sync.Mutex
+	closed    bool
+	inflight  sync.WaitGroup
+	refused   map[messageKey]bool
+	session   string
+	messages  *hostMessages
+	warn      io.Writer
+	language  languageSource
 }
 
 func newSeedGate(messages *hostMessages, session string, warn io.Writer, language languageSource) *seedGate {
@@ -26,6 +27,8 @@ func (g *seedGate) admit(lateKey messageKey, deliver func()) {
 		g.inflight.Add(1)
 		g.mu.Unlock()
 		defer g.inflight.Done()
+		g.deliverMu.Lock()
+		defer g.deliverMu.Unlock()
 		deliver()
 		return
 	}

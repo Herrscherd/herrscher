@@ -25,10 +25,10 @@ func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver
 	return driver, tap
 }
 
-func TestAFullQueueRefusingASeedAnnouncesItOnceWithItsTask(t *testing.T) {
+func TestAFullQueueRefusingASeedFromAnnouncesItOnceWithItsTask(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	if err := driver.enqueue(queued{ev: handoffEvent("tâche refusée", handoffSender{})}); !errors.Is(err, errQueueFull) {
-		t.Fatalf("enqueue on a full queue = %v, want errQueueFull", err)
+	if driver.SeedFrom("tâche refusée", handoffSender{}) {
+		t.Fatal("SeedFrom on a full queue reported a delivery")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche refusée" {
 		t.Fatalf("abandoned %q, want exactly the refused task once", got)
@@ -85,5 +85,32 @@ func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
 	})
 	if !outsideLock {
 		t.Fatal("the delivery ran while the gate lock was held: its writes would block every other admit")
+	}
+}
+
+func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
+	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("api", driver)
+	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
+	if c.seedWithRetry(t.Context(), "api", "tâche épuisée", handoffSender{}) {
+		t.Fatal("seedWithRetry delivered into a full queue")
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche épuisée" {
+		t.Fatalf("abandoned %q after the attempts ran out, want the task announced exactly once", got)
+	}
+}
+
+func TestASeedGateSerializesItsDeliveries(t *testing.T) {
+	gate := newSeedGate(newHostMessages(), "api", io.Discard, fixedLanguage(i18n.English))
+	overlapped := false
+	gate.admit(msgSeedLateEvent, func() {
+		if gate.deliverMu.TryLock() {
+			gate.deliverMu.Unlock()
+			overlapped = true
+		}
+	})
+	if overlapped {
+		t.Fatal("a delivery ran without holding the delivery lock: two late deliveries could overlap")
 	}
 }

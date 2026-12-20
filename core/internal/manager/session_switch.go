@@ -144,9 +144,7 @@ func DeliverHandoff(ctx context.Context, log *slog.Logger, seed func(name, task 
 	return DeliverSeed(ctx, seed, refuse, name, text)
 }
 
-// DeliverSeed hands a task to a session, retrying while the session is not ready to take it. seed makes one
-// attempt and does not announce a refusal: when every attempt failed, refuse is called once, so the refusal is
-// announced once and not once per attempt. refuse may be nil.
+// DeliverSeed hands a task to a session, retrying while it is not ready; refuse is called once when it gives up.
 func DeliverSeed(ctx context.Context, seed func(name, task string) bool, refuse func(name, task string), name, task string) bool {
 	for range 20 {
 		if seed(name, task) {

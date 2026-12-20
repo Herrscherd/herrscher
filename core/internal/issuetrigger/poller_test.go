@@ -113,8 +113,21 @@ var errCreate = errors.New("create refused")
 type recordingCreator struct {
 	mu       sync.Mutex
 	sessions []contracts.CreateSession
+	closed   []string
 	failNext bool
 	store    *state.State
+}
+
+func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contracts.Result, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.closed = append(c.closed, name)
+	if c.store != nil {
+		if err := c.store.RemoveSession(name); err != nil {
+			return contracts.Result{}, err
+		}
+	}
+	return contracts.Result{}, nil
 }
 
 func (c *recordingCreator) Create(_ context.Context, spec contracts.CreateSession) (contracts.Result, error) {
@@ -140,16 +153,17 @@ func (c *recordingCreator) count() int {
 }
 
 type harness struct {
-	t       *testing.T
-	path    string
-	forge   *fakeForge
-	creator *recordingCreator
-	seeded  []string
-	clock   time.Time
-	target  Target
-	poller  *Poller
-	store   *state.State
-	refuse  bool
+	t         *testing.T
+	path      string
+	forge     *fakeForge
+	creator   *recordingCreator
+	seeded    []string
+	clock     time.Time
+	target    Target
+	poller    *Poller
+	store     *state.State
+	refuses   int
+	delivered []string
 }
 
 func newHarness(t *testing.T, conditional bool) *harness {
@@ -189,7 +203,12 @@ func (h *harness) newPoller(store *state.State) *Poller {
 	open := func(context.Context, Target) (contracts.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
 		h.seeded = append(h.seeded, session+"|"+task)
-		return !h.refuse
+		if h.refuses > 0 {
+			h.refuses--
+			return false
+		}
+		h.delivered = append(h.delivered, session+"|"+task)
+		return true
 	}
 	task := func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
 		return "work on #" + strconv.Itoa(issue.Ref.Number())
@@ -506,27 +525,26 @@ func TestSessionNameFitsTheSessionNameRule(t *testing.T) {
 	}
 }
 
-func TestASeedRefusedAfterTheSessionOpensNeitherReopensNorRetriesTheIssue(t *testing.T) {
+func TestASeedRefusedOnTheFirstTickIsRetriedOnTheNextAndDeliveredOnce(t *testing.T) {
 	h := newHarness(t, false)
-	h.refuse = true
+	h.refuses = 1
 	h.start()
 	h.forge.add(h.issue(17, time.Minute, contracts.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := h.store.ClaimIssue(h.target.Repo.String(), 17, "probe")
-	if err != nil || claimed {
-		t.Fatalf("claim right after a refused seed = %v, err %v: the issue must stay claimed to the session that opened for it", claimed, err)
+	if len(h.creator.closed) != 1 || h.creator.count() != 1 {
+		t.Fatalf("after the refused first tick: closed %v, sessions opened %d, want the session it opened closed", h.creator.closed, h.creator.count())
 	}
 	h.clock = epoch().Add(4 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
-	if h.creator.count() != 1 {
-		t.Fatalf("sessions after a refused seed and a later tick = %d, want 1: the issue must not reopen", h.creator.count())
+	if h.creator.count() != 2 {
+		t.Fatalf("sessions opened = %d, want the second tick to open the issue again", h.creator.count())
 	}
-	if len(h.seeded) != 1 {
-		t.Fatalf("seed attempts = %d, want 1: the poller hands the task over once, it does not retry it on every tick", len(h.seeded))
+	if len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[1].Name+"|work on #17" {
+		t.Fatalf("delivered = %v, want the task handed over exactly once, to the second session", h.delivered)
 	}
 }

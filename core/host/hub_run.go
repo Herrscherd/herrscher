@@ -375,7 +375,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		defer close(resumesStopped)
 		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
 			return messages.text(runningHub.sessionLanguageSource(session)(), msgDaemonRestartResumed, nil)
-		}, log)
+		}, sessions.postponeResume, log)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
 	bindSessionControl(gws, runningHub)

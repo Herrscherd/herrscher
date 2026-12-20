@@ -157,7 +157,7 @@ const (
 	resumeRetry = 2 * time.Second
 )
 
-func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, log *slog.Logger) {
+func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, postpone func(session string), log *slog.Logger) {
 	pending, err := store.TakeRestartResumes()
 	if err != nil {
 		log.Warn("self restart: the sessions to resume were not read, they remain pending until the next start", "err", err)
@@ -173,6 +173,7 @@ func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(s
 		}
 		for _, session := range pending {
 			log.Warn("self restart: the session was not resumed in this run, it stays pending for the next start", "session", session)
+			postpone(session)
 		}
 	}()
 	for len(pending) > 0 {

@@ -80,3 +80,17 @@ func TestDeliverHandoffAnnouncesAGivenUpSeedOnceNotPerAttempt(t *testing.T) {
 		t.Fatalf("refusals announced = %d after %d attempts, want exactly one", refusals, attempts)
 	}
 }
+
+func TestDeliverSeedAnnouncesOnceWhenItsAttemptsRunOut(t *testing.T) {
+	var attempts, refusals int
+	ok := DeliverSeed(t.Context(), func(string, string) bool {
+		attempts++
+		return false
+	}, func(string, string) { refusals++ }, "alpha", "tâche")
+	if ok || attempts != 20 {
+		t.Fatalf("ok = %v attempts = %d, want every one of the 20 attempts to fail", ok, attempts)
+	}
+	if refusals != 1 {
+		t.Fatalf("refusals announced = %d after the attempts ran out, want exactly one", refusals)
+	}
+}

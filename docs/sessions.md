@@ -548,6 +548,13 @@ answered at once. A retry loop does not announce its attempts. The coordinator's
 delegation, the handoff delivery and the resume after a restart retry silently, and
 announce the refusal once when they give up. A session the daemon restarted and could
 not resume in the time allowed stays pending for the next start, it is not forgotten.
+While it is running, the session carries a status line saying so; a session that is
+not running gets no event, only a line in the daemon log.
+
+Late events of a one-shot seed, such as its transcript or its usage, are delivered one
+at a time: no two of them overlap, and none is delivered once the seed's consolidation
+has begun. Their order is the order in which they take the delivery lock, which is not
+guaranteed to match the order in which they were produced when several arrive at once.
 
 A refused `queue pick` or compaction request has no event: those are not messages,
 and the verb's reply carries the refusal. Nothing else leaves the queue without an

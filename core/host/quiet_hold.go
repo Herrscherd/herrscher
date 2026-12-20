@@ -227,6 +227,6 @@ func (d *sessionDriver) reportLoss(done <-chan struct{}, index int, gateway cont
 	}
 }
 
-func (d *sessionDriver) heldLossEvent(count int) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgHeldLost, map[string]any{countParam: count})}
+func heldLossEvent(count int) contracts.Event {
+	return contracts.Event{T: eventwire.EventStatus, Notice: &contracts.Notice{Code: contracts.CodeHeldNoticesLost, Args: []contracts.Arg{contracts.Count(count)}}}
 }

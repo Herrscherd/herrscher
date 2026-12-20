@@ -52,12 +52,6 @@
     "other": "cohorte scellée à {{.Node}}"
   },
   {
-    "id": "held.lost",
-    "description": "Notices retenues par la plage silencieuse qui n'ont pas pu être rendues à sa fin ; Count est leur nombre",
-    "one": "{{.Count}} notice retenue par la plage silencieuse n'a pas pu être rendue",
-    "other": "{{.Count}} notices retenues par la plage silencieuse n'ont pas pu être rendues"
-  },
-  {
     "id": "outbound.refused",
     "description": "Fichiers rendus par un backend pour une réponse, refusés ou non envoyés : Names les liste",
     "other": "fichier(s) refusé(s), non envoyé(s) : {{.Names}}"

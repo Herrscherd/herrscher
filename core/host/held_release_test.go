@@ -2,7 +2,6 @@ package host
 
 import (
 	"io"
-	"strings"
 	"testing"
 	"time"
 
@@ -54,21 +53,27 @@ func fillRelayQueue(driver *sessionDriver, gateway contracts.Gateway) {
 func countNoticeEvents(gateway *emittingNoticeGateway) int {
 	count := 0
 	for index := range gateway.events {
-		if gateway.events[index].Notice != nil {
+		if notice := gateway.events[index].Notice; notice != nil && notice.Code != contracts.CodeHeldNoticesLost {
 			count++
 		}
 	}
 	return count
 }
 
-func lossReports(gateway *emittingNoticeGateway) []string {
-	var texts []string
+func lossCounts(gateway *emittingNoticeGateway) []int {
+	var counts []int
 	for index := range gateway.events {
-		if event := &gateway.events[index]; event.T == eventwire.EventStatus && event.Text != "" {
-			texts = append(texts, event.Text)
+		notice := gateway.events[index].Notice
+		if notice == nil || notice.Code != contracts.CodeHeldNoticesLost {
+			continue
+		}
+		for _, arg := range notice.Args {
+			if count, ok := arg.Value().(int); ok && arg.Kind() == contracts.ArgCount {
+				counts = append(counts, count)
+			}
 		}
 	}
-	return texts
+	return counts
 }
 
 func drainReleased(t *testing.T, driver *sessionDriver, done func() bool) {
@@ -100,8 +105,8 @@ func TestQuietWindowReleasesEveryHeldNoticeWhenTheRelayQueueIsFull(t *testing.T)
 
 	go (*release)()
 	drainReleased(t, driver, func() bool { return countNoticeEvents(gateway) == 40 })
-	if texts := lossReports(gateway); len(texts) != 0 {
-		t.Fatalf("%d loss reports for forty notices that all fit the queue, want none: %v", len(texts), texts)
+	if counts := lossCounts(gateway); len(counts) != 0 {
+		t.Fatalf("%d loss notices for forty notices that all fit the queue, want none: %v", len(counts), counts)
 	}
 }
 
@@ -112,10 +117,10 @@ func TestQuietWindowCountsTheNoticesBeyondTheHeldBoundAndReportsThem(t *testing.
 
 	go (*release)()
 	drainReleased(t, driver, func() bool {
-		return countNoticeEvents(gateway) == maxHeldTexts && len(lossReports(gateway)) == 1
+		return countNoticeEvents(gateway) == maxHeldTexts && len(lossCounts(gateway)) == 1
 	})
-	if texts := lossReports(gateway); !strings.Contains(texts[0], "44") {
-		t.Fatalf("the loss report %q does not count the 44 notices lost beyond the bound", texts[0])
+	if counts := lossCounts(gateway); counts[0] != 44 {
+		t.Fatalf("the loss notice counts %d, want the 44 notices lost beyond the bound", counts[0])
 	}
 }
 
@@ -128,12 +133,12 @@ func TestAHeldTextWhoseDeadlineIsMissedIsCountedAndReported(t *testing.T) {
 
 	go (*release)()
 	close(awaitDeadline(t, requests))
-	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 1 })
+	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
 	if delivered := countNoticeEvents(gateway); delivered != 0 {
 		t.Fatalf("%d notices reached the gateway after their deadline was missed, want none", delivered)
 	}
-	if texts := lossReports(gateway); !strings.Contains(texts[0], "3") {
-		t.Fatalf("the loss report %q does not count the 3 notices whose deadline was missed", texts[0])
+	if counts := lossCounts(gateway); counts[0] != 3 {
+		t.Fatalf("the loss notice counts %d, want the 3 notices whose deadline was missed", counts[0])
 	}
 }
 
@@ -146,12 +151,12 @@ func TestOneDeadlineCoversEveryHeldTextOfAGateway(t *testing.T) {
 
 	go (*release)()
 	close(awaitDeadline(t, requests))
-	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 1 })
+	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
 	if extra := len(requests); extra != 0 {
 		t.Fatalf("%d more deadlines were requested for the same gateway, want one for the whole release", extra)
 	}
-	if texts := lossReports(gateway); !strings.Contains(texts[0], "40") {
-		t.Fatalf("the loss report %q does not count the 40 notices after the first missed deadline", texts[0])
+	if counts := lossCounts(gateway); counts[0] != 40 {
+		t.Fatalf("the loss notice counts %d, want the 40 notices after the first missed deadline", counts[0])
 	}
 }
 
@@ -168,7 +173,7 @@ func TestAGatewayReleaseDoesNotWaitForAnother(t *testing.T) {
 	second := awaitDeadline(t, requests)
 	close(first)
 	close(second)
-	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 2 })
+	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 2 })
 }
 
 func TestTheLossReportIsNotDroppedWhenTheSessionSaidItElsewhere(t *testing.T) {
@@ -181,5 +186,5 @@ func TestTheLossReportIsNotDroppedWhenTheSessionSaidItElsewhere(t *testing.T) {
 	go (*release)()
 	close(awaitDeadline(t, requests))
 	driver.saidElsewhere = true
-	drainReleased(t, driver, func() bool { return len(lossReports(gateway)) == 1 })
+	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
 }

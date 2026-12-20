@@ -304,7 +304,7 @@ func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
 		return
 	}
 	if relay.lost > 0 {
-		d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(d.heldLossEvent(relay.lost)))
+		d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(heldLossEvent(relay.lost)))
 		return
 	}
 	if !relay.released && d.heldRelay(ctx, relay) {

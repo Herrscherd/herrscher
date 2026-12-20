@@ -410,3 +410,22 @@ func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 		t.Fatalf("the notice does not name the verb: %q", notices)
 	}
 }
+
+func TestASessionsModeIsPutToTheOperatorAndAppliedOnAllow(t *testing.T) {
+	rig := newEscalationRig(t)
+	done := rig.dispatchAsync(t, []string{"approve", "mode", "--session", "s1", "--mode", "strict"})
+
+	pending := onlyPending(t, rig.approvals)
+	if pending.Session != "s1" {
+		t.Fatalf("pending = %+v, want the mode change asked for s1", pending)
+	}
+	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
+		t.Fatal("the question vanished before the operator answered")
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("the allowed mode change failed: %v", err)
+	}
+	if sess, found := rig.store.FindSession("s1"); !found || sess.Approvals != "strict" {
+		t.Fatalf("s1 = %+v, want the strict mode after the operator's allow", sess)
+	}
+}

@@ -314,11 +314,11 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	ops := parseModeOperands(in)
 	name, mode := ops.session, ops.mode
 	if name == "" || mode == "" {
-		return "", approveModeUsageError(cliMessages, operator)
+		return "", approveModeUsageError(cliMessages, namedSessionLanguage(store, name, operator))
 	}
 	parsed, ok := approval.ParseMode(mode)
 	if !ok {
-		return "", unknownApproveModeError(cliMessages, operator, mode)
+		return "", unknownApproveModeError(cliMessages, namedSessionLanguage(store, name, operator), mode)
 	}
 	if _, err := manager.CheckSessionMode(store, GateFor, name, mode); err != nil {
 		return "", err

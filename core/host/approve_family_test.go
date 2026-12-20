@@ -6,12 +6,15 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -58,15 +61,15 @@ func TestApproveAskIsNeverAnnouncedAndHoldsTheApprovalWait(t *testing.T) {
 	if ask.Announced {
 		t.Error("approve ask must not be announced: its hook asks every tool call")
 	}
-	if ask.Bound != state.MaxApprovalWait {
-		t.Errorf("approve ask bound = %v, want the approval wait %v", ask.Bound, state.MaxApprovalWait)
+	if ask.Bound != hookDeskBound() {
+		t.Errorf("approve ask bound = %v, want the desk bound %v", ask.Bound, hookDeskBound())
 	}
 	mode, ok := reg.Index().Mounted([]string{nsApprove, "mode"})
 	if !ok {
 		t.Fatal("approve mode is not mounted")
 	}
-	if mode.Bound != manager.MCPOperationTimeout {
-		t.Errorf("approve mode bound = %v, want the refresh bound %v", mode.Bound, manager.MCPOperationTimeout)
+	if want := manager.MCPOperationTimeout + manager.MCPRefreshMargin; mode.Bound != want {
+		t.Errorf("approve mode bound = %v, want the refresh bound %v", mode.Bound, want)
 	}
 }
 
@@ -137,6 +140,111 @@ func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
 	} {
 		if got := commandRouteOf(index, contracts.Cmd{Path: []string{nsApprove, tc.verb}}).daemon; got != tc.daemon {
 			t.Errorf("approve %s routes to %v, want %v", tc.verb, got, tc.daemon)
+		}
+	}
+}
+
+func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) {
+	ask, ok := productionRegistry(t).Index().Mounted([]string{nsApprove, "ask"})
+	if !ok {
+		t.Fatal("approve ask is not mounted")
+	}
+	synctest.Test(t, func(t *testing.T) {
+		desk := newStoredWaitDesk(t, state.MaxApprovalWait)
+		ctx, cancel := context.WithTimeout(context.Background(), ask.Bound)
+		defer cancel()
+		started := time.Now()
+		decision, _ := desk.decideFor(ctx, tokenConsumer, "s1", approval.Request{Tool: "Bash", Subject: "git push"})
+		elapsed := time.Since(started)
+		if decision != approval.Deny {
+			t.Fatalf("an unanswered question must be refused, got %q", decision)
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("the hub cut approve ask before the desk refused it: %v", ctx.Err())
+		}
+		if elapsed != state.MaxApprovalWait {
+			t.Fatalf("the desk refused after %v, want its ceiling %v", elapsed, state.MaxApprovalWait)
+		}
+	})
+}
+
+func approvePrincipalContext(who string) context.Context {
+	if session, isSession := strings.CutPrefix(who, "session:"); isSession {
+		return withSessionPrincipal(context.Background(), session)
+	}
+	if who == "local" {
+		return WithLocalOperator(context.Background())
+	}
+	if device, isDevice := strings.CutPrefix(who, "device:"); isDevice {
+		return withDevicePrincipal(context.Background(), authz.DevicePrincipal(device))
+	}
+	return contracts.WithPrincipal(context.Background(), who)
+}
+
+func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
+	sessions := []state.Session{{Name: "revue"}, {Name: "lead"}, {Name: "support", Guest: true}}
+	for _, tc := range []struct {
+		table   string
+		roles   map[string]string
+		who     string
+		args    []string
+		refused bool
+	}{
+		{"with roles", roleTable, "local", []string{"approve", "allow", "abc"}, false},
+		{"with roles", roleTable, "local", []string{"approve", "rule", "allow Read(*)"}, false},
+		{"with roles", roleTable, "device:0123", []string{"approve", "allow", "abc"}, false},
+		{"with roles", roleTable, "device:0123", []string{"approve", "defaults", "--mode", "ask"}, false},
+		{"with roles", roleTable, "chat:2", []string{"approve", "allow", "abc"}, false},
+		{"with roles", roleTable, "session:support", []string{"approve", "granted"}, false},
+		{"with roles", roleTable, "session:support", []string{"approve", "ask", "--session", "support", "--tool", "Bash"}, true},
+		{"with roles", roleTable, "session:lead", []string{"approve", "ask", "--session", "lead", "--tool", "Bash"}, false},
+		{"with roles", roleTable, "session:lead", []string{"approve", "allow", "abc"}, true},
+		{"with roles", roleTable, "session:lead", []string{"approve", "mode", "--session", "lead", "--mode", "strict"}, true},
+		{"with roles", roleTable, "session:revue", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
+		{"with roles", roleTable, "session:revue", []string{"approve", "rule", "--session", "revue", "allow Read(*)"}, true},
+		{"without roles", nil, "local", []string{"approve", "allow", "abc"}, false},
+		{"without roles", nil, "session:revue", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
+		{"without roles", nil, "session:revue", []string{"approve", "allow", "abc"}, true},
+	} {
+		st := authzState(t, sessions, tc.roles)
+		linkDeviceToPerson(t, st, "0123")
+		h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+		_, err := h.authorize(approvePrincipalContext(tc.who), tc.args)
+		if refused := err != nil; refused != tc.refused {
+			t.Errorf("%s, %s %v: refused = %v (%v), want %v", tc.table, tc.who, tc.args, refused, err, tc.refused)
+		}
+	}
+}
+
+var roleTable = map[string]string{"chat:2": "operator", "device:0123": "owner", authz.SessionPrefix + "lead": "steward"}
+
+func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Session, args []string) string {
+	t.Helper()
+	st := authzState(t, sessions, nil)
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), nil); err != nil {
+		t.Fatal(err)
+	}
+	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
+	_, err := reg.Dispatch(context.Background(), args)
+	if err == nil {
+		t.Fatalf("%v succeeded, want an error", args)
+	}
+	return err.Error()
+}
+
+func TestTheErrorsOfApproveSpeakTheLanguageOfTheSessionTheyName(t *testing.T) {
+	for _, args := range [][]string{
+		{nsApprove, "mode", "--session", "lead", "--mode", "bogus"},
+		{nsApprove, "ask", "--session", "lead", "--tool", "Bash"},
+	} {
+		english := approveErrorIn(t, i18n.English, nil, args)
+		french := approveErrorIn(t, i18n.French, nil, args)
+		if english == french {
+			t.Fatalf("%v: the french and english errors are identical, the test proves nothing", args)
+		}
+		if got := approveErrorIn(t, i18n.English, []state.Session{{Name: "lead", Language: "fr"}}, args); got != french {
+			t.Errorf("%v: error %q, want the french error %q of the session it names", args, got, french)
 		}
 	}
 }

@@ -101,6 +101,9 @@ func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 // MCPOperationTimeout bounds one MCP change, from the wait for its slot to the refresh of the sessions it touches.
 const MCPOperationTimeout = 2 * time.Minute
 
+// MCPRefreshMargin is the room a caller leaves past MCPOperationTimeout, so the cut of the operation itself answers before the caller's own cut.
+const MCPRefreshMargin = state.DeskAnswerMargin
+
 const mcpRollbackTimeout = 2 * time.Minute
 
 func (h *Handler) mcpOperationContext(ctx context.Context) (context.Context, context.CancelFunc) {

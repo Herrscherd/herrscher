@@ -53,11 +53,11 @@ func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, la
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
 		contracts.Leaf(name("rules"), contracts.EffectRead, approveRulesRun(cliMessages, lang, hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false),
-		contracts.Leaf(name("ask"), contracts.EffectSend, approveAskRun(desk)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Daemon(contracts.DaemonRequired).Announced(false).Bound(state.MaxApprovalWait).Access(approveResource).SessionParam(paramSession).
+		contracts.Leaf(name("ask"), contracts.EffectSend, approveAskRun(desk)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Daemon(contracts.DaemonRequired).Announced(false).Bound(hookDeskBound()).Access(approveResource).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 			ValueParam("tool", clitext.CmdParamApproveAskTool, true).
 			ValueParam("subject", clitext.CmdParamApproveAskSubject, false),
-		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(cliMessages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout).SessionParam(paramSession).
+		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(cliMessages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 			ValueParam("mode", clitext.CmdParamApproveModeMode, false),
 	).Reconciled(false).Daemon(contracts.DaemonIfRunning)

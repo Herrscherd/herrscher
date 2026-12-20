@@ -2,7 +2,6 @@ package clitext
 
 // Keys of the execution-defaults commands, their parameters and the host replies that report them.
 const (
-	CmdHelpApproveDefaults        = "cli.help.cmd.approve.defaults"
 	CmdParamApproveDefaultsWait   = "cli.help.param.approve.defaults.wait"
 	CmdParamApproveDefaultsMode   = "cli.help.param.approve.defaults.mode"
 	CmdParamApproveDefaultsCost   = "cli.help.param.approve.defaults.session_cost"
@@ -23,7 +22,6 @@ const (
 
 func executionKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpApproveDefaults:        nil,
 		CmdParamApproveDefaultsWait:   nil,
 		CmdParamApproveDefaultsMode:   nil,
 		CmdParamApproveDefaultsCost:   nil,

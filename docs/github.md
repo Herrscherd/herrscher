@@ -559,6 +559,7 @@ The rules that apply to every trigger:
 
 - Only issues whose author is an owner, a member or a collaborator of the
   repository open a session. Pull requests never do.
+- A delivered task is recorded as delivered in memory even when the save that follows fails; it reaches the disk with the next successful save, so a stop between the delivery and that save hands the task over again at the next start.
 - An issue opens at most one session, even after a restart or when two reads
   meet. If the session could not be created, the issue is released and the next
   read tries again. A session that is created but gets no task is not retried.

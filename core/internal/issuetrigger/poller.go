@@ -168,23 +168,8 @@ func (p *Poller) openIssues(ctx context.Context, target Target, issues []contrac
 func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.Issue) (bool, error) {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
-	name := SessionName(target.Repo, number)
 	if entry, ok := p.takenEntry(repo, number); ok {
-		if p.store.SessionNamed(entry.Session) {
-			if entry.Incarnation == "" || p.store.SessionIncarnation(entry.Session) != entry.Incarnation {
-				slog.Warn("issue trigger: a session of another context bears this issue's name, the issue is skipped", "repo", repo, "session", entry.Session)
-				return false, nil
-			}
-			return false, p.deliver(ctx, target, issue, entry.Session, false)
-		}
-		retaken, err := p.store.RetakeIssue(repo, number, name)
-		if err != nil || !retaken {
-			return false, err
-		}
-		if err := p.openSession(ctx, target, issue, name, true); err != nil {
-			return false, err
-		}
-		return true, nil
+		return p.reopenTaken(ctx, target, issue, entry)
 	}
 	claimedName, claimed, err := p.claim(target, issue)
 	if err != nil || !claimed {
@@ -192,6 +177,43 @@ func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.I
 	}
 	if err := p.openSession(ctx, target, issue, claimedName, false); err != nil {
 		return false, err
+	}
+	return true, nil
+}
+
+func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts.Issue, entry state.TakenIssue) (bool, error) {
+	repo := target.Repo.String()
+	number := issue.Ref.Number()
+	if entry.Seeded || entry.Failures >= maxSeedFailures {
+		return false, nil
+	}
+	if p.store.SessionNamed(entry.Session) {
+		owned, err := p.ownsSession(repo, number, entry)
+		if err != nil || !owned {
+			return false, err
+		}
+		return false, p.deliver(ctx, target, issue, entry.Session, false)
+	}
+	name := SessionName(target.Repo, number)
+	retaken, err := p.store.RetakeIssue(repo, number, name)
+	if err != nil || !retaken {
+		return false, err
+	}
+	if err := p.openSession(ctx, target, issue, name, true); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (p *Poller) ownsSession(repo string, number int, entry state.TakenIssue) (bool, error) {
+	incarnation := p.store.SessionIncarnation(entry.Session)
+	if entry.Incarnation == "" {
+		slog.Warn("issue trigger: the session bearing this issue's name has no recorded identity, it is bound to the issue now", "repo", repo, "session", entry.Session)
+		return true, p.store.BindIssueSession(repo, number, incarnation)
+	}
+	if entry.Incarnation != incarnation {
+		slog.Warn("issue trigger: a session of another context bears this issue's name, the issue is skipped", "repo", repo, "session", entry.Session)
+		return false, nil
 	}
 	return true, nil
 }

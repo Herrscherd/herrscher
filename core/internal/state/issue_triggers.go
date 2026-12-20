@@ -93,7 +93,10 @@ func (s *State) RetakeIssue(repo string, number int, session string) (bool, erro
 	if !ok || s.IssueTriggers[idx].Taken[tidx].Seeded {
 		return false, nil
 	}
-	return true, setAndSaveLocked(s, &s.IssueTriggers[idx].Taken[tidx].Session, session)
+	taken := &s.IssueTriggers[idx].Taken[tidx]
+	previousSession, previousIncarnation := taken.Session, taken.Incarnation
+	taken.Session, taken.Incarnation = session, ""
+	return true, s.saveOrRevertLocked(func() { taken.Session, taken.Incarnation = previousSession, previousIncarnation })
 }
 
 // IssueTriggerState is the issue trigger record of one repository: a watch per filter

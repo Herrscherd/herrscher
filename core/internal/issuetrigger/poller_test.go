@@ -757,3 +757,132 @@ func TestSettledIssuesDoNotUseUpTheListingLimit(t *testing.T) {
 		t.Fatalf("delivered = %v: the exhausted issues took the listing limit, issue 31 was not opened", h.delivered)
 	}
 }
+
+func TestAnIssueListedTwiceIsDeliveredOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	h.forge.add(h.issue(50, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(50, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %v: an issue listed twice must hand its task over once", h.delivered)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want 1", h.creator.count())
+	}
+}
+
+func TestARefusedIssueListedTwiceStaysWithinTheBound(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 99
+	h.start()
+	h.forge.add(h.issue(52, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(52, time.Minute, contracts.AssociationMember, "ready"))
+	for tick := 1; tick <= 5; tick++ {
+		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
+		if err := h.poll(t); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h.creator.count() != maxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a duplicate listing must not add refusals", h.creator.count(), maxSeedFailures)
+	}
+}
+
+func keptSessionAfterRefusal(t *testing.T, number int) *harness {
+	t.Helper()
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.creator.closeFails = true
+	h.start()
+	h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); !errors.Is(err, errClose) {
+		t.Fatalf("poll error = %v, want the close error", err)
+	}
+	return h
+}
+
+func (h *harness) restart(t *testing.T) {
+	t.Helper()
+	restored, err := state.LoadState(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.store = restored
+	h.creator.store = restored
+	h.poller = h.newPoller(restored)
+}
+
+func TestARestartKeepsTheKeptSessionOfTheIssue(t *testing.T) {
+	h := keptSessionAfterRefusal(t, 53)
+	name := h.creator.sessions[0].Name
+	h.restart(t)
+	h.creator.closeFails = false
+	h.refuses = 0
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != name+"|work on #53" {
+		t.Fatalf("delivered %v: the kept session must receive its task after a restart", h.delivered)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want the kept one only", h.creator.count())
+	}
+}
+
+func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testing.T) {
+	h := keptSessionAfterRefusal(t, 54)
+	name := h.creator.sessions[0].Name
+	h.restart(t)
+	if err := h.store.RemoveSession(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.creator.closeFails = false
+	h.refuses = 0
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 0 {
+		t.Fatalf("delivered %v: a session of another context must not receive the task after a restart", h.delivered)
+	}
+}
+
+func TestAnEntryWithoutIdentityBindsTheSessionBearingItsName(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	repo := h.target.Repo.String()
+	name := SessionName(h.target.Repo, 55)
+	if _, err := h.store.ClaimIssue(repo, 55, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.forge.add(h.issue(55, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != name+"|work on #55" {
+		t.Fatalf("delivered %v: the session created before the crash must receive the task", h.delivered)
+	}
+	if h.creator.count() != 0 {
+		t.Fatalf("sessions opened = %d, want none: the session exists", h.creator.count())
+	}
+	restored, err := state.LoadState(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got == "" || got != restored.SessionIncarnation(name) {
+		t.Fatalf("persisted identity = %q, want the identity of the bound session", got)
+	}
+}

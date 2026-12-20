@@ -21,7 +21,7 @@ func journalStartUnderLock(h *hub, name string, err error) {
 func TestARefusalDoesNotCarryOverToAReplacementSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	var warnings bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withWarnings(&warnings))
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withWarnings(&warnings))
 	startErr := errors.New("bridge refused")
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "first"}, nil); err != nil {
 		t.Fatal(err)

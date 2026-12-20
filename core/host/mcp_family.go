@@ -31,7 +31,7 @@ func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.Fa
 	}
 	node := contracts.Family(
 		name(nsMCP), contracts.RoleOperator,
-		ownerOnly(contracts.Leaf(name(verbMCPAdd), contracts.EffectAdmin, registry.addRun)).
+		ownerOnly(contracts.Leaf(name(verbMCPAdd), contracts.EffectAdmin, registry.addRun).HumanDecides(alwaysHuman)).
 			ValueParam(paramName, clitext.CmdParamMCPName, false).
 			ValueParam(paramMCPCmd, clitext.CmdParamMCPCommand, false).
 			ValueParam(paramMCPArgs, clitext.CmdParamMCPArgs, false).
@@ -40,12 +40,12 @@ func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.Fa
 			ValueParam(paramMCPEnv, clitext.CmdParamMCPEnv, false),
 		contracts.Leaf(name(verbMCPConnect), contracts.EffectWrite, registry.connectRun).Bound(mcpSignInWait+manager.MCPOperationTimeout).Access(mcpResource).
 			ValueParam(paramName, clitext.CmdParamMCPName, false),
-		ownerOnly(contracts.Leaf(name(verbMCPDisable), contracts.EffectAdmin, registry.toggleRun(true))).Bound(manager.MCPOperationTimeout).
+		ownerOnly(contracts.Leaf(name(verbMCPDisable), contracts.EffectAdmin, registry.toggleRun(true)).HumanDecides(alwaysHuman)).Bound(manager.MCPOperationTimeout).
 			ValueParam(paramName, clitext.CmdParamMCPName, false).
 			ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
 			ValueParam(paramSession, clitext.CmdParamMCPSession, false).
 			Param(paramMCPDefault, clitext.CmdParamMCPDefault, false),
-		ownerOnly(contracts.Leaf(name(verbMCPEnable), contracts.EffectAdmin, registry.toggleRun(false))).Bound(manager.MCPOperationTimeout).
+		ownerOnly(contracts.Leaf(name(verbMCPEnable), contracts.EffectAdmin, registry.toggleRun(false)).HumanDecides(alwaysHuman)).Bound(manager.MCPOperationTimeout).
 			ValueParam(paramName, clitext.CmdParamMCPName, false).
 			ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
 			ValueParam(paramSession, clitext.CmdParamMCPSession, false).
@@ -55,15 +55,15 @@ func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.Fa
 			SessionParam(paramSession).
 			ValueParam(paramName, clitext.CmdParamMCPName, true).
 			ValueParam(paramRenew, clitext.CmdParamMCPHeaderRenew, false),
-		ownerOnly(contracts.Leaf(name(verbMCPImport), contracts.EffectAdmin, registry.importRun)).
+		ownerOnly(contracts.Leaf(name(verbMCPImport), contracts.EffectAdmin, registry.importRun).HumanDecides(alwaysHuman)).
 			ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
 			Param(paramMCPTrust, clitext.CmdParamMCPTrust, false),
 		contracts.Leaf(name(verbMCPList), contracts.EffectRead, registry.listRun),
-		ownerOnly(contracts.Leaf(name(verbMCPRemove), contracts.EffectAdmin, registry.removeRun)).
+		ownerOnly(contracts.Leaf(name(verbMCPRemove), contracts.EffectAdmin, registry.removeRun).HumanDecides(alwaysHuman)).
 			ValueParam(paramName, clitext.CmdParamMCPName, false),
-		ownerOnly(contracts.Leaf(name(verbMCPRestart), contracts.EffectAdmin, registry.restartRun)).Bound(mcpRestartLimit).
+		ownerOnly(contracts.Leaf(name(verbMCPRestart), contracts.EffectAdmin, registry.restartRun).HumanDecides(alwaysHuman)).Bound(mcpRestartLimit).
 			ValueParam(paramName, clitext.CmdParamMCPName, false),
-		ownerOnly(contracts.Leaf(name(verbMCPRule), contracts.EffectAdmin, registry.ruleRun)).
+		ownerOnly(contracts.Leaf(name(verbMCPRule), contracts.EffectAdmin, registry.ruleRun).HumanDecides(alwaysHuman)).
 			ValueParam(paramName, clitext.CmdParamMCPName, false).
 			ValueParam(paramMCPTool, clitext.CmdParamMCPTool, false).
 			ValueParam(paramMCPRule, clitext.CmdParamMCPRule, false),

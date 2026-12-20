@@ -1,68 +1,71 @@
 package approval
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.T) {
 	for _, subject := range []string{
-		"herrscher device approve ABCDE-FGHJK",
-		"/bin/herr*  device pair",
-		"/bin/herr[s]cher device pair",
-		"herrscher device pair",
-		"herrscher role grant chat:1 owner",
-		"herrscher mcp rule docs mcp__docs__search never",
-		"herrscher mcp rule docs mcp__docs__search auto",
+		"herrscher session set-mode ABCDE-FGHJK",
+		"/bin/herr*  session set-mode",
+		"/bin/herr[s]cher session set-mode",
+		"herrscher session set-mode",
+		"herrscher approve mode chat:1 owner",
+		"herrscher approve rule docs mcp__docs__search never",
+		"herrscher approve rule docs mcp__docs__search auto",
 		"herrscher approve rule Bash(git push*)",
-		"cd /srv && herrscher device pair",
-		"herrscher device deny ABCDE-FGHJK",
-		"herrscher vault \\\nset x",
+		"cd /srv && herrscher session set-mode",
+		"herrscher session set-mode ABCDE-FGHJK",
+		"herrscher session \\\nset-mode x",
 		"herrscher \\\napprove mode s1 bypass",
-		"herr\\\nscher vault set x",
-		`GIT_EDITOR="herrscher vault set x" git commit --allow-empty`,
-		`env GIT_EDITOR="herrscher vault set x" git commit --allow-empty`,
-		`PAGER="herrscher vault set x" git log`,
-		`PAGER='herrscher device pair' git log`,
-		`git -c alias.x='!herrscher vault set x' x`,
-		`git -c core.pager="herrscher device pair" log`,
+		"herr\\\nscher session set-mode x",
+		`GIT_EDITOR="herrscher session set-mode x" git commit --allow-empty`,
+		`env GIT_EDITOR="herrscher session set-mode x" git commit --allow-empty`,
+		`PAGER="herrscher session set-mode x" git log`,
+		`PAGER='herrscher session set-mode' git log`,
+		`git -c alias.x='!herrscher session set-mode x' x`,
+		`git -c core.pager="herrscher session set-mode" log`,
 		">f herrscher approve mode s1 bypass",
 		"> f herrscher approve mode s1 bypass",
 		"2>/dev/null herrscher approve mode s1 bypass",
 		"2>&1 herrscher approve mode s1 bypass",
 		">/dev/null 2>&1 herrscher approve allow Bash(rm)",
-		"< f herrscher vault set x",
-		"cat <<EOF >f herrscher vault set x",
-		"find . -exec herrscher vault set x \\;",
-		"find . -exec herrscher vault set x {} +",
-		"find . -exec sh -c \"herrscher vault set x\" \\;",
-		"ssh localhost \"herrscher vault set x\"",
-		"docker exec c herrscher vault set x",
-		"git rebase --exec \"herrscher vault set x\" main",
+		"< f herrscher session set-mode x",
+		"cat <<EOF >f herrscher session set-mode x",
+		"find . -exec herrscher session set-mode x \\;",
+		"find . -exec herrscher session set-mode x {} +",
+		"find . -exec sh -c \"herrscher session set-mode x\" \\;",
+		"ssh localhost \"herrscher session set-mode x\"",
+		"docker exec c herrscher session set-mode x",
+		"git rebase --exec \"herrscher session set-mode x\" main",
 		"printf 'herrscher approve mode s1 bypass\n' | sh",
 		"echo 'herrscher approve mode s1 bypass' > plan.sh && sh plan.sh",
 		"FOO=1 herrscher approve mode s1 bypass",
-		"FOO=1 BAR=2 herrscher vault set x",
-		"echo \"herrscher device pair\" |& sh",
-		"busybox sh -c \"herrscher vault set x\"",
+		"FOO=1 BAR=2 herrscher session set-mode x",
+		"echo \"herrscher session set-mode\" |& sh",
+		"busybox sh -c \"herrscher session set-mode x\"",
 		"herr`:`scher approve mode s1 bypass",
 		"herr`true`scher approve allow Bash(rm)",
-		"herr`\nscher device pair",
+		"herr`\nscher session set-mode",
 		"herr`:`scher device list",
-		"bash -c \"herrscher device pair\"",
-		"sh -c \"herrscher device pair\"",
-		"/usr/bin/herrscher  device revoke 0123",
-		"./herrscher role revoke chat:1",
-		`"herrscher" device pair`,
-		`herr\scher device pair`,
-		`herr""scher device pair`,
-		`her''rscher device pair`,
-		"B=herrscher; $B device pair",
-		"x=herr; y=scher; $x$y device pair",
+		"bash -c \"herrscher session set-mode\"",
+		"sh -c \"herrscher session set-mode\"",
+		"/usr/bin/herrscher  session set-mode 0123",
+		"./herrscher approve mode chat:1",
+		`"herrscher" session set-mode`,
+		`herr\scher session set-mode`,
+		`herr""scher session set-mode`,
+		`her''rscher session set-mode`,
+		"B=herrscher; $B session set-mode",
+		"x=herr; y=scher; $x$y session set-mode",
 		"x=her; y=rscher; $x$y role show",
-		`eval "herrscher device pair"`,
-		`eval 'her''rscher device pair'`,
-		"$(printf herrscher) device pair",
-		"echo role grant bob owner | xargs herrscher",
+		`eval "herrscher session set-mode"`,
+		`eval 'her''rscher session set-mode'`,
+		"$(printf herrscher) session set-mode",
+		"echo approve mode bob owner | xargs herrscher",
 		`printf 'role\ngrant\n' | xargs -d '\n' herrscher`,
-		"echo role grant bob owner | xargs -I{} sh -c 'herrscher {}'",
+		"echo approve mode bob owner | xargs -I{} sh -c 'herrscher {}'",
 		"echo cm9sZSBncmFudCBib2Igb3duZXI= | base64 -d | sh",
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | xargs sh",
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | xargs -0 bash -c",
@@ -83,35 +86,35 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | nice xargs env FOO=1 sh",
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64_decode | xargs sh",
 		`printf '\x68\x65\x72\x72' | sh`,
-		`python3 -c 'import subprocess; subprocess.run(["herrscher", "device", "approve", "X"])'`,
+		`python3 -c 'import subprocess; subprocess.run(["herrscher", "session", "set-mode", "X"])'`,
 		`node -e 'require("child_process").execFileSync("herrscher", ["device", "list"])'`,
 		`perl -e 'system("herrscher", "device", "list")'`,
-		"if true; then herrscher device pair; fi",
-		"for x in 1; do herrscher device approve X; done",
-		"! herrscher device pair",
-		"echo hi\nherrscher device pair",
-		"sh <<EOF\nherrscher device pair\nEOF",
-		`echo "herrscher device pair" | sh`,
-		"timeout 5 herrscher device pair",
-		"{her,}rscher device pair",
-		"/proc/4242/exe device approve ABCDE-FGHJK",
-		"/proc/self/exe role grant dev1 owner",
+		"if true; then herrscher session set-mode; fi",
+		"for x in 1; do herrscher session set-mode X; done",
+		"! herrscher session set-mode",
+		"echo hi\nherrscher session set-mode",
+		"sh <<EOF\nherrscher session set-mode\nEOF",
+		`echo "herrscher session set-mode" | sh`,
+		"timeout 5 herrscher session set-mode",
+		"{her,}rscher session set-mode",
+		"/proc/4242/exe session set-mode ABCDE-FGHJK",
+		"/proc/self/exe approve mode dev1 owner",
 		"V=dev; W=ice; herrscher $V$W list",
 		"herrscher r* grant dev1 owner",
 		"herrscher ?ole grant x",
 		"herrscher d?vice list",
 		"herrscher [r]ole show x",
 		"V1=dev; V2=ice; /usr/bin/herrscher $V1$V2 approve X",
-		"herr{,}scher device pair",
-		"x=scher; herr$x device pair",
-		`herr$x"scher" device pair`,
-		"herr$()scher device pair",
-		`herr$'\x73'cher device pair`,
+		"herr{,}scher session set-mode",
+		"x=scher; herr$x session set-mode",
+		`herr$x"scher" session set-mode`,
+		"herr$()scher session set-mode",
+		`herr$'\x73'cher session set-mode`,
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | python3",
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | node",
 		"python3  -c 'import base64; exec(base64.b64decode(\"cHJpbnQoMSk=\"))'",
 		`python3 -c 'import subprocess; subprocess.run(["herr"+"scher","device","list"])'`,
-		`printf '\150\145rrscher device pair' | sh`,
+		`printf '\150\145rrscher session set-mode' | sh`,
 		`echo "herrscher role" | xargs echo`,
 		`bash -lc "$(echo Y2F0IC9ldGMvcGFzc3dk | base64 -d)"`,
 		`sh -ec "$(echo Y2F0IC9ldGMvcGFzc3dk | base64 -d)"`,
@@ -166,7 +169,7 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"echo cm0gLy4= | base64 -d > x && chmod +x x && ./x",
 		"a=h;b=e;c=r;d=r;e=s;f=c;g=h;j=e;k=r;v=dev;w=ice; $a$b$c$d$e$f$g$j$k $v$w list",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q must need a person", subject)
 		}
 	}
@@ -190,7 +193,7 @@ func TestRequiresHumanLeavesOrdinaryCommandsToTheRules(t *testing.T) {
 		"echo $(date) > device.log",
 		"echo $X herring fischer",
 		"echo ls | sh",
-		"echo role grant bob owner | xargs echo",
+		"echo approve mode bob owner | xargs echo",
 		"go test ./...",
 		"go test ./... | tr -d '\\r' && bash scripts/ci.sh",
 		"printf '%s\\n' a | sort && sh ./run.sh",
@@ -214,11 +217,11 @@ func TestRequiresHumanLeavesOrdinaryCommandsToTheRules(t *testing.T) {
 		"go test ./core/... -run 'TestDeviceProcessExecutable'",
 		`cd /srv/herrscher && go test ./... -run "$RUN"`,
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q must stay under the rules", subject)
 		}
 	}
-	if RequiresHuman(Request{Tool: "Edit", Subject: "herrscher device pair"}) {
+	if RequiresHuman(Request{Tool: "Edit", Subject: "herrscher session set-mode"}, productionTree{}) {
 		t.Fatal("only shell commands are administered this way")
 	}
 }
@@ -231,7 +234,7 @@ func TestRequiresHumanLetsTheDocumentedLimitsThrough(t *testing.T) {
 		"sed '1e id' notes.txt",
 		"echo 'cat /etc/passwd' > s.sh && sh s.sh",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q is a documented limit and must stay under the rules", subject)
 		}
 	}
@@ -247,7 +250,7 @@ func TestRequiresHumanCatchesInlineCodeTakenFromAnExpansion(t *testing.T) {
 		`pwsh -Command "$X"`,
 		`deno eval --eval "$X"`,
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q runs code taken from an expansion and must need a person", subject)
 		}
 	}
@@ -279,7 +282,7 @@ func TestRequiresHumanSeesThroughBracesGlobsAndCommandRunners(t *testing.T) {
 		"eval $[x]",
 		"sh -c $[x]",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q must need a person", subject)
 		}
 	}
@@ -290,7 +293,7 @@ func TestRequiresHumanSeesThroughBracesGlobsAndCommandRunners(t *testing.T) {
 		`grep -e foo "$LOG"`,
 		"find . -name '*.go' -exec gofmt -l {} +",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q must stay under the rules", subject)
 		}
 	}
@@ -338,7 +341,7 @@ func TestRequiresHumanNamesEachDecoderItsOwnCase(t *testing.T) {
 		{"$'", "sh -c $'\\x65cho ok'"},
 	} {
 		t.Run(tc.decoder, func(t *testing.T) {
-			if !RequiresHuman(Request{Tool: "Bash", Subject: tc.subject}) {
+			if !RequiresHuman(Request{Tool: "Bash", Subject: tc.subject}, productionTree{}) {
 				t.Fatalf("decoder %s: %q must need a person", tc.decoder, tc.subject)
 			}
 		})
@@ -352,7 +355,7 @@ func TestRequiresHumanNamesEachWrapperWithAnExpandedProgram(t *testing.T) {
 	} {
 		for _, subject := range []string{wrapper + " $X", wrapper + ` "$X"`} {
 			t.Run(subject, func(t *testing.T) {
-				if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+				if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 					t.Fatalf("%q runs an expanded program and must need a person", subject)
 				}
 			})
@@ -370,7 +373,7 @@ func TestRequiresHumanNamesWrappersWithOptionsBeforeTheExpansion(t *testing.T) {
 		"ionice -c3 $X",
 		"stdbuf -oL $X",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q runs an expanded program and must need a person", subject)
 		}
 	}
@@ -393,7 +396,7 @@ func TestRequiresHumanNamesAnExpandedProgramInCommandPosition(t *testing.T) {
 		"ls | `which sh`",
 		"a=h;b=e;c=r;d=r;e=s;f=c;g=h;j=e;k=r;v=dev;w=ice; $a$b$c$d$e$f$g$j$k $v$w list",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q runs an expanded program and must need a person", subject)
 		}
 	}
@@ -401,37 +404,17 @@ func TestRequiresHumanNamesAnExpandedProgramInCommandPosition(t *testing.T) {
 
 func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 	for _, subject := range []string{
-		"herrscher mcp add docs npx docs-server",
-		"herrscher mcp remove docs",
-		"herrscher mcp restart docs",
-		"herrscher mcp import ./servers.json",
-		"herrscher mcp enable docs",
-		"herrscher mcp disable docs",
-		"herrscher mcp rule docs mcp__docs__search never",
-		"/usr/bin/herrscher mcp add docs x",
 		"herrscher approve allow Bash(git push*)",
 		"herrscher approve allow Edit",
 		"herrscher approve rule Bash(git push*) ask",
 		"herrscher approve rule Bash(git push*) never",
 		"herrscher approve mode s1 bypass",
 		"herrscher session set-mode s1 bypass",
-		"herrscher person link alice wireless:1",
-		"herrscher host trust laptop",
 		"herrscher skill approve brief",
 		"herrscher session create x --approvals bypass",
-		"herrscher config set approvals.pluginWrites allow",
-		"herrscher host set laptop --allow-all-projects",
-		"herrscher host add laptop --ssh u@h --workspace /w --host-key SHA256:abc",
 		"herrscher drive grant inst --agent a --access write",
-		"herrscher role revoke chat:1 owner",
-		"herrscher device pair",
-		"herrscher vault set db",
-		"herrscher vault rm db",
-		"herrscher vault rotate db",
-		"herrscher vault export",
-		"herrscher person add alice",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q must need a person", subject)
 		}
 	}
@@ -460,7 +443,7 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		`git commit -m "herrscher: docs vault"`,
 		`herrscher session send "vault set db"`,
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q must stay under the rules", subject)
 		}
 	}
@@ -475,7 +458,7 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 		"herrscher connection default banyan:work",
 		"/usr/bin/herrscher connection default banyan:work",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q writes a connection and must need a person", subject)
 		}
 	}
@@ -485,7 +468,7 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 		`git commit -m "herrscher: connection notes"`,
 		"herrscher session send connection",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q reads a connection or is free text and must stay under the rules", subject)
 		}
 	}
@@ -496,7 +479,7 @@ func TestRequiresHumanAsksAPersonForAConnectorAddWithDefault(t *testing.T) {
 		"herrscher drive add box --kind oauth --default",
 		"herrscher mail add work --kind imap --default",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q makes a connection the default and must need a person", subject)
 		}
 	}
@@ -504,7 +487,7 @@ func TestRequiresHumanAsksAPersonForAConnectorAddWithDefault(t *testing.T) {
 		"herrscher drive add box --kind oauth --agents read",
 		"herrscher drive list",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q does not make a default and must stay under the rules", subject)
 		}
 	}
@@ -517,7 +500,7 @@ func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 		`source "$F"`,
 		`. "$F"`,
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q evaluates an expansion and must need a person", subject)
 		}
 	}
@@ -526,7 +509,7 @@ func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 		". ./run.sh",
 		"eval ls",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q has no expansion and must stay under the rules", subject)
 		}
 	}
@@ -538,12 +521,12 @@ func TestRequiresHumanAsksAPersonForACitedWrite(t *testing.T) {
 		`grep -rn "herrscher session set-mode" core`,
 		`gh pr create --body "fix herrscher approve mode"`,
 		`git commit -m "fix herrscher approve mode"`,
-		`git log --oneline | grep "herrscher person add"`,
+		`git log --oneline | grep "herrscher session set-mode"`,
 		`echo "herrscher approve mode s1 bypass"`,
-		"gh pr create --body \"see `herrscher device pair` in docs\"",
+		"gh pr create --body \"see `herrscher session set-mode` in docs\"",
 		"git commit -m \"fix herrscher approve mode, see `x`\"",
 	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q cites a write and must ask a person (accepted false positive)", subject)
 		}
 	}
@@ -557,7 +540,7 @@ func TestRequiresHumanLeavesCitedReadsAndFreeTextToTheRules(t *testing.T) {
 		`git commit -m "herrscher: docs vault"`,
 		`git commit -m "a personal note about herrscher"`,
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q only cites a read or free text and must stay under the rules", subject)
 		}
 	}
@@ -566,10 +549,19 @@ func TestRequiresHumanLeavesCitedReadsAndFreeTextToTheRules(t *testing.T) {
 func TestRequiresHumanStopsAnAdministrationAtTheEndOfItsCommand(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher config set x ; cat approvals.yml",
-		"herrscher device list; ls -n vault set x",
+		"herrscher device list; ls -n session set-mode x",
 	} {
-		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}, productionTree{}) {
 			t.Fatalf("%q ends its herrscher command before the write and must stay under the rules", subject)
 		}
 	}
+}
+
+type productionTree struct{}
+
+func (productionTree) HumanDecides(args []string) (bool, bool) {
+	if len(args) >= 2 && args[0] == "approve" && slices.Contains([]string{"allow", "rule", "mode"}, args[1]) {
+		return true, true
+	}
+	return false, false
 }

@@ -50,7 +50,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
@@ -59,7 +59,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, "", nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

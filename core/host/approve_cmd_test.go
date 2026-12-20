@@ -42,7 +42,7 @@ func approveRegOn(t *testing.T, path string, lang i18n.Language, approvalTab *ap
 }
 
 func TestApproveRuleAddsListsRemoves(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()
@@ -67,7 +67,7 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 }
 
 func TestApproveRuleRefusesNonsense(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "rule", "maybe Bash(ls)"}); err == nil {
@@ -79,7 +79,7 @@ func TestApproveRuleRefusesNonsense(t *testing.T) {
 }
 
 func TestApproveRuleWithoutArgumentIsRefused(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "rule"})
@@ -92,7 +92,7 @@ func TestApproveRuleWithoutArgumentIsRefused(t *testing.T) {
 }
 
 func TestApproveRulesListsOneSession(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
@@ -118,7 +118,7 @@ func TestApproveRulesListsOneSession(t *testing.T) {
 }
 
 func TestApproveModeRefusesUnknownMode(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
@@ -139,7 +139,7 @@ func TestApproveModeRefusesUnknownMode(t *testing.T) {
 }
 
 func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
@@ -155,7 +155,7 @@ func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 }
 
 func TestApproveModeNamesEveryModeItAccepts(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	_, usageErr := reg.Dispatch(context.Background(), []string{"approve", "mode"})
@@ -171,7 +171,7 @@ func TestApproveModeNamesEveryModeItAccepts(t *testing.T) {
 }
 
 func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveRegIn(t, i18n.French, approvalTab, sessionTab)
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode"})
@@ -187,7 +187,7 @@ func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
 }
 
 func TestApproveEmptyJSONIsAnEmptyList(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	for _, argv := range [][]string{{"approve", "rules", "--json"}, {"approve", "list", "--json"}} {
@@ -202,7 +202,7 @@ func TestApproveEmptyJSONIsAnEmptyList(t *testing.T) {
 }
 
 func TestApproveHookIsNotAVerbTheDaemonAnswers(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "hook"}); err == nil {
@@ -211,7 +211,7 @@ func TestApproveHookIsNotAVerbTheDaemonAnswers(t *testing.T) {
 }
 
 func TestApproveListEmpty(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "list"}))
@@ -276,7 +276,7 @@ func TestSessionPolicyOfAnUnknownSession(t *testing.T) {
 
 func TestApproveAllowSettlesAWaitingRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		reg, _ := approveReg(t, approvalTab, sessionTab)
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}
@@ -306,7 +306,7 @@ func TestApproveAllowSettlesAWaitingRequest(t *testing.T) {
 }
 
 func TestApproveAllowUnknownIDReportsIt(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", "nope"}))

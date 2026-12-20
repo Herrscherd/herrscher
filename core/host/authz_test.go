@@ -194,7 +194,7 @@ func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		h := authzHub(t, st, []string{"session", "close"})
 		h.desk = hubDesk(st, approvalTab, sessionTab)
@@ -216,7 +216,7 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		h := authzHub(t, st, []string{"session", "close"})
 		h.desk = hubDesk(st, approvalTab, sessionTab)
@@ -347,7 +347,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 
 func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -355,7 +355,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: hosted}
-	reg, deps, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, approvalTab, sessionTab)
+	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,12 +459,12 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnec
 
 func approveAuthzHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	return approveAuthzHubOn(t, st, newApprovalTable(io.Discard))
+	return approveAuthzHubOn(t, st, newApprovalTable(io.Discard, cli.NewRegistry(clitext.NewMessages())))
 }
 
 func approveAuthzHubOn(t *testing.T, st *state.State, approvals *approvalTable) *hub {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := approvals.reg
 	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), approvals: approvals}); err != nil {
 		t.Fatal(err)
 	}
@@ -527,15 +527,7 @@ func TestOnlyTheOwnerAnswersARequestAboutDevicesOrRoles(t *testing.T) {
 func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
 	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}}
 	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
-	pick := mustCmd(contracts.New(nsSession, "pick").Help("test verb").
-		Param(paramName, "session name", true).
-		ValueParam("value", "picked value", true).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			return contracts.DataResult("ran"), nil
-		}))
-	if err := h.reg.Add(pick); err != nil {
-		t.Fatal(err)
-	}
+	h.reg = productionRegistry(t)
 	for _, verdict := range []string{"allow", "deny"} {
 		args := []string{nsSession, "pick", "--name", "revue", "--value", approvalPickPrefix + "abc:" + verdict}
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err == nil {

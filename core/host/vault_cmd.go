@@ -64,14 +64,14 @@ func (v vaultFamily) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsVault), contracts.RoleOwner,
-		contracts.Leaf(name("set"), contracts.EffectAdmin, v.setRun).Access(vaultResource).
+		contracts.Leaf(name("set"), contracts.EffectAdmin, v.setRun).HumanDecides(alwaysHuman).Access(vaultResource).
 			Param(paramName, clitext.CmdParamVaultName, true).
 			ValueParam(paramVaultType, clitext.CmdParamVaultType, false),
-		contracts.Leaf(name("rm"), contracts.EffectAdmin, v.removeRun).Access(vaultResource).
+		contracts.Leaf(name("rm"), contracts.EffectAdmin, v.removeRun).HumanDecides(alwaysHuman).Access(vaultResource).
 			Param(paramName, clitext.CmdParamVaultName, true),
-		contracts.Leaf(name("rotate"), contracts.EffectAdmin, v.rotateRun).Access(vaultResource),
+		contracts.Leaf(name("rotate"), contracts.EffectAdmin, v.rotateRun).HumanDecides(alwaysHuman).Access(vaultResource),
 		contracts.Leaf(name("list"), contracts.EffectRead, v.listRun),
-		contracts.Leaf(name(verbExport), contracts.EffectAdmin, v.exportRun).Access(vaultResource).
+		contracts.Leaf(name(verbExport), contracts.EffectAdmin, v.exportRun).HumanDecides(alwaysHuman).Access(vaultResource).
 			Param(paramVaultTo, clitext.CmdParamVaultTo, true),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {

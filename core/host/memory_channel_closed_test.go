@@ -42,7 +42,7 @@ func buildRegistryWithConnectors(t *testing.T, lang i18n.Language, warnings io.W
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: lang, Warnings: warnings, Connectors: connectors}
-	return buildRegistry(ctx, Deps{}, options, store, sup, "", extra, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 }
 
 func TestAPluginMemoryVerbOutsideTheOpenFamiliesIsSetAsideWithItsOwnNotice(t *testing.T) {

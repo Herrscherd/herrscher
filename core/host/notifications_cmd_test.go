@@ -15,7 +15,7 @@ import (
 )
 
 func TestApproveQuietPersistsTheWindowAndTheReminder(t *testing.T) {
-	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	argv := []string{"approve", "quiet", "--from", "22:00", "--to", "07:00", "--remind", "90s"}
 	if _, err := reg.Dispatch(context.Background(), argv); err != nil {
 		t.Fatalf("%v: %v", argv, err)
@@ -27,7 +27,7 @@ func TestApproveQuietPersistsTheWindowAndTheReminder(t *testing.T) {
 }
 
 func TestApproveQuietOffClearsTheWindow(t *testing.T) {
-	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "quiet", "--from", "22:00", "--to", "07:00"}); err != nil {
 		t.Fatalf("set window: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestApproveQuietOffClearsTheWindow(t *testing.T) {
 }
 
 func TestApproveQuietJSONAnswersTheSettingsInForce(t *testing.T) {
-	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "quiet", "--from", "22:00", "--to", "07:00", "--remind", "90s"})); err != nil {
 		t.Fatalf("approve quiet --from --to --remind: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestApproveQuietJSONAnswersTheSettingsInForce(t *testing.T) {
 }
 
 func TestApproveQuietDefaultAnswerHasNoWindow(t *testing.T) {
-	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "quiet", "--json"}))
 	if err != nil {
 		t.Fatalf("approve quiet --json: %v", err)
@@ -87,7 +87,7 @@ func TestApproveQuietRefusesBadSettingsInEachLanguage(t *testing.T) {
 		{"approve", "quiet", "--remind", "soon"},
 	}
 	for _, c := range cases {
-		reg, st := approveRegIn(t, c.lang, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+		reg, st := approveRegIn(t, c.lang, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 		before := st.Notifications()
 		for _, argv := range refused {
 			_, err := reg.Dispatch(context.Background(), argv)

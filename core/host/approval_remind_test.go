@@ -51,7 +51,7 @@ func (f fixedSettings) Notifications() state.Notifications {
 func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*approvalTable, *sessionTable, *noticeGateway) {
 	t.Helper()
 	store := storeWithWindow(t, window)
-	approvals := newApprovalTable(io.Discard).withNotifications(fixedSettings{remind: remind})
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withNotifications(fixedSettings{remind: remind})
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.store = store
 	sessions.quiet = noticeGate{store: store, now: quietNoon}
@@ -118,7 +118,7 @@ func TestAZeroReminderDelayRelaysNothing(t *testing.T) {
 }
 
 func TestAnAnswerAlreadyGivenIsNotFollowedByAReminder(t *testing.T) {
-	approvals := newApprovalTable(io.Discard).withNotifications(fixedSettings{remind: time.Nanosecond})
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withNotifications(fixedSettings{remind: time.Nanosecond})
 	pending := &pendingApproval{answer: make(chan approvalVerdict, 1)}
 	reminders := 0
 	for range 200 {

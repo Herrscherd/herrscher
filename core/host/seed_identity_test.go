@@ -109,7 +109,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	}
 	sess, _ := st.FindSession("solo")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: path}, st, sup, "", nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: path}, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

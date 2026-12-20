@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -19,6 +20,14 @@ const (
 	hostKeyScanBudget = contracts.DefaultBound
 	hostAddLimit      = hostKeyScanBudget + provisionLimit
 )
+
+func allowFlagArgument(args []string) bool {
+	return approval.HasPrefixWord(args, "--allow-")
+}
+
+func hostKeyArgument(args []string) bool {
+	return approval.HasFlag(args, "--host-key")
+}
 
 type hostFamily struct {
 	messages    *hostMessages
@@ -42,7 +51,7 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsHost), contracts.RoleOperator,
-		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).Bound(hostAddLimit).Access(hostResource).
+		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).HumanDecides(hostKeyArgument).Bound(hostAddLimit).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostAddName, false).
 			Param("ssh", clitext.CmdParamHostAddSSH, true).
 			Param("workspace", clitext.CmdParamHostAddWorkspace, true).
@@ -56,10 +65,10 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
 		contracts.Leaf(name("provision"), contracts.EffectAdmin, f.provisionRun(provisionLimit, runnerFor)).Bound(provisionLimit).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
-		contracts.Leaf(name("trust"), contracts.EffectAdmin, f.trustRun).Access(hostResource).
+		contracts.Leaf(name("trust"), contracts.EffectAdmin, f.trustRun).HumanDecides(alwaysHuman).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostSetName, false).
 			ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false),
-		contracts.Leaf(name("set"), contracts.EffectAdmin, f.setRun).Access(hostResource).
+		contracts.Leaf(name("set"), contracts.EffectAdmin, f.setRun).HumanDecides(allowFlagArgument).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostSetName, false).
 			ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).
 			Param(paramAllowAll, clitext.CmdParamHostSetAllowAll, false).

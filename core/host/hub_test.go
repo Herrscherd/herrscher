@@ -193,7 +193,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	o := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan"}
-	reg, _, err := buildTestRegistry(ctx, Deps{}, o, st, sup, "", nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, o, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,7 @@ func newTestApprovalTable(warn io.Writer) *approvalTable {
 	return newApprovalTable(warn, newRegistry(newHostMessages().cliMessages))
 }
 
-func buildTestRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
-	built, err := buildRegistry(ctx, deps, options, hostState, sup, instID, extra, approvals.reg, approvals, sessions)
+func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, sup *supervisor.Supervisor, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
+	built, err := buildRegistry(ctx, Deps{}, options, hostState, sup, "", extra, approvals.reg, approvals, sessions)
 	return approvals.reg, built, err
 }

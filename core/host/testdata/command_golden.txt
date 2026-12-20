@@ -567,12 +567,12 @@ human	org usage	bare=false	with-default=false
 human	person add	bare=true	with-default=true
 human	person link	bare=true	with-default=true
 human	person list	bare=false	with-default=false
-human	plugin add	bare=false	with-default=true
+human	plugin add	bare=false	with-default=false
 human	plugin list	bare=false	with-default=false
 human	plugin rm	bare=false	with-default=false
 human	project abbrev-clear	bare=false	with-default=false
 human	project abbrev-set	bare=false	with-default=false
-human	project add	bare=false	with-default=true
+human	project add	bare=false	with-default=false
 human	project create	bare=false	with-default=false
 human	project element	bare=false	with-default=false
 human	project host-add	bare=false	with-default=false
@@ -595,7 +595,7 @@ human	role map remove	bare=false	with-default=false
 human	role revoke	bare=true	with-default=true
 human	role show	bare=false	with-default=false
 human	routes	bare=false	with-default=false
-human	schedule add	bare=false	with-default=true
+human	schedule add	bare=false	with-default=false
 human	schedule list	bare=false	with-default=false
 human	schedule pause	bare=false	with-default=false
 human	schedule resume	bare=false	with-default=false

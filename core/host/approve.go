@@ -199,7 +199,7 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 }
 
 func settledWithoutAsking(ctx context.Context, approvals *approvalTable, sessions *sessionTable, session string, req approval.Request, mode approval.Mode, decided approval.Decision, matched bool) approval.Decision {
-	if approval.RequiresHuman(req) {
+	if approval.RequiresHuman(req, approvals.reg.Index()) {
 		return approval.Ask
 	}
 	if sessions.remembers(session, req) {

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 const (
@@ -17,6 +18,10 @@ const (
 	paramKey   = "key"
 	paramValue = "value"
 )
+
+func approvalsSetArgument(args []string) bool {
+	return approval.HasPrefixWord(args, "approvals.")
+}
 
 type editLock struct {
 	mu    sync.Mutex
@@ -68,7 +73,7 @@ func configFamilyNode(cliMessages *clitext.Messages, lang languageSource, path f
 		name(nsConfig), contracts.RoleOperator,
 		contracts.Leaf(name("get"), contracts.EffectRead, configGetRun(path)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false),
-		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).
+		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(cliMessages, lang, path, edits)).HumanDecides(approvalsSetArgument).Stewards(contracts.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).
 			Param(paramValue, clitext.CmdParamConfigSetValue, true),
 		contracts.Leaf(name("unset"), contracts.EffectAdmin, configUnsetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).

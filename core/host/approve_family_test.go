@@ -97,8 +97,12 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	node := contracts.Family(
 		name("slowfam"), contracts.RoleOperator,
 		contracts.Leaf(name("wait"), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			<-ctx.Done()
-			return contracts.Result{}, ctx.Err()
+			select {
+			case <-ctx.Done():
+				return contracts.Result{}, ctx.Err()
+			case <-time.After(5 * time.Second):
+				return contracts.DataResult("not cut"), nil
+			}
 		}).Bound(20*time.Millisecond),
 	).Reconciled(false)
 	if len(failures) > 0 {
@@ -112,5 +116,27 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)
+	}
+}
+
+func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
+	index := productionRegistry(t).Index()
+	for _, tc := range []struct {
+		verb   string
+		daemon contracts.Daemon
+	}{
+		{"ask", contracts.DaemonRequired},
+		{"list", contracts.DaemonIfRunning},
+		{"granted", contracts.DaemonIfRunning},
+		{"rules", contracts.DaemonIfRunning},
+		{"allow", contracts.DaemonIfRunning},
+		{"deny", contracts.DaemonIfRunning},
+		{"defaults", contracts.DaemonIfRunning},
+		{"rule", contracts.DaemonIfRunning},
+		{"mode", contracts.DaemonIfRunning},
+	} {
+		if got := commandRouteOf(index, contracts.Cmd{Path: []string{nsApprove, tc.verb}}).daemon; got != tc.daemon {
+			t.Errorf("approve %s routes to %v, want %v", tc.verb, got, tc.daemon)
+		}
 	}
 }

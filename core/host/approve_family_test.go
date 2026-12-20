@@ -71,6 +71,9 @@ func TestApproveAskIsNeverAnnouncedAndHoldsTheApprovalWait(t *testing.T) {
 	if want := manager.MCPOperationTimeout + manager.MCPRefreshMargin; mode.Bound != want {
 		t.Errorf("approve mode bound = %v, want the refresh bound %v", mode.Bound, want)
 	}
+	if mode.Bound <= manager.MCPOperationTimeout {
+		t.Errorf("approve mode bound = %v must exceed the MCP operation timeout %v, the hub must not cut the refresh", mode.Bound, manager.MCPOperationTimeout)
+	}
 }
 
 func TestApproveHumanDecidesAreTheLeavesThatChangeAnApprovalSetting(t *testing.T) {
@@ -195,6 +198,10 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 		{"with roles", roleTable, "device:0123", []string{"approve", "allow", "abc"}, false},
 		{"with roles", roleTable, "device:0123", []string{"approve", "defaults", "--mode", "ask"}, false},
 		{"with roles", roleTable, "chat:2", []string{"approve", "allow", "abc"}, false},
+		{"with roles", roleTable, "chat:3", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
+		{"with roles", roleTable, "chat:3", []string{"approve", "allow", "abc"}, true},
+		{"with roles", roleTable, "chat:4", []string{"approve", "list"}, false},
+		{"with roles", roleTable, "chat:4", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, true},
 		{"with roles", roleTable, "session:support", []string{"approve", "granted"}, false},
 		{"with roles", roleTable, "session:support", []string{"approve", "ask", "--session", "support", "--tool", "Bash"}, true},
 		{"with roles", roleTable, "session:lead", []string{"approve", "ask", "--session", "lead", "--tool", "Bash"}, false},
@@ -216,7 +223,7 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 	}
 }
 
-var roleTable = map[string]string{"chat:2": "operator", "device:0123": "owner", authz.SessionPrefix + "lead": "steward"}
+var roleTable = map[string]string{"chat:2": "operator", "chat:3": "member", "chat:4": "viewer", "device:0123": "owner", authz.SessionPrefix + "lead": "steward"}
 
 func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Session, args []string) string {
 	t.Helper()

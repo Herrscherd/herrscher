@@ -635,15 +635,18 @@ func (h *hub) Interrupt(name string) bool {
 }
 
 func (h *hub) Submit(name string, in contracts.Inbound) bool {
-	return h.sessions.Submit(context.Background(), name, in)
+	return h.sessions.Submit(context.Background(), name, in) == nil
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
 	if err := h.admitChat(ctx, name); err != nil {
 		return err
 	}
-	if !h.sessions.Submit(context.WithoutCancel(ctx), name, inbound) {
-		return contracts.ErrNoSession
+	if err := h.sessions.Submit(context.WithoutCancel(ctx), name, inbound); err != nil {
+		if _, missing := errors.AsType[*NotFoundError](err); missing {
+			return contracts.ErrNoSession
+		}
+		return err
 	}
 	return nil
 }

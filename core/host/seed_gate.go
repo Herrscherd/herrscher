@@ -21,13 +21,15 @@ func newSeedGate(messages *hostMessages, session string, warn io.Writer, languag
 
 func (g *seedGate) admit(lateKey messageKey, deliver func()) {
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	if !g.closed {
+		defer g.mu.Unlock()
 		deliver()
 		return
 	}
-	if !g.refused[lateKey] {
-		g.refused[lateKey] = true
+	first := !g.refused[lateKey]
+	g.refused[lateKey] = true
+	g.mu.Unlock()
+	if first {
 		warnLive(g.messages, g.warn, g.language, lateKey, map[string]any{nameParam: g.session})
 	}
 }

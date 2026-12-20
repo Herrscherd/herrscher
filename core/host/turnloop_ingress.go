@@ -12,12 +12,16 @@ import (
 )
 
 func (d *sessionDriver) Pick(value string) bool {
-	return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventPick, Value: value}})
+	return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventPick, Value: value}}) == nil
 }
 
-func (d *sessionDriver) enqueue(item queued) bool {
+func (d *sessionDriver) enqueue(item queued) error {
 	item.interrupts = d.interrupts.Load()
-	return d.queue.push(nil, item, time.After(d.enqueueTimeout))
+	err := d.queue.push(nil, item, time.After(d.enqueueTimeout))
+	if err != nil && item.ev.T == eventwire.EventInput {
+		d.tapEvent(d.stamp(abandonedEvent(item)))
+	}
+	return err
 }
 
 const (
@@ -55,7 +59,7 @@ func (d *sessionDriver) Seed(task string) bool {
 }
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
-	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true})
+	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
@@ -71,7 +75,9 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 	d.seenMu.Lock()
 	d.pendingReply = reply
 	d.seenMu.Unlock()
-	if !d.queue.push(ctx.Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}, nil) {
+	item := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}
+	if err := d.queue.push(ctx.Done(), item, nil); err != nil {
+		d.abandonItem(ctx, item)
 		d.seenMu.Lock()
 		d.pendingReply = nil
 		d.seenMu.Unlock()
@@ -205,20 +211,20 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 			continue
 		}
 		last = msg.ID
-		if !d.submit(ctx, contracts.Inbound{
+		if err := d.submit(ctx, contracts.Inbound{
 			Author:      msg.AuthorName,
 			AuthorID:    msg.AuthorID,
 			Text:        msg.Content,
 			Attachments: msg.Attachments,
 			MessageID:   contracts.MessageID(msg.ID),
-		}) {
+		}); err != nil {
 			return last, false
 		}
 	}
 	return last, true
 }
 
-func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) bool {
+func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) error {
 	d.journal(inbound.AuthorID)
 	atts := d.resolveAttachments(ctx, contracts.Message{
 		ID:          string(inbound.MessageID),
@@ -227,9 +233,14 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) b
 		AuthorName:  inbound.Author,
 		Attachments: inbound.Attachments,
 	})
-	return d.queue.push(ctx.Done(), queued{
+	item := queued{
 		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
 		origin:     inbound.Conversation,
 		interrupts: d.interrupts.Load(),
-	}, nil)
+	}
+	err := d.queue.push(ctx.Done(), item, nil)
+	if err != nil {
+		d.abandonItem(ctx, item)
+	}
+	return err
 }

@@ -331,10 +331,10 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 	}
 }
 
-func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) bool {
+func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
 	driver := t.lookup(session)
 	if driver == nil {
-		return false
+		return &NotFoundError{Kind: liveSessionKind, Name: session}
 	}
 	return driver.submit(ctx, inbound)
 }

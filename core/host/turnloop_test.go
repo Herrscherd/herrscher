@@ -741,7 +741,7 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	sessionTab.register("s1", d)
 	defer sessionTab.unregister("s1", d)
 
-	if !sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) {
+	if sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) != nil {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
 	if q, ok := d.queue.take(); ok {
@@ -755,7 +755,7 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 
 func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if sessionTab.Submit(t.Context(), "nobody-home", contracts.Inbound{Text: "hi"}) {
+	if sessionTab.Submit(t.Context(), "nobody-home", contracts.Inbound{Text: "hi"}) == nil {
 		t.Fatal("Submit reported success for an unregistered session")
 	}
 }
@@ -768,7 +768,9 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 	sessionTab.register("s2", d)
 	defer sessionTab.unregister("s2", d)
 
-	sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"})
+	if err := sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"}); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
 	mustTake(t, d.queue)
 	b, err := os.ReadFile(d.participants)
 	if err != nil || !strings.Contains(string(b), "42") {

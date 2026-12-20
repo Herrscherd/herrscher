@@ -18,7 +18,7 @@ func inputFrame(text string) queued {
 
 func mustPush(t *testing.T, q *inputQueue, item queued) {
 	t.Helper()
-	if !q.push(t.Context().Done(), item, nil) {
+	if q.push(t.Context().Done(), item, nil) != nil {
 		t.Fatal("push refused on a queue with room")
 	}
 }
@@ -26,7 +26,7 @@ func mustPush(t *testing.T, q *inputQueue, item queued) {
 func TestInputQueueTakesInArrivalOrder(t *testing.T) {
 	q := newInputQueue(4)
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if !q.push(t.Context().Done(), inputFrame(text), nil) {
+		if q.push(t.Context().Done(), inputFrame(text), nil) != nil {
 			t.Fatalf("push %q refused on a queue with room", text)
 		}
 	}
@@ -144,7 +144,7 @@ func TestInputQueueRefusesAPushWhenFullAndKeepsItsMessages(t *testing.T) {
 	close(expired)
 	outcome := make(chan bool, 1)
 	go func() {
-		outcome <- q.push(t.Context().Done(), inputFrame("deux"), expired)
+		outcome <- q.push(t.Context().Done(), inputFrame("deux"), expired) == nil
 	}()
 	select {
 	case room := <-outcome:
@@ -164,7 +164,7 @@ func TestInputQueueAWaitingPusherIsReleasedByATake(t *testing.T) {
 	mustPush(t, q, inputFrame("premier"))
 	result := make(chan bool, 1)
 	go func() {
-		result <- q.push(t.Context().Done(), inputFrame("second"), nil)
+		result <- q.push(t.Context().Done(), inputFrame("second"), nil) == nil
 	}()
 	deadline := time.Now().Add(10 * time.Second)
 	for q.parkedPushers() == 0 {
@@ -230,7 +230,9 @@ func mustTake(t *testing.T, q *inputQueue) queued {
 func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
 	q := newInputQueue(4)
 	var announcedAfterUnlock []contracts.QueueOp
+	announced := make(map[contracts.QueueOp]bool)
 	q.changed = func(change contracts.QueueOp, _ string) {
+		announced[change] = true
 		if q.mu.TryLock() {
 			q.mu.Unlock()
 			announcedAfterUnlock = append(announcedAfterUnlock, change)
@@ -249,6 +251,11 @@ func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
 	}
 	mustPush(t, q, inputFrame("quatre"))
 	q.drain()
+	for _, op := range []contracts.QueueOp{contracts.QueueAdded, contracts.QueueEdited, contracts.QueueTaken, contracts.QueueDropped} {
+		if !announced[op] {
+			t.Fatalf("operation %q was never announced", op)
+		}
+	}
 	if len(announcedAfterUnlock) != 0 {
 		t.Fatalf("announcements sent after the queue lock was released: %v", announcedAfterUnlock)
 	}
@@ -259,7 +266,7 @@ func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
 	mustPush(t, q, inputFrame("un"))
 	result := make(chan bool, 1)
 	go func() {
-		result <- q.push(t.Context().Done(), inputFrame("deux"), nil)
+		result <- q.push(t.Context().Done(), inputFrame("deux"), nil) == nil
 	}()
 	deadline := time.Now().Add(10 * time.Second)
 	for q.parkedPushers() == 0 {
@@ -282,7 +289,7 @@ func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
 	if n := q.pending(); n != 0 {
 		t.Fatalf("pending after the drain = %d, want 0", n)
 	}
-	if q.push(t.Context().Done(), inputFrame("trois"), nil) {
+	if q.push(t.Context().Done(), inputFrame("trois"), nil) == nil {
 		t.Fatal("a push after the drain was accepted")
 	}
 }

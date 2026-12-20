@@ -12527,6 +12527,11 @@
     "other": "the message {{.ID}} is no longer waiting: its turn has taken it, or it is not in this queue"
   },
   {
+    "id": "cli.host.fault.queue_closed",
+    "description": "Error of a queue command, the session stops and keeps no new message",
+    "other": "session is closing: the message was not kept"
+  },
+  {
     "id": "cli.host.fault.queue_guaranteed_drop",
     "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
     "other": "a message that must reach its turn cannot be dropped, edit it instead"

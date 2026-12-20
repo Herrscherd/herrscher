@@ -10,11 +10,14 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
 	errQueueNotWaiting     = queueError{clitext.HostFaultQueueNotWaiting}
 	errQueueGuaranteedDrop = queueError{clitext.HostFaultQueueGuaranteedDrop}
+	errQueueClosed         = localized.NewSentinel(clitext.HostFaultQueueClosed, "session is closing: the message was not kept")
+	errQueueFull           = localized.NewSentinel(clitext.HostFaultTurnQueueFull, "the turn queue filled up")
 )
 
 type queueError struct {
@@ -62,12 +65,12 @@ func (q *inputQueue) parkedPushers() int {
 	return q.parked
 }
 
-func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Time) bool {
+func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Time) error {
 	for {
 		q.mu.Lock()
 		if q.closed {
 			q.mu.Unlock()
-			return false
+			return errQueueClosed
 		}
 		if len(q.entries) < q.limit {
 			entry := &pendingInput{id: newQueueID(), item: item, since: time.Now()}
@@ -75,7 +78,7 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 			q.signal()
 			q.announceInput(contracts.QueueAdded, entry)
 			q.mu.Unlock()
-			return true
+			return nil
 		}
 		freed := q.freed
 		q.parked++
@@ -85,7 +88,7 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 		q.parked--
 		q.mu.Unlock()
 		if !room {
-			return false
+			return errQueueFull
 		}
 	}
 }

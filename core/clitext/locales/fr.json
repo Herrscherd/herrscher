@@ -12527,6 +12527,11 @@
     "other": "le message {{.ID}} n'attend plus : son tour l'a pris, ou il n'est pas dans cette file"
   },
   {
+    "id": "cli.host.fault.queue_closed",
+    "description": "Error of a queue command, the session stops and keeps no new message",
+    "other": "la session se ferme : le message n'a pas été gardé"
+  },
+  {
     "id": "cli.host.fault.queue_guaranteed_drop",
     "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
     "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"

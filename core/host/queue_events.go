@@ -21,9 +21,13 @@ func (d *sessionDriver) abandonDrained(ctx context.Context, drained []*pendingIn
 	}
 }
 
+func abandonedEvent(item queued) contracts.Event {
+	return contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text, TurnID: item.ev.TurnID}
+}
+
 func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
 	if item.ev.T != eventwire.EventInput {
 		return
 	}
-	d.fanOut(context.WithoutCancel(ctx), contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text, TurnID: item.ev.TurnID})
+	d.fanOut(context.WithoutCancel(ctx), abandonedEvent(item))
 }

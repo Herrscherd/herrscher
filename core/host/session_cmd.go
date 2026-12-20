@@ -202,16 +202,13 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	if author == "" {
 		author = "you"
 	}
-	if !sessions.Submit(ctx, input.Get(paramName), contracts.Inbound{
+	return sessions.Submit(ctx, input.Get(paramName), contracts.Inbound{
 		Author:       author,
 		AuthorID:     "local",
 		Text:         input.Get("text"),
 		Attachments:  atts,
 		Conversation: origin,
-	}) {
-		return &NotFoundError{Kind: liveSessionKind, Name: input.Get(paramName)}
-	}
-	return nil
+	})
 }
 
 func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) (contracts.Cmd, error) {

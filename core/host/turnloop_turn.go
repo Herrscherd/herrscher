@@ -55,7 +55,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		return true
 	}
 	if d.abandonedByInterrupt(item) {
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text})
+		d.abandonItem(ctx, item)
 		d.releaseTurn()
 		return true
 	}
@@ -140,7 +140,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		return event, tokenGuard{}, false
 	}
 	if outcome := d.awaitSignIns(ctx); outcome != signInReady {
-		d.fanOut(context.WithoutCancel(ctx), contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text})
+		d.abandonItem(ctx, item)
 		return event, tokenGuard{}, false
 	}
 	if event.TurnID == "" {

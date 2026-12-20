@@ -107,7 +107,7 @@ func TestQueueRefusesAnIdentifierTheTurnAlreadyTookWithATypedError(t *testing.T)
 	fx, queue := newQueueFixture(t)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "pris"}})
 	id := queue.snapshot()[0].id
-	queue.take()
+	mustTake(t, queue)
 	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 	if !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("drop after the take = %v, want errQueueNotWaiting", err)
@@ -125,13 +125,13 @@ func TestQueueListOnAnUnknownSessionIsNotFound(t *testing.T) {
 	}
 }
 
-func TestQueueDropOfACoordinatorSeedIsRefusedWithItsCatalogText(t *testing.T) {
+func TestQueueDropOfAGuaranteedMessageIsRefusedWithItsCatalogText(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}})
+	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}, guaranteed: true})
 	id := queue.snapshot()[0].id
 	_, err := fx.run("queue", "drop", "--name", "api", "--id", id)
-	if !errors.Is(err, errQueueSeedDrop) {
-		t.Fatalf("drop of a seed = %v, want errQueueSeedDrop", err)
+	if !errors.Is(err, errQueueGuaranteedDrop) {
+		t.Fatalf("drop of a guaranteed message = %v, want errQueueGuaranteedDrop", err)
 	}
 	if !strings.Contains(err.Error(), "cannot be dropped") {
 		t.Fatalf("the refusal %q does not carry its catalog text", err)

@@ -15,6 +15,9 @@ import (
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
+	defer func() {
+		d.abandonDrained(ctx, d.queue.drain())
+	}()
 	if !d.startReader(ctx) {
 		return
 	}
@@ -27,6 +30,7 @@ func (d *sessionDriver) pump(ctx context.Context) {
 		case <-d.queue.wakeup():
 			item, ok := d.queue.take()
 			if ok && !d.handleQueued(ctx, item) {
+				d.abandonItem(ctx, item)
 				return
 			}
 		}

@@ -158,6 +158,7 @@ type queued struct {
 	ev         contracts.Event
 	origin     contracts.Conversation
 	interrupts uint64
+	guaranteed bool
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {

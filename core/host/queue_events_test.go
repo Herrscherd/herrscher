@@ -123,13 +123,13 @@ func readSocketLines(client net.Conn, count int) <-chan socketLines {
 	return out
 }
 
-func TestARefusedDropOfACoordinatorSeedSendsNoQueueEvent(t *testing.T) {
+func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
 	fx := newQueueFixtureFor(t, driver)
 
-	mustPush(t, driver.queue, queued{ev: contracts.Event{T: "input", Who: authorSeed, Text: "tâche"}})
+	mustPush(t, driver.queue, queued{ev: contracts.Event{T: "input", Who: authorSeed, Text: "tâche"}, guaranteed: true})
 	id := driver.queue.snapshot()[0].id
 	tap.snapshot()
 	if _, err := fx.run("queue", "drop", "--name", "api", "--id", id); err == nil {

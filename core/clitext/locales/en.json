@@ -12527,9 +12527,9 @@
     "other": "the message {{.ID}} is no longer waiting: its turn has taken it, or it is not in this queue"
   },
   {
-    "id": "cli.host.fault.queue_seed_drop",
-    "description": "Error of a queue command, a coordinator waits on the message",
-    "other": "a message a coordinator waits on cannot be dropped, edit it instead"
+    "id": "cli.host.fault.queue_guaranteed_drop",
+    "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
+    "other": "a message that must reach its turn cannot be dropped, edit it instead"
   },
   {
     "id": "cli.queue.list.empty",

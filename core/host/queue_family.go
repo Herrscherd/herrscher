@@ -149,8 +149,8 @@ func (f queueFamily) editRun(_ context.Context, input contracts.Input) (contract
 func (f queueFamily) refusal(err error, messageID string) error {
 	lang := f.lang()
 	switch {
-	case errors.Is(err, errQueueSeedDrop):
-		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueSeedDrop, nil), cause: err}
+	case errors.Is(err, errQueueGuaranteedDrop):
+		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueGuaranteedDrop, nil), cause: err}
 	case errors.Is(err, errQueueNotWaiting):
 		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
 	}

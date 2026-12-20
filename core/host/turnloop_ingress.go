@@ -55,7 +55,7 @@ func (d *sessionDriver) Seed(task string) bool {
 }
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
-	return d.enqueue(queued{ev: handoffEvent(task, sender)})
+	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true})
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
@@ -71,7 +71,7 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 	d.seenMu.Lock()
 	d.pendingReply = reply
 	d.seenMu.Unlock()
-	if !d.queue.push(ctx.Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load()}, nil) {
+	if !d.queue.push(ctx.Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}, nil) {
 		d.seenMu.Lock()
 		d.pendingReply = nil
 		d.seenMu.Unlock()

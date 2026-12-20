@@ -769,7 +769,7 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 	defer sessionTab.unregister("s2", d)
 
 	sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"})
-	d.queue.take()
+	mustTake(t, d.queue)
 	b, err := os.ReadFile(d.participants)
 	if err != nil || !strings.Contains(string(b), "42") {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)

@@ -12527,9 +12527,9 @@
     "other": "le message {{.ID}} n'attend plus : son tour l'a pris, ou il n'est pas dans cette file"
   },
   {
-    "id": "cli.host.fault.queue_seed_drop",
-    "description": "Erreur d'une commande queue, un coordinateur attend le message",
-    "other": "un message qu'un coordinateur attend ne peut pas être retiré, modifie-le plutôt"
+    "id": "cli.host.fault.queue_guaranteed_drop",
+    "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
+    "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"
   },
   {
     "id": "cli.queue.list.empty",

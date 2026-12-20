@@ -109,8 +109,8 @@ func TestDriverAutoTurnIDIsStableWithinTurnAndDifferentAcrossTurns(t *testing.T)
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}}, nil)
-	d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}}, nil)
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}})
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}})
 
 	firstInput := receiveTurnEvent(t, toBridge)
 	if firstInput.TurnID == "" {
@@ -147,7 +147,7 @@ func TestDriverAbandonedEventCarriesTurnIdentity(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}}, nil)
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}})
 	input := receiveTurnEvent(t, toBridge)
 	assertTurnIdentity(t, input, "incarnation-a", "turn-abandoned", "reviewer")
 
@@ -167,7 +167,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}}, nil)
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}})
 	_ = receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 	human := receiveTurnEvent(t, emitted)
@@ -262,7 +262,7 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.pump(ctx)
-		d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}}, nil)
+		mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}})
 		_ = receiveTurnEvent(t, toBridge)
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 		if human := receiveTurnEvent(t, emitted); human.T != eventwire.EventHuman {
@@ -349,7 +349,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}}, nil)
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}})
 	paused := receiveTurnEvent(t, emitted)
 	if paused.T != eventwire.EventPaused {
 		t.Fatalf("first event = %s, want paused", paused.T)
@@ -366,7 +366,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue.push(t.Context().Done(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}}, nil)
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}})
 	_ = receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 	_ = receiveTurnEvent(t, emitted)

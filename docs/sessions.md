@@ -519,11 +519,21 @@ the edit and the drop: a message is either taken with its text as it was, or it 
 dropped or edited before the take, never a mix of the two.
 
 A message the turn has already taken refuses both verbs with the error that it is
-no longer waiting, naming the identifier. A message whose sender waits for the answer
-of its turn, which a host-side seed does, can be edited but not dropped: `queue drop`
-refuses it with the error that a coordinator waits on it, because dropping it would
-leave that sender waiting for an answer that never comes. A message the turn has
-already taken refuses both verbs with the error that it is no longer waiting.
+no longer waiting, naming the identifier.
+
+A message that must reach its turn carries a guaranteed-delivery mark, set by the
+sender that queues it: a handoff (a spawn task, a report to a parent, a merge
+result) and a seed whose sender waits for the answer of its turn. Such a message can
+be edited but not dropped: `queue drop` refuses it with the error that a message that
+must reach its turn cannot be dropped, because dropping it would leave its worker
+without its task or its parent without its report. Messages from a gateway or the
+terminal carry no mark and can be dropped as before.
+
+When the daemon stops its session's turn loop, every message still waiting is
+abandoned: each one is removed from the queue, and the session sends an `abandoned`
+event for it with its author and text. The message the turn had taken and could not
+start when the loop stopped is abandoned the same way. Nothing leaves the queue
+without that event.
 
 `queue list` shows only the messages: the pick and compaction requests that wait in
 the same queue are left out.

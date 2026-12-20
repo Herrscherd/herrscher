@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	errQueueNotWaiting = queueError{clitext.HostFaultQueueNotWaiting}
-	errQueueSeedDrop   = queueError{clitext.HostFaultQueueSeedDrop}
+	errQueueNotWaiting     = queueError{clitext.HostFaultQueueNotWaiting}
+	errQueueGuaranteedDrop = queueError{clitext.HostFaultQueueGuaranteedDrop}
 )
 
 type queueError struct {
@@ -35,6 +35,7 @@ type inputQueue struct {
 	mu      sync.Mutex
 	limit   int
 	entries []*pendingInput
+	parked  int
 	wake    chan struct{}
 	freed   chan struct{}
 	changed func(change contracts.QueueOp, messageID string)
@@ -54,6 +55,12 @@ func (q *inputQueue) pending() int {
 	return len(q.entries)
 }
 
+func (q *inputQueue) parkedPushers() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.parked
+}
+
 func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Time) bool {
 	for {
 		q.mu.Lock()
@@ -66,14 +73,26 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 			return true
 		}
 		freed := q.freed
+		q.parked++
 		q.mu.Unlock()
-		select {
-		case <-freed:
-		case <-wait:
-			return false
-		case <-done:
+		room := waitForRoom(freed, done, wait)
+		q.mu.Lock()
+		q.parked--
+		q.mu.Unlock()
+		if !room {
 			return false
 		}
+	}
+}
+
+func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) bool {
+	select {
+	case <-freed:
+		return true
+	case <-wait:
+		return false
+	case <-done:
+		return false
 	}
 }
 
@@ -94,6 +113,16 @@ func (q *inputQueue) take() (queued, bool) {
 	q.mu.Unlock()
 	q.announceInput(contracts.QueueTaken, head)
 	return head.item, true
+}
+
+func (q *inputQueue) drain() []*pendingInput {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	drained := q.entries
+	q.entries = nil
+	close(q.freed)
+	q.freed = make(chan struct{})
+	return drained
 }
 
 func (q *inputQueue) announceInput(change contracts.QueueOp, entry *pendingInput) {
@@ -147,8 +176,8 @@ func (q *inputQueue) removeWaiting(messageID string) error {
 	if entry.item.ev.T != eventwire.EventInput {
 		return errQueueNotWaiting
 	}
-	if entry.item.ev.Who == authorSeed {
-		return errQueueSeedDrop
+	if entry.item.guaranteed {
+		return errQueueGuaranteedDrop
 	}
 	q.entries = slices.Delete(q.entries, idx, idx+1)
 	close(q.freed)

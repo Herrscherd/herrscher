@@ -2,6 +2,9 @@ package host
 
 import (
 	"errors"
+	"fmt"
+	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -43,7 +46,7 @@ func TestInputQueueKeepsAWakeupWhileMessagesRemain(t *testing.T) {
 	mustPush(t, q, inputFrame("un"))
 	mustPush(t, q, inputFrame("deux"))
 	<-q.wakeup()
-	q.take()
+	mustTake(t, q)
 	select {
 	case <-q.wakeup():
 	default:
@@ -89,7 +92,7 @@ func TestInputQueueRefusesEditAndDropOnceTheTurnHasTakenIt(t *testing.T) {
 	q := newInputQueue(4)
 	mustPush(t, q, inputFrame("pris"))
 	id := q.snapshot()[0].id
-	q.take()
+	mustTake(t, q)
 	if err := q.edit(id, "trop tard"); !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("edit after the take = %v, want errQueueNotWaiting", err)
 	}
@@ -98,15 +101,29 @@ func TestInputQueueRefusesEditAndDropOnceTheTurnHasTakenIt(t *testing.T) {
 	}
 }
 
-func TestInputQueueRefusesToDropACoordinatorSeed(t *testing.T) {
-	q := newInputQueue(4)
-	mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}})
-	id := q.snapshot()[0].id
-	if err := q.drop(id); !errors.Is(err, errQueueSeedDrop) {
-		t.Fatalf("drop of a seed = %v, want errQueueSeedDrop", err)
+func TestInputQueueRefusesToDropAGuaranteedMessage(t *testing.T) {
+	for _, who := range []string{authorSeed, authorHandoff} {
+		q := newInputQueue(4)
+		mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventInput, Who: who, Text: "tâche"}, guaranteed: true})
+		id := q.snapshot()[0].id
+		if err := q.drop(id); !errors.Is(err, errQueueGuaranteedDrop) {
+			t.Fatalf("drop of a guaranteed %s message = %v, want errQueueGuaranteedDrop", who, err)
+		}
+		if n := q.pending(); n != 1 {
+			t.Fatalf("the refused %s message left the queue with %d entries, want 1", who, n)
+		}
 	}
-	if n := q.pending(); n != 1 {
-		t.Fatalf("the refused seed left the queue with %d entries, want 1", n)
+}
+
+func TestInputQueueKeepsEditingAGuaranteedMessage(t *testing.T) {
+	q := newInputQueue(4)
+	mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: "avant"}, guaranteed: true})
+	id := q.snapshot()[0].id
+	if err := q.edit(id, "après"); err != nil {
+		t.Fatalf("edit of a guaranteed message: %v", err)
+	}
+	if got, ok := q.take(); !ok || got.ev.Text != "après" {
+		t.Fatalf("taken %q ok=%t, want the edited text", got.ev.Text, ok)
 	}
 }
 
@@ -120,18 +137,92 @@ func TestInputQueueListsOnlyMessages(t *testing.T) {
 	}
 }
 
-func TestInputQueueRefusesAPushWhenFullAndAcceptsAfterATake(t *testing.T) {
+func TestInputQueueRefusesAPushWhenFullAndKeepsItsMessages(t *testing.T) {
 	q := newInputQueue(1)
-	if !q.push(t.Context().Done(), inputFrame("un"), nil) {
-		t.Fatal("first push refused")
-	}
+	mustPush(t, q, inputFrame("un"))
 	expired := make(chan time.Time)
 	close(expired)
-	if q.push(t.Context().Done(), inputFrame("deux"), expired) {
-		t.Fatal("a push on a full queue succeeded: the bound is gone")
+	outcome := make(chan bool, 1)
+	go func() {
+		outcome <- q.push(t.Context().Done(), inputFrame("deux"), expired)
+	}()
+	select {
+	case room := <-outcome:
+		if room {
+			t.Fatal("a push on a full queue succeeded: the expired wait is ignored")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a push on a full queue with an expired wait never returned")
 	}
-	q.take()
-	if !q.push(t.Context().Done(), inputFrame("deux"), expired) {
-		t.Fatal("a push after the take was refused: the freed room is not seen")
+	if n := q.pending(); n != 1 {
+		t.Fatalf("pending after the refused push = %d, want 1", n)
 	}
+}
+
+func TestInputQueueAWaitingPusherIsReleasedByATake(t *testing.T) {
+	q := newInputQueue(1)
+	mustPush(t, q, inputFrame("premier"))
+	result := make(chan bool, 1)
+	go func() {
+		result <- q.push(t.Context().Done(), inputFrame("second"), nil)
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for q.parkedPushers() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the second push never parked on the full queue")
+		}
+		runtime.Gosched()
+	}
+	if got := mustTake(t, q); got.ev.Text != "premier" {
+		t.Fatalf("take = %q, want the first message", got.ev.Text)
+	}
+	select {
+	case room := <-result:
+		if !room {
+			t.Fatal("the parked push was refused although a take freed room")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the parked push was never released by the take")
+	}
+}
+
+func TestInputQueueEditAndTakeNeverMixAMessage(t *testing.T) {
+	const rounds = 2000
+	q := newInputQueue(rounds)
+	for idx := range rounds {
+		mustPush(t, q, inputFrame(fmt.Sprintf("v0-%d", idx)))
+	}
+	entries := q.snapshot()
+	edited := make([]bool, rounds)
+	var editing sync.WaitGroup
+	editing.Add(1)
+	go func() {
+		defer editing.Done()
+		for idx := range entries {
+			edited[idx] = q.edit(entries[idx].id, fmt.Sprintf("v1-%d", idx)) == nil
+		}
+	}()
+	taken := make([]string, rounds)
+	for idx := range rounds {
+		taken[idx] = mustTake(t, q).ev.Text
+	}
+	editing.Wait()
+	for idx := range rounds {
+		want := fmt.Sprintf("v0-%d", idx)
+		if edited[idx] {
+			want = fmt.Sprintf("v1-%d", idx)
+		}
+		if taken[idx] != want {
+			t.Fatalf("message %d was taken as %q, want %q: its edit and its take interleaved", idx, taken[idx], want)
+		}
+	}
+}
+
+func mustTake(t *testing.T, q *inputQueue) queued {
+	t.Helper()
+	got, ok := q.take()
+	if !ok {
+		t.Fatal("take found the queue empty")
+	}
+	return got
 }

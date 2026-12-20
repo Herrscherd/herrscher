@@ -93,7 +93,7 @@ func TestEmptyCompactRequestKeepsTheQueuedInstruction(t *testing.T) {
 	if want := "compaction de \"api\" déjà en file : fusionnée avec la demande en attente, la consigne en file est conservée"; out != want {
 		t.Fatalf("empty request reply = %q, want %q", out, want)
 	}
-	queue.take()
+	mustTake(t, queue)
 	if got := sessions.lookup("api").takeCompactInstruction(); got != "focus sur l'API" {
 		t.Fatalf("instruction after an empty request = %q, want the queued one kept", got)
 	}
@@ -118,7 +118,7 @@ func TestCompactRequestsForOneSessionAreMerged(t *testing.T) {
 	if n := queue.pending(); n != 1 {
 		t.Fatalf("queue holds %d compactions for one session, want 1", n)
 	}
-	queue.take()
+	mustTake(t, queue)
 	driver := sessions.lookup("api")
 	if got := driver.takeCompactInstruction(); got != "latest" {
 		t.Fatalf("instruction taken = %q, want the most recent one %q", got, "latest")

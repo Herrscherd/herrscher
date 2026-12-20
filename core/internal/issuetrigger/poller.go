@@ -140,7 +140,7 @@ func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, ta
 // ErrNotOffered reports that the trigger does not offer the issue to a session.
 var ErrNotOffered = errors.New("issue not offered to the trigger")
 
-// Offer claims issue for target when the trigger selects it and returns the function that opens its session.
+// Offer claims issue for target when the trigger selects it and returns the function that opens its session, which must be called: until it runs, the issue is skipped.
 func (p *Poller) Offer(target Target, issue contracts.Issue, texts []string) (func(context.Context) error, error) {
 	if issue.IsPullRequest || !Trusted(issue.Author) || !selects(target, issue, texts) {
 		return nil, ErrNotOffered
@@ -237,6 +237,10 @@ func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts
 }
 
 func (p *Poller) sessionBoundToIssue(repo string, entry state.TakenIssue) bool {
+	if entry.Incarnation == "" {
+		p.log.Warn("issue trigger: the session bearing this issue's name has no recorded identity, the issue is skipped", "repo", repo, "session", entry.Session)
+		return false
+	}
 	if entry.Incarnation != p.store.SessionIncarnation(entry.Session) {
 		p.log.Warn("issue trigger: a session of another context bears this issue's name, the issue is skipped", "repo", repo, "session", entry.Session)
 		return false
@@ -366,8 +370,7 @@ func (p *Poller) settledNumbers(record state.IssueTriggerState) map[int]bool {
 		switch {
 		case entry.Seeded || entry.Failures >= maxSeedFailures:
 			settled[entry.Number] = true
-		case entry.Incarnation == "" && p.store.SessionNamed(entry.Session):
-			p.log.Warn("issue trigger: the session bearing this issue's name has no recorded identity, the issue is skipped", "repo", record.Repo, "session", entry.Session)
+		case p.store.SessionNamed(entry.Session) && !p.sessionBoundToIssue(record.Repo, entry):
 			settled[entry.Number] = true
 		}
 	}

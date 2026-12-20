@@ -53,14 +53,11 @@ func (o *webhookOpenings) admit(claim func() (func(), error)) error {
 	if o.closed {
 		return issuewebhook.ErrUnavailable
 	}
-	open, err := claim()
-	if errors.Is(err, issuetrigger.ErrNotOffered) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	o.wg.Go(open)
+	o.wg.Go(func() {
+		if open, err := claim(); err == nil && open != nil {
+			open()
+		}
+	})
 	return nil
 }
 
@@ -97,7 +94,11 @@ func (r issueWebhookRoutes) dispatch(ctx context.Context, event issuewebhook.Eve
 		}
 		return r.opening.admit(func() (func(), error) {
 			run, err := r.poller.Offer(target, event.Issue, event.Texts)
+			if errors.Is(err, issuetrigger.ErrNotOffered) {
+				return nil, nil
+			}
 			if err != nil {
+				r.log.Warn("issue webhook: offer failed, the next read retries the issue", "repo", target.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
 				return nil, err
 			}
 			return func() { r.open(ctx, run, event) }, nil

@@ -990,3 +990,83 @@ func TestIdentityLessNamedEntriesDoNotUseUpTheBudget(t *testing.T) {
 		t.Fatalf("delivered %v: the identity-less entries took the budget, issue 64 was not opened", h.delivered)
 	}
 }
+
+func TestMismatchedIdentitiesDoNotUseUpTheBudget(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	repo := h.target.Repo.String()
+	for _, number := range []int{70, 71, 72} {
+		name := SessionName(h.target.Repo, number)
+		if _, err := h.store.ClaimIssue(repo, number, name); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.BindIssueSession(repo, number, "stale-incarnation"); err != nil {
+			t.Fatal(err)
+		}
+		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	}
+	h.forge.add(h.issue(74, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != SessionName(h.target.Repo, 74)+"|work on #74" {
+		t.Fatalf("delivered %v: the mismatched entries took the budget, issue 74 was not opened once", h.delivered)
+	}
+}
+
+func TestAFailedOfferReleasesItsMarkAndTheNextPollRetriesIt(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(81, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.creator.failNext = true
+	if err := open(context.Background()); !errors.Is(err, errCreate) {
+		t.Fatalf("open error = %v, want the create error", err)
+	}
+	h.poller.mu.Lock()
+	marks := len(h.poller.offering)
+	h.poller.mu.Unlock()
+	if marks != 0 {
+		t.Fatalf("offering marks = %d after a failed open, want none", marks)
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %v: the next poll must retry the issue after the failed offer", h.delivered)
+	}
+}
+
+func TestAPollHoldsTheLockWhileItDecidesAndDelivers(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	h.forge.add(h.issue(82, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	lockFree := false
+	h.duringSeed = func() {
+		h.duringSeed = nil
+		if h.poller.mu.TryLock() {
+			h.poller.mu.Unlock()
+			lockFree = true
+		}
+	}
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if lockFree {
+		t.Fatal("the poller lock was free during the decision and delivery of an issue: two polls could deliver it twice")
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %v, want the issue handed over once", h.delivered)
+	}
+}

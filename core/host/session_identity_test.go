@@ -53,7 +53,7 @@ func TestSessionOverviewCarriesTheHostBranchAndAccountOfEachSession(t *testing.T
 		branches:  &fakeWTC{},
 		partDir:   t.TempDir(),
 		sessions:  newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-		approvals: newApprovalTable(io.Discard),
+		approvals: newTestApprovalTable(io.Discard),
 		folds:     transcripts.NewCache(discardLogger()),
 		seen:      newSeenTable(time.Now()),
 	}

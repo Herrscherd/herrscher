@@ -14,7 +14,7 @@ import (
 func TestRemovedSessionDropsItsRefusal(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	var warnings bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withWarnings(&warnings))
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newTestApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withWarnings(&warnings))
 	for _, name := range []string{"gone", "archived"} {
 		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 			t.Fatal(err)

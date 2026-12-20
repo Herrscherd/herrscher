@@ -46,7 +46,7 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	warnings := &lockedBuffer{}
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), sessions, noConnectorVerbs, withWarnings(warnings))
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newTestApprovalTable(io.Discard), sessions, noConnectorVerbs, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = grace
 

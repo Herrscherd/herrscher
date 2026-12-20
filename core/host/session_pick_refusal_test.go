@@ -13,7 +13,7 @@ import (
 )
 
 func TestSessionPickRefusedByAnUnknownSessionReturnsTheChoiceRefusedNotice(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 
 	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))

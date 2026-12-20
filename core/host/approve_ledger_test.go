@@ -25,7 +25,7 @@ func pendingApprovalFor(table *approvalTable, answer chan approvalVerdict, deadl
 
 func TestSettleApprovalCountsAnAllow(t *testing.T) {
 	ledger := &countingLedger{}
-	table := newApprovalTable(io.Discard).withLedger(ledger)
+	table := newTestApprovalTable(io.Discard).withLedger(ledger)
 	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
 	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 		t.Fatal("an answer to a pending approval must be delivered")
@@ -37,7 +37,7 @@ func TestSettleApprovalCountsAnAllow(t *testing.T) {
 
 func TestSettleApprovalDoesNotCountADeny(t *testing.T) {
 	ledger := &countingLedger{}
-	table := newApprovalTable(io.Discard).withLedger(ledger)
+	table := newTestApprovalTable(io.Discard).withLedger(ledger)
 	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
 	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeDeny}) {
 		t.Fatal("a deny must be delivered")
@@ -60,7 +60,7 @@ func TestSettleApprovalDoesNotCountAnAnswerThatWasNotDelivered(t *testing.T) {
 	for name, setup := range cases {
 		t.Run(name, func(t *testing.T) {
 			ledger := &countingLedger{}
-			table := newApprovalTable(io.Discard).withLedger(ledger)
+			table := newTestApprovalTable(io.Discard).withLedger(ledger)
 			setup(table)
 			if settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 				t.Fatal("the answer must not be reported as delivered")
@@ -75,7 +75,7 @@ func TestSettleApprovalDoesNotCountAnAnswerThatWasNotDelivered(t *testing.T) {
 func TestSettleApprovalWarnsWhenTheGrantCannotBeCounted(t *testing.T) {
 	var warnings bytes.Buffer
 	ledger := &countingLedger{err: io.ErrShortWrite}
-	table := newApprovalTable(&warnings).withLedger(ledger).withMessages(newHostMessages(), testLanguage())
+	table := newTestApprovalTable(&warnings).withLedger(ledger).withMessages(newHostMessages(), testLanguage())
 	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
 	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 		t.Fatal("the answer is delivered even when the count fails")

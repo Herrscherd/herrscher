@@ -332,7 +332,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 }
 
 func TestPickRegistryRoutesToLiveSession(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	a := &fanRecorder{}
 	a.feed("ping")

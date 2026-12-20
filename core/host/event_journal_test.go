@@ -565,7 +565,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, sup, nil, partDir, reg, nil, newTestApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	events := newJournaledEventSocket(h.eventJournal())

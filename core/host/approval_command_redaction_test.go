@@ -16,7 +16,7 @@ func TestBashSecretNeverReachesTheStreamOrApproveList(t *testing.T) {
 	if got := streamSubject(req); strings.Contains(got, "hunter2") || !strings.Contains(got, "Bearer …") {
 		t.Fatalf("streamSubject = %q, want the bearer value masked", got)
 	}
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.m["p1"] = &pendingApproval{id: "p1", session: "s1", req: req, answer: make(chan approvalVerdict, 1)}
 	pending := pendingApprovals(approvals)
 	if len(pending) != 1 {
@@ -51,7 +51,7 @@ func TestBashSecretIsNeverRuledAlways(t *testing.T) {
 		t.Fatal("a command whose displayed form differs must not be ruled always")
 	}
 	var warn bytes.Buffer
-	newApprovalTable(&warn).addRule(req)
+	newTestApprovalTable(&warn).addRule(req)
 	if strings.Contains(warn.String(), "hunter2") {
 		t.Fatalf("the warning carries the value: %q", warn.String())
 	}

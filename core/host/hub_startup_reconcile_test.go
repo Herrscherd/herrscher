@@ -15,7 +15,7 @@ func TestStartupReconcileBridgesUnderTheDispatchLock(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "resumed", ChannelID: "c1", Incarnation: "resumed"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newTestApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	var dispatchFreeWhileBridging []bool

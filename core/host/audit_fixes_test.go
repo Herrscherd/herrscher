@@ -14,7 +14,7 @@ import (
 )
 
 func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	cases := []struct {
 		name     string
 		owner    string

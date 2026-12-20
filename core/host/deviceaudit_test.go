@@ -130,7 +130,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 	fixture.hub.deviceSpans = spans
 	fixture.hub.metrics = counts
 	fixture.hub.now = now
-	fixture.hub.approvals = newApprovalTable(io.Discard)
+	fixture.hub.approvals = newTestApprovalTable(io.Discard)
 	ctx, cancel := context.WithCancel(t.Context())
 	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", fixture.st, time.Now)
 	if err != nil {

@@ -111,7 +111,7 @@ func approvedSessionHub(t *testing.T) (*hub, *state.State, *approvalTable) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "other"}}, map[string]string{authz.SessionPrefix + "other": "steward"})
 	h := authzHubOver(t, st, productionRegistry(t))
 	h.selfRestarts = newSelfRestarts(st)
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	h.desk = hubDesk(st, approvals, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	return h, st, approvals
 }

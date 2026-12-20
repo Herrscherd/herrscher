@@ -18,7 +18,7 @@ func noticeCode(err error) contracts.Code {
 }
 
 func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
@@ -38,7 +38,7 @@ func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 }
 
 func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)

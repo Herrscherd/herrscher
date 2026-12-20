@@ -15,7 +15,7 @@ import (
 )
 
 func TestBuildRegistryWarnsOfAnInterruptedMCPChange(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -26,7 +26,7 @@ func TestBuildRegistryWarnsOfAnInterruptedMCPChange(t *testing.T) {
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	var warn bytes.Buffer
-	_, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: path, DefaultCmd: "banyan", Language: i18n.English, Warnings: &warn}, st, sup, "", nil, approvalTab, sessionTab)
+	_, _, err := buildTestRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: path, DefaultCmd: "banyan", Language: i18n.English, Warnings: &warn}, st, sup, "", nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

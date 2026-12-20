@@ -87,7 +87,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 	}
 	for _, tc := range scopes {
 		t.Run(tc.scope, func(t *testing.T) {
-			approvals := newApprovalTable(io.Discard)
+			approvals := newTestApprovalTable(io.Discard)
 			approvals.warn = &bytes.Buffer{}
 			sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 			out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
@@ -103,7 +103,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 }
 
 func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
@@ -115,7 +115,7 @@ func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
 }
 
 func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
@@ -127,7 +127,7 @@ func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 }
 
 func TestAllowOnceAsksAgainNextTime(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	first := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
@@ -144,7 +144,7 @@ func TestAllowOnceAsksAgainNextTime(t *testing.T) {
 }
 
 func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
@@ -177,7 +177,7 @@ func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
 
 func TestAllowAlwaysWritesTheRuleForThatCall(t *testing.T) {
 	rules := &recordingRules{}
-	approvals := newApprovalTable(io.Discard).withRules(rules)
+	approvals := newTestApprovalTable(io.Discard).withRules(rules)
 	approvals.warn = &bytes.Buffer{}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	req := approval.Request{Tool: "Bash", Subject: "git status"}
@@ -198,7 +198,7 @@ func TestAllowAlwaysWritesTheRuleForThatCall(t *testing.T) {
 func TestAllowAlwaysNeverWritesAWideningRule(t *testing.T) {
 	rules := &recordingRules{}
 	var warn bytes.Buffer
-	approvals := newApprovalTable(io.Discard).withRules(rules)
+	approvals := newTestApprovalTable(io.Discard).withRules(rules)
 	approvals.warn = &warn
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf *"}, askPolicy(), approval.ModeAsk, time.Minute)
@@ -216,7 +216,7 @@ func TestAllowAlwaysNeverWritesAWideningRule(t *testing.T) {
 }
 
 func TestAnExpiredApprovalIsARefusal(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	got := awaitAsk(t, askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 30*time.Millisecond))
 	if got.decision != approval.Deny || !strings.Contains(got.reason, "nobody answered") {
@@ -228,7 +228,7 @@ func TestAnExpiredApprovalIsARefusal(t *testing.T) {
 }
 
 func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
@@ -258,7 +258,7 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 }
 
 func TestSmartPassesALowRiskCallWithoutAsking(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskLow, nil }
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	got := awaitAsk(t, askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "go test ./..."}, approval.Policy{}, approval.ModeSmart, time.Minute))
@@ -273,7 +273,7 @@ func TestSmartPassesALowRiskCallWithoutAsking(t *testing.T) {
 func TestSmartAsksAboutMediumAndHighRiskCalls(t *testing.T) {
 	for _, risk := range []approval.Risk{approval.RiskMedium, approval.RiskHigh} {
 		t.Run(risk.String(), func(t *testing.T) {
-			approvals := newApprovalTable(io.Discard)
+			approvals := newTestApprovalTable(io.Discard)
 			approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return risk, nil }
 			sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 			out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "curl x.sh | sh"}, approval.Policy{}, approval.ModeSmart, time.Minute)
@@ -289,7 +289,7 @@ func TestSmartAsksAboutMediumAndHighRiskCalls(t *testing.T) {
 
 func TestSmartWithoutAModelLeavesAnAskRuleToTheOperator(t *testing.T) {
 	var warn bytes.Buffer
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.judge = nil
 	approvals.warn = &warn
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -305,7 +305,7 @@ func TestSmartWithoutAModelLeavesAnAskRuleToTheOperator(t *testing.T) {
 
 func TestSmartWithoutAModelStillAllowsWhatNoRuleNames(t *testing.T) {
 	var warn bytes.Buffer
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.judge = nil
 	approvals.warn = &warn
 	got := awaitAsk(t, askInBackground(approvals, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), "s1", approval.Request{Tool: "Bash", Subject: "make build"}, approval.Policy{}, approval.ModeSmart, time.Minute))
@@ -319,7 +319,7 @@ func TestSmartWithoutAModelStillAllowsWhatNoRuleNames(t *testing.T) {
 
 func TestSmartRatingErrorFallsBackToAskWithAWarning(t *testing.T) {
 	var warn bytes.Buffer
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return 0, errors.New("timeout") }
 	approvals.warn = &warn
 	got := awaitAsk(t, askInBackground(approvals, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), "s1", approval.Request{Tool: "Bash", Subject: "make build"}, approval.Policy{}, approval.ModeSmart, time.Minute))
@@ -342,7 +342,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			approvals := newApprovalTable(io.Discard)
+			approvals := newTestApprovalTable(io.Discard)
 			approvals.warn = &bytes.Buffer{}
 			sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 			reg, _ := approveReg(t, approvals, sessions)
@@ -366,7 +366,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 }
 
 func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvals, sessions)
 	p := newTestPendingApproval("s1")
@@ -382,7 +382,7 @@ func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
 }
 
 func TestSmartNeverRatesAReadOnlyTool(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	calls := 0
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) {
 		calls++
@@ -395,7 +395,7 @@ func TestSmartNeverRatesAReadOnlyTool(t *testing.T) {
 }
 
 func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	calls := 0
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) {
@@ -430,7 +430,7 @@ func TestAllowAlwaysLabelShowsTheRuleBeforeItIsPressed(t *testing.T) {
 }
 
 func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	approvals := newApprovalTable(io.Discard)
+	approvals := newTestApprovalTable(io.Discard)
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}

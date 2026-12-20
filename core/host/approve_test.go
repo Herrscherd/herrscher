@@ -39,7 +39,7 @@ func (m *menuGatewayFake) RouteMenu(_ context.Context, _, _, prompt, _ string, _
 }
 
 func TestAskApprovalAnswersWithoutAskingAnyone(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	pol := approval.Policy{{Decision: approval.Deny, Tool: "Bash", Pattern: "sudo*"}}
 	req := approval.Request{Tool: "Bash", Subject: "sudo rm"}
@@ -57,7 +57,7 @@ func TestAskApprovalAnswersWithoutAskingAnyone(t *testing.T) {
 
 func TestAskApprovalWaitsThenIsAnswered(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newTestApprovalTable(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}
 		req := approval.Request{Tool: "Bash", Subject: "git push origin master"}
@@ -80,7 +80,7 @@ func TestAskApprovalWaitsThenIsAnswered(t *testing.T) {
 }
 
 func TestAskApprovalTimesOutIntoADenial(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	pol := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 	req := approval.Request{Tool: "Bash", Subject: "git push"}
@@ -149,7 +149,7 @@ func fillApprovals(t *testing.T, approvalTab *approvalTable, sessionTab *session
 
 func TestOneSessionCannotFillTheRegistry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newTestApprovalTable(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		full := make([]string, 0, maxPendingPerSession)
 		for range maxPendingPerSession {
@@ -185,7 +185,7 @@ func TestOneSessionCannotFillTheRegistry(t *testing.T) {
 
 func TestTheRegistryIsBoundedAcrossSessions(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newTestApprovalTable(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		sessions := make([]string, 0, maxPendingApprovals)
 		for i := range maxPendingApprovals {
@@ -208,7 +208,7 @@ func TestTheRegistryIsBoundedAcrossSessions(t *testing.T) {
 }
 
 func TestATimedOutRequestFreesItsSlot(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	pol := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 	var reason string
@@ -228,7 +228,7 @@ func TestATimedOutRequestFreesItsSlot(t *testing.T) {
 }
 
 func TestAnswerApprovalUnknownID(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	if answerApproval(approvalTab, "nope", approval.Allow) {
 		t.Fatal("answering an unknown id must report false")
 	}
@@ -236,7 +236,7 @@ func TestAnswerApprovalUnknownID(t *testing.T) {
 
 func TestTwoSessionsWaitIndependently(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newTestApprovalTable(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 		got := make(chan string, 2)
@@ -347,7 +347,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 
 func TestPickRoutesApprovalValuesAwayFromTheBackend(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newTestApprovalTable(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 		done := make(chan approval.Decision, 1)
@@ -380,7 +380,7 @@ func TestAWaitEqualToItsBoundIsSilent(t *testing.T) {
 func assertWaitIsSilent(t *testing.T, wait, bound time.Duration) {
 	t.Helper()
 	var warnings bytes.Buffer
-	approvalTab := newApprovalTable(&warnings)
+	approvalTab := newTestApprovalTable(&warnings)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ask := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 
@@ -393,7 +393,7 @@ func assertWaitIsSilent(t *testing.T, wait, bound time.Duration) {
 func TestAWaitBeyondItsBoundIsCutAndSaysSo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var warnings bytes.Buffer
-		approvalTab := newApprovalTable(&warnings)
+		approvalTab := newTestApprovalTable(&warnings)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		ask := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 		configured := 20 * time.Minute
@@ -422,7 +422,7 @@ func awaitPending(t *testing.T, tab *approvalTable, want int) []PendingApproval 
 
 func TestADeviceVerbFromAShellWaitsForAPersonEvenWhenARuleAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newTestApprovalTable(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		pol := approval.Policy{{Decision: approval.Allow, Tool: "Bash", Pattern: "herrscher device*"}}
 		req := approval.Request{Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}

@@ -470,6 +470,241 @@ decide	worktree delete-branch	writes=true	anonymous=refuse:no-principal	none=ok	
 decide	worktree list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	worktree prune-merged	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:no-level	viewer=refuse:no-level	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	watch	declared-owner-unlinked=true
+human	account	bare=false	with-default=false
+human	agent create	bare=false	with-default=false
+human	agent delete	bare=false	with-default=false
+human	agent list	bare=false	with-default=false
+human	agent rename	bare=false	with-default=false
+human	agent set-account	bare=false	with-default=false
+human	agent set-avatar	bare=false	with-default=false
+human	agent set-budget	bare=false	with-default=false
+human	agent set-color	bare=false	with-default=false
+human	agent set-default	bare=false	with-default=false
+human	agent set-description	bare=false	with-default=false
+human	agent set-fallback	bare=false	with-default=false
+human	agent set-host	bare=false	with-default=false
+human	agent set-language	bare=false	with-default=false
+human	agent set-memory-budget	bare=false	with-default=false
+human	agent set-model	bare=false	with-default=false
+human	agent set-reply	bare=false	with-default=false
+human	agent set-soul	bare=false	with-default=false
+human	agent set-tags	bare=false	with-default=false
+human	agent show	bare=false	with-default=false
+human	approve allow	bare=true	with-default=true
+human	approve ask	bare=false	with-default=false
+human	approve defaults	bare=false	with-default=false
+human	approve deny	bare=false	with-default=false
+human	approve granted	bare=false	with-default=false
+human	approve list	bare=false	with-default=false
+human	approve mode	bare=true	with-default=true
+human	approve rule	bare=true	with-default=true
+human	approve rules	bare=false	with-default=false
+human	attach	bare=false	with-default=false
+human	commands	bare=false	with-default=false
+human	condense	bare=false	with-default=false
+human	config get	bare=false	with-default=false
+human	config set	bare=false	with-default=false
+human	config unset	bare=false	with-default=false
+human	connect login	bare=false	with-default=false
+human	connect logout	bare=false	with-default=false
+human	connect status	bare=false	with-default=false
+human	connection add	bare=true	with-default=true
+human	connection default	bare=true	with-default=true
+human	connection list	bare=false	with-default=false
+human	connection log	bare=false	with-default=false
+human	connection move	bare=false	with-default=false
+human	connection remove	bare=true	with-default=true
+human	connection request	bare=false	with-default=false
+human	connection revoke	bare=false	with-default=false
+human	connection share	bare=false	with-default=false
+human	connection unshare	bare=false	with-default=false
+human	device approve	bare=true	with-default=true
+human	device deny	bare=true	with-default=true
+human	device list	bare=false	with-default=false
+human	device pair	bare=true	with-default=true
+human	device revoke	bare=true	with-default=true
+human	env get	bare=false	with-default=false
+human	env request	bare=false	with-default=false
+human	env set	bare=false	with-default=false
+human	env unset	bare=false	with-default=false
+human	forge issues	bare=false	with-default=false
+human	forge pulls	bare=false	with-default=false
+human	health	bare=false	with-default=false
+human	host add	bare=false	with-default=false
+human	host check	bare=false	with-default=false
+human	host discover	bare=false	with-default=false
+human	host list	bare=false	with-default=false
+human	host provision	bare=false	with-default=false
+human	host rm	bare=false	with-default=false
+human	host set	bare=false	with-default=false
+human	host trust	bare=true	with-default=true
+human	install	bare=false	with-default=false
+human	mcp add	bare=true	with-default=true
+human	mcp connect	bare=false	with-default=false
+human	mcp disable	bare=true	with-default=true
+human	mcp enable	bare=true	with-default=true
+human	mcp header	bare=false	with-default=false
+human	mcp import	bare=true	with-default=true
+human	mcp list	bare=false	with-default=false
+human	mcp remove	bare=true	with-default=true
+human	mcp restart	bare=true	with-default=true
+human	mcp rule	bare=true	with-default=true
+human	mcp weight	bare=false	with-default=false
+human	memory forget	bare=false	with-default=false
+human	memory locate	bare=false	with-default=false
+human	memory record	bare=false	with-default=false
+human	memory search	bare=false	with-default=false
+human	memory unlink	bare=false	with-default=false
+human	models list	bare=false	with-default=false
+human	models refresh	bare=false	with-default=false
+human	org create	bare=false	with-default=false
+human	org invite	bare=false	with-default=false
+human	org join	bare=false	with-default=false
+human	org leave	bare=false	with-default=false
+human	org members	bare=false	with-default=false
+human	org remove	bare=false	with-default=false
+human	org usage	bare=false	with-default=false
+human	person add	bare=true	with-default=true
+human	person link	bare=true	with-default=true
+human	person list	bare=false	with-default=false
+human	plugin add	bare=false	with-default=true
+human	plugin list	bare=false	with-default=false
+human	plugin rm	bare=false	with-default=false
+human	project abbrev-clear	bare=false	with-default=false
+human	project abbrev-set	bare=false	with-default=false
+human	project add	bare=false	with-default=true
+human	project create	bare=false	with-default=false
+human	project element	bare=false	with-default=false
+human	project host-add	bare=false	with-default=false
+human	project invite	bare=false	with-default=false
+human	project invite-revoke	bare=false	with-default=false
+human	project join	bare=false	with-default=false
+human	project list	bare=false	with-default=false
+human	project remove	bare=false	with-default=false
+human	project repo-add	bare=false	with-default=false
+human	project repo-remove	bare=false	with-default=false
+human	project role	bare=false	with-default=false
+human	project show	bare=false	with-default=false
+human	project visibility	bare=false	with-default=false
+human	proxy	bare=false	with-default=false
+human	role grant	bare=true	with-default=true
+human	role list	bare=false	with-default=false
+human	role map add	bare=false	with-default=false
+human	role map list	bare=false	with-default=false
+human	role map remove	bare=false	with-default=false
+human	role revoke	bare=true	with-default=true
+human	role show	bare=false	with-default=false
+human	routes	bare=false	with-default=false
+human	schedule add	bare=false	with-default=true
+human	schedule list	bare=false	with-default=false
+human	schedule pause	bare=false	with-default=false
+human	schedule resume	bare=false	with-default=false
+human	schedule rm	bare=false	with-default=false
+human	schedule run	bare=false	with-default=false
+human	service restart	bare=false	with-default=false
+human	service update	bare=false	with-default=false
+human	session accounts	bare=false	with-default=false
+human	session archive	bare=false	with-default=false
+human	session changes	bare=false	with-default=false
+human	session checkpoints	bare=false	with-default=false
+human	session close	bare=false	with-default=false
+human	session commit	bare=false	with-default=false
+human	session commits	bare=false	with-default=false
+human	session compact	bare=false	with-default=false
+human	session context	bare=false	with-default=false
+human	session create	bare=false	with-default=false
+human	session delegate	bare=false	with-default=false
+human	session done	bare=false	with-default=false
+human	session end	bare=false	with-default=false
+human	session fanout	bare=false	with-default=false
+human	session follow	bare=false	with-default=false
+human	session fork	bare=false	with-default=false
+human	session gateways	bare=false	with-default=false
+human	session get-mode	bare=false	with-default=false
+human	session git	bare=false	with-default=false
+human	session handoff	bare=false	with-default=false
+human	session history	bare=false	with-default=false
+human	session info	bare=false	with-default=false
+human	session interrupt	bare=false	with-default=false
+human	session issue comment	bare=false	with-default=false
+human	session issue list	bare=false	with-default=false
+human	session issue open	bare=false	with-default=false
+human	session issue show	bare=false	with-default=false
+human	session lang	bare=false	with-default=false
+human	session list	bare=false	with-default=false
+human	session log	bare=false	with-default=false
+human	session merge	bare=false	with-default=false
+human	session move	bare=false	with-default=false
+human	session open-project	bare=false	with-default=false
+human	session overview	bare=false	with-default=false
+human	session pick	bare=false	with-default=false
+human	session pr approve	bare=false	with-default=false
+human	session pr checks	bare=false	with-default=false
+human	session pr comment-line	bare=false	with-default=false
+human	session pr comments	bare=false	with-default=false
+human	session pr merge	bare=false	with-default=false
+human	session pr open	bare=false	with-default=false
+human	session pr ready	bare=false	with-default=false
+human	session pr reply	bare=false	with-default=false
+human	session pr request-changes	bare=false	with-default=false
+human	session pr resolve	bare=false	with-default=false
+human	session pr show	bare=false	with-default=false
+human	session pr status	bare=false	with-default=false
+human	session push	bare=false	with-default=false
+human	session relay	bare=false	with-default=false
+human	session rename	bare=false	with-default=false
+human	session resume	bare=false	with-default=false
+human	session revert	bare=false	with-default=false
+human	session rewind	bare=false	with-default=false
+human	session route	bare=false	with-default=false
+human	session scrollback	bare=false	with-default=false
+human	session seal	bare=false	with-default=false
+human	session seed	bare=false	with-default=false
+human	session seen	bare=false	with-default=false
+human	session send	bare=false	with-default=false
+human	session set-account	bare=false	with-default=false
+human	session set-budget	bare=false	with-default=false
+human	session set-compact	bare=false	with-default=false
+human	session set-mode	bare=true	with-default=true
+human	session set-project	bare=false	with-default=false
+human	session set-title	bare=false	with-default=false
+human	session shell	bare=false	with-default=false
+human	session switch	bare=false	with-default=false
+human	session undo	bare=false	with-default=false
+human	session unfollow	bare=false	with-default=false
+human	session watch	bare=false	with-default=false
+human	session who	bare=false	with-default=false
+human	set home	bare=false	with-default=false
+human	set lang	bare=false	with-default=false
+human	set source	bare=false	with-default=false
+human	settings describe	bare=false	with-default=false
+human	settings get	bare=false	with-default=false
+human	settings set	bare=false	with-default=false
+human	setup	bare=false	with-default=false
+human	setup check	bare=false	with-default=false
+human	skill list	bare=false	with-default=false
+human	ui apps delete	bare=false	with-default=false
+human	ui apps get	bare=false	with-default=false
+human	ui apps list	bare=false	with-default=false
+human	ui apps set	bare=false	with-default=false
+human	ui catalog	bare=false	with-default=false
+human	ui contributions	bare=false	with-default=false
+human	ui prefs get	bare=false	with-default=false
+human	ui prefs reset	bare=false	with-default=false
+human	ui prefs set	bare=false	with-default=false
+human	update	bare=false	with-default=false
+human	usage	bare=false	with-default=false
+human	vault export	bare=true	with-default=true
+human	vault list	bare=false	with-default=false
+human	vault rm	bare=true	with-default=true
+human	vault rotate	bare=true	with-default=true
+human	vault set	bare=true	with-default=true
+human	whoami	bare=false	with-default=false
+human	worktree attach	bare=false	with-default=false
+human	worktree branches	bare=false	with-default=false
+human	worktree delete-branch	bare=false	with-default=false
+human	worktree list	bare=false	with-default=false
+human	worktree prune-merged	bare=false	with-default=false
 describe	none	no role: herrscher decides nothing, and the gateway's own rules stand alone
 describe	owner	runs everything
 describe	operator	runs everything | never runs device approve, mcp add, mcp disable, mcp enable, mcp import, mcp remove, mcp restart, mcp rule, role grant, role list, role revoke, role show, settings set, vault export, vault list, vault rm, vault rotate and vault set

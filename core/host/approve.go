@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -109,9 +110,10 @@ type approvalTable struct {
 	warn     io.Writer
 	messages *hostMessages
 	lang     languageSource
+	reg      *cli.Registry
 }
 
-func newApprovalTable(warn io.Writer) *approvalTable {
+func newApprovalTable(warn io.Writer, reg *cli.Registry) *approvalTable {
 	messages := newHostMessages()
 	return &approvalTable{
 		m:        make(map[string]*pendingApproval),
@@ -119,6 +121,7 @@ func newApprovalTable(warn io.Writer) *approvalTable {
 		warn:     warningWriter(warn),
 		messages: messages,
 		lang:     fixedLanguageSource(i18n.English),
+		reg:      reg,
 	}
 }
 

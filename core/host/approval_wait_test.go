@@ -15,7 +15,7 @@ import (
 
 func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 	t.Helper()
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newTestApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	_, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {

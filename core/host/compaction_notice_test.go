@@ -269,7 +269,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTable(io.Discard),
+		newTestApprovalTable(io.Discard),
 		sessions,
 		noConnectorVerbs,
 	)

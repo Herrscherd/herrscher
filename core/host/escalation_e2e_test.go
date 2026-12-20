@@ -30,6 +30,7 @@ type escalationRig struct {
 	socket    string
 	envFile   string
 	events    *eventLog
+	hub       *hub
 }
 
 type eventLog struct {
@@ -98,7 +99,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
-	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events}
+	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events, hub: h}
 }
 
 func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
@@ -421,5 +422,39 @@ func mountProbeVerb(t *testing.T, reg *cli.Registry) {
 	}
 	if len(failures) > 0 {
 		t.Fatal(failures)
+	}
+}
+
+func TestASessionAllowRemembersTheVerbForTheNextCall(t *testing.T) {
+	rig := newEscalationRigOn(t, func(string, contracts.Event) {})
+	argv := []string{"probe", "verb", "--rule", "allow Read(*)"}
+	done := rig.dispatchAsync(t, argv)
+
+	pending := onlyPending(t, rig.approvals)
+	request, found := rig.approvals.requestOf(pending.ID)
+	if !found {
+		t.Fatal("the pending question has no request to remember")
+	}
+	if _, err := rig.hub.reg.Dispatch(WithLocalOperator(t.Context()), []string{"approve", "allow", pending.ID, "--session", "s1"}); err != nil {
+		t.Fatalf("approve allow --session s1: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("the allowed verb failed: %v", err)
+	}
+	if !rig.sessions.remembers("s1", request) {
+		t.Fatal("an allow in the session scope did not remember the verb for s1")
+	}
+
+	again := rig.dispatchAsync(t, argv)
+	select {
+	case err := <-again:
+		if err != nil {
+			t.Fatalf("the remembered verb was refused on its next call: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the remembered verb asked again instead of running on its next call")
+	}
+	if waiting := pendingApprovals(rig.approvals); len(waiting) != 0 {
+		t.Fatalf("the next call left %d questions pending, want none", len(waiting))
 	}
 }

@@ -60,6 +60,14 @@ func TestMountedVerbsNeedAPersonThroughTheTreeOnTheRealPath(t *testing.T) {
 		{"herrscher project add --default", false},
 		{"herrscher schedule add --default", false},
 		{"herrscher plugin add --default", false},
+		{"herrscher health grant", false},
+		{"herrscher commands grant", false},
+		{"herrscher routes grant", false},
+		{"herrscher usage grant", false},
+		{"herrscher whoami grant", false},
+		{"herrscher device list; herrscher vault set x", true},
+		{"herrscher \"vault\" set x", true},
+		{"herrscher vault \\\nset x", true},
 	}
 	for _, tc := range cases {
 		req := approval.Request{Tool: "Bash", Subject: tc.subject}
@@ -91,6 +99,19 @@ func TestUnmountedVerbsStayHumanWithTheMountedTree(t *testing.T) {
 	} {
 		if approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: subject}, reg.Index()) {
 			t.Errorf("%q must stay under the rules", subject)
+		}
+	}
+}
+
+func TestAFlagBeforeTheFamilyNeverRunsALeaf(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, argv := range [][]string{
+		{"--json", "vault", "set", "x"},
+		{"vault", "--json", "set", "x"},
+		{"--", "vault", "set", "x"},
+	} {
+		if _, err := reg.Dispatch(t.Context(), argv); err == nil {
+			t.Errorf("%q ran a leaf: a flag before the family would escape the tree", argv)
 		}
 	}
 }

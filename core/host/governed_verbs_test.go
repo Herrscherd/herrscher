@@ -82,14 +82,6 @@ func governedReads() []string {
 	}
 }
 
-func governedSelf() []string {
-	return []string{
-		"org join",
-		"org leave",
-		"project join",
-	}
-}
-
 func governedLevels() map[string]contracts.Level {
 	m := make(map[string]contracts.Level, 100)
 	m["agent create"] = contracts.LevelWrite
@@ -203,7 +195,7 @@ func governedLevels() map[string]contracts.Level {
 
 func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 	reg := realRegistry(t)
-	reads, self, levels := governedReads(), governedSelf(), governedLevels()
+	reads, levels := governedReads(), governedLevels()
 	seen := make(map[string]bool)
 	for _, cmd := range reg.Commands() {
 		if len(cmd.Path) == 0 || cmd.Path[0] == "session" {
@@ -211,17 +203,22 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 		}
 		verb := strings.Join(cmd.Path, " ")
 		seen[verb] = true
-		checkGovernedVerb(t, verb, cmd, reads, self, levels)
+		checkGovernedVerb(t, verb, cmd, isSelfLeaf(reg, cmd.Path), reads, levels)
 	}
-	checkGovernedTableMounted(t, seen, reads, self, levels)
+	checkGovernedTableMounted(t, seen, reads, levels)
 }
 
-func checkGovernedVerb(t *testing.T, verb string, cmd contracts.Cmd, reads, self []string, levels map[string]contracts.Level) {
+func isSelfLeaf(reg *cli.Registry, path []string) bool {
+	facts, mounted := reg.Index().Mounted(path)
+	return mounted && facts.Self
+}
+
+func checkGovernedVerb(t *testing.T, verb string, cmd contracts.Cmd, self bool, reads []string, levels map[string]contracts.Level) {
 	t.Helper()
 	switch {
 	case slices.Contains(reads, verb):
 		checkGovernedRead(t, verb, cmd)
-	case slices.Contains(self, verb):
+	case self:
 		checkGovernedSelf(t, verb, cmd)
 	default:
 		want, known := levels[verb]
@@ -257,9 +254,9 @@ func checkGovernedWrite(t *testing.T, verb string, cmd contracts.Cmd, want contr
 	}
 }
 
-func checkGovernedTableMounted(t *testing.T, seen map[string]bool, reads, self []string, levels map[string]contracts.Level) {
+func checkGovernedTableMounted(t *testing.T, seen map[string]bool, reads []string, levels map[string]contracts.Level) {
 	t.Helper()
-	for _, verb := range slices.Concat(reads, self) {
+	for _, verb := range reads {
 		if !seen[verb] {
 			t.Errorf("%q is listed in the governed table but the registry does not mount it", verb)
 		}

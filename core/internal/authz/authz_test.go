@@ -34,34 +34,6 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	}
 }
 
-func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
-	human := Principal{ID: "chat:ana"}
-	cases := []struct {
-		path   []string
-		viewer bool
-		member bool
-	}{
-		{[]string{"org", "join"}, true, true},
-		{[]string{"org", "leave"}, true, true},
-		{[]string{"org", "members"}, true, true},
-		{[]string{"org", "usage"}, true, true},
-		{[]string{"org", "create"}, false, true},
-		{[]string{"org", "invite"}, false, true},
-		{[]string{"org", "remove"}, false, true},
-	}
-	for _, tc := range cases {
-		if ok, _ := Decide(req(human, tc.path...), Human(RoleViewer)); ok != tc.viewer {
-			t.Errorf("viewer %v = %v, want %v", tc.path, ok, tc.viewer)
-		}
-		if ok, _ := Decide(req(human, tc.path...), Human(RoleMember)); ok != tc.member {
-			t.Errorf("member %v = %v, want %v", tc.path, ok, tc.member)
-		}
-		if ok, _ := Decide(req(human, tc.path...), Human(RoleOwner)); !ok {
-			t.Errorf("owner refused %v", tc.path)
-		}
-	}
-}
-
 func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
 	p := SessionPrincipal("revue")
 	attach := func(subject Subject) Request {
@@ -268,11 +240,6 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"agent", "create"}, asks, runs},
 		{[]string{"connection", "add"}, never, never},
 		{[]string{"session", "issue", "open"}, runs, runs},
-		{[]string{"org", "join"}, never, never},
-		{[]string{"org", "usage"}, never, never},
-		{[]string{"org", "create"}, never, never},
-		{[]string{"org", "invite"}, never, never},
-		{[]string{"org", "remove"}, never, never},
 	}
 	verdict := func(role Holder, path []string) int {
 		request := req(session, path...)

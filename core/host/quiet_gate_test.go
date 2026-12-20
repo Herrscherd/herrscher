@@ -146,12 +146,17 @@ func TestQuietWindowHoldsCompactionNoticesOnTheGateway(t *testing.T) {
 }
 
 func TestQuietWindowHoldsRelayedNoticesOnTheGateway(t *testing.T) {
-	_, driver := quietDriver(t, windowAroundNoon(), newNoticeGateway())
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
 
 	driver.relayToGateways(contracts.Event{T: eventwire.EventProject, Notice: &notice})
-	if held := len(driver.relays); held != 0 {
-		t.Fatalf("%d relayed events carrying a notice during the quiet window, want none", held)
+	driver.relayEvent(t.Context(), <-driver.relays)
+	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
+		t.Fatalf("during the quiet window the gateway got %+v, want the state without the notice", gateway.events)
+	}
+	if held := len(driver.held.relays); held != 1 {
+		t.Fatalf("%d relayed notices held for the end of the quiet window, want one", held)
 	}
 }
 
@@ -205,8 +210,8 @@ func TestQuietWindowHoldsARelayedNoticeQueuedBeforeTheWindow(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
 	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true})
-	if len(gateway.events) != 0 {
-		t.Fatalf("a relayed notice queued before the window was emitted during it: %v", gateway.events)
+	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
+		t.Fatalf("a relayed notice queued before the window reached the gateway during it as %v, want the state without the notice", gateway.events)
 	}
 }
 
@@ -290,8 +295,8 @@ func TestQuietWindowHoldsAFallbackRelayCarryingANotice(t *testing.T) {
 
 	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventCompactionFailed, Value: "fallback"}, bypassElsewhere: true, notice: &notice})
 
-	if len(gateway.events) != 0 {
-		t.Fatalf("a fallback relay carrying a notice was emitted during the quiet window: %v", gateway.events)
+	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
+		t.Fatalf("a fallback relay carrying a notice reached the gateway during the quiet window as %v, want the state without the notice", gateway.events)
 	}
 }
 

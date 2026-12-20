@@ -87,14 +87,16 @@ func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 	}
 }
 
-func TestApproveAllowReconcilesAndAskDoesNotHoldTheDispatchLock(t *testing.T) {
+func TestApproveAllowDenyAndAskDoNotHoldTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
 		t.Fatal(err)
 	}
 	h := &hub{reg: reg}
-	if !h.reconciles([]string{nsApprove, verbAllow}) {
-		t.Fatal("approve allow does not reconcile through the tree")
+	for _, verb := range []string{verbAllow, verbDeny} {
+		if h.reconciles([]string{nsApprove, verb}) {
+			t.Fatalf("approve %s reconciles: an answer must not wait behind a long command", verb)
+		}
 	}
 	if h.reconciles([]string{nsApprove, "ask"}) {
 		t.Fatal("approve ask reconciles: it would hold the dispatch lock for the whole wait for an answer")

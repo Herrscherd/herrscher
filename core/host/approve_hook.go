@@ -165,7 +165,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	target := func() string {
 		return commandSocketTargetFrom(layout, func() string { return served })
 	}
-	return runPermissionHook(ctx, owner, stdin, out, errOut, target, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
+	return runPermissionHook(ctx, owner, stdin, out, errOut, target, approveAskBound(), func(c context.Context, argv []string) (string, bool, error) {
 		return dispatchToOperatorDaemon(c, owner.owner, layout, target(), argv)
 	}, rtkRewriter(options.RTK))
 }

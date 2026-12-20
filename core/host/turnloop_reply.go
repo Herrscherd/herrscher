@@ -104,8 +104,11 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	d.tapEvent(d.stamp(shown))
 	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
 		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
-		if !d.quiet.holdsEvent(event) && (!hostText || !d.quiet.active()) {
-			d.emitToGateway(ctx, index, gateway, d.stamp(d.gatewayReply(event, files, canSend)))
+		reply := d.gatewayReply(event, files, canSend)
+		if d.quiet.holdsEvent(event) || (hostText && d.quiet.active()) {
+			d.holdAndEmitState(ctx, relayedEvent{index: index, gateway: gateway, event: reply})
+		} else {
+			d.emitToGateway(ctx, index, gateway, d.stamp(reply))
 		}
 		if canSend {
 			d.sendReplyFiles(ctx, index, gateway, sender, files.Files)

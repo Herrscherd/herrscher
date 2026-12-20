@@ -161,6 +161,7 @@ type noticeDelivery struct {
 	gateway   contracts.GatewaySet
 	fallback  func() contracts.Event
 	agreement bool
+	released  bool
 }
 
 type relayedEvent struct {
@@ -169,6 +170,7 @@ type relayedEvent struct {
 	event           contracts.Event
 	bypassElsewhere bool
 	notice          *contracts.Notice
+	released        bool
 }
 
 func (d *sessionDriver) notifyGateways(notice contracts.Notice, fallback func() contracts.Event) {
@@ -233,6 +235,7 @@ const (
 
 func (d *sessionDriver) sendNoticeDelivery(delivery noticeDelivery) noticeSend {
 	if d.quiet.holds(delivery.notice, delivery.agreement) {
+		d.holdNotice(delivery)
 		return noticeHeld
 	}
 	select {
@@ -256,7 +259,8 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
-	if d.quiet.holds(delivery.notice, delivery.agreement) {
+	if !delivery.released && d.quiet.holds(delivery.notice, delivery.agreement) {
+		d.holdNotice(delivery)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), noticeTimeout)
@@ -281,9 +285,6 @@ func (d *sessionDriver) relayNotice(parent context.Context, relay relayedEvent) 
 }
 
 func (d *sessionDriver) relayToGateways(event contracts.Event) {
-	if d.quiet.holdsEvent(event) {
-		return
-	}
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
 		if gateway.Gateway == nil {
 			return
@@ -301,7 +302,7 @@ func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
 	if d.saidElsewhere && !relay.bypassElsewhere {
 		return
 	}
-	if d.quiet.holdsEvent(relay.event) || (relay.notice != nil && d.quiet.holds(*relay.notice, false)) {
+	if !relay.released && d.heldRelay(ctx, relay) {
 		return
 	}
 	d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(relay.event))

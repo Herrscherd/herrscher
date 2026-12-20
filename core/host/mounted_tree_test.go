@@ -40,7 +40,7 @@ func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
 
 func TestOnlyMCPWeightAndApproveAskSkipTheReconciliationAmongTheMountedLeaves(t *testing.T) {
 	reg := productionRegistry(t)
-	unreconciled := [][]string{{nsMCP, verbWeight}, {nsApprove, "ask"}}
+	unreconciled := [][]string{{nsMCP, verbWeight}, {nsApprove, "ask"}, {nsApprove, verbAllow}, {nsApprove, verbDeny}}
 	mounted := 0
 	for _, cmd := range reg.Commands() {
 		facts, ok := reg.Index().Mounted(cmd.Path)
@@ -50,7 +50,7 @@ func TestOnlyMCPWeightAndApproveAskSkipTheReconciliationAmongTheMountedLeaves(t 
 		mounted++
 		skips := slices.ContainsFunc(unreconciled, func(path []string) bool { return slices.Equal(cmd.Path, path) })
 		if want := !skips; facts.Reconciled != want {
-			t.Errorf("%v reconciles = %v, want %v: only mcp weight and approve ask skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
+			t.Errorf("%v reconciles = %v, want %v: only mcp weight and the approve answers and ask skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
 		}
 	}
 	if mounted == 0 {

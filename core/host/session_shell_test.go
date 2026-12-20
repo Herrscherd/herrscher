@@ -136,8 +136,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	}
 	approvals := newApprovalTable(io.Discard)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	h := approveAuthzHub(t, st)
-	h.approvals = approvals
+	h := approveAuthzHubOn(t, st, approvals)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()

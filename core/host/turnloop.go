@@ -67,6 +67,7 @@ type sessionSink struct {
 }
 
 type sessionDriver struct {
+	held          heldTexts
 	name          string
 	renewLease    func(session string)
 	incarnation   string

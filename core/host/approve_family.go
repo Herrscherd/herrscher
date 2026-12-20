@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"io"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -40,11 +41,11 @@ func (f approveFamily) node() (contracts.FamilyNode, error) {
 		contracts.Leaf(name("granted"), contracts.EffectRead, approveGrantedRun(f.store)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(name("rules"), contracts.EffectRead, approveRulesRun(f.cliMessages, f.lang, f.store)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).SessionParam(paramSession),
-		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(f.cliMessages, f.lang, f.approvals, f.store, f.sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
+		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(f.cliMessages, f.lang, f.approvals, f.store, f.sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).Reconciled(false).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			Param(paramSession, clitext.CmdParamApproveAllowSession, false).
 			Param("always", clitext.CmdParamApproveAllowAlways, false),
-		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(f.cliMessages, f.lang, f.approvals, f.store, f.sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
+		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(f.cliMessages, f.lang, f.approvals, f.store, f.sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).Reconciled(false).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false),
 		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(f.cliMessages, f.lang, f.store)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).
@@ -65,7 +66,7 @@ func (f approveFamily) node() (contracts.FamilyNode, error) {
 			ValueParam(flagFrom, clitext.CmdParamApproveQuietFrom, false).
 			ValueParam(flagTo, clitext.CmdParamApproveQuietTo, false).
 			ValueParam(flagRemind, clitext.CmdParamApproveQuietRemind, false),
-		contracts.Leaf(name("ask"), contracts.EffectSend, approveAskRun(f.desk)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(approveResource).Bound(state.MaxApprovalWait).Daemon(contracts.DaemonRequired).Announced(false).Reconciled(false).
+		contracts.Leaf(name("ask"), contracts.EffectSend, approveAskRun(f.desk)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(approveResource).Bound(approveAskBound()).Daemon(contracts.DaemonRequired).Announced(false).Reconciled(false).
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).SessionParam(paramSession).
 			ValueParam("tool", clitext.CmdParamApproveAskTool, true).
 			ValueParam("subject", clitext.CmdParamApproveAskSubject, false).CommandLine(),
@@ -75,4 +76,8 @@ func (f approveFamily) node() (contracts.FamilyNode, error) {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
+}
+
+func approveAskBound() time.Duration {
+	return HookAnswerWait()
 }

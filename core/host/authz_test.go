@@ -459,18 +459,24 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDevice
 
 func approveAuthzHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
+	return approveAuthzHubOn(t, st, newApprovalTable(io.Discard))
+}
+
+func approveAuthzHubOn(t *testing.T, st *state.State, approvals *approvalTable) *hub {
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}); err != nil {
+	if err := mountApproveFamily(reg, approveFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), approvals: approvals}); err != nil {
 		t.Fatal(err)
 	}
-	return authzHubOver(t, st, reg)
+	h := authzHubOver(t, st, reg)
+	h.approvals = approvals
+	return h
 }
 
 func answerHub(t *testing.T, roles map[string]string, pending map[string]approval.Request) *hub {
 	t.Helper()
 	st := authzState(t, nil, roles)
 	h := approveAuthzHub(t, st)
-	h.approvals = newApprovalTable(io.Discard)
 	for id, request := range pending {
 		h.approvals.m[id] = &pendingApproval{id: id, req: request, answer: make(chan approvalVerdict, 1), deadline: time.Now().Add(time.Hour)}
 	}

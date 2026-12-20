@@ -278,12 +278,30 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 	}
 
 	if !h.reconciles(args) || h.connectors.isAdd(args) {
-		return h.reg.Dispatch(ctx, args)
+		return h.dispatchUnreconciled(ctx, args)
 	}
 
 	return h.reconciling(ctx, h.reg.DeclaredBound(args), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Dispatch(runCtx, args)
 	})
+}
+
+func (h *hub) dispatchUnreconciled(ctx context.Context, args []string) (contracts.Result, error) {
+	runCtx, cancel := withDeclaredBound(ctx, declaredBoundOf(h.reg.Index(), args))
+	defer cancel()
+	return h.reg.Dispatch(runCtx, args)
+}
+
+func declaredBoundOf(index cli.CommandIndex, args []string) time.Duration {
+	path, _, ok := index.Resolve(args)
+	if !ok {
+		return 0
+	}
+	facts, mounted := index.Mounted(path)
+	if !mounted {
+		return 0
+	}
+	return facts.Bound
 }
 
 func (h *hub) reconciles(args []string) bool {

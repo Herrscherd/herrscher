@@ -16,7 +16,7 @@ import (
 )
 
 func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -103,7 +103,7 @@ func mountCommands(t *testing.T, reg *cli.Registry, lang languageSource) {
 }
 
 func TestSkillVerbsAreRegistered(t *testing.T) {
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

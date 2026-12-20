@@ -10,7 +10,7 @@ import (
 )
 
 func TestASettleAfterTheDeadlineIsRefusedWithoutARule(t *testing.T) {
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessionTab.register("s1", &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
 	p := newTestPendingApproval("s1")

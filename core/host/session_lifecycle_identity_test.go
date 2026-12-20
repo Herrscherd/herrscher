@@ -75,7 +75,7 @@ func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 
 func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	name := "rebind-" + newTurnID()
 	h := newHub(
@@ -134,7 +134,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newTestApprovalTable(io.Discard),
+		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
 		noConnectorVerbs,
 	)
@@ -189,7 +189,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newTestApprovalTable(io.Discard),
+		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
 		noConnectorVerbs,
 	)
@@ -221,7 +221,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newTestApprovalTable(io.Discard),
+		newApprovalTableWithNoMountedLeaf(io.Discard),
 		sessionTab,
 		noConnectorVerbs,
 	)
@@ -305,7 +305,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newTestApprovalTable(io.Discard),
+		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
 		noConnectorVerbs,
 	)

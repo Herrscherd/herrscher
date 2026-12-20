@@ -21,7 +21,7 @@ func envSecretRequest(t *testing.T) approval.Request {
 func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	approvals := newTestApprovalTable(&warn).withRules(rules)
+	approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(rules)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	out := askInBackground(approvals, sessions, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -45,7 +45,7 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	approvals := newTestApprovalTable(&warn).withRules(rules)
+	approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(rules)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	req := secretVerbRequest(t, "session", "create", "--name", "s2", "--clone", "https://u:hunter2@example.com/o/r.git")
 	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)
@@ -62,7 +62,7 @@ func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
 
 func TestAlwaysOnAPlainSubjectWritesItsRule(t *testing.T) {
 	rules := &recordingRules{}
-	approvals := newTestApprovalTable(io.Discard).withRules(rules)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(rules)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	req := approval.Request{Tool: "Bash", Subject: "git push"}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
@@ -89,7 +89,7 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var warn bytes.Buffer
-			approvals := newTestApprovalTable(&warn).withRules(tt.rules)
+			approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(tt.rules)
 			sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 			approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: envSecretRequest(t)}, tt.scope)
 			got := warn.String()
@@ -134,7 +134,7 @@ func TestTheAlwaysChoiceIsOfferedForAPlainSubject(t *testing.T) {
 func TestAlwaysOnAMaskedCommandAllowsOnceAndWarns(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	approvals := newTestApprovalTable(&warn).withRules(rules)
+	approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(rules)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	req := approval.Request{Tool: "Bash", Subject: "curl -H 'Authorization: Bearer hunter2' https://x.example"}
 	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)

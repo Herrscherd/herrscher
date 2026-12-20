@@ -218,7 +218,7 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 	st := state.NewState(statePath)
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*contracts.Connector{notes}}
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, newTestApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

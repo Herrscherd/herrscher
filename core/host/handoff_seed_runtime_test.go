@@ -50,7 +50,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")

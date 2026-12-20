@@ -65,7 +65,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -97,7 +97,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
 	pending := onlyPending(t, approvals)
@@ -172,7 +172,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	driver := newApprovalStreamDriver(es.Publish)
 	sessions.register("s1", driver)
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -199,7 +199,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 func TestApprovalListHidesSecretValues(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	req := approval.Request{Tool: approval.VerbTool, Subject: "config set --key mail.password --value hunter2", Shown: "config set --key mail.password --value …"}
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
@@ -241,7 +241,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	es := newJournaledEventSocket(journal)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -270,7 +270,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(es.Publish, "seed")}
 	sessions.observe("seed", driver)
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	out := askInBackground(approvals, sessions, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -301,7 +301,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed"}, runtime)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.observe("seed", driver)
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
 	out := askInBackground(approvals, sessions, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)

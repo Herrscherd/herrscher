@@ -253,7 +253,7 @@ func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
 }
 
 func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
 	defer cancel()

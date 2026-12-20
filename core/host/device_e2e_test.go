@@ -38,7 +38,7 @@ func TestFifthWrongPairingCodeClosesTheWindowAtTheListener(t *testing.T) {
 func deviceRigWithPendingApproval(t *testing.T) (deviceRig, chan approvalVerdict) {
 	t.Helper()
 	rig := newDeviceRig(t, time.Now)
-	approvals := newTestApprovalTable(io.Discard)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	answer := make(chan approvalVerdict, 1)
 	approvals.m["abc"] = &pendingApproval{id: "abc", req: approval.Request{Tool: "Bash", Subject: "ls"}, answer: answer, deadline: time.Now().Add(time.Hour)}
 	rig.hub.approvals = approvals

@@ -24,7 +24,7 @@ import (
 func TestHookThroughTheCommandSocket(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	menus := &menuRecorder{menus: make(chan []contracts.Choice, 4)}
 	reg := newApprovalRegistry(t, approvalTab, menus)
 	sock := startApprovalSocket(ctx, t, reg)

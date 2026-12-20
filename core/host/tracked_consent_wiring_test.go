@@ -23,7 +23,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan"}
 	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, approvalTab, sessionTab)

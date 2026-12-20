@@ -71,7 +71,7 @@ func TestASessionRefreshesTheMountedModelsOnlyWhenTheOperatorAllowsIt(t *testing
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session refreshing the models without a desk: err = %v, want a session-alone refusal", err)
 		}
-		approvalTab := newTestApprovalTable(io.Discard)
+		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		h.desk = hubDesk(st, approvalTab, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 		results := make(chan error, 1)
 		go func() {

@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func newTestApprovalTable(warn io.Writer) *approvalTable {
+func newApprovalTableWithNoMountedLeaf(warn io.Writer) *approvalTable {
 	return newApprovalTable(warn, newRegistry(newHostMessages().cliMessages))
 }
 

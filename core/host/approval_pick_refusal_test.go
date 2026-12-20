@@ -13,7 +13,7 @@ import (
 )
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: make(chan queued, 1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
@@ -41,7 +41,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 }
 
 func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: make(chan queued, 1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)

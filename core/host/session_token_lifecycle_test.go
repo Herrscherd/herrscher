@@ -48,7 +48,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	if err := reg.Add(command); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newTestApprovalTable(io.Discard), sessionTab, noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	h.stopBridge = func(string) error { return nil }

@@ -20,7 +20,7 @@ import (
 
 func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
 	t.Helper()
-	approvalTab := newTestApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
@@ -31,7 +31,7 @@ func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
 }
 
 func stubSeedDesk() *approvalDesk {
-	return newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newTestApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	return newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 }
 
 func hubDesk(st *state.State, approvals *approvalTable, sessions *sessionTable) *approvalDesk {

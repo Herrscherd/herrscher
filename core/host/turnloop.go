@@ -211,5 +211,6 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		attachHosts: attachmentHosts(gws),
 	}
 	driver.replies.wake = make(chan struct{}, 1)
+	driver.queue.changed = driver.announceQueue
 	return driver
 }

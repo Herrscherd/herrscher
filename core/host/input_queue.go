@@ -6,6 +6,8 @@ import (
 	"sync"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
@@ -35,6 +37,7 @@ type inputQueue struct {
 	entries []*pendingInput
 	wake    chan struct{}
 	freed   chan struct{}
+	changed func(change contracts.QueueOp, messageID string)
 }
 
 func newInputQueue(limit int) *inputQueue {
@@ -55,9 +58,11 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 	for {
 		q.mu.Lock()
 		if len(q.entries) < q.limit {
-			q.entries = append(q.entries, &pendingInput{id: newQueueID(), item: item, since: time.Now()})
+			entry := &pendingInput{id: newQueueID(), item: item, since: time.Now()}
+			q.entries = append(q.entries, entry)
 			q.mu.Unlock()
 			q.signal()
+			q.announceInput(contracts.QueueAdded, entry)
 			return true
 		}
 		freed := q.freed
@@ -74,8 +79,8 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 
 func (q *inputQueue) take() (queued, bool) {
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	if len(q.entries) == 0 {
+		q.mu.Unlock()
 		return queued{}, false
 	}
 	head := q.entries[0]
@@ -86,7 +91,22 @@ func (q *inputQueue) take() (queued, bool) {
 	if len(q.entries) > 0 {
 		q.signal()
 	}
+	q.mu.Unlock()
+	q.announceInput(contracts.QueueTaken, head)
 	return head.item, true
+}
+
+func (q *inputQueue) announceInput(change contracts.QueueOp, entry *pendingInput) {
+	if entry.item.ev.T != eventwire.EventInput {
+		return
+	}
+	q.announce(change, entry.id)
+}
+
+func (q *inputQueue) announce(change contracts.QueueOp, messageID string) {
+	if q.changed != nil {
+		q.changed(change, messageID)
+	}
 }
 
 func (q *inputQueue) signal() {
@@ -109,6 +129,14 @@ func (q *inputQueue) snapshot() []pendingInput {
 }
 
 func (q *inputQueue) drop(messageID string) error {
+	if err := q.removeWaiting(messageID); err != nil {
+		return err
+	}
+	q.announce(contracts.QueueDropped, messageID)
+	return nil
+}
+
+func (q *inputQueue) removeWaiting(messageID string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	idx := q.indexOf(messageID)
@@ -129,6 +157,14 @@ func (q *inputQueue) drop(messageID string) error {
 }
 
 func (q *inputQueue) edit(messageID, text string) error {
+	if err := q.rewriteWaiting(messageID, text); err != nil {
+		return err
+	}
+	q.announce(contracts.QueueEdited, messageID)
+	return nil
+}
+
+func (q *inputQueue) rewriteWaiting(messageID, text string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	idx := q.indexOf(messageID)

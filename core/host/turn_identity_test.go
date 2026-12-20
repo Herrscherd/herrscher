@@ -17,12 +17,17 @@ import (
 
 func receiveTurnEvent(t *testing.T, ch <-chan contracts.Event) contracts.Event {
 	t.Helper()
-	select {
-	case e := <-ch:
-		return e
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for turn event")
-		return contracts.Event{}
+	deadline := time.After(time.Second)
+	for {
+		select {
+		case e := <-ch:
+			if e.T != eventwire.EventQueue {
+				return e
+			}
+		case <-deadline:
+			t.Fatal("timed out waiting for turn event")
+			return contracts.Event{}
+		}
 	}
 }
 

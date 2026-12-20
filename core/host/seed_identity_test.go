@@ -160,6 +160,16 @@ func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, arg
 	return response
 }
 
+func turnEventsOnly(events []contracts.Event) []contracts.Event {
+	kept := make([]contracts.Event, 0, len(events))
+	for idx := range events {
+		if events[idx].T != eventwire.EventQueue {
+			kept = append(kept, events[idx])
+		}
+	}
+	return kept
+}
+
 func assertSeedEventIdentity(t *testing.T, events []contracts.Event, sess state.Session, turnID string) {
 	t.Helper()
 	if len(events) != 3 {
@@ -186,7 +196,7 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 	if err != nil || out != "seeded" {
 		t.Fatalf("shell seed = %q, %v", out, err)
 	}
-	assertSeedEventIdentity(t, append([]contracts.Event(nil), (*events)...), sess, shellTurnID)
+	assertSeedEventIdentity(t, turnEventsOnly(append([]contracts.Event(nil), (*events)...)), sess, shellTurnID)
 
 	*events = nil
 	const socketTurnID = "socket_turn-02"
@@ -199,7 +209,7 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 	if response.Ok == nil || *response.Ok != "seeded" {
 		t.Fatalf("socket seed response = %+v", response)
 	}
-	assertSeedEventIdentity(t, *events, sess, socketTurnID)
+	assertSeedEventIdentity(t, turnEventsOnly(*events), sess, socketTurnID)
 }
 
 func TestSeedCommandSocketReportsInvalidTurnIDClearly(t *testing.T) {

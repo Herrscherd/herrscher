@@ -23,19 +23,25 @@ type queueFixture struct {
 
 func newQueueFixture(t *testing.T) (*queueFixture, *inputQueue) {
 	t.Helper()
+	queue := newInputQueue(8)
+	driver := &sessionDriver{name: "api", messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: time.Second}
+	return newQueueFixtureFor(t, driver), queue
+}
+
+func newQueueFixtureFor(t *testing.T, driver *sessionDriver) *queueFixture {
+	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	queue := newInputQueue(8)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	sessions.register("api", &sessionDriver{name: "api", messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: time.Second})
+	sessions.register("api", driver)
 	reg := newRegistry(clitext.NewMessages())
 	family := queueFamily{store: store, sessions: sessions, cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	if err := mountQueueFamily(reg, family); err != nil {
 		t.Fatalf("mount queue: %v", err)
 	}
-	return &queueFixture{t: t, reg: reg}, queue
+	return &queueFixture{t: t, reg: reg}
 }
 
 func (f *queueFixture) run(args ...string) (string, error) {

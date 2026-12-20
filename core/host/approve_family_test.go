@@ -193,22 +193,22 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 		args    []string
 		refused bool
 	}{
-		{"with roles", roleTable, "local", []string{"approve", "allow", "abc"}, false},
-		{"with roles", roleTable, "local", []string{"approve", "rule", "allow Read(*)"}, false},
-		{"with roles", roleTable, "device:0123", []string{"approve", "allow", "abc"}, false},
-		{"with roles", roleTable, "device:0123", []string{"approve", "defaults", "--mode", "ask"}, false},
-		{"with roles", roleTable, "chat:2", []string{"approve", "allow", "abc"}, false},
-		{"with roles", roleTable, "chat:3", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
-		{"with roles", roleTable, "chat:3", []string{"approve", "allow", "abc"}, true},
-		{"with roles", roleTable, "chat:4", []string{"approve", "list"}, false},
-		{"with roles", roleTable, "chat:4", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, true},
-		{"with roles", roleTable, "session:support", []string{"approve", "granted"}, false},
-		{"with roles", roleTable, "session:support", []string{"approve", "ask", "--session", "support", "--tool", "Bash"}, true},
-		{"with roles", roleTable, "session:lead", []string{"approve", "ask", "--session", "lead", "--tool", "Bash"}, false},
-		{"with roles", roleTable, "session:lead", []string{"approve", "allow", "abc"}, true},
-		{"with roles", roleTable, "session:lead", []string{"approve", "mode", "--session", "lead", "--mode", "strict"}, true},
-		{"with roles", roleTable, "session:revue", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
-		{"with roles", roleTable, "session:revue", []string{"approve", "rule", "--session", "revue", "allow Read(*)"}, true},
+		{"with roles", approveRoleTable(), "local", []string{"approve", "allow", "abc"}, false},
+		{"with roles", approveRoleTable(), "local", []string{"approve", "rule", "allow Read(*)"}, false},
+		{"with roles", approveRoleTable(), "device:0123", []string{"approve", "allow", "abc"}, false},
+		{"with roles", approveRoleTable(), "device:0123", []string{"approve", "defaults", "--mode", "ask"}, false},
+		{"with roles", approveRoleTable(), "chat:2", []string{"approve", "allow", "abc"}, false},
+		{"with roles", approveRoleTable(), "chat:3", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
+		{"with roles", approveRoleTable(), "chat:3", []string{"approve", "allow", "abc"}, true},
+		{"with roles", approveRoleTable(), "chat:4", []string{"approve", "list"}, false},
+		{"with roles", approveRoleTable(), "chat:4", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, true},
+		{"with roles", approveRoleTable(), "session:support", []string{"approve", "granted"}, false},
+		{"with roles", approveRoleTable(), "session:support", []string{"approve", "ask", "--session", "support", "--tool", "Bash"}, true},
+		{"with roles", approveRoleTable(), "session:lead", []string{"approve", "ask", "--session", "lead", "--tool", "Bash"}, false},
+		{"with roles", approveRoleTable(), "session:lead", []string{"approve", "allow", "abc"}, true},
+		{"with roles", approveRoleTable(), "session:lead", []string{"approve", "mode", "--session", "lead", "--mode", "strict"}, true},
+		{"with roles", approveRoleTable(), "session:revue", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
+		{"with roles", approveRoleTable(), "session:revue", []string{"approve", "rule", "--session", "revue", "allow Read(*)"}, true},
 		{"without roles", nil, "local", []string{"approve", "allow", "abc"}, false},
 		{"without roles", nil, "session:revue", []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}, false},
 		{"without roles", nil, "session:revue", []string{"approve", "allow", "abc"}, true},
@@ -223,7 +223,9 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 	}
 }
 
-var roleTable = map[string]string{"chat:2": "operator", "chat:3": "member", "chat:4": "viewer", "device:0123": "owner", authz.SessionPrefix + "lead": "steward"}
+func approveRoleTable() map[string]string {
+	return map[string]string{"chat:2": "operator", "chat:3": "member", "chat:4": "viewer", "device:0123": "owner", authz.SessionPrefix + "lead": "steward"}
+}
 
 func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Session, args []string) string {
 	t.Helper()

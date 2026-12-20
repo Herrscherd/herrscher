@@ -560,10 +560,10 @@ The rules that apply to every trigger:
 - Only issues whose author is an owner, a member or a collaborator of the
   repository open a session. Pull requests never do.
 - A delivered task is recorded as delivered in memory even when the save that follows fails; it reaches the disk with the next successful save, so a stop between the delivery and that save hands the task over again at the next start.
-- An issue whose task is refused three times is set aside: it is not tried again, even when its session is kept, until the refusal is looked at. Herrscher notifies the operator once when that happens.
+- An issue whose task is refused three times is set aside: it is not tried again, even when its session is kept. Herrscher notifies the operator once when that happens. The code never resets the count, so the issue stays set aside until its entry is removed from the state by hand.
 - An issue opens at most one session, even after a restart or when two reads
   meet. If the session could not be created, the issue is released and the next
-  read tries again. A session that is created but gets no task is not retried.
+  read tries again. A session that is created but gets no task is not retried. If herrscher stops after an issue's session is created and before that session's identity is recorded, the issue is skipped: a warning is logged at each read, and nothing repairs the entry on its own.
 - The session name is built from the repository and the issue number:
   `issue-<namespace>-<repository>-<number>`. Every character of the namespace and
   repository that is not an ASCII letter, a digit or `_` becomes `-`. If the name

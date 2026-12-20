@@ -180,6 +180,7 @@ type harness struct {
 	delivered  []string
 	notified   []string
 	breakSaves bool
+	duringSeed func()
 }
 
 func newHarness(t *testing.T, conditional bool) *harness {
@@ -219,6 +220,9 @@ func (h *harness) newPoller(store *state.State) *Poller {
 	open := func(context.Context, Target) (contracts.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
 		h.seeded = append(h.seeded, session+"|"+task)
+		if h.duringSeed != nil {
+			h.duringSeed()
+		}
 		if h.breakSaves {
 			if err := os.Remove(h.path); err != nil {
 				h.t.Fatalf("remove the state file: %v", err)
@@ -845,6 +849,7 @@ func TestARestartKeepsTheKeptSessionOfTheIssue(t *testing.T) {
 func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testing.T) {
 	h := keptSessionAfterRefusal(t, 54)
 	name := h.creator.sessions[0].Name
+	kept := h.store.IssueTriggerRepo(h.target.Repo.String()).Taken[0].Incarnation
 	h.restart(t)
 	if err := h.store.RemoveSession(name); err != nil {
 		t.Fatal(err)
@@ -861,15 +866,20 @@ func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testin
 	if len(h.delivered) != 0 {
 		t.Fatalf("delivered %v: a session of another context must not receive the task after a restart", h.delivered)
 	}
+	restored, err := state.LoadState(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.IssueTriggerRepo(h.target.Repo.String()).Taken[0].Incarnation; got != kept {
+		t.Fatalf("persisted identity = %q, want the identity of the kept session %q: a mismatch must not rebind the entry", got, kept)
+	}
 }
 
 func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.T) {
 	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
 	h := newHarness(t, false)
 	h.start()
+	h.poller.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	repo := h.target.Repo.String()
 	name := SessionName(h.target.Repo, 55)
 	if _, err := h.store.ClaimIssue(repo, 55, name); err != nil {
@@ -926,5 +936,57 @@ func TestAnOfferAndAPollOnTheSameIssueDeliverOnce(t *testing.T) {
 	}
 	if h.creator.count() != 1 {
 		t.Fatalf("sessions opened = %d, want 1", h.creator.count())
+	}
+}
+
+func TestAPollDuringTheDeliveryOfAnOfferDoesNotDeliverAgain(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(57, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pollErr error
+	h.duringSeed = func() {
+		h.duringSeed = nil
+		pollErr = h.poll(t)
+	}
+	err = open(context.Background())
+	h.duringSeed = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pollErr != nil {
+		t.Fatal(pollErr)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %d times %v, want the task handed over once while a poll ran during its delivery", len(h.delivered), h.delivered)
+	}
+}
+
+func TestIdentityLessNamedEntriesDoNotUseUpTheBudget(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	repo := h.target.Repo.String()
+	for _, number := range []int{60, 61, 62} {
+		name := SessionName(h.target.Repo, number)
+		if _, err := h.store.ClaimIssue(repo, number, name); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+			t.Fatal(err)
+		}
+		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	}
+	h.forge.add(h.issue(64, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != SessionName(h.target.Repo, 64)+"|work on #64" {
+		t.Fatalf("delivered %v: the identity-less entries took the budget, issue 64 was not opened", h.delivered)
 	}
 }

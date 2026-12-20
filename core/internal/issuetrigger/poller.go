@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -53,14 +54,25 @@ type Notifier func(repo string, number, failures int)
 
 // Poller opens one session per issue that a repository's filters select, and hands it the task until the task is delivered.
 type Poller struct {
-	store   Store
-	open    Opener
-	creator Creator
-	seed    func(session, task string) bool
-	task    func(contracts.ForgeRepoRef, contracts.Issue) string
-	now     func() time.Time
-	notify  Notifier
+	store    Store
+	open     Opener
+	creator  Creator
+	seed     func(session, task string) bool
+	task     func(contracts.ForgeRepoRef, contracts.Issue) string
+	now      func() time.Time
+	notify   Notifier
+	log      *slog.Logger
+	mu       sync.Mutex
+	offering map[offerKey]struct{}
 }
+
+type offerKey struct {
+	repo   string
+	number int
+}
+
+// SetLogger sets where the poller writes its warnings, the default logger when unset.
+func (p *Poller) SetLogger(log *slog.Logger) { p.log = log }
 
 // SetNotifier wires the operator notice given when an issue's task is refused maxSeedFailures times.
 func (p *Poller) SetNotifier(notify Notifier) { p.notify = notify }
@@ -69,7 +81,7 @@ func (p *Poller) SetNotifier(notify Notifier) { p.notify = notify }
 func NewPoller(store Store, open Opener, creator Creator, seed func(session, task string) bool,
 	task func(contracts.ForgeRepoRef, contracts.Issue) string, now func() time.Time,
 ) *Poller {
-	return &Poller{store: store, open: open, creator: creator, seed: seed, task: task, now: now}
+	return &Poller{store: store, open: open, creator: creator, seed: seed, task: task, now: now, log: slog.Default(), offering: make(map[offerKey]struct{})}
 }
 
 // Poll reads every filter of target that still has session budget and opens the sessions their issues call for.
@@ -101,7 +113,7 @@ func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, ta
 		return 0, err
 	}
 	reader := newListingReader(forgeClient, target.Repo, filter.query(watch.Since), watch.Revision)
-	taken := settledNumbers(record)
+	taken := p.settledNumbers(record)
 	issues, truncated, err := forge.CollectUpTo(ctx, limit, func(issue contracts.Issue) bool {
 		return reader.keep(issue, taken)
 	}, reader.fetch)
@@ -133,14 +145,29 @@ func (p *Poller) Offer(target Target, issue contracts.Issue, texts []string) (fu
 	if issue.IsPullRequest || !Trusted(issue.Author) || !selects(target, issue, texts) {
 		return nil, ErrNotOffered
 	}
+	key := offerKey{repo: target.Repo.String(), number: issue.Ref.Number()}
+	p.mu.Lock()
 	name, claimed, err := p.claim(target, issue)
+	if err == nil && claimed {
+		p.offering[key] = struct{}{}
+	}
+	p.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
 	if !claimed {
 		return nil, ErrNotOffered
 	}
-	return func(ctx context.Context) error { return p.openSession(ctx, target, issue, name, false) }, nil
+	return func(ctx context.Context) error {
+		defer p.endOffer(key)
+		return p.openSession(ctx, target, issue, name, false)
+	}, nil
+}
+
+func (p *Poller) endOffer(key offerKey) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.offering, key)
 }
 
 func selects(target Target, issue contracts.Issue, texts []string) bool {
@@ -166,8 +193,13 @@ func (p *Poller) openIssues(ctx context.Context, target Target, issues []contrac
 }
 
 func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.Issue) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
+	if _, offered := p.offering[offerKey{repo: repo, number: number}]; offered {
+		return false, nil
+	}
 	if entry, ok := p.takenEntry(repo, number); ok {
 		return p.reopenTaken(ctx, target, issue, entry)
 	}
@@ -205,12 +237,8 @@ func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts
 }
 
 func (p *Poller) sessionBoundToIssue(repo string, entry state.TakenIssue) bool {
-	if entry.Incarnation == "" {
-		slog.Warn("issue trigger: the session bearing this issue's name has no recorded identity yet, the issue is skipped", "repo", repo, "session", entry.Session)
-		return false
-	}
 	if entry.Incarnation != p.store.SessionIncarnation(entry.Session) {
-		slog.Warn("issue trigger: a session of another context bears this issue's name, the issue is skipped", "repo", repo, "session", entry.Session)
+		p.log.Warn("issue trigger: a session of another context bears this issue's name, the issue is skipped", "repo", repo, "session", entry.Session)
 		return false
 	}
 	return true
@@ -237,7 +265,7 @@ func (p *Poller) claim(target Target, issue contracts.Issue) (string, bool, erro
 		return "", false, nil
 	}
 	if p.store.SessionNamed(name) {
-		slog.Warn("issue trigger: a session already bears this issue's name, the issue is skipped", "repo", repo, "session", name)
+		p.log.Warn("issue trigger: a session already bears this issue's name, the issue is skipped", "repo", repo, "session", name)
 		return "", false, nil
 	}
 	return name, true, nil
@@ -276,15 +304,15 @@ func (p *Poller) deliver(ctx context.Context, target Target, issue contracts.Iss
 		p.notify(repo, number, failures)
 	}
 	if !fresh {
-		slog.Warn("issue trigger: the task was refused, the session is kept and the task is tried again", "repo", repo, "session", name, "failures", failures)
+		p.log.Warn("issue trigger: the task was refused, the session is kept and the task is tried again", "repo", repo, "session", name, "failures", failures)
 		return nil
 	}
 	_, closeErr := p.creator.Close(contracts.WithPrincipal(ctx, authz.LocalPrincipal), name, true)
 	if closeErr != nil {
-		slog.Error("issue trigger: the refused session could not be closed, it stays and the task is tried again", "repo", repo, "session", name, "err", closeErr)
+		p.log.Error("issue trigger: the refused session could not be closed, it stays and the task is tried again", "repo", repo, "session", name, "err", closeErr)
 		return fmt.Errorf("issue trigger %s: close #%d: %w", repo, number, closeErr)
 	}
-	slog.Warn("issue trigger: the session refused its task and was closed, the issue is retaken later", "repo", repo, "session", name, "failures", failures)
+	p.log.Warn("issue trigger: the session refused its task and was closed, the issue is retaken later", "repo", repo, "session", name, "failures", failures)
 	return nil
 }
 
@@ -332,10 +360,14 @@ func sameWatchState(a, b state.IssueWatch) bool {
 	return a.Since.Equal(b.Since) && a.Revision == b.Revision
 }
 
-func settledNumbers(record state.IssueTriggerState) map[int]bool {
+func (p *Poller) settledNumbers(record state.IssueTriggerState) map[int]bool {
 	settled := make(map[int]bool, len(record.Taken))
 	for _, entry := range record.Taken {
-		if entry.Seeded || entry.Failures >= maxSeedFailures {
+		switch {
+		case entry.Seeded || entry.Failures >= maxSeedFailures:
+			settled[entry.Number] = true
+		case entry.Incarnation == "" && p.store.SessionNamed(entry.Session):
+			p.log.Warn("issue trigger: the session bearing this issue's name has no recorded identity, the issue is skipped", "repo", record.Repo, "session", entry.Session)
 			settled[entry.Number] = true
 		}
 	}

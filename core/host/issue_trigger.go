@@ -76,6 +76,10 @@ func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]conf
 
 func newIssueTriggers(messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, forges *connectorHost) issueTriggers {
 	poller := issuetrigger.NewPoller(store, issueTriggerOpener(forges), runningHub, sessions.Seed, issueTriggerTask(messages, options.languageSource()), clock)
+	poller.SetNotifier(func(repo string, number, failures int) {
+		detail := messages.text(options.languageSource()(), msgIssueTaskUndelivered, map[string]any{"Repo": repo, "Number": number, "Failures": failures})
+		sessions.notices.fleet(contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", detail)}})
+	})
 	return issueTriggers{poller: poller, targets: targets}
 }
 

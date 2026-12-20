@@ -27,7 +27,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTable(io.Discard),
+		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
 		noConnectorVerbs,
 	)

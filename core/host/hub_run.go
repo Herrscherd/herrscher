@@ -234,7 +234,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
-	approvals := newApprovalTable(options.Warnings).withRules(store).withLedger(store).withMessages(messages, options.languageSource())
+	reg := newRegistry(cliMessages)
+	approvals := newApprovalTable(options.Warnings, reg).withRules(store).withLedger(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
 	options.usage = newUsageSource(messages, partDir, log)
@@ -262,7 +263,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	terminal := newTerminalChannelAdmin()
 	options.pluginWrites = settings.pluginWrites.policy
-	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
+	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedCommands, reg, approvals, sessions)
 	if err != nil {
 		return wrapHost(messages, err, msgServeRegistry, nil)
 	}

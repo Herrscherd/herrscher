@@ -66,7 +66,7 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
 	hosts := &resumeHosts{allowed: "app"}
 	h.hosts = hosts
 	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
@@ -86,7 +86,7 @@ func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withLifetime(lifetime))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withLifetime(lifetime))
 	h.hosts = stallHosts{}
 	stop()
 	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {

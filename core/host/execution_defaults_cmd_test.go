@@ -19,7 +19,7 @@ import (
 )
 
 func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
-	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	argv := []string{"approve", "defaults", "--wait", "10m", "--mode", "accept-edits", "--session-cost", "12.5"}
 	if _, err := reg.Dispatch(context.Background(), argv); err != nil {
 		t.Fatalf("%v: %v", argv, err)
@@ -33,7 +33,7 @@ func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
 
 func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	reg, _ := approveRegOn(t, path, i18n.English, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveRegOn(t, path, i18n.English, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", "10m", "--mode", "accept-edits", "--session-cost", "12.5"}); err != nil {
 		t.Fatalf("approve defaults: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 }
 
 func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
-	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--session-cost", "12.5", "--day-cost", "40"})); err != nil {
 		t.Fatalf("approve defaults --session-cost --day-cost: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 		{i18n.French, "invalide"},
 	}
 	for _, c := range cases {
-		reg, st := approveRegIn(t, c.lang, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+		reg, st := approveRegIn(t, c.lang, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 		refused := [][]string{
 			{"approve", "defaults", "--wait", "2s"},
 			{"approve", "defaults", "--wait", "90h"},
@@ -96,7 +96,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 }
 
 func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
-	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	ceiling := approvalWaitCeiling()
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", ceiling.String()}); err != nil {
 		t.Fatalf("the ceiling %v must be accepted: %v", ceiling, err)
@@ -111,7 +111,7 @@ func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
 }
 
 func TestApproveDefaultsIsRefusedToASession(t *testing.T) {
-	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	ctx := withSessionPrincipal(context.Background(), "s1")
 	if _, err := reg.Dispatch(ctx, []string{"approve", "defaults", "--session-cost", "3"}); err == nil {
 		t.Fatal("a session must not change the daemon defaults")
@@ -122,7 +122,7 @@ func TestApproveDefaultsIsRefusedToASession(t *testing.T) {
 }
 
 func TestApproveDefaultsRefusesAnUnknownModeWithoutChangingIt(t *testing.T) {
-	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "loose"}); err == nil {
 		t.Fatal("an unknown mode must be refused")
 	}
@@ -135,7 +135,7 @@ func TestApproveDefaultsWarnsWhenSmartHasNoBackend(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "smart"}))
 	if err != nil {
 		t.Fatalf("approve defaults --mode smart: %v", err)
@@ -150,7 +150,7 @@ func TestApproveDefaultsLogsEveryChange(t *testing.T) {
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
 		t.Fatalf("approve defaults: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
 		t.Fatalf("approve defaults: %v", err)
 	}

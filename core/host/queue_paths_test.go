@@ -5,12 +5,16 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
@@ -89,15 +93,47 @@ func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
 }
 
 func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
-	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	sessions.register("api", driver)
-	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
-	if c.seedWithRetry(t.Context(), "api", "tâche épuisée", handoffSender{}) {
-		t.Fatal("seedWithRetry delivered into a full queue")
+	synctest.Test(t, func(t *testing.T) {
+		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+		sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		sessions.register("api", driver)
+		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
+		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", handoffSender{}) {
+			t.Fatal("seedWithRetry delivered into a full queue")
+		}
+		if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche épuisée" {
+			t.Fatalf("abandoned %q after the attempts ran out, want the task announced exactly once", got)
+		}
+	})
+}
+
+func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T) {
+	published := make(chan contracts.Event, 1)
+	runtime := oneShotSeedRuntime{
+		desk:        seedDesk(t),
+		persists:    newPersistWrites(),
+		messages:    newHostMessages(),
+		cliMessages: clitext.NewMessages(),
+		publish:     func(_ string, event contracts.Event) { published <- event },
+		record:      func(string, state.TranscriptEntry) error { return nil },
+		recordUsage: func(context.Context, state.Session, []usage.Record) {},
 	}
-	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche épuisée" {
-		t.Fatalf("abandoned %q after the attempts ran out, want the task announced exactly once", got)
+	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
+	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
+	gate.deliverMu.Lock()
+	defer gate.deliverMu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		driver.emitTap(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("a queue event waited for a transcript write: queue operations would block on it")
+	}
+	if got := <-published; got.T != eventwire.EventQueue {
+		t.Fatalf("published %+v, want the queue event", got)
 	}
 }
 

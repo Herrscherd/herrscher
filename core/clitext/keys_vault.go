@@ -2,11 +2,6 @@ package clitext
 
 // Keys of the vault verbs and of where their key lives, as the catalogues write them.
 const (
-	CmdHelpVaultSet             = "cli.help.cmd.vault.set"
-	CmdHelpVaultRemove          = "cli.help.cmd.vault.rm"
-	CmdHelpVaultRotate          = "cli.help.cmd.vault.rotate"
-	CmdHelpVaultList            = "cli.help.cmd.vault.list"
-	CmdHelpVaultExport          = "cli.help.cmd.vault.export"
 	CmdParamVaultTo             = "cli.help.param.vault.to"
 	CmdParamVaultName           = "cli.help.param.vault.name"
 	CmdParamVaultType           = "cli.help.param.vault.type"
@@ -36,11 +31,6 @@ const (
 
 func vaultKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpVaultSet:             nil,
-		CmdHelpVaultRemove:          nil,
-		CmdHelpVaultRotate:          nil,
-		CmdHelpVaultList:            nil,
-		CmdHelpVaultExport:          nil,
 		CmdParamVaultTo:             nil,
 		HostVaultExport:             {ParamVaultPath},
 		CmdParamVaultName:           nil,

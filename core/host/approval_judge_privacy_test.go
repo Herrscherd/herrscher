@@ -57,7 +57,7 @@ func TestTheSmartWarningsNeverLogASecretValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var warn bytes.Buffer
-			table := newApprovalTable(&warn)
+			table := newApprovalTableWithNoMountedLeaf(&warn)
 			table.judge = tt.judge
 			table.rated(context.Background(), nil, "s1", req, approval.Ask)
 			if warn.Len() == 0 {

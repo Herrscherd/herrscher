@@ -163,9 +163,6 @@ func notASessionArgs() map[string]bool {
 		"agent set-default name":       true,
 		"approve allow session":        true,
 		"approve rule session":         true,
-		"device pair name":             true,
-		"vault set name":               true,
-		"vault rm name":                true,
 	}
 }
 
@@ -508,10 +505,7 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 			return h.localized(refusal)
 		}
 	}
-	switch path[0] {
-	case "device":
-		return h.localized(errDeviceNeedsRoles)
-	case nsConnection:
+	if path[0] == nsConnection {
 		return h.localized(errConnectionNeedsOperator)
 	}
 	return h.refuseUnsafeAnswer(principal, authz.Human(authz.RoleNone), path, input)
@@ -535,7 +529,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if !found {
 		return nil
 	}
-	if approval.RequiresHuman(request) && holder != authz.Human(authz.RoleOwner) {
+	if approval.RequiresHuman(request, h.reg.Index()) && holder != authz.Human(authz.RoleOwner) {
 		return h.localized(errHumanAnswerRole)
 	}
 	if holder != authz.Human(authz.RoleOwner) && request.Person != "" && personOf(h.st, principal) != request.Person {

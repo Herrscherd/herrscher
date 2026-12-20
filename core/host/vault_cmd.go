@@ -42,91 +42,95 @@ func consoleSecrets() secretSource {
 	return secretSource{in: os.Stdin, prompt: os.Stderr}
 }
 
-func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.Add(vaultSetVerb(cliMessages, lang, secrets))
-	decls.Add(vaultRemoveVerb(cliMessages, lang))
-	decls.Add(vaultRotateVerb(cliMessages, lang))
-	decls.Add(vaultListVerb(cliMessages, lang))
-	decls.Add(vaultExportVerb(cliMessages, lang))
-	return decls.Result()
+const vaultResource = contracts.Resource(nsVault)
+
+type vaultFamily struct {
+	cliMessages *clitext.Messages
+	lang        languageSource
+	secrets     secretSource
 }
 
-func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) (contracts.Cmd, error) {
-	return contracts.New(nsVault, "set").Access(nsVault, contracts.LevelAdmin).
-		Help(clitext.CmdHelpVaultSet).
-		Param(paramName, clitext.CmdParamVaultName, true).
-		ValueParam(paramVaultType, clitext.CmdParamVaultType, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			name := strings.TrimSpace(input.Get(paramName))
-			kind := strings.TrimSpace(input.Get(paramVaultType))
-			if kind == "" {
-				kind = defaultVaultType
-			}
-			value, err := secrets.read(cliMessages, lang())
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
-				if err := opened.Set(name, kind, value); err != nil {
-					return "", err
-				}
-				return vaultReply(cliMessages, lang(), clitext.HostVaultSet, clitext.Params{clitext.ParamName: name}, opened.Home())
-			}))
-		})
+func mountVaultFamily(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, secrets secretSource) error {
+	family := vaultFamily{cliMessages: cliMessages, lang: lang, secrets: secrets}
+	node, err := family.node()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, node)
 }
 
-func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsVault, "rm").Access(nsVault, contracts.LevelAdmin).
-		Help(clitext.CmdHelpVaultRemove).
-		Param(paramName, clitext.CmdParamVaultName, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			name := strings.TrimSpace(input.Get(paramName))
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
-				if err := opened.Remove(name); err != nil {
-					return "", err
-				}
-				return vaultReply(cliMessages, lang(), clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name}, opened.Home())
-			}))
-		})
+func (v vaultFamily) node() (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsVault), contracts.RoleOwner,
+		contracts.Leaf(name("set"), contracts.EffectAdmin, v.setRun).HumanDecides(alwaysHuman).Access(vaultResource).
+			Param(paramName, clitext.CmdParamVaultName, true).
+			ValueParam(paramVaultType, clitext.CmdParamVaultType, false),
+		contracts.Leaf(name("rm"), contracts.EffectAdmin, v.removeRun).HumanDecides(alwaysHuman).Access(vaultResource).
+			Param(paramName, clitext.CmdParamVaultName, true),
+		contracts.Leaf(name("rotate"), contracts.EffectAdmin, v.rotateRun).HumanDecides(alwaysHuman).Access(vaultResource),
+		contracts.Leaf(name("list"), contracts.EffectRead, v.listRun),
+		contracts.Leaf(name(verbExport), contracts.EffectAdmin, v.exportRun).HumanDecides(alwaysHuman).Access(vaultResource).
+			Param(paramVaultTo, clitext.CmdParamVaultTo, true),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
 }
 
-func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsVault, "rotate").Access(nsVault, contracts.LevelAdmin).
-		Help(clitext.CmdHelpVaultRotate).
-		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
-				if err := opened.Rotate(ctx); err != nil {
-					return "", err
-				}
-				return vaultReply(cliMessages, lang(), clitext.HostVaultRotate, nil, opened.Home())
-			}))
-		})
+func (v vaultFamily) setRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	name := strings.TrimSpace(input.Get(paramName))
+	kind := strings.TrimSpace(input.Get(paramVaultType))
+	if kind == "" {
+		kind = defaultVaultType
+	}
+	value, err := v.secrets.read(v.cliMessages, v.lang())
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return cli.Data(editVault(ctx, v.cliMessages, v.lang(), true, func(opened *vault.Editor) (string, error) {
+		if err := opened.Set(name, kind, value); err != nil {
+			return "", err
+		}
+		return vaultReply(v.cliMessages, v.lang(), clitext.HostVaultSet, clitext.Params{clitext.ParamName: name}, opened.Home())
+	}))
 }
 
-func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsVault, "list").Reads().
-		Help(clitext.CmdHelpVaultList).
-		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(readVault(ctx, cliMessages, lang(), func(opened *vault.Vault) (string, error) {
-				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
-			}))
-		})
+func (v vaultFamily) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	name := strings.TrimSpace(input.Get(paramName))
+	return cli.Data(editVault(ctx, v.cliMessages, v.lang(), false, func(opened *vault.Editor) (string, error) {
+		if err := opened.Remove(name); err != nil {
+			return "", err
+		}
+		return vaultReply(v.cliMessages, v.lang(), clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name}, opened.Home())
+	}))
 }
 
-func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsVault, "export").Access(nsVault, contracts.LevelAdmin).
-		Help(clitext.CmdHelpVaultExport).
-		Param(paramVaultTo, clitext.CmdParamVaultTo, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			recipient, err := vault.ParseExportRecipient(input.Get(paramVaultTo))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
-				return exportArmored(&opened.Vault, recipient, maxExportBytes)
-			}))
-		})
+func (v vaultFamily) rotateRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	return cli.Data(editVault(ctx, v.cliMessages, v.lang(), false, func(opened *vault.Editor) (string, error) {
+		if err := opened.Rotate(ctx); err != nil {
+			return "", err
+		}
+		return vaultReply(v.cliMessages, v.lang(), clitext.HostVaultRotate, nil, opened.Home())
+	}))
+}
+
+func (v vaultFamily) listRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	return cli.Data(readVault(ctx, v.cliMessages, v.lang(), func(opened *vault.Vault) (string, error) {
+		return renderVaultList(v.cliMessages, v.lang(), opened.Home(), opened.List())
+	}))
+}
+
+func (v vaultFamily) exportRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	recipient, err := vault.ParseExportRecipient(input.Get(paramVaultTo))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return cli.Data(editVault(ctx, v.cliMessages, v.lang(), false, func(opened *vault.Editor) (string, error) {
+		return exportArmored(&opened.Vault, recipient, maxExportBytes)
+	}))
 }
 
 type exportBuffer struct {

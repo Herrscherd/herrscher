@@ -13,7 +13,7 @@ import (
 )
 
 func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
@@ -28,7 +28,7 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 }
 
 func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	beta := &sessionDriver{name: "beta", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("beta", beta)

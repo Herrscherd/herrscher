@@ -555,6 +555,9 @@ Late events of a one-shot seed, such as its transcript or its usage, are deliver
 at a time: no two of them overlap, and none is delivered once the seed's consolidation
 has begun. Their order is the order in which they take the delivery lock, which is not
 guaranteed to match the order in which they were produced when several arrive at once.
+Queue events of such a session are not transcript writes: they go straight to the events
+socket, without waiting for the delivery lock, so a queue operation never waits for a
+transcript write.
 
 A refused `queue pick` or compaction request has no event: those are not messages,
 and the verb's reply carries the refusal. Nothing else leaves the queue without an

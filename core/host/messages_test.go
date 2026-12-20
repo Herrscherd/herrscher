@@ -340,6 +340,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgTelemetryDisabledByConfig):       nil,
 		string(msgDaemonRestartResumed):            nil,
 		string(msgResumePostponed):                 {"Name"},
+		string(msgIssueTaskUndelivered):            {"Repo", "Number", "Failures"},
 		string(msgServeInstanceIDMismatchUnused):   {"Have", "Remedy", "Source", "Want"},
 		string(msgServeInstanceIDRemedyFlag):       {"Have"},
 		string(msgServeInstanceIDRemedyEnv):        {"Have"},

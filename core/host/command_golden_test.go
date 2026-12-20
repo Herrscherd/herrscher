@@ -148,6 +148,9 @@ func commandGolden(t *testing.T) string {
 		fmt.Fprintln(&b, goldenDecisionLine(reg, key, paths[key], holders))
 	}
 	fmt.Fprintf(&b, "decide\twatch\tdeclared-owner-unlinked=%t\n", declaredOwnerMayWatch(t))
+	for _, key := range keys {
+		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
+	}
 	verbs := classedVerbs(reg.Index(), deps.classOf)
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
@@ -406,6 +409,13 @@ func goldenDecisionLine(reg *cli.Registry, key string, path []string, holders []
 		fmt.Fprintf(&b, "\t%s=%s", holders[i].name, goldenVerdict(reg, path, holders[i]))
 	}
 	return b.String()
+}
+
+func goldenHumanLine(reg *cli.Registry, key string, path []string) string {
+	bash := func(args ...string) approval.Request {
+		return approval.Request{Tool: "Bash", Subject: strings.Join(append([]string{"herrscher"}, append(append([]string{}, path...), args...)...), " ")}
+	}
+	return fmt.Sprintf("human\t%s\tbare=%t\twith-default=%t", key, approval.RequiresHuman(bash(), reg.Index()), approval.RequiresHuman(bash("--default"), reg.Index()))
 }
 
 func goldenVerdict(reg *cli.Registry, path []string, holder goldenHolder) string {

@@ -111,16 +111,22 @@ func (f *conditionalForge) IssuesSince(_ context.Context, repo contracts.ForgeRe
 var errCreate = errors.New("create refused")
 
 type recordingCreator struct {
-	mu       sync.Mutex
-	sessions []contracts.CreateSession
-	closed   []string
-	failNext bool
-	store    *state.State
+	mu         sync.Mutex
+	sessions   []contracts.CreateSession
+	closed     []string
+	failNext   bool
+	closeFails bool
+	store      *state.State
 }
+
+var errClose = errors.New("close refused")
 
 func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contracts.Result, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.closeFails {
+		return contracts.Result{}, errClose
+	}
 	c.closed = append(c.closed, name)
 	if c.store != nil {
 		if err := c.store.RemoveSession(name); err != nil {
@@ -164,6 +170,7 @@ type harness struct {
 	store     *state.State
 	refuses   int
 	delivered []string
+	notified  []string
 }
 
 func newHarness(t *testing.T, conditional bool) *harness {
@@ -213,7 +220,11 @@ func (h *harness) newPoller(store *state.State) *Poller {
 	task := func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
 		return "work on #" + strconv.Itoa(issue.Ref.Number())
 	}
-	return NewPoller(store, open, h.creator, seed, task, func() time.Time { return h.clock })
+	poller := NewPoller(store, open, h.creator, seed, task, func() time.Time { return h.clock })
+	poller.SetNotifier(func(repo string, number, failures int) {
+		h.notified = append(h.notified, repo+"#"+strconv.Itoa(number)+"x"+strconv.Itoa(failures))
+	})
+	return poller
 }
 
 func (h *harness) issue(number int, updated time.Duration, association contracts.AuthorAssociation, labels ...string) contracts.Issue {
@@ -431,6 +442,9 @@ func TestCreateFailureReleasesTheIssueForTheNextRead(t *testing.T) {
 	if err := h.poll(t); !errors.Is(err, errCreate) {
 		t.Fatalf("poll error = %v, want the create error", err)
 	}
+	if len(h.creator.closed) != 0 {
+		t.Fatalf("a session closed after its create was refused: %v", h.creator.closed)
+	}
 	if h.creator.count() != 0 {
 		t.Fatalf("sessions after a refused create = %d, want 0", h.creator.count())
 	}
@@ -546,5 +560,69 @@ func TestASeedRefusedOnTheFirstTickIsRetriedOnTheNextAndDeliveredOnce(t *testing
 	}
 	if len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[1].Name+"|work on #17" {
 		t.Fatalf("delivered = %v, want the task handed over exactly once, to the second session", h.delivered)
+	}
+}
+
+func TestAFailedCloseKeepsTheSessionAndTheTaskIsRetriedOnThatSession(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.creator.closeFails = true
+	h.start()
+	h.forge.add(h.issue(18, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); !errors.Is(err, errClose) {
+		t.Fatalf("poll error = %v, want the close error surfaced", err)
+	}
+	h.creator.closeFails = false
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want the task retried on the session that is kept, not a new one", h.creator.count())
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[0].Name+"|work on #18" {
+		t.Fatalf("delivered = %v, want the task handed over once to the kept session", h.delivered)
+	}
+}
+
+func TestARepeatedlyRefusedTaskStopsOpeningSessionsAndNotifiesOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 99
+	h.start()
+	h.forge.add(h.issue(19, time.Minute, contracts.AssociationMember, "ready"))
+	for tick := 1; tick <= 5; tick++ {
+		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
+		if err := h.poll(t); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h.creator.count() != maxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a permanently refused task must not be recreated on every tick", h.creator.count(), maxSeedFailures)
+	}
+	if len(h.creator.closed) != maxSeedFailures {
+		t.Fatalf("sessions closed = %d, want each refused session closed once", len(h.creator.closed))
+	}
+	if len(h.notified) != 1 || h.notified[0] != "github.com/Herrscherd/herrscher#19x3" {
+		t.Fatalf("operator notified %v, want the issue once after %d refusals", h.notified, maxSeedFailures)
+	}
+}
+
+func TestASessionThatAlreadyBearsTheIssueNameIsNeverClosed(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	if err := h.store.AddSessionInSlot(state.Session{Name: SessionName(h.target.Repo, 20)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.forge.add(h.issue(20, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.creator.closed) != 0 {
+		t.Fatalf("a session that already bore the issue name was closed: %v", h.creator.closed)
+	}
+	if h.creator.count() != 0 {
+		t.Fatalf("sessions opened = %d, want none: the issue name is taken", h.creator.count())
 	}
 }

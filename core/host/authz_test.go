@@ -90,8 +90,8 @@ func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 
 func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"approve", "rule"}, []string{"device", "approve"})
-	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"device", "approve"}} {
+	h := authzHub(t, st, []string{"approve", "rule"}, []string{"vault", "rm"})
+	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"vault", "rm"}} {
 		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}
@@ -194,7 +194,7 @@ func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		h := authzHub(t, st, []string{"session", "close"})
 		h.desk = hubDesk(st, approvalTab, sessionTab)
@@ -216,7 +216,7 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
-		approvalTab := newApprovalTable(io.Discard)
+		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 		h := authzHub(t, st, []string{"session", "close"})
 		h.desk = hubDesk(st, approvalTab, sessionTab)
@@ -294,10 +294,10 @@ func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 
 func TestAGatewayCannotClaimToBeTheOperatorSocketOrASession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:1": "owner"})
-	h := authzHub(t, st, []string{"device", "approve"})
+	h := authzHub(t, st, []string{"vault", "rm"})
 	for _, claim := range []string{authz.LocalPrincipal, authz.SessionPrefix + "revue"} {
 		ctx := contracts.WithPrincipal(context.Background(), claim)
-		if _, err := h.authorize(ctx, []string{"device", "approve"}); err == nil {
+		if _, err := h.authorize(ctx, []string{"vault", "rm"}); err == nil {
 			t.Fatalf("a gateway claiming %q was believed", claim)
 		}
 	}
@@ -347,7 +347,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 
 func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -355,7 +355,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: hosted}
-	reg, deps, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, approvalTab, sessionTab)
+	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,25 +435,25 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 
 func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"device:0123": "owner", "chat:1": "owner"})
-	h := authzHub(t, st, []string{"device", "approve"})
+	h := authzHub(t, st, []string{"vault", "rm"})
 	ctx := contracts.WithPrincipal(context.Background(), "device:0123")
-	if _, err := h.authorize(ctx, []string{"device", "approve"}); err == nil {
+	if _, err := h.authorize(ctx, []string{"vault", "rm"}); err == nil {
 		t.Fatal("a gateway claiming the identity of an owner device was believed")
 	}
 }
 
-func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDeviceVerbs(t *testing.T) {
+func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnectionVerbs(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"device", "list"}, []string{"session", "list"})
+	h := authzHub(t, st, []string{nsConnection, "list"}, []string{"session", "list"})
 	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(gateway, []string{"device", "list"}); err == nil {
-		t.Fatal("with no role table a gateway account must not run a device verb")
+	if _, err := h.authorize(gateway, []string{nsConnection, "list"}); err == nil {
+		t.Fatal("with no role table a gateway account must not run a connection verb")
 	}
 	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
 	}
-	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"device", "list"}); err != nil {
-		t.Fatalf("the local operator must run a device verb with no role table: %v", err)
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{nsConnection, "list"}); err != nil {
+		t.Fatalf("the local operator must run a connection verb with no role table: %v", err)
 	}
 }
 
@@ -461,7 +461,7 @@ func answerHub(t *testing.T, roles map[string]string, pending map[string]approva
 	t.Helper()
 	st := authzState(t, nil, roles)
 	h := authzHub(t, st, []string{"approve", "allow"}, []string{"approve", "deny"})
-	h.approvals = newApprovalTable(io.Discard)
+	h.approvals = newApprovalTableWithNoMountedLeaf(io.Discard)
 	for id, request := range pending {
 		h.approvals.m[id] = &pendingApproval{id: id, req: request, answer: make(chan approvalVerdict, 1), deadline: time.Now().Add(time.Hour)}
 	}
@@ -512,15 +512,7 @@ func TestOnlyTheOwnerAnswersARequestAboutDevicesOrRoles(t *testing.T) {
 func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
 	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}}
 	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
-	pick := mustCmd(contracts.New(nsSession, "pick").Help("test verb").
-		Param(paramName, "session name", true).
-		ValueParam("value", "picked value", true).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			return contracts.DataResult("ran"), nil
-		}))
-	if err := h.reg.Add(pick); err != nil {
-		t.Fatal(err)
-	}
+	h.reg = productionRegistry(t)
 	for _, verdict := range []string{"allow", "deny"} {
 		args := []string{nsSession, "pick", "--name", "revue", "--value", approvalPickPrefix + "abc:" + verdict}
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err == nil {
@@ -618,11 +610,6 @@ func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error)
 	}
 }
 
-func TestRoleLessInstallRefusesALinkedHumanOnDeviceVerbs(t *testing.T) {
-	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"device", "list"})
-	assertRefusedBeforeRunning(t, h, []string{"device", "list"}, errDeviceNeedsRoles)
-}
-
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsConnection, "list"})
 	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
@@ -640,7 +627,7 @@ func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 		argv []string
 		want error
 	}{
-		{[]string{"device", "list"}, errDeviceNeedsRoles},
+		{[]string{nsConnection, "list"}, errConnectionNeedsOperator},
 	}
 	for _, tc := range cases {
 		st := authzState(t, nil, nil)

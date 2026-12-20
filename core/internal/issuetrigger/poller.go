@@ -39,9 +39,18 @@ type Store interface {
 	AdvanceIssueWatch(repo, filter string, expected, next state.IssueWatch) (bool, error)
 	ClaimIssue(repo string, number int, session string) (bool, error)
 	ReleaseIssue(repo string, number int) error
+	MarkIssueSeeded(repo string, number int) error
+	FailIssueSeed(repo string, number int) (int, error)
+	RetakeIssue(repo string, number int, session string) (bool, error)
 }
 
-// Poller opens one session per issue that a repository's filters select, at most once per issue.
+// maxSeedFailures bounds how many times the task of one issue is refused before the operator is told and the issue is left alone.
+const maxSeedFailures = 3
+
+// Notifier tells the operator that the task of issue number of repo was refused failures times and the issue is set aside.
+type Notifier func(repo string, number, failures int)
+
+// Poller opens one session per issue that a repository's filters select, and hands it the task until the task is delivered.
 type Poller struct {
 	store   Store
 	open    Opener
@@ -49,7 +58,11 @@ type Poller struct {
 	seed    func(session, task string) bool
 	task    func(contracts.ForgeRepoRef, contracts.Issue) string
 	now     func() time.Time
+	notify  Notifier
 }
+
+// SetNotifier wires the operator notice given when an issue's task is refused maxSeedFailures times.
+func (p *Poller) SetNotifier(notify Notifier) { p.notify = notify }
 
 // NewPoller returns a Poller that reads through open and opens sessions through creator.
 func NewPoller(store Store, open Opener, creator Creator, seed func(session, task string) bool,
@@ -87,7 +100,7 @@ func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, ta
 		return 0, err
 	}
 	reader := newListingReader(forgeClient, target.Repo, filter.query(watch.Since), watch.Revision)
-	taken := takenNumbers(record)
+	taken := settledNumbers(record)
 	issues, truncated, err := forge.CollectUpTo(ctx, limit, func(issue contracts.Issue) bool {
 		return reader.keep(issue, taken)
 	}, reader.fetch)
@@ -152,6 +165,24 @@ func (p *Poller) openIssues(ctx context.Context, target Target, issues []contrac
 }
 
 func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.Issue) (bool, error) {
+	repo := target.Repo.String()
+	number := issue.Ref.Number()
+	if entry, ok := p.takenEntry(repo, number); ok {
+		if entry.Seeded || entry.Failures >= maxSeedFailures {
+			return false, nil
+		}
+		if p.store.SessionNamed(entry.Session) {
+			return false, p.deliver(ctx, target, issue, entry.Session, false)
+		}
+		retaken, err := p.store.RetakeIssue(repo, number, SessionName(target.Repo, number))
+		if err != nil || !retaken {
+			return false, err
+		}
+		if err := p.openSession(ctx, target, issue, SessionName(target.Repo, number)); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
 	name, claimed, err := p.claim(target, issue)
 	if err != nil || !claimed {
 		return false, err
@@ -160,6 +191,15 @@ func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.I
 		return false, err
 	}
 	return true, nil
+}
+
+func (p *Poller) takenEntry(repo string, number int) (state.TakenIssue, bool) {
+	for _, entry := range p.store.IssueTriggerRepo(repo).Taken {
+		if entry.Number == number {
+			return entry, true
+		}
+	}
+	return state.TakenIssue{}, false
 }
 
 func (p *Poller) claim(target Target, issue contracts.Issue) (string, bool, error) {
@@ -190,19 +230,34 @@ func (p *Poller) openSession(ctx context.Context, target Target, issue contracts
 		}
 		return fmt.Errorf("issue trigger %s: open #%d: %w", repo, number, err)
 	}
-	if !p.seed(name, p.task(target.Repo, issue)) {
-		slog.Warn("issue trigger: the session opened but took no task, it is closed and the issue is released", "repo", repo, "session", name)
-		return p.undoOpen(ctx, repo, number, name)
-	}
-	return nil
+	return p.deliver(ctx, target, issue, name, true)
 }
 
-func (p *Poller) undoOpen(ctx context.Context, repo string, number int, name string) error {
-	_, closeErr := p.creator.Close(contracts.WithPrincipal(ctx, authz.LocalPrincipal), name, true)
-	releaseErr := p.store.ReleaseIssue(repo, number)
-	if err := errors.Join(closeErr, releaseErr); err != nil {
-		return fmt.Errorf("issue trigger %s: undo #%d: %w", repo, number, err)
+// deliver hands the task of issue to session name. A refusal is counted. A session this tick opened is closed after
+// a refusal, so the issue can be retaken; a session that existed is kept and tried again on the next tick.
+func (p *Poller) deliver(ctx context.Context, target Target, issue contracts.Issue, name string, fresh bool) error {
+	repo := target.Repo.String()
+	number := issue.Ref.Number()
+	if p.seed(name, p.task(target.Repo, issue)) {
+		return p.store.MarkIssueSeeded(repo, number)
 	}
+	failures, err := p.store.FailIssueSeed(repo, number)
+	if err != nil {
+		return fmt.Errorf("issue trigger %s: count #%d: %w", repo, number, err)
+	}
+	if failures == maxSeedFailures && p.notify != nil {
+		p.notify(repo, number, failures)
+	}
+	if !fresh {
+		slog.Warn("issue trigger: the task was refused, the session is kept and the task is tried again", "repo", repo, "session", name, "failures", failures)
+		return nil
+	}
+	_, closeErr := p.creator.Close(contracts.WithPrincipal(ctx, authz.LocalPrincipal), name, true)
+	if closeErr != nil {
+		slog.Error("issue trigger: the refused session could not be closed, it stays and the task is tried again", "repo", repo, "session", name, "err", closeErr)
+		return fmt.Errorf("issue trigger %s: close #%d: %w", repo, number, closeErr)
+	}
+	slog.Warn("issue trigger: the session refused its task and was closed, the issue is retaken later", "repo", repo, "session", name, "failures", failures)
 	return nil
 }
 
@@ -250,12 +305,14 @@ func sameWatchState(a, b state.IssueWatch) bool {
 	return a.Since.Equal(b.Since) && a.Revision == b.Revision
 }
 
-func takenNumbers(record state.IssueTriggerState) map[int]bool {
-	taken := make(map[int]bool, len(record.Taken))
+func settledNumbers(record state.IssueTriggerState) map[int]bool {
+	settled := make(map[int]bool, len(record.Taken))
 	for _, entry := range record.Taken {
-		taken[entry.Number] = true
+		if entry.Seeded {
+			settled[entry.Number] = true
+		}
 	}
-	return taken
+	return settled
 }
 
 // SessionName returns the session name of issue number of repo: issue-<namespace>-<repo>-<number>, every byte outside [A-Za-z0-9_] replaced by a dash, the slug cut so the whole name stays within 64 bytes.

@@ -45,7 +45,7 @@ func TestCommandSocketCarriesTheCallerToken(t *testing.T) {
 
 func approveAskWithToken(t *testing.T, sessionTab *sessionTable, token, session string) (string, error) {
 	t.Helper()
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()
 	if token != "" {
@@ -109,7 +109,7 @@ func TestApproveAskRefusesAnotherSessionsToken(t *testing.T) {
 }
 
 func TestApproveAskAcceptsItsOwnSessionsToken(t *testing.T) {
-	approvalTab := newApprovalTable(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()

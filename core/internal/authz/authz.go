@@ -187,7 +187,6 @@ func (h Holder) isSession() bool {
 
 const (
 	connFamily        = "connection *"
-	orgFamily         = "org *"
 	attachProject     = "session open-project"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
@@ -468,12 +467,11 @@ func viewerVerbs() []string {
 		"session issue list", "session issue show",
 		"connect status",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
-		"org join", "org leave", "org members", "org usage",
 	}
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "session commits", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "session commits"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -496,7 +494,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{connFamily, orgFamily}
+	return []string{connFamily}
 }
 
 func stewardAsks() []string {

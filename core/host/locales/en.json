@@ -54,7 +54,8 @@
   {
     "id": "held.lost",
     "description": "Notices the quiet window held that could not be delivered when it ended; Count is how many",
-    "other": "{{.Count}} notice(s) held by the quiet window could not be delivered"
+    "one": "{{.Count}} notice held by the quiet window could not be delivered",
+    "other": "{{.Count}} notices held by the quiet window could not be delivered"
   },
   {
     "id": "outbound.refused",

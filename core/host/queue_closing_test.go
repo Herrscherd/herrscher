@@ -3,9 +3,8 @@ package host
 import (
 	"errors"
 	"io"
-	"runtime"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -36,44 +35,38 @@ func assertClosedError(t *testing.T, err error) {
 }
 
 func TestAMessageParkedAcrossTheClosingIsAbandonedWithATypedError(t *testing.T) {
-	driver, tap := closingDriver(t)
-	if err := driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "premier"}}); err != nil {
-		t.Fatalf("first message refused: %v", err)
-	}
-	parked := make(chan error, 1)
-	go func() {
-		parked <- driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "parké"}})
-	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for driver.queue.parkedPushers() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the second message never parked on the full queue")
+	synctest.Test(t, func(t *testing.T) {
+		driver, tap := closingDriver(t)
+		if err := driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "premier"}}); err != nil {
+			t.Fatalf("first message refused: %v", err)
 		}
-		runtime.Gosched()
-	}
-	driver.abandonDrained(t.Context(), driver.queue.drain())
-	select {
-	case err := <-parked:
-		assertClosedError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("the parked message never returned after the queue closed")
-	}
-	if err := driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "après"}}); err != nil {
-		assertClosedError(t, err)
-	} else {
-		t.Fatal("a message sent after the closing was accepted")
-	}
-	got := abandonedTexts(tap.snapshot())
-	want := map[string]int{"premier": 1, "parké": 1, "après": 1}
-	counts := make(map[string]int)
-	for _, text := range got {
-		counts[text]++
-	}
-	for text, n := range want {
-		if counts[text] != n {
-			t.Fatalf("abandoned %q %d times, want %d: all abandoned %q", text, counts[text], n, got)
+		parked := make(chan error, 1)
+		go func() {
+			parked <- driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "parké"}})
+		}()
+		synctest.Wait()
+		if driver.queue.parkedPushers() != 1 {
+			t.Fatal("the second message did not park on the full queue")
 		}
-	}
+		driver.abandonDrained(t.Context(), driver.queue.drain())
+		assertClosedError(t, <-parked)
+		if err := driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "après"}}); err != nil {
+			assertClosedError(t, err)
+		} else {
+			t.Fatal("a message sent after the closing was accepted")
+		}
+		got := abandonedTexts(tap.snapshot())
+		want := map[string]int{"premier": 1, "parké": 1, "après": 1}
+		counts := make(map[string]int)
+		for _, text := range got {
+			counts[text]++
+		}
+		for text, n := range want {
+			if counts[text] != n {
+				t.Fatalf("abandoned %q %d times, want %d: all abandoned %q", text, counts[text], n, got)
+			}
+		}
+	})
 }
 
 func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testing.T) {

@@ -3,9 +3,9 @@ package host
 import (
 	"errors"
 	"fmt"
-	"runtime"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -138,52 +138,43 @@ func TestInputQueueListsOnlyMessages(t *testing.T) {
 }
 
 func TestInputQueueRefusesAPushWhenFullAndKeepsItsMessages(t *testing.T) {
-	q := newInputQueue(1)
-	mustPush(t, q, inputFrame("un"))
-	expired := make(chan time.Time)
-	close(expired)
-	outcome := make(chan bool, 1)
-	go func() {
-		outcome <- q.push(t.Context().Done(), inputFrame("deux"), expired) == nil
-	}()
-	select {
-	case room := <-outcome:
-		if room {
+	synctest.Test(t, func(t *testing.T) {
+		q := newInputQueue(1)
+		mustPush(t, q, inputFrame("un"))
+		expired := make(chan time.Time)
+		close(expired)
+		outcome := make(chan bool, 1)
+		go func() {
+			outcome <- q.push(t.Context().Done(), inputFrame("deux"), expired) == nil
+		}()
+		if room := <-outcome; room {
 			t.Fatal("a push on a full queue succeeded: the expired wait is ignored")
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("a push on a full queue with an expired wait never returned")
-	}
-	if n := q.pending(); n != 1 {
-		t.Fatalf("pending after the refused push = %d, want 1", n)
-	}
+		if n := q.pending(); n != 1 {
+			t.Fatalf("pending after the refused push = %d, want 1", n)
+		}
+	})
 }
 
 func TestInputQueueAWaitingPusherIsReleasedByATake(t *testing.T) {
-	q := newInputQueue(1)
-	mustPush(t, q, inputFrame("premier"))
-	result := make(chan bool, 1)
-	go func() {
-		result <- q.push(t.Context().Done(), inputFrame("second"), nil) == nil
-	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for q.parkedPushers() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the second push never parked on the full queue")
+	synctest.Test(t, func(t *testing.T) {
+		q := newInputQueue(1)
+		mustPush(t, q, inputFrame("premier"))
+		result := make(chan bool, 1)
+		go func() {
+			result <- q.push(t.Context().Done(), inputFrame("second"), nil) == nil
+		}()
+		synctest.Wait()
+		if q.parkedPushers() != 1 {
+			t.Fatal("the second push did not park on the full queue")
 		}
-		runtime.Gosched()
-	}
-	if got := mustTake(t, q); got.ev.Text != "premier" {
-		t.Fatalf("take = %q, want the first message", got.ev.Text)
-	}
-	select {
-	case room := <-result:
-		if !room {
+		if got := mustTake(t, q); got.ev.Text != "premier" {
+			t.Fatalf("take = %q, want the first message", got.ev.Text)
+		}
+		if room := <-result; !room {
 			t.Fatal("the parked push was refused although a take freed room")
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the parked push was never released by the take")
-	}
+	})
 }
 
 func TestInputQueueEditAndTakeNeverMixAMessage(t *testing.T) {
@@ -262,34 +253,28 @@ func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
 }
 
 func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
-	q := newInputQueue(1)
-	mustPush(t, q, inputFrame("un"))
-	result := make(chan bool, 1)
-	go func() {
-		result <- q.push(t.Context().Done(), inputFrame("deux"), nil) == nil
-	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for q.parkedPushers() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the second push never parked on the full queue")
+	synctest.Test(t, func(t *testing.T) {
+		q := newInputQueue(1)
+		mustPush(t, q, inputFrame("un"))
+		result := make(chan bool, 1)
+		go func() {
+			result <- q.push(t.Context().Done(), inputFrame("deux"), nil) == nil
+		}()
+		synctest.Wait()
+		if q.parkedPushers() != 1 {
+			t.Fatal("the second push did not park on the full queue")
 		}
-		runtime.Gosched()
-	}
-	if drained := q.drain(); len(drained) != 1 {
-		t.Fatalf("drain returned %d messages, want the one waiting", len(drained))
-	}
-	select {
-	case accepted := <-result:
-		if accepted {
+		if drained := q.drain(); len(drained) != 1 {
+			t.Fatalf("drain returned %d messages, want the one waiting", len(drained))
+		}
+		if accepted := <-result; accepted {
 			t.Fatal("a push parked across the drain was accepted: its message would never be abandoned")
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the parked push never returned after the drain")
-	}
-	if n := q.pending(); n != 0 {
-		t.Fatalf("pending after the drain = %d, want 0", n)
-	}
-	if q.push(t.Context().Done(), inputFrame("trois"), nil) == nil {
-		t.Fatal("a push after the drain was accepted")
-	}
+		if n := q.pending(); n != 0 {
+			t.Fatalf("pending after the drain = %d, want 0", n)
+		}
+		if q.push(t.Context().Done(), inputFrame("trois"), nil) == nil {
+			t.Fatal("a push after the drain was accepted")
+		}
+	})
 }

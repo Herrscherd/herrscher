@@ -820,7 +820,7 @@
   {
     "id": "issue.task_undelivered",
     "description": "Detail of a fleet notice: the task of an issue trigger was refused too many times, Repo, Number and Failures name it",
-    "other": "the task of issue #{{.Number}} of {{.Repo}} was refused {{.Failures}} times: its session is closed and the issue is set aside until the refusal is looked at"
+    "other": "the task of issue #{{.Number}} of {{.Repo}} was refused {{.Failures}} times: the issue is set aside until the refusal is looked at"
   },
   {
     "id": "coordination.report_refused",

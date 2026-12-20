@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
-	"runtime"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -37,34 +36,29 @@ func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {
 }
 
 func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
-	driver := guaranteedDriver()
-	fx := newQueueFixtureFor(t, driver)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		driver.SeedAndWait(ctx, "tâche attendue")
-		close(done)
-	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for driver.queue.pending() == 0 {
-		if time.Now().After(deadline) {
+	synctest.Test(t, func(t *testing.T) {
+		driver := guaranteedDriver()
+		fx := newQueueFixtureFor(t, driver)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan struct{})
+		go func() {
+			driver.SeedAndWait(ctx, "tâche attendue")
+			close(done)
+		}()
+		synctest.Wait()
+		if driver.queue.pending() != 1 {
 			t.Fatal("the awaited seed never reached the queue")
 		}
-		runtime.Gosched()
-	}
-	id := driver.queue.snapshot()[0].id
-	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
-	if out != "" {
-		t.Fatalf("a refused command answered %q", out)
-	}
-	if !errors.Is(err, errQueueGuaranteedDrop) {
-		t.Fatalf("drop of an awaited seed = %v, want errQueueGuaranteedDrop", err)
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("SeedAndWait did not return after its context ended")
-	}
+		id := driver.queue.snapshot()[0].id
+		out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
+		if out != "" {
+			t.Fatalf("a refused command answered %q", out)
+		}
+		if !errors.Is(err, errQueueGuaranteedDrop) {
+			t.Fatalf("drop of an awaited seed = %v, want errQueueGuaranteedDrop", err)
+		}
+		cancel()
+		<-done
+	})
 }

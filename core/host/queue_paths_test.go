@@ -108,33 +108,31 @@ func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 }
 
 func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T) {
-	published := make(chan contracts.Event, 1)
-	runtime := oneShotSeedRuntime{
-		desk:        seedDesk(t),
-		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
-		cliMessages: clitext.NewMessages(),
-		publish:     func(_ string, event contracts.Event) { published <- event },
-		record:      func(string, state.TranscriptEntry) error { return nil },
-		recordUsage: func(context.Context, state.Session, []usage.Record) {},
-	}
-	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
-	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
-	gate.deliverMu.Lock()
-	defer gate.deliverMu.Unlock()
-	done := make(chan struct{})
-	go func() {
-		driver.emitTap(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("a queue event waited for a transcript write: queue operations would block on it")
-	}
-	if got := <-published; got.T != eventwire.EventQueue {
-		t.Fatalf("published %+v, want the queue event", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		published := make(chan contracts.Event, 1)
+		runtime := oneShotSeedRuntime{
+			desk:        seedDesk(t),
+			persists:    newPersistWrites(),
+			messages:    newHostMessages(),
+			cliMessages: clitext.NewMessages(),
+			publish:     func(_ string, event contracts.Event) { published <- event },
+			record:      func(string, state.TranscriptEntry) error { return nil },
+			recordUsage: func(context.Context, state.Session, []usage.Record) {},
+		}
+		driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
+		gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
+		gate.deliverMu.Lock()
+		defer gate.deliverMu.Unlock()
+		done := make(chan struct{})
+		go func() {
+			driver.emitTap(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+			close(done)
+		}()
+		<-done
+		if got := <-published; got.T != eventwire.EventQueue {
+			t.Fatalf("published %+v, want the queue event", got)
+		}
+	})
 }
 
 func TestASeedGateSerializesItsDeliveries(t *testing.T) {

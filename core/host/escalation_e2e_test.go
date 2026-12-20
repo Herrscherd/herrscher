@@ -28,6 +28,7 @@ type escalationRig struct {
 	approvals *approvalTable
 	sessions  *sessionTable
 	socket    string
+	socketS2  string
 	envFile   string
 	events    *eventLog
 	hub       *hub
@@ -71,7 +72,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
@@ -99,7 +100,9 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
-	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events, hub: h}
+	socketS2 := testSocketPath(t, "s2.sock")
+	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socketS2, asSession{disp: h, session: "s2", lang: h.sessionLanguageSource("s2"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
+	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, socketS2: socketS2, envFile: envFile, events: events, hub: h}
 }
 
 func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
@@ -107,6 +110,16 @@ func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
 	done := make(chan error, 1)
 	go func() {
 		_, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
+		done <- err
+	}()
+	return done
+}
+
+func (r escalationRig) dispatchAsyncFrom(t *testing.T, socket string, argv []string) <-chan error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), socket, argv)
 		done <- err
 	}()
 	return done
@@ -343,6 +356,9 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
 		t.Fatalf("bare approve rule = %v, want a refusal naming approve rules before any question", err)
 	}
+	if err := rig.refusalWithoutAQuestion(t, "approve", "mode"); err == nil {
+		t.Fatal("bare approve mode asked a person instead of refusing the agent outright")
+	}
 	if pending, notices := pendingApprovals(rig.approvals), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
 		t.Fatalf("pending = %+v, notices = %q, want a silent read", pending, notices)
 	}
@@ -456,5 +472,17 @@ func TestASessionAllowRemembersTheVerbForTheNextCall(t *testing.T) {
 	}
 	if waiting := pendingApprovals(rig.approvals); len(waiting) != 0 {
 		t.Fatalf("the next call left %d questions pending, want none", len(waiting))
+	}
+
+	other := rig.dispatchAsyncFrom(t, rig.socketS2, argv)
+	asked := onlyPending(t, rig.approvals)
+	if asked.Session != "s2" {
+		t.Fatalf("the question went to %q, want s2 to be asked for the same verb after an allow in s1's scope", asked.Session)
+	}
+	if !answerApproval(rig.approvals, asked.ID, approval.Deny) {
+		t.Fatal("the question for s2 vanished before the operator answered")
+	}
+	if err := <-other; err == nil {
+		t.Fatal("the verb denied for s2 must come back as an error")
 	}
 }

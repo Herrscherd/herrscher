@@ -102,6 +102,7 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 
 func (d *sessionDriver) run(ctx context.Context) {
 	d.setHeldLifetime(ctx)
+	defer d.stopHeld()
 	d.bindMu.Lock()
 	d.startPoll = func(reader contracts.ChannelReader) context.CancelFunc {
 		pollCtx, cancel := context.WithCancel(ctx)

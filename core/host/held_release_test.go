@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"io"
 	"testing"
 	"time"
@@ -187,4 +188,26 @@ func TestTheLossReportIsNotDroppedWhenTheSessionSaidItElsewhere(t *testing.T) {
 	close(awaitDeadline(t, requests))
 	driver.saidElsewhere = true
 	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
+}
+
+func TestStoppingTheSessionDoesNotWaitForTheReleaseDeadline(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, release := releasingQuietDriver(t, gateway)
+	fillRelayQueue(driver, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 2)
+	ctx, stop := context.WithCancel(t.Context())
+	driver.setHeldLifetime(ctx)
+
+	(*release)()
+	stop()
+	joined := make(chan struct{})
+	go func() {
+		driver.stopHeld()
+		close(joined)
+	}()
+	select {
+	case <-joined:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the session stopped but its release goroutines waited for the deadline")
+	}
 }

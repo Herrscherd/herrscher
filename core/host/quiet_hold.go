@@ -32,8 +32,10 @@ type heldTexts struct {
 	items    []heldItem
 	lost     map[int]*heldLoss
 	armed    bool
+	stopped  bool
 	done     <-chan struct{}
 	deadline func() <-chan time.Time
+	wg       sync.WaitGroup
 }
 
 func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
@@ -153,11 +155,30 @@ func (d *sessionDriver) armReleaseLocked() {
 	d.quiet.arm(d.releaseHeld)
 }
 
+func (d *sessionDriver) stopHeld() {
+	d.held.mu.Lock()
+	d.held.stopped = true
+	d.held.mu.Unlock()
+	d.held.wg.Wait()
+}
+
+func (d *sessionDriver) goRelease(run func()) {
+	d.held.wg.Add(1)
+	go func() {
+		defer d.held.wg.Done()
+		run()
+	}()
+}
+
 func (d *sessionDriver) releaseHeld() {
 	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	if d.held.stopped {
+		d.noticeLog.Warn("held texts not released, the session stopped", keySession, d.name)
+		return
+	}
 	items, lost, done := d.held.items, d.held.lost, d.held.done
 	d.held.items, d.held.lost, d.held.armed = nil, nil, false
-	d.held.mu.Unlock()
 	groups := make(map[int][]heldItem)
 	for index := range items {
 		groups[items[index].index] = append(groups[items[index].index], items[index])
@@ -167,11 +188,12 @@ func (d *sessionDriver) releaseHeld() {
 		prior[index] = &heldLoss{gateway: loss.gateway, count: loss.count}
 	}
 	for index, group := range groups {
-		go d.releaseGateway(done, group, prior[index])
+		loss := prior[index]
 		delete(prior, index)
+		d.goRelease(func() { d.releaseGateway(done, group, loss) })
 	}
 	for index, loss := range prior {
-		go d.reportLoss(done, index, loss.gateway, loss.count)
+		d.goRelease(func() { d.reportLoss(done, index, loss.gateway, loss.count) })
 	}
 }
 
@@ -187,7 +209,7 @@ func (d *sessionDriver) releaseGateway(done <-chan struct{}, group []heldItem, p
 			addLoss(losses, group[index].index, group[index].gateway)
 			continue
 		}
-		if !d.sendHeld(group[index], deadline) {
+		if !d.sendHeld(group[index], deadline, done) {
 			cut = true
 			addLoss(losses, group[index].index, group[index].gateway)
 		}
@@ -197,7 +219,7 @@ func (d *sessionDriver) releaseGateway(done <-chan struct{}, group []heldItem, p
 	}
 }
 
-func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time) bool {
+func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time, done <-chan struct{}) bool {
 	if item.relay != nil {
 		relay := *item.relay
 		relay.released = true
@@ -205,6 +227,8 @@ func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time) bool 
 		case d.relays <- relay:
 			return true
 		case <-deadline:
+			return false
+		case <-done:
 			return false
 		}
 	}
@@ -214,6 +238,8 @@ func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time) bool 
 	case d.notices <- delivery:
 		return true
 	case <-deadline:
+		return false
+	case <-done:
 		return false
 	}
 }

@@ -71,8 +71,10 @@ func connectorClasses(hosted *connectorHost, options Options, extra []contracts.
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
 	edits := newEditLock()
+	if err := mountVaultFamily(reg, sessions.cliMessages, options.live.Get, consoleSecrets()); err != nil {
+		return err
+	}
 	var verbs cli.Declared
-	verbs.All(vaultVerbs(sessions.cliMessages, options.live.Get, consoleSecrets()))
 	verbs.Add(connectStatusCmd())
 	if err := verbs.AddTo(reg); err != nil {
 		return err
@@ -286,7 +288,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
 		return err
 	}
-	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
+	if err := mountDeviceFamily(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
 		return err
 	}
 	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {

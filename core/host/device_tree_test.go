@@ -1,0 +1,143 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+type deviceLeafCall struct {
+	path   []string
+	args   []string
+	writes bool
+}
+
+func deviceOperatorLeaves() []deviceLeafCall {
+	return []deviceLeafCall{
+		{path: []string{nsDevice, "pair"}, args: []string{nsDevice, "pair"}, writes: true},
+		{path: []string{nsDevice, verbDeny}, args: []string{nsDevice, verbDeny, "ABCDE-FGHJK"}, writes: true},
+		{path: []string{nsDevice, "list"}, args: []string{nsDevice, "list"}},
+		{path: []string{nsDevice, "revoke"}, args: []string{nsDevice, "revoke", "0123"}, writes: true},
+	}
+}
+
+func deviceApproveLeaf() deviceLeafCall {
+	return deviceLeafCall{path: []string{nsDevice, "approve"}, args: []string{nsDevice, "approve", "ABCDE-FGHJK"}, writes: true}
+}
+
+func deviceLeaves() []deviceLeafCall {
+	return append(deviceOperatorLeaves(), deviceApproveLeaf())
+}
+
+func withDeviceFamily(t *testing.T, h *hub) *hub {
+	t.Helper()
+	if err := mountDeviceFamily(h.reg, clitext.NewMessages(), fixedLanguage(i18n.English), h.st, time.Now, listeningDevices, nil); err != nil {
+		t.Fatalf("mountDeviceFamily: %v", err)
+	}
+	return h
+}
+
+func deviceHub(t *testing.T) *hub {
+	t.Helper()
+	st := authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"})
+	return authzHubOver(t, st, productionRegistry(t))
+}
+
+func TestAnOperatorRunsEveryDeviceLeafButApproveWhileAMemberAndAViewerRunNone(t *testing.T) {
+	h := deviceHub(t)
+	for _, leaf := range deviceOperatorLeaves() {
+		checkLeafRoles(t, h, leaf.args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
+	}
+}
+
+func TestOnlyTheOwnerApprovesADeviceAndTheOperatorIsToldTheOwnerRole(t *testing.T) {
+	h := deviceHub(t)
+	approve := deviceApproveLeaf()
+	checkLeafRoles(t, h, approve.args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), approve.args)
+	refusal, typed := errors.AsType[*accessDeniedError](err)
+	if !typed || refusal.Refusal.Needed != authz.RoleOwner {
+		t.Fatalf("the operator approving a device: refusal = %v, want the owner role named", err)
+	}
+}
+
+func TestEveryDeviceLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, leaf := range deviceLeaves() {
+		want := commandRoute{daemon: contracts.DaemonNone, writes: leaf.writes}
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, leaf.path)); routing != want {
+			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
+		}
+	}
+}
+
+func TestNeitherASessionNorAStewardRunsADeviceLeafOrPutsItToTheOperator(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
+	h := authzHubOver(t, st, productionRegistry(t))
+	for _, session := range []string{"revue", "lead"} {
+		ctx := withSessionPrincipal(context.Background(), session)
+		for _, leaf := range deviceLeaves() {
+			if kind, typed := hubRefusal(ctx, h, leaf.args); !typed || kind != authz.RefusalNeverForSession {
+				t.Fatalf("session %s running %v: refusal = %v, want never-for-session", session, leaf.path, kind)
+			}
+			request := authz.RequestOf(h.reg.Index().Verb(leaf.path))
+			request.Principal = authz.SessionPrincipal(session)
+			for _, holder := range []authz.Holder{authz.Agent(), authz.Steward()} {
+				if authz.Escalable(request, holder) {
+					t.Fatalf("a %s session may put %v to the operator", holder, leaf.path)
+				}
+			}
+		}
+	}
+}
+
+func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsADeviceLeaf(t *testing.T) {
+	callers := []struct {
+		name      string
+		state     *state.State
+		principal string
+	}{
+		{"a call without identity", authzState(t, nil, nil), ""},
+		{"a linked human", roleLessInstallWithLinkedHuman(t), "chat:1"},
+	}
+	for _, caller := range callers {
+		h := authzHubOver(t, caller.state, productionRegistry(t))
+		ctx := context.Background()
+		if caller.principal != "" {
+			ctx = contracts.WithPrincipal(ctx, caller.principal)
+		}
+		for _, leaf := range deviceLeaves() {
+			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, errDeviceNeedsRoles) {
+				t.Fatalf("%s running %v without a role table: err = %v, want errDeviceNeedsRoles", caller.name, leaf.path, err)
+			}
+			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
+				t.Fatalf("the local operator was refused %v without a role table: %v", leaf.path, err)
+			}
+		}
+	}
+}
+
+func TestAChatIdentityWithoutRoleIsToldADeviceLeafNeedsARoleWithoutItsName(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	unroledGateway(t, st)
+	h := withDeviceFamily(t, chatHub(t, st))
+	for _, leaf := range deviceLeaves() {
+		_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), leaf.args)
+		if !errors.Is(err, contracts.ErrAccessRefused) {
+			t.Fatalf("%v: the refusal gave %v, want ErrAccessRefused", leaf.path, err)
+		}
+		if got := err.Error(); got != accessNeedsRoleEN {
+			t.Fatalf("%v: reason = %q, want %q", leaf.path, got, accessNeedsRoleEN)
+		}
+		assertNamesAbsent(t, err.Error(), "revue", "sam", "alex", linkedChatIdentity)
+		assertNoRoleNames(t, err.Error())
+	}
+}

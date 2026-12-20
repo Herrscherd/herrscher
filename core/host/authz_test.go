@@ -90,8 +90,8 @@ func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 
 func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"approve", "rule"}, []string{"device", "approve"})
-	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"device", "approve"}} {
+	h := authzHub(t, st, []string{"approve", "rule"}, []string{"vault", "rm"})
+	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"vault", "rm"}} {
 		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}
@@ -294,10 +294,10 @@ func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 
 func TestAGatewayCannotClaimToBeTheOperatorSocketOrASession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:1": "owner"})
-	h := authzHub(t, st, []string{"device", "approve"})
+	h := authzHub(t, st, []string{"vault", "rm"})
 	for _, claim := range []string{authz.LocalPrincipal, authz.SessionPrefix + "revue"} {
 		ctx := contracts.WithPrincipal(context.Background(), claim)
-		if _, err := h.authorize(ctx, []string{"device", "approve"}); err == nil {
+		if _, err := h.authorize(ctx, []string{"vault", "rm"}); err == nil {
 			t.Fatalf("a gateway claiming %q was believed", claim)
 		}
 	}
@@ -435,25 +435,25 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 
 func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"device:0123": "owner", "chat:1": "owner"})
-	h := authzHub(t, st, []string{"device", "approve"})
+	h := authzHub(t, st, []string{"vault", "rm"})
 	ctx := contracts.WithPrincipal(context.Background(), "device:0123")
-	if _, err := h.authorize(ctx, []string{"device", "approve"}); err == nil {
+	if _, err := h.authorize(ctx, []string{"vault", "rm"}); err == nil {
 		t.Fatal("a gateway claiming the identity of an owner device was believed")
 	}
 }
 
-func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDeviceVerbs(t *testing.T) {
+func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnectionVerbs(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"device", "list"}, []string{"session", "list"})
+	h := authzHub(t, st, []string{nsConnection, "list"}, []string{"session", "list"})
 	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(gateway, []string{"device", "list"}); err == nil {
-		t.Fatal("with no role table a gateway account must not run a device verb")
+	if _, err := h.authorize(gateway, []string{nsConnection, "list"}); err == nil {
+		t.Fatal("with no role table a gateway account must not run a connection verb")
 	}
 	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
 	}
-	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"device", "list"}); err != nil {
-		t.Fatalf("the local operator must run a device verb with no role table: %v", err)
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{nsConnection, "list"}); err != nil {
+		t.Fatalf("the local operator must run a connection verb with no role table: %v", err)
 	}
 }
 
@@ -633,11 +633,6 @@ func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error)
 	}
 }
 
-func TestRoleLessInstallRefusesALinkedHumanOnDeviceVerbs(t *testing.T) {
-	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"device", "list"})
-	assertRefusedBeforeRunning(t, h, []string{"device", "list"}, errDeviceNeedsRoles)
-}
-
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsConnection, "list"})
 	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
@@ -655,7 +650,7 @@ func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 		argv []string
 		want error
 	}{
-		{[]string{"device", "list"}, errDeviceNeedsRoles},
+		{[]string{nsConnection, "list"}, errConnectionNeedsOperator},
 	}
 	for _, tc := range cases {
 		st := authzState(t, nil, nil)

@@ -26,7 +26,7 @@ func pairWithAnnouncer(t *testing.T, announce pairingAnnouncer) string {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if registerErr := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listeningDevices, announce); registerErr != nil {
+	if registerErr := mountDeviceFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listeningDevices, announce); registerErr != nil {
 		t.Fatal(registerErr)
 	}
 	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "viewer")

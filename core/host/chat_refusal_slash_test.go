@@ -120,7 +120,6 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"device", "list"}, accessNeedsRoleEN},
 		{[]string{"connection", "list"}, accessNeedsRoleEN},
 	}
 	for _, tc := range cases {
@@ -143,8 +142,8 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 
 func TestDeviceRefusalKeepsTheFullTextOutsideChats(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := chatHub(t, st, []string{"device", "list"})
-	args := []string{"device", "list"}
+	h := withDeviceFamily(t, chatHub(t, st))
+	args := []string{nsDevice, "list"}
 	ctx := withDevicePrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	_, full := h.authorize(ctx, args)
 	if full == nil {

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -144,7 +143,7 @@ func TestOrgLeavesKeepTheNativeDefaults(t *testing.T) {
 		if facts.Daemon != contracts.DaemonNone || facts.StateLocked || facts.Plugins || facts.Tool || facts.Core {
 			t.Errorf("%v: daemon %v, state-locked %v, plugins %v, tool %v, core %v: want local routing and no plugin or tool flag", verb, facts.Daemon, facts.StateLocked, facts.Plugins, facts.Tool, facts.Core)
 		}
-		if !reflect.DeepEqual(facts.Reach, contracts.UIReach{}) {
+		if facts.Reach.All() || facts.Reach.Allows("plugin", "other") || !facts.Reach.Allows("plugin", "plugin") {
 			t.Errorf("%v reach = %+v, want the owning plugin alone", verb, facts.Reach)
 		}
 		if !facts.Reconciled || !facts.Announced {

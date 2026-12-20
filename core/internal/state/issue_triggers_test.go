@@ -128,3 +128,22 @@ func TestRetakeIssueClearsTheIdentityOfTheLostSession(t *testing.T) {
 		t.Fatalf("persisted entry = session %q incarnation %q, want the new session and no identity", entry.Session, entry.Incarnation)
 	}
 }
+
+func TestBindIssueSessionPersistsTheIdentityWithoutAnyLaterWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	store := NewState(path)
+	const repo = "forge.example.test/a/b"
+	if _, err := store.ClaimIssue(repo, 9, "issue-a-b-9"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindIssueSession(repo, 9, "incarnation-x"); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got != "incarnation-x" {
+		t.Fatalf("persisted incarnation = %q, want incarnation-x", got)
+	}
+}

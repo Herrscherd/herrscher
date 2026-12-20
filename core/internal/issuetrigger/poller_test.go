@@ -1,12 +1,15 @@
 package issuetrigger
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -118,6 +121,7 @@ type recordingCreator struct {
 	failNext   bool
 	closeFails bool
 	store      *state.State
+	afterAdd   func()
 }
 
 var errClose = errors.New("close refused")
@@ -149,6 +153,9 @@ func (c *recordingCreator) Create(_ context.Context, spec contracts.CreateSessio
 		if err := c.store.AddSessionInSlot(state.Session{Name: spec.Name}, nil); err != nil {
 			return contracts.Result{}, err
 		}
+	}
+	if c.afterAdd != nil {
+		c.afterAdd()
 	}
 	return contracts.Result{}, nil
 }
@@ -856,7 +863,11 @@ func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testin
 	}
 }
 
-func TestAnEntryWithoutIdentityBindsTheSessionBearingItsName(t *testing.T) {
+func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	h := newHarness(t, false)
 	h.start()
 	repo := h.target.Repo.String()
@@ -872,17 +883,48 @@ func TestAnEntryWithoutIdentityBindsTheSessionBearingItsName(t *testing.T) {
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.delivered) != 1 || h.delivered[0] != name+"|work on #55" {
-		t.Fatalf("delivered %v: the session created before the crash must receive the task", h.delivered)
+	if len(h.delivered) != 0 {
+		t.Fatalf("delivered %v: an entry without identity must not hand its task over", h.delivered)
 	}
-	if h.creator.count() != 0 {
-		t.Fatalf("sessions opened = %d, want none: the session exists", h.creator.count())
+	if h.creator.count() != 0 || len(h.creator.closed) != 0 {
+		t.Fatalf("opened %d, closed %v: an entry without identity must not reopen its issue", h.creator.count(), h.creator.closed)
 	}
 	restored, err := state.LoadState(h.path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got == "" || got != restored.SessionIncarnation(name) {
-		t.Fatalf("persisted identity = %q, want the identity of the bound session", got)
+	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got != "" {
+		t.Fatalf("persisted identity = %q, want none: the entry must not be bound", got)
+	}
+	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "no recorded identity") {
+		t.Fatalf("log = %q, want a warning that the entry has no recorded identity", logs.String())
+	}
+}
+
+func TestAnOfferAndAPollOnTheSameIssueDeliverOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(56, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pollErr error
+	h.creator.afterAdd = func() { pollErr = h.poll(t) }
+	err = open(context.Background())
+	h.creator.afterAdd = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pollErr != nil {
+		t.Fatal(pollErr)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %d times %v, want the task handed over once while a poll ran during the offer", len(h.delivered), h.delivered)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want 1", h.creator.count())
 	}
 }

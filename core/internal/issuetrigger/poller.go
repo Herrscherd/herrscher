@@ -188,9 +188,8 @@ func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts
 		return false, nil
 	}
 	if p.store.SessionNamed(entry.Session) {
-		owned, err := p.ownsSession(repo, number, entry)
-		if err != nil || !owned {
-			return false, err
+		if !p.sessionBoundToIssue(repo, entry) {
+			return false, nil
 		}
 		return false, p.deliver(ctx, target, issue, entry.Session, false)
 	}
@@ -205,17 +204,16 @@ func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts
 	return true, nil
 }
 
-func (p *Poller) ownsSession(repo string, number int, entry state.TakenIssue) (bool, error) {
-	incarnation := p.store.SessionIncarnation(entry.Session)
+func (p *Poller) sessionBoundToIssue(repo string, entry state.TakenIssue) bool {
 	if entry.Incarnation == "" {
-		slog.Warn("issue trigger: the session bearing this issue's name has no recorded identity, it is bound to the issue now", "repo", repo, "session", entry.Session)
-		return true, p.store.BindIssueSession(repo, number, incarnation)
+		slog.Warn("issue trigger: the session bearing this issue's name has no recorded identity yet, the issue is skipped", "repo", repo, "session", entry.Session)
+		return false
 	}
-	if entry.Incarnation != incarnation {
+	if entry.Incarnation != p.store.SessionIncarnation(entry.Session) {
 		slog.Warn("issue trigger: a session of another context bears this issue's name, the issue is skipped", "repo", repo, "session", entry.Session)
-		return false, nil
+		return false
 	}
-	return true, nil
+	return true
 }
 
 func (p *Poller) takenEntry(repo string, number int) (state.TakenIssue, bool) {

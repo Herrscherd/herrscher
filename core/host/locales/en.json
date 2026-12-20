@@ -818,11 +818,6 @@
     "other": "session {{.Name}} was not resumed after the restart: it stays pending and resumes at the next start"
   },
   {
-    "id": "issue.task_undelivered",
-    "description": "Detail of a fleet notice: the task of an issue trigger was refused too many times, Repo, Number and Failures name it",
-    "other": "the task of issue #{{.Number}} of {{.Repo}} was refused {{.Failures}} times: the issue is set aside until the refusal is looked at"
-  },
-  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refused"

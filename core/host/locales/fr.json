@@ -818,11 +818,6 @@
     "other": "session {{.Name}} n'a pas repris après le redémarrage : elle reste en attente et reprend au prochain démarrage"
   },
   {
-    "id": "issue.task_undelivered",
-    "description": "Détail d'une notice de flotte : la tâche d'un déclencheur d'issue a été refusée trop de fois, Repo, Number et Failures la désignent",
-    "other": "la tâche de l'issue #{{.Number}} de {{.Repo}} a été refusée {{.Failures}} fois : l'issue est mise de côté jusqu'à ce que le refus soit examiné"
-  },
-  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refusé"

@@ -15,6 +15,8 @@ const maxHeldTexts = 256
 
 const releaseSendWait = 10 * time.Second
 
+const atStopEmitWait = 2 * time.Second
+
 type heldLoss struct {
 	gateway contracts.GatewaySet
 	count   int
@@ -33,6 +35,7 @@ type heldTexts struct {
 	lost     map[int]*heldLoss
 	armed    bool
 	stopped  bool
+	closed   bool
 	done     <-chan struct{}
 	deadline func() <-chan time.Time
 	wg       sync.WaitGroup
@@ -110,26 +113,64 @@ func stateOnly(event contracts.Event) (contracts.Event, bool, error) {
 
 func (d *sessionDriver) holdRelay(relay relayedEvent) {
 	d.held.mu.Lock()
-	defer d.held.mu.Unlock()
+	if d.held.closed {
+		d.held.mu.Unlock()
+		d.noticeLog.Warn("held event arrived after the session stopped, not sent", keySession, d.name, "event", relay.event.T)
+		return
+	}
+	if d.held.stopped {
+		d.recordCutLocked(relay.index, relay.gateway, 1)
+		d.held.mu.Unlock()
+		return
+	}
 	if len(d.held.items) >= maxHeldTexts {
 		d.recordLossLocked(relay.index, relay.gateway)
+		d.held.mu.Unlock()
 		d.noticeLog.Warn("held text counted as lost, the quiet window holds too many", keySession, d.name, "event", relay.event.T)
 		return
 	}
 	d.held.items = append(d.held.items, heldItem{index: relay.index, gateway: relay.gateway, relay: &relay})
 	d.armReleaseLocked()
+	d.held.mu.Unlock()
 }
 
 func (d *sessionDriver) holdNotice(delivery noticeDelivery) {
 	d.held.mu.Lock()
-	defer d.held.mu.Unlock()
+	if d.held.closed {
+		d.held.mu.Unlock()
+		d.noticeLog.Warn("held notice arrived after the session stopped, not sent", keySession, d.name, "code", delivery.notice.Code)
+		return
+	}
+	if d.held.stopped {
+		d.recordCutLocked(delivery.index, delivery.gateway, 1)
+		d.held.mu.Unlock()
+		return
+	}
 	if len(d.held.items) >= maxHeldTexts {
 		d.recordLossLocked(delivery.index, delivery.gateway)
+		d.held.mu.Unlock()
 		d.noticeLog.Warn("held notice counted as lost, the quiet window holds too many", keySession, d.name, "code", delivery.notice.Code)
 		return
 	}
 	d.held.items = append(d.held.items, heldItem{index: delivery.index, gateway: delivery.gateway, delivery: &delivery})
 	d.armReleaseLocked()
+	d.held.mu.Unlock()
+}
+
+func (d *sessionDriver) recordCutLocked(index int, gateway contracts.GatewaySet, count int) {
+	if d.held.cut == nil {
+		d.held.cut = make(map[int]*heldLoss)
+	}
+	addCount(d.held.cut, index, gateway, count)
+}
+
+func (d *sessionDriver) recordCut(index int, gateway contracts.GatewaySet, count int) {
+	if count == 0 {
+		return
+	}
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	d.recordCutLocked(index, gateway, count)
 }
 
 func (d *sessionDriver) recordLossLocked(index int, gateway contracts.GatewaySet) {
@@ -161,6 +202,7 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 	d.held.stopped = true
 	d.held.mu.Unlock()
 	d.held.wg.Wait()
+	d.countUnread()
 	d.held.mu.Lock()
 	losses := make(map[int]*heldLoss)
 	for index := range d.held.items {
@@ -173,17 +215,61 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 		addCount(losses, index, loss.gateway, loss.count)
 	}
 	d.held.items, d.held.lost, d.held.cut = nil, nil, nil
+	d.held.closed = true
 	d.held.mu.Unlock()
-	d.reportAtStop(context.WithoutCancel(ctx), losses)
+	for index, loss := range losses {
+		d.emitLoss(ctx, index, loss.gateway, loss.count)
+	}
 }
 
-func (d *sessionDriver) reportAtStop(ctx context.Context, losses map[int]*heldLoss) {
-	for index, loss := range losses {
-		if loss.gateway.Gateway == nil {
-			d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", loss.count)
-			continue
+func (d *sessionDriver) countUnread() {
+	for drained := false; !drained; {
+		select {
+		case relay := <-d.relays:
+			d.recordCut(relay.index, relay.gateway, unreadCount(relay))
+		default:
+			drained = true
 		}
-		d.emitToGateway(ctx, index, loss.gateway, d.stamp(heldLossEvent(loss.count)))
+	}
+	for drained := false; !drained; {
+		select {
+		case delivery := <-d.notices:
+			d.recordCut(delivery.index, delivery.gateway, 1)
+		default:
+			drained = true
+		}
+	}
+}
+
+func unreadCount(relay relayedEvent) int {
+	if relay.lost > 0 {
+		return relay.lost
+	}
+	if relay.notice != nil || relay.event.Notice != nil {
+		return 1
+	}
+	return 0
+}
+
+func (d *sessionDriver) emitLoss(parent context.Context, index int, gateway contracts.GatewaySet, count int) {
+	if gateway.Gateway == nil {
+		d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", count)
+		return
+	}
+	event := d.stamp(heldLossEvent(count))
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), atStopEmitWait)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		d.emitToGateway(ctx, index, gateway, event)
+	}()
+	timer := time.NewTimer(atStopEmitWait)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+		d.noticeLog.Warn("held notices lost at the session stop, the gateway did not take the report in time", keySession, d.name, "count", count)
 	}
 }
 
@@ -254,6 +340,11 @@ func (d *sessionDriver) releaseGateway(done <-chan struct{}, group []heldItem, p
 }
 
 func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time, done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return false
+	default:
+	}
 	if item.relay != nil {
 		relay := *item.relay
 		relay.released = true

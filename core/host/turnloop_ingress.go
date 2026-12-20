@@ -113,7 +113,7 @@ func (d *sessionDriver) run(parent context.Context) {
 	}
 	d.reconcilePollersLocked(d.gateways)
 	d.bindMu.Unlock()
-	go d.deliverNotices(ctx)
+	d.goRelease(func() { d.deliverNotices(ctx) })
 	d.pump(ctx)
 }
 

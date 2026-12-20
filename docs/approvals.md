@@ -267,6 +267,11 @@ held: the sign-in requests of an MCP server or a connector, including the link o
 connection that could not be withdrawn, the approval asks, and the approval reminder.
 The reminder is relayed to the gateways of its session even inside the window.
 
+When a session stops, the notices it still holds are not dropped silently. The
+daemon counts them for each gateway and sends that gateway one
+`CodeHeldNoticesLost` notice with the count, while the gateway is still attached.
+A gateway with no connection left to tell gets only a log line with the count.
+
 The events socket is never held. Its events are read by the command-line client
 and by the desktop interface on the same machine, which show them on screen, and by
 no messaging gateway: the gateways receive notices in-process, through their own

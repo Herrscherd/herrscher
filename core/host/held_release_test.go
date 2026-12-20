@@ -202,12 +202,80 @@ func TestStoppingTheSessionDoesNotWaitForTheReleaseDeadline(t *testing.T) {
 	stop()
 	joined := make(chan struct{})
 	go func() {
-		driver.stopHeld()
+		driver.stopHeld(t.Context())
 		close(joined)
 	}()
 	select {
 	case <-joined:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the session stopped but its release goroutines waited for the deadline")
+	}
+}
+
+func TestStopHeldReturnsOnlyAfterAReleaseGoroutineHasFinished(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	fillRelayQueue(driver, gateway)
+	ctx, stop := context.WithCancel(t.Context())
+	driver.setHeldLifetime(ctx)
+	gate := make(chan struct{})
+	never := make(chan time.Time)
+	item := heldItem{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, relay: &relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject}}}
+	driver.goRelease(func() {
+		driver.sendHeld(item, never, ctx.Done())
+		<-gate
+	})
+
+	stop()
+	returned := make(chan struct{})
+	go func() {
+		driver.stopHeld(ctx)
+		close(returned)
+	}()
+	select {
+	case <-returned:
+		t.Fatal("stopHeld returned while a release goroutine was still running")
+	case <-time.After(2 * time.Second):
+	}
+	close(gate)
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stopHeld did not return once the release goroutine finished")
+	}
+}
+
+func TestStopReportsTheNoticesItStillHolds(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	holdNoticesAt(t, driver, gateway, 0, 3)
+
+	driver.stopHeld(t.Context())
+	if counts := lossCounts(gateway); len(counts) != 1 || counts[0] != 3 {
+		t.Fatalf("the session stopped holding 3 notices, the gateway got loss counts %v, want [3]", counts)
+	}
+}
+
+func TestRunEndsTheHeldLifetime(t *testing.T) {
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	parent, cancel := context.WithCancel(t.Context())
+	returned := make(chan struct{})
+	go func() {
+		driver.run(parent)
+		close(returned)
+	}()
+	cancel()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("run did not return once its context was cancelled")
+	}
+	driver.held.mu.Lock()
+	done := driver.held.done
+	driver.held.mu.Unlock()
+	select {
+	case <-done:
+	default:
+		t.Fatal("the held lifetime is still open after run returned")
 	}
 }

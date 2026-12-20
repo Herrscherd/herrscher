@@ -36,6 +36,7 @@ type heldTexts struct {
 	done     <-chan struct{}
 	deadline func() <-chan time.Time
 	wg       sync.WaitGroup
+	cut      map[int]*heldLoss
 }
 
 func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
@@ -155,11 +156,44 @@ func (d *sessionDriver) armReleaseLocked() {
 	d.quiet.arm(d.releaseHeld)
 }
 
-func (d *sessionDriver) stopHeld() {
+func (d *sessionDriver) stopHeld(ctx context.Context) {
 	d.held.mu.Lock()
 	d.held.stopped = true
 	d.held.mu.Unlock()
 	d.held.wg.Wait()
+	d.held.mu.Lock()
+	losses := make(map[int]*heldLoss)
+	for index := range d.held.items {
+		addLoss(losses, d.held.items[index].index, d.held.items[index].gateway)
+	}
+	for index, loss := range d.held.lost {
+		addCount(losses, index, loss.gateway, loss.count)
+	}
+	for index, loss := range d.held.cut {
+		addCount(losses, index, loss.gateway, loss.count)
+	}
+	d.held.items, d.held.lost, d.held.cut = nil, nil, nil
+	d.held.mu.Unlock()
+	d.reportAtStop(context.WithoutCancel(ctx), losses)
+}
+
+func (d *sessionDriver) reportAtStop(ctx context.Context, losses map[int]*heldLoss) {
+	for index, loss := range losses {
+		if loss.gateway.Gateway == nil {
+			d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", loss.count)
+			continue
+		}
+		d.emitToGateway(ctx, index, loss.gateway, d.stamp(heldLossEvent(loss.count)))
+	}
+}
+
+func addCount(losses map[int]*heldLoss, index int, gateway contracts.GatewaySet, count int) {
+	loss := losses[index]
+	if loss == nil {
+		loss = &heldLoss{gateway: gateway}
+		losses[index] = loss
+	}
+	loss.count += count
 }
 
 func (d *sessionDriver) goRelease(run func()) {
@@ -249,7 +283,12 @@ func (d *sessionDriver) reportLoss(done <-chan struct{}, index int, gateway cont
 	select {
 	case d.relays <- report:
 	case <-done:
-		d.noticeLog.Warn("held text loss not reported, the session stopped", keySession, d.name, "count", count)
+		d.held.mu.Lock()
+		if d.held.cut == nil {
+			d.held.cut = make(map[int]*heldLoss)
+		}
+		addCount(d.held.cut, index, gateway, count)
+		d.held.mu.Unlock()
 	}
 }
 

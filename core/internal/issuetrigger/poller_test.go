@@ -181,6 +181,7 @@ type harness struct {
 	notified   []string
 	breakSaves bool
 	duringSeed func()
+	seedMu     sync.Mutex
 }
 
 func newHarness(t *testing.T, conditional bool) *harness {
@@ -219,6 +220,8 @@ func (h *harness) newPoller(store *state.State) *Poller {
 	}
 	open := func(context.Context, Target) (contracts.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
+		h.seedMu.Lock()
+		defer h.seedMu.Unlock()
 		h.seeded = append(h.seeded, session+"|"+task)
 		if h.duringSeed != nil {
 			h.duringSeed()

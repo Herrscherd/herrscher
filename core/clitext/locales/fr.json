@@ -12532,6 +12532,11 @@
     "other": "la session se ferme : le message n'a pas été gardé"
   },
   {
+    "id": "cli.host.fault.queue_canceled",
+    "description": "Error of a queue command, the send was cancelled while it waited for room",
+    "other": "l'envoi a été annulé avant que la session ait de la place"
+  },
+  {
     "id": "cli.host.fault.queue_guaranteed_drop",
     "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
     "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"

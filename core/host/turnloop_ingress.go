@@ -15,13 +15,28 @@ func (d *sessionDriver) Pick(value string) bool {
 	return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventPick, Value: value}}) == nil
 }
 
-func (d *sessionDriver) enqueue(item queued) error {
+func (d *sessionDriver) enqueueAttempt(item queued) error {
 	item.interrupts = d.interrupts.Load()
-	err := d.queue.push(nil, item, time.After(d.enqueueTimeout))
-	if err != nil && item.ev.T == eventwire.EventInput {
-		d.tapEvent(d.stamp(abandonedEvent(item)))
+	return d.queue.push(nil, item, time.After(d.enqueueTimeout))
+}
+
+func (d *sessionDriver) enqueue(item queued) error {
+	err := d.enqueueAttempt(item)
+	if err != nil {
+		d.announceRefused(item)
 	}
 	return err
+}
+
+func (d *sessionDriver) announceRefused(item queued) {
+	if item.ev.T != eventwire.EventInput {
+		return
+	}
+	d.tapEvent(d.stamp(abandonedEvent(item)))
+}
+
+func (d *sessionDriver) RefuseSeed(task string, sender handoffSender) {
+	d.announceRefused(queued{ev: handoffEvent(task, sender)})
 }
 
 const (
@@ -60,6 +75,10 @@ func (d *sessionDriver) Seed(task string) bool {
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
 	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+}
+
+func (d *sessionDriver) SeedAttempt(task string, sender handoffSender) bool {
+	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {

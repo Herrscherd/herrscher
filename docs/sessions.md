@@ -537,8 +537,21 @@ then refused, because its author left the organisation that owns the connection 
 because the budget is spent, is abandoned too. Once the loop has stopped the queue is
 closed: a send that arrives late, or one that was waiting for room, is refused rather
 than kept. The sender gets the error "session is closing: the message was not kept",
-not a generic failure, and the refused message gets its `abandoned` event. A session
-that exists is never reported as not found. Nothing leaves the queue without an event.
+not a generic failure. A send refused because the session has no room answers "the
+turn queue filled up", and one whose sender cancelled while it waited answers "the
+send was cancelled before the session had room". A session that exists is never
+reported as not found.
+
+A refused message is announced once, with an `abandoned` event, by the entry that
+gives up on it: a gateway message, a `session send`, or an awaited seed whose sender is
+answered at once. A retry loop does not announce its attempts. The coordinator's
+delegation, the handoff delivery and the resume after a restart retry silently, and
+announce the refusal once when they give up. A session the daemon restarted and could
+not resume in the time allowed stays pending for the next start, it is not forgotten.
+
+A refused `queue pick` or compaction request has no event: those are not messages,
+and the verb's reply carries the refusal. Nothing else leaves the queue without an
+event.
 
 `queue list` shows only the messages: the pick and compaction requests that wait in
 the same queue are left out.

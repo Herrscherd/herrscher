@@ -8,6 +8,7 @@ import (
 type seedGate struct {
 	mu       sync.Mutex
 	closed   bool
+	inflight sync.WaitGroup
 	refused  map[messageKey]bool
 	session  string
 	messages *hostMessages
@@ -22,7 +23,9 @@ func newSeedGate(messages *hostMessages, session string, warn io.Writer, languag
 func (g *seedGate) admit(lateKey messageKey, deliver func()) {
 	g.mu.Lock()
 	if !g.closed {
-		defer g.mu.Unlock()
+		g.inflight.Add(1)
+		g.mu.Unlock()
+		defer g.inflight.Done()
 		deliver()
 		return
 	}
@@ -36,6 +39,7 @@ func (g *seedGate) admit(lateKey messageKey, deliver func()) {
 
 func (g *seedGate) shut() {
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	g.closed = true
+	g.mu.Unlock()
+	g.inflight.Wait()
 }

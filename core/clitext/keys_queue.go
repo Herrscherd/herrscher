@@ -7,6 +7,7 @@ const (
 
 	HostFaultQueueNotWaiting     = "cli.host.fault.queue_not_waiting"
 	HostFaultQueueClosed         = "cli.host.fault.queue_closed"
+	HostFaultQueueCanceled       = "cli.host.fault.queue_canceled"
 	HostFaultQueueGuaranteedDrop = "cli.host.fault.queue_guaranteed_drop"
 
 	QueueListEmpty    = "cli.queue.list.empty"
@@ -24,6 +25,7 @@ func queueKeys() map[Key][]string {
 		CmdParamQueueText:            nil,
 		HostFaultQueueNotWaiting:     {ParamID},
 		HostFaultQueueClosed:         nil,
+		HostFaultQueueCanceled:       nil,
 		HostFaultQueueGuaranteedDrop: nil,
 		QueueListEmpty:               {ParamName},
 		QueueListRow:                 {ParamID, ParamQueueAuthor, ParamOrigin, ParamWhen, ParamQueuePreview, ParamQueueAttach},

@@ -373,7 +373,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)
-		resumeAfterSelfRestart(ctx, store, sessions.Seed, func(session string) string {
+		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
 			return messages.text(runningHub.sessionLanguageSource(session)(), msgDaemonRestartResumed, nil)
 		}, log)
 	}()

@@ -12532,6 +12532,11 @@
     "other": "session is closing: the message was not kept"
   },
   {
+    "id": "cli.host.fault.queue_canceled",
+    "description": "Error of a queue command, the send was cancelled while it waited for room",
+    "other": "the send was cancelled before the session had room"
+  },
+  {
     "id": "cli.host.fault.queue_guaranteed_drop",
     "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
     "other": "a message that must reach its turn cannot be dropped, edit it instead"

@@ -204,6 +204,28 @@ func (t *sessionTable) SeedFrom(session, task string, sender handoffSender) bool
 	return driver.SeedFrom(task, sender)
 }
 
+func (t *sessionTable) SeedAttempt(session, task string, sender handoffSender) bool {
+	driver := t.lookup(session)
+	if driver == nil {
+		return false
+	}
+	return driver.SeedAttempt(task, sender)
+}
+
+func (t *sessionTable) RefuseSeed(session, task string, sender handoffSender) {
+	if driver := t.lookup(session); driver != nil {
+		driver.RefuseSeed(task, sender)
+	}
+}
+
+func (t *sessionTable) attemptSeeder() func(name, task string) bool {
+	return func(name, task string) bool { return t.SeedAttempt(name, task, handoffSender{}) }
+}
+
+func (t *sessionTable) refuser() func(name, task string) {
+	return func(name, task string) { t.RefuseSeed(name, task, handoffSender{}) }
+}
+
 func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
 	t.notices.notice(session, notice)
 	driver := t.lookup(session)

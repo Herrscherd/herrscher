@@ -1,0 +1,89 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
+	t.Helper()
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	tap := &socketTap{}
+	driver.emitTap = tap.record
+	driver.queue = newInputQueue(1)
+	driver.queue.changed = driver.announceQueue
+	driver.enqueueTimeout = enqueueTimeout
+	mustPush(t, driver.queue, inputFrame("occupe"))
+	return driver, tap
+}
+
+func TestAFullQueueRefusingASeedAnnouncesItOnceWithItsTask(t *testing.T) {
+	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+	if err := driver.enqueue(queued{ev: handoffEvent("tâche refusée", handoffSender{})}); !errors.Is(err, errQueueFull) {
+		t.Fatalf("enqueue on a full queue = %v, want errQueueFull", err)
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche refusée" {
+		t.Fatalf("abandoned %q, want exactly the refused task once", got)
+	}
+}
+
+func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testing.T) {
+	driver, tap := fullQueueDriver(t, time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}); !errors.Is(err, errQueueCanceled) {
+		t.Fatalf("submit on a full queue with a cancelled context = %v, want errQueueCanceled", err)
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {
+		t.Fatalf("abandoned %q, want exactly the gateway message once", got)
+	}
+}
+
+func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *testing.T) {
+	driver, tap := fullQueueDriver(t, time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, ok := driver.SeedAndWait(ctx, "attendue"); ok {
+		t.Fatal("SeedAndWait on a full queue with a cancelled context reported an answer")
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "attendue" {
+		t.Fatalf("abandoned %q, want exactly the awaited seed once", got)
+	}
+}
+
+func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
+	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("api", driver)
+	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
+	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
+	defer cancel()
+	if c.seedWithRetry(ctx, "api", "tâche relancée", handoffSender{}) {
+		t.Fatal("seedWithRetry delivered into a full queue")
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche relancée" {
+		t.Fatalf("abandoned %q after the retries, want the task announced once and not per attempt", got)
+	}
+}
+
+func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
+	gate := newSeedGate(newHostMessages(), "api", io.Discard, fixedLanguage(i18n.English))
+	outsideLock := false
+	gate.admit(msgSeedLateEvent, func() {
+		outsideLock = gate.mu.TryLock()
+		if outsideLock {
+			gate.mu.Unlock()
+		}
+	})
+	if !outsideLock {
+		t.Fatal("the delivery ran while the gate lock was held: its writes would block every other admit")
+	}
+}

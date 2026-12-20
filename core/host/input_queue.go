@@ -18,6 +18,7 @@ var (
 	errQueueGuaranteedDrop = queueError{clitext.HostFaultQueueGuaranteedDrop}
 	errQueueClosed         = localized.NewSentinel(clitext.HostFaultQueueClosed, "session is closing: the message was not kept")
 	errQueueFull           = localized.NewSentinel(clitext.HostFaultTurnQueueFull, "the turn queue filled up")
+	errQueueCanceled       = localized.NewSentinel(clitext.HostFaultQueueCanceled, "the send was cancelled before the session had room")
 )
 
 type queueError struct {
@@ -83,24 +84,36 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 		freed := q.freed
 		q.parked++
 		q.mu.Unlock()
-		room := waitForRoom(freed, done, wait)
+		outcome := waitForRoom(freed, done, wait)
 		q.mu.Lock()
 		q.parked--
 		q.mu.Unlock()
-		if !room {
+		switch outcome {
+		case roomFreed:
+		case roomExpired:
 			return errQueueFull
+		case roomCanceled:
+			return errQueueCanceled
 		}
 	}
 }
 
-func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) bool {
+type roomOutcome int
+
+const (
+	roomFreed roomOutcome = iota
+	roomExpired
+	roomCanceled
+)
+
+func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) roomOutcome {
 	select {
 	case <-freed:
-		return true
+		return roomFreed
 	case <-wait:
-		return false
+		return roomExpired
 	case <-done:
-		return false
+		return roomCanceled
 	}
 }
 

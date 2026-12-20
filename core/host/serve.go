@@ -267,7 +267,8 @@ func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, verbOf func(path []st
 }
 
 func wireCoordination(hubCore *hub, deps hostDeps, st *state.State, sessions *sessionTable) *coordinator {
-	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, st, hubCore, sessions.SeedFrom)
+	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, st, hubCore, sessions.SeedAttempt)
+	coord.refuse = sessions.RefuseSeed
 	hubCore.coordinator = coord
 	deps.seedCoord.coord = coord
 	return coord

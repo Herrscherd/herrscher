@@ -141,7 +141,7 @@ func checkConnectionLeafFacts(t *testing.T, reg *cli.Registry, leaf connectionLe
 	if facts.SessionParam != leaf.sessionPar {
 		t.Errorf("connection %s: session param %q, want %q", leaf.verb, facts.SessionParam, leaf.sessionPar)
 	}
-	if !facts.Announced || facts.Plugins || facts.Daemon != contracts.DaemonNone || facts.Self {
+	if !facts.Announced || facts.Plugins || facts.StateLocked || facts.Daemon != contracts.DaemonNone || facts.Self {
 		t.Errorf("connection %s: announced %v, plugins %v, daemon %v, self %v; want announced, no plugins, no daemon, not self", leaf.verb, facts.Announced, facts.Plugins, facts.Daemon, facts.Self)
 	}
 	if names := paramNames(facts.Params); fmt.Sprint(names) != fmt.Sprint(leaf.params) {

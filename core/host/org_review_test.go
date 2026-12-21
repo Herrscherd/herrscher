@@ -222,8 +222,11 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invite: %v", err)
 	}
+	reg := productionRegistry(t)
 	for _, path := range [][]string{{"org", "join"}, {"org", "members"}, {"org", "usage"}, {"org", "leave"}} {
-		if ok, _ := authz.Decide(authz.Request{Principal: authz.Principal{ID: reviewAna}, Path: path}, authz.Human(authz.RoleMember)); !ok {
+		req := authz.RequestOf(reg.Index().Verb(path))
+		req.Principal = authz.Principal{ID: reviewAna}
+		if ok, _ := authz.Decide(req, authz.Human(authz.RoleMember)); !ok {
 			t.Fatalf("a member is refused %v", path)
 		}
 	}

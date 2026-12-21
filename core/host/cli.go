@@ -303,7 +303,10 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState}); err != nil {
 		return err
 	}
-	return addOrgCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, options.usage, &sessions.relay)
+	if err := mountOrgFamily(reg, orgFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage}); err != nil {
+		return err
+	}
+	return addConnectionMoveCommand(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, &sessions.relay)
 }
 
 func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd, openFamilies map[string]bool) error {

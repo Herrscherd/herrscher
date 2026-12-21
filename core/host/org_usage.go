@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -54,16 +53,6 @@ func (t orgUsageTally) rows() []orgUsageRow {
 		rows = append(rows, *t[key])
 	}
 	return rows
-}
-
-func orgUsageVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource) (contracts.Cmd, error) {
-	return contracts.New(nsOrg, verbOrgUsage).Reads().
-		Help(clitext.CmdHelpOrgUsage).
-		Param(orgMemberParam, clitext.CmdParamOrgMember, false).
-		Param(usageParamRange, clitext.CmdHelpUsageRange, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(orgUsage(ctx, messages, cliMessages, lang(), store, source, in))
-		})
 }
 
 func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (string, error) {

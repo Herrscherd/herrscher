@@ -7,7 +7,7 @@ import (
 
 func TestLegacyPathsKeepsAFamilyPatternAsItsPrefix(t *testing.T) {
 	paths := LegacyPaths()
-	for _, want := range [][]string{{"org"}, {"connection"}} {
+	for _, want := range [][]string{{"connection"}} {
 		if !slices.ContainsFunc(paths, func(path []string) bool { return slices.Equal(path, want) }) {
 			t.Fatalf("LegacyPaths lacks the family prefix %v", want)
 		}

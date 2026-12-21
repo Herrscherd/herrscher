@@ -17,6 +17,9 @@ func (d *sessionDriver) Pick(value string) bool {
 
 func (d *sessionDriver) enqueueAttempt(item queued) error {
 	item.interrupts = d.interrupts.Load()
+	if item.ev.T == eventwire.EventInput {
+		d.inputs.Add(1)
+	}
 	return d.queue.push(nil, item, time.After(d.enqueueTimeout))
 }
 

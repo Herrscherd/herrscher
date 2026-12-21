@@ -200,3 +200,18 @@ func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
 		t.Fatalf("a desk bound must stay below its answer wait: bridge %v of %v, hook %v of %v", bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), HookAnswerWait())
 	}
 }
+
+func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	d, _, _ := newParkingDriver(&switchGate{})
+	d.name = "s1"
+	sessions.register("s1", d)
+	d.park(inputItem("hello"))
+	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), sessions)
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--day-cost", "40"}); err != nil {
+		t.Fatalf("approve defaults --day-cost: %v", err)
+	}
+	if _, ok := d.queue.take(); !ok {
+		t.Fatal("parked turn not resumed when the day cap rose")
+	}
+}

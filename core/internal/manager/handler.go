@@ -48,6 +48,7 @@ type Handler struct {
 	folds              *transcripts.Cache
 	resolveVendor      func(vendor, modelID, cmd string) (string, error)
 	coord              coordinationReader
+	turns              turnReader
 	seed               func(name, task string) bool
 	refuseSeed         func(name, task string)
 	validateModel      func(vendor, modelID string) error
@@ -486,6 +487,11 @@ type coordinationReader interface {
 	CoordinationView(name string) (CoordView, bool)
 }
 
+type turnReader interface {
+	TurnStartedAt(name string) (time.Time, bool)
+	ResumeParkedTurn(name string)
+}
+
 // NewHandler builds a Handler. defaultCmd is the bridge command used when a
 // session is created without an explicit cmd. partDir is the directory under
 // which per-session participant journals live (participants/<name>.log). agents
@@ -529,6 +535,9 @@ func (h *Handler) PartDir() string { return h.partDir }
 // SetCoordinationReader wires the join-state source used to enrich session list.
 // nil-safe: until set, session list omits the coordination field.
 func (h *Handler) SetCoordinationReader(r coordinationReader) { h.coord = r }
+
+// SetTurnReader wires the running turn start and the parked-turn resume.
+func (h *Handler) SetTurnReader(r turnReader) { h.turns = r }
 
 // SetSeeder wires the live-session seed injector (host.Seed). The daemon calls
 // this; the operator CLI leaves it nil (switch --handoff none still works).

@@ -58,6 +58,10 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		d.releaseTurn()
 		return true
 	}
+	if d.supersededResume(item) {
+		d.releaseTurn()
+		return true
+	}
 	if d.abandonedByInterrupt(item) {
 		d.abandonItem(ctx, item)
 		d.releaseTurn()
@@ -73,6 +77,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 	d.runTurn(ctx, event, guard)
 	d.activeTurnID = ""
 	d.pickTurnID = ""
+	d.closeTurn()
 	d.maybeAutoCompact(ctx)
 	d.releaseTurn()
 	return true
@@ -140,6 +145,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	if verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgTurnBudgetRefused, map[string]any{reasonParam: d.hostText(pauseReasonLabel(verdict.Reason), nil)})})
+		d.park(item)
 		d.abandonItem(ctx, item)
 		return event, tokenGuard{}, false
 	}
@@ -153,6 +159,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	event.SessionIncarnation = d.incarnation
 	event.Agent = d.agent
 	d.activeTurnID = event.TurnID
+	d.openTurn(time.Now().UTC())
 	if d.sink.TurnOpened != nil {
 		d.sink.TurnOpened(event.TurnID)
 	}

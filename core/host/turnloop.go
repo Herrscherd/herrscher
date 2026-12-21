@@ -74,8 +74,12 @@ type sessionDriver struct {
 	agent         string
 	activeTurnID  string
 	pickTurnID    string
+	stateMu       sync.Mutex
+	turnStart     time.Time
+	parked        *parkedTurn
 	turn          chan struct{}
 	running       atomic.Bool
+	inputs        atomic.Uint64
 	compacting    atomic.Bool
 	interrupts    atomic.Uint64
 	historyCalls  atomic.Uint64
@@ -161,6 +165,8 @@ type queued struct {
 	origin     contracts.Conversation
 	interrupts uint64
 	guaranteed bool
+	resumed    bool
+	resumeSeq  uint64
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {

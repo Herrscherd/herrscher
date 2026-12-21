@@ -138,25 +138,7 @@ func sessionArgs() map[string]string {
 
 func notASessionArgs() map[string]bool {
 	return map[string]bool{
-		"session create name":          true,
-		"agent create name":            true,
-		"agent show name":              true,
-		"agent set-soul name":          true,
-		"agent set-reply name":         true,
-		"agent rename name":            true,
-		"agent delete name":            true,
-		"agent set-description name":   true,
-		"agent set-color name":         true,
-		"agent set-avatar name":        true,
-		"agent set-language name":      true,
-		"agent set-tags name":          true,
-		"agent set-model name":         true,
-		"agent set-host name":          true,
-		"agent set-account name":       true,
-		"agent set-fallback name":      true,
-		"agent set-budget name":        true,
-		"agent set-memory-budget name": true,
-		"agent set-default name":       true,
+		"session create name": true,
 	}
 }
 

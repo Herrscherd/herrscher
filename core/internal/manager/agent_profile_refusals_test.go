@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -152,7 +151,7 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	h.SetKnownHost(func(name string) bool { return name == "vps-1" })
 	createRin(t, h)
-	run := registeredCommand(t, h, "agent", "set-host")
+	run := h.agentSetFieldRun("host", h.setHost)
 	if err := setField(run, "vps-9"); err == nil {
 		t.Fatal("set-host to an unknown host: want refusal")
 	}
@@ -162,21 +161,6 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 	if err := setField(run, "vps-1"); err != nil {
 		t.Fatalf("set-host to a known host: %v", err)
 	}
-}
-
-func registeredCommand(t *testing.T, h *Handler, path ...string) func(context.Context, contracts.Input) (contracts.Result, error) {
-	t.Helper()
-	commands, err := h.Commands()
-	if err != nil {
-		t.Fatalf("commands: %v", err)
-	}
-	for i := range commands {
-		if slices.Equal(commands[i].Path, path) {
-			return commands[i].Run
-		}
-	}
-	t.Fatalf("no command %v registered", path)
-	return nil
 }
 
 func TestAgentSetAccountRefusesAnUnknownAccount(t *testing.T) {

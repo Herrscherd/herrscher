@@ -12,7 +12,7 @@ import (
 
 func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CmdHelpSessionLang, clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
-	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CmdHelpAgentSetReply, clitext.CmdParamAgentSetReplyRule)
+	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{nsAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.CmdHelpConnectorGrant, clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, whatValues(), clitext.CmdParamSessionRewindWhat)
 	setChoices(reg, clitext.ParamChoices, connectionLevelNames(), clitext.CmdParamConnectionAccess)

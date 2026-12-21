@@ -141,7 +141,10 @@ func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contra
 	return contracts.Result{}, nil
 }
 
-func (c *recordingCreator) Create(_ context.Context, spec contracts.CreateSession) (contracts.Result, error) {
+func (c *recordingCreator) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return contracts.Result{}, err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.failNext {
@@ -1102,7 +1105,7 @@ func TestAnOfferInFlightDuringAPollIsRetriedWhenItFails(t *testing.T) {
 	}
 }
 
-func TestAnOfferStoppedByShutdownIsReadAgainAfterRestart(t *testing.T) {
+func TestAnOfferStoppedByShutdownReleasesItsMarkAndIsReadAgain(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	issue := h.issue(93, time.Minute, contracts.AssociationMember, "ready")
@@ -1116,17 +1119,20 @@ func TestAnOfferStoppedByShutdownIsReadAgainAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.assertWatchBefore(issue)
-	h.creator.failNext = true
-	if err := open(context.Background()); err == nil {
-		t.Fatal("open should fail")
+	shutdown, stop := context.WithCancel(context.Background())
+	stop()
+	if err := open(shutdown); err == nil {
+		t.Fatal("open should fail once the shutdown context is cancelled")
+	}
+	if len(h.poller.offering) != 0 {
+		t.Fatalf("the offer mark survived the shutdown: %v", h.poller.offering)
 	}
 	h.assertWatchBefore(issue)
-	h.poller = h.newPoller(h.store)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.delivered) != 1 || !strings.Contains(h.delivered[0], "work on #93") {
-		t.Fatalf("delivered %v: the issue whose creation was stopped was not read again after the restart", h.delivered)
+		t.Fatalf("delivered %v: the issue whose creation was stopped by the shutdown was not read again", h.delivered)
 	}
 }
 

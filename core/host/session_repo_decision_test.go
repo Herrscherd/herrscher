@@ -35,3 +35,51 @@ func TestSessionRepoReadVerbsByRoleThroughTheHub(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionRepoWritesRefuseAnotherSessionForStewards(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, words := range [][]string{
+		{"session", "commit"},
+		{"session", "push"},
+		{"session", "revert"},
+		{"session", "fork"},
+		{"session", "rewind"},
+		{"session", "undo"},
+	} {
+		t.Run(strings.Join(words, " "), func(t *testing.T) {
+			req := authz.RequestOf(reg.Index().Verb(words))
+			req.Principal = authz.SessionPrincipal("lead")
+			req.Subject = authz.Subject{Session: "other"}
+			req.Access = reg.AccessOf(words)
+			ok, why := authz.Decide(req, authz.Steward())
+			if ok || why.Kind != authz.RefusalOtherSession {
+				t.Fatalf("steward on another session: ok=%v refusal=%+v, want other-session", ok, why)
+			}
+		})
+	}
+}
+
+func TestSessionRepoWritesEscalateAgentOwnSession(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, words := range [][]string{
+		{"session", "commit"},
+		{"session", "push"},
+		{"session", "revert"},
+		{"session", "fork"},
+		{"session", "rewind"},
+		{"session", "undo"},
+	} {
+		t.Run(strings.Join(words, " "), func(t *testing.T) {
+			req := authz.RequestOf(reg.Index().Verb(words))
+			req.Principal = authz.SessionPrincipal("lead")
+			req.Subject = authz.Subject{Session: "lead", InSubtree: true}
+			req.Access = reg.AccessOf(words)
+			if ok, why := authz.Decide(req, authz.Agent()); ok {
+				t.Fatalf("agent on its own session ran a write without the operator: %+v", why)
+			}
+			if !authz.Escalable(req, authz.Agent()) {
+				t.Fatal("agent refusal on its own session is not escalable to the operator")
+			}
+		})
+	}
+}

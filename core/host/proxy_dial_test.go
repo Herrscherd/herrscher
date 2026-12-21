@@ -34,7 +34,9 @@ const (
 
 func TestMain(m *testing.M) {
 	if os.Getenv(connectStandInEnv) != "" {
-		fmt.Fprint(os.Stdout, strings.Join(os.Args[1:], " "))
+		if _, err := fmt.Fprint(os.Stdout, strings.Join(os.Args[1:], " ")); err != nil {
+			os.Exit(1)
+		}
 		os.Exit(0)
 	}
 	if os.Getenv(proxyStandInEnv) == "1" {

@@ -15,8 +15,10 @@ const sessionResource = contracts.Resource(nsSession)
 func (p sessionPRs) forgeFamily() (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(name(nsSession), contracts.RoleMember,
-		contracts.Group(name(verbPR),
+	node := contracts.Family(
+		name(nsSession), contracts.RoleMember,
+		contracts.Group(
+			name(verbPR),
 			p.openLeaf(name),
 			p.statusLeaf(name),
 			p.showLeaf(name),
@@ -30,7 +32,8 @@ func (p sessionPRs) forgeFamily() (contracts.FamilyNode, error) {
 			p.requestChangesLeaf(name),
 			p.mergeLeaf(name),
 		),
-		contracts.Group(name(verbIssue),
+		contracts.Group(
+			name(verbIssue),
 			p.issueListLeaf(name),
 			p.issueShowLeaf(name),
 			p.issueOpenLeaf(name),

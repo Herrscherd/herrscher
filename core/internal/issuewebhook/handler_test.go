@@ -286,8 +286,8 @@ func TestFailedDispatchReleasesTheDeliveryForRetry(t *testing.T) {
 	h := newTestHandler(t, rec)
 	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
-	if res := deliverAs(t, h, http.MethodPost, testEvent, "retry-id", body, signature); res.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500", res.Code)
+	if res := deliverAs(t, h, http.MethodPost, testEvent, "retry-id", body, signature); res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", res.Code)
 	}
 	rec.fail = nil
 	if res := deliverAs(t, h, http.MethodPost, testEvent, "retry-id", body, signature); res.Code != http.StatusAccepted {

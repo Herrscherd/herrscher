@@ -198,7 +198,7 @@ func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.I
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
 	if _, offered := p.offering[offerKey{repo: repo, number: number}]; offered {
-		return false, nil
+		return false, errWatchMoved
 	}
 	if entry, ok := p.takenEntry(repo, number); ok {
 		return p.reopenTaken(ctx, target, issue, entry)

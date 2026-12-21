@@ -658,7 +658,11 @@ again on a later read. Replays are bounded on top of the claims:
 
 The session is created in the background after the `202` is sent. If its
 creation fails, the claim is released and the error is logged, and the next
-poll or delivery can take the issue again.
+poll or delivery can take the issue again. While that creation is still
+running, a poll that reads the issue stops at it and does not move its watch
+past it, so the issue is read again once the creation has ended, whether it
+succeeded or not. A creation stopped by a shutdown is read again after the
+restart, in the same way.
 
 Herrscher handles the `issues` events `opened`, `labeled`, `edited` and
 `reopened`, and the `issue_comment` event `created`. Only open issues that are
@@ -677,7 +681,8 @@ not pull requests open a session. The answers are:
 - `413` when the body is larger than 1 MiB. A body that is not received
   within 10 seconds of the request start is cut off by the server.
 - `503` when more than 8 deliveries are handled at once, when the table of
-  delivery ids is full, or when the webhook is shutting down. GitHub resends
+  delivery ids is full, when the webhook is shutting down, or when the
+  dispatch refuses the event. GitHub resends
   the delivery, and the poll covers it meanwhile.
 - `405` or `404` for any method other than `POST`, or any path other than
   `/webhooks/github`.

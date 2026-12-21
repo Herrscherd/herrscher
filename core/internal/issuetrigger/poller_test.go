@@ -1073,3 +1073,68 @@ func TestAPollHoldsTheLockWhileItDecidesAndDelivers(t *testing.T) {
 		t.Fatalf("delivered %v, want the issue handed over once", h.delivered)
 	}
 }
+
+func TestAnOfferInFlightDuringAPollIsRetriedWhenItFails(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(91, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.forge.add(h.issue(92, 90*time.Second, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	h.assertWatchBefore(issue)
+	h.creator.failNext = true
+	if err := open(context.Background()); err == nil {
+		t.Fatal("open should fail")
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 2 || !strings.Contains(strings.Join(h.delivered, "\n"), "work on #91") {
+		t.Fatalf("delivered %v: the issue offered while a poll overlapped the offer was lost", h.delivered)
+	}
+}
+
+func TestAnOfferStoppedByShutdownIsReadAgainAfterRestart(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(93, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	h.assertWatchBefore(issue)
+	h.creator.failNext = true
+	if err := open(context.Background()); err == nil {
+		t.Fatal("open should fail")
+	}
+	h.assertWatchBefore(issue)
+	h.poller = h.newPoller(h.store)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || !strings.Contains(h.delivered[0], "work on #93") {
+		t.Fatalf("delivered %v: the issue whose creation was stopped was not read again after the restart", h.delivered)
+	}
+}
+
+func (h *harness) assertWatchBefore(issue contracts.Issue) {
+	h.t.Helper()
+	repo := h.target.Repo.String()
+	watch := h.store.IssueTriggerRepo(repo).Watches[h.target.Filters[0].Key()]
+	if !watch.Since.Before(issue.UpdatedAt) {
+		h.t.Fatalf("the watch is at %v, past issue #%d updated at %v: the issue would not be read again", watch.Since, issue.Ref.Number(), issue.UpdatedAt)
+	}
+}

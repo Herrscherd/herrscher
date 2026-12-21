@@ -31,7 +31,6 @@ const (
 	SessionIssueOpenedUnlinked  = "cli.session.issue.opened_unlinked"
 	SessionIssueCommented       = "cli.session.issue.commented"
 	SessionIssueNoWriter        = "cli.session.issue.no_writer"
-	CmdHelpConnectStatus        = "cli.help.cmd.connect.status"
 	CmdParamPluginModule        = "cli.help.param.plugin.module"
 	CmdParamPluginNoBuild       = "cli.help.param.plugin.no_build"
 	CmdParamEnvKey              = "cli.help.param.env.key"
@@ -116,7 +115,6 @@ func selfToolsKeys() map[Key][]string {
 		SessionIssueOpenedUnlinked:  {ParamNumber, ParamURL},
 		SessionIssueCommented:       {ParamNumber},
 		SessionIssueNoWriter:        nil,
-		CmdHelpConnectStatus:        nil,
 		CmdParamPluginModule:        nil,
 		CmdParamPluginNoBuild:       nil,
 		CmdParamEnvKey:              nil,

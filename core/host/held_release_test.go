@@ -308,6 +308,30 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 	}
 }
 
+func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) {
+	for range 200 {
+		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+		driver, _ := releasingQuietDriver(t, gateway)
+		fillRelayQueue(driver, gateway)
+		ctx, stop := context.WithCancel(t.Context())
+		driver.setHeldLifetime(ctx)
+		notice := accountNotice()
+		relay := relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice}
+		finished := make(chan struct{})
+		go func() {
+			driver.relayNotice(ctx, relay)
+			close(finished)
+		}()
+		stop()
+		<-finished
+		driver.stopHeld(t.Context())
+
+		if total := sumLossCounts(gateway); total != 1 {
+			t.Fatalf("a fallback blocked on a full queue when the session stopped was told %d lost, want exactly 1", total)
+		}
+	}
+}
+
 func TestANoticeFallbackAfterTheStopIsCountedNotQueued(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver, _ := releasingQuietDriver(t, gateway)

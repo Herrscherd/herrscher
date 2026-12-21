@@ -380,11 +380,6 @@ func (d *sessionDriver) releaseGateway(done <-chan struct{}, group []heldItem, p
 
 func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time, done <-chan struct{}) bool {
 	select {
-	case <-done:
-		return false
-	default:
-	}
-	select {
 	case <-deadline:
 		return false
 	default:

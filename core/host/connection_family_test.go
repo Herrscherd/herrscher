@@ -103,21 +103,22 @@ type connectionLeafFacts struct {
 	resource   contracts.Resource
 	reach      contracts.UIReach
 	sessionPar string
+	params     []string
 }
 
 func TestTheConnectionLeavesDeclareTheirFacts(t *testing.T) {
 	reg := productionRegistry(t)
 	want := []connectionLeafFacts{
-		{verb: "list", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectRead, reach: contracts.UIReachAll()},
-		{verb: "log", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectRead},
-		{verb: "add", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource},
-		{verb: "remove", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource},
-		{verb: "revoke", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, sessionPar: connSessionParam},
-		{verb: "default", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource},
-		{verb: "move", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource},
-		{verb: "share", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource},
+		{verb: "list", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectRead, reach: contracts.UIReachAll(), params: []string{connSharedParam}},
+		{verb: "log", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectRead, params: []string{connRefParam, connLimitParam, connGroupParam}},
+		{verb: "add", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, params: []string{connRefParam, connOwnerParam, connDefaultParam, connTokenParam, connSubscriptionParam}},
+		{verb: "remove", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, params: []string{connRefParam}},
+		{verb: "revoke", role: contracts.RoleOperator, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, sessionPar: connSessionParam, params: []string{connRefParam, connSessionParam}},
+		{verb: "default", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, params: []string{connRefParam}},
+		{verb: "move", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, params: []string{orgToParam}},
+		{verb: "share", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource, params: []string{connAccessParam}},
 		{verb: "unshare", role: contracts.RoleMember, sessions: contracts.SessionNever, effect: contracts.EffectWrite, resource: connectionResource},
-		{verb: "request", role: contracts.RoleMember, sessions: contracts.SessionAll, effect: contracts.EffectSend, resource: connectionResource},
+		{verb: "request", role: contracts.RoleMember, sessions: contracts.SessionAll, effect: contracts.EffectSend, resource: connectionResource, params: []string{connRefParam, connAccessParam}},
 	}
 	for _, leaf := range want {
 		checkConnectionLeafFacts(t, reg, leaf)
@@ -143,7 +144,31 @@ func checkConnectionLeafFacts(t *testing.T, reg *cli.Registry, leaf connectionLe
 	if !facts.Announced || facts.Plugins || facts.Daemon != contracts.DaemonNone || facts.Self {
 		t.Errorf("connection %s: announced %v, plugins %v, daemon %v, self %v; want announced, no plugins, no daemon, not self", leaf.verb, facts.Announced, facts.Plugins, facts.Daemon, facts.Self)
 	}
+	if names := paramNames(facts.Params); fmt.Sprint(names) != fmt.Sprint(leaf.params) {
+		t.Errorf("connection %s: params %v, want %v", leaf.verb, names, leaf.params)
+	}
+	for _, param := range facts.Params {
+		if param.Required {
+			t.Errorf("connection %s: param %s is required, want every connection param optional", leaf.verb, param.Name)
+		}
+	}
 	if bound := reg.DeclaredBound(path); bound != contracts.DefaultBound {
 		t.Errorf("connection %s: bound %v, want the default %v: its own work is local", leaf.verb, bound, contracts.DefaultBound)
+	}
+}
+
+func paramNames(params []contracts.Param) []string {
+	var names []string
+	for _, param := range params {
+		names = append(names, param.Name)
+	}
+	return names
+}
+
+func TestNoConnectionVerbIsListedInAnAuthzList(t *testing.T) {
+	for _, path := range authz.LegacyPaths() {
+		if len(path) > 0 && path[0] == nsConnection {
+			t.Errorf("the authz list still names %q: its facts come from the tree", strings.Join(path, " "))
+		}
 	}
 }

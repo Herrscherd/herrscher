@@ -1,6 +1,7 @@
 package host
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -76,7 +77,17 @@ func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]conf
 
 func newIssueTriggers(messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, forges *connectorHost) issueTriggers {
 	poller := issuetrigger.NewPoller(store, issueTriggerOpener(forges), runningHub, sessions.Seed, issueTriggerTask(messages, options.languageSource()), clock)
+	poller.SetNotifier(func(repo string, number, failures int) {
+		sessions.notices.fleet(issueUndeliveredNotice(repo, number, failures))
+	})
 	return issueTriggers{poller: poller, targets: targets}
+}
+
+func issueUndeliveredNotice(repo string, number, failures int) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeIssueTaskUndelivered, Args: []contracts.Arg{
+		contracts.Text("Issue", fmt.Sprintf("%s#%d", repo, number)),
+		contracts.Count(failures),
+	}}
 }
 
 func (t issueTriggers) scheduler(store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration) *scheduler {

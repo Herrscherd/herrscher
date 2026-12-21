@@ -104,3 +104,46 @@ func TestIssueClaimsListsEveryTakenIssue(t *testing.T) {
 		t.Fatalf("claims = %+v, want %+v", claims, want)
 	}
 }
+
+func TestRetakeIssueClearsTheIdentityOfTheLostSession(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	store := NewState(path)
+	const repo = "forge.example.test/a/b"
+	if _, err := store.ClaimIssue(repo, 7, "issue-a-b-7"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindIssueSession(repo, 7, "incarnation-1"); err != nil {
+		t.Fatal(err)
+	}
+	retaken, err := store.RetakeIssue(repo, 7, "issue-a-b-7-again")
+	if err != nil || !retaken {
+		t.Fatalf("RetakeIssue = %v, %v; want the issue retaken", retaken, err)
+	}
+	restored, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := restored.IssueTriggerRepo(repo).Taken[0]
+	if entry.Session != "issue-a-b-7-again" || entry.Incarnation != "" {
+		t.Fatalf("persisted entry = session %q incarnation %q, want the new session and no identity", entry.Session, entry.Incarnation)
+	}
+}
+
+func TestBindIssueSessionPersistsTheIdentityWithoutAnyLaterWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	store := NewState(path)
+	const repo = "forge.example.test/a/b"
+	if _, err := store.ClaimIssue(repo, 9, "issue-a-b-9"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindIssueSession(repo, 9, "incarnation-x"); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got != "incarnation-x" {
+		t.Fatalf("persisted incarnation = %q, want incarnation-x", got)
+	}
+}

@@ -56,6 +56,7 @@ type coordinator struct {
 	sessions sessionLister
 	closer   sessionCloser
 	seed     func(session, task string, sender handoffSender) bool
+	refuse   func(session, task string, sender handoffSender)
 
 	mu       sync.Mutex
 	reported map[string]map[string]bool
@@ -646,9 +647,17 @@ func (c *coordinator) seedWithRetry(ctx context.Context, session, task string, s
 		}
 		select {
 		case <-ctx.Done():
+			c.refuseSeed(session, task, sender)
 			return false
 		case <-time.After(seedBackoff):
 		}
 	}
+	c.refuseSeed(session, task, sender)
 	return false
+}
+
+func (c *coordinator) refuseSeed(session, task string, sender handoffSender) {
+	if c.refuse != nil {
+		c.refuse(session, task, sender)
+	}
 }

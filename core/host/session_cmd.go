@@ -67,8 +67,11 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionLangVerb(cliMessages, store, lang))
 		verbs.Add(sessionTitleVerb(cliMessages, store, lang))
 		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
-		return verbs.AddTo(reg)
+		if err := verbs.AddTo(reg); err != nil {
+			return err
+		}
 	}
+	return mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, cliMessages: cliMessages, lang: lang})
 }
 
 func sessionSeenVerb(seen *seenTable) (contracts.Cmd, error) {
@@ -199,16 +202,13 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	if author == "" {
 		author = "you"
 	}
-	if !sessions.Submit(ctx, input.Get(paramName), contracts.Inbound{
+	return sessions.Submit(ctx, input.Get(paramName), contracts.Inbound{
 		Author:       author,
 		AuthorID:     "local",
 		Text:         input.Get("text"),
 		Attachments:  atts,
 		Conversation: origin,
-	}) {
-		return &NotFoundError{Kind: liveSessionKind, Name: input.Get(paramName)}
-	}
-	return nil
+	})
 }
 
 func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) (contracts.Cmd, error) {

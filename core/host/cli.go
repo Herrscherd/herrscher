@@ -379,7 +379,8 @@ func newManagerHandler(messages *hostMessages, cliMessages *clitext.Messages, de
 }
 
 func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *ModelDiscovery, workspaces agent.Workspaces) {
-	hdl.SetSeeder(sessions.Seed)
+	hdl.SetSeeder(sessions.attemptSeeder())
+	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
 	hdl.SetHosts(newHostPlacer(sessions.messages, sessions.cliMessages, lang, warn, hostState, layout, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
 	hdl.SetGatewayOnly(func() bool { return ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })

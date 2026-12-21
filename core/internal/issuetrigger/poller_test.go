@@ -1,11 +1,15 @@
 package issuetrigger
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -111,10 +115,30 @@ func (f *conditionalForge) IssuesSince(_ context.Context, repo contracts.ForgeRe
 var errCreate = errors.New("create refused")
 
 type recordingCreator struct {
-	mu       sync.Mutex
-	sessions []contracts.CreateSession
-	failNext bool
-	store    *state.State
+	mu         sync.Mutex
+	sessions   []contracts.CreateSession
+	closed     []string
+	failNext   bool
+	closeFails bool
+	store      *state.State
+	afterAdd   func()
+}
+
+var errClose = errors.New("close refused")
+
+func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contracts.Result, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closeFails {
+		return contracts.Result{}, errClose
+	}
+	c.closed = append(c.closed, name)
+	if c.store != nil {
+		if err := c.store.RemoveSession(name); err != nil {
+			return contracts.Result{}, err
+		}
+	}
+	return contracts.Result{}, nil
 }
 
 func (c *recordingCreator) Create(_ context.Context, spec contracts.CreateSession) (contracts.Result, error) {
@@ -130,6 +154,9 @@ func (c *recordingCreator) Create(_ context.Context, spec contracts.CreateSessio
 			return contracts.Result{}, err
 		}
 	}
+	if c.afterAdd != nil {
+		c.afterAdd()
+	}
 	return contracts.Result{}, nil
 }
 
@@ -140,15 +167,21 @@ func (c *recordingCreator) count() int {
 }
 
 type harness struct {
-	t       *testing.T
-	path    string
-	forge   *fakeForge
-	creator *recordingCreator
-	seeded  []string
-	clock   time.Time
-	target  Target
-	poller  *Poller
-	store   *state.State
+	t          *testing.T
+	path       string
+	forge      *fakeForge
+	creator    *recordingCreator
+	seeded     []string
+	clock      time.Time
+	target     Target
+	poller     *Poller
+	store      *state.State
+	refuses    int
+	delivered  []string
+	notified   []string
+	breakSaves bool
+	duringSeed func()
+	seedMu     sync.Mutex
 }
 
 func newHarness(t *testing.T, conditional bool) *harness {
@@ -187,13 +220,35 @@ func (h *harness) newPoller(store *state.State) *Poller {
 	}
 	open := func(context.Context, Target) (contracts.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
+		h.seedMu.Lock()
+		defer h.seedMu.Unlock()
 		h.seeded = append(h.seeded, session+"|"+task)
+		if h.duringSeed != nil {
+			h.duringSeed()
+		}
+		if h.breakSaves {
+			if err := os.Remove(h.path); err != nil {
+				h.t.Fatalf("remove the state file: %v", err)
+			}
+			if err := os.Mkdir(h.path, 0o755); err != nil {
+				h.t.Fatalf("replace the state file with a directory: %v", err)
+			}
+		}
+		if h.refuses > 0 {
+			h.refuses--
+			return false
+		}
+		h.delivered = append(h.delivered, session+"|"+task)
 		return true
 	}
 	task := func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
 		return "work on #" + strconv.Itoa(issue.Ref.Number())
 	}
-	return NewPoller(store, open, h.creator, seed, task, func() time.Time { return h.clock })
+	poller := NewPoller(store, open, h.creator, seed, task, func() time.Time { return h.clock })
+	poller.SetNotifier(func(repo string, number, failures int) {
+		h.notified = append(h.notified, repo+"#"+strconv.Itoa(number)+"x"+strconv.Itoa(failures))
+	})
+	return poller
 }
 
 func (h *harness) issue(number int, updated time.Duration, association contracts.AuthorAssociation, labels ...string) contracts.Issue {
@@ -411,6 +466,9 @@ func TestCreateFailureReleasesTheIssueForTheNextRead(t *testing.T) {
 	if err := h.poll(t); !errors.Is(err, errCreate) {
 		t.Fatalf("poll error = %v, want the create error", err)
 	}
+	if len(h.creator.closed) != 0 {
+		t.Fatalf("a session closed after its create was refused: %v", h.creator.closed)
+	}
 	if h.creator.count() != 0 {
 		t.Fatalf("sessions after a refused create = %d, want 0", h.creator.count())
 	}
@@ -502,5 +560,581 @@ func TestSessionNameFitsTheSessionNameRule(t *testing.T) {
 	}
 	if name[len(name)-7:] != "-123456" {
 		t.Fatalf("name %q does not end with the issue number", name)
+	}
+}
+
+func TestASeedRefusedOnTheFirstTickIsRetriedOnTheNextAndDeliveredOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.start()
+	h.forge.add(h.issue(17, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.creator.closed) != 1 || h.creator.count() != 1 {
+		t.Fatalf("after the refused first tick: closed %v, sessions opened %d, want the session it opened closed", h.creator.closed, h.creator.count())
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if h.creator.count() != 2 {
+		t.Fatalf("sessions opened = %d, want the second tick to open the issue again", h.creator.count())
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[1].Name+"|work on #17" {
+		t.Fatalf("delivered = %v, want the task handed over exactly once, to the second session", h.delivered)
+	}
+}
+
+func TestAFailedCloseKeepsTheSessionAndTheTaskIsRetriedOnThatSession(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.creator.closeFails = true
+	h.start()
+	h.forge.add(h.issue(18, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); !errors.Is(err, errClose) {
+		t.Fatalf("poll error = %v, want the close error surfaced", err)
+	}
+	h.creator.closeFails = false
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want the task retried on the session that is kept, not a new one", h.creator.count())
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[0].Name+"|work on #18" {
+		t.Fatalf("delivered = %v, want the task handed over once to the kept session", h.delivered)
+	}
+}
+
+func TestARepeatedlyRefusedTaskStopsOpeningSessionsAndNotifiesOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 99
+	h.start()
+	h.forge.add(h.issue(19, time.Minute, contracts.AssociationMember, "ready"))
+	for tick := 1; tick <= 5; tick++ {
+		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
+		if err := h.poll(t); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h.creator.count() != maxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a permanently refused task must not be recreated on every tick", h.creator.count(), maxSeedFailures)
+	}
+	if len(h.creator.closed) != maxSeedFailures {
+		t.Fatalf("sessions closed = %d, want each refused session closed once", len(h.creator.closed))
+	}
+	if len(h.notified) != 1 || h.notified[0] != "github.com/Herrscherd/herrscher#19x3" {
+		t.Fatalf("operator notified %v, want the issue once after %d refusals", h.notified, maxSeedFailures)
+	}
+}
+
+func TestASessionThatAlreadyBearsTheIssueNameIsNeverClosed(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	if err := h.store.AddSessionInSlot(state.Session{Name: SessionName(h.target.Repo, 20)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.forge.add(h.issue(20, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.creator.closed) != 0 {
+		t.Fatalf("a session that already bore the issue name was closed: %v", h.creator.closed)
+	}
+	if h.creator.count() != 0 {
+		t.Fatalf("sessions opened = %d, want none: the issue name is taken", h.creator.count())
+	}
+}
+
+func TestARefusedTaskOnAKeptSessionIsRetriedWithoutClosingIt(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.creator.closeFails = true
+	h.start()
+	h.forge.add(h.issue(24, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); !errors.Is(err, errClose) {
+		t.Fatalf("poll error = %v, want the close error", err)
+	}
+	h.creator.closeFails = false
+	h.refuses = 1
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	h.clock = epoch().Add(6 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.creator.closed) != 0 {
+		t.Fatalf("a session that existed was closed after a refusal: %v", h.creator.closed)
+	}
+	if h.creator.count() != 1 || len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[0].Name+"|work on #24" {
+		t.Fatalf("sessions %d, delivered %v: the kept session must receive the task once, without a new session", h.creator.count(), h.delivered)
+	}
+}
+
+func TestASessionOfAnotherContextBearingTheIssueNameReceivesNoTask(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.start()
+	h.forge.add(h.issue(25, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.AddSessionInSlot(state.Session{Name: SessionName(h.target.Repo, 25)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 0 {
+		t.Fatalf("delivered = %v: a session of another context must not receive the task", h.delivered)
+	}
+}
+
+func TestAFailedRecreateKeepsTheRefusalCountAndStopsAtTheBound(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 99
+	h.start()
+	h.forge.add(h.issue(26, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	h.creator.failNext = true
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); !errors.Is(err, errCreate) {
+		t.Fatalf("poll error = %v, want the create error", err)
+	}
+	for tick := 3; tick <= 6; tick++ {
+		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
+		if err := h.poll(t); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h.creator.count() != maxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a failed recreate must not reset the refusals", h.creator.count(), maxSeedFailures)
+	}
+}
+
+func TestAMarkedSeedSurvivesAFailedSaveAndIsNotDeliveredAgain(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	h.forge.add(h.issue(27, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	h.breakSaves = true
+	if err := h.poll(t); err == nil {
+		t.Fatal("a save that fails after the delivery was not reported")
+	}
+	h.breakSaves = false
+	if err := os.Remove(h.path); err != nil {
+		t.Fatal(err)
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %d times, want the task handed over exactly once", len(h.delivered))
+	}
+}
+
+func TestSettledIssuesDoNotUseUpTheListingLimit(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	repo := h.target.Repo.String()
+	for _, number := range []int{28, 29, 30} {
+		if _, err := h.store.ClaimIssue(repo, number, SessionName(h.target.Repo, number)); err != nil {
+			t.Fatal(err)
+		}
+		for range maxSeedFailures {
+			if _, err := h.store.FailIssueSeed(repo, number); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	}
+	h.forge.add(h.issue(31, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != h.creator.sessions[0].Name+"|work on #31" {
+		t.Fatalf("delivered = %v: the exhausted issues took the listing limit, issue 31 was not opened", h.delivered)
+	}
+}
+
+func TestAnIssueListedTwiceIsDeliveredOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	h.forge.add(h.issue(50, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(50, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %v: an issue listed twice must hand its task over once", h.delivered)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want 1", h.creator.count())
+	}
+}
+
+func TestARefusedIssueListedTwiceStaysWithinTheBound(t *testing.T) {
+	h := newHarness(t, false)
+	h.refuses = 99
+	h.start()
+	h.forge.add(h.issue(52, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(52, time.Minute, contracts.AssociationMember, "ready"))
+	for tick := 1; tick <= 5; tick++ {
+		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
+		if err := h.poll(t); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h.creator.count() != maxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a duplicate listing must not add refusals", h.creator.count(), maxSeedFailures)
+	}
+}
+
+func keptSessionAfterRefusal(t *testing.T, number int) *harness {
+	t.Helper()
+	h := newHarness(t, false)
+	h.refuses = 1
+	h.creator.closeFails = true
+	h.start()
+	h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); !errors.Is(err, errClose) {
+		t.Fatalf("poll error = %v, want the close error", err)
+	}
+	return h
+}
+
+func (h *harness) restart(t *testing.T) {
+	t.Helper()
+	restored, err := state.LoadState(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.store = restored
+	h.creator.store = restored
+	h.poller = h.newPoller(restored)
+}
+
+func TestARestartKeepsTheKeptSessionOfTheIssue(t *testing.T) {
+	h := keptSessionAfterRefusal(t, 53)
+	name := h.creator.sessions[0].Name
+	h.restart(t)
+	h.creator.closeFails = false
+	h.refuses = 0
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != name+"|work on #53" {
+		t.Fatalf("delivered %v: the kept session must receive its task after a restart", h.delivered)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want the kept one only", h.creator.count())
+	}
+}
+
+func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testing.T) {
+	h := keptSessionAfterRefusal(t, 54)
+	name := h.creator.sessions[0].Name
+	kept := h.store.IssueTriggerRepo(h.target.Repo.String()).Taken[0].Incarnation
+	h.restart(t)
+	if err := h.store.RemoveSession(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.creator.closeFails = false
+	h.refuses = 0
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 0 {
+		t.Fatalf("delivered %v: a session of another context must not receive the task after a restart", h.delivered)
+	}
+	restored, err := state.LoadState(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.IssueTriggerRepo(h.target.Repo.String()).Taken[0].Incarnation; got != kept {
+		t.Fatalf("persisted identity = %q, want the identity of the kept session %q: a mismatch must not rebind the entry", got, kept)
+	}
+}
+
+func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.T) {
+	var logs bytes.Buffer
+	h := newHarness(t, false)
+	h.start()
+	h.poller.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	repo := h.target.Repo.String()
+	name := SessionName(h.target.Repo, 55)
+	if _, err := h.store.ClaimIssue(repo, 55, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+		t.Fatal(err)
+	}
+	h.forge.add(h.issue(55, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 0 {
+		t.Fatalf("delivered %v: an entry without identity must not hand its task over", h.delivered)
+	}
+	if h.creator.count() != 0 || len(h.creator.closed) != 0 {
+		t.Fatalf("opened %d, closed %v: an entry without identity must not reopen its issue", h.creator.count(), h.creator.closed)
+	}
+	restored, err := state.LoadState(h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got != "" {
+		t.Fatalf("persisted identity = %q, want none: the entry must not be bound", got)
+	}
+	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "no recorded identity") {
+		t.Fatalf("log = %q, want a warning that the entry has no recorded identity", logs.String())
+	}
+}
+
+func TestAnOfferAndAPollOnTheSameIssueDeliverOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(56, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pollErr error
+	h.creator.afterAdd = func() { pollErr = h.poll(t) }
+	err = open(context.Background())
+	h.creator.afterAdd = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pollErr != nil {
+		t.Fatal(pollErr)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %d times %v, want the task handed over once while a poll ran during the offer", len(h.delivered), h.delivered)
+	}
+	if h.creator.count() != 1 {
+		t.Fatalf("sessions opened = %d, want 1", h.creator.count())
+	}
+}
+
+func TestAPollDuringTheDeliveryOfAnOfferDoesNotDeliverAgain(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(57, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pollErr error
+	h.duringSeed = func() {
+		h.duringSeed = nil
+		pollErr = h.poll(t)
+	}
+	err = open(context.Background())
+	h.duringSeed = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pollErr != nil {
+		t.Fatal(pollErr)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %d times %v, want the task handed over once while a poll ran during its delivery", len(h.delivered), h.delivered)
+	}
+}
+
+func TestIdentityLessNamedEntriesDoNotUseUpTheBudget(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	repo := h.target.Repo.String()
+	for _, number := range []int{60, 61, 62} {
+		name := SessionName(h.target.Repo, number)
+		if _, err := h.store.ClaimIssue(repo, number, name); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+			t.Fatal(err)
+		}
+		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	}
+	h.forge.add(h.issue(64, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != SessionName(h.target.Repo, 64)+"|work on #64" {
+		t.Fatalf("delivered %v: the identity-less entries took the budget, issue 64 was not opened", h.delivered)
+	}
+}
+
+func TestMismatchedIdentitiesDoNotUseUpTheBudget(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	repo := h.target.Repo.String()
+	for _, number := range []int{70, 71, 72} {
+		name := SessionName(h.target.Repo, number)
+		if _, err := h.store.ClaimIssue(repo, number, name); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.BindIssueSession(repo, number, "stale-incarnation"); err != nil {
+			t.Fatal(err)
+		}
+		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	}
+	h.forge.add(h.issue(74, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || h.delivered[0] != SessionName(h.target.Repo, 74)+"|work on #74" {
+		t.Fatalf("delivered %v: the mismatched entries took the budget, issue 74 was not opened once", h.delivered)
+	}
+}
+
+func TestAFailedOfferReleasesItsMarkAndTheNextPollRetriesIt(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(81, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.creator.failNext = true
+	if err := open(context.Background()); !errors.Is(err, errCreate) {
+		t.Fatalf("open error = %v, want the create error", err)
+	}
+	h.poller.mu.Lock()
+	marks := len(h.poller.offering)
+	h.poller.mu.Unlock()
+	if marks != 0 {
+		t.Fatalf("offering marks = %d after a failed open, want none", marks)
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %v: the next poll must retry the issue after the failed offer", h.delivered)
+	}
+}
+
+func TestAPollHoldsTheLockWhileItDecidesAndDelivers(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	h.forge.add(h.issue(82, time.Minute, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	lockFree := false
+	h.duringSeed = func() {
+		h.duringSeed = nil
+		if h.poller.mu.TryLock() {
+			h.poller.mu.Unlock()
+			lockFree = true
+		}
+	}
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if lockFree {
+		t.Fatal("the poller lock was free during the decision and delivery of an issue: two polls could deliver it twice")
+	}
+	if len(h.delivered) != 1 {
+		t.Fatalf("delivered %v, want the issue handed over once", h.delivered)
+	}
+}
+
+func TestAnOfferInFlightDuringAPollIsRetriedWhenItFails(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(91, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.forge.add(h.issue(92, 90*time.Second, contracts.AssociationMember, "ready"))
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	h.assertWatchBefore(issue)
+	h.creator.failNext = true
+	if err := open(context.Background()); err == nil {
+		t.Fatal("open should fail")
+	}
+	h.clock = epoch().Add(4 * time.Minute)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 2 || !strings.Contains(strings.Join(h.delivered, "\n"), "work on #91") {
+		t.Fatalf("delivered %v: the issue offered while a poll overlapped the offer was lost", h.delivered)
+	}
+}
+
+func TestAnOfferStoppedByShutdownIsReadAgainAfterRestart(t *testing.T) {
+	h := newHarness(t, false)
+	h.start()
+	issue := h.issue(93, time.Minute, contracts.AssociationMember, "ready")
+	h.forge.add(issue)
+	h.clock = epoch().Add(2 * time.Minute)
+	open, err := h.poller.Offer(h.target, issue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	h.assertWatchBefore(issue)
+	h.creator.failNext = true
+	if err := open(context.Background()); err == nil {
+		t.Fatal("open should fail")
+	}
+	h.assertWatchBefore(issue)
+	h.poller = h.newPoller(h.store)
+	if err := h.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.delivered) != 1 || !strings.Contains(h.delivered[0], "work on #93") {
+		t.Fatalf("delivered %v: the issue whose creation was stopped was not read again after the restart", h.delivered)
+	}
+}
+
+func (h *harness) assertWatchBefore(issue contracts.Issue) {
+	h.t.Helper()
+	repo := h.target.Repo.String()
+	watch := h.store.IssueTriggerRepo(repo).Watches[h.target.Filters[0].Key()]
+	if !watch.Since.Before(issue.UpdatedAt) {
+		h.t.Fatalf("the watch is at %v, past issue #%d updated at %v: the issue would not be read again", watch.Since, issue.Ref.Number(), issue.UpdatedAt)
 	}
 }

@@ -366,12 +366,11 @@ func TestSeedEnqueuesInput(t *testing.T) {
 	if !sessionTab.Seed("beta", "finir le module") {
 		t.Fatal("Seed should return true for a live session")
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Text != "finir le module" || q.ev.Who != "handoff" {
 			t.Fatalf("unexpected frame: %+v", q.ev)
 		}
-	default:
+	} else {
 		t.Fatal("no frame enqueued")
 	}
 	if sessionTab.Seed("ghost", "x") {
@@ -742,22 +741,21 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	sessionTab.register("s1", d)
 	defer sessionTab.unregister("s1", d)
 
-	if !sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) {
+	if sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) != nil {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Who != "leo" || q.ev.Text != "fix the login bug" {
 			t.Fatalf("queued %+v, want an input frame from leo", q.ev)
 		}
-	default:
+	} else {
 		t.Fatal("Submit queued nothing")
 	}
 }
 
 func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if sessionTab.Submit(t.Context(), "nobody-home", contracts.Inbound{Text: "hi"}) {
+	if sessionTab.Submit(t.Context(), "nobody-home", contracts.Inbound{Text: "hi"}) == nil {
 		t.Fatal("Submit reported success for an unregistered session")
 	}
 }
@@ -770,8 +768,10 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 	sessionTab.register("s2", d)
 	defer sessionTab.unregister("s2", d)
 
-	sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"})
-	<-d.queue
+	if err := sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"}); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	mustTake(t, d.queue)
 	b, err := os.ReadFile(d.participants)
 	if err != nil || !strings.Contains(string(b), "42") {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)

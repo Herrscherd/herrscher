@@ -68,6 +68,7 @@ type moveDeps struct {
 	restart     func(sess state.Session) error
 	handoff     func(ctx context.Context, name string) bool
 	seed        func(name, task string) bool
+	refuse      func(name, task string)
 	runs        *moveRuns
 	spawn       func(run func(ctx context.Context)) bool
 }
@@ -80,6 +81,7 @@ type moveServices struct {
 	restart  func(sess state.Session) error
 	handoff  func(ctx context.Context, name string) bool
 	seed     func(name, task string) bool
+	refuse   func(name, task string)
 }
 
 type moveRuns struct {
@@ -155,6 +157,7 @@ func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *stat
 		restart:     services.restart,
 		handoff:     services.handoff,
 		seed:        services.seed,
+		refuse:      services.refuse,
 		runs:        runs,
 		spawn:       runs.start,
 	}
@@ -181,9 +184,10 @@ func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *s
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},
 		handoff: func(ctx context.Context, name string) bool {
-			return manager.DeliverHandoff(ctx, store.Log(), sessions.Seed, state.TranscriptPath(partDir, name), name)
+			return manager.DeliverHandoff(ctx, store.Log(), sessions.attemptSeeder(), sessions.refuser(), state.TranscriptPath(partDir, name), name)
 		},
-		seed: sessions.Seed,
+		seed:   sessions.attemptSeeder(),
+		refuse: sessions.refuser(),
 	}))
 }
 
@@ -349,7 +353,7 @@ func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, 
 		clitext.ParamName: name,
 		clitext.ParamHost: host,
 	}) + d.cliMessages.CauseDetail(i18n.Resolve(lang), localized.CauseError(reason))
-	if !manager.DeliverSeed(ctx, d.seed, name, notice) {
+	if !manager.DeliverSeed(ctx, d.seed, d.refuse, name, notice) {
 		d.store.Log().Warn("session move notice not delivered", "session", name)
 	}
 }

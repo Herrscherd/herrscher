@@ -157,12 +157,25 @@ const (
 	resumeRetry = 2 * time.Second
 )
 
-func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, log *slog.Logger) {
+func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, postpone func(session string), log *slog.Logger) {
 	pending, err := store.TakeRestartResumes()
 	if err != nil {
 		log.Warn("self restart: the sessions to resume were not read, they remain pending until the next start", "err", err)
 	}
 	deadline := time.Now().Add(resumeWait)
+	defer func() {
+		if len(pending) == 0 {
+			return
+		}
+		if keepErr := store.KeepRestartResumes(pending); keepErr != nil {
+			log.Error("self restart: the sessions not resumed could not be kept for the next start", "err", keepErr, "sessions", pending)
+			return
+		}
+		for _, session := range pending {
+			log.Warn("self restart: the session was not resumed in this run, it stays pending for the next start", "session", session)
+			postpone(session)
+		}
+	}()
 	for len(pending) > 0 {
 		pending = slices.DeleteFunc(pending, func(session string) bool { return seed(session, text(session)) })
 		if len(pending) == 0 || time.Now().After(deadline) {
@@ -173,8 +186,5 @@ func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(s
 			return
 		case <-time.After(resumeRetry):
 		}
-	}
-	for _, session := range pending {
-		log.Warn("self restart: the session was not resumed, it is not running", "session", session)
 	}
 }

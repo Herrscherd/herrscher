@@ -48,6 +48,7 @@ func TestEventValuesAreFrozen(t *testing.T) {
 		{"EventCompactionFailed", EventCompactionFailed, "compaction_failed"},
 		{"EventGap", EventGap, "gap"},
 		{"EventCaughtUp", EventCaughtUp, "caught_up"},
+		{"EventQueue", EventQueue, "queue"},
 		{"GapExpired", GapExpired, "expired"},
 		{"GapDropped", GapDropped, "dropped"},
 		{"CaughtUpIdle", CaughtUpIdle, "idle"},

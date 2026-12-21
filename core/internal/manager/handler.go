@@ -49,6 +49,7 @@ type Handler struct {
 	resolveVendor      func(vendor, modelID, cmd string) (string, error)
 	coord              coordinationReader
 	seed               func(name, task string) bool
+	refuseSeed         func(name, task string)
 	validateModel      func(vendor, modelID string) error
 	modelOwner         func(modelID string) (string, error)
 	validateEffort     func(cmd, modelID, effort string) error
@@ -532,3 +533,6 @@ func (h *Handler) SetCoordinationReader(r coordinationReader) { h.coord = r }
 // SetSeeder wires the live-session seed injector (host.Seed). The daemon calls
 // this; the operator CLI leaves it nil (switch --handoff none still works).
 func (h *Handler) SetSeeder(fn func(name, task string) bool) { h.seed = fn }
+
+// SetSeedRefusal wires the announcement of a seed that no attempt delivered, called once after the last attempt.
+func (h *Handler) SetSeedRefusal(fn func(name, task string)) { h.refuseSeed = fn }

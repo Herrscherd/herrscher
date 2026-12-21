@@ -66,13 +66,10 @@ func TestWebhookRoutesIgnoreRepositoriesNotInIssueTriggers(t *testing.T) {
 	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://forge.example.test/Herrscherd/other")); err != nil {
 		t.Fatal(err)
 	}
-	if len(offer.repos) != 0 {
-		t.Fatalf("an unlisted repository reached the poller: %v", offer.repos)
-	}
-
 	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://forge.example.test/herrscherd/HERRSCHER")); err != nil {
 		t.Fatal(err)
 	}
+	routes.opening.close()
 	if len(offer.repos) != 1 || offer.repos[0] != "forge.example.test/Herrscherd/herrscher" {
 		t.Fatalf("listed repository offers = %v", offer.repos)
 	}

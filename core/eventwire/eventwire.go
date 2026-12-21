@@ -36,6 +36,7 @@ const (
 	EventCompactionFailed  = protocol.EventCompactionFailed
 	EventGap               = protocol.EventGap
 	EventCaughtUp          = protocol.EventCaughtUp
+	EventQueue             = protocol.EventQueue
 )
 
 // ApprovalAnswerMessage is the T of the hub message that carries a contracts.ApprovalAnswer, as JSON, from the daemon to the bridge that asked. It never reaches the events socket.

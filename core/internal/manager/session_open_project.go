@@ -154,7 +154,7 @@ func (h *Handler) redeliverConversation(ctx context.Context, name string) {
 	if h.seed == nil {
 		return
 	}
-	if !DeliverHandoff(ctx, h.log, h.seed, state.TranscriptPath(h.partDir, name), name) {
+	if !DeliverHandoff(ctx, h.log, h.seed, h.refuseSeed, state.TranscriptPath(h.partDir, name), name) {
 		h.log.Warn("conversation not redelivered", "session", name)
 	}
 }

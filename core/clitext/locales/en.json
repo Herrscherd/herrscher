@@ -11602,6 +11602,11 @@
     "other": "wake a session on a cadence"
   },
   {
+    "id": "cli.usage.queue.verbs",
+    "description": "Usage line: the queue verbs",
+    "other": "messages waiting in a session queue: list, drop, edit"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Usage line: the worktree verbs",
     "other": "worktrees herrscher manages"
@@ -12490,5 +12495,70 @@
     "id": "cli.usage.forge.verbs",
     "description": "Usage line: the forge verbs",
     "other": "forge repositories of a project, without a session"
+  },
+  {
+    "id": "cli.help.cmd.queue.list",
+    "description": "Help of the command queue list",
+    "other": "list the messages waiting in the queue of a session, with their identifiers"
+  },
+  {
+    "id": "cli.help.cmd.queue.drop",
+    "description": "Help of the command queue drop",
+    "other": "remove a message still waiting in the queue of a session, before its turn takes it"
+  },
+  {
+    "id": "cli.help.cmd.queue.edit",
+    "description": "Help of the command queue edit",
+    "other": "replace the text of a message still waiting in the queue of a session, before its turn takes it"
+  },
+  {
+    "id": "cli.help.param.queue.id",
+    "description": "Help of the --id param of the queue commands",
+    "other": "identifier of the queued message, as queue list shows it"
+  },
+  {
+    "id": "cli.help.param.queue.text",
+    "description": "Help of the --text param of the command queue edit",
+    "other": "new text of the queued message"
+  },
+  {
+    "id": "cli.host.fault.queue_not_waiting",
+    "description": "Error of a queue command, the message is no longer waiting, ID names it",
+    "other": "the message {{.ID}} is no longer waiting: its turn has taken it, or it is not in this queue"
+  },
+  {
+    "id": "cli.host.fault.queue_closed",
+    "description": "Error of a queue command, the session stops and keeps no new message",
+    "other": "session is closing: the message was not kept"
+  },
+  {
+    "id": "cli.host.fault.queue_canceled",
+    "description": "Error of a queue command, the send was cancelled while it waited for room",
+    "other": "the send was cancelled before the session had room"
+  },
+  {
+    "id": "cli.host.fault.queue_guaranteed_drop",
+    "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
+    "other": "a message that must reach its turn cannot be dropped, edit it instead"
+  },
+  {
+    "id": "cli.queue.list.empty",
+    "description": "Reply of the command queue list, no message waits, Name names the session",
+    "other": "no message waits in the queue of {{.Name}}"
+  },
+  {
+    "id": "cli.queue.list.row",
+    "description": "One row of the command queue list, ID, Author, Origin, When, Preview and Attachments",
+    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  attachments: {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.dropped",
+    "description": "Reply of the command queue drop, ID and Name",
+    "other": "message {{.ID}} removed from the queue of {{.Name}}"
+  },
+  {
+    "id": "cli.queue.edited",
+    "description": "Reply of the command queue edit, ID and Name",
+    "other": "message {{.ID}} edited in the queue of {{.Name}}"
   }
 ]

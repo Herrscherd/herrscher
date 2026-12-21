@@ -1,0 +1,150 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
+)
+
+func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
+	t.Helper()
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	tap := &socketTap{}
+	driver.emitTap = tap.record
+	driver.queue = newInputQueue(1)
+	driver.queue.changed = driver.announceQueue
+	driver.enqueueTimeout = enqueueTimeout
+	mustPush(t, driver.queue, inputFrame("occupe"))
+	return driver, tap
+}
+
+func TestAFullQueueRefusingASeedFromAnnouncesItOnceWithItsTask(t *testing.T) {
+	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+	if driver.SeedFrom("tâche refusée", handoffSender{}) {
+		t.Fatal("SeedFrom on a full queue reported a delivery")
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche refusée" {
+		t.Fatalf("abandoned %q, want exactly the refused task once", got)
+	}
+}
+
+func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testing.T) {
+	driver, tap := fullQueueDriver(t, time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}); !errors.Is(err, errQueueCanceled) {
+		t.Fatalf("submit on a full queue with a cancelled context = %v, want errQueueCanceled", err)
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {
+		t.Fatalf("abandoned %q, want exactly the gateway message once", got)
+	}
+}
+
+func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *testing.T) {
+	driver, tap := fullQueueDriver(t, time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, ok := driver.SeedAndWait(ctx, "attendue"); ok {
+		t.Fatal("SeedAndWait on a full queue with a cancelled context reported an answer")
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "attendue" {
+		t.Fatalf("abandoned %q, want exactly the awaited seed once", got)
+	}
+}
+
+func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
+	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("api", driver)
+	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
+	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
+	defer cancel()
+	if c.seedWithRetry(ctx, "api", "tâche relancée", handoffSender{}) {
+		t.Fatal("seedWithRetry delivered into a full queue")
+	}
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche relancée" {
+		t.Fatalf("abandoned %q after the retries, want the task announced once and not per attempt", got)
+	}
+}
+
+func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
+	gate := newSeedGate(newHostMessages(), "api", io.Discard, fixedLanguage(i18n.English))
+	outsideLock := false
+	gate.admit(msgSeedLateEvent, func() {
+		outsideLock = gate.mu.TryLock()
+		if outsideLock {
+			gate.mu.Unlock()
+		}
+	})
+	if !outsideLock {
+		t.Fatal("the delivery ran while the gate lock was held: its writes would block every other admit")
+	}
+}
+
+func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
+		sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		sessions.register("api", driver)
+		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
+		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", handoffSender{}) {
+			t.Fatal("seedWithRetry delivered into a full queue")
+		}
+		if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche épuisée" {
+			t.Fatalf("abandoned %q after the attempts ran out, want the task announced exactly once", got)
+		}
+	})
+}
+
+func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		published := make(chan contracts.Event, 1)
+		runtime := oneShotSeedRuntime{
+			desk:        seedDesk(t),
+			persists:    newPersistWrites(),
+			messages:    newHostMessages(),
+			cliMessages: clitext.NewMessages(),
+			publish:     func(_ string, event contracts.Event) { published <- event },
+			record:      func(string, state.TranscriptEntry) error { return nil },
+			recordUsage: func(context.Context, state.Session, []usage.Record) {},
+		}
+		driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
+		gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
+		gate.deliverMu.Lock()
+		defer gate.deliverMu.Unlock()
+		done := make(chan struct{})
+		go func() {
+			driver.emitTap(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+			close(done)
+		}()
+		<-done
+		if got := <-published; got.T != eventwire.EventQueue {
+			t.Fatalf("published %+v, want the queue event", got)
+		}
+	})
+}
+
+func TestASeedGateSerializesItsDeliveries(t *testing.T) {
+	gate := newSeedGate(newHostMessages(), "api", io.Discard, fixedLanguage(i18n.English))
+	overlapped := false
+	gate.admit(msgSeedLateEvent, func() {
+		if gate.deliverMu.TryLock() {
+			gate.deliverMu.Unlock()
+			overlapped = true
+		}
+	})
+	if overlapped {
+		t.Fatal("a delivery ran without holding the delivery lock: two late deliveries could overlap")
+	}
+}

@@ -1,20 +1,28 @@
 package host
 
 import (
+	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestSessionWriteVerbsAreOpenedToTheInterface(t *testing.T) {
 	reg := productionRegistry(t)
+	cmds := reg.Commands()
 	for _, words := range [][]string{
 		{"session", "commit"},
 		{"session", "push"},
 		{"session", "revert"},
 	} {
-		facts, ok := reg.Index().Mounted(words)
-		if !ok || !facts.Reach.All() {
-			t.Fatalf("%v is not mounted for every interface: %+v", words, facts)
-		}
+		t.Run(strings.Join(words, " "), func(t *testing.T) {
+			if got := uiContributionKinds(cmds, nil, nil, []contracts.Plugin{uiAction(t, "native", words...)}); got != "native" {
+				t.Fatalf("an action on %v gives contributions %q, want native", words, got)
+			}
+			if got := uiContributionKinds(cmds, nil, nil, []contracts.Plugin{uiBinding(t, "native", words...)}); got != "" {
+				t.Fatalf("a binding read on %v gives contributions %q, want none", words, got)
+			}
+		})
 	}
 }
 

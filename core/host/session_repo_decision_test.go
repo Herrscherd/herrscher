@@ -7,7 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func TestSessionRepoReadVerbsByRoleThroughTheHub(t *testing.T) {
+func TestSessionRepoReadVerbsDecideByRole(t *testing.T) {
 	reg := productionRegistry(t)
 	tests := []struct {
 		words                 []string

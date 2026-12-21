@@ -112,6 +112,7 @@ func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
 		wait    time.Duration
 		verdict bool
 	}{
+		{connectStatusPath(), hostVerbReadWait, false},
 		{setupCheckPath(), hostVerbReadWait, true},
 		{[]string{nsPlugin, verbList}, hostVerbReadWait, false},
 		{[]string{nsPlugin, verbAdd}, hostVerbBuildWait, false},

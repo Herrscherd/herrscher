@@ -24,14 +24,21 @@ import (
 )
 
 const (
-	proxyStandInEnv  = "HERRSCHER_TEST_SSH_STAND_IN"
-	proxyStandInRoot = "HERRSCHER_TEST_SSH_ROOT"
-	proxyStandInBin  = "HERRSCHER_TEST_SSH_BIN"
-	proxyTestTarget  = "build1"
-	proxyTestBin     = "/home/build/.herrscher/bin/herrscher"
+	connectStandInEnv = "HERRSCHER_TEST_CONNECT_STAND_IN"
+	proxyStandInEnv   = "HERRSCHER_TEST_SSH_STAND_IN"
+	proxyStandInRoot  = "HERRSCHER_TEST_SSH_ROOT"
+	proxyStandInBin   = "HERRSCHER_TEST_SSH_BIN"
+	proxyTestTarget   = "build1"
+	proxyTestBin      = "/home/build/.herrscher/bin/herrscher"
 )
 
 func TestMain(m *testing.M) {
+	if os.Getenv(connectStandInEnv) != "" {
+		if _, err := fmt.Fprint(os.Stdout, strings.Join(os.Args[1:], " ")); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv(proxyStandInEnv) == "1" {
 		os.Exit(runSSHStandIn())
 	}

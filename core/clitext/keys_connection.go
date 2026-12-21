@@ -2,17 +2,11 @@ package clitext
 
 // Keys of the connection command: its usage, its listing, and the messages of add, remove and default.
 const (
-	CmdHelpConnectionList                 = "cli.help.cmd.connection.list"
-	CmdHelpConnectionAdd                  = "cli.help.cmd.connection.add"
-	CmdHelpConnectionRemove               = "cli.help.cmd.connection.remove"
-	CmdHelpConnectionDefault              = "cli.help.cmd.connection.default"
 	CmdParamConnectionRef                 = "cli.help.param.connection.ref"
 	CmdParamConnectionOwner               = "cli.help.param.connection.owner"
 	CmdParamConnectionDefault             = "cli.help.param.connection.default"
 	CmdParamConnectionSubscription        = "cli.help.param.connection.subscription"
 	CmdParamConnectionOAuth               = "cli.help.param.connection.token"
-	CmdHelpConnectionRevoke               = "cli.help.cmd.connection.revoke"
-	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
 	CmdParamConnectionSession             = "cli.help.param.connection.session"
 	CmdParamConnectionLimit               = "cli.help.param.connection.limit"
 	CmdParamConnectionGroup               = "cli.help.param.connection.group"
@@ -47,9 +41,6 @@ const (
 	HostFaultConnectionLimitMaximum       = "cli.host.fault.connection_limit_maximum"
 	HostFaultAuthExhausted                = "cli.host.fault.token_exhausted"
 	HostFaultAuthRefused                  = "cli.host.fault.token_refused"
-	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
-	CmdHelpConnectionUnshare              = "cli.help.cmd.connection.unshare"
-	CmdHelpConnectionRequest              = "cli.help.cmd.connection.request"
 	HostConnectionAccessHeld              = "cli.host.connection.access_held"
 	HostConnectionAccessAsked             = "cli.host.connection.access_asked"
 	HostFaultAccessAsked                  = "cli.host.fault.access_asked"
@@ -81,19 +72,26 @@ const (
 	ParamCreated                          = "Created"
 )
 
+const connectionWord = "connection"
+
+func connectionVerbKey(verb string) Key {
+	return CommandHelpKey([]string{connectionWord, verb})
+}
+
 func connectionKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpConnectionList:                 nil,
-		CmdHelpConnectionAdd:                  nil,
-		CmdHelpConnectionRemove:               nil,
-		CmdHelpConnectionDefault:              nil,
+		connectionVerbKey("move"):             nil,
+		connectionVerbKey("list"):             nil,
+		connectionVerbKey("add"):              nil,
+		connectionVerbKey("remove"):           nil,
+		connectionVerbKey("default"):          nil,
 		CmdParamConnectionRef:                 nil,
 		CmdParamConnectionOwner:               nil,
 		CmdParamConnectionDefault:             nil,
 		CmdParamConnectionSubscription:        nil,
 		CmdParamConnectionOAuth:               nil,
-		CmdHelpConnectionRevoke:               nil,
-		CmdHelpConnectionLog:                  nil,
+		connectionVerbKey("revoke"):           nil,
+		connectionVerbKey("log"):              nil,
 		CmdParamConnectionSession:             nil,
 		CmdParamConnectionLimit:               nil,
 		CmdParamConnectionGroup:               nil,
@@ -131,9 +129,9 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionLimitMaximum:       nil,
 		HostFaultAuthExhausted:                nil,
 		HostFaultAuthRefused:                  nil,
-		CmdHelpConnectionShare:                nil,
-		CmdHelpConnectionUnshare:              nil,
-		CmdHelpConnectionRequest:              nil,
+		connectionVerbKey("share"):            nil,
+		connectionVerbKey("unshare"):          nil,
+		connectionVerbKey("request"):          nil,
 		HostConnectionAccessHeld:              {ParamPerson, ParamConnection},
 		HostConnectionAccessAsked:             {ParamPerson, ParamConnection},
 		HostFaultAccessAsked:                  nil,

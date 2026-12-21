@@ -140,11 +140,13 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		{
 			name: "gateway",
 			trigger: func(ctx context.Context, d *sessionDriver) {
-				d.submit(ctx, contracts.Inbound{
+				if err := d.submit(ctx, contracts.Inbound{
 					Author:       "alice",
 					Text:         "task",
 					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-				})
+				}); err != nil {
+					panic(err)
+				}
 			},
 			wantWho: "alice",
 		},

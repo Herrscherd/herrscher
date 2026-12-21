@@ -112,7 +112,7 @@ func (d *sessionDriver) requestCompaction(instruction string, origin contracts.C
 	if d.compactRegistered != nil {
 		d.compactRegistered()
 	}
-	request.queued = d.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}, origin: origin})
+	request.queued = d.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}, origin: origin}) == nil
 	if !request.queued {
 		d.clearCompactWaiting(request)
 	}

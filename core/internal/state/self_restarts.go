@@ -34,6 +34,19 @@ func (s *State) RecordSelfRestart(session string, when, forgetBefore time.Time) 
 	})
 }
 
+// KeepRestartResumes puts back the sessions whose resume did not happen in this run, so the next start resumes them.
+func (s *State) KeepRestartResumes(sessions []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := slices.Clone(s.RestartResumes)
+	for _, session := range sessions {
+		if !slices.Contains(kept, session) {
+			kept = append(kept, session)
+		}
+	}
+	return setAndSaveLocked[[]string](s, &s.RestartResumes, kept)
+}
+
 // ForgetRestartResume drops session from the sessions to resume, when the restart it asked for did not happen.
 func (s *State) ForgetRestartResume(session string) error {
 	s.mu.Lock()

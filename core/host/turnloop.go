@@ -94,7 +94,7 @@ type sessionDriver struct {
 	replies       replyRouter
 	demuxMu       sync.Mutex
 	demuxDone     chan struct{}
-	queue         chan queued
+	queue         *inputQueue
 	renderers     map[string]*gatewayRenderer
 	grantMu       sync.Mutex
 	grants        map[approval.Request]bool
@@ -160,6 +160,7 @@ type queued struct {
 	ev         contracts.Event
 	origin     contracts.Conversation
 	interrupts uint64
+	guaranteed bool
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {
@@ -194,7 +195,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		toBridge:     toBridge,
 		bridgeFrames: fromBridge,
 		inbox:        inbox,
-		queue:        make(chan queued, turnQueueCapacity),
+		queue:        newInputQueue(turnQueueCapacity),
 		turn:         make(chan struct{}, 1),
 		renderers:    make(map[string]*gatewayRenderer),
 		hangup:       make(chan struct{}, 1),
@@ -213,5 +214,6 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		attachHosts: attachmentHosts(gws),
 	}
 	driver.replies.wake = make(chan struct{}, 1)
+	driver.queue.changed = driver.announceQueue
 	return driver
 }

@@ -17,12 +17,17 @@ import (
 
 func receiveTurnEvent(t *testing.T, ch <-chan contracts.Event) contracts.Event {
 	t.Helper()
-	select {
-	case e := <-ch:
-		return e
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for turn event")
-		return contracts.Event{}
+	deadline := time.After(time.Second)
+	for {
+		select {
+		case e := <-ch:
+			if e.T != eventwire.EventQueue {
+				return e
+			}
+		case <-deadline:
+			t.Fatal("timed out waiting for turn event")
+			return contracts.Event{}
+		}
 	}
 }
 
@@ -104,8 +109,8 @@ func TestDriverAutoTurnIDIsStableWithinTurnAndDifferentAcrossTurns(t *testing.T)
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}}
-	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}}
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}})
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}})
 
 	firstInput := receiveTurnEvent(t, toBridge)
 	if firstInput.TurnID == "" {
@@ -142,7 +147,7 @@ func TestDriverAbandonedEventCarriesTurnIdentity(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}}
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}})
 	input := receiveTurnEvent(t, toBridge)
 	assertTurnIdentity(t, input, "incarnation-a", "turn-abandoned", "reviewer")
 
@@ -162,7 +167,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}}
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}})
 	_ = receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 	human := receiveTurnEvent(t, emitted)
@@ -257,7 +262,7 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.pump(ctx)
-		d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}}
+		mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}})
 		_ = receiveTurnEvent(t, toBridge)
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 		if human := receiveTurnEvent(t, emitted); human.T != eventwire.EventHuman {
@@ -344,7 +349,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}}
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}})
 	paused := receiveTurnEvent(t, emitted)
 	if paused.T != eventwire.EventPaused {
 		t.Fatalf("first event = %s, want paused", paused.T)
@@ -361,7 +366,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}}
+	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}})
 	_ = receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 	_ = receiveTurnEvent(t, emitted)

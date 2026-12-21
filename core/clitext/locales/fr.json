@@ -11602,6 +11602,11 @@
     "other": "réveiller une session à intervalle régulier"
   },
   {
+    "id": "cli.usage.queue.verbs",
+    "description": "Ligne d'usage : les verbes de file",
+    "other": "messages en attente dans la file d'une session : lister, retirer, modifier"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Ligne d'usage : les verbes de worktree",
     "other": "worktrees gérés par herrscher"
@@ -12239,7 +12244,7 @@
   {
     "id": "cli.help.param.approve.defaults.wait",
     "description": "Aide du paramètre approve defaults --wait",
-    "other": "délai d'approbation, entre 1m et {{.MaxWait}} (par exemple 5m)"
+    "other": "délai d'approbation, entre 1m et 1h (par exemple 5m)"
   },
   {
     "id": "cli.help.param.approve.defaults.mode",
@@ -12540,5 +12545,70 @@
     "id": "cli.host.held_by_quiet_window",
     "description": "Text of the error that marks a notice held by the do-not-disturb window; never shown to the operator as such, the held notice is simply not sent",
     "other": "la notice a été retenue par la plage ne pas déranger"
+  },
+  {
+    "id": "cli.help.cmd.queue.list",
+    "description": "Aide de la commande queue list",
+    "other": "lister les messages en attente dans la file d'une session, avec leurs identifiants"
+  },
+  {
+    "id": "cli.help.cmd.queue.drop",
+    "description": "Aide de la commande queue drop",
+    "other": "retirer un message encore en attente dans la file d'une session, avant que son tour le prenne"
+  },
+  {
+    "id": "cli.help.cmd.queue.edit",
+    "description": "Aide de la commande queue edit",
+    "other": "remplacer le texte d'un message encore en attente dans la file d'une session, avant que son tour le prenne"
+  },
+  {
+    "id": "cli.help.param.queue.id",
+    "description": "Aide du paramètre --id des commandes queue",
+    "other": "identifiant du message en file, tel que queue list le montre"
+  },
+  {
+    "id": "cli.help.param.queue.text",
+    "description": "Aide du paramètre --text de la commande queue edit",
+    "other": "nouveau texte du message en file"
+  },
+  {
+    "id": "cli.host.fault.queue_not_waiting",
+    "description": "Erreur d'une commande queue, le message n'attend plus, ID le nomme",
+    "other": "le message {{.ID}} n'attend plus : son tour l'a pris, ou il n'est pas dans cette file"
+  },
+  {
+    "id": "cli.host.fault.queue_closed",
+    "description": "Error of a queue command, the session stops and keeps no new message",
+    "other": "la session se ferme : le message n'a pas été gardé"
+  },
+  {
+    "id": "cli.host.fault.queue_canceled",
+    "description": "Error of a queue command, the send was cancelled while it waited for room",
+    "other": "l'envoi a été annulé avant que la session ait de la place"
+  },
+  {
+    "id": "cli.host.fault.queue_guaranteed_drop",
+    "description": "Error of a queue command, the message must reach its turn: a handoff, a report or an awaited seed",
+    "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"
+  },
+  {
+    "id": "cli.queue.list.empty",
+    "description": "Réponse de la commande queue list, aucun message n'attend, Name nomme la session",
+    "other": "aucun message n'attend dans la file de {{.Name}}"
+  },
+  {
+    "id": "cli.queue.list.row",
+    "description": "Une ligne de la commande queue list, ID, Author, Origin, When, Preview et Attachments",
+    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.dropped",
+    "description": "Réponse de la commande queue drop, ID et Name",
+    "other": "message {{.ID}} retiré de la file de {{.Name}}"
+  },
+  {
+    "id": "cli.queue.edited",
+    "description": "Réponse de la commande queue edit, ID et Name",
+    "other": "message {{.ID}} modifié dans la file de {{.Name}}"
   }
 ]

@@ -20,11 +20,11 @@ func TestInputEventCarriesTheGatewayItCameFrom(t *testing.T) {
 		_, stop := tapping(d)
 		defer stop()
 
-		if !d.submit(context.Background(), contracts.Inbound{
+		if err := d.submit(context.Background(), contracts.Inbound{
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
-		}) {
+		}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {

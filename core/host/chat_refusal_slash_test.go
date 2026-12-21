@@ -126,7 +126,7 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 			unroledGateway(t, st)
-			h := chatHub(t, st, tc.args)
+			h := chatHubOver(t, st, productionRegistry(t))
 			_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), tc.args)
 			if !errors.Is(err, contracts.ErrAccessRefused) {
 				t.Fatalf("the refusal gave %v, want ErrAccessRefused", err)

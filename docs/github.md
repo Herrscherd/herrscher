@@ -559,9 +559,11 @@ The rules that apply to every trigger:
 
 - Only issues whose author is an owner, a member or a collaborator of the
   repository open a session. Pull requests never do.
+- A delivered task is recorded as delivered in memory even when the save that follows fails; it reaches the disk with the next successful save, so a stop between the delivery and that save hands the task over again at the next start.
+- An issue whose task is refused three times is set aside: it is not tried again, even when its session is kept. Herrscher notifies the operator once when that happens. The count stays with the entry: the issue stays set aside until the entry is forgotten, when 200 newer issues of its repository have been taken (see below). It is then taken again from zero refusals, provided no session bears its name.
 - An issue opens at most one session, even after a restart or when two reads
   meet. If the session could not be created, the issue is released and the next
-  read tries again. A session that is created but gets no task is not retried.
+  read tries again. A session that is created but gets no task is not retried. If herrscher stops after an issue's session is created and before that session's identity is recorded, the issue is skipped: a warning is logged at each read, and nothing repairs the entry on its own. The same holds when the session bearing the name has another identity than the one recorded, for instance a session recreated by hand. Such an issue does not use up the reading budget of its repository.
 - The session name is built from the repository and the issue number:
   `issue-<namespace>-<repository>-<number>`. Every character of the namespace and
   repository that is not an ASCII letter, a digit or `_` becomes `-`. If the name
@@ -656,7 +658,11 @@ again on a later read. Replays are bounded on top of the claims:
 
 The session is created in the background after the `202` is sent. If its
 creation fails, the claim is released and the error is logged, and the next
-poll or delivery can take the issue again.
+poll or delivery can take the issue again. While that creation is still
+running, a poll that reads the issue stops at it and does not move its watch
+past it, so the issue is read again once the creation has ended, whether it
+succeeded or not. A creation stopped by a shutdown is read again after the
+restart, in the same way.
 
 Herrscher handles the `issues` events `opened`, `labeled`, `edited` and
 `reopened`, and the `issue_comment` event `created`. Only open issues that are
@@ -675,7 +681,8 @@ not pull requests open a session. The answers are:
 - `413` when the body is larger than 1 MiB. A body that is not received
   within 10 seconds of the request start is cut off by the server.
 - `503` when more than 8 deliveries are handled at once, when the table of
-  delivery ids is full, or when the webhook is shutting down. GitHub resends
+  delivery ids is full, when the webhook is shutting down, or when the
+  dispatch refuses the event. GitHub resends
   the delivery, and the poll covers it meanwhile.
 - `405` or `404` for any method other than `POST`, or any path other than
   `/webhooks/github`.

@@ -18,14 +18,85 @@ type IssueWatch struct {
 	Revision contracts.Revision `json:"revision,omitempty"`
 }
 
-// TakenIssue is an issue that the session Session opened at At, with its task boxes as last read.
+// TakenIssue is an issue taken for session Session at At, with its task boxes, its seed state and its session identity.
 type TakenIssue struct {
-	Number  int       `json:"number"`
-	Session string    `json:"session"`
-	At      time.Time `json:"at,omitzero"`
-	Read    bool      `json:"read,omitempty"`
-	Checked int       `json:"checked,omitempty"`
-	Total   int       `json:"total,omitempty"`
+	Number      int       `json:"number"`
+	Session     string    `json:"session"`
+	At          time.Time `json:"at,omitzero"`
+	Read        bool      `json:"read,omitempty"`
+	Checked     int       `json:"checked,omitempty"`
+	Total       int       `json:"total,omitempty"`
+	Seeded      bool      `json:"seeded,omitempty"`
+	Failures    int       `json:"failures,omitempty"`
+	Incarnation string    `json:"incarnation,omitempty"`
+}
+
+func (s *State) takenIssueLocked(repo string, number int) (int, int, bool) {
+	idx, ok := s.issueTriggerIndexLocked(repo)
+	if !ok {
+		return 0, 0, false
+	}
+	tidx := slices.IndexFunc(s.IssueTriggers[idx].Taken, func(taken TakenIssue) bool { return taken.Number == number })
+	return idx, tidx, tidx >= 0
+}
+
+// MarkIssueSeeded records that the task of issue number of repo reached its session; the mark stays even when the save fails.
+func (s *State) MarkIssueSeeded(repo string, number int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, tidx, ok := s.takenIssueLocked(repo, number)
+	if !ok || s.IssueTriggers[idx].Taken[tidx].Seeded {
+		return nil
+	}
+	s.IssueTriggers[idx].Taken[tidx].Seeded = true
+	return s.saveLocked()
+}
+
+// SessionIncarnation returns the identity of the session named name, empty when there is none.
+func (s *State) SessionIncarnation(name string) string {
+	sess, ok := s.FindSession(name)
+	if !ok {
+		return ""
+	}
+	return sess.Incarnation
+}
+
+// BindIssueSession records the identity of the session that took issue number of repo, so a later tick knows it.
+func (s *State) BindIssueSession(repo string, number int, incarnation string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, tidx, ok := s.takenIssueLocked(repo, number)
+	if !ok {
+		return nil
+	}
+	s.IssueTriggers[idx].Taken[tidx].Incarnation = incarnation
+	return s.saveLocked()
+}
+
+// FailIssueSeed counts one refused task of issue number of repo and returns the count.
+func (s *State) FailIssueSeed(repo string, number int) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, tidx, ok := s.takenIssueLocked(repo, number)
+	if !ok {
+		return 0, nil
+	}
+	failures := s.IssueTriggers[idx].Taken[tidx].Failures + 1
+	return failures, setAndSaveLocked(s, &s.IssueTriggers[idx].Taken[tidx].Failures, failures)
+}
+
+// RetakeIssue gives issue number of repo, not yet seeded, to session name, keeping its failures.
+func (s *State) RetakeIssue(repo string, number int, session string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, tidx, ok := s.takenIssueLocked(repo, number)
+	if !ok || s.IssueTriggers[idx].Taken[tidx].Seeded {
+		return false, nil
+	}
+	taken := &s.IssueTriggers[idx].Taken[tidx]
+	previousSession, previousIncarnation := taken.Session, taken.Incarnation
+	taken.Session, taken.Incarnation = session, ""
+	return true, s.saveOrRevertLocked(func() { taken.Session, taken.Incarnation = previousSession, previousIncarnation })
 }
 
 // IssueTriggerState is the issue trigger record of one repository: a watch per filter

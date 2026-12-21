@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
@@ -171,7 +172,7 @@ func (t *sessionTable) claimIdle(session string) (func(), bool) {
 	if driver == nil {
 		return func() {}, true
 	}
-	if len(driver.queue) > 0 || !driver.claimTurn() {
+	if driver.queue.pending() > 0 || !driver.claimTurn() {
 		return nil, false
 	}
 	return driver.releaseClaim, true
@@ -204,6 +205,36 @@ func (t *sessionTable) SeedFrom(session, task string, sender handoffSender) bool
 		return false
 	}
 	return driver.SeedFrom(task, sender)
+}
+
+func (t *sessionTable) SeedAttempt(session, task string, sender handoffSender) bool {
+	driver := t.lookup(session)
+	if driver == nil {
+		return false
+	}
+	return driver.SeedAttempt(task, sender)
+}
+
+func (t *sessionTable) RefuseSeed(session, task string, sender handoffSender) {
+	if driver := t.lookup(session); driver != nil {
+		driver.RefuseSeed(task, sender)
+	}
+}
+
+func (t *sessionTable) postponeResume(session string) {
+	driver := t.lookup(session)
+	if driver == nil {
+		return
+	}
+	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(msgResumePostponed, map[string]any{nameParam: session})}))
+}
+
+func (t *sessionTable) attemptSeeder() func(name, task string) bool {
+	return func(name, task string) bool { return t.SeedAttempt(name, task, handoffSender{}) }
+}
+
+func (t *sessionTable) refuser() func(name, task string) {
+	return func(name, task string) { t.RefuseSeed(name, task, handoffSender{}) }
 }
 
 func (t *sessionTable) Notify(ctx context.Context, session string, notice contracts.Notice) bool {
@@ -339,10 +370,10 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 	}
 }
 
-func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) bool {
+func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
 	driver := t.lookup(session)
 	if driver == nil {
-		return false
+		return &NotFoundError{Kind: liveSessionKind, Name: session}
 	}
 	return driver.submit(ctx, inbound)
 }

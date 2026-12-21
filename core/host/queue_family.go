@@ -1,0 +1,158 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	nsQueue        = "queue"
+	paramQueueID   = "id"
+	paramQueueText = "text"
+)
+
+const queueResource = contracts.Resource(nsSession)
+
+type queueFamily struct {
+	store       *state.State
+	sessions    *sessionTable
+	cliMessages *clitext.Messages
+	lang        languageSource
+}
+
+type queueView struct {
+	ID          string `json:"id"`
+	Author      string `json:"author"`
+	Origin      string `json:"origin"`
+	Since       string `json:"since"`
+	Preview     string `json:"preview"`
+	Attachments int    `json:"attachments"`
+}
+
+func mountQueueFamily(reg *cli.Registry, family queueFamily) error {
+	node, err := family.node()
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, node)
+}
+
+func (f queueFamily) node() (contracts.FamilyNode, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	node := contracts.Family(
+		name(nsQueue), contracts.RoleMember,
+		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun).Role(contracts.RoleViewer).
+			Param(paramName, clitext.CmdParamSessionName, true).SessionParam(paramName),
+		contracts.Leaf(name("drop"), contracts.EffectWrite, f.dropRun).Access(queueResource).
+			Param(paramName, clitext.CmdParamSessionName, true).
+			Param(paramQueueID, clitext.CmdParamQueueID, true).SessionParam(paramName),
+		contracts.Leaf(name("edit"), contracts.EffectWrite, f.editRun).Access(queueResource).
+			Param(paramName, clitext.CmdParamSessionName, true).
+			Param(paramQueueID, clitext.CmdParamQueueID, true).
+			Param(paramQueueText, clitext.CmdParamQueueText, true).SessionParam(paramName),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
+func (f queueFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name := SessionSlug(input.Get(paramName))
+	if _, ok := f.store.FindSession(name); !ok {
+		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	var entries []pendingInput
+	if driver := f.sessions.lookup(name); driver != nil {
+		entries = driver.queue.snapshot()
+	}
+	return cli.Data(f.renderList(name, entries, input.JSON))
+}
+
+func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool) (string, error) {
+	lang := f.lang()
+	views := make([]queueView, 0, len(entries))
+	for idx := range entries {
+		entry := &entries[idx]
+		views = append(views, queueView{
+			ID:          entry.id,
+			Author:      entry.item.ev.Who,
+			Origin:      entry.item.ev.Origin,
+			Since:       entry.since.UTC().Format(time.RFC3339),
+			Preview:     clip(entry.item.ev.Text),
+			Attachments: len(entry.item.ev.Attachments),
+		})
+	}
+	if asJSON {
+		body, err := json.Marshal(views)
+		return string(body), err
+	}
+	if len(views) == 0 {
+		return replyText(f.cliMessages, lang).Text(clitext.QueueListEmpty, clitext.Params{clitext.ParamName: name}), nil
+	}
+	rows := make([]string, 0, len(views))
+	translator := replyText(f.cliMessages, lang)
+	for _, view := range views {
+		rows = append(rows, translator.Text(clitext.QueueListRow, clitext.Params{
+			clitext.ParamID:           view.ID,
+			clitext.ParamQueueAuthor:  view.Author,
+			clitext.ParamOrigin:       view.Origin,
+			clitext.ParamWhen:         view.Since,
+			clitext.ParamQueuePreview: view.Preview,
+			clitext.ParamQueueAttach:  view.Attachments,
+		}))
+	}
+	return strings.Join(rows, "\n"), nil
+}
+
+func (f queueFamily) dropRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name := SessionSlug(input.Get(paramName))
+	messageID := input.Get(paramQueueID)
+	if _, ok := f.store.FindSession(name); !ok {
+		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	driver := f.sessions.lookup(name)
+	if driver == nil {
+		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
+	}
+	if err := driver.queue.drop(messageID); err != nil {
+		return contracts.Result{}, f.refusal(err, messageID)
+	}
+	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+}
+
+func (f queueFamily) editRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name := SessionSlug(input.Get(paramName))
+	messageID := input.Get(paramQueueID)
+	if _, ok := f.store.FindSession(name); !ok {
+		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	driver := f.sessions.lookup(name)
+	if driver == nil {
+		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
+	}
+	if err := driver.queue.edit(messageID, input.Get(paramQueueText)); err != nil {
+		return contracts.Result{}, f.refusal(err, messageID)
+	}
+	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+}
+
+func (f queueFamily) refusal(err error, messageID string) error {
+	lang := f.lang()
+	switch {
+	case errors.Is(err, errQueueGuaranteedDrop):
+		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueGuaranteedDrop, nil), cause: err}
+	case errors.Is(err, errQueueNotWaiting):
+		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
+	}
+	return err
+}

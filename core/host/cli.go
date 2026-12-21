@@ -303,10 +303,7 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState}); err != nil {
 		return err
 	}
-	if err := mountOrgFamily(reg, orgFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage}); err != nil {
-		return err
-	}
-	return addConnectionMoveCommand(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, &sessions.relay)
+	return mountOrgFamily(reg, orgFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage})
 }
 
 func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd, openFamilies map[string]bool) error {
@@ -381,7 +378,8 @@ func newManagerHandler(messages *hostMessages, cliMessages *clitext.Messages, de
 }
 
 func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *ModelDiscovery, workspaces agent.Workspaces) {
-	hdl.SetSeeder(sessions.Seed)
+	hdl.SetSeeder(sessions.attemptSeeder())
+	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
 	hdl.SetHosts(newHostPlacer(sessions.messages, sessions.cliMessages, lang, warn, hostState, layout, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
 	hdl.SetGatewayOnly(func() bool { return ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
@@ -604,7 +602,8 @@ func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Op
 	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.cliMessages))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
-	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog, &sessions.relay, sessions); err != nil {
+	sessions.liveness = catalog.liveness(sessions.messages)
+	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, catalog: catalog, relay: &sessions.relay, sessions: sessions, secrets: consoleSecrets(), tokens: defaultConnectionTokens()}); err != nil {
 		return nil, err
 	}
 	return hosted, nil

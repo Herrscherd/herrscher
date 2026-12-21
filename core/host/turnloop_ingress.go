@@ -12,17 +12,33 @@ import (
 )
 
 func (d *sessionDriver) Pick(value string) bool {
-	return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventPick, Value: value}})
+	return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventPick, Value: value}}) == nil
 }
 
-func (d *sessionDriver) enqueue(item queued) bool {
+func (d *sessionDriver) enqueueAttempt(item queued) error {
 	item.interrupts = d.interrupts.Load()
-	select {
-	case d.queue <- item:
-		return true
-	case <-time.After(d.enqueueTimeout):
-		return false
+	return d.queue.push(nil, item, time.After(d.enqueueTimeout))
+}
+
+func (d *sessionDriver) enqueue(item queued) error {
+	err := d.enqueueAttempt(item)
+	if err != nil {
+		d.announceRefused(item)
 	}
+	return err
+}
+
+func (d *sessionDriver) announceRefused(item queued) {
+	if item.ev.T != eventwire.EventInput || d.emitTap == nil {
+		return
+	}
+	event := abandonedEvent(item)
+	event.SessionIncarnation = d.incarnation
+	d.emitTap(event)
+}
+
+func (d *sessionDriver) RefuseSeed(task string, sender handoffSender) {
+	d.announceRefused(queued{ev: handoffEvent(task, sender)})
 }
 
 const (
@@ -60,7 +76,11 @@ func (d *sessionDriver) Seed(task string) bool {
 }
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
-	return d.enqueue(queued{ev: handoffEvent(task, sender)})
+	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+}
+
+func (d *sessionDriver) SeedAttempt(task string, sender handoffSender) bool {
+	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
@@ -76,9 +96,9 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 	d.seenMu.Lock()
 	d.pendingReply = reply
 	d.seenMu.Unlock()
-	select {
-	case d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load()}:
-	case <-ctx.Done():
+	item := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}
+	if err := d.queue.push(ctx.Done(), item, nil); err != nil {
+		d.abandonItem(ctx, item)
 		d.seenMu.Lock()
 		d.pendingReply = nil
 		d.seenMu.Unlock()
@@ -216,20 +236,20 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 			continue
 		}
 		last = msg.ID
-		if !d.submit(ctx, contracts.Inbound{
+		if err := d.submit(ctx, contracts.Inbound{
 			Author:      msg.AuthorName,
 			AuthorID:    msg.AuthorID,
 			Text:        msg.Content,
 			Attachments: msg.Attachments,
 			MessageID:   contracts.MessageID(msg.ID),
-		}) {
+		}); err != nil {
 			return last, false
 		}
 	}
 	return last, true
 }
 
-func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) bool {
+func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) error {
 	d.journal(inbound.AuthorID)
 	atts := d.resolveAttachments(ctx, contracts.Message{
 		ID:          string(inbound.MessageID),
@@ -238,14 +258,14 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) b
 		AuthorName:  inbound.Author,
 		Attachments: inbound.Attachments,
 	})
-	select {
-	case d.queue <- queued{
+	item := queued{
 		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
 		origin:     inbound.Conversation,
 		interrupts: d.interrupts.Load(),
-	}:
-		return true
-	case <-ctx.Done():
-		return false
 	}
+	err := d.queue.push(ctx.Done(), item, nil)
+	if err != nil {
+		d.abandonItem(ctx, item)
+	}
+	return err
 }

@@ -501,6 +501,84 @@ forge's pull request listing port. A forge plugin that does not implement that
 port answers a refusal that it cannot list pull requests yet. Both listings are
 readable by the interface.
 
+## Messages waiting in a session's queue
+
+A message sent to a session while its turn runs waits in that session's queue.
+`herrscher queue list --name <session>` lists the messages still waiting, each
+with an identifier, its author, the gateway it came from (empty when it was typed
+in the terminal), the time it was queued, a preview of its text and its number of
+attachments. `--json` answers an array of objects with `id`, `author`, `origin`,
+`since` (RFC 3339), `preview` and `attachments`. Only messages are listed: a pick
+or a compaction request waits in the same queue but is not shown.
+
+`herrscher queue drop --name <session> --id <id>` removes a message that is still
+waiting, and `herrscher queue edit --name <session> --id <id> --text <text>`
+replaces its text. Both keep the author, the origin and the attachments. The turn
+takes the queue in arrival order, and it reads the queue under the same lock as
+the edit and the drop: a message is either taken with its text as it was, or it is
+dropped or edited before the take, never a mix of the two.
+
+A message the turn has already taken refuses both verbs with the error that it is
+no longer waiting, naming the identifier.
+
+A message that must reach its turn carries a guaranteed-delivery mark, set by the
+sender that queues it: a handoff (a spawn task, a report to a parent, a merge
+result) and a seed whose sender waits for the answer of its turn. Such a message can
+be edited but not dropped: `queue drop` refuses it with the error that a message that
+must reach its turn cannot be dropped, because dropping it would leave its worker
+without its task or its parent without its report. Messages from a gateway or the
+terminal carry no mark and can be dropped as before.
+
+When the daemon stops its session's turn loop, every message still waiting is
+abandoned: each one is removed from the queue, and the session sends an `abandoned`
+event for it with its author and text. The message the turn had taken and could not
+start when the loop stopped is abandoned the same way. A message the turn took and
+then refused, because its author left the organisation that owns the connection or
+because the budget is spent, is abandoned too. Once the loop has stopped the queue is
+closed: a send that arrives late, or one that was waiting for room, is refused rather
+than kept. The sender gets the error "session is closing: the message was not kept",
+not a generic failure. A send refused because the session has no room answers "the
+turn queue filled up", and one whose sender cancelled while it waited answers "the
+send was cancelled before the session had room". A session that exists is never
+reported as not found.
+
+A refused message is announced once, with an `abandoned` event, by the entry that
+gives up on it: a gateway message, a `session send`, or an awaited seed whose sender is
+answered at once. A retry loop does not announce its attempts. The coordinator's
+delegation, the handoff delivery and the resume after a restart retry silently, and
+announce the refusal once when they give up. A session the daemon restarted and could
+not resume in the time allowed stays pending for the next start, it is not forgotten.
+While it is running, the session carries a status line saying so; a session that is
+not running gets no event, only a line in the daemon log.
+
+Late events of a one-shot seed, such as its transcript or its usage, are delivered one
+at a time: no two of them overlap, and none is delivered once the seed's consolidation
+has begun. Their order is the order in which they take the delivery lock, which is not
+guaranteed to match the order in which they were produced when several arrive at once.
+Queue events of such a session are not transcript writes: they go straight to the events
+socket, without waiting for the delivery lock, so a queue operation never waits for a
+transcript write.
+
+A refused `queue pick` or compaction request has no event: those are not messages,
+and the verb's reply carries the refusal. Nothing else leaves the queue without an
+event.
+
+`queue list` shows only the messages: the pick and compaction requests that wait in
+the same queue are left out.
+
+Each change to a message in the queue also goes out on the events socket as an event
+of type `queue`, on the session's frame. Its `value` is the identifier `queue list`
+shows, and its `queue` object carries `op`: `added` when the message is queued,
+`taken` when its turn takes it, `dropped` when `queue drop` removes it and `edited`
+when `queue edit` rewrites it. The event carries no text, so a gateway presents the
+change and the host sends none. A refused drop or edit sends nothing, and neither do
+the pick and compaction requests that wait in the same queue.
+
+Listing needs the viewer role, and dropping or editing needs the member role. A
+session never reaches these verbs, its own queue included, and a steward never
+does. The verbs change the queue and write nothing to the state
+file.
+
 ## The transcript of a session
 
 `herrscher session log --name <session> --json` returns the newest entries of the session's transcript in file order, oldest first, as a JSON array. The entries of a session are capped at 200 by default, and `--limit` gives another cap.

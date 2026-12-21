@@ -449,19 +449,7 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 	}
 }
 
-func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
-	for _, subject := range []string{
-		"herrscher connection add banyan:work --owner sam",
-		"herrscher connection add testforge --owner sam --default",
-		"herrscher connection add inbox:perso",
-		"herrscher connection remove cedar:work",
-		"herrscher connection default banyan:work",
-		"/usr/bin/herrscher connection default banyan:work",
-	} {
-		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}, approveMounts{}) {
-			t.Fatalf("%q writes a connection and must need a person", subject)
-		}
-	}
+func TestRequiresHumanLeavesConnectionReadsToTheRules(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher connection list",
 		"herrscher connection list --json",

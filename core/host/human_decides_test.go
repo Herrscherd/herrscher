@@ -83,8 +83,6 @@ func TestUnmountedVerbsStayHumanWithTheMountedTree(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher session set-mode s1 bypass",
 		"herrscher session create x --approvals bypass",
-		"herrscher connection add banyan:work --owner sam",
-		"herrscher connection remove cedar:work",
 		"herrscher approve mode s1 bypass",
 		"herrscher approve allow Bash(git push*)",
 		"herrscher skill approve brief",
@@ -99,6 +97,21 @@ func TestUnmountedVerbsStayHumanWithTheMountedTree(t *testing.T) {
 	} {
 		if approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: subject}, reg.Index()) {
 			t.Errorf("%q must stay under the rules", subject)
+		}
+	}
+}
+
+func TestTheConnectionVerbsThatChangeAConnectionNeedAPerson(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, subject := range []string{
+		"herrscher connection add banyan:work --owner sam",
+		"herrscher connection remove cedar:work",
+		"herrscher connection default cedar:work",
+		"herrscher connection add banyan:work --owner sam --default",
+		"/usr/bin/herrscher connection default cedar:work",
+	} {
+		if !approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: subject}, reg.Index()) {
+			t.Errorf("%q is mounted and must need a person", subject)
 		}
 	}
 }

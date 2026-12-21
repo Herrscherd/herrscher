@@ -53,11 +53,11 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 		tapped, stop := tapping(d)
 		defer stop()
 
-		if !d.submit(context.Background(), contracts.Inbound{
+		if err := d.submit(context.Background(), contracts.Inbound{
 			Author:       "you",
 			Text:         "reprends ici",
 			Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-		}) {
+		}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {
@@ -88,11 +88,13 @@ func TestTurnSaidInABoundChannelIsPostedThere(t *testing.T) {
 		_, stop := tapping(d)
 		defer stop()
 
-		d.submit(context.Background(), contracts.Inbound{
+		if err := d.submit(context.Background(), contracts.Inbound{
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "rec", ID: "c"},
-		})
+		}); err != nil {
+			t.Fatalf("submit: %v", err)
+		}
 		<-toBridge
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 
@@ -123,24 +125,22 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	if _, err := reg.Dispatch(WithLocalOperator(ctx), []string{"session", "send", "--name", "s1", "--text", "reprends ici", "--origin", "terminal"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.origin.Gateway != "terminal" {
 			t.Fatalf("queued origin = %+v, want the terminal it was typed in", q.origin)
 		}
-	default:
+	} else {
 		t.Fatal("session send queued nothing")
 	}
 
 	if _, err := reg.Dispatch(ctx, []string{"session", "send", "--name", "s1", "--text", "vas-y"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	select {
-	case q := <-d.queue:
+	if q, ok := d.queue.take(); ok {
 		if q.origin.Gateway != "" {
 			t.Fatalf("queued origin = %+v, want none claimed", q.origin)
 		}
-	default:
+	} else {
 		t.Fatal("session send queued nothing")
 	}
 }
@@ -154,7 +154,9 @@ func TestTurnWithNoOriginIsPostedToTheBoundChannels(t *testing.T) {
 		_, stop := tapping(d)
 		defer stop()
 
-		d.submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"})
+		if err := d.submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}); err != nil {
+			t.Fatalf("submit: %v", err)
+		}
 		<-toBridge
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 

@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -420,16 +419,6 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 		CreatedAt:  offer.at,
 	}
 	return store.PutShare(share, live)
-}
-
-func connectionRequestVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New("connection", "request").Access("connection", contracts.LevelSend).
-		Help(clitext.CmdHelpConnectionRequest).
-		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
-		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(requestConnection(ctx, messages, cliMessages, lang(), store, catalog, sessions, input))
-		})
 }
 
 func requestConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, sessions *sessionTable, input contracts.Input) (string, error) {

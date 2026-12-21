@@ -7,7 +7,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -25,7 +24,6 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(setupCheckPath()))
 	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{nsApprove, "mode"}), clitext.CmdHelpSessionSetMode, clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
-	setSyntax(reg, clitext.ParamMaxWait, state.MaxApprovalWait.String(), clitext.CmdParamApproveDefaultsWait)
 }
 
 func setChoices(reg *cli.Registry, param string, items []string, keys ...clitext.Key) {

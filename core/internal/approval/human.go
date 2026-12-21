@@ -33,7 +33,7 @@ type Tree interface {
 	HumanDecides(args []string) (decides, mounted bool)
 }
 
-// RequiresHuman reports whether req is a Bash command that only a person may decide: one that administers herrscher through a mounted leaf the tree marks for a person or through an unmounted verb that approvals, session modes, connections or skills name, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that administers herrscher through a mounted leaf the tree marks for a person or through an unmounted verb that approvals, session modes or skills name, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
 func RequiresHuman(req Request, tree Tree) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
@@ -96,8 +96,6 @@ func writesHerrscher(args []string) bool {
 		return verb == "set-mode" || verb == "create" && HasFlag(args, "--approvals")
 	case "skill":
 		return verb == wordApprove
-	case "connection":
-		return slices.Contains([]string{wordAdd, "remove", "default"}, verb)
 	}
 	return verb == "grant" || verb == wordAdd && HasFlag(args, "--default")
 }

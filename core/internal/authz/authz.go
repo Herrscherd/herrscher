@@ -186,10 +186,8 @@ func (h Holder) isSession() bool {
 }
 
 const (
-	connFamily        = "connection *"
-	attachProject     = "session open-project"
-	connectionRequest = "connection request"
-	sessionCreate     = "session create"
+	attachProject = "session open-project"
+	sessionCreate = "session create"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -390,7 +388,6 @@ type definition struct {
 	allowAll bool
 	allow    []string
 	deny     []string
-	exempt   []string
 	plugins  bool
 }
 
@@ -401,15 +398,15 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOperator):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleMember):
-		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies()}, true
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
 		allow := append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...)
 		allow = append(allow, attachProject)
-		return definition{allow: allow, deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
+		return definition{allow: allow, deny: agentDenies(), plugins: true}, true
 	case Steward():
-		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
+		return definition{allowAll: true, deny: stewardAsks(), plugins: true}, true
 	}
 	return definition{}, false
 }
@@ -426,13 +423,11 @@ func agentVerbs() []string {
 		"memory restore",
 		"connect status",
 		"session issue list", "session issue show",
-		connectionRequest,
 	}
 }
 
 func agentDenies() []string {
 	return []string{
-		connFamily,
 		sessionCreate,
 		"session resume",
 		"session switch", "session set-budget",
@@ -471,11 +466,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "session commits"}, memberConnectionVerbs()...)
-}
-
-func memberConnectionVerbs() []string {
-	return []string{"connection move", "connection share", "connection unshare", "connection default"}
+	return []string{"session changes", "session commits"}
 }
 
 func levelRefused(req Request, holder Holder) bool {
@@ -493,10 +484,6 @@ func (req Request) level() (contracts.Level, bool) {
 	return req.Access.Level, true
 }
 
-func neverForSessions() []string {
-	return []string{connFamily}
-}
-
 func stewardAsks() []string {
 	return []string{sessionCreate, "session pr approve", "session pr request-changes", "session pr merge"}
 }
@@ -507,12 +494,6 @@ func isNeverForSessions(req Request, holder Holder) bool {
 	}
 	if req.Rule.Mounted {
 		return req.Rule.sessionAccess(holder) == contracts.SessionNever
-	}
-	verb := strings.Join(req.Path, " ")
-	for _, pattern := range neverForSessions() {
-		if match(pattern, verb) {
-			return true
-		}
 	}
 	return false
 }
@@ -626,7 +607,7 @@ func permits(holder Holder, req Request) bool {
 
 func forbidden(def definition, verb string) bool {
 	for _, p := range def.deny {
-		if match(p, verb) && !slices.Contains(def.exempt, verb) {
+		if match(p, verb) {
 			return true
 		}
 	}

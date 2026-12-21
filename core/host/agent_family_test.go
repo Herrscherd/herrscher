@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,6 +9,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type agentLeafFacts struct {
@@ -87,20 +90,63 @@ func agentParamSpec(params []contracts.Param) string {
 	return strings.Join(parts, ",")
 }
 
-func TestAgentSecretAndCommandParamsAreMasked(t *testing.T) {
-	reg := realRegistry(t)
-	facts, ok := reg.Index().Mounted([]string{nsAgent, "create"})
-	if !ok {
-		t.Fatal("agent create is not mounted in the tree")
+func TestMaskedParamsOfMountedFamiliesAreHiddenInTheRendering(t *testing.T) {
+	h := redactionHub(t)
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "agent create masks its MCP command line", args: []string{"agent", "create", "--name", "a1", "--mcp", "npx srv --token hunter2"}, want: "agent create --mcp … --name a1"},
+		{name: "agent create masks the secret inside its backend command", args: []string{"agent", "create", "--name", "a1", "--cmd", "banyan --api-key hunter2"}, want: `agent create --cmd "banyan --api-key …" --name a1`},
+		{name: "env set masks its value", args: []string{"env", "set", "--key", "API_HOST", "--value", "hunter2"}, want: "env set --key API_HOST --value …"},
+		{name: "mcp add masks the password of its URL", args: []string{"mcp", "add", "--name", "m1", "--url", "https://u:hunter2@host.example/mcp"}, want: "mcp add --name m1 --url https://host.example/mcp"},
+		{name: "mcp add masks its env", args: []string{"mcp", "add", "--name", "m1", "--env", "TOKEN=hunter2"}, want: "mcp add --env … --name m1"},
 	}
-	shown := make(map[string]contracts.Shown)
-	for _, param := range facts.Params {
-		shown[param.Name] = param.Shown
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := shownFor(t, h, tt.args...)
+			if strings.Contains(got, "hunter2") {
+				t.Fatalf("the displayed subject carries the value: %q", got)
+			}
+			if got != tt.want {
+				t.Fatalf("displayed subject = %q, want %q", got, tt.want)
+			}
+		})
 	}
-	if shown["mcp"] != contracts.ShownSecret {
-		t.Errorf("agent create --mcp shown as %v, want secret", shown["mcp"])
+}
+
+func TestASessionAndAStewardReadAgentsAndPutACreateToTheOperator(t *testing.T) {
+	reg := productionRegistry(t)
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "autre"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
+	h := authzHubOver(t, st, reg)
+	sessions := []struct {
+		name   string
+		holder authz.Holder
+	}{{"revue", authz.Agent()}, {"autre", authz.Agent()}, {"lead", authz.Steward()}}
+	for _, session := range sessions {
+		ctx := withSessionPrincipal(context.Background(), session.name)
+		if _, err := h.authorize(ctx, []string{nsAgent, "list"}); err != nil {
+			t.Fatalf("session %q was refused agent list through the hub: %v", session.name, err)
+		}
 	}
-	if shown["cmd"] != contracts.ShownCommand {
-		t.Errorf("agent create --cmd shown as %v, want command line", shown["cmd"])
+	create := []string{nsAgent, "create", "--name", "a1"}
+	for _, session := range sessions {
+		ctx := withSessionPrincipal(context.Background(), session.name)
+		kind, typed := hubRefusal(ctx, h, create)
+		if session.holder == authz.Steward() {
+			if _, err := h.authorize(ctx, create); err != nil {
+				t.Fatalf("steward %q was refused agent create through the hub: %v", session.name, err)
+			}
+			continue
+		}
+		if !typed || kind != authz.RefusalSessionAlone {
+			t.Fatalf("session %q running agent create: refusal = %v, want session-alone", session.name, kind)
+		}
+		request := authz.RequestOf(reg.Index().Verb([]string{nsAgent, "create"}))
+		request.Principal = authz.SessionPrincipal(session.name)
+		if !authz.Escalable(request, session.holder) {
+			t.Fatalf("session %q's agent create is not put to the operator", session.name)
+		}
 	}
 }

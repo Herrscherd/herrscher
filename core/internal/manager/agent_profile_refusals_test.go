@@ -3,10 +3,13 @@ package manager
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -151,7 +154,7 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	h.SetKnownHost(func(name string) bool { return name == "vps-1" })
 	createRin(t, h)
-	run := h.agentSetFieldRun("host", h.setHost)
+	run := mountedAgentRun(t, h, "set-host")
 	if err := setField(run, "vps-9"); err == nil {
 		t.Fatal("set-host to an unknown host: want refusal")
 	}
@@ -258,4 +261,25 @@ func TestDefaultAgentIgnoresAnUnreadableDefault(t *testing.T) {
 	if _, err := h.chooseRuntime(args("vendor", "banyan")); err != nil {
 		t.Fatalf("a session without --agent refused over an unreadable default: %v", err)
 	}
+}
+
+func mountedAgentRun(t *testing.T, h *Handler, verb string) func(context.Context, contracts.Input) (contracts.Result, error) {
+	t.Helper()
+	node, err := h.AgentFamily()
+	if err != nil {
+		t.Fatalf("agent family: %v", err)
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		t.Fatalf("mount agent family: %v", err)
+	}
+	path := []string{agentFamily, verb}
+	commands := reg.Commands()
+	for index := range commands {
+		if slices.Equal(commands[index].Path, path) {
+			return commands[index].Run
+		}
+	}
+	t.Fatalf("agent %s is not mounted", verb)
+	return nil
 }

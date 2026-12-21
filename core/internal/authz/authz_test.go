@@ -77,7 +77,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"session", "send"},
 		{"session", "seed"},
 		{"session", "set-title"},
-		{"agent", "list"},
 		{"session", "pr", "open"},
 		{"session", "pr", "status"},
 		{"session", "pr", "checks"},
@@ -221,9 +220,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "create"}, asks, asks, Rule{}},
 		{[]string{"session", "set-budget"}, asks, runs, Rule{}},
 		{[]string{"session", "info"}, runs, runs, Rule{}},
-		{[]string{"agent", "list"}, runs, runs, Rule{}},
 		{[]string{"session", "switch"}, asks, runs, Rule{}},
-		{[]string{"agent", "create"}, asks, runs, Rule{}},
 		{[]string{"session", "issue", "open"}, runs, runs, Rule{}},
 		{[]string{"acme", "leaf"}, never, never, Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}},
 	}
@@ -507,7 +504,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 
 func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"agent", "list"}, {"session", "info"}} {
+	for _, path := range [][]string{{"session", "info"}} {
 		if ok, why := Decide(req(human, path...), Human(RoleViewer)); !ok {
 			t.Errorf("viewer refused %v: %+v", path, why)
 		}

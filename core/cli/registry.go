@@ -200,7 +200,24 @@ func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
 		}
 	}
 	r.tree = candidate
+	r.markShown(candidate.Specs())
 	return nil
+}
+
+func (r *Registry) markShown(specs []contracts.Spec) {
+	for _, spec := range specs {
+		for _, param := range spec.Params {
+			switch param.Shown {
+			case contracts.ShownSecret:
+				r.secrets = markParams(r.secrets, spec.Path, []string{param.Name})
+			case contracts.ShownCredentialURL:
+				r.credentials = markParams(r.credentials, spec.Path, []string{param.Name})
+			case contracts.ShownCommand:
+				r.commands = markParams(r.commands, spec.Path, []string{param.Name})
+			case contracts.ShownPlain:
+			}
+		}
+	}
 }
 
 func (r *Registry) registeredOverlap(path []string) ([]string, bool) {

@@ -235,7 +235,7 @@ func TestDispatchGlobalJSONFlag(t *testing.T) {
 func TestHelpRendersSortedUsage(t *testing.T) {
 	r := build(
 		t,
-		mustCmd(contracts.New("set", "home").Help(string(clitext.CmdHelpAgentList)).Param("channel", "", true).
+		mustCmd(contracts.New("set", "home").Help(string(clitext.CmdHelpSessionAccounts)).Param("channel", "", true).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
 		mustCmd(contracts.New("session", "list").Help(string(clitext.CmdHelpSessionAccounts)).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
@@ -295,7 +295,7 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 		}
 	}
 	okRun := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	must(r.Add(mustCmd(contracts.New("zulu").Help(string(clitext.CmdHelpAgentList)).Do(okRun))))
+	must(r.Add(mustCmd(contracts.New("zulu").Help(string(clitext.CmdHelpSessionAccounts)).Do(okRun))))
 	must(r.Add(mustCmd(contracts.New("alpha", "one").
 		Help(string(clitext.CmdHelpSessionAccounts)).
 		Param("name", "", true).

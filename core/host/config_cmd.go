@@ -75,7 +75,7 @@ func configFamilyNode(cliMessages *clitext.Messages, lang languageSource, path f
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false),
 		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(cliMessages, lang, path, edits)).HumanDecides(approvalsSetArgument).Stewards(contracts.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).
-			Param(paramValue, clitext.CmdParamConfigSetValue, true),
+			Param(paramValue, clitext.CmdParamConfigSetValue, true).Secret(),
 		contracts.Leaf(name("unset"), contracts.EffectAdmin, configUnsetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigUnsetKey, true),
 	)

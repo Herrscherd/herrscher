@@ -280,6 +280,11 @@ func TestGovernedDecisionsOnTheRealRegistry(t *testing.T) {
 	}{
 		{"agent set-soul", authz.Human(authz.RoleOwner), true},
 		{"agent set-soul", authz.Human(authz.RoleMember), false},
+		{"agent list", authz.Human(authz.RoleViewer), true},
+		{"agent show", authz.Human(authz.RoleViewer), true},
+		{"agent create", authz.Human(authz.RoleMember), false},
+		{"agent create", authz.Human(authz.RoleOperator), true},
+		{"agent set-host", authz.Human(authz.RoleMember), false},
 		{"vault export", authz.Human(authz.RoleOwner), true},
 		{"vault export", authz.Human(authz.RoleOperator), false},
 		{"set home", authz.Human(authz.RoleOperator), true},

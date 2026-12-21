@@ -14,8 +14,6 @@ const (
 	HostFaultHostVerbBinary   = "cli.host.fault.host_verb_binary"
 	HostFaultPluginModuleFlag = "cli.host.fault.plugin_module_flag"
 
-	CmdHelpSessionIssueList     = "cli.help.cmd.session.issue.list"
-	CmdHelpSessionIssueShow     = "cli.help.cmd.session.issue.show"
 	CmdParamSessionIssueName    = "cli.help.param.session.issue.name"
 	CmdParamSessionIssueState   = "cli.help.param.session.issue.state"
 	CmdParamSessionIssueLabels  = "cli.help.param.session.issue.labels"
@@ -23,8 +21,6 @@ const (
 	SessionIssueNone            = "cli.session.issue.none"
 	SessionIssueBadNumber       = "cli.session.issue.bad_number"
 	SessionIssueBadState        = "cli.session.issue.bad_state"
-	CmdHelpSessionIssueOpen     = "cli.help.cmd.session.issue.open"
-	CmdHelpSessionIssueComment  = "cli.help.cmd.session.issue.comment"
 	CmdParamSessionIssueTitle   = "cli.help.param.session.issue.title"
 	CmdParamSessionIssueBody    = "cli.help.param.session.issue.body"
 	SessionIssueOpened          = "cli.session.issue.opened"
@@ -37,7 +33,6 @@ const (
 	CmdParamEnvValue            = "cli.help.param.env.value"
 	HostEnvVaultSet             = "cli.host.env.secret_set"
 	HostEnvVaultUnset           = "cli.host.env.secret_unset"
-	CmdHelpSessionPRReply       = "cli.help.cmd.session.pr.reply"
 	CmdParamSessionPRThread     = "cli.help.param.session.pr.thread"
 	CmdParamSessionPRReplyBody  = "cli.help.param.session.pr.reply_body"
 	SessionPRReplied            = "cli.session.pr.replied"
@@ -98,46 +93,46 @@ func selfToolsKeys() map[Key][]string {
 		HostFaultHostVerbBinary:                    nil,
 		HostFaultPluginModuleFlag:                  nil,
 
-		CmdHelpSessionIssueList:     nil,
-		CmdHelpSessionIssueShow:     nil,
-		CmdParamSessionIssueName:    nil,
-		CmdParamSessionIssueState:   {ParamChoices},
-		CmdParamSessionIssueLabels:  nil,
-		CmdParamSessionIssueNumber:  nil,
-		SessionIssueNone:            {ParamRepo},
-		SessionIssueBadNumber:       {ParamNumber},
-		SessionIssueBadState:        {ParamState, ParamChoices},
-		CmdHelpSessionIssueOpen:     nil,
-		CmdHelpSessionIssueComment:  nil,
-		CmdParamSessionIssueTitle:   nil,
-		CmdParamSessionIssueBody:    nil,
-		SessionIssueOpened:          {ParamNumber, ParamURL},
-		SessionIssueOpenedUnlinked:  {ParamNumber, ParamURL},
-		SessionIssueCommented:       {ParamNumber},
-		SessionIssueNoWriter:        nil,
-		CmdParamPluginModule:        nil,
-		CmdParamPluginNoBuild:       nil,
-		CmdParamEnvKey:              nil,
-		CmdParamEnvValue:            nil,
-		HostEnvVaultSet:             {ParamKey},
-		HostEnvVaultUnset:           {ParamKey},
-		CmdHelpSessionPRReply:       nil,
-		CmdParamSessionPRThread:     nil,
-		CmdParamSessionPRReplyBody:  nil,
-		SessionPRReplied:            {ParamNumber},
-		HealthSelfToolsFacts:        {ParamMode, ParamCount, ParamSize},
-		HealthSelfToolsOff:          nil,
-		HealthSelfToolsPluginWrites: {ParamMode},
-		HealthSelfToolsMissing:      {ParamValue},
-		CmdParamSessionIssueLimit:   nil,
-		SessionIssueTruncated:       {ParamCount},
-		SessionIssueBadLimit:        {ParamCount},
-		SessionIssueNotFound:        {ParamNumber, ParamRepo},
-		CmdParamEnvReason:           nil,
-		HostEnvRequested:            {ParamKey},
-		CmdParamApproveRuleSession:  nil,
-		CmdParamApproveRulesSession: nil,
-		HostApproveRuleSessionAdded: {ParamRule, ParamName},
+		CommandHelpKey([]string{sessionWord, issueWord, "list"}):    nil,
+		CommandHelpKey([]string{sessionWord, issueWord, "show"}):    nil,
+		CmdParamSessionIssueName:                                    nil,
+		CmdParamSessionIssueState:                                   {ParamChoices},
+		CmdParamSessionIssueLabels:                                  nil,
+		CmdParamSessionIssueNumber:                                  nil,
+		SessionIssueNone:                                            {ParamRepo},
+		SessionIssueBadNumber:                                       {ParamNumber},
+		SessionIssueBadState:                                        {ParamState, ParamChoices},
+		CommandHelpKey([]string{sessionWord, issueWord, "open"}):    nil,
+		CommandHelpKey([]string{sessionWord, issueWord, "comment"}): nil,
+		CmdParamSessionIssueTitle:                                   nil,
+		CmdParamSessionIssueBody:                                    nil,
+		SessionIssueOpened:                                          {ParamNumber, ParamURL},
+		SessionIssueOpenedUnlinked:                                  {ParamNumber, ParamURL},
+		SessionIssueCommented:                                       {ParamNumber},
+		SessionIssueNoWriter:                                        nil,
+		CmdParamPluginModule:                                        nil,
+		CmdParamPluginNoBuild:                                       nil,
+		CmdParamEnvKey:                                              nil,
+		CmdParamEnvValue:                                            nil,
+		HostEnvVaultSet:                                             {ParamKey},
+		HostEnvVaultUnset:                                           {ParamKey},
+		CommandHelpKey([]string{sessionWord, prWord, "reply"}):      nil,
+		CmdParamSessionPRThread:                                     nil,
+		CmdParamSessionPRReplyBody:                                  nil,
+		SessionPRReplied:                                            {ParamNumber},
+		HealthSelfToolsFacts:                                        {ParamMode, ParamCount, ParamSize},
+		HealthSelfToolsOff:                                          nil,
+		HealthSelfToolsPluginWrites:                                 {ParamMode},
+		HealthSelfToolsMissing:                                      {ParamValue},
+		CmdParamSessionIssueLimit:                                   nil,
+		SessionIssueTruncated:                                       {ParamCount},
+		SessionIssueBadLimit:                                        {ParamCount},
+		SessionIssueNotFound:                                        {ParamNumber, ParamRepo},
+		CmdParamEnvReason:                                           nil,
+		HostEnvRequested:                                            {ParamKey},
+		CmdParamApproveRuleSession:                                  nil,
+		CmdParamApproveRulesSession:                                 nil,
+		HostApproveRuleSessionAdded:                                 {ParamRule, ParamName},
 
 		HealthSelfToolsPluginWritesUnknown: {ParamMode, ParamValue, ParamName},
 

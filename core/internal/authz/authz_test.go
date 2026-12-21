@@ -77,10 +77,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"session", "send"},
 		{"session", "seed"},
 		{"session", "set-title"},
-		{"session", "pr", "open"},
-		{"session", "pr", "status"},
-		{"session", "pr", "checks"},
-		{"session", "pr", "comments"},
 	}
 	for _, path := range allowed {
 		if ok, why := Decide(req(p, path...), Agent()); !ok {
@@ -221,7 +217,6 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "set-budget"}, asks, runs, Rule{}},
 		{[]string{"session", "info"}, runs, runs, Rule{}},
 		{[]string{"session", "switch"}, asks, runs, Rule{}},
-		{[]string{"session", "issue", "open"}, runs, runs, Rule{}},
 		{[]string{"acme", "leaf"}, never, never, Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}},
 	}
 	verdict := func(role Holder, path []string, rule Rule) int {
@@ -479,7 +474,6 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 	writes := []string{
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
-		"session pr open", "session pr reply", "session pr ready", "session pr resolve", "session pr comment-line", "session issue open", "session issue comment",
 		"memory restore",
 		"session close", "session archive", "session interrupt", "session set-title",
 		"session open-project",
@@ -746,7 +740,6 @@ func TestSessionReadVerbsByRole(t *testing.T) {
 		path                  []string
 		viewer, member, agent bool
 	}{
-		{[]string{"session", "pr", "show"}, true, true, false},
 		{[]string{"session", "changes"}, false, true, false},
 		{[]string{"session", "commits"}, false, true, false},
 	}

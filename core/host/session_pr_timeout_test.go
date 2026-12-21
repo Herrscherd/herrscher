@@ -35,7 +35,7 @@ func prRegistryWithSilentLimit(t *testing.T, st *state.State, opener sessionOpen
 	registerTestForgeHost(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, prSilentForgeLimit, nil, nil).addTo(reg); err != nil {
+	if err := mountForgeAndVerbs(reg, newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, prSilentForgeLimit, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -117,4 +117,15 @@ func waitForForgeRead(ctx context.Context) error {
 	case <-time.After(prUnboundedGuard):
 		return errPRForgeUnbounded
 	}
+}
+
+func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
+	node, err := prs.forgeFamily()
+	if err != nil {
+		return err
+	}
+	if err := mountNative(reg, node); err != nil {
+		return err
+	}
+	return prs.addTo(reg)
 }

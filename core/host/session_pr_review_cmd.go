@@ -36,35 +36,6 @@ type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, ta
 
 type reviewCheck func(ref contracts.PullRequestRef) error
 
-func (p sessionPRs) readyVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRReady).Bound(sessionPRForgeLimit).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionPRReady).
-		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(p.ready)
-}
-
-func (p sessionPRs) resolveVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRResolve).Bound(sessionPRForgeLimit).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionPRResolve).
-		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
-		Do(p.resolve)
-}
-
-func (p sessionPRs) commentLineVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRCommentLine).Bound(sessionPRForgeLimit).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionPRLine).
-		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramPath, clitext.CmdParamSessionPRPath, true).
-		ValueParam(paramLine, clitext.CmdParamSessionPRLine, true).
-		ValueParam(paramSide, clitext.CmdParamSessionPRSide, false).
-		ValueParam(paramBody, clitext.CmdParamSessionPRLineBody, true).
-		Do(p.commentLine)
-}
-
 func (p sessionPRs) ready(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()

@@ -416,11 +416,7 @@ func agentVerbs() []string {
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
-		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
-		"session pr ready", "session pr resolve", "session pr comment-line",
-		"session issue open", "session issue comment",
 		"memory restore",
-		"session issue list", "session issue show",
 	}
 }
 
@@ -456,8 +452,7 @@ func StewardAct(holder Holder, req Request) bool {
 func viewerVerbs() []string {
 	return []string{
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
-		"session issue list", "session issue show",
-		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
+		"session get-mode",
 	}
 }
 
@@ -481,7 +476,7 @@ func (req Request) level() (contracts.Level, bool) {
 }
 
 func stewardAsks() []string {
-	return []string{sessionCreate, "session pr approve", "session pr request-changes", "session pr merge"}
+	return []string{sessionCreate}
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {

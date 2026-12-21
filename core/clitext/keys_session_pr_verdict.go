@@ -2,11 +2,8 @@ package clitext
 
 // Help keys of the session pr verdict verbs.
 const (
-	CmdHelpSessionPRApprove        = "cli.help.cmd.session.pr.approve"
-	CmdHelpSessionPRRequestChanges = "cli.help.cmd.session.pr.request_changes"
-	CmdHelpSessionPRMerge          = "cli.help.cmd.session.pr.merge"
-	CmdParamSessionPRVerdictBody   = "cli.help.param.session.pr.verdict_body"
-	CmdParamSessionPRConfirm       = "cli.help.param.session.pr.confirm"
+	CmdParamSessionPRVerdictBody = "cli.help.param.session.pr.verdict_body"
+	CmdParamSessionPRConfirm     = "cli.help.param.session.pr.confirm"
 
 	SessionPRApproved           = "cli.session.pr.approved"
 	SessionPRChangesRequested   = "cli.session.pr.changes_requested"
@@ -23,11 +20,11 @@ const (
 
 func sessionPRVerdictKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpSessionPRApprove:        nil,
-		CmdHelpSessionPRRequestChanges: nil,
-		CmdHelpSessionPRMerge:          nil,
-		CmdParamSessionPRVerdictBody:   nil,
-		CmdParamSessionPRConfirm:       nil,
+		CommandHelpKey([]string{sessionWord, prWord, "approve"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "request-changes"}): nil,
+		CommandHelpKey([]string{sessionWord, prWord, "merge"}):           nil,
+		CmdParamSessionPRVerdictBody:                                     nil,
+		CmdParamSessionPRConfirm:                                         nil,
 
 		SessionPRApproved:           {ParamNumber},
 		SessionPRChangesRequested:   {ParamNumber},

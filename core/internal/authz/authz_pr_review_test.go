@@ -1,12 +1,22 @@
 package authz
 
-import "testing"
+import (
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 func TestASessionNeverApprovesRequestsChangesOrMerges(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, path := range [][]string{{"session", "pr", "approve"}, {"session", "pr", "request-changes"}, {"session", "pr", "merge"}} {
+		rule := Rule{Mounted: true, Role: contracts.RoleOperator, Level: contracts.LevelSend, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks}
+		if path[2] == "merge" {
+			rule.Level = contracts.LevelAdmin
+		}
 		for _, holder := range []Holder{Agent(), Steward()} {
-			if ok, why := Decide(req(session, path...), holder); ok {
+			request := req(session, path...)
+			request.Rule = rule
+			if ok, why := Decide(request, holder); ok {
 				t.Fatalf("%v allowed to a session holding %v: %+v", path, holder, why)
 			}
 		}

@@ -402,7 +402,7 @@ func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string,
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
 	verbs := [][]string{
-		{"session", "pr", "open"},
+		{"session", "pr", "open", "--title", "t"},
 		{"session", "pr", "status"},
 		{"session", "pr", "checks"},
 		{"session", "pr", "comments"},
@@ -412,7 +412,7 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 		{"session", "pr", "request-changes"},
 		{"session", "pr", "merge"},
 	}
-	h := authzHub(t, st, append(slices.Clone(verbs), verdicts...)...)
+	h := authzHubOver(t, st, productionRegistry(t))
 	ctx := withSessionPrincipal(context.Background(), "revue")
 	for _, verb := range verbs {
 		own := append(slices.Clone(verb), "--name", "revue")

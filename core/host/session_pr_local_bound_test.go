@@ -32,7 +32,7 @@ func prRegistryWithBlockingGate(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	registerTestForgeHost(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, blockingRepositoryGate{}, prForgeOpener(silentPRForge{}), prSilentForgeLimit, nil, nil).addTo(reg); err != nil {
+	if err := mountForgeAndVerbs(reg, newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, blockingRepositoryGate{}, prForgeOpener(silentPRForge{}), prSilentForgeLimit, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
 	return reg

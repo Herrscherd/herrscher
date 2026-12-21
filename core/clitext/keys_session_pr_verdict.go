@@ -20,11 +20,11 @@ const (
 
 func sessionPRVerdictKeys() map[Key][]string {
 	return map[Key][]string{
-		CommandHelpKey([]string{"session", "pr", "approve"}):         nil,
-		CommandHelpKey([]string{"session", "pr", "request-changes"}): nil,
-		CommandHelpKey([]string{"session", "pr", "merge"}):           nil,
-		CmdParamSessionPRVerdictBody:                                 nil,
-		CmdParamSessionPRConfirm:                                     nil,
+		CommandHelpKey([]string{sessionWord, prWord, "approve"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "request-changes"}): nil,
+		CommandHelpKey([]string{sessionWord, prWord, "merge"}):           nil,
+		CmdParamSessionPRVerdictBody:                                     nil,
+		CmdParamSessionPRConfirm:                                         nil,
 
 		SessionPRApproved:           {ParamNumber},
 		SessionPRChangesRequested:   {ParamNumber},

@@ -118,23 +118,23 @@ const (
 
 func sessionPRKeys() map[Key][]string {
 	return map[Key][]string{
-		CommandHelpKey([]string{"session", "pr", "open"}):         nil,
-		CommandHelpKey([]string{"session", "pr", "status"}):       nil,
-		CommandHelpKey([]string{"session", "pr", "show"}):         nil,
-		CommandHelpKey([]string{"session", "pr", "checks"}):       nil,
-		CommandHelpKey([]string{"session", "pr", "comments"}):     nil,
-		CmdParamSessionPRTitle:                                    nil,
-		CmdParamSessionPRBody:                                     nil,
-		CmdParamSessionPRBase:                                     nil,
-		CmdParamSessionPRDraft:                                    nil,
-		CommandHelpKey([]string{"session", "pr", "ready"}):        nil,
-		CommandHelpKey([]string{"session", "pr", "resolve"}):      nil,
-		CommandHelpKey([]string{"session", "pr", "comment-line"}): nil,
-		CmdParamSessionPRPath:                                     nil,
-		CmdParamSessionPRLine:                                     nil,
-		CmdParamSessionPRSide:                                     nil,
-		CmdParamSessionPRLineBody:                                 nil,
-		CmdHelpSessionEnd:                                         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "open"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "status"}):       nil,
+		CommandHelpKey([]string{sessionWord, prWord, "show"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "checks"}):       nil,
+		CommandHelpKey([]string{sessionWord, prWord, "comments"}):     nil,
+		CmdParamSessionPRTitle:                                        nil,
+		CmdParamSessionPRBody:                                         nil,
+		CmdParamSessionPRBase:                                         nil,
+		CmdParamSessionPRDraft:                                        nil,
+		CommandHelpKey([]string{sessionWord, prWord, "ready"}):        nil,
+		CommandHelpKey([]string{sessionWord, prWord, "resolve"}):      nil,
+		CommandHelpKey([]string{sessionWord, prWord, "comment-line"}): nil,
+		CmdParamSessionPRPath:                                         nil,
+		CmdParamSessionPRLine:                                         nil,
+		CmdParamSessionPRSide:                                         nil,
+		CmdParamSessionPRLineBody:                                     nil,
+		CmdHelpSessionEnd:                                             nil,
 
 		SessionPROpened:            {ParamName, ParamNumber, ParamURL},
 		SessionPROpenedUnrecorded:  {ParamName, ParamNumber, ParamURL},
@@ -226,3 +226,9 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRConclusionOther:   nil,
 	}
 }
+
+const (
+	sessionWord = "session"
+	prWord      = "pr"
+	issueWord   = "issue"
+)

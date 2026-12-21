@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"

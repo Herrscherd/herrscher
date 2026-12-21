@@ -3,10 +3,11 @@ package host
 import (
 	"encoding/json"
 	"errors"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"

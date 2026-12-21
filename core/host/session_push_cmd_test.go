@@ -3,7 +3,6 @@ package host
 import (
 	"encoding/json"
 	"errors"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"

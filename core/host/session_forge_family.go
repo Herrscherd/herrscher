@@ -12,11 +12,10 @@ import (
 
 const sessionResource = contracts.Resource(nsSession)
 
-func (p sessionPRs) forgeFamily() (contracts.FamilyNode, error) {
+func (p sessionPRs) commands() ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
-		name(nsSession), contracts.RoleMember,
+	commands := []contracts.Command{
 		contracts.Group(
 			name(verbPR),
 			p.openLeaf(name),
@@ -39,11 +38,11 @@ func (p sessionPRs) forgeFamily() (contracts.FamilyNode, error) {
 			p.issueOpenLeaf(name),
 			p.issueCommentLeaf(name),
 		),
-	).Daemon(contracts.DaemonIfRunning)
-	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
-	return node, nil
+	if len(failures) > 0 {
+		return nil, errors.Join(failures...)
+	}
+	return commands, nil
 }
 
 func (p sessionPRs) openLeaf(name func(string) contracts.Name) contracts.LeafNode {

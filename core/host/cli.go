@@ -585,11 +585,20 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 }
 
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := addSessionRepoVerbs(reg, sessions.cliMessages, options.live.Get, hostState, sessions, options.modelDiscovery(sessions.messages)); err != nil {
+	repo, err := sessionRepoCommands(sessions.cliMessages, options.live.Get, hostState, sessions, options.modelDiscovery(sessions.messages))
+	if err != nil {
 		return err
 	}
-	reviews := sessions.reviewLoopFor()
-	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessions.notices, reviews, sessions.prSightings)
+	prs := newSessionPRs(sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessionPRForgeLimit, sessions.notices, sessions.prSightings)
+	prs.reviews = sessions.reviewLoopFor()
+	forge, err := prs.commands()
+	if err != nil {
+		return err
+	}
+	if err := mountSessionFamily(reg, append(repo, forge...)...); err != nil {
+		return err
+	}
+	return prs.addTo(reg)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {

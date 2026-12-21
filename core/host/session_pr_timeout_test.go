@@ -119,12 +119,18 @@ func waitForForgeRead(ctx context.Context) error {
 	}
 }
 
+func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewLoop, sightings *prSightings) error {
+	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices, sightings)
+	prs.reviews = reviews
+	return mountForgeAndVerbs(reg, prs)
+}
+
 func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
-	node, err := prs.forgeFamily()
+	forge, err := prs.commands()
 	if err != nil {
 		return err
 	}
-	if err := mountNative(reg, node); err != nil {
+	if err := mountSessionFamily(reg, forge...); err != nil {
 		return err
 	}
 	return prs.addTo(reg)

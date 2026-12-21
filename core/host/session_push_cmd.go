@@ -6,7 +6,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -20,7 +19,6 @@ const (
 	defaultBranchMain   = "main"
 	defaultBranchMaster = "master"
 	gitRejectedMarker   = "[rejected]"
-	sessionRemoteLimit  = time.Minute
 )
 
 var (

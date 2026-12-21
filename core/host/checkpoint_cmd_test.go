@@ -409,3 +409,11 @@ func mustTranscript(t *testing.T, home, dir, token string) string {
 func testConversations(home string) conversation.Store {
 	return conversation.Store{Backend: backendfixture.Kind, Home: home}
 }
+
+func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
+	repo, err := sessionRepoCommands(cliMessages, lang, store, sessions, models)
+	if err != nil {
+		return err
+	}
+	return mountSessionFamily(reg, repo...)
+}

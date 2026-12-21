@@ -98,13 +98,13 @@ type riskJudge func(ctx context.Context, req approval.Request) (approval.Risk, e
 
 // PendingApproval is one waiting request, as an operator sees it.
 type PendingApproval struct {
-	ID       string        `json:"id"`
-	Session  string        `json:"session"`
-	Tool     string        `json:"tool"`
-	Subject  string        `json:"subject"`
-	Age      time.Duration `json:"age"`
-	Deadline string        `json:"deadline,omitempty"`
-	Risk     approval.Risk `json:"risk,omitempty"`
+	ID       string         `json:"id"`
+	Session  string         `json:"session"`
+	Tool     string         `json:"tool"`
+	Subject  string         `json:"subject"`
+	Age      time.Duration  `json:"age"`
+	Deadline time.Time      `json:"deadline"`
+	Risk     *approval.Risk `json:"risk"`
 }
 
 type approvalTable struct {
@@ -508,10 +508,10 @@ func pendingApprovals(approvals *approvalTable, sessions *sessionTable) []Pendin
 			Tool:     pending.req.Tool,
 			Subject:  clip(displayedSubject(pending.req)),
 			Age:      time.Since(pending.asked).Truncate(time.Second),
-			Deadline: approvalDeadlineText(pending.deadline),
+			Deadline: approvalDeadline(pending.deadline),
 		}
 		if risk, ok := sessions.verdict(pending.session, pending.req); ok {
-			entry.Risk = risk
+			entry.Risk = &risk
 		}
 		out = append(out, entry)
 	}

@@ -75,15 +75,15 @@ func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.
 }
 
 func (d *sessionDriver) approvalEvents(approvalID string, req approval.Request, deadline time.Time, subject string) []contracts.Event {
-	events := []contracts.Event{{T: eventwire.EventApproval, Value: approvalID, Text: approvalDeadlineText(deadline)}}
+	events := []contracts.Event{{T: eventwire.EventApproval, Value: approvalID, Text: approvalDeadline(deadline).Format(time.RFC3339)}}
 	if risk, ok := d.verdict(req); ok {
 		events = append(events, contracts.Event{T: eventwire.EventApprovalRisk, Value: approvalID, Text: risk.String()})
 	}
 	return append(events, contracts.Event{T: eventwire.EventApprovalSubject, Value: approvalID, Text: subject})
 }
 
-func approvalDeadlineText(deadline time.Time) string {
-	return deadline.UTC().Format(time.RFC3339)
+func approvalDeadline(deadline time.Time) time.Time {
+	return deadline.UTC().Truncate(time.Second)
 }
 
 func (d *sessionDriver) publishApproval(events []contracts.Event) {

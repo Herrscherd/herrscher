@@ -4,7 +4,6 @@ package clitext
 const (
 	HostApproveRow      = "cli.host.approve.row"
 	HostApproveDue      = "cli.host.approve.due"
-	HostApproveNoDue    = "cli.host.approve.no_due"
 	HostApproveRisk     = "cli.host.approve.risk"
 	HostRiskLow         = "cli.host.risk.low"
 	HostRiskMedium      = "cli.host.risk.medium"
@@ -50,7 +49,6 @@ func hostRowKeys() map[Key][]string {
 	return map[Key][]string{
 		HostApproveRow:      {ParamID, ParamSession, ParamTool, ParamSubject, ParamAge, ParamDue, ParamRisk},
 		HostApproveDue:      {ParamDeadline},
-		HostApproveNoDue:    nil,
 		HostApproveRisk:     {ParamLevel},
 		HostRiskLow:         nil,
 		HostRiskMedium:      nil,

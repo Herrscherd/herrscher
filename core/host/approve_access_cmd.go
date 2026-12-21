@@ -63,24 +63,28 @@ func approvalRowParams(cliMessages *clitext.Messages, lang i18n.Language, pendin
 	}
 }
 
-func dueText(cliMessages *clitext.Messages, lang i18n.Language, deadline string) string {
-	if deadline == "" {
-		return textOrError(cliMessages.Text(lang, clitext.HostApproveNoDue, nil))
-	}
-	return textOrError(cliMessages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: deadline}))
+func dueText(cliMessages *clitext.Messages, lang i18n.Language, deadline time.Time) string {
+	return textOrError(cliMessages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: deadline.Format(time.RFC3339)}))
 }
 
-func riskText(cliMessages *clitext.Messages, lang i18n.Language, risk approval.Risk) string {
+func riskText(cliMessages *clitext.Messages, lang i18n.Language, risk *approval.Risk) string {
 	var level clitext.Key = clitext.HostUnknown
-	switch risk {
-	case approval.RiskLow:
-		level = clitext.HostRiskLow
-	case approval.RiskMedium:
-		level = clitext.HostRiskMedium
-	case approval.RiskHigh:
-		level = clitext.HostRiskHigh
+	if risk != nil {
+		level = riskLevelKey(*risk)
 	}
 	return textOrError(cliMessages.Text(lang, clitext.HostApproveRisk, clitext.Params{clitext.ParamLevel: textOrError(cliMessages.Text(lang, level, nil))}))
+}
+
+func riskLevelKey(risk approval.Risk) clitext.Key {
+	switch risk {
+	case approval.RiskLow:
+		return clitext.HostRiskLow
+	case approval.RiskMedium:
+		return clitext.HostRiskMedium
+	case approval.RiskHigh:
+		return clitext.HostRiskHigh
+	}
+	return clitext.HostUnknown
 }
 
 func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {

@@ -8283,11 +8283,6 @@
     "other": "deadline {{.Deadline}}"
   },
   {
-    "id": "cli.host.approve.no_due",
-    "description": "Shown for a pending approval that has no deadline: cli.host.approve.no_due",
-    "other": "no deadline"
-  },
-  {
     "id": "cli.host.approve.risk",
     "description": "Risk of a pending approval in the approvals listing: cli.host.approve.risk",
     "other": "risk {{.Level}}"

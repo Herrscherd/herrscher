@@ -4,6 +4,7 @@ package host
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"strings"
@@ -18,17 +19,13 @@ import (
 )
 
 type listedApprovalRow struct {
-	ID       string `json:"id"`
-	Deadline string `json:"deadline"`
-	Risk     string `json:"risk"`
+	ID       string    `json:"id"`
+	Deadline time.Time `json:"deadline"`
+	Risk     *string   `json:"risk"`
 }
 
-func listedApprovalRows(t *testing.T, approvals *approvalTable, sessions *sessionTable) []listedApprovalRow {
+func listedApprovalRows(t *testing.T, listed string) []listedApprovalRow {
 	t.Helper()
-	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pendingApprovals(approvals, sessions), true)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var rows []listedApprovalRow
 	if err := json.Unmarshal([]byte(listed), &rows); err != nil {
 		t.Fatalf("approve list --json = %s: %v", listed, err)
@@ -36,10 +33,19 @@ func listedApprovalRows(t *testing.T, approvals *approvalTable, sessions *sessio
 	return rows
 }
 
-func pendingDeadline(approvals *approvalTable, id string) string {
+func listPendingApprovalsJSON(t *testing.T, approvals *approvalTable, sessions *sessionTable) string {
+	t.Helper()
+	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pendingApprovals(approvals, sessions), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return listed
+}
+
+func pendingDeadline(approvals *approvalTable, id string) time.Time {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
-	return approvals.m[id].deadline.UTC().Format(time.RFC3339)
+	return approvals.m[id].deadline.UTC().Truncate(time.Second)
 }
 
 func gatewayText(events []contracts.Event, kind, approvalID string) (string, bool) {
@@ -49,6 +55,15 @@ func gatewayText(events []contracts.Event, kind, approvalID string) (string, boo
 		}
 	}
 	return "", false
+}
+
+func parseGatewayInstant(t *testing.T, text string) time.Time {
+	t.Helper()
+	instant, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		t.Fatalf("the gateway deadline %q is not RFC 3339: %v", text, err)
+	}
+	return instant
 }
 
 func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testing.T) {
@@ -61,15 +76,40 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
-	rows := listedApprovalRows(t, approvals, sessions)
+	rows := listedApprovalRows(t, listPendingApprovalsJSON(t, approvals, sessions))
 	if len(rows) != 1 || rows[0].ID != pending.ID {
 		t.Fatalf("approve list rows = %+v, want the one pending approval %s", rows, pending.ID)
 	}
-	if want := pendingDeadline(approvals, pending.ID); rows[0].Deadline != want {
-		t.Fatalf("approve list deadline = %q, want the absolute RFC 3339 instant %q", rows[0].Deadline, want)
+	if want := pendingDeadline(approvals, pending.ID); !rows[0].Deadline.Equal(want) {
+		t.Fatalf("approve list deadline = %s, want the absolute instant %s", rows[0].Deadline, want)
 	}
-	if rows[0].Risk != approval.RiskHigh.String() {
-		t.Fatalf("approve list risk = %q, want %q", rows[0].Risk, approval.RiskHigh.String())
+	if rows[0].Risk == nil || *rows[0].Risk != approval.RiskHigh.String() {
+		t.Fatalf("approve list risk = %v, want %q", rows[0].Risk, approval.RiskHigh.String())
+	}
+
+	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	awaitAsk(t, out)
+}
+
+func TestApproveListJSONCarriesAnUnknownRiskAsNull(t *testing.T) {
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
+	req := approval.Request{Tool: "Bash", Subject: "make test"}
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals.warn = &bytes.Buffer{}
+	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	pending := onlyPending(t, approvals)
+
+	listed := listPendingApprovalsJSON(t, approvals, sessions)
+	if !strings.Contains(listed, `"risk":null`) {
+		t.Fatalf("approve list --json = %s, want the unknown risk as null", listed)
+	}
+	rows := listedApprovalRows(t, listed)
+	if len(rows) != 1 || rows[0].ID != pending.ID || rows[0].Risk != nil {
+		t.Fatalf("approve list rows = %+v, want the one pending approval %s with no risk", rows, pending.ID)
+	}
+	if want := pendingDeadline(approvals, pending.ID); !rows[0].Deadline.Equal(want) {
+		t.Fatalf("approve list deadline = %s, want the absolute instant %s", rows[0].Deadline, want)
 	}
 
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
@@ -98,33 +138,87 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 		return deadlineHeard && riskHeard
 	})
 
-	rows := listedApprovalRows(t, approvals, sessions)
+	rows := listedApprovalRows(t, listPendingApprovalsJSON(t, approvals, sessions))
 	if len(rows) != 1 {
 		t.Fatalf("approve list rows = %+v, want one", rows)
 	}
-	if rows[0].Deadline != gatewayDeadline {
-		t.Fatalf("approve list deadline = %q, the gateway received %q", rows[0].Deadline, gatewayDeadline)
+	if want := parseGatewayInstant(t, gatewayDeadline); !rows[0].Deadline.Equal(want) {
+		t.Fatalf("approve list deadline = %s, the gateway received %q", rows[0].Deadline, gatewayDeadline)
 	}
-	if rows[0].Risk != gatewayRisk {
-		t.Fatalf("approve list risk = %q, the gateway received %q", rows[0].Risk, gatewayRisk)
+	if rows[0].Risk == nil || *rows[0].Risk != gatewayRisk {
+		t.Fatalf("approve list risk = %v, the gateway received %q", rows[0].Risk, gatewayRisk)
 	}
 
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
 	awaitAsk(t, out)
 }
 
+func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	sessions := accessTestSessions(&clock)
+	var tapped []contracts.Event
+	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: func(event contracts.Event) { tapped = append(tapped, event) }}
+	question := &accessQuestion{id: "q1", connection: "testbackend:work", person: "ana", level: accessLevel, session: "s1", asked: clock, expires: clock.Add(accessQuestionTTL)}
+	if !sessions.access.open(question) {
+		t.Fatal("the access question was not opened")
+	}
+	driver.askAccess(context.Background(), question)
+	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.id)
+	if !ok {
+		t.Fatal("the gateway was not sent the access question deadline")
+	}
+
+	pending := accessPendingEntries(WithLocalOperator(context.Background()), fx.store, sessions, clock)
+	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pending, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := listedApprovalRows(t, listed)
+	if len(rows) != 1 || rows[0].ID != question.id {
+		t.Fatalf("approve list rows = %+v, want the one access question %s", rows, question.id)
+	}
+	if want := parseGatewayInstant(t, gatewayDeadline); !rows[0].Deadline.Equal(want) {
+		t.Fatalf("approve list deadline = %s, the gateway received %q", rows[0].Deadline, gatewayDeadline)
+	}
+	if rows[0].Risk != nil {
+		t.Fatalf("approve list risk = %v, want none for an access question", *rows[0].Risk)
+	}
+}
+
 func TestApproveListTextNamesTheDeadlineAndRiskInFrench(t *testing.T) {
+	high := approval.RiskHigh
+	deadline := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
 	pending := []PendingApproval{
-		{ID: "a1", Session: "s1", Tool: "Bash", Subject: "make test", Age: time.Minute, Deadline: "2026-12-21T10:00:00Z", Risk: approval.RiskHigh},
-		{ID: "b2", Session: "s2", Tool: "Bash", Subject: "make lint", Age: time.Minute},
+		{ID: "a1", Session: "s1", Tool: "Bash", Subject: "make test", Age: time.Minute, Deadline: deadline, Risk: &high},
+		{ID: "b2", Session: "s2", Tool: "Bash", Subject: "make lint", Age: time.Minute, Deadline: deadline},
 	}
 	listed, err := listApprovals(clitext.NewMessages(), i18n.French, pending, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"échéance 2026-12-21T10:00:00Z", "risque élevé", "sans échéance", "risque inconnu"} {
+	for _, want := range []string{"échéance 2026-12-21T10:00:00Z", "risque élevé", "risque inconnu"} {
 		if !strings.Contains(listed, want) {
 			t.Fatalf("approve list = %q, want it to contain %q", listed, want)
 		}
+	}
+}
+
+func TestApproveListNamesEveryRiskLevelApartFromUnknown(t *testing.T) {
+	msgs := clitext.NewMessages()
+	unknown := riskText(msgs, i18n.English, nil)
+	seen := make(map[string]approval.Risk)
+	for _, risk := range approval.Risks() {
+		text := riskText(msgs, i18n.English, &risk)
+		if text == unknown {
+			t.Fatalf("risk %s is listed as %q, the unknown text", risk, text)
+		}
+		if other, dup := seen[text]; dup {
+			t.Fatalf("risks %s and %s are both listed as %q", other, risk, text)
+		}
+		seen[text] = risk
 	}
 }

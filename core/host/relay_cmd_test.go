@@ -159,7 +159,7 @@ func TestRemovingAConnectionThroughItsVerbEndsItsGrants(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(proxy, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay, nil); err != nil {
+	if err := addConnectionFamilyForTest(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay); err != nil {
 		t.Fatal(err)
 	}
 

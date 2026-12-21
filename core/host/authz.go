@@ -133,7 +133,6 @@ func sessionArgs() map[string]string {
 		"session issue show":         paramName,
 		"session issue open":         paramName,
 		"session issue comment":      paramName,
-		"connection revoke":          paramSession,
 	}
 }
 
@@ -499,9 +498,6 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 		if refusal := roleRefusalOf(facts.RoleRefusal); refusal != nil {
 			return h.localized(refusal)
 		}
-	}
-	if path[0] == nsConnection {
-		return h.localized(errConnectionNeedsOperator)
 	}
 	return h.refuseUnsafeAnswer(principal, authz.Human(authz.RoleNone), path, input)
 }

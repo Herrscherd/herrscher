@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -174,15 +173,6 @@ func connectionOperands(input contracts.Input) (string, error) {
 	return strings.TrimSpace(input.Rest[0]), nil
 }
 
-func connectionShareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) (contracts.Cmd, error) {
-	return contracts.New("connection", "share").Access("connection", contracts.LevelWrite).
-		Help(clitext.CmdHelpConnectionShare).
-		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(shareConnection(ctx, messages, cliMessages, lang(), store, catalog, relay, input))
-		})
-}
-
 func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, relay *relayHub, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
@@ -225,14 +215,6 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	}
 	id := state.ShareID(connID, state.ShareToPerson, person)
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: id, clitext.ParamLevel: level.String()}), nil
-}
-
-func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) (contracts.Cmd, error) {
-	return contracts.New("connection", "unshare").Access("connection", contracts.LevelWrite).
-		Help(clitext.CmdHelpConnectionUnshare).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(unshareConnection(ctx, cliMessages, lang(), store, relay, input))
-		})
 }
 
 func unshareConnection(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {

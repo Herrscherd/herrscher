@@ -220,7 +220,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "list"}, runs, runs, Rule{}},
 		{[]string{"session", "create"}, asks, asks, Rule{}},
 		{[]string{"session", "set-budget"}, asks, runs, Rule{}},
-		{[]string{"connect", "status"}, runs, runs, Rule{}},
+		{[]string{"session", "info"}, runs, runs, Rule{}},
 		{[]string{"agent", "list"}, runs, runs, Rule{}},
 		{[]string{"session", "switch"}, asks, runs, Rule{}},
 		{[]string{"agent", "create"}, asks, runs, Rule{}},
@@ -507,7 +507,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 
 func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"agent", "list"}, {"connect", "status"}} {
+	for _, path := range [][]string{{"agent", "list"}, {"session", "info"}} {
 		if ok, why := Decide(req(human, path...), Human(RoleViewer)); !ok {
 			t.Errorf("viewer refused %v: %+v", path, why)
 		}

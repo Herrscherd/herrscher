@@ -71,10 +71,6 @@ func (verb selfExec) leaf(effect contracts.Effect, failures *[]error) contracts.
 	return leaf
 }
 
-func (verb selfExec) command(help string) (contracts.Cmd, error) {
-	return contracts.New(verb.path...).Help(help).Reads().Do(verb.run)
-}
-
 func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	binary, err := os.Executable()
 	if err != nil {
@@ -221,8 +217,21 @@ func withPluginParams(leaf contracts.LeafNode) contracts.LeafNode {
 		Param(paramNoBuild, clitext.CmdParamPluginNoBuild, false)
 }
 
-func connectStatusCmd() (contracts.Cmd, error) {
+func connectStatusVerb() selfExec {
 	return selfExec{path: []string{nsConnect, verbStatus}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
 		return []string{nsConnect, verbStatus}, nil
-	}}.command(clitext.CmdHelpConnectStatus)
+	}}
+}
+
+func connectFamilyNode() (contracts.FamilyNode, error) {
+	var failures []error
+	status := connectStatusVerb()
+	node := contracts.Family(
+		cli.TreeName(nsConnect, &failures), contracts.RoleOperator,
+		status.leaf(contracts.EffectRead, &failures).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
 }

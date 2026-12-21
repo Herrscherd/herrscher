@@ -682,8 +682,8 @@ not pull requests open a session. The answers are:
   within 10 seconds of the request start is cut off by the server.
 - `503` when more than 8 deliveries are handled at once, when the table of
   delivery ids is full, when the webhook is shutting down, or when the
-  dispatch refuses the event. GitHub resends
-  the delivery, and the poll covers it meanwhile.
+  dispatch refuses the event. The delivery is released, and the next
+  poll reads the issue.
 - `405` or `404` for any method other than `POST`, or any path other than
   `/webhooks/github`.
 

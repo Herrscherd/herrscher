@@ -9,25 +9,48 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
-	tap := &socketTap{}
-	driver := &sessionDriver{name: "alpha", incarnation: "inc-1", queue: newInputQueue(1), enqueueTimeout: time.Millisecond, emitTap: tap.record}
-	driver.pickTurnID = "turn-of-pick"
-	driver.activeTurnID = "turn-of-active"
-	mustPush(t, driver.queue, inputFrame("occupant"))
-	if driver.SeedFrom("le seed", handoffSender{}) {
-		t.Fatal("a seed into a full queue is accepted")
+func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
+	t.Helper()
+	driver := &sessionDriver{name: "alpha", incarnation: "inc-1", queue: newInputQueue(1), enqueueTimeout: time.Millisecond}
+	if tap != nil {
+		driver.emitTap = tap.record
 	}
-	var announced []contracts.Event
-	for _, event := range tap.snapshot() {
-		if event.T == eventwire.EventAbandoned {
-			announced = append(announced, event)
+	driver.activeTurnID = "turn-of-active"
+	driver.pickTurnID = "turn-of-pick"
+	mustPush(t, driver.queue, inputFrame("occupant"))
+	return driver
+}
+
+func refusedAnnouncements(events []contracts.Event) []contracts.Event {
+	var refused []contracts.Event
+	for idx := range events {
+		if events[idx].T == eventwire.EventAbandoned {
+			refused = append(refused, events[idx])
 		}
 	}
-	if len(announced) != 1 || announced[0].Text != "le seed" {
+	return refused
+}
+
+func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
+	tap := &socketTap{}
+	driver := refusingDriver(t, tap)
+	seed := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: "le seed", TurnID: "turn-seed"}, guaranteed: true}
+	if err := driver.enqueue(seed); err == nil {
+		t.Fatal("a seed into a full queue is accepted")
+	}
+	announced := refusedAnnouncements(tap.snapshot())
+	if len(announced) != 1 {
 		t.Fatalf("abandoned events %v, want the refused seed once", announced)
 	}
-	if announced[0].SessionIncarnation != "inc-1" || announced[0].TurnID == "turn-of-active" || announced[0].TurnID == "turn-of-pick" || announced[0].TurnID == "" {
-		t.Fatalf("refused seed carries incarnation %q and turn %q, want incarnation inc-1 and the seed's own turn", announced[0].SessionIncarnation, announced[0].TurnID)
+	got := announced[0]
+	if got.Text != "le seed" || got.TurnID != "turn-seed" || got.SessionIncarnation != "inc-1" || got.Agent != "" {
+		t.Fatalf("refused seed is text %q, turn %q, incarnation %q, agent %q: want the seed's own text and turn, incarnation inc-1, no agent", got.Text, got.TurnID, got.SessionIncarnation, got.Agent)
+	}
+}
+
+func TestRefusedSeedWithoutATapIsRefusedQuietly(t *testing.T) {
+	driver := refusingDriver(t, nil)
+	if driver.SeedFrom("le seed", handoffSender{}) {
+		t.Fatal("a seed into a full queue is accepted")
 	}
 }

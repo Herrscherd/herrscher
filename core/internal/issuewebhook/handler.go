@@ -157,7 +157,7 @@ func (h *handler) handle(response http.ResponseWriter, deliveryID, name string, 
 	event := Event{Repo: announcement.Repo, Issue: announcement.Issue, Texts: announcement.Texts}
 	if err := h.dispatch.Dispatch(event); err != nil {
 		h.delivered.release(deliveryID)
-		h.log.Warn("issue webhook: dispatch refused, the sender resends the delivery", "repo", event.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
+		h.log.Warn("issue webhook: dispatch refused, the next poll reads the issue", "repo", event.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
 		response.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}

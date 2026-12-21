@@ -51,7 +51,7 @@ func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, la
 			ValueParam(flagFrom, clitext.CmdParamApproveQuietFrom, false).
 			ValueParam(flagTo, clitext.CmdParamApproveQuietTo, false).
 			ValueParam(flagRemind, clitext.CmdParamApproveQuietRemind, false),
-		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(cliMessages, lang, hostState)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).
+		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(cliMessages, lang, hostState)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).
 			ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 			ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
@@ -61,7 +61,7 @@ func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, la
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 			ValueParam("tool", clitext.CmdParamApproveAskTool, true).
 			ValueParam("subject", clitext.CmdParamApproveAskSubject, false).CommandLine(),
-		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(cliMessages, hostState, lang, hook)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
+		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(cliMessages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 			ValueParam("mode", clitext.CmdParamApproveModeMode, false),
 	).Reconciled(false).Daemon(contracts.DaemonIfRunning)

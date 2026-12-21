@@ -239,9 +239,14 @@ func (d *sessionDriver) sendNoticeDelivery(delivery noticeDelivery) noticeSend {
 		d.holdNotice(delivery)
 		return noticeHeld
 	}
-	select {
-	case d.notices <- delivery:
+	queued, closed := d.offerNotice(delivery)
+	switch {
+	case queued:
 		return noticeQueued
+	case closed:
+		d.noticeLog.Warn("notice arrived after the session stopped, counted as lost", keySession, d.name, "code", delivery.notice.Code)
+		d.countAfterStop(delivery.index, delivery.gateway, 1)
+		return noticeDropped
 	default:
 		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
 		return noticeDropped
@@ -291,8 +296,12 @@ func (d *sessionDriver) relayToGateways(event contracts.Event) {
 			return
 		}
 		relay := relayedEvent{index: index, gateway: gateway, event: event, bypassElsewhere: true}
-		select {
-		case d.relays <- relay:
+		queued, closed := d.queueRelay(relay)
+		switch {
+		case queued:
+		case closed:
+			d.noticeLog.Warn("event arrived after the session stopped, counted as lost", keySession, d.name, "event", event.T)
+			d.countAfterStop(index, gateway, unreadCount(relay))
 		default:
 			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", gateway.Gateway.Manifest().Kind)
 		}

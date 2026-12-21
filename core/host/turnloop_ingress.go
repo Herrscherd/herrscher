@@ -102,7 +102,7 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 
 func (d *sessionDriver) run(parent context.Context) {
 	ctx, cancel := context.WithCancel(parent)
-	defer d.stopHeld(ctx)
+	defer d.stopHeld()
 	defer cancel()
 	d.setHeldLifetime(ctx)
 	d.bindMu.Lock()

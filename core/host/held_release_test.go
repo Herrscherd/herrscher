@@ -206,7 +206,7 @@ func TestStoppingTheSessionDoesNotWaitForTheReleaseDeadline(t *testing.T) {
 	stop()
 	joined := make(chan struct{})
 	go func() {
-		driver.stopHeld(t.Context())
+		driver.stopHeld()
 		close(joined)
 	}()
 	select {
@@ -234,7 +234,7 @@ func TestStopHeldReturnsOnlyAfterAReleaseGoroutineHasFinished(t *testing.T) {
 		stop()
 		returned := make(chan struct{})
 		go func() {
-			driver.stopHeld(t.Context())
+			driver.stopHeld()
 			close(returned)
 		}()
 		select {
@@ -264,7 +264,7 @@ func TestANoticeHeldAfterTheStopIsLoggedNotHeld(t *testing.T) {
 	driver, _ := releasingQuietDriver(t, gateway)
 	var logged bytes.Buffer
 	driver.noticeLog = slog.New(slog.NewTextHandler(&logged, nil))
-	driver.stopHeld(t.Context())
+	driver.stopHeld()
 
 	driver.holdNotice(noticeDelivery{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, notice: accountNotice()})
 	if !strings.Contains(logged.String(), "held notice arrived after the session stopped") {
@@ -276,6 +276,26 @@ func TestANoticeHeldAfterTheStopIsLoggedNotHeld(t *testing.T) {
 	if held != 0 {
 		t.Fatalf("a notice held after the stop stayed in the held list (%d items), want none", held)
 	}
+	if total := sumLossCounts(gateway); total != 1 {
+		t.Fatalf("a notice held after the stop was not counted for the gateway: told %d lost, want 1", total)
+	}
+}
+
+func TestANoticeWrittenAfterTheStopIsCountedNotQueued(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	driver.stopHeld()
+
+	notice := accountNotice()
+	driver.relayToGateways(contracts.Event{T: eventwire.EventProject, Notice: &notice})
+	driver.sendNoticeDelivery(noticeDelivery{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, notice: notice})
+
+	if queued := len(driver.relays) + len(driver.notices); queued != 0 {
+		t.Fatalf("%d texts were queued after the stop, nothing drains them any more, want none", queued)
+	}
+	if total := sumLossCounts(gateway); total != 2 {
+		t.Fatalf("two notices were written after the stop, the gateway was told %d lost, want 2", total)
+	}
 }
 
 func TestStopNeverLosesANoticeTheReleaseWasSending(t *testing.T) {
@@ -284,7 +304,7 @@ func TestStopNeverLosesANoticeTheReleaseWasSending(t *testing.T) {
 	holdNoticesAt(t, driver, gateway, 0, 2)
 
 	(*release)()
-	driver.stopHeld(t.Context())
+	driver.stopHeld()
 	if total := sumLossCounts(gateway); total != 2 {
 		t.Fatalf("two notices were released into the stop, the gateway was told %d lost, want 2", total)
 	}
@@ -302,7 +322,7 @@ func TestTheStopCountsEachCutNoticeExactlyOnce(t *testing.T) {
 	go (*release)()
 	close(awaitDeadline(t, requests))
 	stop()
-	driver.stopHeld(t.Context())
+	driver.stopHeld()
 	if total := sumLossCounts(gateway); total != 2 {
 		t.Fatalf("two notices were cut at their deadline, the gateway was told %d lost, want 2 counted once", total)
 	}
@@ -326,7 +346,7 @@ func TestAStopBoundsAGatewayThatDoesNotTakeTheReport(t *testing.T) {
 
 	returned := make(chan struct{})
 	go func() {
-		driver.stopHeld(t.Context())
+		driver.stopHeld()
 		close(returned)
 	}()
 	select {
@@ -341,7 +361,7 @@ func TestStopReportsTheNoticesItStillHolds(t *testing.T) {
 	driver, _ := releasingQuietDriver(t, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 3)
 
-	driver.stopHeld(t.Context())
+	driver.stopHeld()
 	if counts := lossCounts(gateway); len(counts) != 1 || counts[0] != 3 {
 		t.Fatalf("the session stopped holding 3 notices, the gateway got loss counts %v, want [3]", counts)
 	}
@@ -379,7 +399,7 @@ func TestALossReportQueuedBeforeTheStopIsCountedOnce(t *testing.T) {
 
 	driver.reportLoss(ctx.Done(), 0, contracts.GatewaySet{Gateway: gateway}, 2)
 	stop()
-	driver.stopHeld(t.Context())
+	driver.stopHeld()
 	if total := sumLossCounts(gateway); total != 2 {
 		t.Fatalf("a loss report of 2 queued before the stop was counted %d times, want 2", total)
 	}

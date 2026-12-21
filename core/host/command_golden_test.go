@@ -452,9 +452,21 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%v\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
-		key, seedLocal, routing.daemon, routing.stateLocked, owned, sessionArg, notASessionArgs()[key],
+	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, seedLocal, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg, notASessionArgs()[key],
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
+}
+
+func goldenDaemonName(daemon contracts.Daemon) string {
+	names := map[contracts.Daemon]string{
+		contracts.DaemonNone:      "none",
+		contracts.DaemonIfRunning: "if-running",
+		contracts.DaemonRequired:  "required",
+	}
+	if name, ok := names[daemon]; ok {
+		return name
+	}
+	return "unknown"
 }
 
 func goldenLocalRefusal(routing commandRoute, ownsState bool) string {

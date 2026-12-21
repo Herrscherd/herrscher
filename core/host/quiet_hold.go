@@ -116,6 +116,7 @@ func (d *sessionDriver) holdRelay(relay relayedEvent) {
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held event arrived after the session stopped, not sent", keySession, d.name, "event", relay.event.T)
+		d.countAfterStop(relay.index, relay.gateway, unreadCount(relay))
 		return
 	}
 	if d.held.stopped {
@@ -139,6 +140,7 @@ func (d *sessionDriver) holdNotice(delivery noticeDelivery) {
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held notice arrived after the session stopped, not sent", keySession, d.name, "code", delivery.notice.Code)
+		d.countAfterStop(delivery.index, delivery.gateway, 1)
 		return
 	}
 	if d.held.stopped {
@@ -197,11 +199,14 @@ func (d *sessionDriver) armReleaseLocked() {
 	d.quiet.arm(d.releaseHeld)
 }
 
-func (d *sessionDriver) stopHeld(ctx context.Context) {
+func (d *sessionDriver) stopHeld() {
 	d.held.mu.Lock()
 	d.held.stopped = true
 	d.held.mu.Unlock()
 	d.held.wg.Wait()
+	d.held.mu.Lock()
+	d.held.closed = true
+	d.held.mu.Unlock()
 	d.countUnread()
 	d.held.mu.Lock()
 	losses := make(map[int]*heldLoss)
@@ -215,11 +220,45 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 		addCount(losses, index, loss.gateway, loss.count)
 	}
 	d.held.items, d.held.lost, d.held.cut = nil, nil, nil
-	d.held.closed = true
 	d.held.mu.Unlock()
 	for index, loss := range losses {
-		d.emitLoss(ctx, index, loss.gateway, loss.count)
+		d.emitLoss(index, loss.gateway, loss.count)
 	}
+}
+
+func (d *sessionDriver) queueRelay(relay relayedEvent) (queued, closed bool) {
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	if d.held.closed {
+		return false, true
+	}
+	select {
+	case d.relays <- relay:
+		return true, false
+	default:
+		return false, false
+	}
+}
+
+func (d *sessionDriver) offerNotice(delivery noticeDelivery) (queued, closed bool) {
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	if d.held.closed {
+		return false, true
+	}
+	select {
+	case d.notices <- delivery:
+		return true, false
+	default:
+		return false, false
+	}
+}
+
+func (d *sessionDriver) countAfterStop(index int, gateway contracts.GatewaySet, count int) {
+	if count == 0 || gateway.Gateway == nil {
+		return
+	}
+	d.emitLoss(index, gateway, count)
 }
 
 func (d *sessionDriver) countUnread() {
@@ -251,13 +290,13 @@ func unreadCount(relay relayedEvent) int {
 	return 0
 }
 
-func (d *sessionDriver) emitLoss(parent context.Context, index int, gateway contracts.GatewaySet, count int) {
+func (d *sessionDriver) emitLoss(index int, gateway contracts.GatewaySet, count int) {
 	if gateway.Gateway == nil {
 		d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", count)
 		return
 	}
 	event := d.stamp(heldLossEvent(count))
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), atStopEmitWait)
+	ctx, cancel := context.WithTimeout(context.Background(), atStopEmitWait)
 	defer cancel()
 	done := make(chan struct{})
 	go func() {

@@ -270,10 +270,11 @@ The reminder is relayed to the gateways of its session even inside the window.
 When a session stops, the notices it still holds are not dropped silently. The
 daemon counts them for each gateway and sends that gateway one
 `CodeHeldNoticesLost` notice with the count. A count with no gateway recorded for
-it gets only a log line. Each report waits at most two seconds for its gateway. A
-notice that reaches the daemon after the session stopped is not held: it is not sent,
-and the daemon logs a warning that names its code or event, so no notice vanishes
-without a trace.
+it gets only a log line. Each report waits at most two seconds for its gateway, but a
+gateway whose `Emit` is blocked cannot be interrupted, so that call may outlive the two
+seconds. A notice that reaches the daemon after the session stopped is not held and is
+not sent: the daemon logs a warning that names its code or event and counts it for its
+gateway in the same `CodeHeldNoticesLost` report, so no notice vanishes without a trace.
 
 The events socket is never held. Its events are read by the command-line client
 and by the desktop interface on the same machine, which show them on screen, and by

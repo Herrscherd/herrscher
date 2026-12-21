@@ -16,7 +16,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -28,8 +27,6 @@ type escalationRig struct {
 	approvals *approvalTable
 	sessions  *sessionTable
 	socket    string
-	socketS2  string
-	hub       *hub
 	envFile   string
 	events    *eventLog
 }
@@ -72,7 +69,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
@@ -91,7 +88,6 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	mountConfigFamily(t, reg, envFile)
 	notices := &noticeSlot{}
 	mountEnvFamily(t, reg, envFile, notices)
-	mountProbeVerb(t, reg)
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
@@ -100,9 +96,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
-	socketS2 := testSocketPath(t, "s2.sock")
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socketS2, asSession{disp: h, session: "s2", lang: h.sessionLanguageSource("s2"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
-	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, socketS2: socketS2, envFile: envFile, events: events, hub: h}
+	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events}
 }
 
 func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
@@ -110,16 +104,6 @@ func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
 	done := make(chan error, 1)
 	go func() {
 		_, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
-		done <- err
-	}()
-	return done
-}
-
-func (r escalationRig) dispatchAsyncFrom(t *testing.T, socket string, argv []string) <-chan error {
-	t.Helper()
-	done := make(chan error, 1)
-	go func() {
-		_, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), socket, argv)
 		done <- err
 	}()
 	return done
@@ -148,11 +132,11 @@ func (r escalationRig) dispatch(t *testing.T, argv ...string) (string, error) {
 
 func TestAVerbTheAgentMayNotRunIsPutToTheOperatorAndRunsOnAllow(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"probe", "verb", "--rule", "allow Read(*)"})
+	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Read(*)"})
 
 	pending := onlyPending(t, rig.approvals)
-	if pending.Session != "s1" || pending.Tool != approval.VerbTool || !strings.Contains(pending.Subject, "probe verb") || !strings.Contains(pending.Subject, "allow Read(*)") {
-		t.Fatalf("pending = %+v, want the verb asked as Herrscher(probe verb --rule \"allow Read(*)\") for s1", pending)
+	if pending.Session != "s1" || pending.Tool != approval.VerbTool || pending.Subject != `approve rule "allow Read(*)"` {
+		t.Fatalf("pending = %+v, want the verb asked as Herrscher(approve rule \"allow Read(*)\") for s1", pending)
 	}
 	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
@@ -160,11 +144,15 @@ func TestAVerbTheAgentMayNotRunIsPutToTheOperatorAndRunsOnAllow(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("the allowed verb failed: %v", err)
 	}
+	own, _ := rig.store.SessionApprovalRules("s1")
+	if global := rig.store.ApprovalRules(); len(global) != 0 || len(own) != 1 {
+		t.Fatalf("daemon rules = %v, s1 rules = %v, want the allowed rule bound to s1 alone", global, own)
+	}
 }
 
 func TestAVerbTheOperatorRefusesNeverRuns(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"probe", "verb", "--rule", "allow Bash(*)"})
+	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Bash(*)"})
 
 	pending := onlyPending(t, rig.approvals)
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {
@@ -285,7 +273,7 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 	ctx, hangUp := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), rig.socket, []string{"probe", "verb", "--rule", "allow Read(*)"})
+		_, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), rig.socket, []string{"approve", "rule", "allow Read(*)"})
 		done <- err
 	}()
 	onlyPending(t, rig.approvals)
@@ -401,7 +389,7 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 
 func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"probe", "verb", "--rule", "allow Bash(marker-alex)"})
+	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Bash(marker-alex)"})
 	pending := onlyPending(t, rig.approvals)
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {
 		t.Fatal("the question vanished before the operator answered")
@@ -418,84 +406,26 @@ func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
 			t.Fatalf("the notice to the session carries the arguments of the verb: %q", notice)
 		}
 	}
-	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "probe verb") }) {
+	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "approve rule") }) {
 		t.Fatalf("the notice does not name the verb: %q", notices)
 	}
 }
 
-func TestASessionsModeIsRefusedWithoutAQuestion(t *testing.T) {
+func TestASessionsModeIsPutToTheOperatorAndAppliedOnAllow(t *testing.T) {
 	rig := newEscalationRig(t)
 	done := rig.dispatchAsync(t, []string{"approve", "mode", "--session", "s1", "--mode", "strict"})
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Fatal("an agent's mode change was applied, want a refusal")
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the agent's mode change waited for an answer, want a refusal without a question")
-	}
-	if waiting := pendingApprovals(rig.approvals); len(waiting) != 0 {
-		t.Fatalf("the refused mode change left %d questions pending, want none", len(waiting))
-	}
-}
-
-func mountProbeVerb(t *testing.T, reg *cli.Registry) {
-	t.Helper()
-	var failures []error
-	run := func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.DataResult("ran"), nil
-	}
-	leaf := contracts.Leaf(cli.TreeName("verb", &failures), contracts.EffectWrite, run).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).ValueParam("rule", "the rule", false)
-	if err := mountNative(reg, contracts.Family(cli.TreeName("probe", &failures), contracts.RoleOperator, leaf)); err != nil {
-		t.Fatal(err)
-	}
-	if len(failures) > 0 {
-		t.Fatal(failures)
-	}
-}
-
-func TestASessionAllowRemembersTheVerbForTheNextCall(t *testing.T) {
-	rig := newEscalationRigOn(t, func(string, contracts.Event) {})
-	argv := []string{"probe", "verb", "--rule", "allow Read(*)"}
-	done := rig.dispatchAsync(t, argv)
 
 	pending := onlyPending(t, rig.approvals)
-	request, found := rig.approvals.requestOf(pending.ID)
-	if !found {
-		t.Fatal("the pending question has no request to remember")
+	if pending.Session != "s1" {
+		t.Fatalf("pending = %+v, want the mode change asked for s1", pending)
 	}
-	if _, err := rig.hub.reg.Dispatch(WithLocalOperator(t.Context()), []string{"approve", "allow", pending.ID, "--session", "s1"}); err != nil {
-		t.Fatalf("approve allow --session s1: %v", err)
+	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
+		t.Fatal("the question vanished before the operator answered")
 	}
 	if err := <-done; err != nil {
-		t.Fatalf("the allowed verb failed: %v", err)
+		t.Fatalf("the allowed mode change failed: %v", err)
 	}
-	if !rig.sessions.remembers("s1", request) {
-		t.Fatal("an allow in the session scope did not remember the verb for s1")
-	}
-
-	again := rig.dispatchAsync(t, argv)
-	select {
-	case err := <-again:
-		if err != nil {
-			t.Fatalf("the remembered verb was refused on its next call: %v", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the remembered verb asked again instead of running on its next call")
-	}
-	if waiting := pendingApprovals(rig.approvals); len(waiting) != 0 {
-		t.Fatalf("the next call left %d questions pending, want none", len(waiting))
-	}
-
-	other := rig.dispatchAsyncFrom(t, rig.socketS2, argv)
-	asked := onlyPending(t, rig.approvals)
-	if asked.Session != "s2" {
-		t.Fatalf("the question went to %q, want s2 to be asked for the same verb after an allow in s1's scope", asked.Session)
-	}
-	if !answerApproval(rig.approvals, asked.ID, approval.Deny) {
-		t.Fatal("the question for s2 vanished before the operator answered")
-	}
-	if err := <-other; err == nil {
-		t.Fatal("the verb denied for s2 must come back as an error")
+	if sess, found := rig.store.FindSession("s1"); !found || sess.Approvals != "strict" {
+		t.Fatalf("s1 = %+v, want the strict mode after the operator's allow", sess)
 	}
 }

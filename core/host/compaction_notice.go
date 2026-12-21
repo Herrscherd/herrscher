@@ -284,9 +284,21 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 }
 
 func (d *sessionDriver) relayNotice(parent context.Context, relay relayedEvent) {
-	select {
-	case d.relays <- relay:
-	case <-parent.Done():
+	queued, closed := d.queueRelay(relay)
+	switch {
+	case queued:
+	case closed:
+		d.countAfterStop(parent, relay.index, relay.gateway, unreadCount(relay))
+	default:
+		d.held.mu.Lock()
+		done := d.held.done
+		d.held.mu.Unlock()
+		select {
+		case d.relays <- relay:
+		case <-parent.Done():
+		case <-done:
+			d.countAfterStop(parent, relay.index, relay.gateway, unreadCount(relay))
+		}
 	}
 }
 

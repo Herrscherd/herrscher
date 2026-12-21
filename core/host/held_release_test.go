@@ -281,6 +281,49 @@ func TestANoticeHeldAfterTheStopIsLoggedNotHeld(t *testing.T) {
 	}
 }
 
+func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
+	for range 200 {
+		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+		driver, _ := releasingQuietDriver(t, gateway)
+		expired := make(chan time.Time)
+		close(expired)
+		driver.held.mu.Lock()
+		driver.held.deadline = func() <-chan time.Time { return expired }
+		driver.held.mu.Unlock()
+		held := contracts.GatewaySet{Gateway: gateway}
+		group := []heldItem{
+			{index: 0, gateway: held, relay: &relayedEvent{index: 0, gateway: held, event: contracts.Event{T: eventwire.EventProject, Text: "late"}}},
+			{index: 0, gateway: held, relay: &relayedEvent{index: 0, gateway: held, event: contracts.Event{T: eventwire.EventProject, Text: "later"}}},
+		}
+
+		driver.releaseGateway(make(chan struct{}), group, nil)
+
+		if queued := len(driver.relays); queued != 1 {
+			t.Fatalf("%d relays queued for two texts whose deadline had passed, want only the loss report", queued)
+		}
+		report := <-driver.relays
+		if report.lost != 2 || report.notice != nil || report.event.Text != "" {
+			t.Fatalf("the report is %+v, want one loss of 2 and no text", report)
+		}
+	}
+}
+
+func TestANoticeFallbackAfterTheStopIsCountedNotQueued(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	driver.stopHeld(t.Context())
+
+	notice := accountNotice()
+	driver.relayNotice(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice})
+
+	if queued := len(driver.relays); queued != 0 {
+		t.Fatalf("%d relays queued after the stop, nothing drains them any more, want none", queued)
+	}
+	if total := sumLossCounts(gateway); total != 1 {
+		t.Fatalf("a fallback written after the stop was told %d lost, want 1", total)
+	}
+}
+
 func TestANoticeWrittenAfterTheStopIsCountedNotQueued(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver, _ := releasingQuietDriver(t, gateway)

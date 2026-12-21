@@ -27,7 +27,6 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool) {
 }
 
 // Verbs lists every command the host knows, once each: the mounted leaves, the natives and the paths authz still lists.
-// A family an authz list names is dropped when a command of that family is listed too.
 func (x CommandIndex) Verbs() []authz.Verb {
 	var verbs []authz.Verb
 	seen := make(map[string]bool)
@@ -48,7 +47,7 @@ func (x CommandIndex) Verbs() []authz.Verb {
 	for _, path := range authz.LegacyPaths() {
 		add(path)
 	}
-	return withoutExtendedFamilies(verbs, authz.LegacyFamilies())
+	return verbs
 }
 
 // Verb reports the facts of the command at path: those of its mounted leaf when the tree holds one, otherwise those of the
@@ -62,23 +61,6 @@ func (x CommandIndex) Verb(path []string) authz.Verb {
 
 func mountedRule(facts contracts.Facts) authz.Rule {
 	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self}
-}
-
-func withoutExtendedFamilies(verbs []authz.Verb, families [][]string) []authz.Verb {
-	var kept []authz.Verb
-	for _, verb := range verbs {
-		if !isExtendedFamily(verb.Path, verbs, families) {
-			kept = append(kept, verb)
-		}
-	}
-	return kept
-}
-
-func isExtendedFamily(path []string, verbs []authz.Verb, families [][]string) bool {
-	if !slices.ContainsFunc(families, func(family []string) bool { return slices.Equal(family, path) }) {
-		return false
-	}
-	return slices.ContainsFunc(verbs, func(other authz.Verb) bool { return strictPrefix(path, other.Path) })
 }
 
 // OpenFamilies returns the first word of every mounted family whose commands declare it open to plugins.

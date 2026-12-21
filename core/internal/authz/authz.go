@@ -598,7 +598,7 @@ func permits(holder Holder, req Request) bool {
 		return true
 	}
 	for _, p := range def.allow {
-		if match(p, verb) {
+		if p == verb {
 			return true
 		}
 	}
@@ -607,7 +607,7 @@ func permits(holder Holder, req Request) bool {
 
 func forbidden(def definition, verb string) bool {
 	for _, p := range def.deny {
-		if match(p, verb) {
+		if p == verb {
 			return true
 		}
 	}
@@ -651,16 +651,6 @@ func sessionRefusal(req Request, holder Holder) Refusal {
 		return Refusal{Kind: RefusalSessionCreate, Verb: verb}
 	}
 	return Refusal{Kind: RefusalSessionAlone, Verb: verb}
-}
-
-func match(pattern, verb string) bool {
-	if pattern == verb {
-		return true
-	}
-	if family, ok := strings.CutSuffix(pattern, " *"); ok {
-		return verb == family || strings.HasPrefix(verb, family+" ")
-	}
-	return false
 }
 
 // ParseSessionHolder is the only way in from a stored name for a session.

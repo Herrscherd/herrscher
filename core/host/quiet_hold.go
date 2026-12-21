@@ -44,6 +44,13 @@ type heldTexts struct {
 
 	undelivered       map[int]*heldLoss
 	undeliveredSignal chan struct{}
+	emitting          bool
+}
+
+type report struct {
+	index   int
+	gateway contracts.GatewaySet
+	event   contracts.Event
 }
 
 func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
@@ -230,12 +237,14 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 	undelivered := d.held.undelivered
 	d.held.items, d.held.lost, d.held.cut, d.held.undelivered = nil, nil, nil, nil
 	d.held.mu.Unlock()
+	reports := make([]report, 0, len(losses)+len(undelivered))
 	for index, loss := range losses {
-		d.emitLoss(ctx, index, loss.gateway, loss.count)
+		reports = append(reports, report{index: index, gateway: loss.gateway, event: heldLossEvent(loss.count)})
 	}
 	for index, loss := range undelivered {
-		d.emitUndeliveredNow(ctx, index, loss)
+		reports = append(reports, report{index: index, gateway: loss.gateway, event: undeliveredEvent(loss.count)})
 	}
+	d.emitReports(ctx, reports)
 }
 
 func (d *sessionDriver) queueRelay(relay relayedEvent) (bool, bool) {
@@ -303,32 +312,60 @@ func unreadCount(relay relayedEvent) int {
 }
 
 func (d *sessionDriver) emitLoss(ctx context.Context, index int, gateway contracts.GatewaySet, count int) {
-	if gateway.Gateway == nil {
-		d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", count)
-		return
-	}
-	if !d.emitWithin(ctx, index, gateway, heldLossEvent(count)) {
-		d.noticeLog.Warn("held notices lost at the session stop, the gateway did not take the report in time", keySession, d.name, "count", count)
-	}
+	d.emitReports(ctx, []report{{index: index, gateway: gateway, event: heldLossEvent(count)}})
 }
 
-func (d *sessionDriver) emitWithin(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) bool {
-	event = d.stamp(event)
+func (d *sessionDriver) emitReports(ctx context.Context, reports []report) {
+	sendable := make([]*report, 0, len(reports))
+	for index := range reports {
+		item := &reports[index]
+		if item.gateway.Gateway == nil {
+			d.noticeLog.Warn("report not sent, no gateway to tell", keySession, d.name, "code", item.event.Notice.Code)
+			continue
+		}
+		item.event = d.stamp(item.event)
+		sendable = append(sendable, item)
+	}
+	if len(sendable) == 0 {
+		return
+	}
+	if !d.beginEmit() {
+		d.noticeLog.Warn("reports not sent, the previous report is still with the gateway", keySession, d.name, "count", len(sendable))
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), atStopEmitWait)
 	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		d.emitToGateway(ctx, index, gateway, event)
+		defer d.endEmit()
+		for _, item := range sendable {
+			d.emitToGateway(ctx, item.index, item.gateway, item.event)
+		}
 	}()
 	timer := time.NewTimer(atStopEmitWait)
 	defer timer.Stop()
 	select {
 	case <-done:
-		return true
 	case <-timer.C:
+		d.noticeLog.Warn("reports not taken by the gateway in time, not retried", keySession, d.name, "count", len(sendable))
+	}
+}
+
+func (d *sessionDriver) beginEmit() bool {
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	if d.held.emitting {
 		return false
 	}
+	d.held.emitting = true
+	return true
+}
+
+func (d *sessionDriver) endEmit() {
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	d.held.emitting = false
 }
 
 func addCount(losses map[int]*heldLoss, index int, gateway contracts.GatewaySet, count int) {

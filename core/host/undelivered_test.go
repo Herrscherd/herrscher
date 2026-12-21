@@ -1,9 +1,15 @@
 package host
 
 import (
+	"bytes"
+	"context"
 	"io"
+	"log/slog"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -68,9 +74,8 @@ func TestEventsWithTextDroppedOnAFullRelayQueueAreReportedOnceWithTheirTotal(t *
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver := undeliveredDriver(gateway)
 	fillRelayQueue(driver, gateway)
-	notice := contracts.Notice{Code: contracts.CodeCompacted}
 	for range 4 {
-		driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
+		driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventReply, Text: "bonjour"})
 	}
 	driver.flushUndelivered(t.Context())
 	driver.flushUndelivered(t.Context())
@@ -83,7 +88,7 @@ func TestAnEventWithoutTextDroppedOnAFullRelayQueueIsNotCounted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver := undeliveredDriver(gateway)
 	fillRelayQueue(driver, gateway)
-	driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
+	driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventThinking})
 	driver.flushUndelivered(t.Context())
 	if got := undeliveredCountsOf(gateway); len(got) != 0 {
 		t.Fatalf("reported counts = %v, want none for an event without text", got)
@@ -104,12 +109,141 @@ func TestPendingUndeliveredNoticesAreReportedAtTheStopOnce(t *testing.T) {
 	}
 }
 
-func TestAnUndeliveredNoticeAfterTheStopIsReportedAtOnce(t *testing.T) {
+func TestAnUndeliveredNoticeAfterTheStopIsLoggedAndNotEmitted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver := undeliveredDriver(gateway)
 	driver.stopHeld(t.Context())
-	driver.countUndelivered(t.Context(), 0, contracts.GatewaySet{Gateway: gateway})
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: gateway})
+	if got := undeliveredCountsOf(gateway); len(got) != 0 {
+		t.Fatalf("reported counts = %v, want none after the stop", got)
+	}
+}
+
+func TestAProjectChangeDroppedOnBothFullQueuesIsReportedOnceAsTwo(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver := undeliveredDriver(gateway)
+	fillNoticeQueue(driver)
+	fillRelayQueue(driver, gateway)
+	changes := driverProjectChanges(driver)
+	changes.ProjectChanged("s1", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
+	driver.flushUndelivered(t.Context())
+	if got := undeliveredCountsOf(gateway); !slices.Equal(got, []int{2}) {
+		t.Fatalf("reported counts = %v, want one report of 2", got)
+	}
+}
+
+func TestAProjectChangeWithTheNoticeQueuedAndTheRelayFullIsCountedOnce(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver := undeliveredDriver(gateway)
+	fillRelayQueue(driver, gateway)
+	driverProjectChanges(driver).ProjectChanged("s1", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
+	driver.flushUndelivered(t.Context())
 	if got := undeliveredCountsOf(gateway); !slices.Equal(got, []int{1}) {
-		t.Fatalf("reported counts = %v, want one report of 1 after the stop", got)
+		t.Fatalf("reported counts = %v, want one report of 1", got)
+	}
+	if len(driver.notices) != 1 {
+		t.Fatalf("queued notices = %d, want the notice queued once", len(driver.notices))
+	}
+}
+
+func TestAProjectChangeWithTheNoticeFullAndTheRelayQueuedIsCountedOnce(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver := undeliveredDriver(gateway)
+	fillNoticeQueue(driver)
+	driverProjectChanges(driver).ProjectChanged("s1", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
+	driver.flushUndelivered(t.Context())
+	if got := undeliveredCountsOf(gateway); !slices.Equal(got, []int{1}) {
+		t.Fatalf("reported counts = %v, want one report of 1", got)
+	}
+	if len(driver.relays) != 1 {
+		t.Fatalf("queued relays = %d, want the event queued once", len(driver.relays))
+	}
+}
+
+func driverProjectChanges(driver *sessionDriver) projectChanges {
+	return projectChanges{
+		notices: &sessionNotices{},
+		tell:    func(_ string, notice contracts.Notice) { driver.tellAllGateways(context.Background(), notice) },
+		relay:   func(_ string, event contracts.Event) { driver.relayToGateways(context.Background(), event) },
+	}
+}
+
+func TestAStopBoundsAnUndeliveredReportToAGatewayThatDoesNotTakeIt(t *testing.T) {
+	gateway := &blockingNoticeGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
+	t.Cleanup(func() { close(gateway.gate) })
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	fillNoticeQueue(driver)
+	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+
+	returned := make(chan struct{})
+	go func() {
+		driver.stopHeld(t.Context())
+		close(returned)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop did not return within 5s with a gateway that never takes the report")
+	}
+}
+
+func TestAFlushDoesNotBlockOnAGatewayThatDoesNotTakeTheReport(t *testing.T) {
+	gateway := &blockingNoticeGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
+	t.Cleanup(func() { close(gateway.gate) })
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	fillNoticeQueue(driver)
+	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+
+	returned := make(chan struct{})
+	go func() {
+		driver.flushUndelivered(t.Context())
+		close(returned)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("flush did not return within 5s with a gateway that never takes the report")
+	}
+}
+
+type countingStallGateway struct {
+	*noticeGateway
+
+	gate  chan struct{}
+	calls atomic.Int32
+}
+
+func (g *countingStallGateway) Emit(contracts.Event) {
+	g.calls.Add(1)
+	<-g.gate
+}
+
+func TestAStalledStopLogsTheTimeoutAndAfterwardsEmitsNothingMore(t *testing.T) {
+	gateway := &countingStallGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
+	t.Cleanup(func() { close(gateway.gate) })
+	var logs bytes.Buffer
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver.noticeLog = slog.New(slog.NewTextHandler(&logs, nil))
+	fillNoticeQueue(driver)
+	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+
+	returned := make(chan struct{})
+	go func() {
+		driver.stopHeld(t.Context())
+		close(returned)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop did not return within 5s with a gateway that never takes the report")
+	}
+	if !strings.Contains(logs.String(), "not taken by the gateway in time") {
+		t.Fatalf("logs = %q, want the stalled report to be logged", logs.String())
+	}
+	before := gateway.calls.Load()
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: gateway})
+	driver.flushUndelivered(t.Context())
+	if after := gateway.calls.Load(); after != before {
+		t.Fatalf("gateway emits went from %d to %d after the stop, want none", before, after)
 	}
 }

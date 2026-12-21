@@ -177,7 +177,7 @@ type relayedEvent struct {
 func (d *sessionDriver) notifyGateways(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event) {
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
 		if d.queueNotice(ctx, index, gateway, notice, fallback) == noticeFull {
-			d.countUndelivered(ctx, index, gateway)
+			d.countUndelivered(index, gateway)
 		}
 	})
 }
@@ -207,7 +207,7 @@ func (d *sessionDriver) enqueueNotice(ctx context.Context, index int, gateway co
 		return
 	}
 	if d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway, agreement: agreement}) == noticeFull {
-		d.countUndelivered(ctx, index, gateway)
+		d.countUndelivered(index, gateway)
 	}
 }
 
@@ -324,8 +324,8 @@ func (d *sessionDriver) relayToGateways(ctx context.Context, event contracts.Eve
 			d.countAfterStop(ctx, index, gateway, unreadCount(relay))
 		default:
 			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", gateway.Gateway.Manifest().Kind)
-			if carriesText(event) {
-				d.countUndelivered(ctx, index, gateway)
+			if displaysOrApplies(event) {
+				d.countUndelivered(index, gateway)
 			}
 		}
 	})

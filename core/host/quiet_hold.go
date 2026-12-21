@@ -48,6 +48,12 @@ func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
 	d.held.done = ctx.Done()
 }
 
+func (d *sessionDriver) heldDone() <-chan struct{} {
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	return d.held.done
+}
+
 func (d *sessionDriver) releaseDeadline() <-chan time.Time {
 	d.held.mu.Lock()
 	deadline := d.held.deadline
@@ -284,7 +290,7 @@ func unreadCount(relay relayedEvent) int {
 	if relay.lost > 0 {
 		return relay.lost
 	}
-	if relay.notice != nil || relay.event.Notice != nil {
+	if relay.released || relay.notice != nil || relay.event.Notice != nil {
 		return 1
 	}
 	return 0

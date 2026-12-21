@@ -26,6 +26,10 @@ func (d *sessionDriver) pump(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case relay := <-d.relays:
+			if ctx.Err() != nil {
+				d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
+				continue
+			}
 			d.relayEvent(ctx, relay)
 		case <-d.queue.wakeup():
 			item, ok := d.queue.take()

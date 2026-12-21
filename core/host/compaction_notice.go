@@ -280,20 +280,20 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 		return
 	}
 	logCleanup(err)
-	d.relayNotice(parent, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback(), notice: &delivery.notice})
+	d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback(), notice: &delivery.notice})
 }
 
-func (d *sessionDriver) relayNotice(parent context.Context, relay relayedEvent) {
+func (d *sessionDriver) relayNotice(ctx context.Context, relay relayedEvent) {
 	queued, closed := d.queueRelay(relay)
 	switch {
 	case queued:
 	case closed:
-		d.countAfterStop(parent, relay.index, relay.gateway, unreadCount(relay))
+		d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
 	default:
 		select {
 		case d.relays <- relay:
-		case <-parent.Done():
-			d.countAfterStop(parent, relay.index, relay.gateway, unreadCount(relay))
+		case <-d.heldDone():
+			d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
 		}
 	}
 }

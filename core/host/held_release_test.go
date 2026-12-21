@@ -51,7 +51,7 @@ func awaitDeadline(t *testing.T, requests chan chan time.Time) chan time.Time {
 
 func fillRelayQueue(driver *sessionDriver, gateway contracts.Gateway) {
 	for range cap(driver.relays) {
-		driver.relays <- relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true, released: true}
+		driver.relays <- relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true}
 	}
 }
 
@@ -308,6 +308,55 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 	}
 }
 
+func TestAHeldTextReleasedAfterTheStopIsCountedOnce(t *testing.T) {
+	for range 200 {
+		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+		driver, _ := releasingQuietDriver(t, gateway)
+		ctx, stop := context.WithCancel(t.Context())
+		driver.setHeldLifetime(ctx)
+		stop()
+		held := contracts.GatewaySet{Gateway: gateway}
+		group := []heldItem{{index: 0, gateway: held, relay: &relayedEvent{index: 0, gateway: held, event: contracts.Event{T: eventwire.EventProject, Text: "held"}}}}
+		driver.goRelease(func() { driver.releaseGateway(ctx.Done(), group, nil) })
+		driver.stopHeld(t.Context())
+
+		if total := sumLossCounts(gateway); total != 1 {
+			t.Fatalf("a held text released after the stop was told %d lost, want exactly 1", total)
+		}
+	}
+}
+
+func TestAPumpAfterTheStopDeliversNothingAndCountsWhatItDrops(t *testing.T) {
+	for range 200 {
+		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+		driver, _ := releasingQuietDriver(t, gateway)
+		ctx, stop := context.WithCancel(t.Context())
+		driver.setHeldLifetime(ctx)
+		held := contracts.GatewaySet{Gateway: gateway}
+		driver.relays <- relayedEvent{index: 0, gateway: held, event: contracts.Event{T: eventwire.EventProject, Text: "queued"}, bypassElsewhere: true, released: true}
+		stop()
+		driver.pump(ctx)
+		driver.stopHeld(t.Context())
+
+		if delivered := countTexts(gateway, "queued"); delivered != 0 {
+			t.Fatalf("%d texts delivered after the session stopped, want none", delivered)
+		}
+		if total := sumLossCounts(gateway); total != 1 {
+			t.Fatalf("a text left in the relay queue at the stop was told %d lost, want exactly 1", total)
+		}
+	}
+}
+
+func countTexts(gateway *emittingNoticeGateway, text string) int {
+	count := 0
+	for index := range gateway.events {
+		if gateway.events[index].Text == text {
+			count++
+		}
+	}
+	return count
+}
+
 func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) {
 	for range 200 {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
@@ -323,7 +372,11 @@ func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) 
 			close(finished)
 		}()
 		stop()
-		<-finished
+		select {
+		case <-finished:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a fallback blocked on a full queue outlived the session stop")
+		}
 		driver.stopHeld(t.Context())
 
 		if total := sumLossCounts(gateway); total != 1 {
@@ -338,7 +391,7 @@ func TestANoticeFallbackAfterTheStopIsCountedNotQueued(t *testing.T) {
 	driver.stopHeld(t.Context())
 
 	notice := accountNotice()
-	driver.relayNotice(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice})
+	driver.relayNotice(context.Background(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice})
 
 	if queued := len(driver.relays); queued != 0 {
 		t.Fatalf("%d relays queued after the stop, nothing drains them any more, want none", queued)
@@ -463,11 +516,8 @@ func TestRunEndsTheHeldLifetime(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("run did not return once its context was cancelled")
 	}
-	driver.held.mu.Lock()
-	done := driver.held.done
-	driver.held.mu.Unlock()
 	select {
-	case <-done:
+	case <-driver.heldDone():
 	default:
 		t.Fatal("the held lifetime is still open after run returned")
 	}

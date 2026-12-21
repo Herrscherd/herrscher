@@ -2,18 +2,10 @@ package clitext
 
 // Help keys of the session pr verbs.
 const (
-	CmdHelpSessionPROpen      = "cli.help.cmd.session.pr.open"
-	CmdHelpSessionPRStatus    = "cli.help.cmd.session.pr.status"
-	CmdHelpSessionPRShow      = "cli.help.cmd.session.pr.show"
-	CmdHelpSessionPRChecks    = "cli.help.cmd.session.pr.checks"
-	CmdHelpSessionPRComments  = "cli.help.cmd.session.pr.comments"
 	CmdParamSessionPRTitle    = "cli.help.param.session.pr.title"
 	CmdParamSessionPRBody     = "cli.help.param.session.pr.body"
 	CmdParamSessionPRBase     = "cli.help.param.session.pr.base"
 	CmdParamSessionPRDraft    = "cli.help.param.session.pr.draft"
-	CmdHelpSessionPRReady     = "cli.help.cmd.session.pr.ready"
-	CmdHelpSessionPRResolve   = "cli.help.cmd.session.pr.resolve"
-	CmdHelpSessionPRLine      = "cli.help.cmd.session.pr.comment_line"
 	CmdParamSessionPRPath     = "cli.help.param.session.pr.path"
 	CmdParamSessionPRLine     = "cli.help.param.session.pr.line"
 	CmdParamSessionPRSide     = "cli.help.param.session.pr.side"
@@ -126,23 +118,23 @@ const (
 
 func sessionPRKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpSessionPROpen:      nil,
-		CmdHelpSessionPRStatus:    nil,
-		CmdHelpSessionPRShow:      nil,
-		CmdHelpSessionPRChecks:    nil,
-		CmdHelpSessionPRComments:  nil,
-		CmdParamSessionPRTitle:    nil,
-		CmdParamSessionPRBody:     nil,
-		CmdParamSessionPRBase:     nil,
-		CmdParamSessionPRDraft:    nil,
-		CmdHelpSessionPRReady:     nil,
-		CmdHelpSessionPRResolve:   nil,
-		CmdHelpSessionPRLine:      nil,
-		CmdParamSessionPRPath:     nil,
-		CmdParamSessionPRLine:     nil,
-		CmdParamSessionPRSide:     nil,
-		CmdParamSessionPRLineBody: nil,
-		CmdHelpSessionEnd:         nil,
+		CommandHelpKey([]string{"session", "pr", "open"}):         nil,
+		CommandHelpKey([]string{"session", "pr", "status"}):       nil,
+		CommandHelpKey([]string{"session", "pr", "show"}):         nil,
+		CommandHelpKey([]string{"session", "pr", "checks"}):       nil,
+		CommandHelpKey([]string{"session", "pr", "comments"}):     nil,
+		CmdParamSessionPRTitle:                                    nil,
+		CmdParamSessionPRBody:                                     nil,
+		CmdParamSessionPRBase:                                     nil,
+		CmdParamSessionPRDraft:                                    nil,
+		CommandHelpKey([]string{"session", "pr", "ready"}):        nil,
+		CommandHelpKey([]string{"session", "pr", "resolve"}):      nil,
+		CommandHelpKey([]string{"session", "pr", "comment-line"}): nil,
+		CmdParamSessionPRPath:                                     nil,
+		CmdParamSessionPRLine:                                     nil,
+		CmdParamSessionPRSide:                                     nil,
+		CmdParamSessionPRLineBody:                                 nil,
+		CmdHelpSessionEnd:                                         nil,
 
 		SessionPROpened:            {ParamName, ParamNumber, ParamURL},
 		SessionPROpenedUnrecorded:  {ParamName, ParamNumber, ParamURL},

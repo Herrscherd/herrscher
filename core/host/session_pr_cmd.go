@@ -115,19 +115,6 @@ type prCommentView struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewLoop, sightings *prSightings) error {
-	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices, sightings)
-	prs.reviews = reviews
-	node, err := prs.forgeFamily()
-	if err != nil {
-		return err
-	}
-	if err := mountNative(reg, node); err != nil {
-		return err
-	}
-	return prs.addTo(reg)
-}
-
 func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
 	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings}
 }

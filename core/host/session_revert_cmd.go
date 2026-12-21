@@ -72,28 +72,23 @@ func revertPathErrors() sessionPathErrors {
 	}
 }
 
-func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return revertVerb(messages, lang, store, revertSeams{})
+func sessionRevertVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return revertVerb(name, messages, lang, store, revertSeams{})
 }
 
-func revertVerb(messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionRevert).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).
-		ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			view, err := revertSessionFile(ctx, target, input.Get(paramRevertPath), input.Get(paramRevertHash), seams)
-			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, target.language, revertFailureParams(target, input.Get(paramRevertPath), err), err, sessionRevertFailures())
-			}
-			b, err := json.Marshal(view)
-			return contracts.DataResult(string(b)), err
-		})
+func revertVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, seams revertSeams) contracts.LeafNode {
+	return contracts.Leaf(name("revert"), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		view, err := revertSessionFile(ctx, target, input.Get(paramRevertPath), input.Get(paramRevertHash), seams)
+		if err != nil {
+			return contracts.Result{}, localizeFailure(messages, target.language, revertFailureParams(target, input.Get(paramRevertPath), err), err, sessionRevertFailures())
+		}
+		b, err := json.Marshal(view)
+		return contracts.DataResult(string(b)), err
+	}).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true)
 }
 
 func sessionRevertFailures() []failureCause {

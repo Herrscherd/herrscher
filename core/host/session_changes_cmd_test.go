@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -28,9 +30,9 @@ func changesFixtureRepo(t *testing.T) string {
 func changesRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(sessionChangesVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
+	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+		return sessionChangesVerb(name, clitext.NewMessages(), fixedLanguage(i18n.English), st)
+	})
 	return reg
 }
 

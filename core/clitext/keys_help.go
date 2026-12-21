@@ -24,12 +24,10 @@ const (
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
 	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
-	CmdHelpSessionCheckpoints             = "cli.help.cmd.session.checkpoints"
 	CmdHelpSessionClose                   = "cli.help.cmd.session.close"
 	CmdHelpSessionCompact                 = "cli.help.cmd.session.compact"
 	CmdHelpSessionContext                 = "cli.help.cmd.session.context"
 	CmdHelpSessionCreate                  = "cli.help.cmd.session.create"
-	CmdHelpSessionFork                    = "cli.help.cmd.session.fork"
 	CmdHelpSessionGetMode                 = "cli.help.cmd.session.get_mode"
 	CmdHelpSessionHandoff                 = "cli.help.cmd.session.handoff"
 	CmdHelpSessionInfo                    = "cli.help.cmd.session.info"
@@ -40,7 +38,6 @@ const (
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionRename                  = "cli.help.cmd.session.rename"
 	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
-	CmdHelpSessionRewind                  = "cli.help.cmd.session.rewind"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
 	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
 	CmdHelpAttach                         = "cli.help.cmd.attach"
@@ -59,7 +56,6 @@ const (
 	CmdHelpSessionSetMode                 = "cli.help.cmd.session.set_mode"
 	CmdHelpSessionShell                   = "cli.help.cmd.session.shell"
 	CmdHelpSessionSwitch                  = "cli.help.cmd.session.switch"
-	CmdHelpSessionUndo                    = "cli.help.cmd.session.undo"
 	CmdHelpSessionWho                     = "cli.help.cmd.session.who"
 	CmdHelpSessionLang                    = "cli.help.cmd.session.lang"
 	CmdHelpSessionSetTitle                = "cli.help.cmd.session.set-title"
@@ -218,12 +214,10 @@ func helpKeys() map[Key][]string {
 		CmdParamPersonIdentity:                         nil,
 		CmdHelpSessionAccounts:                         nil,
 		CmdHelpSessionArchive:                          nil,
-		CmdHelpSessionCheckpoints:                      nil,
 		CmdHelpSessionClose:                            nil,
 		CmdHelpSessionCompact:                          nil,
 		CmdHelpSessionContext:                          nil,
 		CmdHelpSessionCreate:                           nil,
-		CmdHelpSessionFork:                             nil,
 		CmdHelpSessionGetMode:                          nil,
 		CmdHelpSessionHandoff:                          nil,
 		CmdHelpSessionInfo:                             nil,
@@ -234,7 +228,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionPick:                             nil,
 		CmdHelpSessionRename:                           nil,
 		CmdHelpSessionResume:                           nil,
-		CmdHelpSessionRewind:                           nil,
 		CmdHelpSessionScrollback:                       nil,
 		CmdHelpSessionWatch:                            nil,
 		CmdHelpAttach:                                  nil,
@@ -253,7 +246,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionSetMode:                          {ParamModes},
 		CmdHelpSessionShell:                            nil,
 		CmdHelpSessionSwitch:                           nil,
-		CmdHelpSessionUndo:                             nil,
 		CmdHelpSessionWho:                              nil,
 		CmdHelpSessionLang:                             {ParamChoices},
 		CmdHelpSessionSetTitle:                         nil,

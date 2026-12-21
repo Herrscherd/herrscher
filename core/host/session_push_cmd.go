@@ -6,7 +6,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -20,7 +19,6 @@ const (
 	defaultBranchMain   = "main"
 	defaultBranchMaster = "master"
 	gitRejectedMarker   = "[rejected]"
-	sessionRemoteLimit  = time.Minute
 )
 
 var (
@@ -41,29 +39,26 @@ type sessionPushView struct {
 	staleOriginHead bool
 }
 
-func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "push").Bound(sessionRemoteLimit).Access(nsSession, contracts.LevelSend).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionPush).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
-			if err != nil {
-				return contracts.Result{}, err
+func sessionPushVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("push"), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		view, err := pushSession(ctx, target)
+		if err != nil {
+			return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
+		}
+		if view.staleOriginHead {
+			warning, textErr := messages.Text(target.language, clitext.SessionPushStaleOriginHead, nil)
+			if textErr != nil {
+				return contracts.Result{}, textErr
 			}
-			view, err := pushSession(ctx, target)
-			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
-			}
-			if view.staleOriginHead {
-				warning, textErr := messages.Text(target.language, clitext.SessionPushStaleOriginHead, nil)
-				if textErr != nil {
-					return contracts.Result{}, textErr
-				}
-				view.Warnings = append(view.Warnings, warning)
-			}
-			b, err := json.Marshal(view)
-			return contracts.DataResult(string(b)), err
-		})
+			view.Warnings = append(view.Warnings, warning)
+		}
+		b, err := json.Marshal(view)
+		return contracts.DataResult(string(b)), err
+	}).Bound(sessionRemoteLimit).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func sessionPushFailures() []failureCause {

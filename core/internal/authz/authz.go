@@ -398,7 +398,7 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOperator):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleMember):
-		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies()}, true
+		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
@@ -415,7 +415,7 @@ func agentVerbs() []string {
 	return []string{
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
-		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
+		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback",
 		"memory restore",
 	}
 }
@@ -451,13 +451,9 @@ func StewardAct(holder Holder, req Request) bool {
 
 func viewerVerbs() []string {
 	return []string{
-		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
+		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback",
 		"session get-mode",
 	}
-}
-
-func memberVerbs() []string {
-	return []string{"session changes", "session commits"}
 }
 
 func levelRefused(req Request, holder Holder) bool {

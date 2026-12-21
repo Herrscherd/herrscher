@@ -54,22 +54,19 @@ type gitCommitView struct {
 	Date    time.Time `json:"date"`
 }
 
-func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "git").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionGit).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			target, err := resolveSessionGit(ctx, messages, lang, store, in.Get(paramName))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			view, err := readSessionGit(ctx, target.name, target.dir, target.session)
-			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionGitFailures())
-			}
-			b, err := json.Marshal(view)
-			return contracts.DataResult(string(b)), err
-		})
+func sessionGitVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("git"), contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		target, err := resolveSessionGit(ctx, messages, lang, store, in.Get(paramName))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		view, err := readSessionGit(ctx, target.name, target.dir, target.session)
+		if err != nil {
+			return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionGitFailures())
+		}
+		b, err := json.Marshal(view)
+		return contracts.DataResult(string(b)), err
+	}).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func sessionGitFailures() []failureCause {

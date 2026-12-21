@@ -24,36 +24,32 @@ var (
 	errSessionChangesNoDir  = sessionPRError{clitext.SessionChangesNoDir}
 )
 
-func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionChanges).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Param(paramSummary, clitext.CmdParamSessionChangesSummary, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			name := input.Get(paramName)
-			sess, ok := store.FindSession(name)
-			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+func sessionChangesVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("changes"), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		name := input.Get(paramName)
+		sess, ok := store.FindSession(name)
+		if !ok {
+			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+		}
+		language := clitext.CallerLanguage(ctx, lang)
+		params := clitext.Params{clitext.ParamName: escapeLine(name)}
+		dir, err := localChangesDir(messages, language, sess, params, errSessionChangesRemote, errSessionChangesNoDir)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if input.Bool(paramSummary) {
+			summary, summaryErr := sessiondiff.Summarize(ctx, dir, sess.Base)
+			if summaryErr != nil {
+				return contracts.Result{}, localizeFailure(messages, language, params, summaryErr, sessionChangesFailures())
 			}
-			language := clitext.CallerLanguage(ctx, lang)
-			params := clitext.Params{clitext.ParamName: escapeLine(name)}
-			dir, err := localChangesDir(messages, language, sess, params, errSessionChangesRemote, errSessionChangesNoDir)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if input.Bool(paramSummary) {
-				summary, summaryErr := sessiondiff.Summarize(ctx, dir, sess.Base)
-				if summaryErr != nil {
-					return contracts.Result{}, localizeFailure(messages, language, params, summaryErr, sessionChangesFailures())
-				}
-				return marshalChanges(sessionChangesSummaryView{Session: name, BaseSource: baseSource(sess), Summary: summary})
-			}
-			changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
-			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
-			}
-			return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
-		})
+			return marshalChanges(sessionChangesSummaryView{Session: name, BaseSource: baseSource(sess), Summary: summary})
+		}
+		changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
+		if err != nil {
+			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
+		}
+		return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
+	}).Reach(contracts.UIReachAll()).Role(contracts.RoleMember).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramSummary, clitext.CmdParamSessionChangesSummary, false)
 }
 
 func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params, remote, noDir sessionPRError) (string, error) {

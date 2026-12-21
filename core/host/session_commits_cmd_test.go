@@ -19,9 +19,9 @@ import (
 func commitsRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(sessionCommitsVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
+	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+		return sessionCommitsVerb(name, clitext.NewMessages(), fixedLanguage(i18n.English), st)
+	})
 	return reg
 }
 

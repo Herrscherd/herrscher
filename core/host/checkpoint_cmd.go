@@ -96,33 +96,21 @@ type checkpointView struct {
 	Files        []checkpointFile `json:"files"`
 }
 
-func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) ([]contracts.Cmd, error) {
-	var decls cli.Declared
-	decls.Add(checkpointsVerb(cliMessages, lang, sessionStore, &sessions.checkpoints))
-	decls.Add(rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions, models))
-	decls.Add(undoVerb(sessions.messages, cliMessages, lang, sessionStore, sessions))
-	decls.Add(forkVerb())
-	return decls.Result()
-}
-
-func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbCheckpoints).Reads().
-		Help(clitext.CmdHelpSessionCheckpoints).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			sess, err := checkpointSession(sessionStore, input.Get(paramName))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			views, err := checkpointViews(ctx, checkpoints, sess.Worktree, sess.Incarnation)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if input.JSON {
-				return cli.Data(marshalJSON(views))
-			}
-			return contracts.DataResult(formatCheckpoints(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang()), views)), nil
-		})
+func checkpointsVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.LeafNode {
+	return contracts.Leaf(name(verbCheckpoints), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		sess, err := checkpointSession(sessionStore, input.Get(paramName))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		views, err := checkpointViews(ctx, checkpoints, sess.Worktree, sess.Incarnation)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if input.JSON {
+			return cli.Data(marshalJSON(views))
+		}
+		return contracts.DataResult(formatCheckpoints(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang()), views)), nil
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func marshalJSON[T any](value T) (string, error) {
@@ -130,18 +118,12 @@ func marshalJSON[T any](value T) (string, error) {
 	return string(payload), err
 }
 
-func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbRewind).Bound(sessionGitLimit).
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionRewind).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
-		ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
-			defer cancel()
-			return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, models, input))
-		})
+func rewindVerb(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.LeafNode {
+	return contracts.Leaf(name(verbRewind), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
+		defer cancel()
+		return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, models, input))
+	}).Bound(sessionGitLimit).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true)
 }
 
 func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery, input contracts.Input) (string, error) {
@@ -205,44 +187,34 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 	return nil
 }
 
-func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbUndo).
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionUndo).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			sess, err := checkpointSession(sessionStore, input.Get(paramName))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			release, ok := sessions.claimIdle(sess.Name)
-			if !ok {
-				return contracts.Result{}, busyRewindError(messages, sess.Name)
-			}
-			defer release()
-			if err := sessions.checkpoints.Undo(ctx, sess.Worktree, sess.Incarnation); err != nil {
-				return contracts.Result{}, err
-			}
-			return contracts.DataResult(replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
-		})
+func undoVerb(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name(verbUndo), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		sess, err := checkpointSession(sessionStore, input.Get(paramName))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		release, ok := sessions.claimIdle(sess.Name)
+		if !ok {
+			return contracts.Result{}, busyRewindError(messages, sess.Name)
+		}
+		defer release()
+		if err := sessions.checkpoints.Undo(ctx, sess.Worktree, sess.Incarnation); err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
+	}).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
-func forkVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbFork).Bound(sessionSpawnLimit).
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionFork).
-		Param(paramName, clitext.CmdParamSessionForkName, true).
-		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
-		ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			fork, ok := forkerFrom(ctx)
-			if !ok {
-				return contracts.Result{}, errForkNeedsDaemon
-			}
-			ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
-			defer cancel()
-			return cli.Data(fork(ctx, input))
-		})
+func forkVerb(name func(string) contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name(verbFork), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		fork, ok := forkerFrom(ctx)
+		if !ok {
+			return contracts.Result{}, errForkNeedsDaemon
+		}
+		ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
+		defer cancel()
+		return cli.Data(fork(ctx, input))
+	}).Bound(sessionSpawnLimit).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionForkName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false)
 }
 
 type forkHost interface {

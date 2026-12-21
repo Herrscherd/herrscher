@@ -41,6 +41,9 @@ type heldTexts struct {
 	deadline func() <-chan time.Time
 	wg       sync.WaitGroup
 	cut      map[int]*heldLoss
+
+	undelivered       map[int]*heldLoss
+	undeliveredSignal chan struct{}
 }
 
 func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
@@ -224,10 +227,14 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 	for index, loss := range d.held.cut {
 		addCount(losses, index, loss.gateway, loss.count)
 	}
-	d.held.items, d.held.lost, d.held.cut = nil, nil, nil
+	undelivered := d.held.undelivered
+	d.held.items, d.held.lost, d.held.cut, d.held.undelivered = nil, nil, nil, nil
 	d.held.mu.Unlock()
 	for index, loss := range losses {
 		d.emitLoss(ctx, index, loss.gateway, loss.count)
+	}
+	for index, loss := range undelivered {
+		d.emitUndeliveredNow(ctx, index, loss)
 	}
 }
 
@@ -300,7 +307,13 @@ func (d *sessionDriver) emitLoss(ctx context.Context, index int, gateway contrac
 		d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", count)
 		return
 	}
-	event := d.stamp(heldLossEvent(count))
+	if !d.emitWithin(ctx, index, gateway, heldLossEvent(count)) {
+		d.noticeLog.Warn("held notices lost at the session stop, the gateway did not take the report in time", keySession, d.name, "count", count)
+	}
+}
+
+func (d *sessionDriver) emitWithin(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) bool {
+	event = d.stamp(event)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), atStopEmitWait)
 	defer cancel()
 	done := make(chan struct{})
@@ -312,8 +325,9 @@ func (d *sessionDriver) emitLoss(ctx context.Context, index int, gateway contrac
 	defer timer.Stop()
 	select {
 	case <-done:
+		return true
 	case <-timer.C:
-		d.noticeLog.Warn("held notices lost at the session stop, the gateway did not take the report in time", keySession, d.name, "count", count)
+		return false
 	}
 }
 

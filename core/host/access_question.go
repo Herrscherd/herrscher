@@ -235,7 +235,7 @@ func (d *sessionDriver) askAccess(ctx context.Context, question *accessQuestion)
 	prompt := d.hostText(msgAccessPrompt, map[string]any{clitext.ParamPerson: question.person, clitext.ParamConnection: question.connection})
 	hint := d.hostText(msgApprovalHint, map[string]any{commandParam: "approve allow|deny " + question.id, "Help": "approve --help"})
 	events := []contracts.Event{
-		{T: eventwire.EventApproval, Value: question.id, Text: question.expires.UTC().Format(time.RFC3339)},
+		{T: eventwire.EventApproval, Value: question.id, Text: approvalDeadlineText(question.expires)},
 		{T: eventwire.EventApprovalSubject, Value: question.id, Text: question.connection + " " + question.person},
 	}
 	d.publishApproval(events)
@@ -502,7 +502,7 @@ func accessPendingEntries(ctx context.Context, store *state.State, sessions *ses
 		if requireManage(ctx, store, question.connection) != nil {
 			continue
 		}
-		entries = append(entries, PendingApproval{ID: question.id, Session: question.session, Tool: accessTool, Subject: question.connection + " " + question.person, Age: now.Sub(question.asked)})
+		entries = append(entries, PendingApproval{ID: question.id, Session: question.session, Tool: accessTool, Subject: question.connection + " " + question.person, Deadline: approvalDeadline(question.expires), Age: now.Sub(question.asked)})
 	}
 	return entries
 }

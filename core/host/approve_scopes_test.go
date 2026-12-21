@@ -69,7 +69,7 @@ func onlyPending(t *testing.T, approvals *approvalTable) PendingApproval {
 	t.Helper()
 	var pending []PendingApproval
 	awaitSignal(t, pollEvery(t, time.Millisecond), "a single approval is pending", func() bool {
-		pending = pendingApprovals(approvals)
+		pending = pendingApprovals(approvals, nil)
 		return len(pending) == 1
 	})
 	return pending[0]
@@ -222,7 +222,7 @@ func TestAnExpiredApprovalIsARefusal(t *testing.T) {
 	if got.decision != approval.Deny || !strings.Contains(got.reason, "nobody answered") {
 		t.Fatalf("decision %v reason %q: an expired approval must be refused with the reason", got.decision, got.reason)
 	}
-	if n := len(pendingApprovals(approvals)); n != 0 {
+	if n := len(pendingApprovals(approvals, nil)); n != 0 {
 		t.Fatalf("%d still pending: an expired approval must leave the registry", n)
 	}
 }
@@ -265,7 +265,7 @@ func TestSmartPassesALowRiskCallWithoutAsking(t *testing.T) {
 	if got.decision != approval.Allow {
 		t.Fatalf("a low risk call decided %v, want allow", got.decision)
 	}
-	if n := len(pendingApprovals(approvals)); n != 0 {
+	if n := len(pendingApprovals(approvals, nil)); n != 0 {
 		t.Fatalf("%d pending: a low risk call must not reach a human", n)
 	}
 }

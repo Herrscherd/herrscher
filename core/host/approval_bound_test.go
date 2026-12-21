@@ -122,7 +122,7 @@ func TestAZeroConsumerIsRefusedAtOnceAndAsksNothing(t *testing.T) {
 		if elapsed := time.Since(started); elapsed != 0 {
 			t.Fatalf("a zero consumer waited %v, want no wait at all", elapsed)
 		}
-		if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+		if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
 			t.Fatalf("a zero consumer left %d approvals for the operator", len(pending))
 		}
 		if desk.sessions.remembers("s1", req) {
@@ -133,7 +133,7 @@ func TestAZeroConsumerIsRefusedAtOnceAndAsksNothing(t *testing.T) {
 
 func assertNoLateRule(t *testing.T, desk *approvalDesk, approvalTab *approvalTable, id string, req approval.Request) {
 	t.Helper()
-	if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+	if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
 		t.Fatalf("%d approvals still pending after the bound", len(pending))
 	}
 	if settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {

@@ -98,11 +98,13 @@ type riskJudge func(ctx context.Context, req approval.Request) (approval.Risk, e
 
 // PendingApproval is one waiting request, as an operator sees it.
 type PendingApproval struct {
-	ID      string        `json:"id"`
-	Session string        `json:"session"`
-	Tool    string        `json:"tool"`
-	Subject string        `json:"subject"`
-	Age     time.Duration `json:"age"`
+	ID       string         `json:"id"`
+	Session  string         `json:"session"`
+	Tool     string         `json:"tool"`
+	Subject  string         `json:"subject"`
+	Age      time.Duration  `json:"age"`
+	Deadline time.Time      `json:"deadline"`
+	Risk     *approval.Risk `json:"risk"`
 }
 
 type approvalTable struct {
@@ -495,18 +497,23 @@ func (s *sessionTable) remembers(session string, req approval.Request) bool {
 	return driver != nil && driver.remembered(req)
 }
 
-func pendingApprovals(approvals *approvalTable) []PendingApproval {
+func pendingApprovals(approvals *approvalTable, sessions *sessionTable) []PendingApproval {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	out := make([]PendingApproval, 0, len(approvals.m))
 	for _, pending := range approvals.m {
-		out = append(out, PendingApproval{
-			ID:      pending.id,
-			Session: pending.session,
-			Tool:    pending.req.Tool,
-			Subject: clip(displayedSubject(pending.req)),
-			Age:     time.Since(pending.asked).Truncate(time.Second),
-		})
+		entry := PendingApproval{
+			ID:       pending.id,
+			Session:  pending.session,
+			Tool:     pending.req.Tool,
+			Subject:  clip(displayedSubject(pending.req)),
+			Age:      time.Since(pending.asked).Truncate(time.Second),
+			Deadline: approvalDeadline(pending.deadline),
+		}
+		if risk, ok := sessions.verdict(pending.session, pending.req); ok {
+			entry.Risk = &risk
+		}
+		out = append(out, entry)
 	}
 	return out
 }

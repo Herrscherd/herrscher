@@ -32,7 +32,7 @@ func TestBypassPassesOrdinaryCommandsUnasked(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("an ordinary command waited for the operator in bypass")
 	}
-	if n := len(pendingApprovals(approvalTab)); n != 0 {
+	if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
 		t.Fatalf("%d approvals pending, want none", n)
 	}
 }

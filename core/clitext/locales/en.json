@@ -8275,7 +8275,32 @@
   {
     "id": "cli.host.approve.row",
     "description": "Row of the pending approvals listing: cli.host.approve.row",
-    "other": "- {{.ID}}  {{.Session}}  {{.Tool}}({{.Subject}})  waiting {{.Age}}"
+    "other": "- {{.ID}}  {{.Session}}  {{.Tool}}({{.Subject}})  waiting {{.Age}}  {{.Due}}  {{.Risk}}"
+  },
+  {
+    "id": "cli.host.approve.due",
+    "description": "Deadline of a pending approval in the approvals listing: cli.host.approve.due",
+    "other": "deadline {{.Deadline}}"
+  },
+  {
+    "id": "cli.host.approve.risk",
+    "description": "Risk of a pending approval in the approvals listing: cli.host.approve.risk",
+    "other": "risk {{.Level}}"
+  },
+  {
+    "id": "cli.host.risk.low",
+    "description": "Word for the low risk rating of a pending approval: cli.host.risk.low",
+    "other": "low"
+  },
+  {
+    "id": "cli.host.risk.medium",
+    "description": "Word for the medium risk rating of a pending approval: cli.host.risk.medium",
+    "other": "medium"
+  },
+  {
+    "id": "cli.host.risk.high",
+    "description": "Word for the high risk rating of a pending approval: cli.host.risk.high",
+    "other": "high"
   },
   {
     "id": "cli.host.list.row",

@@ -14,6 +14,7 @@ import (
 var (
 	errMalformedRule   = errors.New("malformed rule")
 	errUnknownDecision = errors.New("unknown decision")
+	errUnknownRisk     = errors.New("unknown risk")
 )
 
 // Decision is one verdict on a tool call, on a severity ladder: a stricter
@@ -249,6 +250,14 @@ func (r Risk) String() string {
 		return "high"
 	}
 	return strconv.Itoa(int(r))
+}
+
+// MarshalText writes the word of a known rating, and refuses any other value.
+func (r Risk) MarshalText() ([]byte, error) {
+	if r < RiskLow || r > RiskHigh {
+		return nil, fmt.Errorf("%w: %d", errUnknownRisk, uint8(r))
+	}
+	return []byte(r.String()), nil
 }
 
 // ParseRisk reads the rating from the first word of a judge's answer, ignoring

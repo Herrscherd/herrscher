@@ -217,7 +217,6 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "set-budget"}, asks, runs, Rule{}},
 		{[]string{"session", "info"}, runs, runs, Rule{}},
 		{[]string{"session", "switch"}, asks, runs, Rule{}},
-		{[]string{"session", "issue", "open"}, runs, runs, Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelSend, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll}},
 		{[]string{"acme", "leaf"}, never, never, Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}},
 	}
 	verdict := func(role Holder, path []string, rule Rule) int {

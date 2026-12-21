@@ -298,6 +298,21 @@ func TestANoticeWrittenAfterTheStopIsCountedNotQueued(t *testing.T) {
 	}
 }
 
+func TestAHeldRelayAfterTheStopIsCounted(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	driver.stopHeld()
+
+	notice := accountNotice()
+	driver.holdRelay(relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}})
+	if held := len(driver.held.items); held != 0 {
+		t.Fatalf("a relay held after the stop stayed in the held list (%d items), want none", held)
+	}
+	if total := sumLossCounts(gateway); total != 1 {
+		t.Fatalf("a relay carrying a notice was held after the stop: the gateway was told %d lost, want 1", total)
+	}
+}
+
 func TestStopNeverLosesANoticeTheReleaseWasSending(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver, release := releasingQuietDriver(t, gateway)

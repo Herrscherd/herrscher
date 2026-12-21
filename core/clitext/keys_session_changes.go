@@ -2,7 +2,6 @@ package clitext
 
 // Help and error keys of the session changes verb.
 const (
-	CmdHelpSessionChanges         = "cli.help.cmd.session.changes"
 	CmdParamSessionChangesSummary = "cli.help.param.session.changes.summary"
 
 	SessionChangesNoBase  = "cli.session.changes.no_base"
@@ -15,7 +14,6 @@ const (
 
 func sessionChangesKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpSessionChanges:         nil,
 		CmdParamSessionChangesSummary: nil,
 
 		SessionChangesNoBase:  {ParamName},

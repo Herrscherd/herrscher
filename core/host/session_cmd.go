@@ -46,12 +46,6 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
 		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))
-		verbs.Add(sessionChangesVerb(cliMessages, lang, store))
-		verbs.Add(sessionCommitsVerb(cliMessages, lang, store))
-		verbs.Add(sessionGitVerb(cliMessages, lang, store))
-		verbs.Add(sessionCommitVerb(cliMessages, lang, store))
-		verbs.Add(sessionRevertVerb(cliMessages, lang, store))
-		verbs.Add(sessionPushVerb(cliMessages, lang, store))
 		verbs.Add(sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}))
 		verbs.Add(sessionSeenVerb(seen))
 		verbs.Add(sessionScrollbackVerb(store.Log(), partDir, lang))
@@ -83,14 +77,6 @@ func sessionSeenVerb(seen *seenTable) (contracts.Cmd, error) {
 			seen.mark(input.Get(paramName), time.Now())
 			return contracts.Result{}, nil
 		})
-}
-
-func addCheckpointCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
-	{
-		var verbs cli.Declared
-		verbs.All(addCheckpointVerbs(cliMessages, lang, store, sessions, models))
-		return verbs.AddTo(reg)
-	}
 }
 
 func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {

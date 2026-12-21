@@ -85,7 +85,7 @@ func alphaCheckpointKey(t *testing.T, st *state.State) string {
 
 func checkpointRegistry(st *state.State, sessions *sessionTable) *cli.Registry {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addCheckpointCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, sessions, nil); err != nil {
+	if err := addSessionRepoVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, sessions, nil); err != nil {
 		panic(err)
 	}
 	return reg

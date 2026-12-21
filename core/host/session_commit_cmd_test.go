@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,9 +22,9 @@ import (
 func writeCommitRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(sessionCommitVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
+	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+		return sessionCommitVerb(name, clitext.NewMessages(), fixedLanguage(i18n.English), st)
+	})
 	return reg
 }
 

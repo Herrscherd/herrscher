@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -36,9 +37,9 @@ func gitFixture(t *testing.T) (string, string) {
 func gitStateRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(sessionGitVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
+	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+		return sessionGitVerb(name, clitext.NewMessages(), fixedLanguage(i18n.English), st)
+	})
 	return reg
 }
 

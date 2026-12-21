@@ -16,28 +16,25 @@ var (
 	errSessionCommitsNoDir  = sessionPRError{clitext.SessionCommitsNoDir}
 )
 
-func sessionCommitsVerb(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "commits").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionCommits).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			name := input.Get(paramName)
-			sess, ok := store.FindSession(name)
-			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
-			}
-			language := clitext.CallerLanguage(ctx, lang)
-			params := clitext.Params{clitext.ParamName: escapeLine(name)}
-			dir, err := localChangesDir(messages, language, sess, params, errSessionCommitsRemote, errSessionCommitsNoDir)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			commits, err := sessiondiff.Commits(ctx, dir, sess.Base)
-			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionCommitsFailures())
-			}
-			return marshalChanges(sessionCommitsView{Session: name, BaseSource: baseSource(sess), CommitList: commits})
-		})
+func sessionCommitsVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("commits"), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		name := input.Get(paramName)
+		sess, ok := store.FindSession(name)
+		if !ok {
+			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+		}
+		language := clitext.CallerLanguage(ctx, lang)
+		params := clitext.Params{clitext.ParamName: escapeLine(name)}
+		dir, err := localChangesDir(messages, language, sess, params, errSessionCommitsRemote, errSessionCommitsNoDir)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		commits, err := sessiondiff.Commits(ctx, dir, sess.Base)
+		if err != nil {
+			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionCommitsFailures())
+		}
+		return marshalChanges(sessionCommitsView{Session: name, BaseSource: baseSource(sess), CommitList: commits})
+	}).Reach(contracts.UIReachAll()).Role(contracts.RoleMember).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func sessionCommitsFailures() []failureCause {

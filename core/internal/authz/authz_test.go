@@ -734,31 +734,6 @@ func TestUndeclaredConcernsContributedVerbsOnly(t *testing.T) {
 	}
 }
 
-func TestSessionReadVerbsByRole(t *testing.T) {
-	principal := Principal{ID: "chat:1"}
-	tests := []struct {
-		path                  []string
-		viewer, member, agent bool
-	}{
-		{[]string{"session", "changes"}, false, true, false},
-		{[]string{"session", "commits"}, false, true, false},
-	}
-	for _, tt := range tests {
-		t.Run(strings.Join(tt.path, " "), func(t *testing.T) {
-			r := req(principal, tt.path...)
-			if ok, why := Decide(r, Human(RoleViewer)); ok != tt.viewer {
-				t.Fatalf("viewer = %v, want %v: %+v", ok, tt.viewer, why)
-			}
-			if ok, why := Decide(r, Human(RoleMember)); ok != tt.member {
-				t.Fatalf("member = %v, want %v: %+v", ok, tt.member, why)
-			}
-			if ok, why := Decide(r, Agent()); ok != tt.agent {
-				t.Fatalf("agent = %v, want %v: %+v", ok, tt.agent, why)
-			}
-		})
-	}
-}
-
 func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T) {
 	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelAdmin}}
 	for _, role := range []Holder{Agent(), Steward()} {

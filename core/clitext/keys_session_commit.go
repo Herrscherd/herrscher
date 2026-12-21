@@ -2,7 +2,6 @@ package clitext
 
 // Keys of the session commit verb: its usage and its refusals.
 const (
-	CmdHelpSessionCommit         = "cli.help.cmd.session.commit"
 	CmdParamSessionCommitMessage = "cli.help.param.session.commit.message"
 	CmdParamSessionCommitAll     = "cli.help.param.session.commit.all"
 
@@ -16,7 +15,6 @@ const (
 
 func sessionCommitKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpSessionCommit:         nil,
 		CmdParamSessionCommitMessage: nil,
 		CmdParamSessionCommitAll:     nil,
 

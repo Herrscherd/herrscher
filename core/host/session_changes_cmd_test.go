@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -28,9 +29,9 @@ func changesFixtureRepo(t *testing.T) string {
 func changesRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := registerVerbs(reg, mustCmd(sessionChangesVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st))); err != nil {
-		t.Fatal(err)
-	}
+	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+		return sessionChangesVerb(name, clitext.NewMessages(), fixedLanguage(i18n.English), st)
+	})
 	return reg
 }
 

@@ -419,7 +419,6 @@ func agentVerbs() []string {
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
 		"session pr ready", "session pr resolve", "session pr comment-line",
 		"session issue open", "session issue comment",
-		"agent list", "agent show",
 		"memory restore",
 		"session issue list", "session issue show",
 	}
@@ -457,7 +456,6 @@ func StewardAct(holder Holder, req Request) bool {
 func viewerVerbs() []string {
 	return []string{
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
-		"agent list", "agent show",
 		"session issue list", "session issue show",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "session get-mode",
 	}

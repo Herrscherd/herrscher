@@ -155,11 +155,15 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
+	agentNode, err := hdl.AgentFamily()
+	if err != nil {
+		return err
+	}
 	forgeNode, err := forgeFamilyNode(messages, options.languageSource(), hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession)
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode, forgeNode)
+	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
@@ -348,16 +352,7 @@ func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, famili
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
-	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
-	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
-	reg.MarkSecret([]string{nsSettings, verbSettingsSet}, paramValue)
-	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
-	reg.MarkSecret([]string{nsMCP, verbMCPAdd}, paramMCPEnv)
-	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPCmd)
-	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPArgs)
-	reg.MarkCredentialURL([]string{nsMCP, verbMCPAdd}, paramMCPURL)
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
-	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)

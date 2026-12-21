@@ -33,11 +33,11 @@ func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.Fa
 		name(nsMCP), contracts.RoleOperator,
 		ownerOnly(contracts.Leaf(name(verbMCPAdd), contracts.EffectAdmin, registry.addRun).HumanDecides(alwaysHuman)).
 			ValueParam(paramName, clitext.CmdParamMCPName, false).
-			ValueParam(paramMCPCmd, clitext.CmdParamMCPCommand, false).
-			ValueParam(paramMCPArgs, clitext.CmdParamMCPArgs, false).
-			ValueParam(paramMCPURL, clitext.CmdParamMCPURL, false).
+			ValueParam(paramMCPCmd, clitext.CmdParamMCPCommand, false).CommandLine().
+			ValueParam(paramMCPArgs, clitext.CmdParamMCPArgs, false).CommandLine().
+			ValueParam(paramMCPURL, clitext.CmdParamMCPURL, false).CredentialURL().
 			ValueParam(paramMCPTrans, clitext.CmdParamMCPTransport, false).
-			ValueParam(paramMCPEnv, clitext.CmdParamMCPEnv, false),
+			ValueParam(paramMCPEnv, clitext.CmdParamMCPEnv, false).Secret(),
 		contracts.Leaf(name(verbMCPConnect), contracts.EffectWrite, registry.connectRun).Bound(mcpSignInWait+manager.MCPOperationTimeout).Access(mcpResource).
 			ValueParam(paramName, clitext.CmdParamMCPName, false),
 		ownerOnly(contracts.Leaf(name(verbMCPDisable), contracts.EffectAdmin, registry.toggleRun(true)).HumanDecides(alwaysHuman)).Bound(manager.MCPOperationTimeout).

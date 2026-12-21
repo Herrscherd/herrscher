@@ -44,7 +44,6 @@ type Registry struct {
 	commands    map[string]map[string]bool
 	tools       map[string]bool
 	contributed map[string]bool
-	shown       map[string]shownMarks
 }
 
 // MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
@@ -142,10 +141,9 @@ func (r *Registry) Masks(path []string, input contracts.Input) bool {
 }
 
 func (r *Registry) argv(path []string, input contracts.Input, redact bool) []string {
-	declared := r.declaredShown(path)
-	marked := unionMarks(r.secrets[key(path)], declared.secrets)
-	credentials := unionMarks(r.credentials[key(path)], declared.credentials)
-	commands := unionMarks(r.commands[key(path)], declared.commands)
+	marked := r.secrets[key(path)]
+	credentials := r.credentials[key(path)]
+	commands := r.commands[key(path)]
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
 	for name := range input.Args {
@@ -169,48 +167,6 @@ func (r *Registry) argv(path []string, input contracts.Input, redact bool) []str
 		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token, redact))
 	}
 	return tokens
-}
-
-type shownMarks struct {
-	secrets, commands, credentials map[string]bool
-}
-
-func (r *Registry) declaredShown(path []string) shownMarks {
-	return r.shown[key(path)]
-}
-
-func (r *Registry) indexShown() {
-	index := make(map[string]shownMarks)
-	for _, spec := range r.tree.Specs() {
-		marks, known := index[key(spec.Path)]
-		if !known {
-			marks = shownMarks{secrets: make(map[string]bool), commands: make(map[string]bool), credentials: make(map[string]bool)}
-			index[key(spec.Path)] = marks
-		}
-		for _, param := range spec.Params {
-			switch param.Shown {
-			case contracts.ShownSecret:
-				marks.secrets[param.Name] = true
-			case contracts.ShownCommand:
-				marks.commands[param.Name] = true
-			case contracts.ShownCredentialURL:
-				marks.credentials[param.Name] = true
-			case contracts.ShownPlain:
-			}
-		}
-	}
-	r.shown = index
-}
-
-func unionMarks(legacy, declared map[string]bool) map[string]bool {
-	union := make(map[string]bool, len(legacy)+len(declared))
-	for name := range legacy {
-		union[name] = true
-	}
-	for name := range declared {
-		union[name] = true
-	}
-	return union
 }
 
 func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string, redact bool) string {
@@ -244,8 +200,24 @@ func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
 		}
 	}
 	r.tree = candidate
-	r.indexShown()
+	r.markShown(candidate.Specs())
 	return nil
+}
+
+func (r *Registry) markShown(specs []contracts.Spec) {
+	for _, spec := range specs {
+		for _, param := range spec.Params {
+			switch param.Shown {
+			case contracts.ShownSecret:
+				r.secrets = markParams(r.secrets, spec.Path, []string{param.Name})
+			case contracts.ShownCredentialURL:
+				r.credentials = markParams(r.credentials, spec.Path, []string{param.Name})
+			case contracts.ShownCommand:
+				r.commands = markParams(r.commands, spec.Path, []string{param.Name})
+			case contracts.ShownPlain:
+			}
+		}
+	}
 }
 
 func (r *Registry) registeredOverlap(path []string) ([]string, bool) {

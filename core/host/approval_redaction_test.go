@@ -18,10 +18,6 @@ func noopCommand(path []string, params ...string) contracts.Cmd {
 	return noopWith(path, true, params)
 }
 
-func optionalNoopCommand(path []string, params ...string) contracts.Cmd {
-	return noopWith(path, false, params)
-}
-
 func noopWith(path []string, required bool, params []string) contracts.Cmd {
 	builder := contracts.New(path...)
 	for _, name := range params {
@@ -34,22 +30,7 @@ func noopWith(path []string, required bool, params []string) contracts.Cmd {
 
 func redactionHub(t *testing.T) *hub {
 	t.Helper()
-	reg := newRegistry(clitext.NewMessages())
-	cmds := []contracts.Cmd{
-		noopCommand([]string{nsEnv, "set"}, paramKey, paramValue),
-		noopCommand([]string{nsConfig, "set"}, paramKey, paramValue),
-		noopCommand([]string{"notes", "write"}, "path"),
-		optionalNoopCommand([]string{"agent", "create"}, "name", "mcp", "cmd"),
-		optionalNoopCommand([]string{nsSession, "create"}, "name", "clone", "cmd"),
-		optionalNoopCommand([]string{nsSession, "shell"}, "name", "cmd"),
-	}
-	for index := range cmds {
-		if err := reg.Add(cmds[index]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	mountApproveForTest(t, reg)
-	return &hub{reg: reg}
+	return &hub{reg: realRegistry(t)}
 }
 
 func shownFor(t *testing.T, h *hub, args ...string) string {
@@ -132,7 +113,7 @@ func TestSessionSwitchShowsItsCommand(t *testing.T) {
 
 func TestOtherVerbsKeepTheirSubject(t *testing.T) {
 	h := redactionHub(t)
-	if got := shownFor(t, h, "notes", "write", "--path", "a.md"); got != "notes write --path a.md" {
+	if got := shownFor(t, h, "set", "home", "--channel", "general"); got != "set home --channel general" {
 		t.Fatalf("displayed subject = %q, want the verb whole", got)
 	}
 }

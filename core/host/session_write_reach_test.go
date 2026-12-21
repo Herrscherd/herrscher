@@ -11,15 +11,9 @@ func TestSessionWriteVerbsAreOpenedToTheInterface(t *testing.T) {
 		cmd   contracts.Cmd
 		words []string
 	}{
-		"commit":             {mustCmd(sessionCommitVerb(nil, nil, nil)), []string{"session", "commit"}},
-		"push":               {mustCmd(sessionPushVerb(nil, nil, nil)), []string{"session", "push"}},
-		"revert":             {mustCmd(sessionRevertVerb(nil, nil, nil)), []string{"session", "revert"}},
-		"pr ready":           {mustCmd(sessionPRs{}.readyVerb()), []string{"session", "pr", "ready"}},
-		"pr resolve":         {mustCmd(sessionPRs{}.resolveVerb()), []string{"session", "pr", "resolve"}},
-		"pr comment-line":    {mustCmd(sessionPRs{}.commentLineVerb()), []string{"session", "pr", "comment-line"}},
-		"pr approve":         {mustCmd(sessionPRs{}.approveVerb()), []string{"session", "pr", "approve"}},
-		"pr request-changes": {mustCmd(sessionPRs{}.requestChangesVerb()), []string{"session", "pr", "request-changes"}},
-		"pr merge":           {mustCmd(sessionPRs{}.mergeVerb()), []string{"session", "pr", "merge"}},
+		"commit": {mustCmd(sessionCommitVerb(nil, nil, nil)), []string{"session", "commit"}},
+		"push":   {mustCmd(sessionPushVerb(nil, nil, nil)), []string{"session", "push"}},
+		"revert": {mustCmd(sessionRevertVerb(nil, nil, nil)), []string{"session", "revert"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -28,5 +22,22 @@ func TestSessionWriteVerbsAreOpenedToTheInterface(t *testing.T) {
 				t.Fatalf("contributions = %q, want native: the interface must reach session %s", got, name)
 			}
 		})
+	}
+}
+
+func TestSessionForgeWritesReachTheInterface(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, words := range [][]string{
+		{"session", "pr", "ready"},
+		{"session", "pr", "resolve"},
+		{"session", "pr", "comment-line"},
+		{"session", "pr", "approve"},
+		{"session", "pr", "request-changes"},
+		{"session", "pr", "merge"},
+	} {
+		facts, ok := reg.Index().Mounted(words)
+		if !ok || !facts.Reach.All() {
+			t.Fatalf("%v is not mounted for every interface: %+v", words, facts)
+		}
 	}
 }

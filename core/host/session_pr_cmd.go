@@ -118,6 +118,13 @@ type prCommentView struct {
 func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewLoop, sightings *prSightings) error {
 	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices, sightings)
 	prs.reviews = reviews
+	node, err := prs.forgeFamily()
+	if err != nil {
+		return err
+	}
+	if err := mountNative(reg, node); err != nil {
+		return err
+	}
 	return prs.addTo(reg)
 }
 
@@ -126,76 +133,9 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	{
-		var verbs cli.Declared
-		verbs.All(p.issueVerbs())
-		verbs.Add(p.openVerb())
-		verbs.Add(p.statusVerb())
-		verbs.Add(p.showVerb())
-		verbs.Add(p.checksVerb())
-		verbs.Add(p.commentsVerb())
-		verbs.Add(p.replyVerb())
-		verbs.Add(p.readyVerb())
-		verbs.Add(p.resolveVerb())
-		verbs.Add(p.commentLineVerb())
-		verbs.Add(p.endVerb(reg))
-		verbs.Add(p.approveVerb())
-		verbs.Add(p.requestChangesVerb())
-		verbs.Add(p.mergeVerb())
-		return verbs.AddTo(reg)
-	}
-}
-
-func (p sessionPRs) openVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPROpen).Bound(sessionPRForgeLimit).
-		Access(nsSession, contracts.LevelSend).
-		Help(clitext.CmdHelpSessionPROpen).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramTitle, clitext.CmdParamSessionPRTitle, true).
-		ValueParam(paramBody, clitext.CmdParamSessionPRBody, false).
-		ValueParam(paramBase, clitext.CmdParamSessionPRBase, false).
-		Param(paramDraft, clitext.CmdParamSessionPRDraft, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(p.openPR(ctx, input))
-		})
-}
-
-func (p sessionPRs) statusVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRStatus).Bound(sessionPRForgeLimit).Reads().
-		Help(clitext.CmdHelpSessionPRStatus).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(p.status)
-}
-
-func (p sessionPRs) showVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRShow).Bound(sessionPRForgeLimit).Reads().
-		Help(clitext.CmdHelpSessionPRShow).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(p.show)
-}
-
-func (p sessionPRs) checksVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRChecks).Bound(sessionPRForgeLimit).Reads().
-		Help(clitext.CmdHelpSessionPRChecks).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(p.checks)
-}
-
-func (p sessionPRs) commentsVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRComments).Bound(sessionPRForgeLimit).Reads().
-		Help(clitext.CmdHelpSessionPRComments).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(p.comments)
-}
-
-func (p sessionPRs) replyVerb() (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPR, verbPRReply).Bound(sessionPRForgeLimit).
-		Help(clitext.CmdHelpSessionPRReply).
-		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
-		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true).
-		Do(p.reply)
+	var verbs cli.Declared
+	verbs.Add(p.endVerb(reg))
+	return verbs.AddTo(reg)
 }
 
 func (p sessionPRs) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {

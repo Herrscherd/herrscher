@@ -189,7 +189,10 @@ func sessionRoleDecisions(reg *cli.Registry, cmd *contracts.Cmd) []string {
 	verb := strings.Join(cmd.Path, " ")
 	lines := make([]string, 0, len(roles))
 	for _, role := range roles {
-		ok, why := authz.Decide(authz.Request{Principal: sessionDecisionPrincipal(role), Path: cmd.Path, Access: reg.AccessOf(cmd.Path)}, role)
+		req := authz.RequestOf(reg.Index().Verb(cmd.Path))
+		req.Principal = sessionDecisionPrincipal(role)
+		req.Access = reg.AccessOf(cmd.Path)
+		ok, why := authz.Decide(req, role)
 		lines = append(lines, fmt.Sprintf("%s\t%s\t%t\t%d", verb, role, ok, why.Kind))
 	}
 	return lines

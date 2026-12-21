@@ -238,10 +238,10 @@ func TestReviewVerbsReachAnAgentOnItsOwnSessionOnly(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
 	reviews := [][]string{
 		{"session", "pr", "ready"},
-		{"session", "pr", "resolve"},
-		{"session", "pr", "comment-line"},
+		{"session", "pr", "resolve", "--thread", "t"},
+		{"session", "pr", "comment-line", "--path", "p", "--line", "1", "--body", "b"},
 	}
-	h := authzHub(t, st, reviews...)
+	h := authzHubOver(t, st, productionRegistry(t))
 	ctx := withSessionPrincipal(t.Context(), "revue")
 	for _, verb := range reviews {
 		own := append(append([]string{}, verb...), "--name", "revue")

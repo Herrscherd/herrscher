@@ -85,8 +85,10 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 			t.Fatalf("%s: declared %+v, want session at level %s", tc.name, declared, tc.level)
 		}
 		for _, role := range tc.roles {
-			principal := authz.Principal{ID: "chat:1"}
-			if ok, why := authz.Decide(authz.Request{Principal: principal, Path: tc.path, Access: declared}, role); !ok {
+			req := authz.RequestOf(reg.Index().Verb(tc.path))
+			req.Principal = authz.Principal{ID: "chat:1"}
+			req.Access = declared
+			if ok, why := authz.Decide(req, role); !ok {
 				t.Fatalf("%s: %s refused the declared level %s: %+v", tc.name, role, tc.level, why)
 			}
 		}
@@ -107,7 +109,11 @@ func TestAHostTypeRefusesTheLevelAboveItsDeclarationToTheRolesThatHoldIt(t *test
 		}
 		superior := &contracts.Access{Resource: declared.Resource, Level: contracts.LevelAdmin}
 		for _, role := range []authz.Holder{authz.Human(authz.RoleMember), authz.Agent()} {
-			if ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: path, Access: superior}, role); ok || why.Kind != authz.RefusalNoLevel {
+			req := authz.RequestOf(reg.Index().Verb(path))
+			req.Principal = authz.Principal{ID: "chat:1"}
+			req.Access = superior
+			req.Rule.Level = contracts.LevelAdmin
+			if ok, why := authz.Decide(req, role); ok || why.Kind != authz.RefusalNoLevel {
 				t.Fatalf("%s: %s ran at administer: ok=%v %+v", name, role, ok, why)
 			}
 		}

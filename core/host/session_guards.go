@@ -137,9 +137,9 @@ func (h *hub) operatorChannel() operatorChannel {
 			return h.sessions.postToOperator(ctx, session, notice, abandonedWait{}, ledger)
 		},
 		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
-		tell: func(_ context.Context, session string, notice contracts.Notice) {
+		tell: func(ctx context.Context, session string, notice contracts.Notice) {
 			if h.sessions != nil {
-				h.sessions.tellGateways(session, notice)
+				h.sessions.tellGateways(ctx, session, notice)
 			}
 		},
 	}

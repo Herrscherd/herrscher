@@ -67,7 +67,7 @@ func (d *sessionDriver) heldRelay(ctx context.Context, relay relayedEvent) bool 
 }
 
 func (d *sessionDriver) holdAndEmitState(ctx context.Context, relay relayedEvent) {
-	d.holdRelay(relay)
+	d.holdRelay(ctx, relay)
 	state, ok, err := stateOnly(relay.event)
 	if err != nil {
 		d.noticeLog.Warn("state of a held event not sent, its payload does not decode", keySession, d.name, "event", relay.event.T, "err", err)
@@ -111,12 +111,12 @@ func stateOnly(event contracts.Event) (contracts.Event, bool, error) {
 	return event, true, nil
 }
 
-func (d *sessionDriver) holdRelay(relay relayedEvent) {
+func (d *sessionDriver) holdRelay(ctx context.Context, relay relayedEvent) {
 	d.held.mu.Lock()
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held event arrived after the session stopped, not sent", keySession, d.name, "event", relay.event.T)
-		d.countAfterStop(relay.index, relay.gateway, unreadCount(relay))
+		d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
 		return
 	}
 	if d.held.stopped {
@@ -135,12 +135,12 @@ func (d *sessionDriver) holdRelay(relay relayedEvent) {
 	d.held.mu.Unlock()
 }
 
-func (d *sessionDriver) holdNotice(delivery noticeDelivery) {
+func (d *sessionDriver) holdNotice(ctx context.Context, delivery noticeDelivery) {
 	d.held.mu.Lock()
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held notice arrived after the session stopped, not sent", keySession, d.name, "code", delivery.notice.Code)
-		d.countAfterStop(delivery.index, delivery.gateway, 1)
+		d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
 		return
 	}
 	if d.held.stopped {
@@ -199,7 +199,7 @@ func (d *sessionDriver) armReleaseLocked() {
 	d.quiet.arm(d.releaseHeld)
 }
 
-func (d *sessionDriver) stopHeld() {
+func (d *sessionDriver) stopHeld(ctx context.Context) {
 	d.held.mu.Lock()
 	d.held.stopped = true
 	d.held.mu.Unlock()
@@ -222,11 +222,11 @@ func (d *sessionDriver) stopHeld() {
 	d.held.items, d.held.lost, d.held.cut = nil, nil, nil
 	d.held.mu.Unlock()
 	for index, loss := range losses {
-		d.emitLoss(index, loss.gateway, loss.count)
+		d.emitLoss(ctx, index, loss.gateway, loss.count)
 	}
 }
 
-func (d *sessionDriver) queueRelay(relay relayedEvent) (queued, closed bool) {
+func (d *sessionDriver) queueRelay(relay relayedEvent) (bool, bool) {
 	d.held.mu.Lock()
 	defer d.held.mu.Unlock()
 	if d.held.closed {
@@ -240,7 +240,7 @@ func (d *sessionDriver) queueRelay(relay relayedEvent) (queued, closed bool) {
 	}
 }
 
-func (d *sessionDriver) offerNotice(delivery noticeDelivery) (queued, closed bool) {
+func (d *sessionDriver) offerNotice(delivery noticeDelivery) (bool, bool) {
 	d.held.mu.Lock()
 	defer d.held.mu.Unlock()
 	if d.held.closed {
@@ -254,11 +254,11 @@ func (d *sessionDriver) offerNotice(delivery noticeDelivery) (queued, closed boo
 	}
 }
 
-func (d *sessionDriver) countAfterStop(index int, gateway contracts.GatewaySet, count int) {
+func (d *sessionDriver) countAfterStop(ctx context.Context, index int, gateway contracts.GatewaySet, count int) {
 	if count == 0 || gateway.Gateway == nil {
 		return
 	}
-	d.emitLoss(index, gateway, count)
+	d.emitLoss(ctx, index, gateway, count)
 }
 
 func (d *sessionDriver) countUnread() {
@@ -290,13 +290,13 @@ func unreadCount(relay relayedEvent) int {
 	return 0
 }
 
-func (d *sessionDriver) emitLoss(index int, gateway contracts.GatewaySet, count int) {
+func (d *sessionDriver) emitLoss(ctx context.Context, index int, gateway contracts.GatewaySet, count int) {
 	if gateway.Gateway == nil {
 		d.noticeLog.Warn("held notices lost at the session stop, no gateway to tell", keySession, d.name, "count", count)
 		return
 	}
 	event := d.stamp(heldLossEvent(count))
-	ctx, cancel := context.WithTimeout(context.Background(), atStopEmitWait)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), atStopEmitWait)
 	defer cancel()
 	done := make(chan struct{})
 	go func() {
@@ -381,6 +381,11 @@ func (d *sessionDriver) releaseGateway(done <-chan struct{}, group []heldItem, p
 func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time, done <-chan struct{}) bool {
 	select {
 	case <-done:
+		return false
+	default:
+	}
+	select {
+	case <-deadline:
 		return false
 	default:
 	}

@@ -334,7 +334,7 @@ func TestNoticeIsDeliveredWhenTheParentContextIsCancelledDuringANotify(t *testin
 	parent, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go d.deliverNotices(parent)
-	d.notifyGateways(contracts.Notice{Code: contracts.CodeCompacted}, nil)
+	d.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
 	select {
 	case <-gateway.entered:
 	case <-time.After(2 * time.Second):
@@ -355,7 +355,7 @@ func TestNoticesReachTheGatewayInTheOrderTheyWereRaised(t *testing.T) {
 	go d.deliverNotices(ctx)
 	codes := []contracts.Code{contracts.CodeCompacted, contracts.CodeCompactUnavailable, contracts.Code(99)}
 	for _, code := range codes {
-		d.notifyGateways(contracts.Notice{Code: code}, nil)
+		d.notifyGateways(t.Context(), contracts.Notice{Code: code}, nil)
 	}
 	for _, code := range codes {
 		if got := awaitNotice(t, gateway); got.notice.Code != code {

@@ -206,13 +206,13 @@ func (t *sessionTable) SeedFrom(session, task string, sender handoffSender) bool
 	return driver.SeedFrom(task, sender)
 }
 
-func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
+func (t *sessionTable) Notify(ctx context.Context, session string, notice contracts.Notice) bool {
 	t.notices.notice(session, notice)
 	driver := t.lookup(session)
 	if driver == nil {
 		return false
 	}
-	driver.tellAllGateways(notice)
+	driver.tellAllGateways(ctx, notice)
 	return true
 }
 
@@ -284,21 +284,21 @@ func pendingRecordsOf(targets []operatorTarget, abandon abandonedWait) []operato
 	return pending
 }
 
-func (t *sessionTable) remindApproval(session, approvalID string) {
+func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID string) {
 	if driver := t.approvalDriver(session); driver != nil {
-		driver.remindApproval(approvalID)
+		driver.remindApproval(ctx, approvalID)
 	}
 }
 
-func (t *sessionTable) tellGateways(session string, notice contracts.Notice) {
+func (t *sessionTable) tellGateways(ctx context.Context, session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		driver.tellAllGateways(notice)
+		driver.tellAllGateways(ctx, notice)
 	}
 }
 
-func (t *sessionTable) relayToGateways(session string, event contracts.Event) {
+func (t *sessionTable) relayToGateways(ctx context.Context, session string, event contracts.Event) {
 	if driver := t.lookup(session); driver != nil {
-		driver.relayToGateways(event)
+		driver.relayToGateways(ctx, event)
 	}
 }
 
@@ -308,14 +308,14 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		return func(context.Context) {}
 	}
 	if abandon.Code == 0 {
-		driver.tellAllGateways(notice)
+		driver.tellAllGateways(ctx, notice)
 		return func(context.Context) {}
 	}
 	gateways := driver.noticeGateways()
 	reserved, err := ledger.reserve(driver.gatewayRecords(gateways, abandon))
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
-		driver.tellAllGateways(notice)
+		driver.tellAllGateways(ctx, notice)
 		return func(context.Context) {}
 	}
 	var posts []operatorPost

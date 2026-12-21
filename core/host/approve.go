@@ -268,7 +268,7 @@ func decideApproval(ctx context.Context, approvals *approvalTable, sessions *ses
 	askApprovalOn(octx, sessions, session, pending.id, req, pending.deadline)
 	cancel()
 
-	verdict, refused := approvals.awaitVerdict(ctx, pending, wait, func() { sessions.remindApproval(session, pending.id) })
+	verdict, refused := approvals.awaitVerdict(ctx, pending, wait, func() { sessions.remindApproval(ctx, session, pending.id) })
 	if buffered, ok := closeApproval(approvals, pending); ok {
 		verdict, refused = buffered, denial{}
 	}

@@ -235,7 +235,7 @@ func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, e
 		return live
 	}
 	if event.T == eventwire.EventBackendNotice {
-		d.notifyBackendNotice(event)
+		d.notifyBackendNotice(ctx, event)
 		return live
 	}
 	d.fanOut(ctx, event)

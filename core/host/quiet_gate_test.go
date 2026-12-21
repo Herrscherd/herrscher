@@ -109,7 +109,7 @@ func quietDriver(t *testing.T, window state.QuietHours, gateway contracts.Gatewa
 func TestQuietWindowHoldsSessionNoticesOnTheGateway(t *testing.T) {
 	table, driver := quietDriver(t, windowAroundNoon(), newNoticeGateway())
 
-	table.Notify("s1", accountNotice())
+	table.Notify(t.Context(), "s1", accountNotice())
 	if held := len(driver.notices); held != 0 {
 		t.Fatalf("%d notices queued for the gateway during the quiet window, want none", held)
 	}
@@ -118,7 +118,7 @@ func TestQuietWindowHoldsSessionNoticesOnTheGateway(t *testing.T) {
 func TestQuietWindowLetsSessionNoticesThroughOutsideIt(t *testing.T) {
 	table, driver := quietDriver(t, windowAfterNoon(), newNoticeGateway())
 
-	table.Notify("s1", accountNotice())
+	table.Notify(t.Context(), "s1", accountNotice())
 	if queued := len(driver.notices); queued != 1 {
 		t.Fatalf("%d notices queued outside the quiet window, want one", queued)
 	}
@@ -127,7 +127,7 @@ func TestQuietWindowLetsSessionNoticesThroughOutsideIt(t *testing.T) {
 func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), newNoticeGateway())
 
-	driver.notifyBackendNotice(contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
+	driver.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
 	if held := len(driver.notices); held != 0 {
 		t.Fatalf("%d backend notices queued during the quiet window, want none", held)
 	}
@@ -136,7 +136,7 @@ func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 func TestQuietWindowHoldsCompactionNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	set := driver.queueNotice(0, contracts.GatewaySet{Gateway: gateway}, accountNotice(), nil)
+	set := driver.queueNotice(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, accountNotice(), nil)
 	if set != noticeHeld {
 		t.Fatalf("a compaction notice during the quiet window is %v, want held", set)
 	}
@@ -150,7 +150,7 @@ func TestQuietWindowHoldsRelayedNoticesOnTheGateway(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
 
-	driver.relayToGateways(contracts.Event{T: eventwire.EventProject, Notice: &notice})
+	driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
 	driver.relayEvent(t.Context(), <-driver.relays)
 	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
 		t.Fatalf("during the quiet window the gateway got %+v, want the state without the notice", gateway.events)

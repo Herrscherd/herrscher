@@ -452,8 +452,7 @@ func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 }
 
 func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnectionVerbs(t *testing.T) {
-	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{nsConnection, "list"}, []string{"session", "list"})
+	h := authzHubOver(t, authzState(t, nil, nil), productionRegistry(t))
 	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
 	if _, err := h.authorize(gateway, []string{nsConnection, "list"}); err == nil {
 		t.Fatal("with no role table a gateway account must not run a connection verb")
@@ -620,7 +619,7 @@ func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error)
 }
 
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
-	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{nsConnection, "list"})
+	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
 	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
 }
 
@@ -632,18 +631,9 @@ func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
 }
 
 func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
-	cases := []struct {
-		argv []string
-		want error
-	}{
-		{[]string{nsConnection, "list"}, errConnectionNeedsOperator},
-	}
-	for _, tc := range cases {
-		st := authzState(t, nil, nil)
-		h := authzHub(t, st, tc.argv)
-		_, err := h.authorize(context.Background(), tc.argv)
-		if !errors.Is(err, tc.want) {
-			t.Fatalf("%v with no identity: err = %v, want %v", tc.argv, err, tc.want)
-		}
+	h := authzHubOver(t, authzState(t, nil, nil), productionRegistry(t))
+	_, err := h.authorize(context.Background(), []string{nsConnection, "list"})
+	if !errors.Is(err, errConnectionNeedsOperator) {
+		t.Fatalf("connection list with no identity: err = %v, want %v", err, errConnectionNeedsOperator)
 	}
 }

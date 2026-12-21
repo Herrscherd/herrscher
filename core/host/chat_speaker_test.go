@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -20,6 +21,13 @@ import (
 func chatHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	t.Helper()
 	h := authzHub(t, st, verbs...)
+	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	return h
+}
+
+func chatHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
+	t.Helper()
+	h := authzHubOver(t, st, reg)
 	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	return h
 }

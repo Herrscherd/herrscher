@@ -80,7 +80,7 @@ func connectionRightHub(t *testing.T, store *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	relay := shareTestRelay(t, shareTestConnection)
-	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), store, connectionTestCatalog(t, ""), relay, nil); err != nil {
+	if err := addConnectionFamilyForTest(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), store, connectionTestCatalog(t, ""), relay); err != nil {
 		t.Fatal(err)
 	}
 	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: store, reg: reg, live: make(map[string]liveSession)})

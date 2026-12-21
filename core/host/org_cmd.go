@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -38,12 +37,6 @@ var (
 	errOrgMemberOperand    = localized.NewSentinel(clitext.HostFaultOrgMemberOperand, "herrscher: name the member to remove, by identifier, after the organisation")
 	errConnectionMoveRight = localized.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
 )
-
-func addConnectionMoveCommand(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) error {
-	var verbs cli.Declared
-	verbs.Add(connectionMoveVerb(messages, cliMessages, lang, store, relay))
-	return verbs.AddTo(reg)
-}
 
 func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	name, err := orgNameOf(messages, in)
@@ -199,15 +192,6 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 		return errConnectionMoveRight
 	}
 	return nil
-}
-
-func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) (contracts.Cmd, error) {
-	return contracts.New(nsConnection, verbConnMove).Access(nsConnection, contracts.LevelWrite).
-		Help(clitext.CmdHelpConnectionMove).
-		ValueParam(orgToParam, clitext.CmdParamConnectionTo, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(moveConnection(ctx, messages, cliMessages, lang(), store, relay, in))
-		})
 }
 
 func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {

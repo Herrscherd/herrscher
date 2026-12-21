@@ -73,7 +73,7 @@ func TestEveryVaultLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.
 	reg := productionRegistry(t)
 	for _, leaf := range vaultLeaves() {
 		want := commandRoute{daemon: contracts.DaemonNone, writes: leaf.writes}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, leaf.path)); routing != want {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, leaf.path)); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}
 	}

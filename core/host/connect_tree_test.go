@@ -44,7 +44,8 @@ func TestASessionAndAStewardRunConnectStatusDirectly(t *testing.T) {
 
 func TestConnectStatusIsAnUnlockedReadRunWhereItIsCalled(t *testing.T) {
 	reg := productionRegistry(t)
-	routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, connectStatusPath()))
+	cmd := mountedLeaf(t, reg, connectStatusPath())
+	routing := commandRouteOf(reg.Index(), cmd.Path, cmd.ReadOnly)
 	if routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 		t.Fatalf("connect status routed as %+v, want an unlocked read run where it is called", routing)
 	}

@@ -74,6 +74,12 @@ type operatorPostLedger struct {
 	write   func(path string, raw []byte, mode os.FileMode) error
 	visible bool
 	notice  noticeKey
+	quiet   noticeGate
+}
+
+func (l *operatorPostLedger) withQuiet(quiet noticeGate) *operatorPostLedger {
+	l.quiet = quiet
+	return l
 }
 
 func newOperatorPostLedger(dir string) *operatorPostLedger {
@@ -266,7 +272,7 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps, 
 			settled = append(settled, record.Token)
 			continue
 		}
-		outcome := leftSettled(ctx, gateways, record, abandoned)
+		outcome := leftSettled(ctx, gateways, record, abandoned, l.quiet)
 		if outcome.settled {
 			settled = append(settled, record.Token)
 			continue
@@ -374,7 +380,7 @@ func recountRefusal(record operatorPostRecord, remainders map[string]leftOutcome
 	return record, true
 }
 
-func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) leftOutcome {
+func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool, quiet noticeGate) leftOutcome {
 	withdrawn, withdrawable := record.Withdrawn, true
 	if !withdrawn {
 		withdrawn, withdrawable = withdrawLeftPost(ctx, gateways, record)
@@ -383,7 +389,7 @@ func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord
 		return leftOutcome{settled: withdrawn, withdrawn: withdrawn}
 	}
 	key := abandonKey{gateway: record.Gateway, conversation: record.Conversation, wait: record.Abandon.ID}
-	posted := abandoned[key] || abandonLeftPost(ctx, gateways, record)
+	posted := abandoned[key] || abandonLeftPost(ctx, gateways, record, quiet)
 	if posted {
 		abandoned[key] = true
 	}
@@ -393,13 +399,16 @@ func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord
 	return leftOutcome{disarm: posted}
 }
 
-func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {
+func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord, quiet noticeGate) bool {
+	notice := contracts.Notice{Code: record.Abandon.Code}
+	if quiet.holds(notice, false) {
+		return true
+	}
 	for _, gateway := range gateways {
 		if gateway.Gateway == nil || gateway.Gateway.Manifest().Kind != record.Gateway {
 			continue
 		}
 		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
-		notice := contracts.Notice{Code: record.Abandon.Code}
 		var err error
 		if poster, private := contracts.OperatorPosterOf(gateway.Gateway); private {
 			_, err = poster.PostNoticeForOperator(ctx, conv, record.Abandon.Lang, notice)

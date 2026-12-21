@@ -93,7 +93,7 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 	table := &sessionTable{m: map[string]*sessionDriver{"demo": d}}
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet}
 
-	table.relayToGateways("demo", contracts.Event{T: eventwire.EventProject, Project: "lib", Notice: &notice})
+	table.relayToGateways(t.Context(), "demo", contracts.Event{T: eventwire.EventProject, Project: "lib", Notice: &notice})
 	drainRelays(d)
 
 	for name, gateway := range map[string]*projectRoutedGateway{"first": first, "second": second} {
@@ -120,7 +120,7 @@ func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.
 	}, nil, nil, io.Discard)
 	d.saidElsewhere = true
 
-	d.relayToGateways(contracts.Event{T: eventwire.EventProject, Project: "lib"})
+	d.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
 	drainRelays(d)
 
 	if len(gateway.events) != 1 || gateway.events[0].T != eventwire.EventProject {
@@ -133,7 +133,7 @@ func TestProjectChangeOfASessionWithoutALiveDriverReachesNoGateway(t *testing.T)
 	var socket []contracts.Event
 	notices := &sessionNotices{}
 	notices.bind(func(_ string, event contracts.Event) { socket = append(socket, event) })
-	changes := projectChanges{notices: notices, tell: table.tellGateways, relay: table.relayToGateways}
+	changes := projectChanges{notices: notices, tell: func(session string, notice contracts.Notice) { table.tellGateways(t.Context(), session, notice) }, relay: func(session string, event contracts.Event) { table.relayToGateways(t.Context(), session, event) }}
 
 	changes.ProjectChanged("ghost", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
 

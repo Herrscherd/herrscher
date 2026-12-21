@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -148,6 +149,14 @@ func (v *connectorVerbs) warnStuck(notices *noticeSlot, sessions []string, key n
 	}
 }
 
+func reportUnheardConnectorNotice(log *slog.Logger, heldByWindow bool, family, instance, key string) {
+	if heldByWindow {
+		log.Debug("connector notice held by the quiet window", "family", family, "instance", instance, "key", key)
+		return
+	}
+	log.Warn("connector notice held back, the operator was not reached", "family", family, "instance", instance, "key", key)
+}
+
 func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notices *noticeSlot, sessions func() []string, gateways func() []Deps) {
 	if c == nil {
 		return
@@ -158,11 +167,12 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 			verbs.service.RunNotifies(ctx,
 				func(instance string, notice contracts.OperatorNotice) bool {
 					delivered, err := verbs.deliverNotice(ctx, notices, instance, sessions(), notice, gateways)
-					if err != nil {
+					heldByWindow := errors.Is(err, errHeldByQuietWindow)
+					if err != nil && !heldByWindow {
 						log.Warn("connector notice post reported an error", "family", verbs.family, "instance", instance, "key", notice.Key, "err", err)
 					}
 					if !delivered {
-						log.Warn("connector notice held back, the operator was not reached", "family", verbs.family, "instance", instance, "key", notice.Key)
+						reportUnheardConnectorNotice(log, heldByWindow, verbs.family, instance, notice.Key)
 					}
 					return delivered
 				},

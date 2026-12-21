@@ -439,6 +439,7 @@ func goldenTerminalFamilies() []string {
 }
 
 func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
+	routing := commandRouteOf(reg.Index(), path, false)
 	seedLocal := len(path) > 1 && forwardedLocally()[path[1]]
 	owned := "-"
 	for _, prefix := range daemonOwned() {
@@ -451,13 +452,25 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon_only=%t\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
-		key, seedLocal, daemonOnly()[key], stateLockedLocally()[key], owned, sessionArg, notASessionArgs()[key],
-		goldenLocalRefusal(path, true), goldenLocalRefusal(path, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
+	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, seedLocal, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg, notASessionArgs()[key],
+		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
 }
 
-func goldenLocalRefusal(path []string, ownsState bool) string {
-	err := localRunRefusal(nativeRoute(path, false), ownsState)
+func goldenDaemonName(daemon contracts.Daemon) string {
+	names := map[contracts.Daemon]string{
+		contracts.DaemonNone:      "none",
+		contracts.DaemonIfRunning: "if-running",
+		contracts.DaemonRequired:  "required",
+	}
+	if name, ok := names[daemon]; ok {
+		return name
+	}
+	return "unknown"
+}
+
+func goldenLocalRefusal(routing commandRoute, ownsState bool) string {
+	err := localRunRefusal(routing, ownsState)
 	switch {
 	case err == nil:
 		return "-"

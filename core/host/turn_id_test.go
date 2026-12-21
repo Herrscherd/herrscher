@@ -96,8 +96,8 @@ func TestEveryReplyFanOutCarriesItsTurnID(t *testing.T) {
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
 
 	ctx := context.Background()
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "en cours"}, outbox.Frame{})
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "fin", Done: true}, outbox.Frame{})
+	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "en cours"}, outbox.Frame{}, false)
+	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "fin", Done: true}, outbox.Frame{}, false)
 
 	sinks := map[string][]contracts.Event{
 		"tap":    tapped,

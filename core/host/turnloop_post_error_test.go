@@ -81,7 +81,11 @@ func TestAnIdentifierReturnedWithAnErrorIsNeverAcknowledged(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
-	if _, landed := driver.postForOperator(t.Context(), contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, "link")}}, abandonedWait{}, targets); landed {
+	_, landed, err := driver.postForOperator(t.Context(), contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, "link")}}, abandonedWait{}, targets)
+	if err != nil {
+		t.Fatalf("postForOperator: %v", err)
+	}
+	if landed {
 		t.Fatal("postForOperator reported a landed post for an identifier returned with an error, want none")
 	}
 }
@@ -90,7 +94,10 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnOnAbandon(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
-	posts, _ := driver.postForOperator(t.Context(), contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, "link")}}, abandonedWait{}, targets)
+	posts, _, err := driver.postForOperator(t.Context(), contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, "link")}}, abandonedWait{}, targets)
+	if err != nil {
+		t.Fatalf("postForOperator: %v", err)
+	}
 	driver.withdrawForOperator(t.Context(), posts)
 	if !slices.Contains(gateway.withdrawn, "message-1") {
 		t.Fatalf("withdrawn %v, want message-1 withdrawn on abandon", gateway.withdrawn)
@@ -106,7 +113,10 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reserve: %v", err)
 	}
-	posts, _ := driver.postForOperator(t.Context(), contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, "link")}}, abandonedWait{}, targets)
+	posts, _, err := driver.postForOperator(t.Context(), contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, "link")}}, abandonedWait{}, targets)
+	if err != nil {
+		t.Fatalf("postForOperator: %v", err)
+	}
 	if err := ledger.settle(reserved, posts); err != nil {
 		t.Fatalf("settle: %v", err)
 	}

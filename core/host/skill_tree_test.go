@@ -25,7 +25,7 @@ func TestAViewerRunsTheMountedSkillListAndWritesNothing(t *testing.T) {
 	if _, err := h.authorize(viewer, []string{"session", "send"}); err == nil {
 		t.Fatal("a viewer sent into a session through the hub")
 	}
-	if route := commandRouteOf(reg.Index(), mountedLeaf(t, reg, listPath)); route.writes {
+	if route := mountedRouteOf(reg, mountedLeaf(t, reg, listPath)); route.writes {
 		t.Fatalf("skill list routed as a write: %+v", route)
 	}
 }

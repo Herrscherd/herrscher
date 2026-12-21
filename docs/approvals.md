@@ -231,8 +231,8 @@ behalf: only you run it.
 
 ## Who may change the approvals
 
-`approve allow`, `approve deny`, `approve rule`, `approve mode` and `approve defaults`
-go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
+`approve allow`, `approve deny`, `approve rule`, `approve mode`, `approve defaults` and
+`approve quiet` go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
 (`core/host/cmdsocket_remote.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
@@ -245,9 +245,64 @@ daemon's user account is the operator, as far as the daemon can tell.
 An `approve rule` that names no rule writes nothing and is refused before any
 question: the rules are listed with `approve rules`.
 
-`approve defaults` is refused to every session, steward and agent alike: the
-defaults it writes decide for every session that comes after, so only the
-operator's socket changes them. The approval wait is bounded to 1 minute at least
+`approve quiet` sets the do-not-disturb window and the approval reminder. It is
+refused to every session, steward and agent alike: its node in the command tree
+sets `SessionNever` for them, as `approve defaults` does.
+`--from HH:MM --to HH:MM` sets a daily window in the daemon's zone (a window that
+starts after it ends runs over midnight), `--from off` clears it, and `--remind`
+sets how long an approval may wait unanswered before its session's gateways are
+reminded once, with the `CodeApprovalReminder` notice (`Name` and `Approval`): `2m` by default, `0` to turn the reminder off, and between `10s`
+and the 13 minutes 30 seconds ceiling otherwise. `--json` answers the settings in
+force, with `quiet_active` telling whether the window holds now.
+
+During the window the daemon holds every notice it would send to a gateway. The
+rule is checked at each send: the account notices of new sessions, the project and
+turn notices of a session, the backend and compaction notices, the events that
+carry a notice toward a gateway, the posts a session makes to the operator (a
+connector's notice, the turn notice recorded after a restart), and the re-post of
+an abandoned turn after a restart. A notice that is held is not sent. A connector's
+notice is the one exception to dropping: the connector retries a notice it could not
+deliver, so it reaches the operator once the window ends. Three kinds are never
+held: the sign-in requests of an MCP server or a connector, including the link of a
+connection that could not be withdrawn, the approval asks, and the approval reminder.
+The reminder is relayed to the gateways of its session even inside the window.
+
+When a session stops, the notices it still holds are not dropped silently. The
+daemon counts them for each gateway and sends that gateway one
+`CodeHeldNoticesLost` notice with the count. A count with no gateway recorded for
+it gets only a log line. Each report waits at most two seconds for its gateway, but a
+gateway whose `Emit` is blocked cannot be interrupted, so that call may outlive the two
+seconds. A notice that reaches the daemon after the session stopped is not held and is
+not sent: the daemon logs a warning that names its code or event and counts it for its
+gateway in the same `CodeHeldNoticesLost` report, so no notice vanishes without a trace.
+
+The events socket is never held. Its events are read by the command-line client
+and by the desktop interface on the same machine, which show them on screen, and by
+no messaging gateway: the gateways receive notices in-process, through their own
+send calls, and those are the calls the window holds.
+
+Every text the host writes or forwards as a status also stays in the window: a
+turn's budget refusal, a member who left, a compaction that had no effect, a pause,
+a compaction's progress detail, a compaction failure (sent to gateways as a bare
+failure, without its reason), and the lines that say a file was refused or not sent
+(a status, or appended to a reply). The reply itself is still sent, without those
+lines. What passes during the window is the agent's own reply and its bridge events
+(answer chunks, thinking, tool calls), the three exempt families, the abandoned-turn
+state event, and the text of what the operator or another person wrote.
+
+`env request` is published on the events socket and never sent to a gateway, so the
+window never holds it.
+
+The approval reminder and the window are settings of the operator's socket. An
+approved agent shell reaches that socket as the local principal, so it can run
+`approve quiet` as it can run `approve defaults`: the do-not-disturb window and the
+reminder delay are not protected from an agent that the operator approved to run
+shell commands. This is the same trust model as the other approval settings, and
+the code does not change it.
+
+`approve defaults` is refused to every session, steward and agent alike: its node
+in the command tree sets `SessionNever` for them. The defaults it writes decide for
+every session that comes after, so only the operator's socket changes them. The approval wait is bounded to 1 minute at least
 and 13 minutes 30 seconds at most. That ceiling, reported as `wait_max` in the JSON
 answer, is the effective common ceiling: the minimum of the bridge path and the hook
 path, each of which leaves room for its own answer before the vendor kills the hook

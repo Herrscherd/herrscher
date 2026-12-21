@@ -91,7 +91,7 @@ func TestSessionCINoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) 
 	table := &sessionTable{notices: recorder.sink()}
 	notice := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", "checks")}}
 
-	table.Notify(testSession, notice)
+	table.Notify(t.Context(), testSession, notice)
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeUnexpected)
 }

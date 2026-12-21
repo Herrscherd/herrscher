@@ -60,7 +60,7 @@ func TestAViewerReadsTheMountedProjectsAndWritesNothing(t *testing.T) {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); routing.writes || routing.daemon != contracts.DaemonIfRunning {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); routing.writes || routing.daemon != contracts.DaemonIfRunning {
 			t.Fatalf("%v routed as %+v, want a read the running daemon decides", args[:2], routing)
 		}
 	}
@@ -78,7 +78,7 @@ func TestAViewerJoinsAProjectThroughTheMountedLeaf(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), projectJoin()); err != nil {
 		t.Fatalf("a viewer was refused project join through the hub: %v", err)
 	}
-	if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, projectJoin()[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning {
+	if routing := mountedRouteOf(reg, mountedLeaf(t, reg, projectJoin()[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning {
 		t.Fatalf("project join routed as %+v, want a write the running daemon decides", routing)
 	}
 }
@@ -100,7 +100,7 @@ func TestAMemberChangesAProjectButOnlyAnOperatorCreatesOneOrMovesItsRepositories
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err != nil {
 			t.Fatalf("an operator was refused %v through the hub: %v", args[:2], err)
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning {
 			t.Fatalf("%v routed as %+v, want a write the running daemon decides", args[:2], routing)
 		}
 	}

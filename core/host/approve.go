@@ -82,6 +82,10 @@ func (a approvalAnswer) decision() approval.Decision {
 	return approval.Allow
 }
 
+type notificationSettings interface {
+	Notifications() state.Notifications
+}
+
 type approvalRules interface {
 	AddApprovalRuleFrom(rendered, origin string) error
 }
@@ -102,15 +106,16 @@ type PendingApproval struct {
 }
 
 type approvalTable struct {
-	mu       sync.Mutex
-	m        map[string]*pendingApproval
-	judge    riskJudge
-	rules    approvalRules
-	ledger   approvalLedger
-	warn     io.Writer
-	messages *hostMessages
-	lang     languageSource
-	reg      *cli.Registry
+	mu            sync.Mutex
+	m             map[string]*pendingApproval
+	judge         riskJudge
+	rules         approvalRules
+	ledger        approvalLedger
+	notifications notificationSettings
+	warn          io.Writer
+	messages      *hostMessages
+	lang          languageSource
+	reg           *cli.Registry
 }
 
 func newApprovalTable(warn io.Writer, reg *cli.Registry) *approvalTable {
@@ -127,6 +132,11 @@ func newApprovalTable(warn io.Writer, reg *cli.Registry) *approvalTable {
 
 func (t *approvalTable) withRules(rules approvalRules) *approvalTable {
 	t.rules = rules
+	return t
+}
+
+func (t *approvalTable) withNotifications(settings notificationSettings) *approvalTable {
+	t.notifications = settings
 	return t
 }
 
@@ -258,7 +268,7 @@ func decideApproval(ctx context.Context, approvals *approvalTable, sessions *ses
 	askApprovalOn(octx, sessions, session, pending.id, req, pending.deadline)
 	cancel()
 
-	verdict, refused := approvals.awaitVerdict(ctx, pending, wait)
+	verdict, refused := approvals.awaitVerdict(ctx, pending, wait, func() { sessions.remindApproval(ctx, session, pending.id) })
 	if buffered, ok := closeApproval(approvals, pending); ok {
 		verdict, refused = buffered, denial{}
 	}
@@ -275,15 +285,40 @@ func decideApproval(ctx context.Context, approvals *approvalTable, sessions *ses
 	return approval.Allow, denial{}
 }
 
-func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApproval, wait time.Duration) (approvalVerdict, denial) {
-	select {
-	case verdict := <-pending.answer:
-		return verdict, denial{}
-	case <-time.After(wait):
-		return approvalVerdict{closed: approvalExpired}, denial{key: msgApprovalTimeout, params: map[string]any{"Wait": humanWait(wait)}}
-	case <-ctx.Done():
-		return approvalVerdict{closed: approvalEnded}, denial{key: msgApprovalEnded}
+func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApproval, wait time.Duration, remind func()) (approvalVerdict, denial) {
+	expiry := time.NewTimer(wait)
+	defer expiry.Stop()
+	var reminder <-chan time.Time
+	if after := t.reminderAfter(); after > 0 && remind != nil {
+		timer := time.NewTimer(after)
+		defer timer.Stop()
+		reminder = timer.C
 	}
+	for {
+		select {
+		case verdict := <-pending.answer:
+			return verdict, denial{}
+		case <-reminder:
+			reminder = nil
+			select {
+			case verdict := <-pending.answer:
+				return verdict, denial{}
+			default:
+			}
+			remind()
+		case <-expiry.C:
+			return approvalVerdict{closed: approvalExpired}, denial{key: msgApprovalTimeout, params: map[string]any{"Wait": humanWait(wait)}}
+		case <-ctx.Done():
+			return approvalVerdict{closed: approvalEnded}, denial{key: msgApprovalEnded}
+		}
+	}
+}
+
+func (t *approvalTable) reminderAfter() time.Duration {
+	if t.notifications == nil {
+		return 0
+	}
+	return t.notifications.Notifications().Remind
 }
 
 func humanWait(wait time.Duration) string {

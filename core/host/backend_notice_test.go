@@ -48,7 +48,7 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	defer cancel()
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	go d.deliverNotices(ctx)
-	d.notifyBackendNotice(contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	awaitCall(t, gateway.calls)
 	drainNotices(t, d)
 	select {
@@ -64,7 +64,7 @@ func TestABackendNoticeWithANonNumericCodeIsNotDelivered(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 		go d.deliverNotices(ctx)
-		d.notifyBackendNotice(contracts.Event{T: eventwire.EventBackendNotice, Value: value})
+		d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: value})
 		expectNoNotice(t, gateway, d)
 		cancel()
 	}

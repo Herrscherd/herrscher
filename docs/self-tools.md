@@ -120,8 +120,8 @@ The daemon decides each call under the role of the session, as it decides the
   `PASSWORD`, `PASSWD`, `PASS`, `PAT`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`
   or `URL`. `env set` and `env unset` on any other variable are refused before any
   question, so no value reaches a gateway and no secret is erased. The session asks for it with
-  `env request --key <name> [--reason …]`, which posts the request on its
-  gateways with the command for the operator to type; no value travels.
+  `env request --key <name> [--reason …]`, which publishes the request on the
+  events socket with the command for the operator to type; no value travels.
 - A session restarts the daemon once every ten minutes at most, by
   `service restart` or `service update`. The time is kept in `state.json`, so
   the daemon that comes back still knows it; entries older than the window are

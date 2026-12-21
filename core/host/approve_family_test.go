@@ -141,7 +141,7 @@ func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
 		{"rule", contracts.DaemonIfRunning},
 		{"mode", contracts.DaemonIfRunning},
 	} {
-		if got := commandRouteOf(index, contracts.Cmd{Path: []string{nsApprove, tc.verb}}).daemon; got != tc.daemon {
+		if got := commandRouteOf(index, []string{nsApprove, tc.verb}, false).daemon; got != tc.daemon {
 			t.Errorf("approve %s routes to %v, want %v", tc.verb, got, tc.daemon)
 		}
 	}

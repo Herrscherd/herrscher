@@ -64,7 +64,7 @@ func TestOnlyTheOwnerChangesTheMCPRegistryThroughTheMountedLeaves(t *testing.T) 
 	h, reg := mcpRolesHub(t)
 	for _, args := range mcpOwnerWrites() {
 		checkLeafRoles(t, h, args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning || routing.stateLocked {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonIfRunning || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write the daemon runs when it listens", args[:2], routing)
 		}
 	}
@@ -82,7 +82,7 @@ func TestAnOperatorReadsConnectsWeighsAndFetchesHeadersButAMemberDoesNot(t *test
 		verbWeight:     {daemon: contracts.DaemonRequired, writes: true},
 	}
 	for verb, route := range want {
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, []string{nsMCP, verb})); routing != route {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, []string{nsMCP, verb})); routing != route {
 			t.Fatalf("mcp %s routed as %+v, want %+v", verb, routing, route)
 		}
 	}

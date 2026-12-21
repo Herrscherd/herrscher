@@ -44,7 +44,7 @@ func TestAViewerReadsTheMountedMemoryAndWritesNothing(t *testing.T) {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); routing.writes || routing.daemon != contracts.DaemonNone {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); routing.writes || routing.daemon != contracts.DaemonNone {
 			t.Fatalf("%v routed as %+v, want a read run where it is called", args[:2], routing)
 		}
 	}
@@ -64,7 +64,7 @@ func TestAMemberRecordsAndUnlinksButOnlyAnOperatorForgets(t *testing.T) {
 		if _, err := h.authorize(member, args); err != nil {
 			t.Fatalf("a member was refused %v through the hub: %v", args[:2], err)
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone {
 			t.Fatalf("%v routed as %+v, want a write run where it is called", args[:2], routing)
 		}
 	}

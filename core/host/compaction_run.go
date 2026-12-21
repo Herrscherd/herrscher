@@ -75,7 +75,7 @@ func measuredTokens(result contracts.CompactResult) int {
 func (d *sessionDriver) compactionProgress(ctx context.Context) func(contracts.BackendEvent) {
 	return func(event contracts.BackendEvent) {
 		if event.Detail != "" {
-			d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: event.Detail})
+			d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: event.Detail})
 		}
 	}
 }

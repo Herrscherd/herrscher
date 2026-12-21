@@ -12497,6 +12497,56 @@
     "other": "forge repositories of a project, without a session"
   },
   {
+    "id": "cli.help.cmd.approve.quiet",
+    "description": "Help of the command approve quiet",
+    "other": "show or set the do-not-disturb window (--from, --to, in the host's zone) and the approval reminder delay (--remind); --from off clears the window"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.from",
+    "description": "Help of the parameter approve quiet --from",
+    "other": "start of the do-not-disturb window as HH:MM, or off to clear the window"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.to",
+    "description": "Help of the parameter approve quiet --to",
+    "other": "end of the do-not-disturb window as HH:MM, or off to clear the window"
+  },
+  {
+    "id": "cli.help.param.approve.quiet.remind",
+    "description": "Help of the parameter approve quiet --remind",
+    "other": "delay after which an unanswered approval is reminded once on the gateways of its session, such as 2m; 0 turns the reminder off"
+  },
+  {
+    "id": "cli.host.notifications",
+    "description": "Reply of a host command, approve quiet, the settings in force; From and To are the do-not-disturb window, Remind the approval reminder delay, off when unset",
+    "other": "do-not-disturb from {{.From}} to {{.To}}, approval reminder after {{.Remind}}"
+  },
+  {
+    "id": "cli.host.fault.quiet_pair",
+    "description": "Error of a host command rendered to the operator (approve quiet, only one end of the window given)",
+    "other": "the window is invalid with one end only: give both --from and --to, or off to clear it"
+  },
+  {
+    "id": "cli.host.fault.quiet_time",
+    "description": "Error of a host command rendered to the operator (approve quiet, a time that is not HH:MM or the two ends are equal), Value is the value given",
+    "other": "{{.Value}} is an invalid time: use HH:MM for each end, and two different times"
+  },
+  {
+    "id": "cli.host.fault.quiet_remind",
+    "description": "Error of a host command rendered to the operator (approve quiet, reminder delay out of bounds), Value is the value given, Max the upper bound",
+    "other": "{{.Value}} is an invalid reminder delay: use 0 or a duration from 10s to {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.quiet_session",
+    "description": "Error of a host command rendered to the operator (approve quiet called from a session)",
+    "other": "approve quiet is reserved to the operator: a session cannot change the notification settings of the daemon"
+  },
+  {
+    "id": "cli.host.held_by_quiet_window",
+    "description": "Text of the error that marks a notice held by the do-not-disturb window; never shown to the operator as such, the held notice is simply not sent",
+    "other": "the notice was held by the do-not-disturb window"
+  },
+  {
     "id": "cli.help.cmd.queue.list",
     "description": "Help of the command queue list",
     "other": "list the messages waiting in the queue of a session, with their identifiers"

@@ -112,9 +112,12 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, abandon abandonedWait, targets []operatorTarget) ([]operatorPost, bool) {
+func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, abandon abandonedWait, targets []operatorTarget) ([]operatorPost, bool, error) {
 	var posts []operatorPost
 	landed := false
+	if d.quiet.holds(notice, false) {
+		return posts, landed, errHeldByQuietWindow
+	}
 	lang := d.textLanguage()()
 	for _, target := range targets {
 		posted, err := target.poster.PostNoticeForOperator(ctx, target.conv, lang, notice)
@@ -127,7 +130,7 @@ func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.No
 		posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken(), abandon: abandon})
 		landed = landed || err == nil
 	}
-	return posts, landed
+	return posts, landed, nil
 }
 
 func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) []operatorPost {
@@ -160,6 +163,9 @@ func (d *sessionDriver) gatewayRecords(gateways []contracts.GatewaySet, abandon 
 
 func (d *sessionDriver) postRecordedToGateways(ctx context.Context, gateways []contracts.GatewaySet, notice contracts.Notice, abandon abandonedWait) []operatorPost {
 	var posts []operatorPost
+	if d.quiet.holds(notice, false) {
+		return posts
+	}
 	for _, gateway := range gateways {
 		if gateway.Gateway == nil {
 			continue

@@ -13,7 +13,6 @@ func TestNativeRouteComesFromTheListedVerbs(t *testing.T) {
 		daemon      contracts.Daemon
 		stateLocked bool
 	}{
-		{"approve ask is decided by the daemon only", []string{"approve", "ask"}, contracts.DaemonRequired, false},
 		{"mcp weight is decided by the daemon only", []string{nsMCP, verbWeight}, contracts.DaemonRequired, false},
 		{"session gateways is locked locally", []string{nsSession, "gateways"}, contracts.DaemonIfRunning, true},
 		{"session seed runs locally", []string{nsSession, verbSeed}, contracts.DaemonNone, false},

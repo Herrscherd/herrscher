@@ -13,7 +13,7 @@ import (
 func TestAnUnansweredApprovalGivesItsDenialInTheOperatorsLanguage(t *testing.T) {
 	table := newApprovalTableWithNoMountedLeaf(io.Discard).withMessages(newHostMessages(), fixedLanguageSource(i18n.French))
 	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
-	_, cause := table.awaitVerdict(context.Background(), pending, 50*time.Millisecond)
+	_, cause := table.awaitVerdict(context.Background(), pending, 50*time.Millisecond, nil)
 	reason := table.denialText(cause, describeRequest(pending.req))
 	const want = "herrscher : personne n'a répondu dans 50ms, donc Bash(git push) est refusé"
 	if reason != want {
@@ -24,7 +24,7 @@ func TestAnUnansweredApprovalGivesItsDenialInTheOperatorsLanguage(t *testing.T) 
 func TestAnUnansweredApprovalWaitIsWrittenForAHuman(t *testing.T) {
 	table := newApprovalTableWithNoMountedLeaf(io.Discard).withMessages(newHostMessages(), fixedLanguageSource(i18n.French))
 	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
-	_, cause := table.awaitVerdict(context.Background(), pending, 1100*time.Millisecond)
+	_, cause := table.awaitVerdict(context.Background(), pending, 1100*time.Millisecond, nil)
 	reason := table.denialText(cause, describeRequest(pending.req))
 	const want = "herrscher : personne n'a répondu dans 1s, donc Bash(git push) est refusé"
 	if reason != want {
@@ -66,7 +66,7 @@ func TestACancelledApprovalWaitGivesItsDenialInTheOperatorsLanguage(t *testing.T
 	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, cause := table.awaitVerdict(ctx, pending, time.Hour)
+	_, cause := table.awaitVerdict(ctx, pending, time.Hour, nil)
 	reason := table.denialText(cause, describeRequest(pending.req))
 	const want = "herrscher : l'attente d'approbation a pris fin, donc Bash(git push) est refusé"
 	if reason != want {

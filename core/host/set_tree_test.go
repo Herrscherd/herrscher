@@ -48,7 +48,7 @@ func TestOnlyAnOperatorConfiguresTheDaemonThroughTheMountedSetLeaves(t *testing.
 				t.Fatalf("%s running %v: refusal = %v, want needs-role", principal, args[:2], kind)
 			}
 		}
-		if routing := commandRouteOf(reg.Index(), mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 	}

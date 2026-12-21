@@ -47,6 +47,10 @@ func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, la
 			ValueParam("day-cost", clitext.CmdParamApproveDefaultsDay, false).
 			ValueParam("subagents", clitext.CmdParamApproveDefaultsAgents, false).
 			ValueParam("subscriptions", clitext.CmdParamApproveDefaultsSubs, false),
+		contracts.Leaf(name(verbQuiet), contracts.EffectAdmin, approveQuietRun(cliMessages, lang, hostState)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
+			ValueParam(flagFrom, clitext.CmdParamApproveQuietFrom, false).
+			ValueParam(flagTo, clitext.CmdParamApproveQuietTo, false).
+			ValueParam(flagRemind, clitext.CmdParamApproveQuietRemind, false),
 		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(cliMessages, lang, hostState)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).
 			ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 			ValueParam("rm", clitext.CmdParamApproveRuleRm, false).

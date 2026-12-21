@@ -67,6 +67,7 @@ type sessionSink struct {
 }
 
 type sessionDriver struct {
+	held          heldTexts
 	name          string
 	renewLease    func(session string)
 	incarnation   string
@@ -82,6 +83,7 @@ type sessionDriver struct {
 	outboxRoot    string
 	saidElsewhere bool
 	notices       chan noticeDelivery
+	quiet         noticeGate
 	relays        chan relayedEvent
 	noticeLog     *slog.Logger
 	bindMu        sync.RWMutex
@@ -199,6 +201,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		hangup:       make(chan struct{}, 1),
 		seen:         make(map[string]bool),
 		stageSpent:   make(map[string]bool),
+		held:         heldTexts{done: make(chan struct{})},
 		notices:      make(chan noticeDelivery, noticeQueueCapacity),
 		relays:       make(chan relayedEvent, noticeQueueCapacity),
 		noticeLog:    obs.Stderr(false),

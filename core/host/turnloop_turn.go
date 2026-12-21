@@ -26,6 +26,10 @@ func (d *sessionDriver) pump(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case relay := <-d.relays:
+			if ctx.Err() != nil {
+				d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
+				continue
+			}
 			d.relayEvent(ctx, relay)
 		case <-d.queue.wakeup():
 			item, ok := d.queue.take()
@@ -242,7 +246,7 @@ func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, e
 		return live
 	}
 	if event.T == eventwire.EventBackendNotice {
-		d.notifyBackendNotice(event)
+		d.notifyBackendNotice(ctx, event)
 		return live
 	}
 	d.fanOut(ctx, event)

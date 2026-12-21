@@ -83,14 +83,18 @@ func (d *sessionDriver) deliverPendingReply(text string) {
 }
 
 func (d *sessionDriver) fanOut(ctx context.Context, event contracts.Event) {
-	d.fanOutReply(ctx, event, outbox.Frame{})
+	d.fanOutReply(ctx, event, outbox.Frame{}, false)
+}
+
+func (d *sessionDriver) fanOutHost(ctx context.Context, event contracts.Event) {
+	d.fanOutReply(ctx, event, outbox.Frame{}, true)
 }
 
 func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notice) {
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
 }
 
-func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
+func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame, hostText bool) contracts.Event {
 	if d.saidElsewhere {
 		shown := d.withElsewhereNotice(event, files)
 		d.tapEvent(d.stamp(shown))
@@ -100,7 +104,12 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	d.tapEvent(d.stamp(shown))
 	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
 		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
-		d.emitToGateway(ctx, index, gateway, d.stamp(d.withUnsentFiles(event, files, canSend)))
+		reply := d.gatewayReply(event, files, canSend)
+		if d.quiet.holdsEvent(event) || (hostText && d.quiet.active()) {
+			d.holdAndEmitState(ctx, relayedEvent{index: index, gateway: gateway, event: reply})
+		} else {
+			d.emitToGateway(ctx, index, gateway, d.stamp(reply))
+		}
 		if canSend {
 			d.sendReplyFiles(ctx, index, gateway, sender, files.Files)
 		}
@@ -131,7 +140,7 @@ func (d *sessionDriver) carriesFiles() bool {
 }
 
 func (d *sessionDriver) deliverReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
-	return d.fanOutReply(ctx, event, d.revet(files))
+	return d.fanOutReply(ctx, event, d.revet(files), false)
 }
 
 func (d *sessionDriver) revet(files outbox.Frame) outbox.Frame {
@@ -147,7 +156,14 @@ func (d *sessionDriver) revet(files outbox.Frame) outbox.Frame {
 	return files
 }
 
-func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+func (d *sessionDriver) gatewayReply(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+	if d.quiet.active() && len(d.unsentNotices(files, canSend)) > 0 {
+		return event
+	}
+	return d.withUnsentFiles(event, files, canSend)
+}
+
+func (d *sessionDriver) unsentNotices(files outbox.Frame, canSend bool) []string {
 	var notices []string
 	if len(files.Refused) > 0 {
 		notices = append(notices, d.hostText(msgOutboundRefused, map[string]any{namesParam: d.noticeNames(files.Refused)}))
@@ -155,6 +171,11 @@ func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Fram
 	if !canSend && len(files.Files) > 0 {
 		notices = append(notices, d.hostText(msgOutboundUnsent, map[string]any{namesParam: d.noticeNames(fileNames(files.Files))}))
 	}
+	return notices
+}
+
+func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+	notices := d.unsentNotices(files, canSend)
 	if len(notices) == 0 {
 		return event
 	}

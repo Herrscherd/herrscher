@@ -64,7 +64,7 @@ func (d *sessionDriver) Interrupt() {
 }
 
 func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason) {
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
+	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
 type handoffSender struct {
@@ -120,7 +120,11 @@ func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID 
 	}
 }
 
-func (d *sessionDriver) run(ctx context.Context) {
+func (d *sessionDriver) run(parent context.Context) {
+	ctx, cancel := context.WithCancel(parent)
+	defer d.stopHeld(ctx)
+	defer cancel()
+	d.setHeldLifetime(ctx)
 	d.bindMu.Lock()
 	d.startPoll = func(reader contracts.ChannelReader) context.CancelFunc {
 		pollCtx, cancel := context.WithCancel(ctx)
@@ -129,7 +133,7 @@ func (d *sessionDriver) run(ctx context.Context) {
 	}
 	d.reconcilePollersLocked(d.gateways)
 	d.bindMu.Unlock()
-	go d.deliverNotices(ctx)
+	d.goRelease(func() { d.deliverNotices(ctx) })
 	d.pump(ctx)
 }
 

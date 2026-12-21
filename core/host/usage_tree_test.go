@@ -20,7 +20,7 @@ func TestAViewerRunsTheMountedUsageLeafAndWritesNothing(t *testing.T) {
 	if _, err := h.authorize(viewer, []string{"session", "send"}); err == nil {
 		t.Fatal("a viewer sent into a session through the hub")
 	}
-	if route := commandRouteOf(reg.Index(), mountedLeaf(t, reg, []string{usageName})); route.writes {
+	if route := mountedRouteOf(reg, mountedLeaf(t, reg, []string{usageName})); route.writes {
 		t.Fatalf("usage routed as a write: %+v", route)
 	}
 }

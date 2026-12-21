@@ -15,7 +15,7 @@ func forwardedLocally() map[string]bool {
 }
 
 func daemonOnly() map[string]bool {
-	return map[string]bool{"approve ask": true, nsMCP + " " + verbWeight: true}
+	return map[string]bool{nsMCP + " " + verbWeight: true}
 }
 
 func stateLockedLocally() map[string]bool {
@@ -38,11 +38,11 @@ type commandRoute struct {
 	writes      bool
 }
 
-func commandRouteOf(index cli.CommandIndex, cmd contracts.Cmd) commandRoute {
-	if facts, mounted := index.Mounted(cmd.Path); mounted {
+func commandRouteOf(index cli.CommandIndex, path []string, readOnly bool) commandRoute {
+	if facts, mounted := index.Mounted(path); mounted {
 		return commandRoute{daemon: facts.Daemon, stateLocked: facts.StateLocked, writes: facts.Effect != contracts.EffectRead}
 	}
-	return nativeRoute(cmd.Path, cmd.ReadOnly)
+	return nativeRoute(path, readOnly)
 }
 
 func nativeRoute(path []string, readOnly bool) commandRoute {
@@ -76,7 +76,7 @@ func daemonOwnedPath(path []string) bool {
 func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {
 	index := reg.Index()
 	reg.Intercept(nil, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
-		route := commandRouteOf(index, cmd)
+		route := commandRouteOf(index, cmd.Path, cmd.ReadOnly)
 		if route.daemon == contracts.DaemonNone {
 			return next
 		}

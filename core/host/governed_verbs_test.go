@@ -108,6 +108,7 @@ func governedLevels() map[string]contracts.Level {
 	m["approve defaults"] = contracts.LevelAdmin
 	m["approve deny"] = contracts.LevelAdmin
 	m["approve mode"] = contracts.LevelAdmin
+	m["approve quiet"] = contracts.LevelAdmin
 	m["approve rule"] = contracts.LevelAdmin
 	m["config set"] = contracts.LevelAdmin
 	m["config unset"] = contracts.LevelAdmin

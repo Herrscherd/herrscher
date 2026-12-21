@@ -200,6 +200,9 @@ type State struct {
 	DefaultDayCost      float64   `json:"defaultDayCost,omitempty"`
 	SubagentsOff        bool      `json:"subagentsOff,omitempty"`
 	SubscriptionsOff    bool      `json:"subscriptionsOff,omitempty"`
+	QuietFrom           string    `json:"quietFrom,omitempty"`
+	QuietTo             string    `json:"quietTo,omitempty"`
+	ApprovalRemind      string    `json:"approvalRemind,omitempty"`
 	Sessions            []Session `json:"sessions"`
 	StatusMessageID     string    `json:"statusMessageID,omitempty"`
 	InstanceID          string    `json:"instanceID,omitempty"`

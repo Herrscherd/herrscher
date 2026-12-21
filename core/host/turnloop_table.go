@@ -38,6 +38,7 @@ type sessionTable struct {
 	persists     *persistWrites
 	compaction   compactionPolicy
 	store        *state.State
+	quiet        noticeGate
 	outboxRoot   string
 	signIns      *signInWaits
 	ledger       *operatorPostLedger
@@ -85,6 +86,7 @@ func (t *sessionTable) oneShotPersists() *persistWrites {
 
 func (t *sessionTable) register(name string, driver *sessionDriver) {
 	t.mu.Lock()
+	driver.quiet = t.quiet
 	t.m[name] = driver
 	onRegister := t.onRegister
 	t.mu.Unlock()
@@ -235,13 +237,13 @@ func (t *sessionTable) refuser() func(name, task string) {
 	return func(name, task string) { t.RefuseSeed(name, task, handoffSender{}) }
 }
 
-func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
+func (t *sessionTable) Notify(ctx context.Context, session string, notice contracts.Notice) bool {
 	t.notices.notice(session, notice)
 	driver := t.lookup(session)
 	if driver == nil {
 		return false
 	}
-	driver.tellAllGateways(notice)
+	driver.tellAllGateways(ctx, notice)
 	return true
 }
 
@@ -261,7 +263,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session string, notic
 		slog.Warn("the link for the operator was not posted: its ledger refused the reservation", "err", err)
 		return func(context.Context) bool { return true }, false, nil
 	}
-	posts, landed := driver.postForOperator(ctx, notice, abandon, targets)
+	posts, landed, held := driver.postForOperator(ctx, notice, abandon, targets)
 	var unrecorded error
 	if err := ledger.settle(reserved, posts); err != nil && len(posts) > 0 {
 		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
@@ -287,7 +289,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session string, notic
 	if !landed && len(posts) > 0 {
 		unconfirmed = errLinkUnconfirmed
 	}
-	return withdraw, landed, errors.Join(unrecorded, unconfirmed)
+	return withdraw, landed, errors.Join(unrecorded, unconfirmed, held)
 }
 
 func withdrawOperatorPosts(ctx context.Context, driver *sessionDriver, ledger *operatorPostLedger, posts []operatorPost) []operatorPost {
@@ -313,15 +315,21 @@ func pendingRecordsOf(targets []operatorTarget, abandon abandonedWait) []operato
 	return pending
 }
 
-func (t *sessionTable) tellGateways(session string, notice contracts.Notice) {
-	if driver := t.lookup(session); driver != nil {
-		driver.tellAllGateways(notice)
+func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID string) {
+	if driver := t.approvalDriver(session); driver != nil {
+		driver.remindApproval(ctx, approvalID)
 	}
 }
 
-func (t *sessionTable) relayToGateways(session string, event contracts.Event) {
+func (t *sessionTable) tellGateways(ctx context.Context, session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		driver.relayToGateways(event)
+		driver.tellAllGateways(ctx, notice)
+	}
+}
+
+func (t *sessionTable) relayToGateways(ctx context.Context, session string, event contracts.Event) {
+	if driver := t.lookup(session); driver != nil {
+		driver.relayToGateways(ctx, event)
 	}
 }
 
@@ -331,14 +339,14 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		return func(context.Context) {}
 	}
 	if abandon.Code == 0 {
-		driver.tellAllGateways(notice)
+		driver.tellAllGateways(ctx, notice)
 		return func(context.Context) {}
 	}
 	gateways := driver.noticeGateways()
 	reserved, err := ledger.reserve(driver.gatewayRecords(gateways, abandon))
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
-		driver.tellAllGateways(notice)
+		driver.tellAllGateways(ctx, notice)
 		return func(context.Context) {}
 	}
 	var posts []operatorPost

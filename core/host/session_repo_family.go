@@ -25,7 +25,7 @@ func sessionRepoFamilyNode(cliMessages *clitext.Messages, lang languageSource, s
 		rewindVerb(name, sessions.messages, cliMessages, lang, store, sessions, models),
 		undoVerb(name, sessions.messages, cliMessages, lang, store, sessions),
 		forkVerb(name),
-	).Stewards(contracts.SessionAll)
+	).Stewards(contracts.SessionAll).Daemon(contracts.DaemonIfRunning)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}

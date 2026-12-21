@@ -89,7 +89,7 @@ func checkSessionRepoUnset(t *testing.T, facts contracts.Facts) {
 	if facts.Self || facts.Plugins || facts.StateLocked {
 		t.Errorf("self, plugins or state locked set: self=%v plugins=%v state locked=%v", facts.Self, facts.Plugins, facts.StateLocked)
 	}
-	if facts.Daemon != contracts.DaemonNone {
-		t.Errorf("daemon = %v, want %v", facts.Daemon, contracts.DaemonNone)
+	if facts.Daemon != contracts.DaemonIfRunning {
+		t.Errorf("daemon = %v, want %v", facts.Daemon, contracts.DaemonIfRunning)
 	}
 }

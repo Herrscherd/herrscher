@@ -158,11 +158,12 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
+	zone := time.FixedZone("UTC+2", 2*60*60)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	var tapped []contracts.Event
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: func(event contracts.Event) { tapped = append(tapped, event) }}
-	question := &accessQuestion{id: "q1", connection: "testbackend:work", person: "ana", level: accessLevel, session: "s1", asked: clock, expires: clock.Add(accessQuestionTTL)}
+	question := &accessQuestion{id: "q1", connection: "testbackend:work", person: "ana", level: accessLevel, session: "s1", asked: clock, expires: clock.Add(accessQuestionTTL).In(zone)}
 	if !sessions.access.open(question) {
 		t.Fatal("the access question was not opened")
 	}
@@ -170,6 +171,9 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.id)
 	if !ok {
 		t.Fatal("the gateway was not sent the access question deadline")
+	}
+	if !strings.HasSuffix(gatewayDeadline, "Z") {
+		t.Fatalf("the gateway deadline %q is not in UTC", gatewayDeadline)
 	}
 
 	pending := accessPendingEntries(WithLocalOperator(context.Background()), fx.store, sessions, clock)
@@ -186,6 +190,28 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	}
 	if rows[0].Risk != nil {
 		t.Fatalf("approve list risk = %v, want none for an access question", *rows[0].Risk)
+	}
+}
+
+func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
+	zone := time.FixedZone("UTC+2", 2*60*60)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals.warn = &bytes.Buffer{}
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	pending := newTestPendingApproval("s1")
+	pending.deadline = time.Date(2026, 12, 21, 12, 0, 0, 0, zone)
+	release := registerTestApproval(t, approvals, pending)
+	defer release()
+
+	if listed := listPendingApprovalsJSON(t, approvals, sessions); !strings.Contains(listed, `"deadline":"2026-12-21T10:00:00Z"`) {
+		t.Fatalf("approve list --json = %s, want the deadline in UTC with the Z suffix", listed)
+	}
+	listed, err := listApprovals(clitext.NewMessages(), i18n.French, pendingApprovals(approvals, sessions), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(listed, "échéance 2026-12-21T10:00:00Z") {
+		t.Fatalf("approve list = %q, want the deadline in UTC with the Z suffix", listed)
 	}
 }
 

@@ -64,7 +64,7 @@ func approvalRowParams(cliMessages *clitext.Messages, lang i18n.Language, pendin
 }
 
 func dueText(cliMessages *clitext.Messages, lang i18n.Language, deadline time.Time) string {
-	return textOrError(cliMessages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: deadline.Format(time.RFC3339)}))
+	return textOrError(cliMessages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: approvalDeadlineText(deadline)}))
 }
 
 func riskText(cliMessages *clitext.Messages, lang i18n.Language, risk *approval.Risk) string {

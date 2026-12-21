@@ -83,3 +83,15 @@ func TestSessionRepoWritesEscalateAgentOwnSession(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionRepoVerbsAreAnnouncedToTheirSession(t *testing.T) {
+	reg := productionRegistry(t)
+	for _, verb := range []string{"git", "commit", "commits", "changes", "push", "revert", "checkpoints", "rewind", "undo", "fork"} {
+		words := []string{"session", verb}
+		t.Run(strings.Join(words, " "), func(t *testing.T) {
+			if !announcedRun(reg.Index(), words) {
+				t.Fatalf("%v is not announced to the session that runs it", words)
+			}
+		})
+	}
+}

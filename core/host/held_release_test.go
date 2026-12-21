@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -573,5 +574,53 @@ func TestAReleasedHeldNoticeWhoseDeliveryFailsIsCountedOnce(t *testing.T) {
 
 	if total := sumLossCounts(gateway); total != 1 {
 		t.Fatalf("a released held notice whose delivery failed was told %d lost, want exactly 1", total)
+	}
+}
+
+type countingNoticeSink struct {
+	calls atomic.Int64
+}
+
+func (s *countingNoticeSink) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
+	s.calls.Add(1)
+	return "", nil
+}
+
+func TestANoticeQueuedWhenTheSessionStopsIsCountedNotSent(t *testing.T) {
+	for range 50 {
+		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+		driver, _ := releasingQuietDriver(t, gateway)
+		sink := &countingNoticeSink{}
+		const queued = 8
+		for range queued {
+			if ok, _ := driver.offerNotice(noticeDelivery{sink: sink, lang: fixedLanguageSource(i18n.French), index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, notice: accountNotice(), released: true}); !ok {
+				t.Fatal("the notice was not queued before the stop")
+			}
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		stop()
+		driver.deliverNotices(ctx)
+		driver.stopHeld(t.Context())
+
+		if calls := sink.calls.Load(); calls != 0 {
+			t.Fatalf("%d notices queued at the stop were sent, want none", calls)
+		}
+		if total := sumLossCounts(gateway); total != queued {
+			t.Fatalf("%d notices queued at the stop were told lost, want exactly %d", total, queued)
+		}
+	}
+}
+
+func TestSetHeldLifetimeTwiceDoesNotPanic(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	ctx, stop := context.WithCancel(t.Context())
+	driver.setHeldLifetime(ctx)
+	driver.setHeldLifetime(ctx)
+	stop()
+	select {
+	case <-driver.heldDone():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the held lifetime did not end with its context")
 	}
 }

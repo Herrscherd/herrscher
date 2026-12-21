@@ -259,6 +259,10 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case delivery := <-d.notices:
+			if ctx.Err() != nil {
+				d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
+				continue
+			}
 			d.deliverNotice(ctx, delivery)
 		}
 	}

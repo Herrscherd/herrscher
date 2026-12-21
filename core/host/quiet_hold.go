@@ -36,21 +36,17 @@ type heldTexts struct {
 	armed    bool
 	stopped  bool
 	closed   bool
-	done     <-chan struct{}
+	done     chan struct{}
 	deadline func() <-chan time.Time
 	wg       sync.WaitGroup
 	cut      map[int]*heldLoss
 }
 
 func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
-	d.held.mu.Lock()
-	defer d.held.mu.Unlock()
-	d.held.done = ctx.Done()
+	context.AfterFunc(ctx, func() { close(d.held.done) })
 }
 
 func (d *sessionDriver) heldDone() <-chan struct{} {
-	d.held.mu.Lock()
-	defer d.held.mu.Unlock()
 	return d.held.done
 }
 

@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
@@ -365,10 +367,10 @@ func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) 
 		ctx, stop := context.WithCancel(t.Context())
 		driver.setHeldLifetime(ctx)
 		notice := accountNotice()
-		relay := relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice}
+		delivery := noticeDelivery{sink: refusingNoticeSink{}, lang: fixedLanguageSource(i18n.French), index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, notice: notice, released: true, fallback: func() contracts.Event { return contracts.Event{T: eventwire.EventProject, Notice: &notice} }}
 		finished := make(chan struct{})
 		go func() {
-			driver.relayNotice(ctx, relay)
+			driver.deliverNotice(ctx, delivery)
 			close(finished)
 		}()
 		stop()
@@ -518,7 +520,7 @@ func TestRunEndsTheHeldLifetime(t *testing.T) {
 	}
 	select {
 	case <-driver.heldDone():
-	default:
+	case <-time.After(5 * time.Second):
 		t.Fatal("the held lifetime is still open after run returned")
 	}
 }
@@ -534,5 +536,42 @@ func TestALossReportQueuedBeforeTheStopIsCountedOnce(t *testing.T) {
 	driver.stopHeld(t.Context())
 	if total := sumLossCounts(gateway); total != 2 {
 		t.Fatalf("a loss report of 2 queued before the stop was counted %d times, want 2", total)
+	}
+}
+
+type refusingNoticeSink struct{}
+
+func (refusingNoticeSink) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
+	return "", errors.New("gateway down")
+}
+
+func TestANoticeQueuedAtTheStopIsCountedOnce(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	ctx, stop := context.WithCancel(t.Context())
+	driver.setHeldLifetime(ctx)
+	queued, _ := driver.offerNotice(noticeDelivery{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, notice: accountNotice()})
+	if !queued {
+		t.Fatal("the notice was not queued before the stop")
+	}
+	stop()
+	driver.stopHeld(t.Context())
+
+	if total := sumLossCounts(gateway); total != 1 {
+		t.Fatalf("a notice queued when the session stopped was told %d lost, want exactly 1", total)
+	}
+}
+
+func TestAReleasedHeldNoticeWhoseDeliveryFailsIsCountedOnce(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	driver, _ := releasingQuietDriver(t, gateway)
+	ctx, stop := context.WithCancel(t.Context())
+	driver.setHeldLifetime(ctx)
+	driver.deliverNotice(ctx, noticeDelivery{sink: refusingNoticeSink{}, lang: fixedLanguageSource(i18n.French), index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, notice: accountNotice(), released: true})
+	stop()
+	driver.stopHeld(t.Context())
+
+	if total := sumLossCounts(gateway); total != 1 {
+		t.Fatalf("a released held notice whose delivery failed was told %d lost, want exactly 1", total)
 	}
 }

@@ -277,6 +277,9 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 	}
 	if delivery.fallback == nil {
 		d.noticeLog.Warn("notice not delivered", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway, "err", err)
+		if delivery.released {
+			d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, released: true, bypassElsewhere: true, lost: 1})
+		}
 		return
 	}
 	logCleanup(err)

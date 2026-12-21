@@ -201,6 +201,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		hangup:       make(chan struct{}, 1),
 		seen:         make(map[string]bool),
 		stageSpent:   make(map[string]bool),
+		held:         heldTexts{done: make(chan struct{})},
 		notices:      make(chan noticeDelivery, noticeQueueCapacity),
 		relays:       make(chan relayedEvent, noticeQueueCapacity),
 		noticeLog:    obs.Stderr(false),

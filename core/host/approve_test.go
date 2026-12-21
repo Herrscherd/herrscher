@@ -50,7 +50,7 @@ func TestAskApprovalAnswersWithoutAskingAnyone(t *testing.T) {
 	if reason == "" {
 		t.Fatal("a refusal must carry a reason the model can read")
 	}
-	if n := len(pendingApprovals(approvalTab)); n != 0 {
+	if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
 		t.Fatalf("%d pending: a decided request must never be registered", n)
 	}
 }
@@ -73,7 +73,7 @@ func TestAskApprovalWaitsThenIsAnswered(t *testing.T) {
 		if d := <-done; d != approval.Allow {
 			t.Fatalf("got %q, want allow", d)
 		}
-		if n := len(pendingApprovals(approvalTab)); n != 0 {
+		if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
 			t.Fatalf("%d pending: an answered request must be dropped", n)
 		}
 	})
@@ -91,7 +91,7 @@ func TestAskApprovalTimesOutIntoADenial(t *testing.T) {
 	if !strings.Contains(reason, "30ms") {
 		t.Fatalf("reason %q must name the wait it gave up on", reason)
 	}
-	if n := len(pendingApprovals(approvalTab)); n != 0 {
+	if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
 		t.Fatalf("%d pending: a timed-out request must be dropped", n)
 	}
 }
@@ -106,7 +106,7 @@ func answerApproval(approvalTab *approvalTable, id string, decision approval.Dec
 
 func waitingFor(approvalTab *approvalTable, session string) int {
 	n := 0
-	for _, p := range pendingApprovals(approvalTab) {
+	for _, p := range pendingApprovals(approvalTab, nil) {
 		if p.Session == session {
 			n++
 		}
@@ -132,7 +132,7 @@ func fillApprovals(t *testing.T, approvalTab *approvalTable, sessionTab *session
 	var ids []string
 	requireSettled(t, func() bool {
 		ids = ids[:0]
-		for _, p := range pendingApprovals(approvalTab) {
+		for _, p := range pendingApprovals(approvalTab, nil) {
 			if mine[p.Session] {
 				ids = append(ids, p.ID)
 			}
@@ -264,7 +264,7 @@ func TestTwoSessionsWaitIndependently(t *testing.T) {
 
 func pendingBySession(approvalTab *approvalTable) map[string]string {
 	byID := make(map[string]string)
-	for _, p := range pendingApprovals(approvalTab) {
+	for _, p := range pendingApprovals(approvalTab, nil) {
 		byID[p.ID] = p.Session
 	}
 	return byID
@@ -414,7 +414,7 @@ func awaitPending(t *testing.T, tab *approvalTable, want int) []PendingApproval 
 	t.Helper()
 	var pending []PendingApproval
 	requireSettled(t, func() bool {
-		pending = pendingApprovals(tab)
+		pending = pendingApprovals(tab, nil)
 		return len(pending) == want
 	}, "the approval registered")
 	return pending

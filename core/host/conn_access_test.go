@@ -18,7 +18,7 @@ func TestAnAgentReadsADriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
 	if err != nil || !strings.Contains(out, "dans A") {
 		t.Fatalf("read in A = %q, %v, want the file of A", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a read in A asked the operator: %+v", pending)
 	}
 }

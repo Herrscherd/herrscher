@@ -96,7 +96,7 @@ func TestASecondConnectorGetsItsVerbsAndToolsWithNoHostChange(t *testing.T) {
 	if err != nil || out != `"write the port"` {
 		t.Fatalf("notes get = %q, %v, want the note as its JSON data", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a read asked the operator: %+v", pending)
 	}
 }
@@ -163,7 +163,7 @@ func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *test
 	if _, err := rig.dispatch(t, "notes", "purge", "--key", "ideas/today", "--book", "mine"); err == nil || !strings.Contains(err.Error(), "only the operator") {
 		t.Fatalf("an admin verb from a session: err = %v, want the operator-only refusal", err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("the operator was asked about an admin verb the session may not run: %+v", pending)
 	}
 	store.mu.Lock()

@@ -3,6 +3,12 @@ package clitext
 // Message keys of the rows that host listings, approvals, reports and whoami print.
 const (
 	HostApproveRow      = "cli.host.approve.row"
+	HostApproveDue      = "cli.host.approve.due"
+	HostApproveNoDue    = "cli.host.approve.no_due"
+	HostApproveRisk     = "cli.host.approve.risk"
+	HostRiskLow         = "cli.host.risk.low"
+	HostRiskMedium      = "cli.host.risk.medium"
+	HostRiskHigh        = "cli.host.risk.high"
 	HostListRow         = "cli.host.list.row"
 	HostLocalRow        = "cli.host.list.local"
 	HostReportSSH       = "cli.host.report.ssh"
@@ -30,6 +36,9 @@ const (
 	ParamTool       = "Tool"
 	ParamSubject    = "Subject"
 	ParamAge        = "Age"
+	ParamDue        = "Due"
+	ParamDeadline   = "Deadline"
+	ParamRisk       = "Risk"
 	ParamSSH        = "SSH"
 	ParamWorkspace  = "Workspace"
 	ParamGOOS       = "GOOS"
@@ -39,7 +48,13 @@ const (
 
 func hostRowKeys() map[Key][]string {
 	return map[Key][]string{
-		HostApproveRow:      {ParamID, ParamSession, ParamTool, ParamSubject, ParamAge},
+		HostApproveRow:      {ParamID, ParamSession, ParamTool, ParamSubject, ParamAge, ParamDue, ParamRisk},
+		HostApproveDue:      {ParamDeadline},
+		HostApproveNoDue:    nil,
+		HostApproveRisk:     {ParamLevel},
+		HostRiskLow:         nil,
+		HostRiskMedium:      nil,
+		HostRiskHigh:        nil,
 		HostListRow:         {ParamName, ParamSSH, ParamWorkspace, ParamVersion, ParamGOOS, ParamGOARCH},
 		HostLocalRow:        nil,
 		HostReportSSH:       {ParamValue},

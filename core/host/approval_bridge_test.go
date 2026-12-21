@@ -82,7 +82,7 @@ func awaitPendingLive(t *testing.T, tab *approvalTable, want int) []PendingAppro
 	t.Helper()
 	var pending []PendingApproval
 	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("%d approvals are pending", want), func() bool {
-		pending = pendingApprovals(tab)
+		pending = pendingApprovals(tab, nil)
 		return len(pending) == want
 	})
 	return pending
@@ -124,7 +124,7 @@ func TestDaemonRefusesARequestItCannotDecodeWithItsOwnID(t *testing.T) {
 	if answer.ID != "req-10" || answer.Allowed() || answer.Reason == "" {
 		t.Fatalf("answer %+v, want req-10 refused with a reason", answer)
 	}
-	if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+	if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
 		t.Fatalf("pending %+v, want nothing asked of the operator", pending)
 	}
 }
@@ -144,7 +144,7 @@ func TestDaemonRefusesAnUnreadableRequestWithoutEchoingItsNumbers(t *testing.T) 
 		t.Fatalf("answer %+v, want req-12 refused with a reason", answer)
 	}
 	echotest.RequireNoSecretFragment(t, answer.Reason, secret)
-	if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+	if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
 		t.Fatalf("pending %+v, want nothing asked of the operator", pending)
 	}
 }
@@ -174,7 +174,7 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 			if answer.Protocol != protocol.Version {
 				t.Fatalf("answer protocol %d, want %d: the daemon writes its version on every answer to the bridge", answer.Protocol, protocol.Version)
 			}
-			if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+			if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
 				t.Fatalf("pending %+v, want nothing asked of the operator", pending)
 			}
 		})

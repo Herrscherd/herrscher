@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,7 +24,7 @@ func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostStat
 		if caller := principalOf(ctx).Session; caller != "" {
 			visible = func(session string) bool { return inSubtreeOf(hostState, caller, session) }
 		}
-		pending := slices.DeleteFunc(pendingApprovals(approvals), func(entry PendingApproval) bool { return !visible(entry.Session) })
+		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool { return !visible(entry.Session) })
 		pending = append(pending, accessPendingEntries(ctx, hostState, sessions, time.Now())...)
 		return cli.Data(listApprovals(cliMessages, lang(), pending, input.JSON))
 	}
@@ -45,9 +46,41 @@ func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []
 	}
 	var body strings.Builder
 	for _, p := range pending {
-		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostApproveRow, clitext.Params{clitext.ParamID: p.ID, clitext.ParamSession: p.Session, clitext.ParamTool: p.Tool, clitext.ParamSubject: p.Subject, clitext.ParamAge: p.Age.String()})))
+		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostApproveRow, approvalRowParams(cliMessages, lang, p))))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
+}
+
+func approvalRowParams(cliMessages *clitext.Messages, lang i18n.Language, pending PendingApproval) clitext.Params {
+	return clitext.Params{
+		clitext.ParamID:      pending.ID,
+		clitext.ParamSession: pending.Session,
+		clitext.ParamTool:    pending.Tool,
+		clitext.ParamSubject: pending.Subject,
+		clitext.ParamAge:     pending.Age.String(),
+		clitext.ParamDue:     dueText(cliMessages, lang, pending.Deadline),
+		clitext.ParamRisk:    riskText(cliMessages, lang, pending.Risk),
+	}
+}
+
+func dueText(cliMessages *clitext.Messages, lang i18n.Language, deadline string) string {
+	if deadline == "" {
+		return textOrError(cliMessages.Text(lang, clitext.HostApproveNoDue, nil))
+	}
+	return textOrError(cliMessages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: deadline}))
+}
+
+func riskText(cliMessages *clitext.Messages, lang i18n.Language, risk approval.Risk) string {
+	var level clitext.Key = clitext.HostUnknown
+	switch risk {
+	case approval.RiskLow:
+		level = clitext.HostRiskLow
+	case approval.RiskMedium:
+		level = clitext.HostRiskMedium
+	case approval.RiskHigh:
+		level = clitext.HostRiskHigh
+	}
+	return textOrError(cliMessages.Text(lang, clitext.HostApproveRisk, clitext.Params{clitext.ParamLevel: textOrError(cliMessages.Text(lang, level, nil))}))
 }
 
 func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {

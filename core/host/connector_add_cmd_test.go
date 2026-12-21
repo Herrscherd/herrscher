@@ -233,7 +233,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
 		t.Fatalf("alpha add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
 	}
 	if runs := rig.fake.SignIns(); len(runs) != 0 {

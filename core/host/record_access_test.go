@@ -97,7 +97,7 @@ func TestAnAgentWithASendGrantSendsAtOnce(t *testing.T) {
 			t.Fatalf("the send under a send grant failed: %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		for _, pending := range pendingApprovals(rig.approvals) {
+		for _, pending := range pendingApprovals(rig.approvals, nil) {
 			settleApproval(rig.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
 		}
 		t.Fatal("the send under a send grant did not run at once")

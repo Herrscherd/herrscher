@@ -315,7 +315,7 @@ func TestASessionReadsADriveItsAgentMayRead(t *testing.T) {
 	if err != nil || !strings.Contains(listed, "bravo") || !strings.Contains(listed, "read") {
 		t.Fatalf("alpha list = %q, %v", listed, err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a read asked the operator: %+v", pending)
 	}
 	if entries := rig.journal(t); len(entries) != 1 || entries[0].Agent != "agent-a" || entries[0].Session != "s1" || entries[0].Op != connectors.Op("read") {
@@ -336,7 +336,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "alpha", "write", "bravo", "a.md", "--from", "out.md"); !strings.Contains(err.Error(), "write") {
 		t.Fatalf("a write without write access: err = %v, want a refusal", err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a write the agent may not make: %+v", pending)
 	}
 	if got := rig.fake.Get(t, "bravo", "a.md"); got != "x" {

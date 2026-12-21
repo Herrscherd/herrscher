@@ -191,7 +191,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approvalEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}
-	if left := pendingApprovals(approvals); len(left) != 0 {
+	if left := pendingApprovals(approvals, nil); len(left) != 0 {
 		t.Fatalf("a closed approval is still pending: %+v", left)
 	}
 }
@@ -205,7 +205,7 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
-	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pendingApprovals(approvals), true)
+	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pendingApprovals(approvals, nil), true)
 	if err != nil {
 		t.Fatal(err)
 	}

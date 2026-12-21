@@ -18,7 +18,7 @@ func TestBashSecretNeverReachesTheStreamOrApproveList(t *testing.T) {
 	}
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.m["p1"] = &pendingApproval{id: "p1", session: "s1", req: req, answer: make(chan approvalVerdict, 1)}
-	pending := pendingApprovals(approvals)
+	pending := pendingApprovals(approvals, nil)
 	if len(pending) != 1 {
 		t.Fatalf("pendingApprovals = %d entries, want 1", len(pending))
 	}

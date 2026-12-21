@@ -341,7 +341,7 @@ func envFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func
 			ValueParam(paramReason, clitext.CmdParamEnvReason, false),
 		contracts.Leaf(name("set"), contracts.EffectAdmin, envSetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(envResource).
 			Param(paramKey, clitext.CmdParamEnvKey, true).
-			Param(paramValue, clitext.CmdParamEnvValue, true),
+			Param(paramValue, clitext.CmdParamEnvValue, true).Secret(),
 		contracts.Leaf(name("unset"), contracts.EffectAdmin, envUnsetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(envResource).
 			Param(paramKey, clitext.CmdParamEnvKey, true),
 	)

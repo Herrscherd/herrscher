@@ -352,18 +352,10 @@ func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, famili
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
-	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
-	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
-	reg.MarkSecret([]string{nsSettings, verbSettingsSet}, paramValue)
-	reg.MarkSecret([]string{nsMCP, verbMCPAdd}, paramMCPEnv)
-	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPCmd)
-	reg.MarkCommand([]string{nsMCP, verbMCPAdd}, paramMCPArgs)
-	reg.MarkCredentialURL([]string{nsMCP, verbMCPAdd}, paramMCPURL)
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
-	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
 	addProjectHelp(reg)
 	return reg
 }

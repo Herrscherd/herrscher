@@ -84,7 +84,7 @@ func settingsFamilyNode(cliMessages *clitext.Messages, lang languageSource, path
 		contracts.Leaf(name(verbSettingsSet), contracts.EffectAdmin, settingsSetRun(cliMessages, lang, path, edits, plugins)).Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(settingsResource).
 			Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
 			Param(paramKey, clitext.CmdParamSettingsKey, true).
-			Param(paramValue, clitext.CmdParamSettingsValue, false),
+			Param(paramValue, clitext.CmdParamSettingsValue, false).Secret(),
 	)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

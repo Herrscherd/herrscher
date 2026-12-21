@@ -82,7 +82,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	}))); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerVerbs(reg, mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))); err != nil {
+	if err := mountSessionFamily(reg, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
 		t.Fatal(err)
 	}
 	mountConfigFamily(t, reg, envFile)

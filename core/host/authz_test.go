@@ -35,7 +35,14 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 			t.Fatal(err)
 		}
 	}
+	var sessionLeaves []contracts.Command
 	for _, path := range verbs {
+		if path[0] == nsSession {
+			if leaf, ok := sessionAuthzLeaf(path[1]); ok {
+				sessionLeaves = append(sessionLeaves, leaf)
+				continue
+			}
+		}
 		cmd := contracts.New(path...).Help("test verb")
 		if path[0] == "session" {
 			cmd = cmd.ValueParam("name", "session name", false)
@@ -46,6 +53,11 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 		if err := reg.Add(mustCmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
 		}))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(sessionLeaves) > 0 {
+		if err := mountSessionFamily(reg, sessionLeaves...); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -44,6 +44,43 @@ func mountedSessionList(t *testing.T) *Registry {
 	return reg
 }
 
+func mountedSessionSend(t *testing.T) *Registry {
+	t.Helper()
+	reg := NewRegistry(clitext.NewMessages())
+	session, err := contracts.ParseName("session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send, err := contracts.ParseName("send")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := contracts.Leaf(send, contracts.EffectSend, noopHandler).Help(clitext.CmdHelpSessionSend).
+		Param("name", clitext.CmdParamSessionName, true).Param("text", clitext.CmdParamSessionSendText, true)
+	if err := reg.tree.Insert(contracts.Native(), contracts.Family(session, contracts.RoleMember, leaf)); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	return reg
+}
+
+func TestIndexKeepsTheNamedSessionWhenARequiredParamIsMissing(t *testing.T) {
+	reg := mountedSessionSend(t)
+	path, input, ok := reg.Index().Resolve([]string{"session", "send", "--name", "revue"})
+	if !ok || !slices.Equal(path, []string{"session", "send"}) {
+		t.Fatalf("Resolve = %v, %v, want session send", path, ok)
+	}
+	if input.Args["name"] != "revue" {
+		t.Fatalf("Resolve input.Args = %v, want the flag name revue kept", input.Args)
+	}
+	path, input, ok = reg.Index().Resolve([]string{"session", "send", "revue"})
+	if !ok || !slices.Equal(path, []string{"session", "send"}) {
+		t.Fatalf("Resolve = %v, %v, want session send", path, ok)
+	}
+	if !slices.Equal(input.Rest, []string{"revue"}) {
+		t.Fatalf("Resolve input.Rest = %v, want the positional revue kept", input.Rest)
+	}
+}
+
 func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
 	reg := mountedSessionList(t)
 	err := reg.Index().Check([][]string{{"session", "list"}}, loadHostTexts(t))

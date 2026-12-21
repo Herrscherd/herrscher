@@ -74,8 +74,6 @@ func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	p := SessionPrincipal("revue")
 	allowed := [][]string{
-		{"session", "send"},
-		{"session", "seed"},
 		{"session", "set-title"},
 	}
 	for _, path := range allowed {
@@ -122,15 +120,15 @@ func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
 
 func TestScopeBindsSessionsToTheirOwnSubtree(t *testing.T) {
 	p := SessionPrincipal("revue")
-	own := Request{Principal: p, Path: []string{"session", "send"}, Subject: Subject{Session: "revue", InSubtree: true}}
+	own := Request{Principal: p, Path: []string{"session", "set-title"}, Subject: Subject{Session: "revue", InSubtree: true}}
 	if ok, why := Decide(own, Agent()); !ok {
 		t.Fatalf("a session must reach itself: %+v", why)
 	}
-	child := Request{Principal: p, Path: []string{"session", "send"}, Subject: Subject{Session: "revue-worker", InSubtree: true}}
+	child := Request{Principal: p, Path: []string{"session", "set-title"}, Subject: Subject{Session: "revue-worker", InSubtree: true}}
 	if ok, why := Decide(child, Agent()); !ok {
 		t.Fatalf("a session must reach a session it delegated: %+v", why)
 	}
-	cousin := Request{Principal: p, Path: []string{"session", "send"}, Subject: Subject{Session: "release", InSubtree: false}}
+	cousin := Request{Principal: p, Path: []string{"session", "set-title"}, Subject: Subject{Session: "release", InSubtree: false}}
 	ok, why := Decide(cousin, Agent())
 	if ok {
 		t.Fatal("a session must not drive a session outside its subtree")
@@ -415,9 +413,6 @@ func TestAStewardsLifecycleActsAreAnnouncedAsStewardActs(t *testing.T) {
 		if !StewardAct(Steward(), Request{Path: []string{"session", verb}}) {
 			t.Fatalf("steward session %s is announced as a direct act", verb)
 		}
-	}
-	if StewardAct(Steward(), Request{Path: []string{"session", "send"}}) {
-		t.Fatal("steward session send is announced as a steward act, but an agent runs it")
 	}
 	if StewardAct(Agent(), Request{Path: []string{"session", "close"}}) {
 		t.Fatal("agent session close is announced as a steward act")
@@ -802,7 +797,7 @@ func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
 
 func TestALevelAloneGrantsNothing(t *testing.T) {
 	ok, why := decideDeclared(Human(RoleViewer), []string{"session", "send"}, declaredAt("session", contracts.LevelRead))
-	want := Refusal{Kind: RefusalNeedsRole, Verb: "session send", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleMember}
+	want := Refusal{Kind: RefusalNeedsRole, Verb: "session send", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleOperator}
 	if ok || why != want {
 		t.Fatalf("a viewer sent into a session on a read level: ok=%v %+v, want %+v", ok, why, want)
 	}

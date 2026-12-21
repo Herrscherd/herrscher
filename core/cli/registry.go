@@ -367,10 +367,7 @@ func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 	if !ok {
 		return nil, contracts.Input{}, false
 	}
-	input, err := r.parse(cmd, rest)
-	if err != nil {
-		return cmd.Path, contracts.Input{}, true
-	}
+	input, _ := r.parse(cmd, rest)
 	return cmd.Path, input, true
 }
 

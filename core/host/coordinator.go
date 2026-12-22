@@ -184,9 +184,17 @@ func (c *coordinator) isOrphanLocked(session *state.Session) bool {
 type spawnPlan struct {
 	parent    string
 	vendor    string
+	backend   string
 	cmd       string
 	model     string
 	approvals string
+}
+
+func (p spawnPlan) checkedVendor() string {
+	if p.backend != "" {
+		return p.backend
+	}
+	return p.vendor
 }
 
 func (p spawnPlan) params(name, role string) map[string]any {
@@ -197,6 +205,11 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	if err := c.requireCleanSource(ctx, from); err != nil {
 		return "", err
 	}
+	approvals, err := c.delegatePosture(from, plan.approvals)
+	if err != nil {
+		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+	}
+	plan.approvals = approvals
 	bName, err := c.reserveSpawnName(ctx, from, toAgent, plan)
 	if err != nil {
 		return "", err
@@ -219,7 +232,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if err := c.seedSpawn(ctx, bName, task, plan); err != nil {
+	if err := c.seedSpawn(ctx, from, bName, task, plan); err != nil {
 		return "", err
 	}
 	return bName, nil
@@ -271,13 +284,16 @@ func (c *coordinator) checkSpawnMode(name string, plan spawnPlan) error {
 	if plan.approvals == "" {
 		return nil
 	}
-	if err := c.workerMode(name, plan.vendor, plan.approvals); err != nil {
+	if err := c.workerMode(name, plan.checkedVendor(), plan.approvals); err != nil {
 		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
 	}
 	return nil
 }
 
-func (c *coordinator) seedSpawn(ctx context.Context, name, task string, plan spawnPlan) error {
+func (c *coordinator) seedSpawn(ctx context.Context, from state.Session, name, task string, plan spawnPlan) error {
+	if capErr := c.recheckSpawnCap(from, plan.approvals); capErr != nil {
+		return c.abandonSpawn(ctx, name, capErr)
+	}
 	if plan.approvals != "" {
 		if postureErr := c.posture(ctx, name, plan.approvals); postureErr != nil {
 			return c.abandonSpawn(ctx, name, postureErr)
@@ -354,14 +370,13 @@ func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateReques
 	if !ok {
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
 	}
-	approvals, err = c.delegatePosture(from, approvals)
-	if err != nil {
-		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
-	}
 	if role != "" {
 		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, approvals)
 	}
-	plan := spawnPlan{parent: req.FromSession, approvals: approvals}
+	plan := spawnPlan{parent: req.FromSession, approvals: approvals, backend: target.Backend}
+	if plan.backend == "" {
+		plan.backend = from.Vendor
+	}
 	if target.Backend == "" {
 		plan.vendor = from.Vendor
 		if target.Cmd == "" {

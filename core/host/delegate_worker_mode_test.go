@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -175,5 +176,26 @@ func TestSpawnClosesTheWorkerWhenItsPostureFailsAfterCreation(t *testing.T) {
 	}
 	if slices.Contains(events, "seed:lead-scripter") {
 		t.Fatal("a worker whose posture failed must never receive its task")
+	}
+}
+
+func TestDelegateToABackendAgentChecksTheModeAgainstItsBackend(t *testing.T) {
+	var events []string
+	creator := &fakeCreator{}
+	c := newWorkerModeCoordinator(t, "cypress", "bypass", creator, &events)
+	c.agents = fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter", Backend: "banyan"}}}
+
+	var checked string
+	enforce := c.workerMode
+	c.workerMode = func(name, vendor, mode string) error {
+		checked = vendor
+		return enforce(name, vendor, mode)
+	}
+
+	if _, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"}, "ask"); err != nil {
+		t.Fatalf("ask on a worker whose backend enforces it was refused before creation: %v", err)
+	}
+	if checked != "banyan" {
+		t.Fatalf("the mode must be checked against the backend the agent names: got %q", checked)
 	}
 }

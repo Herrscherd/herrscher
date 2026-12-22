@@ -9111,6 +9111,11 @@
     "other": "only the operator runs this operation"
   },
   {
+    "id": "cli.host.connector.reason.operator_only_param",
+    "description": "Reason of a journal entry, a session gave a parameter kept for the operator",
+    "other": "a parameter of this operation is given by the operator alone"
+  },
+  {
     "id": "cli.host.connector.reason.journal_full",
     "description": "Reason of a journal entry, the journal is full",
     "other": "the journal is full"
@@ -9429,6 +9434,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
+  },
+  {
+    "id": "cli.host.fault.operator_only_param",
+    "description": "Refusal of a parameter kept for the operator, after the name of its flag",
+    "other": "only the operator gives this parameter, never a session"
   },
   {
     "id": "cli.host.fault.unknown_effect",

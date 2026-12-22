@@ -42,6 +42,7 @@ const (
 	HostConnectorLogSuppressed              = "cli.host.connector.log_suppressed"
 	HostConnectorReasonRefused              = "cli.host.connector.reason.refused"
 	HostConnectorReasonOperatorOnly         = "cli.host.connector.reason.operator_only"
+	HostConnectorReasonOperatorOnlyParam    = "cli.host.connector.reason.operator_only_param"
 	HostConnectorReasonJournalFull          = "cli.host.connector.reason.journal_full"
 	HostConnectorReasonFailed               = "cli.host.connector.reason.failed"
 	HostConnectorReasonCopyNotPlaced        = "cli.host.connector.reason.copy_not_placed"
@@ -119,6 +120,7 @@ const (
 	HostFaultOAuthNeedsSignIn               = "cli.host.fault.oauth_needs_sign_in"
 	HostFaultOAuthTokensBusy                = "cli.host.fault.oauth_tokens_busy"
 	HostFaultRemoveAgain                    = "cli.host.fault.remove_again"
+	HostFaultOperatorOnlyParam              = "cli.host.fault.operator_only_param"
 	HostFaultUnknownEffect                  = "cli.host.fault.unknown_effect"
 	HostFaultLedgerWithoutToken             = "cli.host.fault.ledger_without_token"
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
@@ -188,6 +190,7 @@ func connectorKeys() map[Key][]string {
 		HostConnectorLogSuppressed:              {ParamCount},
 		HostConnectorReasonRefused:              nil,
 		HostConnectorReasonOperatorOnly:         nil,
+		HostConnectorReasonOperatorOnlyParam:    nil,
 		HostConnectorReasonJournalFull:          nil,
 		HostConnectorReasonFailed:               nil,
 		HostConnectorReasonCopyNotPlaced:        nil,
@@ -264,6 +267,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthNeedsSignIn:               nil,
 		HostFaultOAuthTokensBusy:                nil,
 		HostFaultRemoveAgain:                    nil,
+		HostFaultOperatorOnlyParam:              nil,
 		HostFaultUnknownEffect:                  nil,
 		HostFaultLedgerWithoutToken:             nil,
 		HostFaultLinkUnrecorded:                 nil,

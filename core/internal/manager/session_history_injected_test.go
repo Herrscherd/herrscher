@@ -1,11 +1,11 @@
 package manager
 
 import (
-	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/injectedtest"
 )
 
 func TestSessionHistoryJSONCarriesTheInjectedSizesOfATurn(t *testing.T) {
@@ -16,18 +16,7 @@ func TestSessionHistoryJSONCarriesTheInjectedSizesOfATurn(t *testing.T) {
 		{Ts: "t2", Role: "assistant", Text: "found", TurnID: "turn_t", Injected: injected},
 	})
 	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
-	if len(turns) != 1 || !slices.EqualFunc(turns[0].Injected, injected, sameSizes) {
+	if len(turns) != 1 || !injectedtest.Same(turns[0].Injected, injected) {
 		t.Fatalf("turns = %+v, want one turn carrying %+v", turns, injected)
 	}
-}
-
-func sameSizes(got, want contracts.InjectedPart) bool {
-	return got.Part == want.Part && got.Tokens == want.Tokens && sameCount(got.Items, want.Items) && slices.Equal(got.Keys, want.Keys)
-}
-
-func sameCount(got, want *int) bool {
-	if got == nil || want == nil {
-		return got == want
-	}
-	return *got == *want
 }

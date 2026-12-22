@@ -44,7 +44,7 @@ var (
 	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
 	ErrOperatorOnly = errors.New("only the operator runs this operation, never a session, not even with the operator's approval")
 	// ErrOperatorOnlyParam reports a parameter kept for the operator that a session gave.
-	ErrOperatorOnlyParam = errors.New("only the operator gives this parameter, never a session")
+	ErrOperatorOnlyParam = localized.NewSentinel(clitext.HostFaultOperatorOnlyParam, "only the operator gives this parameter, never a session")
 	// ErrUnknownEffect reports an operation whose effect the host has no access level for, so no grant can reach it.
 	ErrUnknownEffect = localized.NewSentinel(clitext.HostFaultUnknownEffect, "the connector declares an effect the host does not know, so no grant reaches it")
 	// ErrUndeclaredSecret reports a sign in that returned a secret its kind does not store.
@@ -116,8 +116,10 @@ func (e *JournalError) Unwrap() []error { return []error{e.sentinel(), e.Cause} 
 func withReason(entry Entry, err error, fallback Reason) Entry {
 	pathErr, isPathFault := errors.AsType[*InvalidLocalPathError](err)
 	switch {
-	case errors.Is(err, ErrOperatorOnly), errors.Is(err, ErrOperatorOnlyParam):
+	case errors.Is(err, ErrOperatorOnly):
 		entry.Reason = ReasonOperatorOnly
+	case errors.Is(err, ErrOperatorOnlyParam):
+		entry.Reason = ReasonOperatorOnlyParam
 	case errors.Is(err, ErrJournalFull):
 		entry.Reason = ReasonJournalFull
 	case errors.Is(err, contracts.ErrUnknownOperation):

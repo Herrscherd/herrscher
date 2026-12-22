@@ -2,6 +2,7 @@ package host
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -74,6 +75,14 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 				t.Fatal("the localized refusal lost its access denied type, which the audit reads")
 			}
 		})
+	}
+}
+
+func TestARefusedParameterKeptForTheOperatorIsFrenchAndNamesItsFlag(t *testing.T) {
+	refused := fmt.Errorf("--author: %w", connectors.ErrOperatorOnlyParam)
+	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, refused).Error()
+	if !strings.Contains(french, "--author") || !strings.Contains(french, "seul l'opérateur donne ce paramètre, jamais une session") {
+		t.Fatalf("french = %q, want the flag and the reason in French", french)
 	}
 }
 

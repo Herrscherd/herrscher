@@ -30,6 +30,7 @@ var proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
 type memoryRemote struct {
 	mu      sync.Mutex
 	put     []string
+	authors []string
 	invites int
 	seen    []contracts.Occupation
 	capped  bool
@@ -39,6 +40,12 @@ func (r *memoryRemote) snapshot() ([]string, int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.put), r.invites
+}
+
+func (r *memoryRemote) signedBy() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.authors)
 }
 
 func (r *memoryRemote) occupations() ([]contracts.Occupation, bool) {
@@ -87,6 +94,9 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.put = append(r.put, title)
+			if author, signed := call.Value("author"); signed {
+				r.authors = append(r.authors, author)
+			}
 			return contracts.OperationOutput{}, nil
 		}),
 		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("agenda"), field("event"), field("emails")}},
@@ -205,6 +215,9 @@ func TestOnlyTheOperatorGivesAParameterKeptForThem(t *testing.T) {
 	}
 	if put, _ := remote.snapshot(); !slices.Equal(put, []string{"Revue"}) {
 		t.Fatalf("put = %v, want the one of the operator", put)
+	}
+	if authors := remote.signedBy(); !slices.Equal(authors, []string{"someone-else"}) {
+		t.Fatalf("authors = %q, want the one the operator gave", authors)
 	}
 }
 

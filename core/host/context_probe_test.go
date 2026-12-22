@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"slices"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/injectedtest"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
@@ -66,7 +66,7 @@ func TestContextProbeReturnsTheSizesTheBridgeAnswers(t *testing.T) {
 	from <- contracts.Event{T: "reply", Who: request.Who, Done: true}
 	from <- probewire.Answer(request, contracts.Event{T: probewire.EventSizes, Injected: want})
 	result := awaitProbeResult(t, done)
-	if result.err != nil || !slices.EqualFunc(result.sizes, want, sameSizes) {
+	if result.err != nil || !injectedtest.Same(result.sizes, want) {
 		t.Fatalf("probe = %+v, want %+v from the answer of its own call", result, want)
 	}
 }
@@ -109,7 +109,7 @@ func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	var back []contracts.InjectedPart
-	if err := json.Unmarshal([]byte(raw), &back); err != nil || !slices.EqualFunc(back, parts, sameSizes) {
+	if err := json.Unmarshal([]byte(raw), &back); err != nil || !injectedtest.Same(back, parts) {
 		t.Fatalf("encoded %q decodes to %+v (%v), want %+v", raw, back, err, parts)
 	}
 }
@@ -122,15 +122,4 @@ func TestProbeAnswerIsNotRelayedToGatewaysDuringATurn(t *testing.T) {
 	if live := d.relayTurnEvent(context.Background(), &tokenGuard{}, answer, 5); live != 5 || len(relayed) != 0 {
 		t.Fatalf("a probe answer during a turn was relayed %+v (live %d)", relayed, live)
 	}
-}
-
-func sameSizes(got, want contracts.InjectedPart) bool {
-	return got.Part == want.Part && got.Tokens == want.Tokens && sameCount(got.Items, want.Items) && slices.Equal(got.Keys, want.Keys)
-}
-
-func sameCount(got, want *int) bool {
-	if got == nil || want == nil {
-		return got == want
-	}
-	return *got == *want
 }

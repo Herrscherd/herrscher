@@ -168,7 +168,8 @@ func (f *Fake) Connector() *contracts.Connector {
 			Resource: contracts.ResourceFolder, Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target},
 		}, f.count),
 		contracts.NewOperation(contracts.OperationSpec{
-			Resource: contracts.ResourceFolder, Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend, Params: []contracts.OperationParam{target},
+			Resource: contracts.ResourceFolder, Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend,
+			Params: []contracts.OperationParam{target, {Name: "author", Help: "fake.param.author", Role: contracts.ParamValue, OperatorOnly: true}},
 		}, f.send),
 		contracts.NewOperation(contracts.OperationSpec{
 			Resource: contracts.ResourceFolder, Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},

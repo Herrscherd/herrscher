@@ -31,10 +31,13 @@ There is no secret to enter.
 | `images show --entry <id>` | read | One image, how it was made, its history and its neighbours. |
 | `images content --hash <hash>` | read | The bytes of an image in base64, for a screen. |
 | `images fetch --hash <hash> --to <file>` | read | Writes an image to a file of the worktree of the session, so that an agent can look at it. |
-| `images annotate` | write | Changes the verdict, the rating, the note or a tag of an image. |
-| `images store` | write | Adds a local file to a lot. |
-| `images triage` | write | Gives a verdict, a reason and tags to many images of a lot. |
-| `images propose-triage` | write | Leaves that sorting for you to decide, and writes nothing to the bank. |
+| `images annotate` | write, asks you | Changes the verdict, the rating, the note or a tag of an image. |
+| `images store` | write, asks you | Adds a local file to a lot. |
+| `images propose-triage` | write | Leaves the sorting of a lot for you to decide: a verdict, a reason and tags for many images. It writes nothing to the bank. |
+
+herrscher asks for your approval before each `images annotate` and each
+`images store` of a session. `images triage`, which writes a sorting at once, is
+yours alone: a session goes through `images propose-triage`.
 
 `--folders` narrows the writes to the lots it names, written
 `project/collection`, or to every lot of a project when it names the project

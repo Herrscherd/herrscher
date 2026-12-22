@@ -803,7 +803,7 @@ func startedSessionDriver(t *testing.T, name string, gateways []contracts.Gatewa
 }
 
 func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
-	for _, reason := range []connectors.Reason{connectors.ReasonRefused, connectors.ReasonOperatorOnly, connectors.ReasonJournalFull, connectors.ReasonFailed, connectors.ReasonCopyNotPlaced, connectors.ReasonPruned} {
+	for _, reason := range []connectors.Reason{connectors.ReasonRefused, connectors.ReasonOperatorOnly, connectors.ReasonOperatorOnlyParam, connectors.ReasonJournalFull, connectors.ReasonFailed, connectors.ReasonCopyNotPlaced, connectors.ReasonPruned} {
 		key, _ := connectorReasonKey(reason)
 		entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: reason, Count: 2}
 		english := journalLine(&entry, clitext.For(i18n.English))

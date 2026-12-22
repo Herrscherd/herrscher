@@ -520,8 +520,8 @@ func inboxSessions(t *testing.T, reg *cli.Registry) []string {
 		t.Fatalf("inbox %q does not decode: %v", out, err)
 	}
 	var sessions []string
-	for _, row := range rows {
-		sessions = append(sessions, row.Session)
+	for i := range rows {
+		sessions = append(sessions, rows[i].Session)
 	}
 	return sessions
 }

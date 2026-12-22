@@ -303,7 +303,7 @@ func openForLine(t *testing.T, path string) *os.File {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = file.Close() })
+	t.Cleanup(func() { logCleanup(file.Close()) })
 	return file
 }
 

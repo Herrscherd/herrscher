@@ -194,37 +194,15 @@ func (p spawnPlan) params(name, role string) map[string]any {
 }
 
 func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, task string, plan spawnPlan) (string, error) {
-	if from.Worktree == "" {
-		return "", wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, msgCoordinationWrap, nil)
+	if err := c.requireCleanSource(ctx, from); err != nil {
+		return "", err
 	}
-	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
+	bName, err := c.freeSpawnName(ctx, from, from.Name+"-"+toAgent)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		return "", err
 	}
-	if !clean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, msgCoordinationRefused, nil)
-	}
-
-	base := from.Name + "-" + toAgent
-	bName := base
-	for attempt := 2; ; attempt++ {
-		exists, existsErr := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(bName))
-		if existsErr != nil {
-			return "", wrapHost(c.messages, existsErr, msgCoordinationWrap, nil)
-		}
-		if !exists {
-			break
-		}
-		if attempt > maxSpawnNameProbes {
-			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, msgCoordinationWrap, nil)
-		}
-		bName = fmt.Sprintf("%s-%d", base, attempt)
-	}
-
-	if plan.approvals != "" {
-		if err := c.workerMode(bName, plan.vendor, plan.approvals); err != nil {
-			return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
-		}
+	if err = c.checkSpawnMode(bName, plan); err != nil {
+		return "", err
 	}
 	fromBranch, err := c.sessionBranch(ctx, from)
 	if err != nil {
@@ -234,7 +212,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	if contracts.PrincipalFrom(ctx) == "" {
 		ctx = WithLocalOperator(ctx)
 	}
-	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
+	if _, err = c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
 		Cmd:     plan.cmd,
@@ -244,10 +222,51 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if err := c.seedSpawn(ctx, bName, task, plan); err != nil {
+	if err = c.seedSpawn(ctx, bName, task, plan); err != nil {
 		return "", err
 	}
 	return bName, nil
+}
+
+func (c *coordinator) requireCleanSource(ctx context.Context, from state.Session) error {
+	if from.Worktree == "" {
+		return wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, msgCoordinationWrap, nil)
+	}
+	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
+	if err != nil {
+		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
+	}
+	if !clean {
+		return wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, msgCoordinationRefused, nil)
+	}
+	return nil
+}
+
+func (c *coordinator) freeSpawnName(ctx context.Context, from state.Session, base string) (string, error) {
+	name := base
+	for attempt := 2; ; attempt++ {
+		exists, err := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(name))
+		if err != nil {
+			return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		}
+		if !exists {
+			return name, nil
+		}
+		if attempt > maxSpawnNameProbes {
+			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, msgCoordinationWrap, nil)
+		}
+		name = fmt.Sprintf("%s-%d", base, attempt)
+	}
+}
+
+func (c *coordinator) checkSpawnMode(name string, plan spawnPlan) error {
+	if plan.approvals == "" {
+		return nil
+	}
+	if err := c.workerMode(name, plan.vendor, plan.approvals); err != nil {
+		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
+	}
+	return nil
 }
 
 func (c *coordinator) seedSpawn(ctx context.Context, name, task string, plan spawnPlan) error {

@@ -155,3 +155,25 @@ func TestPostureAcceptsAnEnforcedWorkerWhenTheHookWrites(t *testing.T) {
 		t.Fatalf("posture ask on an enforced vendor: %v", err)
 	}
 }
+
+func TestSpawnClosesTheWorkerWhenItsPostureFailsAfterCreation(t *testing.T) {
+	var events []string
+	c := newWorkerModeCoordinator(t, "banyan", "bypass", &fakeCreator{}, &events)
+	closer := &fakeCloser{}
+	c.closer = closer
+	postureErr := errors.New("approval hook refused the mode")
+	c.posture = func(context.Context, string, string) error { return postureErr }
+
+	_, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
+	}, "ask")
+	if !errors.Is(err, postureErr) {
+		t.Fatalf("the posture failure must reach the caller: got %v", err)
+	}
+	if len(closer.closed) != 1 || closer.closed[0] != "lead-scripter" {
+		t.Fatalf("the worker must be closed by force after a failed posture: closed %v", closer.closed)
+	}
+	if slices.Contains(events, "seed:lead-scripter") {
+		t.Fatal("a worker whose posture failed must never receive its task")
+	}
+}

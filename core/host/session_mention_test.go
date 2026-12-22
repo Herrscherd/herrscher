@@ -104,7 +104,7 @@ func mentionState(t *testing.T, extra ...state.Session) *state.State {
 		{Name: "lead", Agent: "codeur"},
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}
-	return authzState(t, sessions, map[string]string{"chat:1": "operator"})
+	return authzState(t, append(sessions, extra...), map[string]string{"chat:1": "operator"})
 }
 
 func humanSend(text string) []string {

@@ -156,3 +156,16 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 		t.Fatalf("the socket must carry the typed notice, got %v", code)
 	}
 }
+
+func TestHostAddStoppedInTextKeepsTheStepReport(t *testing.T) {
+	reg, _ := hostRegistry(t)
+	_, err := runHostVerb(t, reg, "add", map[string]string{"name": "build9", "ssh": unreachableTarget(t), "workspace": "/srv/work", "allow-all-projects": "true"})
+	report, ok := errors.AsType[cli.PartialError](err)
+	if !ok {
+		t.Fatalf("a stopped add must carry its step report, got %v", err)
+	}
+	want := "- validation: done\n- reaching the host over ssh: failed\n- host key: skipped\n- provisioning: skipped\n- registration: skipped\nstopped at step: reaching the host over ssh"
+	if got := report.PartialOutput(); got != want {
+		t.Fatalf("text report:\n%s\nwant:\n%s", got, want)
+	}
+}

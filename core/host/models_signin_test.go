@@ -284,6 +284,24 @@ func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 	}
 }
 
+func TestAVendorWithoutADeclaredLoginIsNeverGivenACommand(t *testing.T) {
+	alpha := &signingVendor{kind: "alpha", err: contracts.ErrSignedOut}
+	undeclared := alpha.plugin()
+	undeclared.Declaration = nil
+	models := signInModels(t, discoveryCache{Vendors: map[string]vendorDiscovery{"alpha": {SignedOut: true}}})
+	sources := Sources{discovered: discoveryCache{Vendors: map[string]vendorDiscovery{"alpha": {SignedOut: true}}}}
+	if got := sources.pendingLogins([]contracts.Plugin{undeclared}, contracts.PolicyAll); len(got) != 0 {
+		t.Fatalf("logins = %+v, want none", got)
+	}
+	answer, err := models.RefreshVendor(t.Context(), []contracts.Plugin{undeclared}, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := answer.Text(clitext.NewMessages(), i18n.French); !strings.HasPrefix(got, "alpha") || strings.Contains(got, "`") {
+		t.Fatalf("refresh = %q, want a line without a login command", got)
+	}
+}
+
 func TestModelsListJSONNamesTheSignedOutVendors(t *testing.T) {
 	cases := map[string]struct {
 		logins []pendingLogin

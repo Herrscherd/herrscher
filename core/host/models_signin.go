@@ -37,7 +37,9 @@ func (s Sources) pendingLogins(plugins []contracts.Plugin, policy contracts.Rout
 	signedOut := signedOutPlugins(s.discovered, plugins, policy)
 	logins := make([]pendingLogin, 0, len(signedOut))
 	for idx := range signedOut {
-		logins = append(logins, pendingLogin{Vendor: signedOut[idx].Manifest.Kind, Command: loginLine(&signedOut[idx])})
+		if command := loginLine(&signedOut[idx]); command != "" {
+			logins = append(logins, pendingLogin{Vendor: signedOut[idx].Manifest.Kind, Command: command})
+		}
 	}
 	return logins
 }
@@ -59,7 +61,7 @@ func signedOutPlugins(cache discoveryCache, plugins []contracts.Plugin, policy c
 
 func loginLine(plugin *contracts.Plugin) string {
 	if plugin.Declaration == nil {
-		return plugin.Manifest.Kind
+		return ""
 	}
 	return strings.Join(plugin.Declaration.Login.Command, " ")
 }

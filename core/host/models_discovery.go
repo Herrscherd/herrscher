@@ -239,9 +239,7 @@ func (d *ModelDiscovery) refreshPrices(ctx context.Context) {
 	}
 }
 
-// EnsureListed does nothing when the cache already names a model. Otherwise it asks
-// the backends and waits until all have answered or the discovery deadline passes. A
-// vendor that waits for a login is not a failure.
+// EnsureListed asks the backends and waits for their answers when the cache names no model, and does not count a vendor that waits for a login as a failure.
 func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.Plugin) error {
 	if d.listsAny() {
 		return nil

@@ -97,7 +97,7 @@ func outcomeSummary(cliMessages *clitext.Messages, lang i18n.Language, outcome d
 	switch {
 	case outcome.Refreshed:
 		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
-	case outcome.SignedOut:
+	case outcome.SignedOut && outcome.Login != "":
 		return signedOutText(cliMessages, lang, outcome.Login)
 	case outcome.Kept:
 		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)

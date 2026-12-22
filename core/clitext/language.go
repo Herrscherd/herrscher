@@ -36,8 +36,14 @@ func WithCallerLanguage(ctx context.Context, tag string) context.Context {
 // CallerLanguage returns the language of the client that sent the command in
 // ctx, or fallback when the command came without one.
 func CallerLanguage(ctx context.Context, fallback func() i18n.Language) i18n.Language {
-	if lang, ok := ctx.Value(callerLanguageKey{}).(i18n.Language); ok {
+	if lang, ok := CallerLanguageSet(ctx); ok {
 		return lang
 	}
 	return fallback()
+}
+
+// CallerLanguageSet returns the language the client of ctx sent, and whether it sent one.
+func CallerLanguageSet(ctx context.Context) (i18n.Language, bool) {
+	lang, ok := ctx.Value(callerLanguageKey{}).(i18n.Language)
+	return lang, ok
 }

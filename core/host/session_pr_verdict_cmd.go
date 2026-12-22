@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -88,6 +90,11 @@ func (p sessionPRs) merge(ctx context.Context, input contracts.Input) (contracts
 	}
 	if err := target.reviewer.MergeAtHead(ctx, merge); err != nil {
 		return contracts.Result{}, p.reviewFailure(target.language, number, confirmed.String(), err)
+	}
+	merged := state.NewPullRequestRecord(number, live)
+	merged.State = contracts.PullRequestMerged
+	if err := p.recordPullRequest(name, merged); err != nil {
+		slog.Warn("merged pull request not recorded, the watcher will correct it", "session", name, "number", number, "err", err)
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: number}))
 }

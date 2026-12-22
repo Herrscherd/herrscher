@@ -5621,6 +5621,26 @@
     "other": "unknown section {{.Name}}"
   },
   {
+    "id": "cli.setup.screen.usage",
+    "description": "Usage of the setup screen verb, which takes one plugin name",
+    "other": "usage: herrscher setup screen <plugin>"
+  },
+  {
+    "id": "cli.setup.screen.unreadable",
+    "description": "Error: setup screen could not read the state of the forge it shows",
+    "other": "the state of this forge could not be read"
+  },
+  {
+    "id": "cli.setup.screen.unknown",
+    "description": "Error: setup screen was given a plugin this build does not compile in",
+    "other": "no plugin named {{.Name}} in this build"
+  },
+  {
+    "id": "cli.help.param.setup.screen.kind",
+    "description": "Help of the parameter plugin of setup screen",
+    "other": "the kind of the plugin, as plugin list names it"
+  },
+  {
     "id": "cli.setup.stack_takes_no_section",
     "description": "Error: setup composing a stack was also given a section name",
     "other": "setup --yes and the stack flags take no section (got {{.Name}}); run herrscher setup {{.Name}} on its own"
@@ -6760,6 +6780,16 @@
     "other": "list the checks of a session's pull request, every page"
   },
   {
+    "id": "cli.help.cmd.session.pr.inbox",
+    "description": "Help of the command session pr inbox",
+    "other": "list the pull requests of the sessions you can see that are open, those awaiting you first"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.file",
+    "description": "Help of the command session pr file",
+    "other": "resolve a file of a session's worktree to its absolute path and line, for the editor"
+  },
+  {
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "list the review threads of a session's pull request, unresolved first"
@@ -6828,6 +6858,31 @@
     "id": "cli.session.pr.comments_empty",
     "description": "Message: a pull request has no review comments",
     "other": "pull request #{{.Number}} has no review comments"
+  },
+  {
+    "id": "cli.session.pr.file_outside",
+    "description": "Error: the path asked by session pr file is not a file inside the session worktree",
+    "other": "\"{{.Path}}\" is not a file of the session worktree"
+  },
+  {
+    "id": "cli.session.pr.file_missing",
+    "description": "Error: the file asked by session pr file does not exist in the session worktree",
+    "other": "\"{{.Path}}\" does not exist in the session worktree"
+  },
+  {
+    "id": "cli.session.pr.file_directory",
+    "description": "Error: the path asked by session pr file is a directory, not a file",
+    "other": "\"{{.Path}}\" is a directory, not a file"
+  },
+  {
+    "id": "cli.session.pr.file_not_regular",
+    "description": "Error: the path asked by session pr file is not a regular file (a device, a pipe or a socket)",
+    "other": "\"{{.Path}}\" is not a regular file"
+  },
+  {
+    "id": "cli.session.pr.file_line_past_end",
+    "description": "Error: the line asked by session pr file is past the end of the file",
+    "other": "line {{.Line}} is past the end of \"{{.Path}}\""
   },
   {
     "id": "cli.session.pr.none",
@@ -7498,6 +7553,11 @@
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
     "other": "report each section of the setup as {{.Choices}}, without changing anything"
+  },
+  {
+    "id": "cli.help.cmd.setup.screen",
+    "description": "Help of the command setup screen",
+    "other": "describe the setup screen of a plugin as JSON: its modes, fields, login command and whether it is configured, never a secret value"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -9157,6 +9217,11 @@
     "other": "only the operator runs this operation"
   },
   {
+    "id": "cli.host.connector.reason.operator_only_param",
+    "description": "Reason of a journal entry, a session gave a parameter kept for the operator",
+    "other": "a parameter of this operation is given by the operator alone"
+  },
+  {
     "id": "cli.host.connector.reason.journal_full",
     "description": "Reason of a journal entry, the journal is full",
     "other": "the journal is full"
@@ -9480,6 +9545,11 @@
     "id": "cli.host.fault.operator_only",
     "description": "A refused operation that only the operator runs",
     "other": "only the operator runs this operation, never a session, not even with the operator's approval"
+  },
+  {
+    "id": "cli.host.fault.operator_only_param",
+    "description": "Refusal of a parameter kept for the operator, after the name of its flag",
+    "other": "only the operator gives this parameter, never a session"
   },
   {
     "id": "cli.host.fault.connector_no_default_host",

@@ -810,6 +810,7 @@ func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
 	phrases := map[connectors.Reason]clitext.Key{
 		connectors.ReasonRefused:            clitext.HostConnectorReasonRefused,
 		connectors.ReasonOperatorOnly:       clitext.HostConnectorReasonOperatorOnly,
+		connectors.ReasonOperatorOnlyParam:  clitext.HostConnectorReasonOperatorOnlyParam,
 		connectors.ReasonJournalFull:        clitext.HostConnectorReasonJournalFull,
 		connectors.ReasonFailed:             clitext.HostConnectorReasonFailed,
 		connectors.ReasonCopyNotPlaced:      clitext.HostConnectorReasonCopyNotPlaced,

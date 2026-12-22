@@ -319,10 +319,7 @@ func (draft settingsDraft) value(key string) string {
 }
 
 func (draft settingsDraft) applied(key string) string {
-	if draft.rules[key].path {
-		return expandHome(draft.value(key))
-	}
-	return draft.value(key)
+	return appliedSetting(draft.rules[key].path, draft.value(key))
 }
 
 func (draft settingsDraft) set(key, value string) {

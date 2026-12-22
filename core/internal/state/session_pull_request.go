@@ -14,6 +14,7 @@ type PullRequestRecord struct {
 	Merge        contracts.MergeState
 	Checks       contracts.ChecksState
 	LatestReview contracts.ReviewID
+	Author       string
 }
 
 // NewPullRequestRecord returns the record of pull request number as the forge last reported it.
@@ -28,6 +29,7 @@ func NewPullRequestRecord(number int, pull contracts.PullRequest) PullRequestRec
 		Merge:        pull.Merge,
 		Checks:       pull.Checks,
 		LatestReview: pull.LatestReview,
+		Author:       pull.Author.Login,
 	}
 }
 
@@ -62,6 +64,7 @@ func (s Session) PullRequestRecord() PullRequestRecord {
 		Merge:        s.PullRequestMerge,
 		Checks:       s.PullRequestChecks,
 		LatestReview: s.PullRequestLatestReview,
+		Author:       s.PullRequestAuthor,
 	}
 }
 
@@ -75,4 +78,5 @@ func setSessionPullRequest(session *Session, record PullRequestRecord) {
 	session.PullRequestMerge = record.Merge
 	session.PullRequestChecks = record.Checks
 	session.PullRequestLatestReview = record.LatestReview
+	session.PullRequestAuthor = record.Author
 }

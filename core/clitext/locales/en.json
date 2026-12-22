@@ -9476,6 +9476,86 @@
     "other": "only the operator runs this operation, never a session, not even with the operator's approval"
   },
   {
+    "id": "cli.host.fault.connector_no_default_host",
+    "description": "Refusal of a connector",
+    "other": "no interactive sign in of this connector names a default host"
+  },
+  {
+    "id": "cli.host.fault.connector_outside_folders",
+    "description": "Refusal of a connector",
+    "other": "the path sits in none of the folders this instance exposes"
+  },
+  {
+    "id": "cli.host.fault.connector_operator_journal",
+    "description": "Refusal of a connector",
+    "other": "the operator's journal is never pruned"
+  },
+  {
+    "id": "cli.host.fault.connector_local_protected",
+    "description": "Refusal of a connector",
+    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends"
+  },
+  {
+    "id": "cli.host.fault.connector_local_short_name",
+    "description": "Refusal of a connector",
+    "other": "a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder"
+  },
+  {
+    "id": "cli.host.fault.connector_local_symlink",
+    "description": "Refusal of a connector",
+    "other": "the path goes through a symbolic link"
+  },
+  {
+    "id": "cli.host.fault.connector_not_oauth_kind",
+    "description": "Refusal of a connector",
+    "other": "the kind of this instance does not run a browser sign in"
+  },
+  {
+    "id": "cli.host.fault.connector_grant_tokens",
+    "description": "Refusal of a connector",
+    "other": "the sign in granted tokens that do not match the kind of this instance"
+  },
+  {
+    "id": "cli.host.fault.connector_repository_refused",
+    "description": "Refusal of a connector",
+    "other": "no connection of this connector gives you this repository at this level"
+  },
+  {
+    "id": "cli.host.fault.connector_repository_malformed",
+    "description": "Refusal of a connector",
+    "other": "the repository is not an owner/name pair"
+  },
+  {
+    "id": "cli.host.fault.connector_no_worktree",
+    "description": "Refusal of a connector",
+    "other": "the session has no worktree to hold the file"
+  },
+  {
+    "id": "cli.host.fault.connector_local_outside",
+    "description": "Refusal of a connector",
+    "other": "a session names a file inside its worktree, the operator an absolute path"
+  },
+  {
+    "id": "cli.host.fault.connector_no_directory",
+    "description": "Refusal of a connector",
+    "other": "only the daemon, which knows its sessions, prunes the journal of the sessions gone"
+  },
+  {
+    "id": "cli.host.fault.connector_not_regular_file",
+    "description": "Refusal of a connector",
+    "other": "the source is not a regular file"
+  },
+  {
+    "id": "cli.host.fault.connector_path_required",
+    "description": "Refusal of a connector",
+    "other": "name a path inside the instance"
+  },
+  {
+    "id": "cli.host.fault.connector_undeclared_secret",
+    "description": "Refusal of a connector",
+    "other": "the sign in returned a secret its kind does not declare"
+  },
+  {
     "id": "cli.host.fault.unknown_effect",
     "description": "Text shown to the operator",
     "other": "the connector declares an effect the host does not know, so no grant reaches it"

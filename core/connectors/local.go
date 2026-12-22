@@ -15,6 +15,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
@@ -28,11 +30,11 @@ const (
 
 var (
 	// ErrLocalPathProtected reports a session path under .git or a file herrscher materializes for the agent.
-	ErrLocalPathProtected = errors.New("the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends")
+	ErrLocalPathProtected = localized.NewSentinel(clitext.HostFaultConnectorLocalProtected, "the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends")
 	// ErrLocalShortName reports a session path with a segment shaped like a Windows short name, such as GIT~1, which could name a protected folder.
-	ErrLocalShortName = errors.New("a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder")
+	ErrLocalShortName = localized.NewSentinel(clitext.HostFaultConnectorLocalShortName, "a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder")
 	// ErrLocalSymlink reports a session path that goes through a symbolic link.
-	ErrLocalSymlink = errors.New("the path goes through a symbolic link")
+	ErrLocalSymlink = localized.NewSentinel(clitext.HostFaultConnectorLocalSymlink, "the path goes through a symbolic link")
 )
 
 // InvalidLocalPathError reports a local file name that could disguise what a

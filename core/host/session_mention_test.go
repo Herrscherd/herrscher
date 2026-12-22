@@ -104,7 +104,7 @@ func mentionState(t *testing.T, extra ...state.Session) *state.State {
 		{Name: "lead", Agent: "codeur"},
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}
-	return authzState(t, append(sessions, extra...), map[string]string{"chat:1": "member"})
+	return authzState(t, append(sessions, extra...), map[string]string{"chat:1": "operator"})
 }
 
 func humanSend(text string) []string {
@@ -163,11 +163,9 @@ func TestAnAgentMessageIsNeverRoutedByAnAtName(t *testing.T) {
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
 	ctx := withSessionPrincipal(context.Background(), "lead")
-	if _, err := h.Dispatch(ctx, humanSend("@reviewer relis")); err != nil {
-		t.Fatal(err)
-	}
-	if len(sent) != 1 || sent[0] != (recordedSend{name: "lead", text: "@reviewer relis"}) {
-		t.Fatalf("an agent's message sent %v, want it kept whole for lead", sent)
+	_, _ = h.Dispatch(ctx, humanSend("@reviewer relis"))
+	if len(sent) != 0 {
+		t.Fatalf("an agent's session send must run nothing, sent %v", sent)
 	}
 }
 
@@ -410,7 +408,7 @@ func peopleState(t *testing.T, leadPerson, workerPerson string, extra ...state.S
 		{Name: "lead", Agent: "codeur", Person: leadPerson},
 		{Name: "worker", Parent: "lead", Agent: "reviewer", Person: workerPerson},
 	}
-	st := authzState(t, append(sessions, extra...), map[string]string{"chat:1": "member"})
+	st := authzState(t, append(sessions, extra...), map[string]string{"chat:1": "operator"})
 	if err := st.AddPerson(state.Person{ID: "bob"}); err != nil {
 		t.Fatal(err)
 	}

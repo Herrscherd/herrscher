@@ -564,7 +564,7 @@ func memoryListRun(messages *hostMessages, store *state.State) cli.Runner {
 
 func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
 	hits, err := mem.Search(ctx, contracts.Query{
-		Kinds: memoryKinds,
+		Kinds: memoryKinds(),
 		Limit: limitOf(input.Get(memoryParamListLimit), defaultListLimit),
 	})
 	if err != nil {
@@ -579,16 +579,16 @@ func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 	return jsonDataResult(rows)
 }
 
-func memoryRowOf(n contracts.Node) (memoryRow, bool) {
-	scope, ok := memoryScopeOf(n.Key)
-	if !ok || !memoryKindAllowed(n.Kind) {
+func memoryRowOf(node contracts.Node) (memoryRow, bool) {
+	scope, ok := memoryScopeOf(node.Key)
+	if !ok || !memoryKindAllowed(node.Kind) {
 		return memoryRow{}, false
 	}
 	return memoryRow{
-		ID:    n.Key,
+		ID:    node.Key,
 		Scope: scope,
-		Title: memoryTitleOf(n),
-		Date:  n.Meta[contracts.MetaLastSeen],
+		Title: memoryTitleOf(node),
+		Date:  node.Meta[contracts.MetaLastSeen],
 	}, true
 }
 
@@ -602,11 +602,11 @@ func memoryScopeOf(key string) (string, bool) {
 	return "", false
 }
 
-func memoryTitleOf(n contracts.Node) string {
-	if n.Title != "" {
-		return n.Title
+func memoryTitleOf(node contracts.Node) string {
+	if node.Title != "" {
+		return node.Title
 	}
-	runes := []rune(strings.Join(strings.Fields(n.Body), " "))
+	runes := []rune(strings.Join(strings.Fields(node.Body), " "))
 	if len(runes) > memoryExcerptRunes {
 		return string(runes[:memoryExcerptRunes])
 	}

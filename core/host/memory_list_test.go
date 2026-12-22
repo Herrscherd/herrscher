@@ -42,7 +42,7 @@ func TestAReadMemberSessionListsItsGovernedMemory(t *testing.T) {
 }
 
 func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{}})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := governedMemoryState(t)
 	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 }
 
 func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{}})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := governedMemoryState(t)
 	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "device:x"})
 	_, err := memoryListRun(newHostMessages(), st)(ctx, contracts.Input{JSON: true})
@@ -110,13 +110,13 @@ func TestMemoryListTitleFallsBackToAnExcerptAndCarriesTheLastSeenDate(t *testing
 }
 
 func TestMemoryListHonoursTheLimitAndAsksOnlyForMemoryKinds(t *testing.T) {
-	fake := useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{}})
+	fake := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := governedMemoryState(t)
 	listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, map[string]string{"limit": "2"})
 	if fake.lastQuery.Limit != 2 {
 		t.Fatalf("query limit = %d, want 2", fake.lastQuery.Limit)
 	}
-	if len(fake.lastQuery.Kinds) != len(memoryKinds) {
+	if len(fake.lastQuery.Kinds) != len(memoryKinds()) {
 		t.Fatalf("query kinds = %v, want the memory kinds", fake.lastQuery.Kinds)
 	}
 }

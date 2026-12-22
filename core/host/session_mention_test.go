@@ -361,8 +361,8 @@ func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
 }
 
 func TestAGuestWhoMayNotSeeTheChildGetsTheSameDeliveryAsForAnUnknownName(t *testing.T) {
-	hiddenErr, hiddenLead, hiddenWorker := sendAsGuest(t, "@reviewer relis")
-	unknownErr, unknownLead, unknownWorker := sendAsGuest(t, "@ghost relis")
+	hiddenLead, hiddenWorker, hiddenErr := sendAsGuest(t, "@reviewer relis")
+	unknownLead, unknownWorker, unknownErr := sendAsGuest(t, "@ghost relis")
 	if hiddenErr != nil || unknownErr != nil {
 		t.Fatalf("Send errors: hidden child %v, unknown name %v; want none for both", hiddenErr, unknownErr)
 	}
@@ -374,7 +374,7 @@ func TestAGuestWhoMayNotSeeTheChildGetsTheSameDeliveryAsForAnUnknownName(t *test
 	}
 }
 
-func sendAsGuest(t *testing.T, text string) (error, []string, []string) {
+func sendAsGuest(t *testing.T, text string) ([]string, []string, error) {
 	t.Helper()
 	var sent []recordedSend
 	h := mentionHub(t, peopleState(t, "", "bob"), &sent)
@@ -383,7 +383,7 @@ func sendAsGuest(t *testing.T, text string) (error, []string, []string) {
 	if len(sent) != 0 {
 		t.Fatalf("a guest reached the session send command %v", sent)
 	}
-	return err, queuedTexts(lead), queuedTexts(worker)
+	return queuedTexts(lead), queuedTexts(worker), err
 }
 
 func TestAnAmbiguousAtNameIsWrittenInFrenchForAFrenchCaller(t *testing.T) {

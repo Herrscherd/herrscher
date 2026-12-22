@@ -5626,6 +5626,11 @@
     "other": "usage : herrscher setup screen <plugin>"
   },
   {
+    "id": "cli.setup.screen.unreadable",
+    "description": "Error: setup screen could not read the state of the forge it shows",
+    "other": "l'état de ce forge n'a pas pu être lu"
+  },
+  {
     "id": "cli.setup.screen.unknown",
     "description": "Erreur : setup screen a reçu un plugin que ce binaire ne contient pas",
     "other": "aucun plugin nommé {{.Name}} dans ce binaire"

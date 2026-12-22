@@ -5626,6 +5626,11 @@
     "other": "usage: herrscher setup screen <plugin>"
   },
   {
+    "id": "cli.setup.screen.unreadable",
+    "description": "Error: setup screen could not read the state of the forge it shows",
+    "other": "the state of this forge could not be read"
+  },
+  {
     "id": "cli.setup.screen.unknown",
     "description": "Error: setup screen was given a plugin this build does not compile in",
     "other": "no plugin named {{.Name}} in this build"

@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"slices"
@@ -51,18 +52,22 @@ type screenField struct {
 	Value       string `json:"value,omitempty"`
 }
 
-func setupScreenCmd(messages *clitext.Messages, args []string) int {
+func setupScreenCmd(ctx context.Context, messages *clitext.Messages, args []string) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		errOut.Println(failure(messages, errScreenUsage, clitext.SetupScreenUsage, nil))
 		return errwriter.Finish(exitUsage, out, errOut)
 	}
-	plugin, found := screenPlugin(args[0])
+	report, found, err := screenReportOf(ctx, messages, args[0], envx.Getenv)
+	if err != nil {
+		errOut.Println(msgCaused(messages, clitext.SetupScreenUnreadable, nil, err))
+		return errwriter.Finish(1, out, errOut)
+	}
 	if !found {
 		errOut.Println(failure(messages, errUnknownPlugin, clitext.SetupScreenUnknown, clitext.Params{clitext.ParamName: args[0]}))
 		return errwriter.Finish(exitUsage, out, errOut)
 	}
-	raw, err := json.Marshal(screenOf(messages, plugin, envx.Getenv))
+	raw, err := json.Marshal(report)
 	if err != nil {
 		errOut.Println(err)
 		return errwriter.Finish(1, out, errOut)
@@ -126,12 +131,19 @@ func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *contracts.
 		out.Login = mod.loginCommand()
 	}
 	for index := range mode.Fields {
-		out.Fields = append(out.Fields, screenFieldOf(messages, mode, &mode.Fields[index], settings))
+		out.Fields = append(out.Fields, screenFieldOf(messages, mode, &mode.Fields[index], settingFor(&mode.Fields[index], settings)))
 	}
 	return out
 }
 
-func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field *contracts.SetupField, settings map[string]string) screenField {
+func settingFor(field *contracts.SetupField, settings map[string]string) string {
+	if field.Env == "" {
+		return ""
+	}
+	return settings[field.Env]
+}
+
+func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field *contracts.SetupField, value string) screenField {
 	out := screenField{
 		Key:         field.Key,
 		Env:         field.Env,
@@ -142,10 +154,10 @@ func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field 
 		Path:        field.Path,
 		Required:    field.Required,
 		Summary:     field.Summary,
-		Set:         field.Env != "" && settings[field.Env] != "",
+		Set:         value != "",
 	}
 	if out.Set {
-		out.Value = exposedValue(field.Env, field.Secret, settings[field.Env])
+		out.Value = exposedValue(field.Env, field.Secret, value)
 	}
 	return out
 }

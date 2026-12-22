@@ -56,10 +56,6 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionInterruptVerb(cliMessages, lang, sessions))
 		verbs.Add(sessionCompactVerb(cliMessages, lang, store, sessions))
 		verbs.Add(sessionContextVerb(store, sessions))
-		verbs.Add(sessionSetCompactVerb(sessions.messages, store))
-		verbs.Add(sessionSetAccountVerb(sessions.messages, cliMessages, lang, store))
-		verbs.Add(sessionLangVerb(cliMessages, store, lang))
-		verbs.Add(sessionTitleVerb(cliMessages, store, lang))
 		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
 		if err := verbs.AddTo(reg); err != nil {
 			return err
@@ -355,23 +351,20 @@ func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name
 	return replyText(cliMessages, lang).Text(key, clitext.Params{clitext.ParamName: name})
 }
 
-func sessionSetCompactVerb(messages *hostMessages, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "set-compact").
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionSetCompact).
+func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessages, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("set-compact"), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		target := input.Get(paramName)
+		ok, err := applyCompactPercent(messages, store, target, input.Get("percent"))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if !ok {
+			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: target}
+		}
+		return contracts.Result{}, nil
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Param("percent", clitext.CmdParamSessionSetCompactPercent, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			name := input.Get(paramName)
-			ok, err := applyCompactPercent(messages, store, name, input.Get("percent"))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
-			}
-			return contracts.Result{}, nil
-		})
+		Param("percent", clitext.CmdParamSessionSetCompactPercent, false)
 }
 
 func applyCompactPercent(messages *hostMessages, store *state.State, name, raw string) (bool, error) {
@@ -388,15 +381,12 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 	return store.SetCompactPercent(name, &percent)
 }
 
-func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "lang").
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionLang).
+func sessionLangLeaf(name func(string) contracts.Name, cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
+	return contracts.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(setSessionLang(cliMessages, store, operator(), input.Get(paramName), input.Get(paramLang)))
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Param(paramLang, clitext.CmdParamSessionLangLang, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setSessionLang(cliMessages, store, operator(), input.Get(paramName), input.Get(paramLang)))
-		})
+		Param(paramLang, clitext.CmdParamSessionLangLang, true)
 }
 
 func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {

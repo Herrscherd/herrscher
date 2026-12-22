@@ -26,6 +26,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
+	mountSessionSettingsForTest(t, reg, st, handler)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)

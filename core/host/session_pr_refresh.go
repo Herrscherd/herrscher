@@ -74,6 +74,7 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 			Draft:      pullRequest.Draft,
 			Merge:      pullRequest.Merge.String(),
 			Head:       pullRequest.Head,
+			Author:     pullRequest.Author.Login,
 			Base:       pullRequest.Base,
 			HeadSHA:    pullRequest.HeadSHA.String(),
 			Unrecorded: unrecorded,
@@ -133,6 +134,7 @@ func (p sessionPRs) refresh(ctx context.Context, target prTarget) (contracts.Pul
 		slog.Warn("session pull request state not saved", "session", target.name, "err", err)
 		return pullRequest, true, nil
 	}
+	p.observeReviewers(ctx, target.forge, pullRequest, target.name)
 	return pullRequest, false, nil
 }
 

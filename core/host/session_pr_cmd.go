@@ -22,18 +22,20 @@ import (
 )
 
 const (
-	verbPR         = "pr"
-	verbPROpen     = "open"
-	verbPRStatus   = "status"
-	verbPRShow     = "show"
-	verbPRChecks   = "checks"
-	verbPRComments = "comments"
-	verbPRReply    = "reply"
-	paramThread    = "thread"
-	paramTitle     = "title"
-	paramBody      = "body"
-	paramBase      = "base"
-	paramDraft     = "draft"
+	verbPR          = "pr"
+	verbPROpen      = "open"
+	verbPRStatus    = "status"
+	verbPRShow      = "show"
+	verbPRChecks    = "checks"
+	verbPRComments  = "comments"
+	verbPRReviewers = "reviewers"
+	verbPRCommits   = "commits"
+	verbPRReply     = "reply"
+	paramThread     = "thread"
+	paramTitle      = "title"
+	paramBody       = "body"
+	paramBase       = "base"
+	paramDraft      = "draft"
 )
 
 const sessionPRForgeLimit = time.Minute

@@ -197,14 +197,33 @@ the same token and only for github.com:
   is printed.
 - `herrscher session pr inbox` lists the open pull requests the sessions you can see
   record, those awaiting you first. Each row gives the session, its `host`, the
-  number, URL, draft, merge, checks, author and latest review, and `awaitsUser`:
-  true when the pull request is not a draft, merges cleanly and has no failing,
-  pending or action-required check. The owner sees every session; any other caller
+  number, URL, draft, merge, checks, author and latest review, and `awaitsUser`.
+  `awaitsUser` is true only when all of these hold: the pull request is not a draft;
+  its merge state is `clean`; its checks are `passed` or absent; the reviewers were
+  read for the revision the record holds; and no reviewer has requested changes. A
+  reviewer whose latest state is `changes_requested` hands the pull request back to
+  the agent, whatever the other reviewers say. Reviewers not read for the current
+  revision, or a forge that does not list them, make `awaitsUser` false, so the
+  inbox never tells you to merge a pull request whose reviews it did not see. The
+  owner sees every session; any other caller
   sees the sessions of its own person and lineage, as the other session verbs do.
   The `host` column says where the worktree lives: `file` runs on the session's
   host, so a row of another host can be read here but its file is refused by `file`.
-  The latest review verdict is not read yet, so `awaitsUser` does not tell whether
-  the last review asked for changes.
+  The reviewers are not read by the inbox itself, which makes no forge call per row:
+  the host stores them in the session's pull request record at each refresh of the
+  pull request (the watch that records its state, or `session pr status`), tagged with
+  the revision they were read for.
+- `herrscher session pr reviewers --name <session>` lists the reviewers of its pull
+  request, read from the forge now: each requested account and each account with an
+  undismissed review, the author excluded, sorted by account. Each row gives the
+  account and its state, one of `approved`, `changes_requested`, `commented` or
+  `pending`. A forge that does not list reviewers gives an explicit unknown answer
+  (`known: false` in `--json`), never an empty list.
+- `herrscher session pr commits --name <session> [--cursor <cursor>] [--limit <n>]`
+  lists one page of the commits of its pull request, oldest first, with SHA, date,
+  author and title. A page that has a successor prints the cursor to pass as
+  `--cursor` to read it; `--json` gives `commits` and `next`, the cursor passed back
+  unchanged. A forge error fails the whole command with no partial list.
 - `herrscher session pr file --name <session> --path <path> [--line <n>]` resolves a
   file of the session worktree to its path relative to the worktree and its line,
   for an editor. A path that leaves the worktree, through `..` or a symlink, is
@@ -234,7 +253,7 @@ part: `ACME/Widget` is judged as `acme/widget`, while `acme/widget/` and
 `acme/../widget` are refused. A connection covers a repository through its folders,
 written as `owner/name`. The levels are:
 
-- `read`: `session pr status`, `show`, `checks`, `comments` and `inbox`;
+- `read`: `session pr status`, `show`, `checks`, `comments`, `reviewers`, `commits` and `inbox`;
 - `write`: `session pr reply`, `session pr ready`, `session pr resolve`,
   `session pr comment-line` and `session end`;
 - `send`: `session pr open`, `session pr approve` and `session pr request-changes`;

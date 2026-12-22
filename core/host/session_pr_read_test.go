@@ -43,6 +43,9 @@ func inboxState(t *testing.T) *state.State {
 			t.Fatal(err)
 		}
 	}
+	if err := st.RecordPullRequestReviewers("alpha", state.PullRequestReviewers{Known: true}); err != nil {
+		t.Fatal(err)
+	}
 	return st
 }
 
@@ -227,26 +230,40 @@ func TestPRInboxHidesSessionsOutsideTheCallersLineage(t *testing.T) {
 	}
 }
 
+func reviewersAt(revision contracts.Revision, reviewers ...state.PullRequestReviewer) state.PullRequestReviewers {
+	return state.PullRequestReviewers{Revision: revision, Known: true, Reviewers: reviewers}
+}
+
+func reviewerIn(account string, reviewerState contracts.ReviewerState) state.PullRequestReviewer {
+	return state.PullRequestReviewer{Account: account, State: reviewerState}
+}
+
 func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
+	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
 	cases := []struct {
-		name   string
-		record state.PullRequestRecord
-		want   bool
+		name      string
+		record    state.PullRequestRecord
+		reviewers state.PullRequestReviewers
+		want      bool
 	}{
-		{"clean and ready", state.PullRequestRecord{Draft: false, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, true},
-		{"draft stays with the agent", state.PullRequestRecord{Draft: true, Merge: contracts.MergeStateClean}, false},
-		{"blocked waits on checks or reviews", state.PullRequestRecord{Merge: contracts.MergeStateBlocked}, false},
-		{"conflicting waits on the agent", state.PullRequestRecord{Merge: contracts.MergeStateConflicting}, false},
-		{"clean with a failed check waits on the agent", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, false},
-		{"clean with a pending check waits", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, false},
-		{"clean with an action-required check waits", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, false},
-		{"clean with unknown checks waits", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, false},
-		{"clean with passed checks is ready", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, true},
-		{"clean without any check is ready", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, true},
+		{"clean and ready with current reviewers", ready, reviewersAt("r1"), true},
+		{"draft stays with the agent", state.PullRequestRecord{Revision: "r1", Draft: true, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
+		{"blocked waits on checks or reviews", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateBlocked}, reviewersAt("r1"), false},
+		{"conflicting waits on the agent", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateConflicting}, reviewersAt("r1"), false},
+		{"clean with a failed check waits on the agent", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), false},
+		{"clean with a pending check waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), false},
+		{"clean with an action-required check waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), false},
+		{"clean with unknown checks waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), false},
+		{"clean without any check is ready", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, reviewersAt("r1"), true},
+		{"a changes request from a reviewer hands it back to the agent", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerChangesRequested)), false},
+		{"a changes request among approvals still hands it back", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerChangesRequested)), false},
+		{"approvals, comments and pending reviews keep it ready", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerCommented), reviewerIn("cy", contracts.ReviewerPending)), true},
+		{"unknown reviewers do not make it ready", ready, state.PullRequestReviewers{Revision: "r1"}, false},
+		{"reviewers read on another revision do not make it ready", ready, reviewersAt("r0"), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := awaitsUser(tc.record); got != tc.want {
+			if got := awaitsUser(tc.record, tc.reviewers); got != tc.want {
 				t.Fatalf("awaitsUser = %v, want %v", got, tc.want)
 			}
 		})

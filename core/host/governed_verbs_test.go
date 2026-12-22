@@ -37,6 +37,7 @@ func governedReads() []string {
 		"approve granted",
 		"approve list",
 		"approve rules",
+		"attach",
 		"commands",
 		"config get",
 		"connect status",

@@ -210,9 +210,9 @@ func TestStoreRefusesABackendThatKeepsNoConversationOrNamesAFileOutside(t *testi
 	}
 }
 
-func writeIn(t *testing.T, s Store, dir, token string, lines ...string) {
+func writeIn(t *testing.T, s Store, token string, lines ...string) {
 	t.Helper()
-	path, err := s.TranscriptPath(dir, token)
+	path, err := s.TranscriptPath("/src", token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func writeIn(t *testing.T, s Store, dir, token string, lines ...string) {
 func TestCarryCopiesTheTranscriptIntoAnotherProfile(t *testing.T) {
 	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
-	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`, `{"uuid":"c","sessionId":"old"}`)
+	writeIn(t, from, "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`, `{"uuid":"c","sessionId":"old"}`)
 
 	carried, err := from.Carry("/src", "old", "b", to, "/src", "new")
 	if err != nil || carried != "new" {
@@ -254,7 +254,7 @@ func TestCarryToTheStartCopiesNothing(t *testing.T) {
 func TestCarryOfAMissingMessageLeavesTheTargetUntouched(t *testing.T) {
 	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
-	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`)
+	writeIn(t, from, "old", `{"uuid":"a","sessionId":"old"}`)
 
 	_, err := from.Carry("/src", "old", "zz", to, "/src", "new")
 	if !errors.Is(err, ErrMessageNotFound) {
@@ -267,7 +267,7 @@ func TestCarryOfAMissingMessageLeavesTheTargetUntouched(t *testing.T) {
 
 func TestDiscardRemovesTheCarriedTranscriptAndToleratesItsAbsence(t *testing.T) {
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
-	writeIn(t, to, "/src", "new", `{"uuid":"a","sessionId":"new"}`)
+	writeIn(t, to, "new", `{"uuid":"a","sessionId":"new"}`)
 
 	if err := to.Discard("/src", "new"); err != nil {
 		t.Fatalf("Discard = %v", err)
@@ -283,7 +283,7 @@ func TestDiscardRemovesTheCarriedTranscriptAndToleratesItsAbsence(t *testing.T) 
 func TestCarryOfAnInvalidLineFailsFastWithoutAPartialCopy(t *testing.T) {
 	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
-	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `not a message`, `{"uuid":"c","sessionId":"old"}`)
+	writeIn(t, from, "old", `{"uuid":"a","sessionId":"old"}`, `not a message`, `{"uuid":"c","sessionId":"old"}`)
 
 	failed := make(chan error, 1)
 	go func() {
@@ -307,11 +307,9 @@ func TestCarryOfAnInvalidLineFailsFastWithoutAPartialCopy(t *testing.T) {
 func TestCarryDiscardsTheCopyWhenTheWriteFailsAfterTheRename(t *testing.T) {
 	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
-	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`)
+	writeIn(t, from, "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`)
 	failure := errors.New("directory sync refused")
-	saved := writeTranscript
-	t.Cleanup(func() { writeTranscript = saved })
-	writeTranscript = func(path string, src io.Reader, perm os.FileMode) error {
+	from.writeStream = func(path string, src io.Reader, perm os.FileMode) error {
 		if err := atomicfile.WriteStream(path, src, perm); err != nil {
 			return err
 		}

@@ -53,14 +53,18 @@ var (
 
 // Store is where the backend of the kind Backend keeps the conversations of the user whose home directory is Home.
 type Store struct {
-	Backend string
-	Home    string
-	Profile string
+	Backend     string
+	Home        string
+	Profile     string
+	writeStream writeFunc
 }
+
+type writeFunc func(path string, src io.Reader, perm os.FileMode) error
 
 type transcripts struct {
 	format contracts.ConversationFormat
 	dir    string
+	write  writeFunc
 }
 
 func (s Store) transcripts() (transcripts, error) {
@@ -76,7 +80,14 @@ func (s Store) transcripts() (transcripts, error) {
 	if !kept {
 		return transcripts{}, ErrUnsupported
 	}
-	return transcripts{format: decl.Conversations, dir: dir}, nil
+	return transcripts{format: decl.Conversations, dir: dir, write: s.writer()}, nil
+}
+
+func (s Store) writer() writeFunc {
+	if s.writeStream != nil {
+		return s.writeStream
+	}
+	return atomicfile.WriteStream
 }
 
 func (t transcripts) file(dir, token string) (string, error) {
@@ -204,8 +215,6 @@ func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken,
 	return errors.Join(t.streamRenamedPrefix(file, cut, newToken, target), file.Close())
 }
 
-var writeTranscript = atomicfile.WriteStream
-
 func (t transcripts) streamRenamedPrefix(file io.Reader, cut int, newToken, target string) error {
 	reader, writer := io.Pipe()
 	renamed := make(chan error, 1)
@@ -213,7 +222,7 @@ func (t transcripts) streamRenamedPrefix(file io.Reader, cut int, newToken, targ
 		renameErr := t.renamedPrefix(writer, file, cut, newToken)
 		renamed <- errors.Join(renameErr, writer.CloseWithError(renameErr))
 	}()
-	writeErr := writeTranscript(target, reader, fileMode)
+	writeErr := t.write(target, reader, fileMode)
 	return errors.Join(writeErr, reader.CloseWithError(writeErr), <-renamed)
 }
 

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -42,7 +43,7 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(memoryFamily), contracts.RoleMember,
-		contracts.Leaf(name("locate"), contracts.EffectRead, memoryLocateRun(messages)).Role(contracts.RoleViewer).
+		contracts.Leaf(name("locate"), contracts.EffectRead, memoryLocateRun(messages, store)).Role(contracts.RoleViewer).
 			Param("key", clitext.CmdParamMemoryLocateKey, true),
 		contracts.Leaf(name("forget"), contracts.EffectWrite, memoryForgetRun(messages, cliMessages, lang, store)).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Access(memoryResource).
 			Param("key", clitext.CmdParamMemoryLocateKey, true),
@@ -51,12 +52,12 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 			Param("kind", clitext.CmdParamMemoryRecordKind, true).
 			Param("title", clitext.CmdParamMemoryRecordTitle, false).
 			Param("body", clitext.CmdParamMemoryRecordBody, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, memoryListRun(messages, store)).Role(contracts.RoleViewer).
+		contracts.Leaf(name("list"), contracts.EffectRead, memoryListRun(messages, store)).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
 			Param("limit", clitext.CmdParamMemoryListLimit, false),
 		contracts.Leaf(name("unlink"), contracts.EffectWrite, memoryUnlinkRun(messages, cliMessages, lang, store)).Access(memoryResource).
 			Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
 			Param("to", clitext.CmdParamMemoryUnlinkTo, true),
-		contracts.Leaf(name("search"), contracts.EffectRead, memorySearchRun(messages, cliMessages, lang)).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
+		contracts.Leaf(name("search"), contracts.EffectRead, memorySearchRun(messages, cliMessages, lang, store)).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
 			Param("text", clitext.CmdParamMemorySearchText, true).
 			Param("raw", clitext.CmdParamMemorySearchRaw, false).
 			Param("limit", clitext.CmdParamMemorySearchLimit, false),
@@ -102,8 +103,11 @@ func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contr
 	return run(mem)
 }
 
-func memoryLocateRun(messages *hostMessages) cli.Runner {
+func memoryLocateRun(messages *hostMessages, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
+			return contracts.Result{}, err
+		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 			return cli.Data(locateMemoryNode(cmdCtx, mem, input))
 		})
@@ -352,12 +356,12 @@ func engineRankOf(origin string) int {
 }
 
 func agentKeyOf(key string) string {
-	rest, ok := strings.CutPrefix(key, "agents/")
+	rest, ok := strings.CutPrefix(key, memoryAgentsPrefix)
 	name, _, found := strings.Cut(rest, "/")
 	if !ok || !found || name == "" {
 		return ""
 	}
-	return "agents/" + name
+	return memoryAgentsPrefix + name
 }
 
 func markOffered(learned, others []skillRow, enabled bool) {
@@ -505,8 +509,11 @@ func lastSeenOf(n contracts.Node) string {
 	return "never"
 }
 
-func memorySearchRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) cli.Runner {
+func memorySearchRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
+			return contracts.Result{}, err
+		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 			return cli.Data(searchMemory(cmdCtx, cliMessages, lang(), mem, input))
 		})
@@ -567,11 +574,14 @@ func memoryListRun(messages *hostMessages, store *state.State) cli.Runner {
 	}
 }
 
+type memoryListReply struct {
+	Memories  []memoryRow `json:"memories"`
+	Total     int         `json:"total"`
+	Truncated bool        `json:"truncated"`
+}
+
 func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input, store *state.State) (contracts.Result, error) {
-	hits, err := mem.Search(ctx, contracts.Query{
-		Kinds: memoryKinds(),
-		Limit: limitOf(input.Get(memoryParamListLimit), defaultListLimit),
-	})
+	hits, err := mem.Search(ctx, contracts.Query{Kinds: memoryKinds()})
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -585,7 +595,20 @@ func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 			rows = append(rows, row)
 		}
 	}
-	return jsonDataResult(rows)
+	slices.SortFunc(rows, func(left, right memoryRow) int {
+		return cmp.Compare(left.ID, right.ID)
+	})
+	limit := limitOf(input.Get(memoryParamListLimit), defaultListLimit)
+	reply := memoryListReply{
+		Memories:  rows[:min(limit, len(rows))],
+		Total:     len(rows),
+		Truncated: len(rows) > limit,
+	}
+	buf, err := json.Marshal(reply)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(buf)), nil
 }
 
 func statePathOf(store *state.State) string {
@@ -624,9 +647,27 @@ func memoryTitleOf(node contracts.Node) string {
 	if node.Title != "" {
 		return node.Title
 	}
-	runes := []rune(strings.Join(strings.Fields(node.Body), " "))
-	if len(runes) > memoryExcerptRunes {
-		return string(runes[:memoryExcerptRunes])
+	var excerpt strings.Builder
+	runes := 0
+	pendingSpace := false
+	for _, r := range node.Body {
+		if unicode.IsSpace(r) {
+			pendingSpace = runes > 0
+			continue
+		}
+		if pendingSpace {
+			if runes == memoryExcerptRunes {
+				break
+			}
+			excerpt.WriteRune(' ')
+			runes++
+			pendingSpace = false
+		}
+		if runes == memoryExcerptRunes {
+			break
+		}
+		excerpt.WriteRune(r)
+		runes++
 	}
-	return string(runes)
+	return excerpt.String()
 }

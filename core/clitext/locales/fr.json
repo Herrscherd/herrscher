@@ -2045,7 +2045,7 @@
   {
     "id": "cli.help.cmd.memory.list",
     "description": "Help of the command memory list",
-    "other": "lister les souvenirs d'agent et de projet que tu peux lire, en JSON : identifiant, portée, titre ou extrait, dernière consultation"
+    "other": "lister les souvenirs d'agent et de projet du dépôt de mémoire, en JSON : souvenirs (identifiant, portée, titre ou extrait, dernière consultation), total, et troncature quand --limit coupe la liste"
   },
   {
     "id": "cli.help.param.memory.search.limit",

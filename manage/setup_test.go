@@ -295,6 +295,39 @@ func TestBanyanSignInRunsTheLoginThenRechecks(t *testing.T) {
 	}
 }
 
+func TestASignInListsTheModelsOfTheVendorAgain(t *testing.T) {
+	harness := newHarness(t, nil, screenBanyan, nil)
+	var relisted []string
+	harness.model.deps.relist = func(_ context.Context, vendor string) error {
+		relisted = append(relisted, vendor)
+		return nil
+	}
+	harness.drive(harness.model.statusCheck(harness.model.available.at(modBanyan)))
+	harness.shell.replies["banyan status"] = fakeReply{out: "out"}
+	harness.choose(t, harness.text(clitext.SetupLogin))
+	if len(relisted) != 0 {
+		t.Fatalf("relisted %v without a sign-in, want nothing", relisted)
+	}
+	harness.shell.replies["banyan status"] = fakeReply{out: "in as max"}
+	harness.choose(t, harness.text(clitext.SetupLogin))
+	if !slices.Equal(relisted, []string{kindBanyan}) {
+		t.Fatalf("relisted %v after the sign-in, want %s once", relisted, kindBanyan)
+	}
+}
+
+func TestTheRouteScreenShowsTheModelsListedAfterASignIn(t *testing.T) {
+	harness := newHarness(t, nil, screenRoute, nil)
+	harness.model.route = routeModels{policy: contracts.RoutePolicy(harness.model.draft.value(envPolicy))}
+	harness.drive(func() tea.Msg { return relistDoneMsg{} })
+	if len(harness.model.route.entries) == 0 {
+		t.Fatal("the route screen still shows the models known before the sign-in")
+	}
+	harness.drive(func() tea.Msg { return relistDoneMsg{err: errFixture} })
+	if !errors.Is(harness.model.notice, errFixture) {
+		t.Fatalf("notice = %v, want the listing that was not saved", harness.model.notice)
+	}
+}
+
 func TestLoginWithoutTheCLISaysItIsMissing(t *testing.T) {
 	harness := newHarness(t, nil, screenBanyan, nil)
 	harness.model.deps.login = func(_ context.Context, path string, _ setupCommand) tea.Cmd {

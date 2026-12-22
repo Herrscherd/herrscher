@@ -5,7 +5,9 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // ForgeConnection is one admitted forge connection: its instance name, host and credentials.
@@ -17,7 +19,7 @@ type ForgeConnection struct {
 }
 
 // ErrNoDefaultHost is returned when no kind of the connector names a default host.
-var ErrNoDefaultHost = errors.New("no interactive sign in of this connector names a default host")
+var ErrNoDefaultHost = localized.NewSentinel(clitext.HostFaultConnectorNoDefaultHost, "no interactive sign in of this connector names a default host")
 
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost

@@ -82,8 +82,24 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 		refusal error
 		want    string
 	}{
-		"operator only":  {connectors.ErrOperatorOnly, "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"},
-		"unknown effect": {connectors.ErrUnknownEffect, "le connecteur déclare un effet que cet hôte ne connaît pas"},
+		"operator only":        {connectors.ErrOperatorOnly, "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"},
+		"unknown effect":       {connectors.ErrUnknownEffect, "le connecteur déclare un effet que cet hôte ne connaît pas"},
+		"no default host":      {connectors.ErrNoDefaultHost, "aucune connexion par navigateur de ce connecteur ne nomme d'hôte par défaut"},
+		"outside folders":      {connectors.ErrOutsideFolders, "le chemin n'est dans aucun des dossiers que cette instance expose"},
+		"operator journal":     {connectors.ErrOperatorJournal, "le journal de l'opérateur n'est jamais purgé"},
+		"local path protected": {connectors.ErrLocalPathProtected, "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"},
+		"local short name":     {connectors.ErrLocalShortName, "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"},
+		"local symlink":        {connectors.ErrLocalSymlink, "le chemin passe par un lien symbolique"},
+		"not oauth kind":       {connectors.ErrNotOAuthKind, "le type de cette instance ne se connecte pas par navigateur"},
+		"grant tokens":         {connectors.ErrGrantTokens, "la connexion a accordé des jetons qui ne correspondent pas au type de cette instance"},
+		"repository refused":   {connectors.ErrRepositoryRefused, "aucune connexion de ce connecteur ne vous donne ce dépôt à ce niveau d'accès"},
+		"repository malformed": {connectors.ErrRepositoryMalformed, "le dépôt n'a pas la forme propriétaire/nom"},
+		"no worktree":          {connectors.ErrNoWorktree, "la session n'a pas de worktree où placer le fichier"},
+		"local path outside":   {connectors.ErrLocalPathOutside, "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"},
+		"no directory":         {connectors.ErrNoDirectory, "seul le daemon, qui connaît ses sessions, purge le journal des sessions disparues"},
+		"not regular file":     {connectors.ErrNotRegularFile, "la source n'est pas un fichier ordinaire"},
+		"path required":        {connectors.ErrPathRequired, "nommez un chemin dans l'instance"},
+		"undeclared secret":    {connectors.ErrUndeclaredSecret, "la connexion a renvoyé un secret que son type ne déclare pas"},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {

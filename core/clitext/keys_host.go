@@ -58,6 +58,8 @@ const (
 	HostModelsRefreshNone           = "cli.host.models.refresh_none"
 	HostModelsDiscovered            = "cli.host.models.discovered"
 	HostModelsDiscoveryKept         = "cli.host.models.discovery_kept"
+	HostModelsSignedOut             = "cli.host.models.signed_out"
+	HostModelsSignedOutBare         = "cli.host.models.signed_out_bare"
 	HostRoleNone                    = "cli.host.role.none"
 	HostRoleFirstGrant              = "cli.host.role.first_grant"
 	HostRoleGrantable               = "cli.host.role.grantable"
@@ -263,6 +265,8 @@ func hostKeys() map[Key][]string {
 		HostModelsRefreshNone:           nil,
 		HostModelsDiscovered:            {ParamCount},
 		HostModelsDiscoveryKept:         nil,
+		HostModelsSignedOut:             {ParamCommand},
+		HostModelsSignedOutBare:         nil,
 		HostRoleNone:                    nil,
 		HostPersonAdded:                 {ParamID},
 		HostFaultIdentityUnlinked:       nil,

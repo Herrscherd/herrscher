@@ -80,6 +80,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgDelegateModelWithoutRole):           {"Agent", "Model"},
 		string(msgRouteNoRoleAgent):                   {"Role"},
 		string(msgModelUnknown):                       {"Model", "Policy"},
+		string(msgModelUnknownSignedOut):              {"Model", "Policy", "Logins"},
 		string(msgWorkerModelsUnreadablePermission):   {"Name"},
 		string(msgWorkerModelsUnreadableDirectory):    {"Name"},
 		string(msgWorkerModelsUnreadableOther):        {"Name"},

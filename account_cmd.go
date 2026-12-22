@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -39,7 +40,7 @@ func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *h
 		if err != nil {
 			return err
 		}
-		return addAccount(ctx, messages, store, vendor, name, os.Stdin, os.Stdout)
+		return addAccount(ctx, messages, store, vendor, name, modelReload(messages, hostMessages), os.Stdin, os.Stdout)
 	case "remove":
 		vendor, name, err := accountArgs(messages, args)
 		if err != nil {
@@ -133,7 +134,7 @@ func loginState(ctx context.Context, translator *clitext.Translator, vendor stri
 	return translator.Text(clitext.AccountStateDisconnected, nil)
 }
 
-func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, reload func(context.Context, string) string, input io.Reader, output io.Writer) error {
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	dir, err := store.Create(vendor, name)
@@ -156,11 +157,27 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 			clitext.ParamName:   string(name),
 		})
 	}
-	return writeText(output, translator, clitext.AccountAdded, clitext.Params{
+	if err := writeText(output, translator, clitext.AccountAdded, clitext.Params{
 		clitext.ParamVendor: vendor,
 		clitext.ParamName:   string(name),
 		clitext.ParamState:  loginState(ctx, translator, vendor, env),
-	})
+	}); err != nil {
+		return err
+	}
+	if listed := reload(ctx, vendor); listed != "" {
+		return emitf(output, "%s\n", listed)
+	}
+	return nil
+}
+
+func modelReload(messages *clitext.Messages, hostMessages *host.Messages) func(context.Context, string) string {
+	return func(ctx context.Context, vendor string) string {
+		refreshed, err := host.DefaultModelDiscovery(hostMessages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
+		if err != nil {
+			slog.Warn("models listed after the sign-in were not saved", "vendor", vendor, "err", err)
+		}
+		return refreshed.Text(messages, clitext.ClientLanguage())
+	}
 }
 
 func removeAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {

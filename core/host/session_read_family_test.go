@@ -69,7 +69,11 @@ func TestSessionReadLeavesAreNotAnnouncedToTheirSession(t *testing.T) {
 		if !sessionReadTakesNoName(leaf) {
 			argv = append(argv, "--name", "lead")
 		}
-		if adm, _ := h.authorize(ctx, argv); adm.session != "" {
+		adm, err := h.authorize(ctx, argv)
+		if err != nil {
+			continue
+		}
+		if adm.session != "" {
 			t.Errorf("session %s: a read was announced to session %q", leaf, adm.session)
 		}
 	}

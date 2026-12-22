@@ -23,7 +23,6 @@ import (
 
 var proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
 
-
 func newDeskRig(t *testing.T) (connRig, *memoryRemote) {
 	t.Helper()
 	remote := &memoryRemote{}

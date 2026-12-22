@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -154,6 +155,34 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	}
 	if got := queuedTexts(fx.lead); len(got) != 0 {
 		t.Fatalf("the parent still holds the moved message: %v", got)
+	}
+}
+
+func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T) {
+	fx := newRelayFixture(t)
+	for _, text := range []string{"premier", "second", "troisième"} {
+		if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fx.worker.queue = newInputQueue(1)
+	fx.worker.enqueueTimeout = time.Millisecond
+	if err := fx.worker.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
+		t.Fatal(err)
+	}
+	before := fx.lead.queue.snapshot()
+	family := queueFamily{sessions: fx.table}
+	if err := family.moveToChild(context.Background(), fx.lead, before[1].id, "worker", "relis"); err == nil {
+		t.Fatal("a full child accepted the moved message")
+	}
+	after := fx.lead.queue.snapshot()
+	if len(after) != len(before) {
+		t.Fatalf("parent queue = %v, want the three messages kept", queuedTexts(fx.lead))
+	}
+	for idx := range before {
+		if after[idx].id != before[idx].id || after[idx].item.ev.Text != before[idx].item.ev.Text {
+			t.Fatalf("parent queue = %v, want the messages in their order with their ids", queuedTexts(fx.lead))
+		}
 	}
 }
 

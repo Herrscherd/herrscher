@@ -184,35 +184,42 @@ func (q *inputQueue) snapshot() []pendingInput {
 func (q *inputQueue) drop(messageID string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if _, err := q.withdrawLocked(messageID); err != nil {
+	if _, _, err := q.withdrawLocked(messageID); err != nil {
 		return err
 	}
 	q.announce(contracts.QueueDropped, messageID)
 	return nil
 }
 
-func (q *inputQueue) withdraw(messageID string) (queued, error) {
+func (q *inputQueue) withdraw(messageID string) (*pendingInput, int, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.withdrawLocked(messageID)
 }
 
-func (q *inputQueue) withdrawLocked(messageID string) (queued, error) {
+func (q *inputQueue) restore(idx int, entry *pendingInput) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.entries = slices.Insert(q.entries, min(idx, len(q.entries)), entry)
+	q.signal()
+}
+
+func (q *inputQueue) withdrawLocked(messageID string) (*pendingInput, int, error) {
 	idx := q.indexOf(messageID)
 	if idx < 0 {
-		return queued{}, errQueueNotWaiting
+		return nil, 0, errQueueNotWaiting
 	}
 	entry := q.entries[idx]
 	if entry.item.ev.T != eventwire.EventInput {
-		return queued{}, errQueueNotWaiting
+		return nil, 0, errQueueNotWaiting
 	}
 	if entry.item.guaranteed {
-		return queued{}, errQueueGuaranteedDrop
+		return nil, 0, errQueueGuaranteedDrop
 	}
 	q.entries = slices.Delete(q.entries, idx, idx+1)
 	close(q.freed)
 	q.freed = make(chan struct{})
-	return entry.item, nil
+	return entry, idx, nil
 }
 
 func (q *inputQueue) edit(messageID, text string) error {

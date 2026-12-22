@@ -160,16 +160,14 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 	if target == nil {
 		return errQueueNotWaiting
 	}
-	item, err := driver.queue.withdraw(messageID)
+	entry, idx, err := driver.queue.withdraw(messageID)
 	if err != nil {
 		return err
 	}
-	moved := item
+	moved := entry.item
 	moved.ev.Text = rest
-	if err := target.enqueue(moved); err != nil {
-		if restoreErr := driver.enqueue(item); restoreErr != nil {
-			return restoreErr
-		}
+	if err := target.enqueueAttempt(moved); err != nil {
+		driver.queue.restore(idx, entry)
 		return err
 	}
 	driver.ackMention(ctx, child)

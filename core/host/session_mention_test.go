@@ -15,16 +15,16 @@ import (
 )
 
 func TestASessionMessageStartingWithAnAtNameIsSplitIntoTheNameAndTheMessage(t *testing.T) {
-	handle, rest, ok := splitMention("  @reviewer relis le diff  ")
-	if !ok || handle != "reviewer" || rest != "relis le diff" {
-		t.Fatalf("splitMention = %q %q %v, want reviewer, relis le diff, true", handle, rest, ok)
+	candidates := mentionCandidates("  @reviewer relis le diff  ")
+	if len(candidates) != 1 || candidates[0].handle != "reviewer" || candidates[0].rest != "relis le diff" {
+		t.Fatalf("mentionCandidates = %+v, want one candidate reviewer, relis le diff", candidates)
 	}
 }
 
 func TestAnAtNameInsideOrAloneInAMessageIsNotAMention(t *testing.T) {
-	for _, text := range []string{"relis @reviewer", "bonjour @reviewer et toi", "@ relis", "@", "", "@,  relis"} {
-		if _, _, ok := splitMention(text); ok {
-			t.Fatalf("splitMention(%q) routed a message that is not addressed to a child", text)
+	for _, text := range []string{"relis @reviewer", "bonjour @reviewer et toi", "@ relis", "@", "", "a@b.com relis"} {
+		if candidates := mentionCandidates(text); len(candidates) != 0 {
+			t.Fatalf("mentionCandidates(%q) = %+v, want no candidate", text, candidates)
 		}
 	}
 }
@@ -186,16 +186,44 @@ func TestAMessageRoutedToAChildNeedsTheSameRightAsWritingToItDirectly(t *testing
 	}
 }
 
-func TestAnAtNameAcceptsAFinalCommaOrColonGluedToTheName(t *testing.T) {
+func TestAnAtNameAcceptsPunctuationGluedToTheName(t *testing.T) {
 	for text, want := range map[string]string{
-		"@reviewer, relis le diff": "relis le diff",
-		"@reviewer: relis le diff": "relis le diff",
-		"@reviewer":                "",
+		"@reviewer, relis le diff":  "relis le diff",
+		"@reviewer: relis le diff":  "relis le diff",
+		"@reviewer,relis le diff":   "relis le diff",
+		"@reviewer:relis le diff":   "relis le diff",
+		"@reviewer.relis le diff":   "relis le diff",
+		"@reviewer,, relis le diff": ", relis le diff",
+		"@reviewer":                 "",
+		"@reviewer,":                "",
 	} {
-		handle, rest, ok := splitMention(text)
-		if !ok || handle != "reviewer" || rest != want {
-			t.Fatalf("splitMention(%q) = %q %q %v, want reviewer, %q, true", text, handle, rest, ok, want)
+		var sent []recordedSend
+		h := mentionHub(t, mentionState(t), &sent)
+		ctx := contracts.WithPrincipal(context.Background(), "chat:1")
+		if _, err := h.Dispatch(ctx, humanSend(text)); want != "" && err != nil {
+			t.Fatalf("Dispatch(%q): %v", text, err)
 		}
+		if want == "" {
+			if len(sent) != 0 {
+				t.Fatalf("%q sent %v, want a refusal", text, sent)
+			}
+			continue
+		}
+		if len(sent) != 1 || sent[0].name != "worker" || sent[0].text != want {
+			t.Fatalf("%q sent %v, want worker with %q", text, sent, want)
+		}
+	}
+}
+
+func TestAnExactNameWithPunctuationWinsOverItsPrefix(t *testing.T) {
+	var sent []recordedSend
+	h := mentionHub(t, mentionState(t, state.Session{Name: "rev.x", Parent: "lead", Agent: "autre"}), &sent)
+	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
+	if _, err := h.Dispatch(ctx, humanSend("@rev.x relis")); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0].name != "rev.x" || sent[0].text != "relis" {
+		t.Fatalf("sent %v, want rev.x with relis", sent)
 	}
 }
 
@@ -267,16 +295,23 @@ func TestASenderWhoMayWriteTheChildButNotTheParentReachesTheChild(t *testing.T) 
 
 func TestAnUnwritableChildIsNotRevealedToASenderWhoCannotListSessions(t *testing.T) {
 	var sent []recordedSend
-	st := peopleState(t, "person-chat:1", "bob")
-	h := mentionHub(t, st, &sent)
+	h := mentionHub(t, peopleState(t, "person-chat:1", "bob"), &sent)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
-	_, err := h.Dispatch(ctx, humanSend("@reviewer relis"))
-	if err != nil && strings.Contains(err.Error(), "worker") {
-		t.Fatalf("refusal %q reveals a child the sender cannot see", err)
+	_, hidden := h.Dispatch(ctx, humanSend("@reviewer relis"))
+	_, unknown := h.Dispatch(ctx, humanSend("@ghost relis"))
+	if errorText(hidden, "reviewer") != errorText(unknown, "ghost") {
+		t.Fatalf("an unwritable child answers %v, an unknown name answers %v: the sender learns the child exists", hidden, unknown)
 	}
 	if len(sent) != 0 {
 		t.Fatalf("sent %v to a sender without any right", sent)
 	}
+}
+
+func errorText(err error, name string) string {
+	if err == nil {
+		return ""
+	}
+	return strings.ReplaceAll(err.Error(), name, "NAME")
 }
 
 func TestTheAcknowledgementFollowsTheCallerLanguageNotTheDaemonLanguage(t *testing.T) {
@@ -296,14 +331,7 @@ func TestTheAcknowledgementFollowsTheCallerLanguageNotTheDaemonLanguage(t *testi
 func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
-	table.routes = h.routeMention
-	lead := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-	worker := newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
-	lead.sessions, worker.sessions = table, table
-	table.register("lead", lead)
-	table.register("worker", worker)
-	h.sessions = table
+	lead, worker := wireRoutedTable(t, h)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
 	if err := h.Send(ctx, "lead", contracts.Inbound{Text: "@reviewer relis"}); err != nil {
 		t.Fatal(err)
@@ -316,6 +344,63 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 	}
 	if got := queuedTexts(lead); len(got) != 0 {
 		t.Fatalf("the parent received %v", got)
+	}
+}
+
+func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
+	t.Helper()
+	table := newSessionTable(newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	table.routes = h.routeMention
+	lead := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	worker := newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
+	lead.sessions, worker.sessions = table, table
+	table.register("lead", lead)
+	table.register("worker", worker)
+	h.sessions = table
+	return lead, worker
+}
+
+func TestAGuestWhoMayNotSeeTheChildGetsTheSameDeliveryAsForAnUnknownName(t *testing.T) {
+	hiddenErr, hiddenLead, hiddenWorker := sendAsGuest(t, "@reviewer relis")
+	unknownErr, unknownLead, unknownWorker := sendAsGuest(t, "@ghost relis")
+	if hiddenErr != nil || unknownErr != nil {
+		t.Fatalf("Send errors: hidden child %v, unknown name %v; want none for both", hiddenErr, unknownErr)
+	}
+	if !slices.Equal(hiddenLead, []string{"@reviewer relis"}) || !slices.Equal(unknownLead, []string{"@ghost relis"}) {
+		t.Fatalf("parent queues: hidden child %v, unknown name %v; want the message unchanged in both", hiddenLead, unknownLead)
+	}
+	if len(hiddenWorker) != 0 || len(unknownWorker) != 0 {
+		t.Fatalf("the child received %v and %v, want nothing", hiddenWorker, unknownWorker)
+	}
+}
+
+func sendAsGuest(t *testing.T, text string) (error, []string, []string) {
+	t.Helper()
+	var sent []recordedSend
+	h := mentionHub(t, peopleState(t, "", "bob"), &sent)
+	lead, worker := wireRoutedTable(t, h)
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "lead", contracts.Inbound{Text: text})
+	if len(sent) != 0 {
+		t.Fatalf("a guest reached the session send command %v", sent)
+	}
+	return err, queuedTexts(lead), queuedTexts(worker)
+}
+
+func TestAnAmbiguousAtNameIsWrittenInFrenchForAFrenchCaller(t *testing.T) {
+	var sent []recordedSend
+	st := mentionState(t, state.Session{Name: "worker2", Parent: "lead", Agent: "reviewer"})
+	h := mentionHub(t, st, &sent)
+	ctx := clitext.WithCallerLanguage(contracts.WithPrincipal(context.Background(), "chat:1"), "fr")
+	_, err := h.Dispatch(ctx, humanSend("@reviewer relis"))
+	if err == nil {
+		t.Fatal("an ambiguous @name was not refused")
+	}
+	text := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
+	if !strings.Contains(text, "désigne plusieurs sessions") || !strings.Contains(text, `"worker"`) {
+		t.Fatalf("refusal %q, want the French text naming the matching sessions", text)
+	}
+	if len(sent) != 0 {
+		t.Fatalf("an ambiguous @name sent %v", sent)
 	}
 }
 

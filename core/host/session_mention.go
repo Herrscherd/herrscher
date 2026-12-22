@@ -16,11 +16,12 @@ import (
 )
 
 const (
-	mentionMark = "@"
-	textFlag    = "--text"
-	nameFlag    = "--" + paramName
-	sendVerb    = "send"
-	sessionsKey = "Sessions"
+	mentionMark        = "@"
+	mentionPunctuation = ",:."
+	textFlag           = "--text"
+	nameFlag           = "--" + paramName
+	sendVerb           = "send"
+	sessionsKey        = "Sessions"
 )
 
 type mentionRoute struct {
@@ -49,19 +50,25 @@ func (h *hub) routeMention(ctx context.Context, parent, text string, attached bo
 	if principal.Session != "" || principal.ID == "" || strings.HasPrefix(principal.ID, unverifiedPrefix) || h.st == nil {
 		return "", "", false, nil
 	}
-	handle, rest, ok := splitMention(text)
-	if !ok {
-		return "", "", false, nil
+	sessions := h.st.SnapshotSessions()
+	for _, candidate := range mentionCandidates(text) {
+		if children := mentionMatches(sessions, parent, candidate.handle); len(children) > 0 {
+			return h.routeMentionTo(ctx, candidate, children, attached)
+		}
 	}
-	permitted, denied := h.splitWritable(ctx, mentionMatches(h.st.SnapshotSessions(), parent, handle), rest)
+	return "", "", false, nil
+}
+
+func (h *hub) routeMentionTo(ctx context.Context, candidate mentionCandidate, children []string, attached bool) (string, string, bool, error) {
+	permitted, denied := h.splitWritable(ctx, children, candidate.rest)
 	switch {
 	case len(permitted) > 1:
-		return "", "", false, wrapHost(h.messages, nil, msgMentionAmbiguous, mentionParams(handle, quotedNames(permitted)))
+		return "", "", false, wrapHost(h.messages, nil, msgMentionAmbiguous, mentionParams(candidate.handle, quotedNames(permitted)))
 	case len(permitted) == 1:
-		if rest == "" && !attached {
-			return "", "", false, wrapHost(h.messages, nil, msgMentionEmpty, localized.Params{nameParam: handle})
+		if candidate.rest == "" && !attached {
+			return "", "", false, wrapHost(h.messages, nil, msgMentionEmpty, localized.Params{nameParam: candidate.handle})
 		}
-		return permitted[0], rest, true, nil
+		return permitted[0], candidate.rest, true, nil
 	case len(denied) > 0 && h.sessionListVisible(ctx):
 		return "", "", false, h.accessRefused(ctx, denied[0].child, denied[0].err)
 	}
@@ -152,20 +159,26 @@ func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
 	return contracts.RenderedResult(text)
 }
 
-func splitMention(text string) (string, string, bool) {
+type mentionCandidate struct {
+	handle string
+	rest   string
+}
+
+func mentionCandidates(text string) []mentionCandidate {
 	body, marked := strings.CutPrefix(strings.TrimLeftFunc(text, unicode.IsSpace), mentionMark)
 	if !marked {
-		return "", "", false
+		return nil
 	}
 	end := strings.IndexFunc(body, unicode.IsSpace)
 	if end < 0 {
 		end = len(body)
 	}
-	handle := strings.TrimSuffix(strings.TrimSuffix(body[:end], ":"), ",")
-	if handle == "" {
-		return "", "", false
+	word, tail := body[:end], body[end:]
+	candidates := []mentionCandidate{{handle: word, rest: strings.TrimSpace(tail)}}
+	if cut := strings.IndexAny(word, mentionPunctuation); cut > 0 {
+		candidates = append(candidates, mentionCandidate{handle: word[:cut], rest: strings.TrimSpace(word[cut+1:] + tail)})
 	}
-	return handle, strings.TrimSpace(body[end:]), true
+	return slices.DeleteFunc(candidates, func(candidate mentionCandidate) bool { return candidate.handle == "" })
 }
 
 func mentionMatches(sessions []state.Session, parent, handle string) []string {

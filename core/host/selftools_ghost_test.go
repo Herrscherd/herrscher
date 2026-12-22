@@ -15,7 +15,7 @@ func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)
-	if err := store.RemoveSession("s1"); err != nil {
+	if _, err := store.RemoveSession("s1"); err != nil {
 		t.Fatal(err)
 	}
 	var warned int

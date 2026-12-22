@@ -9,7 +9,12 @@ import (
 
 func (h *Handler) removeSession(sess state.Session) error {
 	if sess.Parent == "" || sess.Parent == sess.Name {
-		return h.st.RemoveSession(sess.Name)
+		released, err := h.st.RemoveSession(sess.Name)
+		if err != nil {
+			return err
+		}
+		h.removeReleasedArchives(released)
+		return nil
 	}
 	agent := h.closedAgentOf(sess)
 	archive := closedTranscriptName(sess.Name)
@@ -19,11 +24,19 @@ func (h *Handler) removeSession(sess state.Session) error {
 		return err
 	}
 	h.folds.Forget(live)
-	if err := h.st.RemoveSessionRecordingClosedAgent(sess.Name, agent); err != nil {
+	released, err := h.st.RemoveSessionRecordingClosedAgent(sess.Name, agent)
+	if err != nil {
 		h.restoreClosedTranscript(archive, sess.Name)
 		return err
 	}
+	h.removeReleasedArchives(released)
 	return nil
+}
+
+func (h *Handler) removeReleasedArchives(released []string) {
+	for _, archive := range released {
+		h.warnIfFailed(state.RemoveTranscript(state.TranscriptPath(h.partDir, archive)), "remove archived transcript "+archive)
+	}
 }
 
 func (h *Handler) restoreClosedTranscript(archive, name string) {
@@ -48,5 +61,6 @@ func (h *Handler) closedAgentOf(sess state.Session) state.ClosedAgent {
 		EndedAt: time.Now().UTC().Format(time.RFC3339),
 		BusyMs:  tally.BusyMs,
 		Cost:    tally.Assistant.Cost,
+		Person:  h.st.PersonOfSession(sess.Name),
 	}
 }

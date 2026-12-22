@@ -22,7 +22,7 @@ func TestTheSelfToolsEntryFollowsItsSessionThroughARename(t *testing.T) {
 	if missing := drift.missing(); len(missing) != 1 || missing[0] != "s2: .mcp.json" {
 		t.Fatalf("missing herrscher entries after renaming s1 to s2 = %q, want s2: .mcp.json alone", missing)
 	}
-	if err := store.RemoveSession("s2"); err != nil {
+	if _, err := store.RemoveSession("s2"); err != nil {
 		t.Fatal(err)
 	}
 	if missing := drift.missing(); len(missing) != 0 {
@@ -45,7 +45,7 @@ func TestTheSelfToolsEntryStaysWhenItsRemovalIsNotSaved(t *testing.T) {
 	drift := bindSelfToolsDrift(store)
 	drift.record("s1", []string{".mcp.json"})
 	saving = false
-	if err := store.RemoveSession("s1"); !errors.Is(err, errSave) {
+	if _, err := store.RemoveSession("s1"); !errors.Is(err, errSave) {
 		t.Fatalf("RemoveSession with a refused save = %v, want the save error", err)
 	}
 	if _, stillThere := store.FindSession("s1"); !stillThere {

@@ -600,6 +600,8 @@ Each line has `date`, `from`, `to`, `kind` and `text`. The `kind` is one of `con
 
 The listing is bounded: `--limit` keeps the newest entries (default 200, `0` for every entry), and `truncated` is true when older entries were left out. A session the caller may not read is not listed and sets `hidden` to true, so the answer is incomplete; the sessions below it that the caller may read still appear. `hidden` is a boolean: it is `true` as soon as one session is left out, and no count of the left-out sessions is given. `unreadable` counts the damaged lines met in the transcripts that were scanned, and a `--limit` that is not a non-negative integer is refused.
 
+Closing a sub-agent moves its transcript into an archive named `<name>.closed-<timestamp>`, beside the live transcripts, and the parent keeps a closed-agent row that names it. An archive lives exactly as long as that row. It is deleted when the row leaves the parent's list (the list keeps the 20 newest closed agents), when the parent is closed, or, for a sub-agent whose parent is already gone, when the sub-agent itself is closed. A removal whose state save fails deletes nothing. The backstage reads an archive only when its parent is readable and the sub-agent belonged to the same person as its parent (or had no person); otherwise the archive is left out and `hidden` is true.
+
 ## The state file
 
 `state.json` is a JSON document that the daemon reads at start and writes on

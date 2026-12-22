@@ -52,7 +52,7 @@ func TestPlacerWaitsForARoomWhenAskedTo(t *testing.T) {
 		ready <- err
 	}()
 	waitForQueue(t, p, "build1", 1)
-	if err := p.st.RemoveSession("build1-run-a"); err != nil {
+	if _, err := p.st.RemoveSession("build1-run-a"); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-ready; err != nil {

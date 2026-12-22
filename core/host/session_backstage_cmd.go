@@ -121,13 +121,17 @@ func (r *backstageReader) visit(ctx context.Context, node string) error {
 		r.view.Hidden = true
 	}
 	for _, agent := range r.closedAgentsOf(node) {
-		if readable {
+		if readable && r.mayReadClosed(node, agent) {
 			r.read(agent.Name, state.TranscriptPath(r.partDir, agent.Transcript))
 		} else {
 			r.view.Hidden = true
 		}
 	}
 	return nil
+}
+
+func (r *backstageReader) mayReadClosed(parent string, agent state.ClosedAgent) bool {
+	return agent.Person == "" || agent.Person == r.store.PersonOfSession(parent)
 }
 
 func (r *backstageReader) admits(ctx context.Context, node string) (bool, error) {
@@ -167,14 +171,22 @@ func (r *backstageReader) closedAgentsOf(node string) []state.ClosedAgent {
 }
 
 func (r *backstageReader) read(owner, path string) {
-	entries, unreadable := transcripts.LastMatching(r.store.Log(), path, r.limit, isExchange)
+	entries, unreadable := transcripts.LastMatching(r.store.Log(), path, r.probe(), isExchange)
 	r.view.Unreadable += unreadable
-	if r.limit > 0 && len(entries) == r.limit {
+	if r.limit > 0 && len(entries) > r.limit {
 		r.capped = true
+		entries = entries[len(entries)-r.limit:]
 	}
 	for idx := range entries {
 		r.lines = append(r.lines, backstageLine{Date: entries[idx].Ts, From: entries[idx].From, To: owner, Kind: entries[idx].Genre, Text: entries[idx].Text})
 	}
+}
+
+func (r *backstageReader) probe() int {
+	if r.limit <= 0 {
+		return 0
+	}
+	return r.limit + 1
 }
 
 func (r *backstageReader) finish() backstageView {

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"testing"
@@ -226,4 +227,95 @@ func TestBackstageLimitZeroReturnsEveryEntry(t *testing.T) {
 	if all.Truncated || len(all.Entries) < 3 {
 		t.Fatalf("view = %+v, want every entry and truncated false", all)
 	}
+}
+
+func TestBackstageTruncatedOnlyWhenAnExchangeIsDropped(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		exchanges int
+		truncated bool
+	}{
+		{name: "exactly the limit", exchanges: 2, truncated: false},
+		{name: "one over the limit", exchanges: 3, truncated: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, partDir := exchangesOfOneSubagent(t, tc.exchanges)
+			sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
+
+			view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 2)
+			if err != nil {
+				t.Fatalf("backstageFor: %v", err)
+			}
+			if view.Truncated != tc.truncated {
+				t.Fatalf("truncated = %v, want %v (view %+v)", view.Truncated, tc.truncated, view)
+			}
+			if len(view.Entries) != min(tc.exchanges, 2) {
+				t.Fatalf("entries = %+v, want %d", view.Entries, min(tc.exchanges, 2))
+			}
+			if last := view.Entries[len(view.Entries)-1].Text; last != fmt.Sprintf("brief %d", tc.exchanges-1) {
+				t.Fatalf("newest entry = %q, want brief %d", last, tc.exchanges-1)
+			}
+		})
+	}
+}
+
+func exchangesOfOneSubagent(t *testing.T, exchanges int) (*state.State, string) {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	partDir := t.TempDir()
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for idx := range exchanges {
+		appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: fmt.Sprintf("2026-01-01T10:%02d:00Z", idx), Role: "user", Text: fmt.Sprintf("brief %d", idx), From: "lead", Genre: state.GenreConsigne})
+	}
+	return st, partDir
+}
+
+func TestBackstageLeavesOutTheArchiveOfASubagentOfAnotherPerson(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		person string
+		listed bool
+	}{
+		{name: "the parent's person", person: state.LocalPersonID, listed: true},
+		{name: "no person", person: "", listed: true},
+		{name: "another person", person: "other-person", listed: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, partDir := closedSubagentOfPerson(t, tc.person)
+			sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
+
+			view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 0)
+			if err != nil {
+				t.Fatalf("backstageFor: %v", err)
+			}
+			if listed := len(view.Entries) == 1; listed != tc.listed {
+				t.Fatalf("entries = %+v, want listed = %v", view.Entries, tc.listed)
+			}
+			if view.Hidden != !tc.listed {
+				t.Fatalf("hidden = %v, want %v", view.Hidden, !tc.listed)
+			}
+		})
+	}
+}
+
+func closedSubagentOfPerson(t *testing.T, person string) (*state.State, string) {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	partDir := t.TempDir()
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1", Person: person}}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: state.GenreConsigne})
+	return st, partDir
 }

@@ -139,7 +139,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbSend), contracts.EffectSend, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, sendToSession(ctx, sessions, in)
-	}).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).

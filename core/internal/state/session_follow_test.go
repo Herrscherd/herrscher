@@ -118,3 +118,29 @@ func TestUnfollowSessionGatewayReleasesItsSalon(t *testing.T) {
 		t.Fatalf("salons after unfollow = %v, want relay bound to R1 only", sess.Salons)
 	}
 }
+
+func TestTransferDropsTheSalonOfTheKindItReleases(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}, Salons: map[string]string{"chat": "S1"}})
+
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, "", true); err != nil {
+		t.Fatalf("transfer: %v", err)
+	}
+	sess, _ := st.FindSession("alpha")
+	if _, kept := sess.Salons["chat"]; kept {
+		t.Fatalf("transfer kept the salon of the released chat gateway: %v", sess.Salons)
+	}
+}
+
+func TestUnfollowDropsTheSalonOfTheKindItReleases(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat", "relay"}, Salons: map[string]string{"chat": "S1", "relay": "S2"}})
+
+	if _, err := st.UnfollowSessionGateway("alpha", "chat"); err != nil {
+		t.Fatalf("unfollow: %v", err)
+	}
+	sess, _ := st.FindSession("alpha")
+	if _, kept := sess.Salons["chat"]; kept || sess.Salons["relay"] != "S2" {
+		t.Fatalf("unfollow left salons %v, want only relay", sess.Salons)
+	}
+}

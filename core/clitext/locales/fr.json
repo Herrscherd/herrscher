@@ -2163,6 +2163,16 @@
     "other": "mirror (par défaut) garde les autres passerelles, transfer les délie"
   },
   {
+    "id": "cli.help.cmd.session.adopt-salon",
+    "description": "Aide de la commande session adopt-salon",
+    "other": "lier une passerelle à une session dans un salon existant qu'elle n'a pas ouvert ; libérer la passerelle laisse ce salon ouvert"
+  },
+  {
+    "id": "cli.help.param.session.adopt-salon.salon",
+    "description": "Aide ou texte de réponse d'une commande de session, le salon à adopter",
+    "other": "identifiant du salon existant à adopter"
+  },
+  {
     "id": "cli.help.param.session.follow.level",
     "description": "Aide ou réponse d'une commande de session, niveau de suivi",
     "other": "all (par défaut) ou agreements, pour les accords et la fin de tour seulement"
@@ -8481,6 +8491,26 @@
     "id": "cli.host.fault.follow_salon",
     "description": "Erreur d'une commande hôte, le salon de la passerelle n'a pas pu être ouvert",
     "other": "le salon de la passerelle n'a pas pu être ouvert, la session garde ses passerelles"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon",
+    "description": "Erreur d'une commande hôte, le salon à adopter est absent ou inconnu de la passerelle",
+    "other": "le salon à adopter est absent ou inconnu de cette passerelle"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon_in_use",
+    "description": "Erreur d'une commande hôte, le salon à adopter appartient déjà à une autre session",
+    "other": "ce salon appartient déjà à une autre session"
+  },
+  {
+    "id": "cli.host.fault.adopt_bound",
+    "description": "Erreur d'une commande hôte, la passerelle suit déjà la session",
+    "other": "cette passerelle suit déjà la session, libérez-la avant d'adopter un salon"
+  },
+  {
+    "id": "cli.host.warn.salon_archive",
+    "description": "Avertissement d'une commande hôte, le salon d'une passerelle libérée n'a pas pu être archivé",
+    "other": "le salon de la passerelle n'a pas pu être archivé, il reste ouvert et doit être fermé à la main"
   },
   {
     "id": "cli.host.fault.follow_unbound",

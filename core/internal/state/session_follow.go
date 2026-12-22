@@ -7,6 +7,15 @@ import (
 
 // FollowSessionGateway binds kind to session at level, in the salon it was given. With transfer, kind becomes the only bound gateway, and every other one is released with its salon. It reports false when the session does not exist.
 func (s *State) FollowSessionGateway(session, kind, level, salon string, transfer bool) (bool, error) {
+	return s.bindGatewaySalon(session, kind, level, salon, transfer, false)
+}
+
+// AdoptSessionGateway binds kind to session at level in an existing salon the session did not open, so releasing it never archives that salon. It reports false when the session does not exist.
+func (s *State) AdoptSessionGateway(session, kind, level, salon string) (bool, error) {
+	return s.bindGatewaySalon(session, kind, level, salon, false, true)
+}
+
+func (s *State) bindGatewaySalon(session, kind, level, salon string, transfer, adopted bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(session)
@@ -22,19 +31,26 @@ func (s *State) FollowSessionGateway(session, kind, level, salon string, transfe
 		if salons == nil {
 			salons = make(map[string]string)
 		}
+		adoptedSalons := slices.Clone(sess.AdoptedSalons)
 		levels[kind] = level
 		if transfer {
 			sess.Gateways = []string{kind}
 			levels = map[string]string{kind: level}
 			salons = keepSalon(salons, kind)
+			adoptedSalons = slices.DeleteFunc(adoptedSalons, func(bound string) bool { return bound != kind })
 		} else if !slices.Contains(sess.Gateways, kind) {
 			sess.Gateways = append(slices.Clone(sess.Gateways), kind)
 		}
 		if salon != "" {
 			salons[kind] = salon
+			adoptedSalons = slices.DeleteFunc(adoptedSalons, func(bound string) bool { return bound == kind })
+			if adopted {
+				adoptedSalons = append(adoptedSalons, kind)
+			}
 		}
 		sess.NotifyLevels = levels
 		sess.Salons = salons
+		sess.AdoptedSalons = adoptedSalons
 	})
 }
 
@@ -62,6 +78,7 @@ func (s *State) UnfollowSessionGateway(session, kind string) (bool, error) {
 		salons := maps.Clone(sess.Salons)
 		delete(salons, kind)
 		sess.Salons = salons
+		sess.AdoptedSalons = slices.DeleteFunc(slices.Clone(sess.AdoptedSalons), func(bound string) bool { return bound == kind })
 	})
 }
 
@@ -70,8 +87,9 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 	previousGateways := slices.Clone(s.Sessions[idx].Gateways)
 	previousLevels := maps.Clone(s.Sessions[idx].NotifyLevels)
 	previousSalons := maps.Clone(s.Sessions[idx].Salons)
+	previousAdopted := slices.Clone(s.Sessions[idx].AdoptedSalons)
 	change(&s.Sessions[idx])
-	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) && maps.Equal(previousSalons, s.Sessions[idx].Salons) {
+	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) && maps.Equal(previousSalons, s.Sessions[idx].Salons) && slices.Equal(previousAdopted, s.Sessions[idx].AdoptedSalons) {
 		return nil
 	}
 	return s.saveOrRevertLocked(func() {
@@ -79,6 +97,23 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 			s.Sessions[idx].Gateways = previousGateways
 			s.Sessions[idx].NotifyLevels = previousLevels
 			s.Sessions[idx].Salons = previousSalons
+			s.Sessions[idx].AdoptedSalons = previousAdopted
 		}
 	})
+}
+
+func (s *State) SalonInUse(salon, except string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sess := range s.Sessions {
+		if sess.Name == except {
+			continue
+		}
+		for _, used := range sess.Salons {
+			if used == salon {
+				return true
+			}
+		}
+	}
+	return false
 }

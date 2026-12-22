@@ -46,6 +46,8 @@ const (
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
+	CmdHelpSessionAdoptSalon              = "cli.help.cmd.session.adopt-salon"
+	CmdParamSessionAdoptSalon             = "cli.help.param.session.adopt-salon.salon"
 	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
 	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"
 	CmdHelpSessionSeen                    = "cli.help.cmd.session.seen"
@@ -236,6 +238,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionFollowGateway:                   nil,
 		CmdParamSessionFollowMode:                      nil,
 		CmdParamSessionFollowLevel:                     nil,
+		CmdHelpSessionAdoptSalon:                       nil,
+		CmdParamSessionAdoptSalon:                      nil,
 		CmdHelpSessionHistory:                          nil,
 		CmdHelpSessionSeed:                             nil,
 		CmdHelpSessionSeen:                             nil,

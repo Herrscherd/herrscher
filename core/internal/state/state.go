@@ -116,7 +116,8 @@ type Session struct {
 
 	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
 
-	Salons map[string]string `json:"salons,omitempty"`
+	Salons        map[string]string `json:"salons,omitempty"`
+	AdoptedSalons []string          `json:"adoptedSalons,omitempty"`
 
 	Participants []string `json:"participants,omitempty"`
 
@@ -160,6 +161,17 @@ type Session struct {
 // BoundGateways returns the gateway kinds this session is bound to.
 func (s Session) BoundGateways() []string {
 	return append([]string(nil), s.Gateways...)
+}
+
+// OpenedSalons returns the salons this session opened itself, leaving out the ones adopted from an existing channel.
+func (s Session) OpenedSalons() map[string]string {
+	opened := make(map[string]string, len(s.Salons))
+	for kind, salon := range s.Salons {
+		if !slices.Contains(s.AdoptedSalons, kind) {
+			opened[kind] = salon
+		}
+	}
+	return opened
 }
 
 // State is the daemon's persisted configuration. All access is mutex-guarded.

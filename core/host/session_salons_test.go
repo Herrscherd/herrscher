@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -15,12 +16,29 @@ import (
 )
 
 type fakeSalons struct {
-	opened    []string
-	discarded []string
-	err       error
+	opened     []string
+	discarded  []string
+	checked    []string
+	err        error
+	checkErr   error
+	discardErr error
+	beforeOpen func()
+}
+
+var (
+	followLanguage languageSource = func() i18n.Language { return i18n.English }
+	errSaveRefused                = errors.New("save refused")
+)
+
+func (f *fakeSalons) CheckGatewaySalon(_ context.Context, _, channelID string) error {
+	f.checked = append(f.checked, channelID)
+	return f.checkErr
 }
 
 func (f *fakeSalons) OpenGatewaySalon(_ context.Context, kind, _, _ string) (string, error) {
+	if f.beforeOpen != nil {
+		f.beforeOpen()
+	}
 	if f.err != nil {
 		return "", f.err
 	}
@@ -31,7 +49,7 @@ func (f *fakeSalons) OpenGatewaySalon(_ context.Context, kind, _, _ string) (str
 
 func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string) error {
 	f.discarded = append(f.discarded, channelID)
-	return nil
+	return f.discardErr
 }
 
 type countingGateway struct {
@@ -64,7 +82,7 @@ func salonsOf(t *testing.T, table *sessionTable) *fakeSalons {
 
 func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	cmd := mustCmd(sessionFollowVerb(st, table))
+	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
 	for range 2 {
 		if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
 			t.Fatal(err)
@@ -82,7 +100,7 @@ func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
 func TestFollowBindsNothingWhenNoSalonCanBeOpened(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	table.salons = &fakeSalons{err: errors.New("no channel")}
-	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), followArgs(nil)); err == nil {
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err == nil {
 		t.Fatal("follow whose salon cannot be opened succeeded")
 	}
 	if got := sessionOf(t, st).Gateways; len(got) != 0 {
@@ -93,17 +111,17 @@ func TestFollowBindsNothingWhenNoSalonCanBeOpened(t *testing.T) {
 func TestFollowRefusesWithoutAnySalonOpener(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	table.salons = nil
-	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowSalon) {
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowSalon) {
 		t.Fatalf("follow without a salon opener = %v, want %v", err, errFollowSalon)
 	}
 }
 
 func TestUnfollowDropsTheSalonOfTheReleasedGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mustCmd(sessionUnfollowVerb(st, table)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if got := sessionOf(t, st).Salons; len(got) != 0 {
@@ -113,7 +131,14 @@ func TestUnfollowDropsTheSalonOfTheReleasedGateway(t *testing.T) {
 
 func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 	dir := t.TempDir()
-	st := state.NewState(filepath.Join(dir, "state.json"))
+	var refuseSaves atomic.Bool
+	write := func(name string, data []byte, perm os.FileMode) error {
+		if refuseSaves.Load() {
+			return errSaveRefused
+		}
+		return os.WriteFile(name, data, perm)
+	}
+	st := state.NewStateWith(filepath.Join(dir, "state.json"), write)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -124,17 +149,10 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	table.salons = &fakeSalons{}
 
-	if err := os.Chmod(dir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(dir, 0o700); err != nil {
-			t.Error(err)
-		}
-	})
+	refuseSaves.Store(true)
 	args := followArgs(map[string]string{paramFollowMode: followTransfer})
-	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), args); err == nil {
-		t.Skip("the state directory stayed writable, the save failure cannot be provoked here")
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), args); !errors.Is(err, errSaveRefused) {
+		t.Fatalf("a refused save returned %v, want the save failure", err)
 	}
 	salons := salonsOf(t, table)
 	if len(salons.discarded) != 1 || salons.discarded[0] != salons.opened[0] {

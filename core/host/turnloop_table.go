@@ -45,6 +45,7 @@ type sessionTable struct {
 	keeper       *mcpregistry.Keeper
 	relay        relayHub
 	salons       gatewaySalons
+	followLocks  sync.Map
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -37,6 +40,7 @@ var (
 type gatewaySalons interface {
 	OpenGatewaySalon(ctx context.Context, kind, under, title string) (string, error)
 	DiscardGatewaySalon(ctx context.Context, kind, channelID string) error
+	CheckGatewaySalon(ctx context.Context, kind, channelID string) error
 }
 
 type followResult struct {
@@ -47,9 +51,10 @@ type followResult struct {
 	Gateways  []string          `json:"gateways"`
 	Levels    map[string]string `json:"levels"`
 	AppliesAt string            `json:"appliesAt"`
+	Warning   string            `json:"warning,omitempty"`
 }
 
-func sessionFollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
+func sessionFollowVerb(store *state.State, sessions *sessionTable, lang languageSource) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "follow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionFollow).
@@ -74,26 +79,35 @@ func sessionFollowVerb(store *state.State, sessions *sessionTable) (contracts.Cm
 			if linkErr := requireLinkedSession(store, name); linkErr != nil {
 				return contracts.Result{}, linkErr
 			}
+			unlock := sessions.lockFollow(name)
+			defer unlock()
+			transfer := mode == followTransfer
+			released := droppedSalons(store, name, kind, transfer)
 			salon, err := sessions.openFollowSalon(ctx, store, name, kind)
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			if _, err := store.FollowSessionGateway(name, kind, level, salon, mode == followTransfer); err != nil {
+			bound, err := store.FollowSessionGateway(name, kind, level, salon, transfer)
+			if err != nil || !bound {
 				sessions.discardFollowSalon(ctx, kind, salon)
-				return contracts.Result{}, err
+				if err != nil {
+					return contracts.Result{}, err
+				}
+				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 			}
+			warning := sessions.archiveSalons(ctx, released, lang())
 			live := sessions.Rebind(store, name)
-			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level}, live)
+			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level, Warning: warning}, live)
 		})
 }
 
-func sessionUnfollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
+func sessionUnfollowVerb(store *state.State, sessions *sessionTable, lang languageSource) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "unfollow").
 		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionUnfollow).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			kind, err := knownGateway(input.Get(paramGateway))
 			if err != nil {
 				return contracts.Result{}, err
@@ -102,6 +116,10 @@ func sessionUnfollowVerb(store *state.State, sessions *sessionTable) (contracts.
 			if linkErr := requireLinkedSession(store, name); linkErr != nil {
 				return contracts.Result{}, linkErr
 			}
+			unlock := sessions.lockFollow(name)
+			defer unlock()
+			sess, _ := store.FindSession(name)
+			opened := sess.OpenedSalons()
 			released, err := store.UnfollowSessionGateway(name, kind)
 			if err != nil {
 				return contracts.Result{}, err
@@ -109,8 +127,9 @@ func sessionUnfollowVerb(store *state.State, sessions *sessionTable) (contracts.
 			if !released {
 				return contracts.Result{}, errFollowUnbound
 			}
+			warning := sessions.archiveSalons(ctx, map[string]string{kind: opened[kind]}, lang())
 			live := sessions.Rebind(store, name)
-			return followReply(store, name, followResult{Session: name, Gateway: kind}, live)
+			return followReply(store, name, followResult{Session: name, Gateway: kind, Warning: warning}, live)
 		})
 }
 
@@ -132,13 +151,58 @@ func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, 
 	return t.salons.OpenGatewaySalon(ctx, kind, gatewayChannel(dep), store.QualifiedName(name))
 }
 
+func (t *sessionTable) lockFollow(name string) func() {
+	lock, _ := t.followLocks.LoadOrStore(name, &sync.Mutex{})
+	mu := lock.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+func droppedSalons(store *state.State, name, kind string, transfer bool) map[string]string {
+	if !transfer {
+		return nil
+	}
+	sess, ok := store.FindSession(name)
+	if !ok {
+		return nil
+	}
+	dropped := sess.OpenedSalons()
+	delete(dropped, kind)
+	return dropped
+}
+
+func (t *sessionTable) archiveSalons(ctx context.Context, salons map[string]string, lang i18n.Language) string {
+	failed := false
+	for _, kind := range slices.Sorted(maps.Keys(salons)) {
+		if salons[kind] == "" {
+			continue
+		}
+		if !t.discardSalon(ctx, kind, salons[kind]) {
+			failed = true
+		}
+	}
+	if !failed {
+		return ""
+	}
+	return replyText(t.cliMessages, lang).Text(clitext.HostWarnSalonArchive, nil)
+}
+
 func (t *sessionTable) discardFollowSalon(ctx context.Context, kind, salon string) {
-	if salon == "" || t.salons == nil {
+	if salon == "" {
 		return
 	}
-	if err := t.salons.DiscardGatewaySalon(ctx, kind, salon); err != nil {
-		slog.Warn("the salon of a follow that did not persist was not archived", "gateway", kind, "channel", salon, "err", err)
+	t.discardSalon(ctx, kind, salon)
+}
+
+func (t *sessionTable) discardSalon(ctx context.Context, kind, salon string) bool {
+	if t.salons == nil {
+		return false
 	}
+	if err := t.salons.DiscardGatewaySalon(ctx, kind, salon); err != nil {
+		slog.Warn("the salon of a gateway was not archived", "gateway", kind, "channel", salon, "err", err)
+		return false
+	}
+	return true
 }
 
 func (t *sessionTable) gatewayDep(kind string) (Deps, bool) {

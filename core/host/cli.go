@@ -595,7 +595,13 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	if err := mountSessionFamily(reg, append(repo, forge...)...); err != nil {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	adopt := sessionAdoptSalonVerb(name, hostState, sessions)
+	if len(failures) > 0 {
+		return errors.Join(failures...)
+	}
+	if err := mountSessionFamily(reg, append(append(repo, forge...), adopt)...); err != nil {
 		return err
 	}
 	return prs.addTo(reg)

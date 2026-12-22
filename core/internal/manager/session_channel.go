@@ -3,7 +3,9 @@ package manager
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -181,7 +183,34 @@ func channelRef(admin channelAdmin, channelID string) string {
 	return admin.ChannelRef(channelID)
 }
 
+// CheckGatewaySalon vérifie qu'un salon existe pour la passerelle donnée, sans rien créer ni modifier.
+func (h *Handler) CheckGatewaySalon(ctx context.Context, kind, channelID string) error {
+	admin := h.gatewayAdmins[kind]
+	if admin == nil {
+		return h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
+	}
+	if _, err := admin.Kind(ctx, channelID); err != nil {
+		return h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
+	}
+	return nil
+}
+
 func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
+	return h.tidyGatewaySalons(ctx, sess) + h.tidyHomeChannel(ctx, sess)
+}
+
+func (h *Handler) tidyGatewaySalons(ctx context.Context, sess state.Session) string {
+	var note string
+	opened := sess.OpenedSalons()
+	for _, kind := range slices.Sorted(maps.Keys(opened)) {
+		if err := h.DiscardGatewaySalon(ctx, kind, opened[kind]); err != nil {
+			note += "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err)
+		}
+	}
+	return note
+}
+
+func (h *Handler) tidyHomeChannel(ctx context.Context, sess state.Session) string {
 	if !sess.Owned {
 		return ""
 	}

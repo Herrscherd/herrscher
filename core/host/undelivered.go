@@ -37,6 +37,22 @@ func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet
 	}
 }
 
+func (d *sessionDriver) countReleasedDrop(displayed bool) {
+	if !displayed {
+		return
+	}
+	d.bindMu.RLock()
+	bound := d.gateways
+	slots := d.slotsOf(bound)
+	d.bindMu.RUnlock()
+	for position, survivor := range bound {
+		if survivor.Gateway != nil {
+			d.countUndelivered(slots[position], survivor)
+			return
+		}
+	}
+}
+
 func (d *sessionDriver) reportUndelivered(ctx context.Context) {
 	for {
 		select {

@@ -2163,6 +2163,16 @@
     "other": "mirror (default) keeps the other gateways, transfer releases them"
   },
   {
+    "id": "cli.help.cmd.session.adopt-salon",
+    "description": "Help of the command session adopt-salon",
+    "other": "bind a gateway to a session in an existing channel it did not open; releasing the gateway leaves that channel open"
+  },
+  {
+    "id": "cli.help.param.session.adopt-salon.salon",
+    "description": "Help or reply text of a session command, the salon to adopt",
+    "other": "identifier of the existing channel to adopt"
+  },
+  {
     "id": "cli.help.param.session.follow.level",
     "description": "Help or reply text of a session command, follow level",
     "other": "all (default) or agreements, for agreements and end of turn only"
@@ -8496,6 +8506,26 @@
     "id": "cli.host.fault.follow_salon",
     "description": "Error of a host command, the gateway's salon could not be opened",
     "other": "the gateway's salon could not be opened, the session keeps its gateways"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon",
+    "description": "Error of a host command, the salon to adopt is missing or unknown to the gateway",
+    "other": "the salon to adopt is missing or unknown to this gateway"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon_in_use",
+    "description": "Error of a host command, the salon to adopt already belongs to another session",
+    "other": "this salon already belongs to another session"
+  },
+  {
+    "id": "cli.host.fault.adopt_bound",
+    "description": "Error of a host command, the gateway already follows the session",
+    "other": "this gateway already follows the session, release it before adopting a salon"
+  },
+  {
+    "id": "cli.host.warn.salon_archive",
+    "description": "Warning of a host command, a released gateway's salon could not be archived",
+    "other": "the gateway's salon could not be archived, it stays open and must be closed by hand"
   },
   {
     "id": "cli.host.fault.follow_unbound",

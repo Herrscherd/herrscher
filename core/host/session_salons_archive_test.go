@@ -1,0 +1,191 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const followTargetKind = "followtarget"
+
+func followThenUnfollow(t *testing.T, st *state.State, table *sessionTable) {
+	t.Helper()
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUnfollowArchivesTheOpenedSalonOfTheGateway(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	followThenUnfollow(t, st, table)
+	salons := salonsOf(t, table)
+	if len(salons.discarded) != 1 || salons.discarded[0] != salons.opened[0] {
+		t.Fatalf("discarded = %v, want the opened salon %v", salons.discarded, salons.opened)
+	}
+}
+
+func TestUnfollowKeepsAnAdoptedSalon(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	if _, err := st.AdoptSessionGateway("alpha", followProbeKind, followLevelAll, "ADOPTED"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if got := salonsOf(t, table).discarded; len(got) != 0 {
+		t.Fatalf("unfollow archived %v, want the adopted salon kept", got)
+	}
+}
+
+func TestTransferArchivesTheSalonsItDrops(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followTargetKind, Category: contracts.CategoryGateway}})
+	table.gateways = append(table.gateways, kindedDep(followTargetKind))
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	transfer := followArgs(map[string]string{paramGateway: followTargetKind, paramFollowMode: followTransfer})
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), transfer); err != nil {
+		t.Fatal(err)
+	}
+	salons := salonsOf(t, table)
+	if len(salons.discarded) != 1 || salons.discarded[0] != salons.opened[0] {
+		t.Fatalf("transfer archived %v, want the dropped salon %v", salons.discarded, salons.opened[0])
+	}
+}
+
+func TestConcurrentFollowsOpenOneSalon(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	var entered atomic.Int32
+	salonsOf(t, table).beforeOpen = func() {
+		if entered.Add(1) == 1 {
+			deadline := time.Now().Add(200 * time.Millisecond)
+			for entered.Load() < 2 && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
+			}
+		}
+	}
+	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if got := salonsOf(t, table).opened; len(got) != 1 {
+		t.Fatalf("two simultaneous follows opened %v, want one salon", got)
+	}
+}
+
+func TestUnfollowThenFollowSendsNothingToTheOldSalon(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	followThenUnfollow(t, st, table)
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	salons := salonsOf(t, table)
+	if len(salons.opened) != 2 {
+		t.Fatalf("opened = %v, want a new salon after the unfollow", salons.opened)
+	}
+	if got := sessionOf(t, st).Salons[followProbeKind]; got != salons.opened[1] {
+		t.Fatalf("the session binds %q, want the new salon %q", got, salons.opened[1])
+	}
+}
+
+func TestSalonArchiveFailureIsSaidInTheReply(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	table.cliMessages = clitext.NewMessages()
+	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	salonsOf(t, table).discardErr = errors.New("archive refused")
+	result, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply := followReplyOf(t, result); reply.Warning == "" {
+		t.Fatal("unfollow whose archive failed reply carries no warning")
+	}
+}
+
+func TestFollowOfAVanishedSessionArchivesItsSalonAndRefuses(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	salons := salonsOf(t, table)
+	salons.beforeOpen = func() {
+		if err := st.RemoveSession("alpha"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil))
+	var notFound *NotFoundError
+	if !errors.As(err, &notFound) {
+		t.Fatalf("follow of a vanished session = %v, want a NotFoundError", err)
+	}
+	if len(salons.discarded) != 1 || salons.discarded[0] != salons.opened[0] {
+		t.Fatalf("discarded = %v, want the salon opened for the vanished session %v", salons.discarded, salons.opened)
+	}
+}
+
+func adoptArgs(salon string) contracts.Input {
+	return followArgs(map[string]string{paramSalon: salon})
+}
+
+func TestAdoptRefusesAnInvalidSalon(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	salonsOf(t, table).checkErr = errors.New("no such channel")
+	if _, err := adoptSalonRun(st, table)(context.Background(), adoptArgs("GHOST")); err == nil {
+		t.Fatal("adopt of an invalid salon succeeded")
+	}
+	if got := sessionOf(t, st).Gateways; len(got) != 0 {
+		t.Fatalf("an invalid salon left gateways %v bound", got)
+	}
+}
+
+func TestAdoptRefusesASalonUsedByAnotherSession(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta", Gateways: []string{followProbeKind}, Salons: map[string]string{followProbeKind: "SHARED"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adoptSalonRun(st, table)(context.Background(), adoptArgs("SHARED")); !errors.Is(err, errAdoptSalonInUse) {
+		t.Fatalf("adopt of a salon used by another session = %v, want %v", err, errAdoptSalonInUse)
+	}
+}
+
+func TestAdoptedSalonIsNotArchivedOnUnfollow(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	if _, err := adoptSalonRun(st, table)(context.Background(), adoptArgs("ADOPTED")); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionOf(t, st).Salons[followProbeKind]; got != "ADOPTED" {
+		t.Fatalf("adopt bound salon %q, want ADOPTED", got)
+	}
+	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range salonsOf(t, table).discarded {
+		if id == "ADOPTED" {
+			t.Fatal("unfollow archived the adopted salon, which Herrscher did not open")
+		}
+	}
+}

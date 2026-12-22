@@ -61,6 +61,14 @@ func TestTwoChildrenNamedTheSameAreAmbiguous(t *testing.T) {
 	}
 }
 
+func TestAFlagLeftWithoutAValueDoesNotSwallowTheNextFlag(t *testing.T) {
+	routed := withSendTarget([]string{"session", "send", "--name", "--attachments", "a.png", "--text=@reviewer relis"}, "worker", "relis")
+	want := []string{"session", "send", "--attachments", "a.png", "--name=worker", "--text=relis"}
+	if !slices.Equal(routed, want) {
+		t.Fatalf("withSendTarget = %v, want %v", routed, want)
+	}
+}
+
 func TestTheSendArgumentsKeepTheirAttachmentsAndAuthorAndSwapOnlyTheTargetAndText(t *testing.T) {
 	args := []string{"session", "send", "--name", "lead", "--text", "@reviewer relis", "--attachments", "a.png", "--author", "shan"}
 	routed := withSendTarget(args, "worker", "relis")
@@ -81,17 +89,12 @@ type recordedSend struct {
 func mentionHub(t *testing.T, st *state.State, sent *[]recordedSend) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	cmd := mustCmd(contracts.New(nsSession, "send").
-		ValueParam(paramName, "session name", true).
-		ValueParam("text", "text", true).
-		ValueParam("attachments", "attachments", false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+		return sessionSendLeafRunning(name, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			*sent = append(*sent, recordedSend{name: in.Get(paramName), text: in.Get("text")})
 			return contracts.Result{}, nil
-		}))
-	if err := reg.Add(cmd); err != nil {
-		t.Fatal(err)
-	}
+		})
+	})
 	return authzHubOver(t, st, reg)
 }
 
@@ -101,7 +104,7 @@ func mentionState(t *testing.T, extra ...state.Session) *state.State {
 		{Name: "lead", Agent: "codeur"},
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}
-	return authzState(t, append(sessions, extra...), map[string]string{"chat:1": "operator"})
+	return authzState(t, sessions, map[string]string{"chat:1": "operator"})
 }
 
 func humanSend(text string) []string {
@@ -160,9 +163,11 @@ func TestAnAgentMessageIsNeverRoutedByAnAtName(t *testing.T) {
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
 	ctx := withSessionPrincipal(context.Background(), "lead")
-	_, err := h.Dispatch(ctx, humanSend("@reviewer relis"))
-	if len(sent) != 0 {
-		t.Fatalf("an agent's session send must run nothing, sent %v (err %v)", sent, err)
+	if _, err := h.Dispatch(ctx, humanSend("@reviewer relis")); err != nil {
+		t.Fatal(err)
+	}
+	if want := []recordedSend{{name: "lead", text: "@reviewer relis"}}; !slices.Equal(sent, want) {
+		t.Fatalf("an agent's session send reached %v, want %v", sent, want)
 	}
 }
 
@@ -411,13 +416,13 @@ func TestAnAmbiguousAtNameIsWrittenInFrenchForAFrenchCaller(t *testing.T) {
 	}
 }
 
-func peopleState(t *testing.T, leadPerson, workerPerson string, extra ...state.Session) *state.State {
+func peopleState(t *testing.T, leadPerson, workerPerson string) *state.State {
 	t.Helper()
 	sessions := []state.Session{
 		{Name: "lead", Agent: "codeur", Person: leadPerson},
 		{Name: "worker", Parent: "lead", Agent: "reviewer", Person: workerPerson},
 	}
-	st := authzState(t, append(sessions, extra...), map[string]string{"chat:1": "operator"})
+	st := authzState(t, sessions, map[string]string{"chat:1": "operator"})
 	if err := st.AddPerson(state.Person{ID: "bob"}); err != nil {
 		t.Fatal(err)
 	}

@@ -208,7 +208,9 @@ func withoutFlag(args []string, flag string) []string {
 	for idx := 0; idx < len(args); idx++ {
 		switch {
 		case args[idx] == flag:
-			idx++
+			if idx+1 < len(args) && !strings.HasPrefix(args[idx+1], "--") {
+				idx++
+			}
 		case !strings.HasPrefix(args[idx], flag+"="):
 			kept = append(kept, args[idx])
 		}

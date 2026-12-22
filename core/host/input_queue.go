@@ -117,6 +117,27 @@ func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) roomOutcome
 	}
 }
 
+func (q *inputQueue) pushFront(items []queued) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return errQueueClosed
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	entries := make([]*pendingInput, 0, len(items))
+	for _, item := range items {
+		entries = append(entries, &pendingInput{id: newQueueID(), item: item, since: time.Now()})
+	}
+	q.entries = append(entries, q.entries...)
+	q.signal()
+	for _, entry := range entries {
+		q.announceInput(contracts.QueueAdded, entry)
+	}
+	return nil
+}
+
 func (q *inputQueue) take() (queued, bool) {
 	q.mu.Lock()
 	if len(q.entries) == 0 {

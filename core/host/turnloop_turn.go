@@ -61,11 +61,10 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		return true
 	}
 	if d.supersededResume(item) {
-		d.discardSupersededResume(item)
+		d.discard(item, msgTurnParkInterrupted, discardInterrupted)
 		d.releaseTurn()
 		return true
 	}
-	d.supersedeParkedFor(item)
 	if d.abandonedByInterrupt(item) {
 		d.abandonUnstarted(ctx, item)
 		d.releaseTurn()
@@ -153,6 +152,9 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 			key = parkedRefusalKey(verdict.Reason)
 		} else {
 			d.settleParked(item)
+		}
+		if isOrchestratedTurn(item.ev) {
+			d.failAwaitedReply(item.ev.TurnID, errSeedRefusedBudget)
 		}
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(key, map[string]any{reasonParam: d.hostText(pauseReasonLabel(verdict.Reason), nil)})})
 		d.abandonItem(ctx, item)

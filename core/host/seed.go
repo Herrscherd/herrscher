@@ -180,8 +180,8 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		}
 		stopForward()
 	}
-	reply, ok := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID)
-	if ok {
+	reply, replyErr := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID)
+	if replyErr == nil {
 		driver.awaitTurnRelease(seedCtx)
 	}
 	stopSeedWork()
@@ -189,13 +189,13 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	if !joined {
 		warnLive(runtime.messages, runtime.warnings, runtime.languageOf(sess), msgWarnSeedBridgeUnjoined, map[string]any{graceParam: grace.String()})
 		go closeWhenBridgeEnds(bridgeErr, owned)
-		if !ok {
-			return "", errSeedTimeout
+		if replyErr != nil {
+			return "", replyErr
 		}
 		return reply, nil
 	}
 	bridgeJoined = true
-	if err := seedReplyError(ok, bridgeRunErr); err != nil {
+	if err := seedReplyError(replyErr, bridgeRunErr); err != nil {
 		return "", err
 	}
 	consolidateOneShot(ctx, orch, gate, sess, runtime.messages, runtime.warnings, runtime.languageOf(sess))
@@ -215,12 +215,12 @@ func closeAll(closers []io.Closer) {
 	}
 }
 
-func seedReplyError(ok bool, bridgeRunErr error) error {
-	if !ok {
-		if bridgeRunErr != nil {
+func seedReplyError(replyErr, bridgeRunErr error) error {
+	if replyErr != nil {
+		if errors.Is(replyErr, errSeedTimeout) && bridgeRunErr != nil {
 			return bridgeRunErr
 		}
-		return errSeedTimeout
+		return replyErr
 	}
 	if reportsFailedTurn(bridgeRunErr) {
 		return bridgeRunErr

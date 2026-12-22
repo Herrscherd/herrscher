@@ -45,6 +45,8 @@ var (
 	errWorktreeSessionsRead        = localized.NewSentinel(clitext.HostFaultWorktreeSessionsRead, "worktree: cannot read the sessions directory")
 	errSeedTimeout                 = localized.NewSentinel(clitext.HostFaultSeedTimeout, "seed timeout")
 	errSeedArchivedSession         = localized.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
+	errSeedRefusedBudget           = localized.NewSentinel(clitext.HostFaultSeedRefusedBudget, "seed refused: the budget ceiling is reached, the seed did not run")
+	errSeedAbandoned               = localized.NewSentinel(clitext.HostFaultSeedAbandoned, "seed abandoned: the session stopped before the seed ran")
 	errNoBackendPlugin             = localized.NewSentinel(clitext.HostFaultNoBackendPlugin, "no backend plugin registered")
 	errDefaultBackendUnset         = localized.NewSentinel(clitext.HostFaultDefaultBackendUnset, "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them")
 	errHostNoneRegistered          = localized.NewSentinel(clitext.HostFaultHostNoneRegistered, "name a host: none is registered yet, add one with `host add <name> --ssh <target> --workspace <path>`")

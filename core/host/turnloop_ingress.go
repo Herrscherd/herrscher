@@ -17,9 +17,6 @@ func (d *sessionDriver) Pick(value string) bool {
 
 func (d *sessionDriver) enqueueAttempt(item queued) error {
 	item.interrupts = d.interrupts.Load()
-	if item.ev.T == eventwire.EventInput {
-		d.inputs.Add(1)
-	}
 	return d.queue.push(nil, item, time.After(d.enqueueTimeout))
 }
 
@@ -91,38 +88,51 @@ func handoffEvent(task string, sender handoffSender) contracts.Event {
 	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Delegated: sender.delegated}
 }
 
-func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, bool) {
+func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, error) {
 	return d.SeedAndWaitWithTurnID(ctx, task, newTurnID())
 }
 
 type awaitedReply struct {
-	turnID string
-	reply  chan string
+	turnID  string
+	reply   chan string
+	failure chan error
 }
 
-func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string) (string, bool) {
-	awaited := &awaitedReply{turnID: turnID, reply: make(chan string, 1)}
+func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string) (string, error) {
+	awaited := &awaitedReply{turnID: turnID, reply: make(chan string, 1), failure: make(chan error, 1)}
 	d.seenMu.Lock()
 	d.pendingReply = awaited
 	d.seenMu.Unlock()
 	item := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}
-	d.inputs.Add(1)
 	if err := d.queue.push(ctx.Done(), item, nil); err != nil {
 		d.abandonItem(ctx, item)
 		d.clearAwaitedReply(awaited)
-		return "", false
+		return "", err
 	}
 	select {
 	case r := <-awaited.reply:
-		return r, true
+		return r, nil
+	case err := <-awaited.failure:
+		return "", err
 	case <-ctx.Done():
 		d.clearAwaitedReply(awaited)
 		select {
 		case r := <-awaited.reply:
-			return r, true
+			return r, nil
+		case err := <-awaited.failure:
+			return "", err
 		default:
-			return "", false
+			return "", errSeedTimeout
 		}
+	}
+}
+
+func (d *sessionDriver) failAwaitedReply(turnID string, err error) {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	if d.pendingReply != nil && d.pendingReply.turnID == turnID {
+		d.pendingReply.failure <- err
+		d.pendingReply = nil
 	}
 }
 

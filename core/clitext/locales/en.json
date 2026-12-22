@@ -4096,6 +4096,16 @@
     "other": "seed timeout"
   },
   {
+    "id": "cli.host.fault.seed_refused_budget",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed refused: the budget ceiling is reached)",
+    "other": "seed refused: the budget ceiling is reached, the seed did not run"
+  },
+  {
+    "id": "cli.host.fault.seed_abandoned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed abandoned: the session stopped before the seed ran)",
+    "other": "seed abandoned: the session stopped before the seed ran"
+  },
+  {
     "id": "cli.host.fault.no_backend_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no backend plugin)",
     "other": "no backend plugin registered"

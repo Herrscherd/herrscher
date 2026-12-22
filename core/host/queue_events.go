@@ -33,5 +33,6 @@ func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
 	if item.ev.T != eventwire.EventInput {
 		return
 	}
+	d.failAwaitedReply(item.ev.TurnID, errSeedAbandoned)
 	d.fanOut(context.WithoutCancel(ctx), abandonedEvent(item))
 }

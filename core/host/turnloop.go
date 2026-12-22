@@ -81,7 +81,6 @@ type sessionDriver struct {
 	onDayCapParked func()
 	turn           chan struct{}
 	running        atomic.Bool
-	inputs         atomic.Uint64
 	compacting     atomic.Bool
 	interrupts     atomic.Uint64
 	historyCalls   atomic.Uint64
@@ -169,7 +168,6 @@ type queued struct {
 	interrupts uint64
 	guaranteed bool
 	resumed    bool
-	resumeSeq  uint64
 	parkID     string
 }
 

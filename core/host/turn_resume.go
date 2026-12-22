@@ -18,9 +18,7 @@ const (
 )
 
 const (
-	discardSuperseded  = "superseded"
 	discardInterrupted = "interrupted"
-	discardLost        = "lost"
 	discardOverflow    = "overflow"
 )
 
@@ -133,7 +131,6 @@ func (d *sessionDriver) claimParked() []queued {
 		d.parkedClaims[turn.ID] = true
 		item := parkedItem(turn)
 		item.resumed = true
-		item.resumeSeq = d.inputs.Load()
 		item.interrupts = d.interrupts.Load()
 		items = append(items, item)
 	}
@@ -192,9 +189,10 @@ func (d *sessionDriver) resumeParked() {
 		}
 		return
 	}
-	for _, item := range d.claimParked() {
-		if err := d.queue.push(nil, item, expiredWait()); err != nil {
-			d.discard(item, msgTurnParkLost, discardLost)
+	items := d.claimParked()
+	if err := d.queue.pushFront(items); err != nil {
+		for _, item := range items {
+			d.unclaimParked(item.parkID)
 		}
 	}
 }
@@ -205,29 +203,8 @@ func (d *sessionDriver) discardParked(key messageKey, reason string) {
 	}
 }
 
-func expiredWait() <-chan time.Time {
-	expired := make(chan time.Time, 1)
-	expired <- time.Now()
-	return expired
-}
-
-func (d *sessionDriver) supersedeParkedFor(item queued) {
-	if item.ev.T != eventwire.EventInput || item.resumed {
-		return
-	}
-	d.discardParked(msgTurnParkSuperseded, discardSuperseded)
-}
-
 func (d *sessionDriver) discardParkedForInterrupt() {
 	d.discardParked(msgTurnParkInterrupted, discardInterrupted)
-}
-
-func (d *sessionDriver) discardSupersededResume(item queued) {
-	if item.interrupts != d.interrupts.Load() {
-		d.discard(item, msgTurnParkInterrupted, discardInterrupted)
-		return
-	}
-	d.discard(item, msgTurnParkSuperseded, discardSuperseded)
 }
 
 func (d *sessionDriver) settleParked(item queued) {
@@ -255,7 +232,13 @@ func (d *sessionDriver) discard(item queued, key messageKey, reason string) {
 	select {
 	case d.drops <- parkedDrop{item: item, key: key}:
 	default:
-		slog.Warn("the notice of a discarded turn cannot be queued", "session", d.name, "reason", reason)
+		d.countDropUndelivered()
+	}
+}
+
+func (d *sessionDriver) countDropUndelivered() {
+	for index, gateway := range d.boundGateways() {
+		d.countUndelivered(index, gateway)
 	}
 }
 
@@ -280,7 +263,7 @@ func excerpt(text string) string {
 }
 
 func (d *sessionDriver) supersededResume(item queued) bool {
-	return item.resumed && (item.resumeSeq != d.inputs.Load() || item.interrupts != d.interrupts.Load())
+	return item.resumed && item.interrupts != d.interrupts.Load()
 }
 
 func (t *sessionTable) TurnStartedAt(name string) (time.Time, bool) {

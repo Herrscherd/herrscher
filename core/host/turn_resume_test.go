@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"path/filepath"
 	"sync"
@@ -145,69 +146,65 @@ func TestParkingIsBoundedAndRefusesTheOverflow(t *testing.T) {
 	}
 }
 
-func TestLostRelaunchNoticesTheTurn(t *testing.T) {
+func TestRelaunchedTurnsGoBeforeTheMessagesThatArrivedLater(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &switchGate{})
-	d.queue = newInputQueue(1)
-	if err := d.queue.push(nil, inputItem("filler"), nil); err != nil {
+	d.park(inputItem("alice"), state.PausedCost)
+	d.park(inputItem("bob"), state.PausedCost)
+	if err := d.queue.push(nil, inputItem("carol"), nil); err != nil {
 		t.Fatal(err)
 	}
-	d.park(inputItem("kept"), state.PausedCost)
 	d.resumeParked()
-	expectDrop(t, d, msgTurnParkLost)
-}
-
-func TestNewInputSupersedesTheParkedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &switchGate{})
-	d.park(inputItem("old"), state.PausedCost)
-	d.supersedeParkedFor(inputItem("new"))
-	if d.hasParked() {
-		t.Fatal("parked turn kept after a newer message arrived")
-	}
-	expectDrop(t, d, msgTurnParkSuperseded)
-}
-
-func TestAcceptedSeedSupersedesTheParkedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &switchGate{})
-	d.park(inputItem("old"), state.PausedCost)
-	d.supersedeParkedFor(seedItem("task", "t1"))
-	if d.hasParked() {
-		t.Fatal("parked human turn kept after an accepted seed")
+	for _, want := range []string{"alice", "bob", "carol"} {
+		item, ok := d.queue.take()
+		if !ok || item.ev.Text != want {
+			t.Fatalf("took %q, %v; want %q next", item.ev.Text, ok, want)
+		}
 	}
 }
 
-func TestAcceptedSeedSupersedesAResumedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &switchGate{})
+func TestMessageArrivingWhileTheCapHoldsQueuesBehindTheParkedTurn(t *testing.T) {
+	gate := &switchGate{reason: state.PausedCost}
+	d, _, _ := newParkingDriver(t, gate)
 	d.park(inputItem("old"), state.PausedCost)
-	d.resumeParked()
-	item, _ := d.queue.take()
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	d.SeedAndWaitWithTurnID(ctx, "task", "t1")
-	if !d.supersededResume(item) {
-		t.Fatal("resumed turn kept after an accepted seed")
+	if err := d.enqueue(inputItem("new")); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestNonInputDoesNotSupersedeTheParkedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &switchGate{})
-	d.park(inputItem("hello"), state.PausedCost)
-	d.supersedeParkedFor(queued{ev: contracts.Event{T: eventwire.EventCompactNow}})
+	if item, ok := d.queue.take(); !ok || item.ev.Text != "new" {
+		t.Fatalf("took %+v, %v; want the new message while the cap holds", item, ok)
+	}
 	if !d.hasParked() {
-		t.Fatal("a compaction request cancelled the parked turn")
+		t.Fatal("parked turn dropped by a newer message")
+	}
+	gate.reason = 0
+	d.resumeParked()
+	if item, ok := d.queue.take(); !ok || item.ev.Text != "old" {
+		t.Fatalf("took %+v, %v; want the parked old message first once the cap lifts", item, ok)
 	}
 }
 
 func TestInterruptDiscardsTheParkedTurnWithANotice(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.park(inputItem("hello"), state.PausedCost)
-	d.discardParkedForInterrupt()
+	d.Interrupt()
 	if d.hasParked() {
 		t.Fatal("parked turn kept after an interrupt")
 	}
 	expectDrop(t, d, msgTurnParkInterrupted)
 }
 
-func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
+func TestDiscardWithAFullNoticeQueueIsCountedAsUndelivered(t *testing.T) {
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	for range parkedDropCapacity {
+		d.drops <- parkedDrop{}
+	}
+	d.discard(inputItem("lost"), msgTurnParkInterrupted, discardInterrupted)
+	loss := d.held.undelivered[0]
+	if loss == nil || loss.count != 1 {
+		t.Fatalf("undelivered count = %+v, want one notice counted for gateway 0", loss)
+	}
+}
+
+func TestResumedTurnSupersededOnlyByAnInterrupt(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.park(inputItem("old"), state.PausedCost)
 	d.resumeParked()
@@ -219,16 +216,6 @@ func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
 	if !d.supersededResume(item) {
 		t.Fatal("resumed turn kept after an interrupt")
 	}
-
-	d2, _, _ := newParkingDriver(t, &switchGate{})
-	d2.park(inputItem("old"), state.PausedCost)
-	d2.resumeParked()
-	item2, _ := d2.queue.take()
-	d2.inputs.Add(1)
-	if !d2.supersededResume(item2) {
-		t.Fatal("resumed turn kept after a newer input")
-	}
-
 	if d.supersededResume(inputItem("plain")) {
 		t.Fatal("a turn that was never resumed reported as superseded")
 	}
@@ -365,11 +352,31 @@ func TestRefusedSeedIsNotParked(t *testing.T) {
 	}
 }
 
-func TestSupersededResumeIsDroppedBeforeItRuns(t *testing.T) {
+func TestRefusedSeedReturnsItsRefusalAtOnce(t *testing.T) {
+	d, _, _ := newParkingDriver(t, &switchGate{reason: state.PausedCost})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	startDriver(ctx, t, d)
+	done := make(chan error, 1)
+	go func() {
+		_, err := d.SeedAndWait(context.Background(), "task")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, errSeedRefusedBudget) {
+			t.Fatalf("SeedAndWait error = %v, want the budget refusal", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("refused seed left its caller waiting for the timeout")
+	}
+}
+
+func TestInterruptedResumeIsDroppedBeforeItRuns(t *testing.T) {
 	d, toBridge, _ := newParkingDriver(t, &switchGate{})
 	item := inputItem("old")
 	item.resumed = true
-	item.resumeSeq = 7
+	item.interrupts = 1
 	done := make(chan bool, 1)
 	go func() { done <- d.handleQueued(context.Background(), item) }()
 	select {
@@ -385,7 +392,7 @@ func TestSupersededResumeIsDroppedBeforeItRuns(t *testing.T) {
 		t.Fatal("superseded resume reached the bridge")
 	default:
 	}
-	expectDrop(t, d, msgTurnParkSuperseded)
+	expectDrop(t, d, msgTurnParkInterrupted)
 }
 
 func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {

@@ -683,6 +683,11 @@
     "other": "scheduler tick"
   },
   {
+    "id": "plugin.refused",
+    "description": "A plugin whose commands cannot be read or mounted is set aside whole at startup, Name carries the plugin Kind and Reason the cause",
+    "other": "plugin {{.Name}} is set aside, its commands are not mounted: {{.Reason}}"
+  },
+  {
     "id": "plugin.kind_reserved",
     "description": "A plugin Kind equal to a core command family is refused at registry construction, Name carries the Kind",
     "other": "plugin kind {{.Name}} reuses a core command family, so it is refused"

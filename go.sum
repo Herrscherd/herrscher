@@ -16,12 +16,12 @@ github.com/Herrscherd/herrscher-claude-backend v0.28.0 h1:FUJQqY9xU5z5MyNv2krQG5
 github.com/Herrscherd/herrscher-claude-backend v0.28.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
 github.com/Herrscherd/herrscher-codex-backend v0.15.0 h1:nxoeDsAnZQeMUNIHiaJmGs4F8lK/Js87a0xRtT3GSgk=
 github.com/Herrscherd/herrscher-codex-backend v0.15.0/go.mod h1:i22s5Zhv1328rSqzZTrdMMFistjx/GwiarKAbyQfMCE=
-github.com/Herrscherd/herrscher-contracts v0.120.0 h1:HnrjFUKIcXyoo+YDoX50y3gjHlQz3d1TItRd/hA2e4k=
-github.com/Herrscherd/herrscher-contracts v0.120.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.120.1-0.20261222140457-562f943c47d8 h1:vJJN8G0pOH8KJ7YgrMnWq/h8Kz4Agg+5IZ45aPPQ3z0=
+github.com/Herrscherd/herrscher-contracts v0.120.1-0.20261222140457-562f943c47d8/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.11.0 h1:UZP15WlppEHKVFpvy0eqawgR7Bs5MMUhtuOWz1hnfn4=
 github.com/Herrscherd/herrscher-cursor-backend v0.11.0/go.mod h1:+66Z1vZU75m4J1Tt6jCAUDhpOgPnOiowAr64h0LMfnE=
-github.com/Herrscherd/herrscher-discord-gateway v0.52.0 h1:E4TntJfS6dq7mVTDiXuEw6Rnrd4LC5b7EoHgCKVeVFQ=
-github.com/Herrscherd/herrscher-discord-gateway v0.52.0/go.mod h1:JL9q96TTAhLgljSD83XvST4xeuAAbC5wpdXMc6/2nBE=
+github.com/Herrscherd/herrscher-discord-gateway v0.52.1-0.20261222155835-a4e1ce3ed6d5 h1:NCpYjnjCSITWARXsz1+PRdB79tbmfzbdDdVD2xrWUYg=
+github.com/Herrscherd/herrscher-discord-gateway v0.52.1-0.20261222155835-a4e1ce3ed6d5/go.mod h1:jTDGfAmTaR30PlU3baUA1C2/8sOjgZ9GXFWePwVRLT4=
 github.com/Herrscherd/herrscher-github-forge v0.16.0 h1:z0O9Ol+QmbeEgtA984H3N6PgD+yE/9i8Kwsh33/yz9s=
 github.com/Herrscherd/herrscher-github-forge v0.16.0/go.mod h1:ZrF1TIiHtD9M6w9RCVQo31nk+Tsrr9EbQoYsHF51bRQ=
 github.com/Herrscherd/herrscher-grok-backend v0.4.0 h1:iuU2pJYC6/2kCAn+8KA/hwWnwaa8NIzkXtRxlALPzNE=
@@ -34,8 +34,8 @@ github.com/Herrscherd/herrscher-mail v0.5.0 h1:lWwn9LP8BqmMI15U4BRSiC1uulMODrQfI
 github.com/Herrscherd/herrscher-mail v0.5.0/go.mod h1:m8xOOqbZ111GSM/kPGXwG7Lz56k2StQyGwfGbs8icPo=
 github.com/Herrscherd/herrscher-obsidian-memory v0.8.1-0.20261211052031-6540775e8357 h1:I/xqcPZdQBc4YBqNeSLkBrBXD8K3EFp+6JCIN+YhS9Y=
 github.com/Herrscherd/herrscher-obsidian-memory v0.8.1-0.20261211052031-6540775e8357/go.mod h1:HQQ12aR2xUiBfaz4ASezrT645SLkM4TMwIxPNCiXjFo=
-github.com/Herrscherd/herrscher-orchestrator v0.11.0 h1:3S1ckGgihtx3w22IGMKmkgAOz5wLc+qVdpbIrYM8vCY=
-github.com/Herrscherd/herrscher-orchestrator v0.11.0/go.mod h1:ppKJfprkjGjBAx74YySS4ukd/OXcFfSfNWYKs+z0jyo=
+github.com/Herrscherd/herrscher-orchestrator v0.11.1-0.20261222155838-3278a153934e h1:afs8qAfCn4eh5p+4k/m9Oa4a8fN+ptBnjA10+2BpY4o=
+github.com/Herrscherd/herrscher-orchestrator v0.11.1-0.20261222155838-3278a153934e/go.mod h1:TQDTC/Ed8vRQ+M2Lfy0AX/2h9Ije5FgAQkAcVavkmKI=
 github.com/Herrscherd/herrscher-pixellab-backend v0.3.0 h1:+8p4d9aA4EpRJzOlPQFcOERfw8gLfEPSB3lq0tTbdVw=
 github.com/Herrscherd/herrscher-pixellab-backend v0.3.0/go.mod h1:fhUaaXJ6zdZrTW1U0f+D+qYCj17Z36rMUNFg+OeE1zE=
 github.com/Herrscherd/herrscher-rclone-drive v0.4.0 h1:ADnbiOrUxwfbGPB+wxxVVTlc7yFTTdKDc1udAu/b958=

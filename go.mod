@@ -10,16 +10,16 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.8.0
 	github.com/Herrscherd/herrscher-claude-backend v0.28.0
 	github.com/Herrscherd/herrscher-codex-backend v0.15.0
-	github.com/Herrscherd/herrscher-contracts v0.120.0
+	github.com/Herrscherd/herrscher-contracts v0.120.1-0.20261222140457-562f943c47d8
 	github.com/Herrscherd/herrscher-cursor-backend v0.11.0
-	github.com/Herrscherd/herrscher-discord-gateway v0.52.0
+	github.com/Herrscherd/herrscher-discord-gateway v0.52.1-0.20261222155835-a4e1ce3ed6d5
 	github.com/Herrscherd/herrscher-github-forge v0.16.0
 	github.com/Herrscherd/herrscher-grok-backend v0.4.0
 	github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.1-0.20261211052056-f7105cc08094
 	github.com/Herrscherd/herrscher-mail v0.5.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.8.1-0.20261211052031-6540775e8357
-	github.com/Herrscherd/herrscher-orchestrator v0.11.0
+	github.com/Herrscherd/herrscher-orchestrator v0.11.1-0.20261222155838-3278a153934e
 	github.com/Herrscherd/herrscher-pixellab-backend v0.3.0
 	github.com/Herrscherd/herrscher-rclone-drive v0.4.0
 	github.com/Herrscherd/herrscher-superset-skills v0.4.1-0.20261211052040-134dce318635

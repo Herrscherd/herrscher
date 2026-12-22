@@ -5,4 +5,5 @@ const (
 	msgPluginKindReserved           messageKey = "plugin.kind_reserved"
 	msgPluginMemoryFamilyClosed     messageKey = "plugin.memory_family_closed"
 	msgPluginPathOverlap            messageKey = "plugin.path_overlap"
+	msgPluginRefused                messageKey = "plugin.refused"
 )

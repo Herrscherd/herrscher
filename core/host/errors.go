@@ -270,13 +270,24 @@ func (e *noticedSocketError) Notice() contracts.Notice {
 	return e.notice
 }
 
-type contributionClashError struct {
-	Kind string
-	Path string
+type pluginRefusedError struct {
+	Kind   string
+	Reason error
 }
 
-func (e *contributionClashError) Error() string {
-	return fmt.Sprintf("plugin %q contributes %q twice", e.Kind, e.Path)
+func (e *pluginRefusedError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return fmt.Sprintf("plugin %q refused: %v", e.Kind, e.Reason)
+}
+
+func (e *pluginRefusedError) Unwrap() error {
+	return e.Reason
+}
+
+func (e *pluginRefusedError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgPluginRefused, map[string]any{nameParam: e.Kind, reasonParam: e.Reason.Error()})
 }
 
 type pluginKindReservedError struct {

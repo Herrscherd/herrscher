@@ -43,20 +43,12 @@ type Registry struct {
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
 	tools       map[string]bool
-	contributed map[string]bool
 }
 
-// MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
-func (r *Registry) MarkContributed(path []string) {
-	if r.contributed == nil {
-		r.contributed = make(map[string]bool)
-	}
-	r.contributed[key(path)] = true
-}
-
-// Contributed reports whether the command at path was marked as contributed by a plugin.
+// Contributed reports whether the command at path is a leaf mounted from a plugin.
 func (r *Registry) Contributed(path []string) bool {
-	return r.contributed[key(path)]
+	facts, mounted := r.Index().Mounted(path)
+	return mounted && facts.Contributed
 }
 
 // Overlap returns the registered path that path extends, or that extends path, when one exists.
@@ -190,13 +182,31 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
 // the node, or when a mounted path overlaps a registered command.
 func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
+	return r.MountAll(root, []contracts.TreeNode{node}, nil)
+}
+
+// MountAll mounts every node under root, all or none: the registry is left unchanged when the tree refuses one of them,
+// when a mounted path overlaps a registered command, or when admit refuses a leaf path that the nodes add.
+func (r *Registry) MountAll(root contracts.Root, nodes []contracts.TreeNode, admit func(path []string) error) error {
 	candidate := r.tree
-	if err := candidate.Insert(root, node); err != nil {
-		return err
+	for _, node := range nodes {
+		if err := candidate.Insert(root, node); err != nil {
+			return err
+		}
+	}
+	known := make(map[string]bool)
+	for _, spec := range r.tree.Specs() {
+		known[key(spec.Path)] = true
 	}
 	for _, spec := range candidate.Specs() {
 		if path, overlap := r.registeredOverlap(spec.Path); overlap {
 			return fmt.Errorf("%w %q %q", errMountOverlap, key(spec.Path), key(path))
+		}
+		if known[key(spec.Path)] || admit == nil {
+			continue
+		}
+		if err := admit(spec.Path); err != nil {
+			return err
 		}
 	}
 	r.tree = candidate
@@ -248,11 +258,6 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 	for index := range r.cmds {
 		if key(r.cmds[index].Path) == key(cmd.Path) {
 			return fmt.Errorf("%w %q", errDuplicateCommand, key(cmd.Path))
-		}
-	}
-	for index := range r.cmds {
-		if r.contributed[key(r.cmds[index].Path)] && overlapping(r.cmds[index].Path, cmd.Path) {
-			return &ContributedClashError{Path: cmd.Path, Existing: r.cmds[index].Path}
 		}
 	}
 	for _, spec := range r.tree.Specs() {

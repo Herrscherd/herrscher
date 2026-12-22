@@ -33,6 +33,7 @@ const (
 	discoveryCheckEvery  = 10 * time.Minute
 	defaultModelsTimeout = 15 * time.Second
 	discoveryGrace       = 2 * time.Second
+	unlistedRetryAfter   = 10 * time.Second
 	cacheFileMode        = 0o600
 	noneVendors          = "none"
 )
@@ -133,6 +134,8 @@ type ModelDiscovery struct {
 	dir      string
 	prices   *usage.PriceSource
 	notices  *onceNotices
+	listing  sync.Mutex
+	retryAt  time.Time
 }
 
 // Sources returns the discovered models of this cache, the hidden IDs and the price list; a nil discovery knows no model.
@@ -256,8 +259,18 @@ func (d *ModelDiscovery) ensureListedFor(ctx context.Context, plugins []contract
 	if d == nil || modelID == "" {
 		return
 	}
-	if err := d.EnsureListed(ctx, plugins); err != nil {
-		slog.Warn("no model listed yet", "model", modelID, "err", err)
+	d.listing.Lock()
+	defer d.listing.Unlock()
+	if time.Now().Before(d.retryAt) {
+		return
+	}
+	err := d.EnsureListed(ctx, plugins)
+	if err == nil {
+		return
+	}
+	slog.Warn("no model listed yet", "model", modelID, "err", err)
+	if ctx.Err() == nil {
+		d.retryAt = time.Now().Add(unlistedRetryAfter)
 	}
 }
 

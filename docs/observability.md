@@ -567,7 +567,10 @@ It is created on first write, readable by its owner only. Writers take an exclus
 (`flock` on Unix, `LockFileEx` on Windows), so two writers never drop each other's vendor.
 A vendor that fails or stays silent past its timeout keeps its last known list, and the
 daemon logs a warning. The daemon waits for the answers at startup only when no model is
-known yet; otherwise it starts on the cached lists.
+known yet; otherwise it starts on the cached lists. A command or a session that names a
+model while none is known, such as the first `herrscher --print` on a new machine, waits for
+the answers too. When no backend answers, the next 10 seconds reuse that failure instead of
+waiting again.
 A bridge started by a local daemon receives that daemon's `--state` and reads its cache; a
 remote bridge reads the cache of its own machine and receives no `--state`. A clash warning
 is logged once per backend and model ID for the life of the process, and each bridge keeps one

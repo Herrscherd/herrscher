@@ -4,9 +4,14 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var errBackendReached = errors.New("backend reached")
@@ -40,6 +45,10 @@ func TestTheFirstModelAskedForOnAFreshStateIsListedFirst(t *testing.T) {
 			_, err := launchListedVendor(ctx, models, "", model.ID, "")
 			return err
 		}},
+		"seed": {check: func(ctx context.Context, models *ModelDiscovery) error {
+			_, err := seedKind(ctx, models, state.Session{ModelID: model.ID})
+			return err
+		}},
 		"backend": {check: func(ctx context.Context, models *ModelDiscovery) error {
 			_, err := BuildBackendFor(ctx, NewMessages(), BackendRequest{ModelID: model.ID, Models: models})
 			return err
@@ -52,5 +61,46 @@ func TestTheFirstModelAskedForOnAFreshStateIsListedFirst(t *testing.T) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
 		})
+	}
+}
+
+func TestAFailedListingIsSharedThenRetried(t *testing.T) {
+	t.Setenv(envModelsDiscover, "")
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	synctest.Test(t, func(t *testing.T) {
+		var asked atomic.Int32
+		plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+			asked.Add(1)
+			return nil, errModelsOffline
+		})
+		models := newModelDiscovery(newHostMessages(), statePath)
+		var callers sync.WaitGroup
+		for range 3 {
+			callers.Go(func() { models.ensureListedFor(t.Context(), plugins, "a-1") })
+		}
+		callers.Wait()
+		if got := asked.Load(); got != 1 {
+			t.Fatalf("backend asked %d times by three callers, want once", got)
+		}
+		time.Sleep(unlistedRetryAfter)
+		models.ensureListedFor(t.Context(), plugins, "a-1")
+		if got := asked.Load(); got != 2 {
+			t.Fatalf("backend asked %d times after the retry delay, want twice", got)
+		}
+	})
+}
+
+func TestACanceledListingDoesNotDelayTheNextOne(t *testing.T) {
+	t.Setenv(envModelsDiscover, "")
+	plugins := discoveringPlugins(func(ctx context.Context, _ contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+		return []contracts.ModelSpec{nativeModel("a-1")}, ctx.Err()
+	})
+	models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	models.ensureListedFor(canceled, plugins, "a-1")
+	models.ensureListedFor(t.Context(), plugins, "a-1")
+	if got := offeredIDs(models, plugins); len(got) != 1 {
+		t.Fatalf("models after a canceled listing = %v, want a-1", got)
 	}
 }

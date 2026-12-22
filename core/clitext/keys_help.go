@@ -22,14 +22,8 @@ const (
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
 	CmdParamPersonID                      = "cli.help.param.person.id"
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
-	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
-	CmdHelpSessionClose                   = "cli.help.cmd.session.close"
-	CmdHelpSessionCompact                 = "cli.help.cmd.session.compact"
-	CmdHelpSessionCreate                  = "cli.help.cmd.session.create"
 	CmdHelpSessionHandoff                 = "cli.help.cmd.session.handoff"
-	CmdHelpSessionInterrupt               = "cli.help.cmd.session.interrupt"
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
-	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
 	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
 	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
@@ -38,8 +32,6 @@ const (
 	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"
 	CmdHelpSessionSeen                    = "cli.help.cmd.session.seen"
 	CmdHelpSessionSend                    = "cli.help.cmd.session.send"
-	CmdHelpSessionShell                   = "cli.help.cmd.session.shell"
-	CmdHelpSessionSwitch                  = "cli.help.cmd.session.switch"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
 	CmdParamAgentCreateCmd                = "cli.help.param.agent.create.cmd"
 	CmdParamAgentCreateHost               = "cli.help.param.agent.create.host"
@@ -194,22 +186,9 @@ func helpKeys() map[Key][]string {
 		CmdParamSettingsValue:                                nil,
 		CmdParamPersonID:                                     nil,
 		CmdParamPersonIdentity:                               nil,
-		CommandHelpKey([]string{sessionWord, "accounts"}):    nil,
-		CmdHelpSessionArchive:                                nil,
-		CmdHelpSessionClose:                                  nil,
-		CmdHelpSessionCompact:                                nil,
-		CommandHelpKey([]string{sessionWord, "context"}):     nil,
-		CmdHelpSessionCreate:                                 nil,
-		CommandHelpKey([]string{sessionWord, "get-mode"}):    nil,
 		CmdHelpSessionHandoff:                                nil,
-		CommandHelpKey([]string{sessionWord, "info"}):        nil,
-		CmdHelpSessionInterrupt:                              nil,
-		CommandHelpKey([]string{sessionWord, "list"}):        nil,
-		CommandHelpKey([]string{sessionWord, "log"}):         nil,
-		CommandHelpKey([]string{sessionWord, "overview"}):    nil,
 		CmdHelpSessionPick:                                   nil,
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
-		CmdHelpSessionResume:                                 nil,
 		CmdHelpSessionFollow:                                 nil,
 		CmdHelpSessionUnfollow:                               nil,
 		CmdParamSessionFollowGateway:                         nil,
@@ -223,9 +202,6 @@ func helpKeys() map[Key][]string {
 		CommandHelpKey([]string{sessionWord, "set-budget"}):  nil,
 		CommandHelpKey([]string{sessionWord, "set-compact"}): nil,
 		CommandHelpKey([]string{sessionWord, "set-mode"}):    {ParamModes},
-		CmdHelpSessionShell:                                  nil,
-		CmdHelpSessionSwitch:                                 nil,
-		CommandHelpKey([]string{sessionWord, "who"}):         nil,
 		CommandHelpKey([]string{sessionWord, "lang"}):        {ParamChoices},
 		CommandHelpKey([]string{sessionWord, "set-title"}):   nil,
 		CmdParamAgentCreateBackend:                           nil,

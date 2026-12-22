@@ -4225,11 +4225,7 @@
     "description": "Erreur d'une commande hôte donnée par un agent : une passation sur une autre machine",
     "other": "un agent passe la main sur sa propre machine : choisir une autre machine revient à l'opérateur, ou l'agent déplace sa propre session avec session move, qui demande à l'opérateur"
   },
-  {
-    "id": "cli.host.fault.handoff_no_create",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no create)",
-    "other": "session create n'est pas enregistré, donc la passation de session n'a rien pour créer la nouvelle session"
-  },
+
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",
@@ -9454,6 +9450,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "les jetons de cette instance sont en cours de rafraîchissement : réessayez quand ce sera fini"
+  },
+  {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"
   },
   {
     "id": "cli.host.fault.unknown_effect",

@@ -52,3 +52,12 @@ func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.Stat
 		t.Fatal(err)
 	}
 }
+
+func handlerSessionCmds(t *testing.T, hdl *manager.Handler) []contracts.Cmd {
+	t.Helper()
+	leaves, err := hdl.SessionLifecycleCommands()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(mustCmds(hdl.Commands()), sessionLeafRegistry(t, leaves...).Commands()...)
+}

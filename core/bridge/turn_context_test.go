@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -107,7 +108,7 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
-	if !slices.Equal(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("sizes = %+v, want %+v", got, want)
 	}
 }

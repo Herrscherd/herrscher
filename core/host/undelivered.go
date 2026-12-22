@@ -1,0 +1,80 @@
+package host
+
+import (
+	"context"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/eventwire"
+)
+
+func displaysOrApplies(event contracts.Event) bool {
+	return event.Text != "" || event.Notice != nil || event.Project != ""
+}
+
+func undeliveredEvent(count int) contracts.Event {
+	return contracts.Event{T: eventwire.EventStatus, Notice: &contracts.Notice{Code: contracts.CodeNoticesUndelivered, Args: []contracts.Arg{contracts.Count(count)}}}
+}
+
+func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet) {
+	if gateway.Gateway == nil {
+		return
+	}
+	d.held.mu.Lock()
+	if d.held.closed {
+		d.held.mu.Unlock()
+		d.noticeLog.Warn("undelivered notice counted after the session stopped, not reported", keySession, d.name, "gateway", gateway.Gateway.Manifest().Kind)
+		return
+	}
+	if d.held.undelivered == nil {
+		d.held.undelivered = make(map[int]*heldLoss)
+	}
+	addCount(d.held.undelivered, index, gateway, 1)
+	d.held.mu.Unlock()
+	select {
+	case d.held.undeliveredSignal <- struct{}{}:
+	default:
+	}
+}
+
+func (d *sessionDriver) reportUndelivered(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-d.held.undeliveredSignal:
+			d.flushUndelivered(ctx)
+		}
+	}
+}
+
+func (d *sessionDriver) flushUndelivered(ctx context.Context) {
+	d.held.mu.Lock()
+	pending := d.held.undelivered
+	d.held.undelivered = nil
+	d.held.mu.Unlock()
+	reports := make([]report, 0, len(pending))
+	for index, loss := range pending {
+		reports = append(reports, report{index: index, gateway: loss.gateway, event: undeliveredEvent(loss.count), count: loss.count})
+	}
+	d.restoreRefused(d.emitReports(ctx, reports))
+}
+
+func (d *sessionDriver) restoreRefused(refused []report) {
+	if len(refused) == 0 {
+		return
+	}
+	d.held.mu.Lock()
+	if d.held.closed {
+		d.held.mu.Unlock()
+		d.logRefused(refused)
+		return
+	}
+	if d.held.undelivered == nil {
+		d.held.undelivered = make(map[int]*heldLoss)
+	}
+	for index := range refused {
+		addCount(d.held.undelivered, refused[index].index, refused[index].gateway, refused[index].count)
+	}
+	d.held.mu.Unlock()
+}

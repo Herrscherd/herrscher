@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"slices"
+	"reflect"
 	"testing"
 	"time"
 
@@ -66,7 +66,7 @@ func TestContextProbeReturnsTheSizesTheBridgeAnswers(t *testing.T) {
 	from <- contracts.Event{T: "reply", Who: request.Who, Done: true}
 	from <- probewire.Answer(request, contracts.Event{T: probewire.EventSizes, Injected: want})
 	result := awaitProbeResult(t, done)
-	if result.err != nil || !slices.Equal(result.sizes, want) {
+	if result.err != nil || !reflect.DeepEqual(result.sizes, want) {
 		t.Fatalf("probe = %+v, want %+v from the answer of its own call", result, want)
 	}
 }
@@ -109,7 +109,7 @@ func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	var back []contracts.InjectedPart
-	if err := json.Unmarshal([]byte(raw), &back); err != nil || !slices.Equal(back, parts) {
+	if err := json.Unmarshal([]byte(raw), &back); err != nil || !reflect.DeepEqual(back, parts) {
 		t.Fatalf("encoded %q decodes to %+v (%v), want %+v", raw, back, err, parts)
 	}
 }

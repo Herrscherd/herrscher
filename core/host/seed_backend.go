@@ -91,6 +91,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if req.ModelID == "" && ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
 		return nil, noRelease, errGatewayOnlyNoModel
 	}
+	req.Models.ensureListedFor(ctx, plugins, req.ModelID)
 	desired, entry, err := chooseVendor(req.Vendor, req.Cmd, req.ModelID, plugins, req.Models)
 	if err != nil {
 		return nil, noRelease, err
@@ -167,7 +168,7 @@ func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, mo
 	if vendor == "" {
 		vendor = os.Getenv("HERRSCHER_BACKEND")
 	}
-	entry, err := LookupModelWith(plugins, ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	entry, err := LookupModel(plugins, ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
 		return "", CatalogEntry{}, err
 	}

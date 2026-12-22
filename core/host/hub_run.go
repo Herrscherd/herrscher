@@ -238,9 +238,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	approvals := newApprovalTable(options.Warnings, reg).withRules(store).withLedger(store).withNotifications(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
+	options.Models = options.modelDiscovery(messages)
 	options.usage = newUsageSource(messages, partDir, log)
+	options.usage.prices, options.usage.models = options.Models.prices, options.Models
 	options.usage.projectSessions = store.SnapshotSessions
-	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.modelDiscovery(messages))
+	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.Models)
 	options.usage.linkedPerson = store.LinkedPersonName
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
@@ -306,6 +308,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}
 	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forges, log)
 	inputs.selfTools = selfTools
+	inputs.models = options.Models
 	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors
 	inputs.rtk = reusedFor(rtkReuse, time.Now, measuredRTK)
@@ -318,7 +321,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
-	runningHub.models = options.modelDiscovery(messages)
+	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, deps.handler.MCPKeeper())
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
 	runningHub.selfRestarts = newSelfRestarts(store)

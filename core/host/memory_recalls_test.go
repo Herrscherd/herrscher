@@ -216,3 +216,20 @@ func containsLastRecalledAt(raw []byte) bool {
 	_, ok := decoded["lastRecalledAt"]
 	return ok
 }
+
+func TestSettleRecallsCountsTheTurnAndHandsItOnWithoutKeys(t *testing.T) {
+	recalls, path := newTestRecalls(t)
+	driver := &sessionDriver{recalls: recalls}
+	settled := driver.settleRecalls(recallEvent("inc", "t1", "agents/a"))
+	for _, part := range settled.Injected {
+		if part.Keys != nil {
+			t.Fatalf("settled part %+v still carries keys for the gateways and transcript", part)
+		}
+	}
+	if err := recalls.flush(); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	if got := readRecallsFile(t, path).Memories["agents/a"].Recalls; got != 1 {
+		t.Fatalf("agents/a recalls = %d, want 1", got)
+	}
+}

@@ -20,6 +20,8 @@ func stateFaults() []stateFault {
 		{state.ErrHostReplaced, clitext.HostFaultHostReplaced},
 		{state.ErrHostExists, clitext.HostFaultHostExists},
 		{state.ErrHostFull, clitext.HostFaultHostFull},
+		{state.ErrPriceAmount, clitext.HostFaultPriceAmount},
+		{state.ErrPriceCurrency, clitext.HostFaultPriceCurrency},
 		{state.ErrConnectionUnknown, clitext.StateFaultConnectionUnknown},
 		{state.ErrConnectionInUse, clitext.StateFaultConnectionInUse},
 		{state.ErrConnectionExists, clitext.StateFaultConnectionExists},

@@ -8173,6 +8173,26 @@
     "other": "ce que fait une session quand l'hôte est plein : refuse (défaut) ou wait"
   },
   {
+    "id": "cli.help.param.host.add.ephemeral",
+    "description": "Aide du paramètre --ephemeral de la commande host add",
+    "other": "hôte éphémère ou non : true ou false"
+  },
+  {
+    "id": "cli.help.param.host.add.hourly_price",
+    "description": "Aide du paramètre --hourly-price de la commande host add",
+    "other": "coût horaire de l’hôte, décimal simple comme 0.0104, vide pour effacer"
+  },
+  {
+    "id": "cli.help.param.host.add.currency",
+    "description": "Aide du paramètre --currency de la commande host add",
+    "other": "trois lettres majuscules de la devise du prix horaire, comme EUR"
+  },
+  {
+    "id": "cli.help.param.host.add.start_at",
+    "description": "Aide du paramètre --start-at de la commande host add",
+    "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
+  },
+  {
     "id": "cli.help.param.host.trust.host_key",
     "description": "Help of the --host-key param of the command host trust",
     "other": "l'empreinte affichée par host trust, pour l'épingler (SHA256:...)"
@@ -8198,6 +8218,26 @@
     "other": "ce que fait une session quand l'hôte est plein : refuse ou wait"
   },
   {
+    "id": "cli.help.param.host.set.ephemeral",
+    "description": "Aide du paramètre --ephemeral de la commande host set",
+    "other": "hôte éphémère ou non : true ou false"
+  },
+  {
+    "id": "cli.help.param.host.set.hourly_price",
+    "description": "Aide du paramètre --hourly-price de la commande host set",
+    "other": "coût horaire de l’hôte, décimal simple comme 0.0104, vide pour effacer"
+  },
+  {
+    "id": "cli.help.param.host.set.currency",
+    "description": "Aide du paramètre --currency de la commande host set",
+    "other": "trois lettres majuscules de la devise du prix horaire, comme EUR"
+  },
+  {
+    "id": "cli.help.param.host.set.start_at",
+    "description": "Aide du paramètre --start-at de la commande host set",
+    "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "l'hôte ne répond pas en ssh"
@@ -8211,6 +8251,41 @@
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project et --allow-all-projects ne peuvent pas être donnés ensemble"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_needed",
+    "description": "Réponse de host add ou host set, champs éphémères donnés à un hôte qui ne l’est pas",
+    "other": "--hourly-price et --start-at demandent un hôte éphémère : passer --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_invalid",
+    "description": "Réponse de host add ou host set, la valeur de --ephemeral n’est ni true ni false",
+    "other": "--ephemeral doit valoir true ou false"
+  },
+  {
+    "id": "cli.host.fault.currency_without_price",
+    "description": "Réponse de host add ou host set, --currency donné sans prix horaire à nommer",
+    "other": "--currency demande un prix horaire : passer --hourly-price avec"
+  },
+  {
+    "id": "cli.host.fault.price_amount",
+    "description": "Réponse de host add ou host set, prix horaire qui n’est pas un décimal simple",
+    "other": "--hourly-price doit être un décimal simple comme 0.0104, sans signe, exposant ni virgule"
+  },
+  {
+    "id": "cli.host.fault.price_currency",
+    "description": "Réponse de host add ou host set, devise qui n’est pas trois lettres majuscules",
+    "other": "--currency doit être trois lettres majuscules, comme EUR"
+  },
+  {
+    "id": "cli.host.fault.start_at_invalid",
+    "description": "Réponse de host add ou host set, la valeur de --start-at n’est pas une heure RFC 3339",
+    "other": "--start-at doit être une heure RFC 3339, comme 2026-12-22T09:00:00Z"
+  },
+  {
+    "id": "cli.host.fault.ssh_target_dash",
+    "description": "Réponse de host add, la cible ssh commence par un tiret",
+    "other": "la cible ssh ne doit pas commencer par un tiret, sinon ssh la lirait comme une option"
   },
   {
     "id": "cli.host.fault.key_format",

@@ -153,7 +153,6 @@ node	session end	read_only=false	access=session/administrer	reach=all=false own=
 node	session fanout	read_only=false	access=session/envoyer	reach=all=false own=true other=false	params=agent*,role
 node	session follow	read_only=false	access=session/écrire	reach=all=true own=true other=true	params=name*,gateway*,mode,level
 node	session fork	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,to*,as
-node	session gateways	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	session get-mode	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	session git	read_only=true	access=-	reach=all=true own=true other=true	params=name*
 node	session handoff	read_only=false	access=session/envoyer	reach=all=false own=true other=false	params=name,to,project,model,vendor,host,account,under,channel-id
@@ -393,7 +392,6 @@ decide	session end	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	op
 decide	session fanout	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session follow	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=ok	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session fork	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	session gateways	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session get-mode	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session git	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	session handoff	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -634,7 +632,6 @@ human	session end	bare=false	with-default=false
 human	session fanout	bare=false	with-default=false
 human	session follow	bare=false	with-default=false
 human	session fork	bare=false	with-default=false
-human	session gateways	bare=false	with-default=false
 human	session get-mode	bare=false	with-default=false
 human	session git	bare=false	with-default=false
 human	session handoff	bare=false	with-default=false
@@ -881,7 +878,6 @@ daemon	session end	seed_local=false	daemon=if-running	state_locked=false	owned=s
 daemon	session fanout	seed_local=false	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	session follow	seed_local=false	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	session fork	seed_local=false	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session gateways	seed_local=false	daemon=if-running	state_locked=true	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=state-lock-busy	memory_open=false
 daemon	session get-mode	seed_local=false	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	session git	seed_local=false	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	session handoff	seed_local=false	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -1312,8 +1308,6 @@ dispatch	session follow	ran=false	restarter=false	forker=false	seed_runtime=fals
 usage	session follow	ran=false	en=session follow: unknown flag --golden-unknown-flag	fr=session follow : option inconnue --golden-unknown-flag
 dispatch	session fork	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
 usage	session fork	ran=false	en=session fork: unknown flag --golden-unknown-flag	fr=session fork : option inconnue --golden-unknown-flag
-dispatch	session gateways	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
-usage	session gateways	ran=false	en=unknown command "session gateways --golden-unknown-flag"	fr=commande inconnue "session gateways --golden-unknown-flag"
 dispatch	session get-mode	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
 usage	session get-mode	ran=false	en=session get-mode: unknown flag --golden-unknown-flag	fr=session get-mode : option inconnue --golden-unknown-flag
 dispatch	session git	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
@@ -1946,9 +1940,6 @@ caller	session follow	device	ran=false	err=host.localizedHostError
 caller	session fork	session	ran=false	err=host.localizedHostError
 caller	session fork	operator	ran=false	err=cli.renderedError
 caller	session fork	device	ran=false	err=host.localizedHostError
-caller	session gateways	session	ran=false	err=cli.renderedError
-caller	session gateways	operator	ran=false	err=cli.renderedError
-caller	session gateways	device	ran=false	err=host.localizedHostError
 caller	session get-mode	session	ran=false	err=host.localizedHostError
 caller	session get-mode	operator	ran=false	err=cli.renderedError
 caller	session get-mode	device	ran=false	err=host.localizedHostError
@@ -2512,8 +2503,6 @@ argv	session follow	json=false	session follow --name golden-value --gateway gold
 argv	session follow	json=true	session follow --name golden-value --gateway golden-value --mode golden-value --level golden-value --json
 argv	session fork	json=false	session fork --name golden-value --to golden-value --as golden-value
 argv	session fork	json=true	session fork --name golden-value --to golden-value --as golden-value --json
-argv	session gateways	json=false	
-argv	session gateways	json=true	--json
 argv	session get-mode	json=false	session get-mode --name golden-value
 argv	session get-mode	json=true	session get-mode --name golden-value --json
 argv	session git	json=false	session git --name golden-value
@@ -3449,7 +3438,6 @@ missing	session fork	en=session fork: missing required --name	fr=session fork : 
 novalue	session fork	name	en=session fork: flag --name needs a value	fr=session fork : l'option --name attend une valeur
 novalue	session fork	to	en=session fork: flag --to needs a value	fr=session fork : l'option --to attend une valeur
 novalue	session fork	as	en=session fork: flag --as needs a value	fr=session fork : l'option --as attend une valeur
-missing	session gateways	en=unknown command "session gateways"	fr=commande inconnue "session gateways"
 missing	session get-mode	en=session get-mode: missing required --name	fr=session get-mode : --name est obligatoire
 novalue	session get-mode	name	en=session get-mode: flag --name needs a value	fr=session get-mode : l'option --name attend une valeur
 missing	session git	en=session git: missing required --name	fr=session git : --name est obligatoire

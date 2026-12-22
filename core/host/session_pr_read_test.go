@@ -162,7 +162,7 @@ func TestPRFileResolvesAFileOfTheWorktreeWithItsLine(t *testing.T) {
 		t.Fatalf("file: %v", err)
 	}
 	var view prFileView
-	if err := json.Unmarshal([]byte(out), &view); err != nil {
+	if err = json.Unmarshal([]byte(out), &view); err != nil {
 		t.Fatalf("file %q does not decode: %v", out, err)
 	}
 	if view.Path != "pkg/a.go" || view.Line != 7 || view.Host != state.LocalHost || view.Session != "alpha" {

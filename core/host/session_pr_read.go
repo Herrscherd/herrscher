@@ -92,7 +92,7 @@ func compareInbox(left, right prInboxView) int {
 	return cmp.Compare(left.Session, right.Session)
 }
 
-func (p sessionPRs) file(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (p sessionPRs) file(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	sess, err := p.session(name)
 	if err != nil {
@@ -129,7 +129,7 @@ func (p sessionPRs) fileLine(language i18n.Language, raw string) (int, error) {
 	return line, nil
 }
 
-func resolveWorktreeFile(dir, raw string) (absolute, relative string, err error) {
+func resolveWorktreeFile(dir, raw string) (string, string, error) {
 	if !filepath.IsLocal(raw) {
 		return "", "", errSessionPRFileOutside
 	}
@@ -141,7 +141,7 @@ func resolveWorktreeFile(dir, raw string) (absolute, relative string, err error)
 	if err != nil {
 		return "", "", err
 	}
-	relative, err = filepath.Rel(root, resolved)
+	relative, err := filepath.Rel(root, resolved)
 	if err != nil || !filepath.IsLocal(relative) {
 		return "", "", errSessionPRFileOutside
 	}

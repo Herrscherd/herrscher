@@ -270,10 +270,10 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 
 func sessionInterruptVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("interrupt"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			if !sessions.Interrupt(input.Get(paramName)) {
-				return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
-			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
+		if !sessions.Interrupt(input.Get(paramName)) {
+			return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
+		}
+		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
 	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 

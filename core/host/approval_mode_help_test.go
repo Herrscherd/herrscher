@@ -23,11 +23,19 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	}
 	reg := newRegistry(clitext.NewMessages())
 	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
+	lifecycle, err := sessionLifecycleCommands(handler, clitext.NewMessages(), fixedLanguage(i18n.English), newHostMessages(), io.Discard, st, agent.NewStore(t.TempDir()), approvalTab, sessionTab, hostPlacer{}, nil, "", nil)
+	if err != nil {
+		t.Fatalf("sessionLifecycleCommands: %v", err)
+	}
 	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, nil); err != nil {
+	if err := mountSessionFamily(reg, lifecycle...); err != nil {
+		t.Fatalf("mountSessionFamily: %v", err)
+	}
+	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	targets := []struct {

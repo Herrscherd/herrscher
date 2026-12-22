@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -35,6 +36,16 @@ type sessionEndTarget struct {
 	common     string
 	env        []string
 	headMerged bool
+}
+
+func (p sessionPRs) endCommand(reg *cli.Registry) (contracts.Command, error) {
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	end := p.endLeaf(name, reg)
+	if len(failures) > 0 {
+		return nil, errors.Join(failures...)
+	}
+	return end, nil
 }
 
 func (p sessionPRs) endLeaf(name func(string) contracts.Name, reg *cli.Registry) contracts.LeafNode {

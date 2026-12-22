@@ -664,7 +664,11 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 		return cli.Data("created", nil)
 	}))
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
-	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), []contracts.Cmd{create}, store, sessions, brief, func(contracts.Input) error { return nil })
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := reg.Add(create); err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

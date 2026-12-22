@@ -153,7 +153,6 @@ const (
 	HostFaultHandoffTargets               = "cli.host.fault.handoff_targets"
 	HostFaultHandoffAgentTargets          = "cli.host.fault.handoff_agent_targets"
 	HostFaultHandoffAgentHost             = "cli.host.fault.handoff_agent_host"
-	HostFaultHandoffNoCreate              = "cli.host.fault.handoff_no_create"
 	HostFaultHandoffNoSource              = "cli.host.fault.handoff_no_source"
 	HostFaultHandoffBusy                  = "cli.host.fault.handoff_busy"
 	HostFaultHandoffQuota                 = "cli.host.fault.handoff_quota"
@@ -339,7 +338,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultHandoffTargets:               nil,
 		HostFaultHandoffAgentTargets:          nil,
 		HostFaultHandoffAgentHost:             nil,
-		HostFaultHandoffNoCreate:              nil,
 		HostFaultHandoffNoSource:              nil,
 		HostFaultHandoffBusy:                  nil,
 		HostFaultHandoffQuota:                 nil,

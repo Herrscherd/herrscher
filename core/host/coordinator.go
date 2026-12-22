@@ -197,11 +197,8 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	if err := c.requireCleanSource(ctx, from); err != nil {
 		return "", err
 	}
-	bName, err := c.freeSpawnName(ctx, from, from.Name+"-"+toAgent)
+	bName, err := c.reserveSpawnName(ctx, from, toAgent, plan)
 	if err != nil {
-		return "", err
-	}
-	if err = c.checkSpawnMode(bName, plan); err != nil {
 		return "", err
 	}
 	fromBranch, err := c.sessionBranch(ctx, from)
@@ -212,7 +209,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	if contracts.PrincipalFrom(ctx) == "" {
 		ctx = WithLocalOperator(ctx)
 	}
-	if _, err = c.creator.CreateCoordinated(ctx, contracts.CreateSession{
+	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
 		Cmd:     plan.cmd,
@@ -222,7 +219,18 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if err = c.seedSpawn(ctx, bName, task, plan); err != nil {
+	if err := c.seedSpawn(ctx, bName, task, plan); err != nil {
+		return "", err
+	}
+	return bName, nil
+}
+
+func (c *coordinator) reserveSpawnName(ctx context.Context, from state.Session, toAgent string, plan spawnPlan) (string, error) {
+	bName, err := c.freeSpawnName(ctx, from, from.Name+"-"+toAgent)
+	if err != nil {
+		return "", err
+	}
+	if err := c.checkSpawnMode(bName, plan); err != nil {
 		return "", err
 	}
 	return bName, nil

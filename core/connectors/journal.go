@@ -120,6 +120,8 @@ const (
 	ReasonRefused Reason = "refused"
 	// ReasonOperatorOnly is an operation only the operator runs.
 	ReasonOperatorOnly Reason = "operator_only"
+	// ReasonOperatorOnlyParam is an operation a session called with a parameter only the operator gives.
+	ReasonOperatorOnlyParam Reason = "operator_only_param"
 	// ReasonJournalFull is an operation the full journal could not record.
 	ReasonJournalFull Reason = "journal_full"
 	// ReasonFailed is an operation the connector could not carry out, for a cause the code does not name.

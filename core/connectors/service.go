@@ -43,6 +43,8 @@ var (
 	ErrPathRequired = localized.NewSentinel(clitext.HostFaultConnectorPathRequired, "name a path inside the instance")
 	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
 	ErrOperatorOnly = localized.NewSentinel(clitext.HostFaultOperatorOnly, "only the operator runs this operation, never a session, not even with the operator's approval")
+	// ErrOperatorOnlyParam reports a parameter kept for the operator that a session gave.
+	ErrOperatorOnlyParam = localized.NewSentinel(clitext.HostFaultOperatorOnlyParam, "only the operator gives this parameter, never a session")
 	// ErrUnknownEffect reports an operation whose effect the host has no access level for, so no grant can reach it.
 	ErrUnknownEffect = localized.NewSentinel(clitext.HostFaultUnknownEffect, "the connector declares an effect the host does not know, so no grant reaches it")
 	// ErrUndeclaredSecret reports a sign in that returned a secret its kind does not store.
@@ -116,6 +118,8 @@ func withReason(entry Entry, err error, fallback Reason) Entry {
 	switch {
 	case errors.Is(err, ErrOperatorOnly):
 		entry.Reason = ReasonOperatorOnly
+	case errors.Is(err, ErrOperatorOnlyParam):
+		entry.Reason = ReasonOperatorOnlyParam
 	case errors.Is(err, ErrJournalFull):
 		entry.Reason = ReasonJournalFull
 	case errors.Is(err, contracts.ErrUnknownOperation):
@@ -345,7 +349,7 @@ func (s Service) admit(caller Caller, request Request) (admission, error) {
 	if err := s.admitPaths(&admitted, request); err != nil {
 		return admission{}, err
 	}
-	if err := admitValues(spec, request); err != nil {
+	if err := admitValues(caller, spec, request); err != nil {
 		return admission{}, err
 	}
 	return admitted, s.admitLocal(caller, spec, request)
@@ -415,13 +419,17 @@ func (a *admission) parsePaths(request Request) (bool, error) {
 	return atRoot, nil
 }
 
-func admitValues(spec contracts.OperationSpec, request Request) error {
+func admitValues(caller Caller, spec contracts.OperationSpec, request Request) error {
 	for _, param := range spec.Params {
-		if param.Role != contracts.ParamValue || !param.Required {
+		if param.Role != contracts.ParamValue {
 			continue
 		}
-		if _, given := request.Values[param.Name]; !given {
+		_, given := request.Values[param.Name]
+		if param.Required && !given {
 			return fmt.Errorf("--%s: %w", param.Name, contracts.ErrMissingParam)
+		}
+		if param.OperatorOnly && given && !caller.isOperator() {
+			return fmt.Errorf("--%s: %w", param.Name, ErrOperatorOnlyParam)
 		}
 	}
 	return nil

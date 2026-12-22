@@ -556,6 +556,8 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 		return clitext.HostConnectorReasonRefused, true
 	case connectors.ReasonOperatorOnly:
 		return clitext.HostConnectorReasonOperatorOnly, true
+	case connectors.ReasonOperatorOnlyParam:
+		return clitext.HostConnectorReasonOperatorOnlyParam, true
 	case connectors.ReasonJournalFull:
 		return clitext.HostConnectorReasonJournalFull, true
 	case connectors.ReasonFailed:

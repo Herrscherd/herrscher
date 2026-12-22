@@ -102,7 +102,7 @@ func TestContextProbeGivesUpAsBusyWithoutInterruptingTheTurn(t *testing.T) {
 }
 
 func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
-	parts := []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 1200}}
+	parts := []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 1200, Items: new(2), Keys: []string{"m1", "m2"}}}
 	raw, err := encodeContextSizes(parts)
 	if err != nil {
 		t.Fatalf("encode: %v", err)

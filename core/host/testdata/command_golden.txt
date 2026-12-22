@@ -3683,7 +3683,7 @@ connector-subject	alpha prune	ok=false
 connector-subject	alpha purge	ok=true	alpha purge golden-value golden-value
 connector-subject	alpha read	ok=true	alpha read golden-value golden-value --to golden-value
 connector-subject	alpha remove	ok=true	alpha remove golden-value
-connector-subject	alpha send	ok=true	alpha send golden-value
+connector-subject	alpha send	ok=true	alpha send golden-value --author golden-value
 connector-subject	alpha usage	ok=false	
 connector-subject	alpha write	ok=true	alpha write golden-value golden-value --from golden-value
 displayed	verb-unshown	…
@@ -4911,7 +4911,7 @@ connector-exposure	alpha read	core=true
 node	alpha remove	read_only=false	access=-	reach=all=false own=true other=false	params=alpha
 decide	alpha remove	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 connector-exposure	alpha remove	core=false
-node	alpha send	read_only=false	access=dossier/envoyer	reach=all=false own=true other=false	params=alpha
+node	alpha send	read_only=false	access=dossier/envoyer	reach=all=false own=true other=false	params=alpha,author
 decide	alpha send	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 connector-exposure	alpha send	core=false
 node	alpha usage	read_only=true	access=-	reach=all=false own=true other=false	params=
@@ -4947,13 +4947,13 @@ connector-exposure	desk log	core=true
 node	desk proposals	read_only=true	access=-	reach=all=false own=true other=false	params=
 decide	desk proposals	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 connector-exposure	desk proposals	core=false
-node	desk propose-put	read_only=false	access=-	reach=all=false own=true other=false	params=account,agenda,title*,from,to,zone
+node	desk propose-put	read_only=false	access=-	reach=all=false own=true other=false	params=account,agenda,title,from,to,zone,author
 decide	desk propose-put	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 connector-exposure	desk propose-put	core=true
 node	desk prune	read_only=false	access=-	reach=all=false own=true other=false	params=session,gone
 decide	desk prune	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 connector-exposure	desk prune	core=false
-node	desk put	read_only=false	access=connexion/écrire	reach=all=false own=true other=false	params=account,agenda,title*,from,to,zone
+node	desk put	read_only=false	access=connexion/écrire	reach=all=false own=true other=false	params=account,agenda,title,from,to,zone,author
 decide	desk put	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 connector-exposure	desk put	core=false
 node	desk remove	read_only=false	access=-	reach=all=false own=true other=false	params=desk

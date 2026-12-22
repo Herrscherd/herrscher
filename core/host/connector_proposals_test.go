@@ -95,6 +95,28 @@ func TestAProposalWritesNothingAndAsksTheOperatorNothing(t *testing.T) {
 	}
 }
 
+func TestOnlyTheOperatorGivesAParameterKeptForThem(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	signed := append(revueWindow(), "--author", "someone-else")
+	refused := rig.refusalWithoutAQuestion(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, signed)...)
+	if refused == nil || !strings.Contains(refused.Error(), connectors.ErrOperatorOnlyParam.Error()) {
+		t.Fatalf("propose-put signed by a session: %v, want ErrOperatorOnlyParam", refused)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || proposalIDPattern.MatchString(listed) {
+		t.Fatalf("desk proposals = %q, %v, want none kept", listed, err)
+	}
+	if _, err := operatorDispatch(t, rig, slices.Concat([]string{deskFamily, "put", "work"}, signed)...); err != nil {
+		t.Fatalf("the operator signing a put: %v", err)
+	}
+	if put, _ := remote.snapshot(); !slices.Equal(put, []string{"Revue"}) {
+		t.Fatalf("put = %v, want the one of the operator", put)
+	}
+	if authors := remote.signedBy(); !slices.Equal(authors, []string{"someone-else"}) {
+		t.Fatalf("authors = %q, want the one the operator gave", authors)
+	}
+}
+
 func TestKeepRunsTheProposalAsTheOperatorAndRemovesIt(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	id := proposeRevue(t, rig)
@@ -190,9 +212,6 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 
 func TestProposalVerbsAreClassedAsTheirKindOfAccess(t *testing.T) {
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
-	if _, err := hosted.families[deskFamily].node(); err != nil {
-		t.Fatal(err)
-	}
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
 		if got := hosted.class(path); got != authz.ConnectorOperatorOnly {
 			t.Errorf("%v: class %v, want operator only", path, got)
@@ -657,16 +676,4 @@ func TestOccupationsReadsNoMoreRunsThanItHandsOver(t *testing.T) {
 	if limit := float64(occupationLimit); allocs > limit {
 		t.Fatalf("occupationsIn allocated %.0f times for %d dense schedules, want at most %.0f: the merge must stop at the global limit, not read the limit per schedule", allocs, denseSchedules, limit)
 	}
-}
-
-func (r *memoryRemote) snapshot() ([]string, int) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.put), r.invites
-}
-
-func (r *memoryRemote) occupations() ([]contracts.Occupation, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.seen), r.capped
 }

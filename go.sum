@@ -16,8 +16,8 @@ github.com/Herrscherd/herrscher-claude-backend v0.28.0 h1:FUJQqY9xU5z5MyNv2krQG5
 github.com/Herrscherd/herrscher-claude-backend v0.28.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0 h1:PbyO3vIzPNPmz9WnPbutWSjfgPbp+2iVUxJWuYyIucg=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0/go.mod h1:VRSFWwvKUmZmspg67B/GNAHPvaOPuQ5rro6p6icEjdk=
-github.com/Herrscherd/herrscher-contracts v0.123.0 h1:2qtIOa74lvpzlOdWBALsHvRCmlJbLnAOT/qDaVsZvFQ=
-github.com/Herrscherd/herrscher-contracts v0.123.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.124.0 h1:NMQLZUw/4H13Ii7SWf+513qBzlNyB8ijQgRJ6Torpew=
+github.com/Herrscherd/herrscher-contracts v0.124.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.12.0 h1:XobPu7no210FmOVzlV891Bv1e8KJwuetVBwmE/kEYv4=
 github.com/Herrscherd/herrscher-cursor-backend v0.12.0/go.mod h1:iT+33ZzzvLh2pEYStYHmTStnKDHB1+q+v+UnlPD71cw=
 github.com/Herrscherd/herrscher-discord-gateway v0.52.0 h1:E4TntJfS6dq7mVTDiXuEw6Rnrd4LC5b7EoHgCKVeVFQ=
@@ -26,6 +26,8 @@ github.com/Herrscherd/herrscher-github-forge v0.17.1 h1:DeRJvF5LFY7G5Yb+cvBRRyla
 github.com/Herrscherd/herrscher-github-forge v0.17.1/go.mod h1:Nf2u/pRo66FNoufIhILzQitfGR1UJx7Qo4gMDr/7Q3o=
 github.com/Herrscherd/herrscher-grok-backend v0.5.0 h1:wJM4KyIEnglbuzYpBh7LhuQBfZgamodaEPfqAYU+Zms=
 github.com/Herrscherd/herrscher-grok-backend v0.5.0/go.mod h1:lKwO3KbyUlFqIDw2Z4XgfWVheOzhlVsii2NNOmX0920=
+github.com/Herrscherd/herrscher-imagebank v0.1.0 h1:UbEtS9JRanHDogx/tAMXjKOKgTiFjpQVjS92Y4P4TXk=
+github.com/Herrscherd/herrscher-imagebank v0.1.0/go.mod h1:ork1qJI6savgmEcmIdUkAm80VgeTCqIBtwJOg5WbENs=
 github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45 h1:H/wtRAI9Y3TarFfKekUd4TsgzX08cagCqr65X4EOZB0=
 github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45/go.mod h1:m0AnuM75EeiKNcKPICMfz49hTQORn/dOkTlfVM9UvrA=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.1-0.20261211052056-f7105cc08094 h1:gRxGerGwzq8Ot2HmkPznpIoeVDu0y6qWfFa95F4vCQ4=

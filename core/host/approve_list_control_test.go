@@ -171,3 +171,18 @@ func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) 
 		t.Fatalf("owner ana sees %v through the hub, want alpha and beta", seen)
 	}
 }
+
+func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) {
+	st := twoPersonState(t)
+	if err := st.AddSessionInSlot(state.Session{Person: "ana", Name: "gamma", ChannelID: "chan-gamma", Dir: t.TempDir()}, nil); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals.m["alpha"] = &pendingApproval{id: "alpha", session: "alpha", req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
+	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+
+	if seen := listedApprovalSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
+		t.Fatalf("agent of gamma sees %v, want no entry of alpha, a session of the same person outside its subtree", seen)
+	}
+}

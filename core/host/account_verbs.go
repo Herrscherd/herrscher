@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -32,6 +33,7 @@ var (
 	errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
 	errBackendCLIMissing   = localized.NewSentinel(clitext.HostFaultBackendCLIMissing, "the backend command of the session is not installed on this machine: install it, then retry")
 	errConversationRemote  = localized.NewSentinel(clitext.HostFaultConversationRemote, "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel")
+	errAccountSavedRestart = localized.NewSentinel(clitext.HostFaultAccountSavedRestart, "the account is already recorded, but the bridge did not restart: rerun the same command to retry the restart")
 )
 
 type turnClaim func(name string) (release func(), ok bool)
@@ -107,13 +109,25 @@ func requireBackendCLI(sess state.Session) error {
 	if binary == "" {
 		return nil
 	}
-	if _, err := exec.LookPath(binary); err != nil {
+	if _, err := exec.LookPath(backendPath(sess.Dir, binary)); err != nil {
 		return errBackendCLIMissing
 	}
 	return nil
 }
 
+func backendPath(dir, binary string) string {
+	if dir == "" || filepath.IsAbs(binary) || !strings.ContainsRune(binary, filepath.Separator) {
+		return binary
+	}
+	return filepath.Join(dir, binary)
+}
+
 func setSessionAccount(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, claim turnClaim, name, profile string, fresh bool) (string, error) {
+	release, ok := claim(name)
+	if !ok {
+		return "", fmt.Errorf("%s: %w", name, manager.ErrSessionInTurn)
+	}
+	defer release()
 	sess, ok := findSession(store, name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -122,11 +136,6 @@ func setSessionAccount(ctx context.Context, messages *hostMessages, cliMessages 
 	if err := validateProfileChoice(messages, sess.Vendor, stored); err != nil {
 		return "", err
 	}
-	release, ok := claim(name)
-	if !ok {
-		return "", fmt.Errorf("%s: %w", name, manager.ErrSessionInTurn)
-	}
-	defer release()
 	if err := requireBackendCLI(sess); err != nil {
 		return "", err
 	}
@@ -141,8 +150,13 @@ func changeAccount(ctx context.Context, messages *hostMessages, store *state.Sta
 		if err := carryAccount(messages, store, sess, stored); err != nil {
 			return err
 		}
-		return restartAccountBridge(ctx, sess.Name)
+	} else if err := recordAccount(messages, store, sess, stored, fresh); err != nil {
+		return err
 	}
+	return restartAccountBridge(ctx, sess.Name)
+}
+
+func recordAccount(messages *hostMessages, store *state.State, sess state.Session, stored string, fresh bool) error {
 	if sess.Host != "" {
 		if err := (BackendRequest{Account: stored}).remoteAccountRefusal(messages); err != nil {
 			return err
@@ -155,9 +169,6 @@ func changeAccount(ctx context.Context, messages *hostMessages, store *state.Sta
 	if !found {
 		return &NotFoundError{Kind: kindSession, Name: sess.Name}
 	}
-	if fresh || sess.Account != stored {
-		return restartAccountBridge(ctx, sess.Name)
-	}
 	return nil
 }
 
@@ -167,7 +178,7 @@ func restartAccountBridge(ctx context.Context, name string) error {
 		return nil
 	}
 	if err := restarter.RestartBridge(name); err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+		return fmt.Errorf("%s: %w: %w", name, errAccountSavedRestart, err)
 	}
 	return nil
 }

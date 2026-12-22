@@ -135,3 +135,42 @@ func TestSetAccountRefusesAClaimedSessionWithTheSingleSessionSentinel(t *testing
 		t.Fatalf("a refused change must restart nothing: %v", rec.restarts)
 	}
 }
+
+func TestSetAccountRetriesTheRestartOnARerunAfterItFailed(t *testing.T) {
+	f := newCarryFixture(t, carrySession(""), threeMessages()...)
+	released := false
+	failure := errors.New("bridge refused to start")
+	rec := &restartRecorder{t: t, st: f.store, released: &released, err: failure}
+	ctx := withRestarter(context.Background(), rec)
+
+	_, err := setAccountWith(ctx, f, trackedClaim(&released))
+	if !errors.Is(err, errAccountSavedRestart) || !errors.Is(err, failure) {
+		t.Fatalf("err = %v, want the saved-account sentinel wrapping the restart failure", err)
+	}
+	if got := f.session().Account; got != "pro" {
+		t.Fatalf("account = %q, want pro: the change is recorded even when the restart fails", got)
+	}
+
+	rec.err = nil
+	if _, err := setAccountWith(ctx, f, trackedClaim(&released)); err != nil {
+		t.Fatalf("rerun err = %v, want the restart to succeed", err)
+	}
+	if len(rec.restarts) != 2 {
+		t.Fatalf("restarts = %v, want the rerun to restart the bridge a second time", rec.restarts)
+	}
+}
+
+func TestSetAccountRestartsTheBridgeWithoutAResumeToken(t *testing.T) {
+	sess := carrySession("")
+	sess.ResumeToken = ""
+	f := newCarryFixture(t, sess)
+	released := false
+	rec := &restartRecorder{t: t, st: f.store, released: &released}
+
+	if _, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released)); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.restarts) != 1 || rec.accounts[0] != "pro" || rec.tokens[0] != "" {
+		t.Fatalf("restarts = %v, accounts = %v, tokens = %v; want one restart with pro and no token", rec.restarts, rec.accounts, rec.tokens)
+	}
+}

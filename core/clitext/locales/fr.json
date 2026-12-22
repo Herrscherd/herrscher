@@ -3746,6 +3746,11 @@
     "other": "la commande du backend de la session n'est pas installée sur cette machine : installez-la, puis réessayez"
   },
   {
+    "id": "cli.host.fault.account_saved_restart",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "other": "le compte est déjà enregistré, mais le bridge n'a pas redémarré : relancez la même commande pour réessayer le redémarrage"
+  },
+  {
     "id": "cli.host.fault.switch_same_runtime",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
     "other": "la session tourne déjà sur ce fournisseur avec cette commande : nommez un autre fournisseur ou une autre commande pour la changer"

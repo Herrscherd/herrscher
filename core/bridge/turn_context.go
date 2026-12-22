@@ -217,7 +217,7 @@ func (c turnContext) partSizes(withKeys bool) []contracts.InjectedPart {
 	parts := make([]contracts.InjectedPart, 0, len(c.blocks))
 	for _, block := range c.blocks {
 		part := contracts.InjectedPart{Part: block.part, Tokens: contextwindow.EstimateTokens(block.text), Items: block.items}
-		if withKeys {
+		if withKeys && !block.omitted {
 			part.Keys = block.keys
 		}
 		parts = append(parts, part)

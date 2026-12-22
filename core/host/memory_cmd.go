@@ -52,7 +52,7 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 			Param("kind", clitext.CmdParamMemoryRecordKind, true).
 			Param("title", clitext.CmdParamMemoryRecordTitle, false).
 			Param("body", clitext.CmdParamMemoryRecordBody, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, memoryListRun(messages, store)).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
+		contracts.Leaf(name("list"), contracts.EffectRead, memoryListRun(messages, cliMessages, lang, store)).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
 			Param("limit", clitext.CmdParamMemoryListLimit, false),
 		contracts.Leaf(name("unlink"), contracts.EffectWrite, memoryUnlinkRun(messages, cliMessages, lang, store)).Access(memoryResource).
 			Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
@@ -152,8 +152,10 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	if err := del.Delete(ctx, input.Get("key")); err != nil {
 		return "", err
 	}
-	if err := newMemoryRecalls(memoryRecallsPath(statePathOf(store)), slog.Default()).forget(input.Get("key")); err != nil {
-		return "", err
+	logger := slog.Default()
+	if err := newMemoryRecalls(memoryRecallsPath(statePathOf(store)), logger).forget(ctx, input.Get("key")); err != nil {
+		logger.Error("memory forgotten but its recall count not cleared", "key", input.Get("key"), "err", err)
+		return "", errMemoryRecallsNotCleared
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
 }
@@ -559,39 +561,39 @@ type memoryRow struct {
 	Scope          string `json:"scope"`
 	Title          string `json:"title"`
 	Date           string `json:"date,omitempty"`
-	Recalls        int    `json:"recalls"`
+	Recalls        *int   `json:"recalls,omitempty"`
 	LastRecalledAt string `json:"lastRecalledAt,omitempty"`
 }
 
-func memoryListRun(messages *hostMessages, store *state.State) cli.Runner {
+func memoryListRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-			return listMemoryJSON(cmdCtx, mem, input, store)
+			return listMemoryJSON(cmdCtx, mem, input, store, cliMessages, lang())
 		})
 	}
 }
 
 type memoryListReply struct {
-	Memories  []memoryRow `json:"memories"`
-	Total     int         `json:"total"`
-	Truncated bool        `json:"truncated"`
+	Memories       []memoryRow `json:"memories"`
+	Total          int         `json:"total"`
+	Truncated      bool        `json:"truncated"`
+	RecallsWarning string      `json:"recallsWarning,omitempty"`
 }
 
-func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input, store *state.State) (contracts.Result, error) {
+func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input, store *state.State, cliMessages *clitext.Messages, lang i18n.Language) (contracts.Result, error) {
 	hits, err := mem.Search(ctx, contracts.Query{Kinds: memoryKinds()})
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	recalled, err := readMemoryRecallFile(memoryRecallsPath(statePathOf(store)))
-	if err != nil {
-		return contracts.Result{}, err
-	}
+	ledger := memoryRecallsPath(statePathOf(store))
+	recalled, warning := readRecallsForList(ledger, cliMessages, lang)
 	rows := make([]memoryRow, 0, len(hits))
 	for _, hit := range hits {
-		if row, ok := memoryRowOf(hit, recalled.Memories[hit.Key]); ok {
+		recalls, last := recalled.recallOf(hit.Key)
+		if row, ok := memoryRowOf(hit, recalls, last); ok {
 			rows = append(rows, row)
 		}
 	}
@@ -600,9 +602,10 @@ func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 	})
 	limit := limitOf(input.Get(memoryParamListLimit), defaultListLimit)
 	reply := memoryListReply{
-		Memories:  rows[:min(limit, len(rows))],
-		Total:     len(rows),
-		Truncated: len(rows) > limit,
+		Memories:       rows[:min(limit, len(rows))],
+		Total:          len(rows),
+		Truncated:      len(rows) > limit,
+		RecallsWarning: warning,
 	}
 	buf, err := json.Marshal(reply)
 	if err != nil {
@@ -618,7 +621,16 @@ func statePathOf(store *state.State) string {
 	return store.Path()
 }
 
-func memoryRowOf(node contracts.Node, tally memoryRecallTally) (memoryRow, bool) {
+func readRecallsForList(ledger string, cliMessages *clitext.Messages, lang i18n.Language) (memoryRecallFile, string) {
+	stored, err := readMemoryRecallFile(ledger)
+	if err == nil {
+		return stored, ""
+	}
+	slog.Default().Warn("memory recall ledger unreadable: memory list shows no recall counts", "path", ledger, "err", err)
+	return memoryRecallFile{}, replyText(cliMessages, lang).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: ledger})
+}
+
+func memoryRowOf(node contracts.Node, recalls *int, last string) (memoryRow, bool) {
 	scope, ok := memoryScopeOf(node.Key)
 	if !ok || !memoryKindAllowed(node.Kind) {
 		return memoryRow{}, false
@@ -628,8 +640,8 @@ func memoryRowOf(node contracts.Node, tally memoryRecallTally) (memoryRow, bool)
 		Scope:          scope,
 		Title:          memoryTitleOf(node),
 		Date:           node.Meta[contracts.MetaLastSeen],
-		Recalls:        tally.Recalls,
-		LastRecalledAt: tally.Last,
+		Recalls:        recalls,
+		LastRecalledAt: last,
 	}, true
 }
 

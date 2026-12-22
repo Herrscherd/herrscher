@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -12,12 +13,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const (
 	memoryRecallsFile         = "memory-recalls.json"
 	memoryRecallFlushInterval = 30 * time.Second
-	memoryRecallTurnsRetained = 4096
+	memoryRecallRetained      = 4096
 	memoryRecallSeparator     = "/"
 	memoryRecallTimeLayout    = time.RFC3339
 	memoryRecallFileMode      = 0o600
@@ -29,13 +31,10 @@ type memoryRecallTally struct {
 }
 
 type memoryRecallFile struct {
-	Memories map[string]memoryRecallTally `json:"memories"`
-	Turns    []string                     `json:"turns,omitempty"`
-}
-
-type memoryRecallDelta struct {
-	count int
-	last  time.Time
+	Counted   bool                         `json:"counted,omitempty"`
+	Memories  map[string]memoryRecallTally `json:"memories"`
+	Forgotten map[string]time.Time         `json:"forgotten,omitempty"`
+	Turns     []string                     `json:"turns,omitempty"`
 }
 
 type memoryRecalls struct {
@@ -45,15 +44,20 @@ type memoryRecalls struct {
 	seen     map[string]bool
 	deltas   map[string]memoryRecallDelta
 	newTurns []string
+	counted  bool
 	log      *slog.Logger
 	now      func() time.Time
+}
+
+type memoryRecallDelta struct {
+	times []time.Time
 }
 
 func newMemoryRecalls(path string, log *slog.Logger) *memoryRecalls {
 	recalls := &memoryRecalls{path: path, write: atomicfile.Write, seen: make(map[string]bool), deltas: make(map[string]memoryRecallDelta), log: log, now: time.Now}
 	stored, err := readMemoryRecallFile(path)
 	if err != nil {
-		log.Warn("memory recall ledger unreadable; recalls start from an empty ledger", "err", err)
+		log.Warn("memory recall ledger unreadable: recall counts are unknown and the file is left untouched", "path", path, "err", err)
 		return recalls
 	}
 	for _, turn := range stored.Turns {
@@ -73,7 +77,10 @@ func (r *memoryRecalls) observe(event contracts.Event) {
 	if r == nil {
 		return
 	}
-	keys := recalledMemoryKeys(event.Injected)
+	counted, keys := recallObservation(event.Injected)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.counted = r.counted || counted
 	if len(keys) == 0 {
 		return
 	}
@@ -82,49 +89,56 @@ func (r *memoryRecalls) observe(event contracts.Event) {
 		return
 	}
 	turn := event.SessionIncarnation + memoryRecallSeparator + event.TurnID
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.seen[turn] {
 		return
 	}
 	r.seen[turn] = true
-	r.newTurns = append(r.newTurns, turn)
+	r.newTurns = retainedLast(append(r.newTurns, turn))
 	recalledAt := r.now()
 	for _, key := range keys {
 		delta := r.deltas[key]
-		delta.count++
-		delta.last = recalledAt
+		delta.times = retainedLast(append(delta.times, recalledAt))
 		r.deltas[key] = delta
 	}
 }
 
-func (r *memoryRecalls) forget(key string) error {
-	if r == nil {
+func (r *memoryRecalls) forget(ctx context.Context, key string) error {
+	if r == nil || r.path == "" {
 		return nil
 	}
+	release, err := r.lockFile(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.deltas, key)
 	stored, err := readMemoryRecallFile(r.path)
 	if err != nil {
 		return err
 	}
-	if _, ok := stored.Memories[key]; !ok {
-		return nil
-	}
 	delete(stored.Memories, key)
+	if stored.Forgotten == nil {
+		stored.Forgotten = make(map[string]time.Time)
+	}
+	stored.Forgotten[key] = r.now()
 	return r.writeLocked(stored)
 }
 
-func (r *memoryRecalls) flush() error {
-	if r == nil {
+func (r *memoryRecalls) flush(ctx context.Context) error {
+	if r == nil || r.path == "" {
 		return nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.deltas) == 0 && len(r.newTurns) == 0 {
+	if len(r.deltas) == 0 && len(r.newTurns) == 0 && !r.counted {
 		return nil
 	}
+	release, err := r.lockFile(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	stored, err := readMemoryRecallFile(r.path)
 	if err != nil {
 		return err
@@ -132,20 +146,27 @@ func (r *memoryRecalls) flush() error {
 	if stored.Memories == nil {
 		stored.Memories = make(map[string]memoryRecallTally)
 	}
+	stored.Counted = stored.Counted || r.counted
 	for key, delta := range r.deltas {
+		times := recallsAfterForget(delta.times, stored.Forgotten, key)
+		if len(times) == 0 {
+			continue
+		}
 		tally := stored.Memories[key]
-		tally.Recalls += delta.count
-		if at := delta.last.UTC().Format(memoryRecallTimeLayout); at > tally.Last {
+		tally.Recalls += len(times)
+		if at := slices.MaxFunc(times, time.Time.Compare).UTC().Format(memoryRecallTimeLayout); at > tally.Last {
 			tally.Last = at
 		}
 		stored.Memories[key] = tally
 	}
-	stored.Turns = retainedTurns(append(stored.Turns, r.newTurns...))
+	stored.Forgotten = nil
+	stored.Turns = retainedLast(append(stored.Turns, r.newTurns...))
 	if err := r.writeLocked(stored); err != nil {
 		return err
 	}
 	clear(r.deltas)
 	r.newTurns = nil
+	r.counted = false
 	r.seen = make(map[string]bool, len(stored.Turns))
 	for _, turn := range stored.Turns {
 		r.seen[turn] = true
@@ -164,15 +185,31 @@ func (r *memoryRecalls) run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			r.flushLogged()
+			r.flushLogged(ctx)
 		}
 	}
 }
 
-func (r *memoryRecalls) flushLogged() {
-	if err := r.flush(); err != nil {
-		r.log.Warn("memory recalls not saved; they stay pending for the next flush", "err", err)
+func (r *memoryRecalls) flushLogged(ctx context.Context) {
+	if err := r.flush(ctx); err != nil {
+		r.log.Warn("memory recalls not saved; they stay pending for the next flush", "path", r.path, "err", err)
 	}
+}
+
+func (r *memoryRecalls) lockFile(ctx context.Context) (func(), error) {
+	dir, base := filepath.Split(r.path)
+	root, err := os.OpenRoot(filepath.Clean(dir))
+	if err != nil {
+		return nil, err
+	}
+	release, err := filelock.AcquireIn(ctx, root, "."+base+".lock")
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
+	}
+	return func() {
+		release()
+		logCleanup(root.Close())
+	}, nil
 }
 
 func (r *memoryRecalls) writeLocked(stored memoryRecallFile) error {
@@ -183,11 +220,29 @@ func (r *memoryRecalls) writeLocked(stored memoryRecallFile) error {
 	return r.write(r.path, raw, memoryRecallFileMode)
 }
 
-func retainedTurns(turns []string) []string {
-	if len(turns) <= memoryRecallTurnsRetained {
-		return turns
+func (stored memoryRecallFile) recallOf(key string) (*int, string) {
+	if !stored.Counted {
+		return nil, ""
 	}
-	return slices.Clone(turns[len(turns)-memoryRecallTurnsRetained:])
+	count := stored.Memories[key].Recalls
+	return &count, stored.Memories[key].Last
+}
+
+func recallsAfterForget(times []time.Time, forgotten map[string]time.Time, key string) []time.Time {
+	cut, ok := forgotten[key]
+	if !ok {
+		return times
+	}
+	return slices.DeleteFunc(slices.Clone(times), func(at time.Time) bool {
+		return !at.After(cut)
+	})
+}
+
+func retainedLast[T any](items []T) []T {
+	if len(items) <= memoryRecallRetained {
+		return items
+	}
+	return slices.Clone(items[len(items)-memoryRecallRetained:])
 }
 
 func readMemoryRecallFile(path string) (memoryRecallFile, error) {
@@ -208,14 +263,18 @@ func readMemoryRecallFile(path string) (memoryRecallFile, error) {
 	return stored, nil
 }
 
-func recalledMemoryKeys(parts []contracts.InjectedPart) []string {
+func recallObservation(parts []contracts.InjectedPart) (bool, []string) {
+	var counted bool
 	var keys []string
 	for _, part := range parts {
-		if part.Part == contracts.ContextMemory {
-			keys = append(keys, part.Keys...)
+		if part.Part != contracts.ContextMemory {
+			continue
 		}
+		counted = counted || part.Items != nil
+		keys = append(keys, part.Keys...)
 	}
-	return keys
+	slices.Sort(keys)
+	return counted, slices.Compact(keys)
 }
 
 func withoutRecallKeys(parts []contracts.InjectedPart) []contracts.InjectedPart {

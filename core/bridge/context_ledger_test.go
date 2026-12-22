@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -119,6 +120,23 @@ func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
 	}
 	if strings.Contains(turn.String(), "session: list") {
 		t.Fatalf("turn context = %q, want the omitted block left out of the prompt", turn.String())
+	}
+}
+
+func TestContextDeltaOmittedMemoryEmitsNoKeysButKeepsItsCount(t *testing.T) {
+	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English).withMemoryItems(recallItems{count: countOf(2), keys: []string{"agents/a", "agents/b"}})
+	memory := slices.IndexFunc(turn.blocks, func(block injectedBlock) bool { return block.part == contracts.ContextMemory })
+	live := memoryPartOf(t, turn.sizesWithKeys())
+	if !slices.Equal(live.Keys, []string{"agents/a", "agents/b"}) {
+		t.Fatalf("sent memory keys = %v, want the two recalled keys", live.Keys)
+	}
+	turn.blocks[memory].omitted = true
+	omitted := memoryPartOf(t, turn.sizesWithKeys())
+	if omitted.Keys != nil {
+		t.Fatalf("omitted memory keys = %v, want none: the model did not receive them again", omitted.Keys)
+	}
+	if omitted.Items == nil || *omitted.Items != 2 || omitted.Tokens != live.Tokens {
+		t.Fatalf("omitted memory = %+v, want its 2 items and full size kept", omitted)
 	}
 }
 

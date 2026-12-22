@@ -73,16 +73,13 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
+	} else {
+		sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
 	}
 	if approveErr := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
-	if err := registerVerbs(reg, mustCmd(contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.DataResult("sent"), nil
-	}))); err != nil {
-		t.Fatal(err)
-	}
-	if err := registerVerbs(reg, mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))); err != nil {
+	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
 		t.Fatal(err)
 	}
 	mountConfigFamily(t, reg, envFile)

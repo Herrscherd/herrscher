@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,10 +35,10 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	models := newModelDiscovery(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	layout := RuntimeLayout{}
-	seed := mustCmd(seedVerb(sessions, store, layout, "", &coordinatorSlot{}, models, ledger))
+	reg := sessionLeafRegistry(t, seedLeaf(testLeafNames(t), sessions, store, layout, "", &coordinatorSlot{}, models, ledger))
 	paths := map[string]func() error{
 		"seed": func() error {
-			_, err := seed.Run(t.Context(), contracts.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
+			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, contracts.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
 			return err
 		},
 		"handoff brief": func() error {

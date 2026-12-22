@@ -8,10 +8,31 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+func mustRedactedName(t *testing.T, text string) contracts.Name {
+	t.Helper()
+	name, err := contracts.ParseName(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+func mountRedactedLeaf(t *testing.T, reg *Registry, family, name string, leaf func(contracts.Name) contracts.LeafNode) {
+	t.Helper()
+	node := contracts.Family(mustRedactedName(t, family), contracts.RoleOperator, leaf(mustRedactedName(t, name)))
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		t.Fatalf("Mount %s %s: %v", family, name, err)
+	}
+}
+
 func TestRedactedHidesABarePositionalTokenOfAMarkedCommand(t *testing.T) {
 	reg := NewRegistry(nil)
-	reg.MarkCredentialURL([]string{"session", "create"}, "clone")
-	reg.MarkSecret([]string{"agent", "create"}, "mcp")
+	mountRedactedLeaf(t, reg, "session", "create", func(name contracts.Name) contracts.LeafNode {
+		return contracts.Leaf(name, contracts.EffectRead, noopHandler).Param("clone", "", false).CredentialURL()
+	})
+	mountRedactedLeaf(t, reg, "agent", "create", func(name contracts.Name) contracts.LeafNode {
+		return contracts.Leaf(name, contracts.EffectRead, noopHandler).Param("mcp", "", false).Secret()
+	})
 	tests := []struct {
 		name  string
 		path  []string
@@ -43,7 +64,9 @@ func TestRedactedHidesABarePositionalTokenOfAMarkedCommand(t *testing.T) {
 
 func TestRedactedKeepsTheHostOfAPositionalCloneURLAndDropsItsToken(t *testing.T) {
 	reg := NewRegistry(nil)
-	reg.MarkCredentialURL([]string{"session", "create"}, "clone")
+	mountRedactedLeaf(t, reg, "session", "create", func(name contracts.Name) contracts.LeafNode {
+		return contracts.Leaf(name, contracts.EffectRead, noopHandler).Param("clone", "", false).CredentialURL()
+	})
 	input := contracts.Input{Args: map[string]string{"name": "s2"}, Rest: []string{"https://u:hunter2@host.example/r.git"}}
 	got := strings.Join(reg.Redacted([]string{"session", "create"}, input), " ")
 	if !strings.Contains(got, "host.example/r.git") {
@@ -56,7 +79,9 @@ func TestRedactedKeepsTheHostOfAPositionalCloneURLAndDropsItsToken(t *testing.T)
 
 func TestRedactedDropsTheUserPasswordAndQueryOfANamedCredentialURL(t *testing.T) {
 	reg := NewRegistry(nil)
-	reg.MarkCredentialURL([]string{"mcp", "add"}, "url")
+	mountRedactedLeaf(t, reg, "mcp", "add", func(name contracts.Name) contracts.LeafNode {
+		return contracts.Leaf(name, contracts.EffectRead, noopHandler).Param("url", "", true).CredentialURL()
+	})
 	input := contracts.Input{Args: map[string]string{"url": "https://user:hunter2@host.example/r.git?token=hunter3"}}
 	got := strings.Join(reg.Redacted([]string{"mcp", "add"}, input), " ")
 	if !strings.Contains(got, "host.example/r.git") {

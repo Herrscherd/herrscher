@@ -26,6 +26,11 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool) {
 	return x.reg.resolve(args)
 }
 
+// Rejects reports whether args address a command and carry a flag that command does not accept.
+func (x CommandIndex) Rejects(args []string) bool {
+	return x.reg.rejects(args)
+}
+
 // Verbs lists every command the host knows, once each: the mounted leaves, the natives and the paths authz still lists.
 func (x CommandIndex) Verbs() []authz.Verb {
 	var verbs []authz.Verb
@@ -60,7 +65,7 @@ func (x CommandIndex) Verb(path []string) authz.Verb {
 }
 
 func mountedRule(facts contracts.Facts) authz.Rule {
-	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Identified: facts.Identified, Unnamed: facts.Unnamed}
+	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Identified: facts.Identified, Lifecycle: facts.Lifecycle, Unnamed: facts.Unnamed, SessionRefusal: facts.SessionRefusal}
 }
 
 // OpenFamilies returns the first word of every mounted family whose commands declare it open to plugins.
@@ -101,8 +106,8 @@ func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, boo
 	return leaf.Facts(), rest, true
 }
 
-// Check refuses, at startup, a mounted command that a listed authz path claims, and a mounted command or parameter whose
-// help key has no text in a language of texts.
+// Check refuses, at startup, a mounted command that a listed authz path claims, and a mounted command whose
+// help, parameter or refusal key has no text in a language of texts.
 func (x CommandIndex) Check(legacy [][]string, texts clitext.HostTexts) error {
 	if err := x.checkLegacy(legacy); err != nil {
 		return err
@@ -137,6 +142,13 @@ func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 			if err := checkKeyText(texts, param.Help); err != nil {
 				return fmt.Errorf("%q %q %w", name, param.Name, err)
 			}
+		}
+		facts, _ := x.Mounted(spec.Path)
+		if facts.SessionRefusal == "" {
+			continue
+		}
+		if err := checkKeyText(texts, facts.SessionRefusal); err != nil {
+			return fmt.Errorf("%q %w", name, err)
 		}
 	}
 	return nil

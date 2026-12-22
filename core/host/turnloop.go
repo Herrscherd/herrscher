@@ -177,7 +177,7 @@ func (d *sessionDriver) attachmentAllowlist() map[string]bool {
 	return d.attachHosts
 }
 
-func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels map[string]string, salons map[string]string) {
+func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels, salons map[string]string) {
 	d.bindMu.Lock()
 	defer d.bindMu.Unlock()
 	d.noteBindChange(d.gateways, gws)

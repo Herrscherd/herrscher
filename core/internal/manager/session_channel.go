@@ -118,6 +118,7 @@ func (h *Handler) openUnder(ctx context.Context, admin channelAdmin, home state.
 	}
 }
 
+// OpenGatewaySalon ouvre le salon d'une passerelle sous le foyer donné.
 func (h *Handler) OpenGatewaySalon(ctx context.Context, kind, under, title string) (string, error) {
 	admin := h.gatewayAdmins[kind]
 	if admin == nil {
@@ -134,6 +135,7 @@ func (h *Handler) OpenGatewaySalon(ctx context.Context, kind, under, title strin
 	return slot.id, nil
 }
 
+// DiscardGatewaySalon archive le salon d'une passerelle.
 func (h *Handler) DiscardGatewaySalon(ctx context.Context, kind, channelID string) error {
 	admin := h.gatewayAdmins[kind]
 	if admin == nil {

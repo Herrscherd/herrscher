@@ -36,6 +36,7 @@ func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string)
 
 type countingGateway struct {
 	kindedGateway
+
 	emitted *int
 }
 
@@ -52,6 +53,15 @@ func sessionOf(t *testing.T, st *state.State) state.Session {
 	return sess
 }
 
+func salonsOf(t *testing.T, table *sessionTable) *fakeSalons {
+	t.Helper()
+	salons, ok := table.salons.(*fakeSalons)
+	if !ok {
+		t.Fatalf("table salons are %T, want *fakeSalons", table.salons)
+	}
+	return salons
+}
+
 func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	cmd := mustCmd(sessionFollowVerb(st, table))
@@ -60,7 +70,7 @@ func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	salons := table.salons.(*fakeSalons)
+	salons := salonsOf(t, table)
 	if len(salons.opened) != 1 {
 		t.Fatalf("salons opened = %v, want one for the gateway followed twice", salons.opened)
 	}
@@ -117,12 +127,16 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 	args := followArgs(map[string]string{paramFollowMode: followTransfer})
 	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), args); err == nil {
 		t.Skip("the state directory stayed writable, the save failure cannot be provoked here")
 	}
-	salons := table.salons.(*fakeSalons)
+	salons := salonsOf(t, table)
 	if len(salons.discarded) != 1 || salons.discarded[0] != salons.opened[0] {
 		t.Fatalf("salons discarded = %v, want the one opened %v", salons.discarded, salons.opened)
 	}
@@ -191,6 +205,7 @@ func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
 
 type notifyCountingGateway struct {
 	kindedGateway
+
 	notified *int
 }
 

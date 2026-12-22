@@ -35,6 +35,12 @@ var (
 	ErrMissingName = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
 	// ErrMissingNewName is returned when a rename omits the new name.
 	ErrMissingNewName = localized.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
+	// ErrVendorNotInstalled is returned when a switch names a provider this host does not have.
+	ErrVendorNotInstalled = localized.NewSentinel(clitext.HostFaultVendorNotInstalled, "the provider is not installed on this host: install its backend first")
+	// ErrSwitchSameRuntime is returned when a switch names the provider and command the session already runs.
+	ErrSwitchSameRuntime = localized.NewSentinel(clitext.HostFaultSwitchSameRuntime, "the session already runs on this provider with this command: name another provider or another command to switch it")
+	// ErrSessionInTurn is returned when a session must change runtime while one of its turns is running.
+	ErrSessionInTurn = localized.NewSentinel(clitext.HostFaultSessionTurn, "the session is in a turn: wait for it to finish, then retry")
 	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
 	ErrAgentHasTokens = localized.CauseError("agent has bot tokens")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.

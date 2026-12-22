@@ -3751,6 +3751,36 @@
     "other": "la session a une conversation sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
   },
   {
+    "id": "cli.host.fault.conversation_remote",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
+    "other": "la session tourne sur une autre machine, sa conversation ne peut pas la suivre sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
+  },
+  {
+    "id": "cli.host.fault.session_turn",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "other": "la session est en plein tour : attendez qu'il se termine, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.backend_cli_missing",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (backend cli missing)",
+    "other": "la commande du backend de la session n'est pas installée sur cette machine : installez-la, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.account_saved_restart",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "other": "le compte est déjà enregistré, mais le bridge n'a pas redémarré : relancez la même commande pour réessayer le redémarrage"
+  },
+  {
+    "id": "cli.host.fault.switch_same_runtime",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "other": "la session tourne déjà sur ce fournisseur avec cette commande : nommez un autre fournisseur ou une autre commande pour la changer"
+  },
+  {
+    "id": "cli.host.fault.vendor_not_installed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "other": "le fournisseur n'est pas installé sur cet hôte : installez d'abord son backend"
+  },
+  {
     "id": "cli.host.fault.conversation_fork",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation fork)",
     "other": "bifurcation refusée : la conversation ne peut pas être ramenée à ce point de contrôle (son backend ne garde aucune position de message) ; rien n'a été créé"
@@ -12388,8 +12418,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs",
-    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}"
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs, LearnedSkills l'écriture de skills par l'agent",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}, skills appris {{.LearnedSkills}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -12417,6 +12447,11 @@
     "other": "on ou off : si les sessions peuvent lancer des sous-agents"
   },
   {
+    "id": "cli.help.param.approve.defaults.learned_skills",
+    "description": "Aide du paramètre approve defaults --learned-skills",
+    "other": "on, off ou default : autorise ou non l'agent à écrire ses propres skills dans les nouvelles sessions ; default laisse le choix au plugin d'orchestration, qui le garde désactivé. Prend effet au prochain démarrage de session ; la variable d'environnement du réglage du plugin d'orchestration, si elle est fixée dans l'environnement du démon, l'emporte sur cette valeur pour les bridges locaux"
+  },
+  {
     "id": "cli.help.param.approve.defaults.subscriptions",
     "description": "Aide du paramètre approve defaults --subscriptions",
     "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, et dans les plafonds de jetons par session et par cohorte, valorisé au prix de l'API"
@@ -12430,6 +12465,16 @@
     "id": "cli.host.fault.execution_switch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
     "other": "interrupteur « {{.Value}} » invalide : il doit valoir on ou off"
+  },
+  {
+    "id": "cli.host.fault.execution_learned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, valeur de skills appris autre que on, off ou default), Value est la valeur donnée",
+    "other": "valeur de skills appris « {{.Value}} » invalide : elle doit valoir on, off ou default"
+  },
+  {
+    "id": "cli.host.execution.learned_env",
+    "description": "Avertissement d'approve defaults quand la variable d'environnement du démon fixe le réglage des skills appris, Env est son nom, Value sa valeur",
+    "other": "{{.Env}} vaut « {{.Value}} » dans l'environnement du démon : il l'emporte sur le défaut des skills appris pour les bridges locaux, qui héritent de cet environnement ; les bridges distants ne le reçoivent pas. La valeur effective est « {{.Value}} »"
   },
   {
     "id": "cli.host.fault.coordination_no_caller",

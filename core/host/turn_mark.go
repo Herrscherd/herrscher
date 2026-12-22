@@ -20,6 +20,22 @@ func (h *hub) openTurnMark(session, turnID string) {
 	}
 }
 
+func (h *hub) markTurnFinishedOf(origin state.Session, turnID, token string) {
+	h.markTurnFinished(origin.Name, turnID, h.tokenStillCurrent(origin, token))
+}
+
+func (h *hub) tokenStillCurrent(origin state.Session, token string) string {
+	if !h.sameRunAsStored(origin) {
+		return ""
+	}
+	return token
+}
+
+func (h *hub) sameRunAsStored(origin state.Session) bool {
+	current, ok := h.st.FindSession(origin.Name)
+	return ok && current.Account == origin.Account && current.Vendor == origin.Vendor && current.Cmd == origin.Cmd
+}
+
 func (h *hub) markTurnFinished(session, turnID, token string) {
 	end := h.persists.begin()
 	defer end()

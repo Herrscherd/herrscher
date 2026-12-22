@@ -83,10 +83,8 @@ func sessionArgs() map[string]string {
 		"session log":        paramName,
 		"session history":    paramName,
 		"session context":    paramName,
-		"session watch":      paramName,
 		"session follow":     paramName,
 		"session unfollow":   paramName,
-		"attach":             paramName,
 		"session close":      paramName,
 		"session archive":    paramName,
 		"session resume":     paramName,
@@ -97,8 +95,7 @@ func sessionArgs() map[string]string {
 		"session shell":      paramName,
 		"session move":       paramName,
 
-		"session open-project": paramName,
-		"session end":          paramName,
+		"session end": paramName,
 	}
 }
 

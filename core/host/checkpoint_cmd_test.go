@@ -227,6 +227,10 @@ func (f *fakeRestarter) RestartWithResume(name, token string) error {
 	return nil
 }
 
+func (f *fakeRestarter) RestartBridge(string) error {
+	return nil
+}
+
 func (f *fakeForkHost) RestartWithResume(name, token string) error {
 	f.restarts = append(f.restarts, restart{name: name, token: token})
 	return nil

@@ -26,6 +26,7 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [MCP servers](mcp.md) | The daemon's registry of MCP servers: adding, listing, restarting, importing, and keeping their secrets write-only. |
 | [Calendar](calendar.md) | The family calendar: what a session proposes (checked against the agenda), what you keep or ignore, invitations kept to you, and the agenda with the scheduled runs. |
 | [Drives](drives.md) | Google Drive, Dropbox, OneDrive, Proton Drive, S3 and R2 folders, the access of each agent, each write asked, the journal. |
+| [Images](images.md) | A local bank of generated pictures: what the agents may read, store and rate, and the sorting they propose for you to apply. |
 | [Client protocol](protocol.md) | The sockets, framing, replay, error codes and version a client that is not written in Go speaks, and where the schema lives. |
 | [Environment variables](env.md) | Every variable the binary reads, its default, and who reads it. |
 | [Secrets](secrets.md) | Where the secrets live, the `vault` verbs, the key file, and how to back up the vault and its key apart. |

@@ -9157,6 +9157,11 @@
     "other": "only the operator runs this operation"
   },
   {
+    "id": "cli.host.connector.reason.operator_only_param",
+    "description": "Reason of a journal entry, a session gave a parameter kept for the operator",
+    "other": "a parameter of this operation is given by the operator alone"
+  },
+  {
     "id": "cli.host.connector.reason.journal_full",
     "description": "Reason of a journal entry, the journal is full",
     "other": "the journal is full"
@@ -9480,6 +9485,11 @@
     "id": "cli.host.fault.operator_only",
     "description": "A refused operation that only the operator runs",
     "other": "only the operator runs this operation, never a session, not even with the operator's approval"
+  },
+  {
+    "id": "cli.host.fault.operator_only_param",
+    "description": "Refusal of a parameter kept for the operator, after the name of its flag",
+    "other": "only the operator gives this parameter, never a session"
   },
   {
     "id": "cli.host.fault.connector_no_default_host",

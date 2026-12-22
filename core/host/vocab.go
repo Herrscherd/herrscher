@@ -38,4 +38,5 @@ const (
 	keyStatus       = "status"
 	authorSeed      = "seed"
 	valueTrue       = "true"
+	valueFalse      = "false"
 )

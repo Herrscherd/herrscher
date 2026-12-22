@@ -183,7 +183,7 @@ func parseEphemeralFlag(raw string) (bool, error) {
 	switch strings.TrimSpace(raw) {
 	case "true":
 		return true, nil
-	case "false":
+	case valueFalse:
 		return false, nil
 	}
 	return false, fieldRefusalError{field: paramEphemeral, value: raw, cause: errEphemeralInvalid}

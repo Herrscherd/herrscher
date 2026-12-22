@@ -98,15 +98,6 @@ func (r *Registry) MarkCommand(path []string, names ...string) {
 	r.commands = markParams(r.commands, path, names)
 }
 
-// MarkTool declares the command at path a self tool of its own, given to a
-// session beside the everyday verbs.
-func (r *Registry) MarkTool(path []string) {
-	if r.tools == nil {
-		r.tools = make(map[string]bool)
-	}
-	r.tools[key(path)] = true
-}
-
 func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
 	if table == nil {
 		table = make(map[string]map[string]bool)

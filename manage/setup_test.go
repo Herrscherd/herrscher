@@ -85,7 +85,7 @@ func testProber(shell *fakeShell) setupProber {
 	return setupProber{run: shell.run, client: &http.Client{Transport: roundTrip(fixtureSite)}}
 }
 
-func fakeCatalog(contracts.RoutePolicy) ([]host.CatalogEntry, error) {
+func fakeCatalog(context.Context, contracts.RoutePolicy) ([]host.CatalogEntry, error) {
 	return []host.CatalogEntry{
 		{ModelSpec: contracts.ModelSpec{ID: "banyan-large", Label: "Large"}, Vendor: kindBanyan},
 		{ModelSpec: contracts.ModelSpec{ID: "pine-build", Label: "Pine"}, Vendor: kindPine},

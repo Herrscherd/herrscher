@@ -259,7 +259,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: backendfixture.Kind, ModelID: "gw-opal",
+		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestBuildBackendForSetsModelSettingOnNativeRoute(t *testing.T) {
 	nativePlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: backendfixture.Kind, ModelID: "native-opal",
+		Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -311,7 +311,7 @@ func TestBuildBackendForSetsModelSettingOnGatewayRoute(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: backendfixture.Kind, ModelID: "gw-opal",
+		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 	})
 
 	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opal",
+		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
 	})
 	if err == nil {
 		t.Fatal("a cedar spawn carrying a banyan model was accepted; it would run on the machine's own login")
@@ -346,7 +346,7 @@ func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 	var cfg contracts.PluginConfig
 	nativePlugin(t, &cfg)
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opal",
+		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("matching vendor+model rejected: %v", err)
 	}
@@ -364,7 +364,7 @@ func TestBuildBackendForRefusesGatewayModelWithRemoteBackend(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 	fake := &fakeRemoteResolver{}
 
-	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: backendfixture.Kind, ModelID: "gw-opal", resolver: fake})
+	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()), resolver: fake})
 	if err == nil {
 		t.Fatal("a gateway model resolved through the remote backend resolver must be refused, not silently stripped of its credentials")
 	}
@@ -404,7 +404,7 @@ func TestBuildBackendForRefusesAccountWithRemoteBackend(t *testing.T) {
 func TestChooseVendorDerivesTheVendorFromTheModel(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
 
-	vendor, entry, err := chooseVendor("", "", "b-native", fakePlugins(), nil)
+	vendor, entry, err := chooseVendor("", "", "b-native", fakePlugins(), listedModels(t, fakePlugins()))
 	if err != nil {
 		t.Fatalf("chooseVendor: %v", err)
 	}
@@ -414,7 +414,7 @@ func TestChooseVendorDerivesTheVendorFromTheModel(t *testing.T) {
 	if entry.ID != "b-native" {
 		t.Fatalf("entry %q, want b-native", entry.ID)
 	}
-	if _, _, err := chooseVendor("alpha", "", "b-native", fakePlugins(), nil); err == nil {
+	if _, _, err := chooseVendor("alpha", "", "b-native", fakePlugins(), listedModels(t, fakePlugins())); err == nil {
 		t.Fatal("a model requested on a vendor that does not own it must be refused")
 	}
 }
@@ -422,7 +422,7 @@ func TestChooseVendorDerivesTheVendorFromTheModel(t *testing.T) {
 func TestChooseVendorReadsTheBackendEnvironment(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "beta")
 
-	vendor, _, err := chooseVendor("", "", "", fakePlugins(), nil)
+	vendor, _, err := chooseVendor("", "", "", fakePlugins(), listedModels(t, fakePlugins()))
 	if err != nil {
 		t.Fatalf("chooseVendor: %v", err)
 	}

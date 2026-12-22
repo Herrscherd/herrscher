@@ -22,7 +22,6 @@ const (
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
 	CmdParamPersonID                      = "cli.help.param.person.id"
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
-	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
 	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
 	CmdHelpSessionClose                   = "cli.help.cmd.session.close"
@@ -72,6 +71,7 @@ const (
 	CmdParamHostAddSSH                    = "cli.help.param.host.add.ssh"
 	CmdParamHostAddWorkspace              = "cli.help.param.host.add.workspace"
 	CmdParamHostCheckName                 = "cli.help.param.host.check.name"
+	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
 	CmdParamMemoryLocateKey               = "cli.help.param.memory.locate.key"
 	CmdParamMemoryRecordBody              = "cli.help.param.memory.record.body"
 	CmdParamMemoryRecordKind              = "cli.help.param.memory.record.kind"
@@ -215,7 +215,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionResume:                                 nil,
 		CmdHelpSessionScrollback:                             nil,
 		CmdHelpSessionWatch:                                  nil,
-		CmdParamMemoryListLimit:                              nil,
 		CmdHelpAttach:                                        nil,
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,
@@ -264,6 +263,7 @@ func helpKeys() map[Key][]string {
 		CmdParamHostAddWorkspace:                             nil,
 		CmdParamHostCheckName:                                nil,
 		CmdParamMemoryLocateKey:                              nil,
+		CmdParamMemoryListLimit:                              nil,
 		CmdParamMemoryRecordBody:                             nil,
 		CmdParamMemoryRecordKind:                             nil,
 		CmdParamMemoryRecordTitle:                            nil,

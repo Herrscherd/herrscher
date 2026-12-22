@@ -18,3 +18,19 @@ func PartialOutputOf(err error) string {
 	}
 	return partial.PartialOutput()
 }
+
+type stoppedError struct {
+	cause   error
+	partial string
+}
+
+// Stopped wraps cause as a failure that still carries the partial text the command printed.
+func Stopped(cause error, partial string) error {
+	return stoppedError{cause: cause, partial: partial}
+}
+
+func (e stoppedError) Error() string { return e.cause.Error() }
+
+func (e stoppedError) Unwrap() error { return e.cause }
+
+func (e stoppedError) PartialOutput() string { return e.partial }

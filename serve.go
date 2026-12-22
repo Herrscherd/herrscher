@@ -317,6 +317,11 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
 	res, dispatchErr := reg.Dispatch(ctx, argv)
+	if partial := cli.PartialOutputOf(dispatchErr); partial != "" {
+		if err := writeCLIText(os.Stdout, partial); err != nil {
+			return err
+		}
+	}
 	out, err := cli.Render(messages, res, dispatchErr, lang)
 	if err != nil {
 		return err

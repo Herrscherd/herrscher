@@ -99,7 +99,7 @@ func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contract
 		err = wrapHost(f.messages, err, msgProvisionDeadline, map[string]any{limitParam: hostAddLimit.String()})
 	}
 	if err != nil {
-		return cli.Data("", err)
+		return contracts.Result{}, outcome.stopped(err, f.cliMessages, f.lang(), input.JSON)
 	}
 	if input.JSON {
 		return cli.Data(outcome.json())

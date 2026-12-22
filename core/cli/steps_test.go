@@ -1,0 +1,84 @@
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+func threeSteps() Steps {
+	steps := NewSteps(
+		NewStep("validate", clitext.HostAddStepValidate),
+		NewStep("reach", clitext.HostAddStepReach),
+		NewStep("key", clitext.HostAddStepKey),
+	)
+	steps.Pass("validate")
+	steps.Refuse(errors.New("boom"), clitext.NewMessages(), i18n.English)
+	return steps
+}
+
+func TestStepsMarkTheFirstUnfinishedStepAsFailed(t *testing.T) {
+	steps := threeSteps()
+	want := []StepState{StepDone, StepFailed, StepSkipped}
+	for idx, state := range want {
+		if steps.Entries[idx].State != state {
+			t.Fatalf("step %d = %s, want %s: %+v", idx, steps.Entries[idx].State, state, steps.Entries)
+		}
+	}
+}
+
+func TestStepsCarryTheRefusalInTheirJSON(t *testing.T) {
+	body, err := json.Marshal(threeSteps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Steps []struct {
+			Step  string `json:"step"`
+			State string `json:"state"`
+		} `json:"steps"`
+		Refusal struct {
+			Text string `json:"text"`
+		} `json:"refusal"`
+	}
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Steps) != 3 || decoded.Steps[1].State != "failed" || decoded.Refusal.Text != "boom" {
+		t.Fatalf("the JSON must list the steps and the refusal, got %s", body)
+	}
+	if strings.Contains(string(body), "label") {
+		t.Fatalf("the label is a catalog key, it must not leak into the JSON: %s", body)
+	}
+}
+
+func TestStepsTextNamesTheStepWhereTheCommandStopped(t *testing.T) {
+	messages := clitext.NewMessages()
+	text, err := threeSteps().Text(messages, i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "- validation: done\n- reaching the host over ssh: failed\n- host key: skipped\nstopped at step: reaching the host over ssh"
+	if text != want {
+		t.Fatalf("English report:\n%s\nwant:\n%s", text, want)
+	}
+	french, err := threeSteps().Text(messages, i18n.French)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(french, "arrêté à l'étape : joindre l'hôte en ssh") {
+		t.Fatalf("French report must name the stopping step, got:\n%s", french)
+	}
+}
+
+func TestStoppedKeepsItsPartialOutputThroughLocalize(t *testing.T) {
+	err := Stopped(errors.New("boom"), "partial report")
+	localized := Localize(clitext.NewMessages(), err, i18n.English)
+	if got := PartialOutputOf(localized); got != "partial report" {
+		t.Fatalf("PartialOutputOf after Localize = %q, want the partial report", got)
+	}
+}

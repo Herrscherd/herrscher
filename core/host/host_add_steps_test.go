@@ -147,6 +147,9 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 				t.Fatal("a stopped add must render its step report")
 			}
 			assertStoppedAt(t, outcome, tc.failed, tc.code)
+			if _, statErr := os.Stat(st.KnownHostsFile("build1")); statErr == nil {
+				t.Fatal("a refused add must leave no pinned key behind")
+			}
 		})
 	}
 }
@@ -197,6 +200,9 @@ func TestRegisterAddedRemovesThePinWhenTheRegistryCannotSave(t *testing.T) {
 		return errors.New("no space left on device")
 	})
 	pin := st.KnownHostsFile("build1")
+	if err := os.MkdirAll(filepath.Dir(pin), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(pin, []byte("pinned\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

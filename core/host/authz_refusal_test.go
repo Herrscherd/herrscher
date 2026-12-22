@@ -45,7 +45,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 		},
 		{
 			name:    "session create",
-			refusal: authz.Refusal{Kind: authz.RefusalSessionCreate, Verb: "session create"},
+			refusal: authz.Refusal{Kind: authz.RefusalSessionCreate, Key: clitext.HostFaultRefusalSessionCreate, Verb: "session create"},
 			want:    "herrscher : `session create` n'est pas une action qu'une session peut lancer. Pour déléguer, lancez `herrscher session delegate --agent <agent> --task <tâche>` depuis votre shell : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous.",
 		},
 		{

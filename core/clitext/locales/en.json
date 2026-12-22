@@ -4225,11 +4225,7 @@
     "description": "Error of a host command given to an agent: a handoff on another machine",
     "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
-  {
-    "id": "cli.host.fault.handoff_no_create",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no create)",
-    "other": "session create is not registered, so session handoff has nothing to create the new session with"
-  },
+
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",

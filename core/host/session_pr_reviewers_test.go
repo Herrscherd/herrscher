@@ -15,6 +15,7 @@ import (
 
 type reviewersForge struct {
 	*fakePRForge
+
 	reviewers []contracts.PullRequestReviewer
 	err       error
 	calls     int
@@ -27,6 +28,7 @@ func (f *reviewersForge) PullRequestReviewers(_ context.Context, _ contracts.Pul
 
 type commitsForge struct {
 	*fakePRForge
+
 	pages [][]contracts.PullRequestCommit
 	err   error
 	seen  []contracts.PageRequest

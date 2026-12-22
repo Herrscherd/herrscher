@@ -336,14 +336,14 @@ func (s *usageSource) dayRecords() ([]usage.Record, error) {
 }
 
 func (s *usageSource) oldestDaySpend() (time.Time, bool) {
-	records, _ := s.dayRecords()
-	if len(records) == 0 {
+	records, err := s.dayRecords()
+	if err != nil || len(records) == 0 {
 		return time.Time{}, false
 	}
 	oldest := records[0].Time
-	for _, record := range records[1:] {
-		if record.Time.Before(oldest) {
-			oldest = record.Time
+	for index := 1; index < len(records); index++ {
+		if records[index].Time.Before(oldest) {
+			oldest = records[index].Time
 		}
 	}
 	return oldest, true

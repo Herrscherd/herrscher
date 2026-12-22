@@ -8,10 +8,11 @@ import (
 
 // ParkedTurn is a human turn refused by a budget cap, kept with what is needed to relaunch it as it arrived.
 type ParkedTurn struct {
-	ID      string                 `json:"id"`
-	Event   contracts.Event        `json:"event"`
-	Origin  contracts.Conversation `json:"origin"`
-	Refusal PauseReason            `json:"refusal"`
+	ID            string          `json:"id"`
+	Event         contracts.Event `json:"event"`
+	OriginGateway string          `json:"originGateway"`
+	OriginID      string          `json:"originId"`
+	Refusal       PauseReason     `json:"refusal"`
 }
 
 // ParkedTurns returns the turns kept for name in arrival order.
@@ -46,13 +47,13 @@ func (s *State) AddParkedTurn(name string, turn ParkedTurn, limit int) (bool, er
 			return nil, false
 		}
 		previous := s.Sessions[idx].ParkedTurns
-		if at := slices.IndexFunc(previous, sameParkedTurn(turn.ID)); at >= 0 {
+		if position := slices.IndexFunc(previous, sameParkedTurn(turn.ID)); position >= 0 {
 			kept = true
-			if previous[at].Refusal == turn.Refusal {
+			if previous[position].Refusal == turn.Refusal {
 				return nil, false
 			}
 			next := slices.Clone(previous)
-			next[at].Refusal = turn.Refusal
+			next[position].Refusal = turn.Refusal
 			s.Sessions[idx].ParkedTurns = next
 			return s.restoreParkedTurns(name, previous), true
 		}
@@ -69,8 +70,8 @@ func (s *State) AddParkedTurn(name string, turn ParkedTurn, limit int) (bool, er
 	return kept, nil
 }
 
-// DropParkedTurn removes the turn kept under id and reports whether there was one.
-func (s *State) DropParkedTurn(name, id string) (bool, error) {
+// DropParkedTurn removes the turn kept under parkID and reports whether there was one.
+func (s *State) DropParkedTurn(name, parkID string) (bool, error) {
 	dropped := false
 	err := s.commit(func() (func(), bool) {
 		idx, ok := s.sessionIndexLocked(name)
@@ -78,12 +79,12 @@ func (s *State) DropParkedTurn(name, id string) (bool, error) {
 			return nil, false
 		}
 		previous := s.Sessions[idx].ParkedTurns
-		at := slices.IndexFunc(previous, sameParkedTurn(id))
-		if at < 0 {
+		position := slices.IndexFunc(previous, sameParkedTurn(parkID))
+		if position < 0 {
 			return nil, false
 		}
 		dropped = true
-		s.Sessions[idx].ParkedTurns = slices.Delete(slices.Clone(previous), at, at+1)
+		s.Sessions[idx].ParkedTurns = slices.Delete(slices.Clone(previous), position, position+1)
 		return s.restoreParkedTurns(name, previous), true
 	})
 	if err != nil {

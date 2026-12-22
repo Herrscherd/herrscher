@@ -24,7 +24,7 @@ func (g *switchGate) Check(string) manager.BudgetCheck {
 	return manager.BudgetCheck{Reason: g.reason}
 }
 
-func openParkingState(t *testing.T, path string, session string) *state.State {
+func openParkingState(t *testing.T, path, session string) *state.State {
 	t.Helper()
 	st, err := state.LoadState(path)
 	if err != nil {
@@ -39,10 +39,12 @@ func openParkingState(t *testing.T, path string, session string) *state.State {
 }
 
 func newParkingDriver(t *testing.T, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+	t.Helper()
 	return newNamedParkingDriver(t, "s1", gate)
 }
 
 func newNamedParkingDriver(t *testing.T, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+	t.Helper()
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), name)
 	return parkingDriverOn(st, name, gate)
 }
@@ -423,30 +425,7 @@ func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 		t.Fatal("relaunched turn never reached the bridge")
 	}
 
-	got := make(chan string, 1)
-	go func() {
-		r, _ := d.SeedAndWait(context.Background(), "task2")
-		got <- r
-	}()
-	waitForPendingReply(t, d, deadline.Add(10*time.Second))
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-human", Done: true}
-	select {
-	case in := <-toBridge:
-		if in.Text != "task2" {
-			t.Fatalf("bridge got %+v, want task2 next", in)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("task2 never reached the bridge")
-	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-task2", Done: true}
-	select {
-	case r := <-got:
-		if r != "answer-to-task2" {
-			t.Fatalf("caller of task2 received %q, want its own answer (MISROUTE if the relaunched turn's answer)", r)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("caller of task2 never returned")
-	}
+	seedGetsItsOwnReply(t, d, toBridge, fromBridge, deadline.Add(10*time.Second))
 }
 
 func TestHumanTurnIsNotDeliveredToAWaitingSeed(t *testing.T) {
@@ -465,7 +444,10 @@ func TestHumanTurnIsNotDeliveredToAWaitingSeed(t *testing.T) {
 
 	got := make(chan string, 1)
 	go func() {
-		r, _ := d.SeedAndWait(context.Background(), "seed")
+		r, err := d.SeedAndWait(context.Background(), "seed")
+		if err != nil {
+			r = err.Error()
+		}
 		got <- r
 	}()
 	waitForPendingReply(t, d, time.Now().Add(10*time.Second))
@@ -502,5 +484,36 @@ func waitForPendingReply(t *testing.T, d *sessionDriver, deadline time.Time) {
 			t.Fatal("caller never started waiting for its reply")
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func seedGetsItsOwnReply(t *testing.T, d *sessionDriver, toBridge, fromBridge chan contracts.Event, deadline time.Time) {
+	t.Helper()
+	got := make(chan string, 1)
+	go func() {
+		r, err := d.SeedAndWait(context.Background(), "task2")
+		if err != nil {
+			r = err.Error()
+		}
+		got <- r
+	}()
+	waitForPendingReply(t, d, deadline)
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-human", Done: true}
+	select {
+	case in := <-toBridge:
+		if in.Text != "task2" {
+			t.Fatalf("bridge got %+v, want task2 next", in)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("task2 never reached the bridge")
+	}
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-task2", Done: true}
+	select {
+	case r := <-got:
+		if r != "answer-to-task2" {
+			t.Fatalf("caller of task2 received %q, want its own answer (MISROUTE if the relaunched turn's answer)", r)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("caller of task2 never returned")
 	}
 }

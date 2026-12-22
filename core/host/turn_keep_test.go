@@ -118,15 +118,15 @@ func recordedParkingDriver(st *state.State, name string, gate budgetGate) (*sess
 	return d, sink
 }
 
-func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *sessionDriver, *sinkRecorder) {
+func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *sessionDriver) {
 	t.Helper()
 	st := openParkingState(t, path, "s1")
-	d, sink := recordedParkingDriver(st, "s1", gate)
+	d, _ := recordedParkingDriver(st, "s1", gate)
 	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	table.store = st
 	table.relief = dayRelief{clock: clock, oldest: func() (time.Time, bool) { return oldest, true }, wake: make(chan struct{}, 1)}
 	table.register("s1", d)
-	return table, d, sink
+	return table, d
 }
 
 func startDayRelief(t *testing.T, table *sessionTable) (context.CancelFunc, <-chan struct{}) {
@@ -264,7 +264,7 @@ func TestDayChangeRelaunchesTheDayCappedTurnAtTheBoundary(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: state.PausedDayCost}
-	table, d, _ := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
 	d.park(inputItem("hello"), state.PausedDayCost)
 	startDayRelief(t, table)
 
@@ -282,7 +282,7 @@ func TestDayChangeDoesNotRelaunchASessionCappedTurn(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: state.PausedCost}
-	table, d, _ := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
 	d.park(inputItem("hello"), state.PausedCost)
 	startDayRelief(t, table)
 
@@ -298,7 +298,7 @@ func TestDayChangeKeepsTurnParkedWhileSessionCapStillTrips(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: state.PausedDayCost}
-	table, d, _ := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
 	d.park(inputItem("hello"), state.PausedDayCost)
 	startDayRelief(t, table)
 
@@ -315,7 +315,7 @@ func TestRaiseAndDayChangeTogetherRelaunchOnce(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: state.PausedDayCost}
-	table, d, _ := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
 	d.park(inputItem("hello"), state.PausedDayCost)
 	startDayRelief(t, table)
 
@@ -340,7 +340,7 @@ func TestDayReliefStopsWithTheDaemon(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: state.PausedDayCost}
-	table, d, _ := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
 	d.park(inputItem("hello"), state.PausedDayCost)
 	cancel, done := startDayRelief(t, table)
 

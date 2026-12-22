@@ -133,7 +133,11 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		{
 			name: "seed",
 			trigger: func(ctx context.Context, d *sessionDriver) {
-				go d.SeedAndWait(ctx, "task")
+				go func() {
+					if _, err := d.SeedAndWait(ctx, "task"); err != nil && ctx.Err() == nil {
+						panic(err)
+					}
+				}()
 			},
 			wantWho: authorSeed,
 		},

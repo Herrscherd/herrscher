@@ -127,8 +127,8 @@ func (q *inputQueue) pushFront(items []queued) error {
 		return nil
 	}
 	entries := make([]*pendingInput, 0, len(items))
-	for _, item := range items {
-		entries = append(entries, &pendingInput{id: newQueueID(), item: item, since: time.Now()})
+	for index := range items {
+		entries = append(entries, &pendingInput{id: newQueueID(), item: items[index], since: time.Now()})
 	}
 	q.entries = append(entries, q.entries...)
 	q.signal()

@@ -37,20 +37,11 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 	}
 	var sessionLeaves []contracts.Command
 	for _, path := range verbs {
-		if path[0] == nsSession {
-			if leaf, ok := sessionAuthzLeaf(path[1]); ok {
-				sessionLeaves = append(sessionLeaves, leaf)
-				continue
-			}
+		if leaf, ok := sessionLeafOfPath(path); ok {
+			sessionLeaves = append(sessionLeaves, leaf)
+			continue
 		}
-		cmd := contracts.New(path...).Help("test verb")
-		if path[0] == "session" {
-			cmd = cmd.ValueParam("name", "session name", false)
-		}
-		if slices.Equal(path, []string{"session", "pick"}) {
-			cmd = cmd.ValueParam("value", "picked value", false)
-		}
-		if err := reg.Add(mustCmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(mustCmd(testVerbCmd(path).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
 		}))); err != nil {
 			t.Fatal(err)
@@ -64,6 +55,25 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 	h := authzHubOver(t, st, reg)
 	h.approvals = approvals
 	return h
+}
+
+func sessionLeafOfPath(path []string) (contracts.Command, bool) {
+	if path[0] != nsSession {
+		var none contracts.Command
+		return none, false
+	}
+	return sessionAuthzLeaf(path[1])
+}
+
+func testVerbCmd(path []string) *contracts.Builder {
+	cmd := contracts.New(path...).Help("test verb")
+	if path[0] == "session" {
+		cmd = cmd.ValueParam("name", "session name", false)
+	}
+	if slices.Equal(path, []string{"session", "pick"}) {
+		cmd = cmd.ValueParam("value", "picked value", false)
+	}
+	return cmd
 }
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {

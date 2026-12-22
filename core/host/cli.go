@@ -216,11 +216,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	var handoffFailures []error
 	handoff, err := sessionHandoffCmd(sessionLeafNames(&handoffFailures), sessions.cliMessages, options.live.Get, managerCmds, hostState, sessions, brief, hdl.PreflightAccount)
-	if err != nil {
-		return hostDeps{}, err
-	}
-	if err := errors.Join(handoffFailures...); err != nil {
-		return hostDeps{}, err
+	if joined := errors.Join(err, errors.Join(handoffFailures...)); joined != nil {
+		return hostDeps{}, joined
 	}
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)

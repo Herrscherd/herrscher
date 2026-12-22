@@ -249,6 +249,25 @@ func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
 	}
 }
 
+func TestCheckRefusesAMountedLeafWhoseRefusalKeyIsNotDeclared(t *testing.T) {
+	mcp, err := contracts.ParseName("mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := contracts.ParseName("list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := NewRegistry(clitext.NewMessages())
+	leaf := contracts.Leaf(list, contracts.EffectRead, noopHandler).SessionRefusal("cli.host.fault.probe")
+	if err := reg.Mount(contracts.Native(), contracts.Family(mcp, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
+	}
+}
+
 func TestVerbsKeepANativeCommandThatPrefixesAnother(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
 	for _, cmd := range []contracts.Cmd{mustCmd(contracts.New("probe").Do(noopHandler)), mustCmd(contracts.New("probe", "read").Do(noopHandler))} {

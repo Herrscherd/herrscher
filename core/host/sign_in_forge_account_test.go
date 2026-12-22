@@ -15,6 +15,7 @@ import (
 
 type fixedCredentials struct {
 	contracts.ForgeCredentials
+
 	err error
 }
 
@@ -106,8 +107,8 @@ func TestAForgeAccountWithAnUnreadableCatalogueIsAnError(t *testing.T) {
 		t.Fatalf("the catalogue %s holds no file to corrupt: %v", catalogue, err)
 	}
 	for _, entry := range entries {
-		if err := os.WriteFile(filepath.Join(catalogue, entry.Name()), []byte("{"), 0o600); err != nil {
-			t.Fatal(err)
+		if writeErr := os.WriteFile(filepath.Join(catalogue, entry.Name()), []byte("{"), 0o600); writeErr != nil {
+			t.Fatal(writeErr)
 		}
 	}
 	account, err := sign.Account(t.Context(), forgeHostOf(t, "forge.example.test"))

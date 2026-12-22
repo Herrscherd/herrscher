@@ -339,6 +339,7 @@ func forgeHost(t *testing.T, text string) contracts.ForgeHost {
 
 type unreachableSecrets struct {
 	contracts.ConnectorSecrets
+
 	err error
 }
 

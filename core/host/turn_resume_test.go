@@ -40,18 +40,16 @@ func seedItem(task, turnID string) queued {
 	return queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}}
 }
 
-func expectDrop(t *testing.T, d *sessionDriver, key messageKey) parkedDrop {
+func expectDrop(t *testing.T, d *sessionDriver, key messageKey) {
 	t.Helper()
 	select {
 	case drop := <-d.drops:
 		if drop.key != key {
 			t.Fatalf("drop key = %q, want %q", drop.key, key)
 		}
-		return drop
 	case <-time.After(5 * time.Second):
 		t.Fatalf("no drop notice %q", key)
 	}
-	return parkedDrop{}
 }
 
 func (d *sessionDriver) hasParked() bool {

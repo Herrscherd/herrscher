@@ -11,6 +11,7 @@ import (
 
 const (
 	maxParkedTurns     = 8
+	parkedDropCapacity = maxParkedTurns * 2
 	parkedExcerptRunes = 60
 )
 
@@ -79,9 +80,9 @@ func (d *sessionDriver) clearParked() []queued {
 
 func (d *sessionDriver) takeParked() []queued {
 	items := d.clearParked()
-	for i := range items {
-		items[i].resumed = true
-		items[i].resumeSeq = d.inputs.Load()
+	for idx := range items {
+		items[idx].resumed = true
+		items[idx].resumeSeq = d.inputs.Load()
 	}
 	return items
 }
@@ -90,10 +91,18 @@ func (d *sessionDriver) resumeParked() {
 	if !d.hasParkedTurns() || d.gate.Check(d.name).Reason != 0 {
 		return
 	}
-	for _, item := range d.takeParked() {
-		if err := d.queue.push(nil, item, expiredWait()); err != nil {
-			d.discard(item, msgTurnParkLost, discardLost)
+	items := d.takeParked()
+	for idx := range items {
+		if err := d.queue.push(nil, items[idx], expiredWait()); err != nil {
+			d.discard(items[idx], msgTurnParkLost, discardLost)
 		}
+	}
+}
+
+func (d *sessionDriver) discardParked(key messageKey, reason string) {
+	items := d.clearParked()
+	for idx := range items {
+		d.discard(items[idx], key, reason)
 	}
 }
 
@@ -107,15 +116,11 @@ func (d *sessionDriver) supersedeParkedFor(item queued) {
 	if item.ev.T != eventwire.EventInput || item.resumed {
 		return
 	}
-	for _, parked := range d.clearParked() {
-		d.discard(parked, msgTurnParkSuperseded, discardSuperseded)
-	}
+	d.discardParked(msgTurnParkSuperseded, discardSuperseded)
 }
 
 func (d *sessionDriver) discardParkedForInterrupt() {
-	for _, parked := range d.clearParked() {
-		d.discard(parked, msgTurnParkInterrupted, discardInterrupted)
-	}
+	d.discardParked(msgTurnParkInterrupted, discardInterrupted)
 }
 
 func (d *sessionDriver) discardSupersededResume(item queued) {

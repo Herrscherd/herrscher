@@ -211,7 +211,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		held:         heldTexts{done: make(chan struct{})},
 		notices:      make(chan noticeDelivery, noticeQueueCapacity),
 		relays:       make(chan relayedEvent, noticeQueueCapacity),
-		drops:        make(chan parkedDrop, maxParkedTurns*2),
+		drops:        make(chan parkedDrop, parkedDropCapacity),
 		noticeLog:    obs.Stderr(false),
 		gate:         noBudgetGate{},
 		persists:     newPersistWrites(),

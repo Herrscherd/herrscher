@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -212,6 +213,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 
 func TestProposalVerbsAreClassedAsTheirKindOfAccess(t *testing.T) {
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
+	hosted.register(cli.NewRegistry(clitext.NewMessages()))
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
 		if got := hosted.class(path); got != authz.ConnectorOperatorOnly {
 			t.Errorf("%v: class %v, want operator only", path, got)

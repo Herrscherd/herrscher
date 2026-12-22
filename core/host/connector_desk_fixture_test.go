@@ -17,9 +17,28 @@ const deskFamily = "desk"
 type memoryRemote struct {
 	mu      sync.Mutex
 	put     []string
+	authors []string
 	invites int
 	seen    []contracts.Occupation
 	capped  bool
+}
+
+func (r *memoryRemote) snapshot() ([]string, int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.put), r.invites
+}
+
+func (r *memoryRemote) signedBy() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.authors)
+}
+
+func (r *memoryRemote) occupations() ([]contracts.Occupation, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.seen), r.capped
 }
 
 func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.OperationOutput, error) {
@@ -33,6 +52,7 @@ func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.Ope
 func deskOperations(remote *memoryRemote) *contracts.Connector {
 	account := contracts.OperationParam{Name: "account", Help: "desk.param.account", Role: contracts.ParamTarget, Required: true}
 	agendaPath := contracts.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: contracts.ParamScopedPath, Required: true}
+	author := contracts.OperationParam{Name: "author", Help: "desk.param.author", Role: contracts.ParamValue, OperatorOnly: true}
 	field := func(name string) contracts.OperationParam {
 		return contracts.OperationParam{Name: name, Help: "desk.param." + name, Role: contracts.ParamValue}
 	}
@@ -56,7 +76,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params:      []contracts.OperationParam{account, agendaPath, requiredField("title"), field("from"), field("to"), field("zone")},
+			Params:      []contracts.OperationParam{account, agendaPath, requiredField("title"), field("from"), field("to"), field("zone"), author},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			if deskSlotTaken(call) {
@@ -66,6 +86,9 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.put = append(r.put, title)
+			if author, signed := call.Value("author"); signed {
+				r.authors = append(r.authors, author)
+			}
 			return contracts.OperationOutput{}, nil
 		}),
 		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("agenda"), field("event"), field("emails")}},
@@ -111,6 +134,7 @@ const deskEnglish = `[
  {"id": "desk.param.account", "description": "Help of the desk account param", "other": "the account of the desk"},
  {"id": "desk.param.agenda", "description": "Help of the desk agenda param", "other": "the agenda of the desk"},
  {"id": "desk.param.title", "description": "Help of the desk title param", "other": "the title of the event"},
+ {"id": "desk.param.author", "description": "Help of the desk author param", "other": "the author the operator signs for"},
  {"id": "desk.param.from", "description": "Help of the desk from param", "other": "the start of the event"},
  {"id": "desk.param.to", "description": "Help of the desk to param", "other": "the end of the event"},
  {"id": "desk.param.zone", "description": "Help of the desk zone param", "other": "the time zone of the event"},
@@ -126,6 +150,7 @@ const deskFrench = `[
  {"id": "desk.param.account", "description": "Aide du paramètre desk account", "other": "le compte du bureau"},
  {"id": "desk.param.agenda", "description": "Aide du paramètre desk agenda", "other": "l'agenda du bureau"},
  {"id": "desk.param.title", "description": "Aide du paramètre desk title", "other": "le titre de l'évènement"},
+ {"id": "desk.param.author", "description": "Aide du paramètre desk author", "other": "l'auteur que signe l'opérateur"},
  {"id": "desk.param.from", "description": "Aide du paramètre desk from", "other": "le début de l'évènement"},
  {"id": "desk.param.to", "description": "Aide du paramètre desk to", "other": "la fin de l'évènement"},
  {"id": "desk.param.zone", "description": "Aide du paramètre desk zone", "other": "le fuseau horaire de l'évènement"},

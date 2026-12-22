@@ -4935,13 +4935,13 @@ connector-exposure	desk log	core=true
 node	desk proposals	read_only=true	access=-	reach=all=false own=true other=false	params=
 decide	desk proposals	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 connector-exposure	desk proposals	core=false
-node	desk propose-put	read_only=false	access=-	reach=all=false own=true other=false	params=account,agenda,title,from,to,zone,author
+node	desk propose-put	read_only=false	access=-	reach=all=false own=true other=false	params=account,agenda,title*,from,to,zone,author
 decide	desk propose-put	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 connector-exposure	desk propose-put	core=true
 node	desk prune	read_only=false	access=-	reach=all=false own=true other=false	params=session,gone
 decide	desk prune	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 connector-exposure	desk prune	core=false
-node	desk put	read_only=false	access=connexion/écrire	reach=all=false own=true other=false	params=account,agenda,title,from,to,zone,author
+node	desk put	read_only=false	access=connexion/écrire	reach=all=false own=true other=false	params=account,agenda,title*,from,to,zone,author
 decide	desk put	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 connector-exposure	desk put	core=false
 node	desk remove	read_only=false	access=-	reach=all=false own=true other=false	params=desk

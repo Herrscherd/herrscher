@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -74,16 +75,23 @@ func unreachableTarget(t *testing.T) string {
 
 func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 	cases := []struct {
-		name   string
-		setup  func(t *testing.T) (target, hostKey string)
-		failed string
-		code   contracts.Code
+		name           string
+		setup          func(t *testing.T) (target, hostKey string)
+		blockKnownHost bool
+		failed         string
+		code           contracts.Code
 	}{
 		{
 			name:   "validate",
 			setup:  func(*testing.T) (string, string) { return "-oProxyCommand=x", "" },
 			failed: addStepValidate,
 			code:   contracts.CodeInvalidValue,
+		},
+		{
+			name:   "validate without ssh target",
+			setup:  func(*testing.T) (string, string) { return "", "" },
+			failed: addStepValidate,
+			code:   contracts.CodeSettingMissing,
 		},
 		{
 			name: "reach",
@@ -101,27 +109,36 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 				return startTestSSHD(t).target(t), "SHA256:not-the-host-key"
 			},
 			failed: addStepKey,
-			code:   contracts.CodeInvalidValue,
+			code:   contracts.CodeHostKeyRefused,
+		},
+		{
+			name: "known-hosts",
+			setup: func(t *testing.T) (string, string) {
+				t.Helper()
+				return matchingTarget(t, startTestSSHD(t))
+			},
+			blockKnownHost: true,
+			failed:         addStepKnownHosts,
+			code:           contracts.CodeHostKeyStoreFailed,
 		},
 		{
 			name: "provision",
 			setup: func(t *testing.T) (string, string) {
 				t.Helper()
-				target := startTestSSHD(t).target(t)
-				key, err := runner.ScanHostKey(t.Context(), target, nil)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return target, key.Fingerprint
+				return matchingTarget(t, startTestSSHD(t))
 			},
 			failed: addStepProvision,
-			code:   contracts.CodeUnexpected,
+			code:   contracts.CodeHostProvisionFailed,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			target, hostKey := tc.setup(t)
-			st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+			statePath := filepath.Join(t.TempDir(), "state.json")
+			if tc.blockKnownHost {
+				blockKnownHostsDir(t, statePath)
+			}
+			st := state.NewState(statePath)
 			outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("build1", target, hostKey))
 			if err == nil {
 				t.Fatal("the add must stop with a refusal")
@@ -131,6 +148,73 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 			}
 			assertStoppedAt(t, outcome, tc.failed, tc.code)
 		})
+	}
+}
+
+func matchingTarget(t *testing.T, server *testSSHD) (string, string) {
+	t.Helper()
+	target := server.target(t)
+	key, err := runner.ScanHostKey(t.Context(), target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return target, key.Fingerprint
+}
+
+func blockKnownHostsDir(t *testing.T, statePath string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(filepath.Dir(statePath), "known_hosts"), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHostAddRefusesAHostThatExists(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
+		t.Fatal(err)
+	}
+	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("build1", "me@build1", ""))
+	if err == nil {
+		t.Fatal("adding a host that exists must stop with a refusal")
+	}
+	outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
+	assertStoppedAt(t, outcome, addStepValidate, contracts.CodeHostExists)
+}
+
+func TestRegisterAddedRecordsTheHost(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	pin := st.KnownHostsFile("build1")
+	if err := registerAdded(st, state.Host{Name: "build1", SSH: "me@build1", KnownHosts: pin}, pin); err != nil {
+		t.Fatalf("registering a new host: %v", err)
+	}
+	if _, ok := st.FindHost("build1"); !ok {
+		t.Fatal("the registered host must be in the state")
+	}
+}
+
+func TestRegisterAddedRemovesThePinWhenTheRegistryCannotSave(t *testing.T) {
+	st := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(string, []byte, os.FileMode) error {
+		return errors.New("no space left on device")
+	})
+	pin := st.KnownHostsFile("build1")
+	if err := os.WriteFile(pin, []byte("pinned\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := registerAdded(st, state.Host{Name: "build1", SSH: "me@build1", KnownHosts: pin}, pin)
+	if code := contracts.NoticeOf(err).Code; code != contracts.CodeHostRegisterFailed {
+		t.Fatalf("code = %v, want %v (err: %v)", code, contracts.CodeHostRegisterFailed, err)
+	}
+	if _, statErr := os.Stat(pin); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("the pinned key of an unregistered host must be removed, stat: %v", statErr)
+	}
+}
+
+func assertEveryStepDone(t *testing.T, outcome addOutcome) {
+	t.Helper()
+	for _, step := range outcome.Entries {
+		if step.State != cli.StepDone {
+			t.Fatalf("step %s must be done, got %+v", step.Name, outcome.Entries)
+		}
 	}
 }
 
@@ -163,7 +247,7 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 	if decodeErr := json.Unmarshal([]byte(partial.PartialOutput()), &decoded); decodeErr != nil {
 		t.Fatalf("the partial output must be the step report, got %q: %v", partial.PartialOutput(), decodeErr)
 	}
-	if len(decoded.Steps) != 5 || decoded.Steps[0].State != string(cli.StepDone) || decoded.Steps[1].Step != addStepReach || decoded.Steps[1].State != string(cli.StepFailed) {
+	if len(decoded.Steps) != 6 || decoded.Steps[0].State != string(cli.StepDone) || decoded.Steps[1].Step != addStepReach || decoded.Steps[1].State != string(cli.StepFailed) {
 		t.Fatalf("the report must show validation done and reach failed, got %+v", decoded.Steps)
 	}
 	if decoded.Refusal == nil || decoded.Refusal.Code != contracts.CodeHealthUnreachable.Key() {
@@ -181,8 +265,35 @@ func TestHostAddStoppedInTextKeepsTheStepReport(t *testing.T) {
 	if !ok {
 		t.Fatalf("a stopped add must carry its step report, got %v", err)
 	}
-	want := "- validation: done\n- reaching the host over ssh: failed\n- host key: skipped\n- provisioning: skipped\n- registration: skipped\nstopped at step: reaching the host over ssh"
+	want := "- validation: done\n- reaching the host over ssh: failed\n- host key: skipped\n- known_hosts file: skipped\n- provisioning: skipped\n- registration: skipped\nstopped at step: reaching the host over ssh"
 	if got := report.PartialOutput(); got != want {
 		t.Fatalf("text report:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestHostAddLeavesTheRegisteredHostsPinAlone(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
+		t.Fatal(err)
+	}
+	final := st.KnownHostsFile("build1")
+	if err := os.MkdirAll(filepath.Dir(final), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(final, []byte("first pin\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("build1", "me@second", ""))
+	if err == nil {
+		t.Fatal("a second add of a taken name must stop with a refusal")
+	}
+	outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
+	assertStoppedAt(t, outcome, addStepValidate, contracts.CodeHostExists)
+	data, readErr := os.ReadFile(final)
+	if readErr != nil || string(data) != "first pin\n" {
+		t.Fatalf("the registered host's pin must survive a refused add, got %q (%v)", data, readErr)
+	}
+	if kept, _ := st.FindHost("build1"); kept.SSH != "me@first" {
+		t.Fatalf("the refused add must not touch the record, got %+v", kept)
 	}
 }

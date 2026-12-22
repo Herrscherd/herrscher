@@ -36,7 +36,7 @@ func (e *hostNeedsSSHError) Error() string {
 }
 
 func (e *hostNeedsSSHError) Notice() contracts.Notice {
-	return fieldRefusalError{field: paramSSH, value: e.Name}.Notice()
+	return contracts.Notice{Code: contracts.CodeSettingMissing, Args: []contracts.Arg{contracts.Text("Settings", paramSSH)}}
 }
 
 type hostWorkspaceError struct {
@@ -61,7 +61,7 @@ func (e *hostExistsError) Error() string {
 }
 
 func (e *hostExistsError) Notice() contracts.Notice {
-	return fieldRefusalError{field: paramName, value: e.Name}.Notice()
+	return contracts.Notice{Code: contracts.CodeHostExists, Args: []contracts.Arg{contracts.Text("Name", e.Name)}}
 }
 
 type hostNotProvisionedError struct {

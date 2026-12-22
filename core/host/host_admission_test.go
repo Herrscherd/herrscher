@@ -98,38 +98,6 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 	}
 }
 
-func TestCommitHostLeavesTheRegisteredHostsPinAlone(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
-		t.Fatal(err)
-	}
-	final := st.KnownHostsFile("build1")
-	if err := os.MkdirAll(filepath.Dir(final), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(final, []byte("first pin\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	staged, err := runner.StagePinHostKey(final, runner.HostKey{Line: "build1 ssh-ed25519 AAAA", Fingerprint: "SHA256:second"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = commitHost(st, state.Host{AllProjects: true, Name: "build1", SSH: "me@second", Workspace: "/srv/work", KnownHosts: final}, staged)
-	if !errors.Is(err, state.ErrHostExists) {
-		t.Fatalf("a second add of a taken name must be refused, got %v", err)
-	}
-	data, readErr := os.ReadFile(final)
-	if readErr != nil || string(data) != "first pin\n" {
-		t.Fatalf("the registered host's pin must survive a refused add, got %q (%v)", data, readErr)
-	}
-	if _, statErr := os.Stat(staged.Path()); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("the refused add must remove its own staged pin, stat: %v", statErr)
-	}
-	if kept, _ := st.FindHost("build1"); kept.SSH != "me@first" {
-		t.Fatalf("the refused add must not touch the record, got %+v", kept)
-	}
-}
-
 func TestEnsureProjectRefusesASessionWithNoProjectOnAListedHost(t *testing.T) {
 	listed := state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Projects: []string{"app"}}
 	p := placerWith(t, listed, "")
@@ -309,23 +277,4 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 
 func stagingBeside(path, suffix string) string {
 	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+"."+suffix)
-}
-
-func TestCommitHostRemovesTheHostWhenItsPinCannotBeCommitted(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	final := st.KnownHostsFile("build1")
-	staged, err := runner.StagePinHostKey(final, runner.HostKey{Line: "build1 ssh-ed25519 AAAA", Fingerprint: "SHA256:second"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if removeErr := os.RemoveAll(filepath.Dir(final)); removeErr != nil {
-		t.Fatal(removeErr)
-	}
-	err = commitHost(st, state.Host{AllProjects: true, Name: "build1", SSH: "me@second", Workspace: "/srv/work", KnownHosts: final}, staged)
-	if err == nil {
-		t.Fatal("a pin that cannot be committed must fail the add")
-	}
-	if _, ok := st.FindHost("build1"); ok {
-		t.Fatal("the host must leave the store when its pin is not committed")
-	}
 }

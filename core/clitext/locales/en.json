@@ -8513,6 +8513,11 @@
     "other": "host key"
   },
   {
+    "id": "cli.host.add.step.known_hosts",
+    "description": "Label of the step that saves the pinned host key to the known_hosts file during host add: cli.host.add.step.known_hosts",
+    "other": "known_hosts file"
+  },
+  {
     "id": "cli.host.add.step.provision",
     "description": "Label of the provisioning step of host add: cli.host.add.step.provision",
     "other": "provisioning"

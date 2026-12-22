@@ -128,8 +128,8 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"validate", "reach", "key", "provision", "register"}
-	wantState := []string{"done", "done", "done", "skipped", "skipped"}
+	want := []string{"validate", "reach", "key", "known-hosts", "provision", "register"}
+	wantState := []string{"done", "done", "done", "skipped", "skipped", "skipped"}
 	if decoded.Registered || len(decoded.Steps) != len(want) {
 		t.Fatalf("the outcome must carry its registration and all steps, got %+v", decoded)
 	}

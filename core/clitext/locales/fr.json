@@ -8498,6 +8498,11 @@
     "other": "clé d'hôte"
   },
   {
+    "id": "cli.host.add.step.known_hosts",
+    "description": "Label of the step that saves the pinned host key to the known_hosts file during host add: cli.host.add.step.known_hosts",
+    "other": "fichier known_hosts"
+  },
+  {
     "id": "cli.host.add.step.provision",
     "description": "Label of the provisioning step of host add: cli.host.add.step.provision",
     "other": "provisionnement"

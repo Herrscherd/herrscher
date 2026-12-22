@@ -19,15 +19,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
-	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
-	addStepValidate  = "validate"
-	addStepReach     = "reach"
-	addStepKey       = "key"
-	addStepProvision = "provision"
-	addStepRegister  = "register"
+	addStepValidate   = "validate"
+	addStepReach      = "reach"
+	addStepKey        = "key"
+	addStepKnownHosts = "known-hosts"
+	addStepProvision  = "provision"
+	addStepRegister   = "register"
 )
 
 type addOutcome struct {
@@ -51,6 +51,7 @@ func newAddOutcome(host state.Host) addOutcome {
 			cli.NewStep(addStepValidate, clitext.HostAddStepValidate),
 			cli.NewStep(addStepReach, clitext.HostAddStepReach),
 			cli.NewStep(addStepKey, clitext.HostAddStepKey),
+			cli.NewStep(addStepKnownHosts, clitext.HostAddStepKnownHosts),
 			cli.NewStep(addStepProvision, clitext.HostAddStepProvision),
 			cli.NewStep(addStepRegister, clitext.HostAddStepRegister),
 		),
@@ -114,7 +115,7 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}
 	outcome.Pass(addStepReach)
 	if strengthErr := runner.CheckHostKeyStrength(ctx, key); strengthErr != nil {
-		return strengthErr
+		return hostStepFailure(contracts.CodeHostKeyRefused, host.Name, strengthErr)
 	}
 	outcome.Fingerprint, outcome.key = key.Fingerprint, key
 	given := strings.TrimSpace(input.Get(paramHostKey))
@@ -123,28 +124,22 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 		return nil
 	}
 	if keyErr := checkGivenKey(given, key); keyErr != nil {
-		return fieldRefusalError{field: paramHostKey, value: given, cause: keyErr}
-	}
-	final := hostState.KnownHostsFile(host.Name)
-	staged, err := runner.StagePinHostKey(final, key)
-	if err != nil {
-		return err
+		return hostStepFailure(contracts.CodeHostKeyRefused, host.Name, keyErr)
 	}
 	outcome.Pass(addStepKey)
-	host.HostKey, host.KnownHosts = key.Fingerprint, staged.Path()
-	run, err := runnerFor(messages, lang, warn, layout, *host)
-	if err != nil {
-		staged.Abort()
-		return err
+	final := hostState.KnownHostsFile(host.Name)
+	if err := pinHostKey(final, key); err != nil {
+		return knownHostsStepFailure(final, err)
 	}
-	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, *host, hostState.SourceDir())
+	outcome.Pass(addStepKnownHosts)
+	host.HostKey, host.KnownHosts = key.Fingerprint, final
+	provisioned, err := provisionAdded(ctx, messages, cliMessages, lang, warn, layout, *host, hostState.SourceDir())
 	if err != nil {
-		staged.Abort()
-		return err
+		return unpinAfter(final, err)
 	}
 	outcome.Pass(addStepProvision)
 	provisioned.KnownHosts = final
-	if err := commitHost(hostState, provisioned, staged); err != nil {
+	if err := registerAdded(hostState, provisioned, final); err != nil {
 		return err
 	}
 	outcome.Pass(addStepRegister)
@@ -152,18 +147,40 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	return nil
 }
 
-func commitHost(store *state.State, host state.Host, staged *atomicfile.Staged) error {
-	defer staged.Abort()
-	if err := store.AddHost(host); err != nil {
+func pinHostKey(path string, key runner.HostKey) error {
+	staged, err := runner.StagePinHostKey(path, key)
+	if err != nil {
 		return err
 	}
-	if err := staged.Commit(); err != nil {
-		if _, removeErr := store.RemoveHost(host.Name); removeErr != nil {
-			return errors.Join(err, removeErr)
-		}
-		return err
+	defer staged.Abort()
+	return staged.Commit()
+}
+
+func registerAdded(hostState *state.State, host state.Host, pin string) error {
+	if err := hostState.AddHost(host); err != nil {
+		return unpinAfter(pin, hostStepFailure(contracts.CodeHostRegisterFailed, host.Name, err))
 	}
 	return nil
+}
+
+func unpinAfter(path string, cause error) error {
+	removeErr := os.Remove(path)
+	if removeErr == nil || errors.Is(removeErr, os.ErrNotExist) {
+		return cause
+	}
+	return errors.Join(cause, removeErr)
+}
+
+func provisionAdded(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host, src string) (state.Host, error) {
+	run, err := runnerFor(messages, lang, warn, layout, host)
+	if err != nil {
+		return host, hostStepFailure(contracts.CodeHostProvisionFailed, host.Name, err)
+	}
+	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, src)
+	if err != nil {
+		return host, hostStepFailure(contracts.CodeHostProvisionFailed, host.Name, err)
+	}
+	return provisioned, nil
 }
 
 func checkNewHost(hostState *state.State, host state.Host) error {

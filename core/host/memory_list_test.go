@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -146,6 +147,38 @@ func TestMemoryListTitleFallsBackToAnExcerptAndCarriesTheLastSeenDate(t *testing
 	}
 	if reply.Memories[0].Date != "2026-12-20" {
 		t.Fatalf("date = %q, want the last seen date", reply.Memories[0].Date)
+	}
+}
+
+func TestMemoryListCarriesTheRecallsAndTheLastRecallDateOfEachMemory(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
+		"projects/shop/api":  {Key: "projects/shop/api", Kind: contracts.KindProject, Title: "api"},
+		"projects/shop/docs": {Key: "projects/shop/docs", Kind: contracts.KindProject, Title: "docs"},
+	}})
+	st := governedMemoryState(t)
+	raw := `{"memories":{"projects/shop/api":{"recalls":3,"last":"2026-12-21T08:00:00Z"}},"turns":[]}`
+	if err := os.WriteFile(memoryRecallsPath(statePathOf(st)), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reply := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, nil)
+	byID := make(map[string]memoryRow, len(reply.Memories))
+	for _, row := range reply.Memories {
+		byID[row.ID] = row
+	}
+	if api := byID["projects/shop/api"]; api.Recalls != 3 || api.LastRecalledAt != "2026-12-21T08:00:00Z" {
+		t.Fatalf("recalled memory = %+v, want 3 recalls and the last recall date", api)
+	}
+	if docs := byID["projects/shop/docs"]; docs.Recalls != 0 || docs.LastRecalledAt != "" {
+		t.Fatalf("never recalled memory = %+v, want 0 recalls and no date", docs)
+	}
+	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	res, err := memoryListRun(newHostMessages(), st)(ctx, contracts.Input{Args: nil, JSON: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := res.Data().(string)
+	if strings.Count(encoded, `"lastRecalledAt"`) != 1 || !strings.Contains(encoded, `"recalls":0`) {
+		t.Fatalf("memory list JSON = %s, want the date only on the recalled memory and recalls 0 on the other", encoded)
 	}
 }
 

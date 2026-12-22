@@ -54,53 +54,47 @@ type followResult struct {
 	Warning   string            `json:"warning,omitempty"`
 }
 
-func sessionFollowVerb(store *state.State, sessions *sessionTable, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "follow").
-		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionFollow).
+func sessionFollowLeaf(name func(string) contracts.Name, store *state.State, sessions *sessionTable, lang languageSource) contracts.LeafNode {
+	return contracts.Leaf(name("follow"), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		req, err := followRequestOf(store, input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return sessions.follow(ctx, store, req, lang)
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 		ValueParam(paramFollowMode, clitext.CmdParamSessionFollowMode, false).
-		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			req, err := followRequestOf(store, input)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			return sessions.follow(ctx, store, req, lang)
-		})
+		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false)
 }
 
-func sessionUnfollowVerb(store *state.State, sessions *sessionTable, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "unfollow").
-		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionUnfollow).
+func sessionUnfollowLeaf(name func(string) contracts.Name, store *state.State, sessions *sessionTable, lang languageSource) contracts.LeafNode {
+	return contracts.Leaf(name("unfollow"), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		kind, err := knownGateway(input.Get(paramGateway))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		name := SessionSlug(input.Get(paramName))
+		if linkErr := requireLinkedSession(store, name); linkErr != nil {
+			return contracts.Result{}, linkErr
+		}
+		unlock := sessions.lockFollow(name)
+		defer unlock()
+		sess, _ := store.FindSession(name)
+		opened := sess.OpenedSalons()
+		released, err := store.UnfollowSessionGateway(name, kind)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if !released {
+			return contracts.Result{}, errFollowUnbound
+		}
+		warning := sessions.archiveSalons(ctx, map[string]string{kind: opened[kind]}, lang())
+		live := sessions.Rebind(store, name)
+		return followReply(store, name, followResult{Session: name, Gateway: kind, Warning: warning}, live)
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			kind, err := knownGateway(input.Get(paramGateway))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			name := SessionSlug(input.Get(paramName))
-			if linkErr := requireLinkedSession(store, name); linkErr != nil {
-				return contracts.Result{}, linkErr
-			}
-			unlock := sessions.lockFollow(name)
-			defer unlock()
-			sess, _ := store.FindSession(name)
-			opened := sess.OpenedSalons()
-			released, err := store.UnfollowSessionGateway(name, kind)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if !released {
-				return contracts.Result{}, errFollowUnbound
-			}
-			warning := sessions.archiveSalons(ctx, map[string]string{kind: opened[kind]}, lang())
-			live := sessions.Rebind(store, name)
-			return followReply(store, name, followResult{Session: name, Gateway: kind, Warning: warning}, live)
-		})
+		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true)
 }
 
 func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, name, kind string) (string, error) {

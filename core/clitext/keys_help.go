@@ -25,24 +25,17 @@ const (
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
 	CmdHelpSessionContext                 = "cli.help.cmd.session.context"
 	CmdHelpSessionGetMode                 = "cli.help.cmd.session.get_mode"
-	CmdHelpSessionHandoff                 = "cli.help.cmd.session.handoff"
 	CmdHelpSessionInfo                    = "cli.help.cmd.session.info"
 	CmdHelpSessionList                    = "cli.help.cmd.session.list"
 	CmdHelpSessionLog                     = "cli.help.cmd.session.log"
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
-	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
-	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
-	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
 	CmdHelpSessionAdoptSalon              = "cli.help.cmd.session.adopt_salon"
 	CmdParamSessionAdoptSalon             = "cli.help.param.session.adopt-salon.salon"
 	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
-	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"
-	CmdHelpSessionSeen                    = "cli.help.cmd.session.seen"
-	CmdHelpSessionSend                    = "cli.help.cmd.session.send"
 	CmdHelpSessionWho                     = "cli.help.cmd.session.who"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
 	CmdParamAgentCreateCmd                = "cli.help.param.agent.create.cmd"
@@ -201,25 +194,18 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionAccounts:                               nil,
 		CmdHelpSessionContext:                                nil,
 		CmdHelpSessionGetMode:                                nil,
-		CmdHelpSessionHandoff:                                nil,
 		CmdHelpSessionInfo:                                   nil,
 		CmdHelpSessionList:                                   nil,
 		CmdHelpSessionLog:                                    nil,
 		CmdHelpSessionOverview:                               nil,
-		CmdHelpSessionPick:                                   nil,
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
 		CmdHelpSessionScrollback:                             nil,
-		CmdHelpSessionFollow:                                 nil,
-		CmdHelpSessionUnfollow:                               nil,
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,
 		CmdParamSessionFollowLevel:                           nil,
 		CmdHelpSessionAdoptSalon:                             nil,
 		CmdParamSessionAdoptSalon:                            nil,
 		CmdHelpSessionHistory:                                nil,
-		CmdHelpSessionSeed:                                   nil,
-		CmdHelpSessionSeen:                                   nil,
-		CmdHelpSessionSend:                                   nil,
 		CommandHelpKey([]string{sessionWord, "set-account"}): nil,
 		CommandHelpKey([]string{sessionWord, "set-budget"}):  nil,
 		CommandHelpKey([]string{sessionWord, "set-compact"}): nil,

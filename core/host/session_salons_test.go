@@ -81,7 +81,7 @@ func salonsOf(t *testing.T, table *sessionTable) *fakeSalons {
 
 func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
+	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	for range 2 {
 		if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
 			t.Fatal(err)
@@ -99,7 +99,7 @@ func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
 func TestFollowBindsNothingWhenNoSalonCanBeOpened(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	table.salons = &fakeSalons{err: errors.New("no channel")}
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err == nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err == nil {
 		t.Fatal("follow whose salon cannot be opened succeeded")
 	}
 	if got := sessionOf(t, st).Gateways; len(got) != 0 {
@@ -110,17 +110,17 @@ func TestFollowBindsNothingWhenNoSalonCanBeOpened(t *testing.T) {
 func TestFollowRefusesWithoutAnySalonOpener(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	table.salons = nil
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowSalon) {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowSalon) {
 		t.Fatalf("follow without a salon opener = %v, want %v", err, errFollowSalon)
 	}
 }
 
 func TestUnfollowDropsTheSalonOfTheReleasedGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if got := sessionOf(t, st).Salons; len(got) != 0 {
@@ -150,7 +150,7 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 
 	refuseSaves.Store(true)
 	args := followArgs(map[string]string{paramFollowMode: followTransfer})
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), args); !errors.Is(err, errSaveRefused) {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), args); !errors.Is(err, errSaveRefused) {
 		t.Fatalf("a refused save returned %v, want the save failure", err)
 	}
 	salons := salonsOf(t, table)

@@ -244,7 +244,7 @@ race_tests_in_shards() {
 		xargs -d '\n' -P "$workers" -n 1 bash -c 'race_batch "$@"' race_batch "$dir" "$binary"
 }
 
-whole_repository_readers=(./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
+whole_repository_readers=(./core/internal/keyguard/ ./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
 full_run_triggers='^(go\.mod|go\.sum|scripts/|\.golangci\.yml$)'
 files_read_by_tests=(plugins.go:./manage/ core/:./ e2e/:./ internal/:./ manage/:./ platformtext/:./ plugins/:./ tools/:./)
 

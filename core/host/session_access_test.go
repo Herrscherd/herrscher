@@ -221,15 +221,25 @@ func sessionVerbRegistry(t *testing.T) *cli.Registry {
 
 func TestSessionCreateNeedsWriteAccessLikeFollow(t *testing.T) {
 	cmds := sessionVerbRegistry(t).Commands()
-	levelOf := func(verb string) contracts.Level {
-		t.Helper()
-		index := slices.IndexFunc(cmds, func(cmd contracts.Cmd) bool { return strings.Join(cmd.Path, " ") == verb })
-		if index < 0 {
-			t.Fatalf("%q is not declared", verb)
-		}
-		return cmds[index].Access.Level
-	}
-	if create, follow := levelOf("session create"), levelOf("session follow"); create != contracts.LevelWrite || create != follow {
+	if create, follow := levelOfSessionVerb(t, cmds, "session create"), levelOfSessionVerb(t, cmds, "session follow"); create != contracts.LevelWrite || create != follow {
 		t.Fatalf("session create needs %v, want write access like session follow (%v)", create, follow)
 	}
+}
+
+func TestFollowAndUnfollowNeedWriteAccessToTheSession(t *testing.T) {
+	cmds := sessionVerbRegistry(t).Commands()
+	for _, verb := range []string{"session follow", "session unfollow"} {
+		if level := levelOfSessionVerb(t, cmds, verb); level != contracts.LevelWrite {
+			t.Fatalf("%s needs %v, want write access", verb, level)
+		}
+	}
+}
+
+func levelOfSessionVerb(t *testing.T, cmds []contracts.Cmd, verb string) contracts.Level {
+	t.Helper()
+	index := slices.IndexFunc(cmds, func(cmd contracts.Cmd) bool { return strings.Join(cmd.Path, " ") == verb })
+	if index < 0 {
+		t.Fatalf("%q is not declared", verb)
+	}
+	return cmds[index].Access.Level
 }

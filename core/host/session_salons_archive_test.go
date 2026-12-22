@@ -18,10 +18,10 @@ const followTargetKind = "followtarget"
 
 func followThenUnfollow(t *testing.T, st *state.State, table *sessionTable) {
 	t.Helper()
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -40,7 +40,7 @@ func TestUnfollowKeepsAnAdoptedSalon(t *testing.T) {
 	if _, err := st.AdoptSessionGateway("alpha", followProbeKind, followLevelAll, "ADOPTED"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if got := salonsOf(t, table).discarded; len(got) != 0 {
@@ -54,11 +54,11 @@ func TestTransferArchivesTheSalonsItDrops(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followTargetKind, Category: contracts.CategoryGateway}})
 	table.gateways = append(table.gateways, kindedDep(followTargetKind))
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	transfer := followArgs(map[string]string{paramGateway: followTargetKind, paramFollowMode: followTransfer})
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), transfer); err != nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), transfer); err != nil {
 		t.Fatal(err)
 	}
 	salons := salonsOf(t, table)
@@ -78,7 +78,7 @@ func TestConcurrentFollowsOpenOneSalon(t *testing.T) {
 			}
 		}
 	}
-	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
+	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for range 2 {
@@ -101,7 +101,7 @@ func TestConcurrentFollowsOpenOneSalon(t *testing.T) {
 func TestUnfollowThenFollowSendsNothingToTheOldSalon(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	followThenUnfollow(t, st, table)
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	salons := salonsOf(t, table)
@@ -116,11 +116,11 @@ func TestUnfollowThenFollowSendsNothingToTheOldSalon(t *testing.T) {
 func TestSalonArchiveFailureIsSaidInTheReply(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	table.cliMessages = clitext.NewMessages()
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	salonsOf(t, table).discardErr = errors.New("archive refused")
-	result, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil))
+	result, err := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestFollowOfAVanishedSessionArchivesItsSalonAndRefuses(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil))
+	_, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil))
 	var notFound *NotFoundError
 	if !errors.As(err, &notFound) {
 		t.Fatalf("follow of a vanished session = %v, want a NotFoundError", err)
@@ -180,7 +180,7 @@ func TestAdoptedSalonIsNotArchivedOnUnfollow(t *testing.T) {
 	if got := sessionOf(t, st).Salons[followProbeKind]; got != "ADOPTED" {
 		t.Fatalf("adopt bound salon %q, want ADOPTED", got)
 	}
-	if _, err := mustCmd(sessionUnfollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
+	if _, err := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range salonsOf(t, table).discarded {

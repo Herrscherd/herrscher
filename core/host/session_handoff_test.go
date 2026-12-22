@@ -68,7 +68,7 @@ func fixedClock() func() time.Time {
 }
 
 func runHandoff(ctx context.Context, deps handoffDeps, args map[string]string) (string, error) {
-	return cli.Plain(mustCmd(sessionHandoffVerb(deps)).Run(ctx, contracts.Input{Args: args}))
+	return cli.Plain(sessionLeafFor(verbHandoff, sessionHandoffLeaf(testSessionLeafNames(), deps)).Run(ctx, contracts.Input{Args: args}))
 }
 
 func TestHandoffSendsTheBriefAsTheFirstMessageOfTheNewSession(t *testing.T) {
@@ -433,7 +433,7 @@ func TestAgentReceivesTheHandoffCapability(t *testing.T) {
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
 	}
-	specs := agentVerbs(sessionSpecs, specVerbs(sessionSpecs, nil), nil)
+	specs := agentVerbs(sessionSpecs, mountedSessionVerbOf(t, specVerbs(sessionSpecs, nil), verbHandoff), nil)
 	summary := CapabilitySummary(specs)
 	if !strings.Contains(summary, "session: handoff") {
 		t.Fatalf("the agent must see session handoff in its native capabilities, got %q", summary)
@@ -577,7 +577,7 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 		t.Fatalf("retry command = %q, want %q", cmd, want)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(sessionHandoffVerb(fakeHandoff(&handoffRecord{}, fixedClock(), "alpha")))); err != nil {
+	if err := mountSessionFamily(reg, sessionHandoffLeaf(testSessionLeafNames(), fakeHandoff(&handoffRecord{}, fixedClock(), "alpha"))); err != nil {
 		t.Fatal(err)
 	}
 	tokens := strings.Fields(strings.TrimSuffix(cmd, ` --account ""`))[1:]
@@ -668,10 +668,8 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err := reg.Add(create); err != nil {
 		t.Fatal(err)
 	}
-	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
+	leaf := sessionHandoffCmd(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
+	cmd := sessionLeafFor(verbHandoff, leaf)
 	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
 	if _, err := cli.Plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {
 		t.Fatal(err)

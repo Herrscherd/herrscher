@@ -55,7 +55,7 @@ func followReplyOf(t *testing.T, result contracts.Result) followResult {
 
 func TestFollowRefusesAnUnknownModeLevelOrGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
+	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	cases := []struct {
 		name      string
 		overrides map[string]string
@@ -85,14 +85,14 @@ func TestFollowRefusesASessionLinkedToNoPerson(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followProbeKind, Category: contracts.CategoryGateway}})
 
-	if _, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowUnlinked) {
+	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowUnlinked) {
 		t.Fatalf("follow of a session linked to no person = %v, want %v", err, errFollowUnlinked)
 	}
 }
 
 func TestFollowReportsTheTypedNotifyLevelOfEachGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
+	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	if _, err := cmd.Run(context.Background(), followArgs(map[string]string{paramFollowLvl: followAgreement})); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestFollowReportsTheTypedNotifyLevelOfEachGateway(t *testing.T) {
 
 func TestFollowReportsWhenItAppliesLiveOrAtTheNextStart(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	reply, err := mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil))
+	reply, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestFollowReportsWhenItAppliesLiveOrAtTheNextStart(t *testing.T) {
 	}
 
 	st, table = followVerbFixture(t, true, nil)
-	reply, err = mustCmd(sessionFollowVerb(st, table, followLanguage)).Run(context.Background(), followArgs(nil))
+	reply, err = sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,24 +131,15 @@ func TestFollowReportsWhenItAppliesLiveOrAtTheNextStart(t *testing.T) {
 
 func TestUnfollowRefusesAGatewayThatDoesNotFollowTheSession(t *testing.T) {
 	st, table := followVerbFixture(t, false, []string{"chat"})
-	cmd := mustCmd(sessionUnfollowVerb(st, table, followLanguage))
+	cmd := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	if _, err := cmd.Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowUnbound) {
 		t.Fatalf("unfollow of an unbound gateway = %v, want %v", err, errFollowUnbound)
 	}
 }
 
-func TestFollowAndUnfollowNeedWriteAccessToTheSession(t *testing.T) {
-	st, table := followVerbFixture(t, false, nil)
-	for _, cmd := range []contracts.Cmd{mustCmd(sessionFollowVerb(st, table, followLanguage)), mustCmd(sessionUnfollowVerb(st, table, followLanguage))} {
-		if cmd.Access.Level != contracts.LevelWrite {
-			t.Fatalf("%v needs %v, want write access", cmd.Path, cmd.Access.Level)
-		}
-	}
-}
-
 func TestFollowWorksOnASessionWithoutAgent(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	cmd := mustCmd(sessionFollowVerb(st, table, followLanguage))
+	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatalf("follow of a session without agent: %v", err)
 	}

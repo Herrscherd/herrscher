@@ -35,3 +35,12 @@ func TestAStewardsSessionLifecycleLeavesAreAnnouncedUnderTheirCaller(t *testing.
 		}
 	}
 }
+
+func TestAnAgentIsRefusedACloseOfAnotherSessionOutsideItsSubtree(t *testing.T) {
+	reg := productionRegistry(t)
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
+	h := authzHubOver(t, st, reg)
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"session", "close", "--name", "release"}); err == nil {
+		t.Fatal("an agent closed a session outside its subtree through the hub")
+	}
+}

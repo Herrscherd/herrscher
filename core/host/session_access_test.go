@@ -235,6 +235,17 @@ func TestFollowAndUnfollowNeedWriteAccessToTheSession(t *testing.T) {
 	}
 }
 
+func TestAdoptSalonRefusesAMember(t *testing.T) {
+	reg := sessionVerbRegistry(t)
+	member := authz.Human(authz.RoleMember)
+	req := authz.RequestOf(reg.Index().Verb([]string{nsSession, "adopt-salon"}))
+	req.Principal = sessionDecisionPrincipal(member)
+	req.Access = reg.AccessOf([]string{nsSession, "adopt-salon"})
+	if ok, _ := authz.Decide(req, member); ok {
+		t.Fatal("a member may adopt a salon, want refusal like follow")
+	}
+}
+
 func levelOfSessionVerb(t *testing.T, cmds []contracts.Cmd, verb string) contracts.Level {
 	t.Helper()
 	index := slices.IndexFunc(cmds, func(cmd contracts.Cmd) bool { return strings.Join(cmd.Path, " ") == verb })

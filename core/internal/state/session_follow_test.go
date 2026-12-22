@@ -1,8 +1,11 @@
 package state
 
 import (
+	"errors"
 	"maps"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -142,5 +145,49 @@ func TestUnfollowDropsTheSalonOfTheKindItReleases(t *testing.T) {
 	sess, _ := st.FindSession("alpha")
 	if _, kept := sess.Salons["chat"]; kept || sess.Salons["relay"] != "S2" {
 		t.Fatalf("unfollow left salons %v, want only relay", sess.Salons)
+	}
+}
+
+func TestAdoptOrFollowRefusesAChannelAnotherSessionHolds(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", ChannelID: "C-alpha"}, Session{Name: "beta"})
+	if _, err := st.AdoptSessionGateway("beta", "relay", followAll, "C-alpha"); !errors.Is(err, ErrSalonInUse) {
+		t.Fatalf("adopt of alpha's channel by beta = %v, want ErrSalonInUse", err)
+	}
+	if _, err := st.AdoptSessionGateway("alpha", "relay", followAll, "C-alpha"); !errors.Is(err, ErrSalonInUse) {
+		t.Fatalf("adopt of its own channel by alpha = %v, want ErrSalonInUse", err)
+	}
+	if _, err := st.FollowSessionGateway("beta", "relay", followAll, "C-alpha", false); !errors.Is(err, ErrSalonInUse) {
+		t.Fatalf("follow onto alpha's channel by beta = %v, want ErrSalonInUse", err)
+	}
+	if sess, _ := st.FindSession("beta"); len(sess.Gateways) != 0 {
+		t.Fatalf("a refused link left gateways %v on beta", sess.Gateways)
+	}
+}
+
+func TestConcurrentAdoptionsOfOneSalonLetOneWin(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha"}, Session{Name: "beta"})
+	var wins atomic.Int32
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for _, name := range []string{"alpha", "beta"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := st.AdoptSessionGateway(name, "relay", followAll, "S1")
+			switch {
+			case err == nil:
+				wins.Add(1)
+			case !errors.Is(err, ErrSalonInUse):
+				t.Errorf("adopt by %s = %v, want nil or ErrSalonInUse", name, err)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if wins.Load() != 1 {
+		t.Fatalf("%d concurrent adoptions of one salon won, want exactly one", wins.Load())
 	}
 }

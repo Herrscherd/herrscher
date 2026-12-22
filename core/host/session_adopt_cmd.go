@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -21,7 +22,7 @@ var (
 
 func sessionAdoptSalonVerb(name func(string) contracts.Name, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("adopt-salon"), contracts.EffectWrite, adoptSalonRun(store, sessions)).
-		Access(sessionResource).Reach(contracts.UIReachAll()).Help(clitext.CmdHelpSessionAdoptSalon).
+		Role(contracts.RoleOperator).Access(sessionResource).Reach(contracts.UIReachAll()).Help(clitext.CmdHelpSessionAdoptSalon).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 		ValueParam(paramSalon, clitext.CmdParamSessionAdoptSalon, true).
@@ -74,13 +75,13 @@ func adoptSalon(ctx context.Context, store *state.State, sessions *sessionTable,
 	if sess, _ := store.FindSession(req.session); slices.Contains(sess.Gateways, req.kind) {
 		return contracts.Result{}, errAdoptBound
 	}
-	if store.SalonInUse(req.salon, req.session) {
-		return contracts.Result{}, errAdoptSalonInUse
-	}
 	if checkErr := sessions.salons.CheckGatewaySalon(ctx, req.kind, req.salon); checkErr != nil {
 		return contracts.Result{}, checkErr
 	}
 	bound, err := store.AdoptSessionGateway(req.session, req.kind, req.level, req.salon)
+	if errors.Is(err, state.ErrSalonInUse) {
+		return contracts.Result{}, errAdoptSalonInUse
+	}
 	if err != nil {
 		return contracts.Result{}, err
 	}

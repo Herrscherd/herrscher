@@ -23,6 +23,7 @@ const (
 	HostFaultFollowGateway        = "cli.host.fault.follow_gateway"
 	HostFaultFollowUnbound        = "cli.host.fault.follow_unbound"
 	HostFaultFollowSalon          = "cli.host.fault.follow_salon"
+	HostFaultFollowSalonInUse     = "cli.host.fault.follow_salon_in_use"
 	HostFaultFollowUnlinked       = "cli.host.fault.follow_unlinked"
 	HostFaultAdoptSalon           = "cli.host.fault.adopt_salon"
 	HostFaultAdoptSalonInUse      = "cli.host.fault.adopt_salon_in_use"
@@ -116,6 +117,7 @@ func sessionKeys() map[Key][]string {
 		HostFaultFollowGateway:        nil,
 		HostFaultFollowUnbound:        nil,
 		HostFaultFollowSalon:          nil,
+		HostFaultFollowSalonInUse:     nil,
 		HostFaultFollowUnlinked:       nil,
 		HostFaultAdoptSalon:           nil,
 		HostFaultAdoptSalonInUse:      nil,

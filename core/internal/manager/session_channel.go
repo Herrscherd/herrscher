@@ -183,7 +183,7 @@ func channelRef(admin channelAdmin, channelID string) string {
 	return admin.ChannelRef(channelID)
 }
 
-// CheckGatewaySalon vérifie qu'un salon existe pour la passerelle donnée, sans rien créer ni modifier.
+// CheckGatewaySalon reports whether channelID exists for the gateway kind, creating nothing.
 func (h *Handler) CheckGatewaySalon(ctx context.Context, kind, channelID string) error {
 	admin := h.gatewayAdmins[kind]
 	if admin == nil {

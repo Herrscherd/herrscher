@@ -1,16 +1,20 @@
 package state
 
 import (
+	"errors"
 	"maps"
 	"slices"
 )
 
-// FollowSessionGateway binds kind to session at level, in the salon it was given. With transfer, kind becomes the only bound gateway, and every other one is released with its salon. It reports false when the session does not exist.
+// ErrSalonInUse reports that a salon is already held by another session or channel.
+var ErrSalonInUse = errors.New("the salon is already used by a session")
+
+// FollowSessionGateway binds kind to session at level in the salon it was given, which must not be in use elsewhere.
 func (s *State) FollowSessionGateway(session, kind, level, salon string, transfer bool) (bool, error) {
 	return s.bindGatewaySalon(session, kind, level, salon, transfer, false)
 }
 
-// AdoptSessionGateway binds kind to session at level in an existing salon the session did not open, so releasing it never archives that salon. It reports false when the session does not exist.
+// AdoptSessionGateway binds kind to session at level in a salon it did not open, failing with ErrSalonInUse when it is taken.
 func (s *State) AdoptSessionGateway(session, kind, level, salon string) (bool, error) {
 	return s.bindGatewaySalon(session, kind, level, salon, false, true)
 }
@@ -21,6 +25,9 @@ func (s *State) bindGatewaySalon(session, kind, level, salon string, transfer, a
 	idx, ok := s.sessionIndexLocked(session)
 	if !ok {
 		return false, nil
+	}
+	if salon != "" && s.salonOccupiedLocked(salon, session) {
+		return false, ErrSalonInUse
 	}
 	return true, s.rebindGatewaysLocked(idx, func(sess *Session) {
 		levels := maps.Clone(sess.NotifyLevels)
@@ -102,13 +109,13 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 	})
 }
 
-// SalonInUse reports whether a session other than except already holds salon.
-func (s *State) SalonInUse(salon, except string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *State) salonOccupiedLocked(salon, session string) bool {
 	for i := range s.Sessions {
 		sess := &s.Sessions[i]
-		if sess.Name == except {
+		if sess.ChannelID == salon {
+			return true
+		}
+		if sess.Name == session {
 			continue
 		}
 		for _, used := range sess.Salons {

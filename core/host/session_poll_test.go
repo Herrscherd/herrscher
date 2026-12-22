@@ -128,3 +128,14 @@ func TestPollSubmitsNothingOnceCancelled(t *testing.T) {
 		t.Fatalf("a cancelled poll queued %d messages (ok=%v), want none", driver.queue.pending(), ok)
 	}
 }
+
+func TestPollCursorStaysBehindAMessageCancelledBeforeItIsForwarded(t *testing.T) {
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}}
+	last, ok := driver.forwardPolled(ctx, batch, "seed", contracts.Conversation{Gateway: followProbeKind, ID: "S1"})
+	if ok || last != "seed" {
+		t.Fatalf("a cancelled poll moved the cursor to %q (ok=%v), want seed kept", last, ok)
+	}
+}

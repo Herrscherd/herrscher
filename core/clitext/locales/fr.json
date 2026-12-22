@@ -8539,6 +8539,11 @@
     "other": "le salon de la passerelle n'a pas pu être ouvert, la session garde ses passerelles"
   },
   {
+    "id": "cli.host.fault.follow_salon_in_use",
+    "description": "Erreur d'une commande hôte, le salon de la passerelle appartient déjà à une autre session ou un autre canal",
+    "other": "le salon de la passerelle appartient déjà à une autre session, la session garde ses passerelles"
+  },
+  {
     "id": "cli.host.fault.adopt_salon",
     "description": "Erreur d'une commande hôte, le salon à adopter est absent ou inconnu de la passerelle",
     "other": "le salon à adopter est absent ou inconnu de cette passerelle"

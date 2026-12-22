@@ -8554,6 +8554,11 @@
     "other": "the gateway's salon could not be opened, the session keeps its gateways"
   },
   {
+    "id": "cli.host.fault.follow_salon_in_use",
+    "description": "Error of a host command, the gateway's salon already belongs to another session or channel",
+    "other": "the gateway's salon already belongs to another session, the session keeps its gateways"
+  },
+  {
     "id": "cli.host.fault.adopt_salon",
     "description": "Error of a host command, the salon to adopt is missing or unknown to the gateway",
     "other": "the salon to adopt is missing or unknown to this gateway"

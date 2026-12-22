@@ -69,31 +69,44 @@ func TestTransferArchivesTheSalonsItDrops(t *testing.T) {
 
 func TestConcurrentFollowsOpenOneSalon(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	var entered atomic.Int32
-	salonsOf(t, table).beforeOpen = func() {
-		if entered.Add(1) == 1 {
-			deadline := time.Now().Add(200 * time.Millisecond)
-			for entered.Load() < 2 && time.Now().Before(deadline) {
-				time.Sleep(time.Millisecond)
-			}
+	fake := salonsOf(t, table)
+	var calls atomic.Int32
+	firstOpening := make(chan struct{})
+	secondOpening := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseFirst := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(releaseFirst)
+	fake.beforeOpen = func() {
+		switch calls.Add(1) {
+		case 1:
+			close(firstOpening)
+			<-release
+		case 2:
+			secondOpening <- struct{}{}
 		}
 	}
 	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	var wg sync.WaitGroup
-	start := make(chan struct{})
-	for range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start
-			if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
-				t.Error(err)
-			}
-		}()
+	follow := func() {
+		defer wg.Done()
+		if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
+			t.Error(err)
+		}
 	}
-	close(start)
+	wg.Add(1)
+	go follow()
+	<-firstOpening
+	wg.Add(1)
+	go follow()
+	select {
+	case <-secondOpening:
+		t.Fatal("the second follow opened a salon while the first was still opening it")
+	case <-time.After(time.Second):
+	}
+	releaseFirst()
 	wg.Wait()
-	if got := salonsOf(t, table).opened; len(got) != 1 {
+	if got := fake.opened; len(got) != 1 {
 		t.Fatalf("two simultaneous follows opened %v, want one salon", got)
 	}
 }

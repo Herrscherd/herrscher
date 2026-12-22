@@ -46,6 +46,7 @@ type heldTexts struct {
 
 	undelivered       map[int]*heldLoss
 	undeliveredSignal chan struct{}
+	stranded          int
 	inFlight          map[int]bool
 }
 

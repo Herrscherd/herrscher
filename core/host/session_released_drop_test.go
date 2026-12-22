@@ -42,13 +42,18 @@ func TestTextsDroppedForAReleasedGatewayAreCountedOnceOnTheSurvivor(t *testing.T
 	}
 }
 
-func TestADroppedTextWithNoGatewayLeftIsNotCountedAnywhere(t *testing.T) {
+func TestADroppedTextWithNoGatewayLeftIsCountedOnTheSession(t *testing.T) {
 	released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
 	driver := newReleasedDropDriver()
 	driver.released = map[string]bool{"departed": true}
-	driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, contracts.Event{Text: "held"})
+	for range 2 {
+		driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, contracts.Event{Text: "held"})
+	}
 	if len(released.events) != 0 || len(driver.held.undelivered) != 0 {
-		t.Fatalf("a text with no gateway left was counted %v or sent %d times", driver.held.undelivered, len(released.events))
+		t.Fatalf("a text with no gateway left was sent %d times or counted on a gateway %v", len(released.events), driver.held.undelivered)
+	}
+	if driver.held.stranded != 2 {
+		t.Fatalf("texts dropped with no gateway left counted %d on the session, want 2", driver.held.stranded)
 	}
 }
 

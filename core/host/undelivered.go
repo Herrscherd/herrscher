@@ -51,6 +51,13 @@ func (d *sessionDriver) countReleasedDrop(displayed bool) {
 			return
 		}
 	}
+	d.countStranded()
+}
+
+func (d *sessionDriver) countStranded() {
+	d.held.mu.Lock()
+	defer d.held.mu.Unlock()
+	d.held.stranded++
 }
 
 func (d *sessionDriver) reportUndelivered(ctx context.Context) {

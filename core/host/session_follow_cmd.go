@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -29,12 +30,13 @@ const (
 )
 
 var (
-	errFollowMode     = sessionPRError{clitext.HostFaultFollowMode}
-	errFollowLevel    = sessionPRError{clitext.HostFaultFollowLevel}
-	errFollowGateway  = sessionPRError{clitext.HostFaultFollowGateway}
-	errFollowUnbound  = sessionPRError{clitext.HostFaultFollowUnbound}
-	errFollowUnlinked = sessionPRError{clitext.HostFaultFollowUnlinked}
-	errFollowSalon    = sessionPRError{clitext.HostFaultFollowSalon}
+	errFollowMode       = sessionPRError{clitext.HostFaultFollowMode}
+	errFollowLevel      = sessionPRError{clitext.HostFaultFollowLevel}
+	errFollowGateway    = sessionPRError{clitext.HostFaultFollowGateway}
+	errFollowUnbound    = sessionPRError{clitext.HostFaultFollowUnbound}
+	errFollowUnlinked   = sessionPRError{clitext.HostFaultFollowUnlinked}
+	errFollowSalon      = sessionPRError{clitext.HostFaultFollowSalon}
+	errFollowSalonInUse = sessionPRError{clitext.HostFaultFollowSalonInUse}
 )
 
 type gatewaySalons interface {
@@ -280,6 +282,9 @@ func (t *sessionTable) follow(ctx context.Context, store *state.State, req follo
 		return contracts.Result{}, err
 	}
 	bound, err := store.FollowSessionGateway(req.name, req.kind, req.level, salon, transfer)
+	if errors.Is(err, state.ErrSalonInUse) {
+		return contracts.Result{}, errFollowSalonInUse
+	}
 	if err != nil || !bound {
 		t.discardFollowSalon(ctx, req.kind, salon)
 		if err != nil {

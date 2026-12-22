@@ -179,7 +179,7 @@ session follow	member	false	6
 session follow	viewer	false	6
 session follow	agent	false	5
 session adopt-salon	agent	false	5
-session adopt-salon	member	true	0
+session adopt-salon	member	false	6
 session adopt-salon	operator	true	0
 session adopt-salon	owner	true	0
 session adopt-salon	steward	true	0

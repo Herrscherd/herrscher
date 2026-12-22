@@ -2,10 +2,11 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"slices"
+	"strconv"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -87,16 +88,29 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 
 func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
 	h, _ := backstageRulesHub(t)
-	h.desk = newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), h.sessions)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	fillPendingApprovals(approvals)
+	h.desk = newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals, h.sessions)
 
-	err := h.admitTranscriptRead(contracts.WithPrincipal(ctx, "user:alex"), "revue")
+	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
 	if !isAccessRefusal(err) {
 		t.Fatalf("admitTranscriptRead error = %v, want an access refusal", err)
 	}
-	if ctx.Err() != nil {
-		t.Fatal("the read waited for an operator answer instead of refusing")
+	var denied *accessDeniedError
+	if errors.As(err, &denied) && denied.Reason != "" {
+		t.Fatalf("the refusal carries an operator decision (%q), so the desk was asked", denied.Reason)
+	}
+	if len(approvals.m) != maxPendingApprovals {
+		t.Fatalf("pending approvals = %d, want the %d already waiting and no new one", len(approvals.m), maxPendingApprovals)
+	}
+}
+
+func fillPendingApprovals(approvals *approvalTable) {
+	approvals.mu.Lock()
+	defer approvals.mu.Unlock()
+	for idx := range maxPendingApprovals {
+		key := "pending-" + strconv.Itoa(idx)
+		approvals.m[key] = &pendingApproval{id: key, session: "autre"}
 	}
 }
 

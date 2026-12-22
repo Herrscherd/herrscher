@@ -598,7 +598,7 @@ Transcripts written before `origin` existed stay readable: their entries simply 
 
 Each line has `date`, `from`, `to`, `kind` and `text`. The `kind` is one of `consigne`, `compte_rendu`, `fusion` or `message`, the last one for a message one session sent to another with `session send`. Entries are sorted by their parsed time, so stamps with fractions of a second keep their order.
 
-The listing is bounded: `--limit` keeps the newest entries (default 200, `0` for every entry), and `truncated` is true when older entries were left out. A session the caller may not read is not listed and sets `hidden` to true, so the answer is incomplete; the sessions below it that the caller may read still appear. `unreadable` counts the damaged lines met in the transcripts that were scanned, and a `--limit` that is not a non-negative integer is refused.
+The listing is bounded: `--limit` keeps the newest entries (default 200, `0` for every entry), and `truncated` is true when older entries were left out. A session the caller may not read is not listed and sets `hidden` to true, so the answer is incomplete; the sessions below it that the caller may read still appear. `hidden` is a boolean: it is `true` as soon as one session is left out, and no count of the left-out sessions is given. `unreadable` counts the damaged lines met in the transcripts that were scanned, and a `--limit` that is not a non-negative integer is refused.
 
 ## The state file
 

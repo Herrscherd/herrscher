@@ -44,7 +44,7 @@ func trackedClaim(released *bool) turnClaim {
 	}
 }
 
-func setAccountWith(f carryFixture, ctx context.Context, claim turnClaim, fresh bool) (string, error) {
+func setAccountWith(ctx context.Context, f carryFixture, claim turnClaim, fresh bool) (string, error) {
 	return setSessionAccount(ctx, f.messages, clitext.NewMessages(), i18n.French, f.store, claim, "alpha", "pro", fresh)
 }
 
@@ -53,7 +53,7 @@ func TestSetAccountRestartsTheBridgeOnlyOnceTheNewAccountAndTokenAreSaved(t *tes
 	released := false
 	rec := &restartRecorder{t: t, st: f.store, released: &released}
 
-	if _, err := setAccountWith(f, withRestarter(context.Background(), rec), trackedClaim(&released), false); err != nil {
+	if _, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released), false); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.restarts) != 1 || rec.restarts[0] != "alpha" {
@@ -69,7 +69,7 @@ func TestSetAccountHoldsTheTurnClaimThroughTheRestart(t *testing.T) {
 	released := false
 	rec := &restartRecorder{t: t, st: f.store, released: &released}
 
-	if _, err := setAccountWith(f, withRestarter(context.Background(), rec), trackedClaim(&released), false); err != nil {
+	if _, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released), false); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.unreleased) != 1 || !rec.unreleased[0] {
@@ -86,7 +86,7 @@ func TestSetAccountReleasesTheTurnClaimWhenTheRestartFails(t *testing.T) {
 	failure := errors.New("bridge refused to start")
 	rec := &restartRecorder{t: t, st: f.store, released: &released, err: failure}
 
-	_, err := setAccountWith(f, withRestarter(context.Background(), rec), trackedClaim(&released), false)
+	_, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released), false)
 	if !errors.Is(err, failure) {
 		t.Fatalf("err = %v, want the restart failure", err)
 	}
@@ -99,7 +99,7 @@ func TestSetAccountWithoutADaemonSavesTheAccountAndRestartsNothing(t *testing.T)
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 	released := false
 
-	if _, err := setAccountWith(f, context.Background(), trackedClaim(&released), false); err != nil {
+	if _, err := setAccountWith(context.Background(), f, trackedClaim(&released), false); err != nil {
 		t.Fatal(err)
 	}
 	if sess := f.session(); sess.Account != "pro" {
@@ -112,7 +112,7 @@ func TestSetAccountRefusesAProfileChangeOnAnotherMachine(t *testing.T) {
 	f := newCarryFixture(t, sess)
 	released := false
 
-	if _, err := setAccountWith(f, context.Background(), trackedClaim(&released), false); err == nil {
+	if _, err := setAccountWith(context.Background(), f, trackedClaim(&released), false); err == nil {
 		t.Fatal("a profile change on a remote session must be refused: the remote resolves accounts in its own store")
 	}
 	if got := f.session(); got.Account != "perso" {
@@ -127,7 +127,7 @@ func TestSetAccountRefusesAClaimedSessionWithTheSingleSessionSentinel(t *testing
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 	rec := &restartRecorder{t: t, st: f.store}
 
-	_, err := setAccountWith(f, withRestarter(context.Background(), rec), idleClaim(true), false)
+	_, err := setAccountWith(withRestarter(context.Background(), rec), f, idleClaim(true), false)
 	if !errors.Is(err, manager.ErrSessionInTurn) {
 		t.Fatalf("err = %v, want manager.ErrSessionInTurn", err)
 	}

@@ -196,22 +196,21 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 	return newToken, nil
 }
 
-func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken, target string) error {
+func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken, target string) (err error) {
 	file, err := t.openTranscript(source, token)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { err = errors.Join(err, file.Close()) }()
 	reader, writer := io.Pipe()
 	renamed := make(chan error, 1)
 	go func() {
-		err := t.renamedPrefix(writer, file, cut, newToken)
-		writer.CloseWithError(err)
-		renamed <- err
+		renameErr := t.renamedPrefix(writer, file, cut, newToken)
+		renamed <- errors.Join(renameErr, writer.CloseWithError(renameErr))
 	}()
 	writeErr := atomicfile.WriteStream(target, reader, fileMode)
-	reader.CloseWithError(writeErr)
-	return errors.Join(writeErr, <-renamed)
+	readErr := reader.CloseWithError(writeErr)
+	return errors.Join(writeErr, <-renamed, readErr)
 }
 
 func (t transcripts) renamedPrefix(out io.Writer, src io.Reader, cut int, newToken string) error {
@@ -276,13 +275,13 @@ func checkToken(token string) error {
 	return nil
 }
 
-func (t transcripts) cutLine(name, token, position string) (int, error) {
+func (t transcripts) cutLine(name, token, position string) (cut int, err error) {
 	file, err := t.openTranscript(name, token)
 	if err != nil {
 		return 0, err
 	}
-	defer file.Close()
-	cut := -1
+	defer func() { err = errors.Join(err, file.Close()) }()
+	cut = -1
 	err = eachLine(file, func(index int, line []byte) (bool, error) {
 		if t.format.MessageID(line) != position {
 			return true, nil

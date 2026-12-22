@@ -130,33 +130,35 @@ func setSessionAccount(ctx context.Context, messages *hostMessages, cliMessages 
 	if err := requireBackendCLI(sess); err != nil {
 		return "", err
 	}
+	if err := changeAccount(ctx, messages, store, sess, stored, fresh); err != nil {
+		return "", err
+	}
+	return accountChangeNotice(cliMessages, lang, name, stored, fresh), nil
+}
+
+func changeAccount(ctx context.Context, messages *hostMessages, store *state.State, sess state.Session, stored string, fresh bool) error {
 	if accountChangeCarries(sess, stored, fresh) {
 		if err := carryAccount(messages, store, sess, stored); err != nil {
-			return "", err
+			return err
 		}
-		if err := restartAccountBridge(ctx, name); err != nil {
-			return "", err
-		}
-		return accountChangeNotice(cliMessages, lang, name, stored, false), nil
+		return restartAccountBridge(ctx, sess.Name)
 	}
 	if sess.Host != "" {
 		if err := (BackendRequest{Account: stored}).remoteAccountRefusal(messages); err != nil {
-			return "", err
+			return err
 		}
 	}
-	found, err := store.SetAccount(name, stored, fresh)
+	found, err := store.SetAccount(sess.Name, stored, fresh)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !found {
-		return "", &NotFoundError{Kind: kindSession, Name: name}
+		return &NotFoundError{Kind: kindSession, Name: sess.Name}
 	}
 	if fresh || sess.Account != stored {
-		if err := restartAccountBridge(ctx, name); err != nil {
-			return "", err
-		}
+		return restartAccountBridge(ctx, sess.Name)
 	}
-	return accountChangeNotice(cliMessages, lang, name, stored, fresh), nil
+	return nil
 }
 
 func restartAccountBridge(ctx context.Context, name string) error {

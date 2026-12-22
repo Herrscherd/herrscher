@@ -2,6 +2,8 @@ package supervisor
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +21,11 @@ func TestRestartWithinSpawnsTheBridgeWithTheNewAccountAndToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	sup := NewSupervisor(context.Background(), bin, testLayout(t), nil)
-	t.Cleanup(func() { _ = sup.Stop("alpha") })
+	t.Cleanup(func() {
+		if err := sup.Stop("alpha"); err != nil {
+			t.Error(err)
+		}
+	})
 
 	first := state.Session{Name: "alpha", ChannelID: "c", Cmd: "run", Vendor: "testbackend", Account: "perso", ResumeToken: "tok"}
 	if err := sup.StartWithin(first, time.Second); err != nil {
@@ -46,7 +52,10 @@ func waitForSpawns(t *testing.T, path string, want int) []string {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		raw, _ := os.ReadFile(path)
+		raw, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
 		var lines []string
 		for _, line := range strings.Split(string(raw), "\n") {
 			if line != "" {

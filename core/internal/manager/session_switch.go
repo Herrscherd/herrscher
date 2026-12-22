@@ -34,13 +34,13 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if v, supplied := input.Lookup("model"); supplied {
 		modelID = v
 	}
-	if err := h.checkModel(vendor, modelID); err != nil {
+	if err = h.checkModel(vendor, modelID); err != nil {
 		return contracts.Result{}, err
 	}
-	if err := h.checkSpawnSource(cmdSupplied, modelID); err != nil {
+	if err = h.checkSpawnSource(cmdSupplied, modelID); err != nil {
 		return contracts.Result{}, err
 	}
-	if err := h.checkSwitchTarget(name, prior, vendor, cmd); err != nil {
+	if err = h.checkSwitchTarget(prior, vendor, cmd); err != nil {
 		return contracts.Result{}, err
 	}
 	release, err := h.claimSession(name)
@@ -71,7 +71,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
 }
 
-func (h *Handler) checkSwitchTarget(name string, prior state.Session, vendor, cmd string) error {
+func (h *Handler) checkSwitchTarget(prior state.Session, vendor, cmd string) error {
 	if h.vendorInstalled != nil && !h.vendorInstalled(vendor) {
 		return ErrVendorNotInstalled
 	}

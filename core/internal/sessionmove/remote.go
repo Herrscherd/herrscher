@@ -185,7 +185,7 @@ func (r RemoteWorktree) UncarryProfile(ctx context.Context, target, token string
 }
 
 func flagArgs(pairs ...string) ([]string, error) {
-	args := make([]string, 0, len(pairs)/2)
+	args := make([]string, 0, len(pairs))
 	for index := 0; index+1 < len(pairs); index += 2 {
 		name, value := pairs[index], pairs[index+1]
 		if strings.HasPrefix(value, "-") || strings.ContainsFunc(value, unicode.IsControl) {

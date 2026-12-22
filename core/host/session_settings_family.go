@@ -16,7 +16,7 @@ func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store 
 	commands := []contracts.Command{
 		sessionLangLeaf(name, sessions.cliMessages, store, lang),
 		sessionSetCompactLeaf(name, sessions.messages, store),
-		sessionSetAccountLeaf(name, sessions.messages, sessions.cliMessages, lang, store, sessions, ends),
+		sessionSetAccountLeaf(name, sessions.cliMessages, lang, store, sessions, ends),
 		sessionTitleLeaf(name, sessions.cliMessages, store, lang),
 	}
 	managed, err := handler.SessionSettingsCommands()

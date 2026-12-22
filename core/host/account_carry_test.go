@@ -101,12 +101,12 @@ func localEnds(messages *hostMessages) accountEndOf {
 }
 
 func (f carryFixture) run(inTurn bool) (string, error) {
-	return setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, idleClaim(inTurn), localEnds(f.messages), "alpha", "pro", false)
+	return setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, idleClaim(inTurn), localEnds(f.messages), "alpha", "pro", false)
 }
 
 func (f carryFixture) runWith(end accountEnd) (string, error) {
 	ends := func(state.Session) (accountEnd, error) { return end, nil }
-	return setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, idleClaim(false), ends, "alpha", "pro", false)
+	return setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, idleClaim(false), ends, "alpha", "pro", false)
 }
 
 type fakeEnd struct {

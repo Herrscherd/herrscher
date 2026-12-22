@@ -21,11 +21,11 @@ type runtimeChoice struct {
 
 const accountCheckTimeout = 30 * time.Second
 
-func (h *Handler) checkSessionAccount(input contracts.Input, runtime runtimeChoice) (string, string, error) {
+func (h *Handler) checkSessionAccount(ctx context.Context, input contracts.Input, runtime runtimeChoice) (string, string, error) {
 	explicitAccount, _ := input.Lookup("account")
 	hostName := normalizeHost(h.requestedHost(input, runtime.agent))
 	account := chooseSessionAccount(explicitAccount, h.agentAccount(runtime.agent))
-	err := h.checkAccountUsable(hostName, runtime, account)
+	err := h.checkAccountUsable(ctx, hostName, runtime, account)
 	if err != nil {
 		if account != explicitAccount {
 			err = h.causedBy(clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent}, err)
@@ -41,7 +41,7 @@ func (h *Handler) PreflightAccount(input contracts.Input) error {
 	if err != nil {
 		return err
 	}
-	_, _, err = h.checkSessionAccount(input, runtime)
+	_, _, err = h.checkSessionAccount(context.Background(), input, runtime)
 	return err
 }
 

@@ -45,7 +45,7 @@ func trackedClaim(released *bool) turnClaim {
 }
 
 func setAccountWith(ctx context.Context, f carryFixture, claim turnClaim) (string, error) {
-	return setSessionAccount(ctx, f.messages, clitext.NewMessages(), i18n.French, f.store, claim, localEnds(f.messages), "alpha", "pro", false)
+	return setSessionAccount(ctx, clitext.NewMessages(), i18n.French, f.store, claim, localEnds(f.messages), "alpha", "pro", false)
 }
 
 func TestSetAccountRestartsTheBridgeOnlyOnceTheNewAccountAndTokenAreSaved(t *testing.T) {

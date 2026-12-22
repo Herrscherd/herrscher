@@ -65,7 +65,7 @@ func TestSetAccountOnARemoteSessionIgnoresTheLocalBackendCLI(t *testing.T) {
 	f := newCarryFixture(t, sess)
 	released := false
 
-	_, err := setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, trackedClaim(&released), localEnds(f.messages), "alpha", "", false)
+	_, err := setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, trackedClaim(&released), localEnds(f.messages), "alpha", "", false)
 	if errors.Is(err, errBackendCLIMissing) {
 		t.Fatal("a remote session runs its backend on the other machine: the local absence of the command must not refuse the change")
 	}

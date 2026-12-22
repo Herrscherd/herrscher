@@ -69,7 +69,7 @@ func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 		_, err := req.store(req.Profile)
 		return err
 	case OpCarry:
-		return req.carry(ctx, stdout)
+		return req.carry(stdout)
 	case OpUncarry:
 		target, err := req.store(req.Target)
 		if err != nil {
@@ -80,16 +80,16 @@ func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 	return fmt.Errorf("%w: %q", ErrUnknownOp, req.Op)
 }
 
-func (r Request) carry(ctx context.Context, stdout io.Writer) error {
+func (r Request) carry(stdout io.Writer) error {
 	from, err := r.store(r.Profile)
 	if err != nil {
 		return err
 	}
-	to, err := r.store(r.Target)
+	destination, err := r.store(r.Target)
 	if err != nil {
 		return err
 	}
-	carried, err := conversation.CarryCurrent(from, to, r.Dir, r.Token)
+	carried, err := conversation.CarryCurrent(from, destination, r.Dir, r.Token)
 	if err != nil {
 		return err
 	}

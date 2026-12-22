@@ -449,7 +449,7 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 	return h.validateAccount(vendor, profile)
 }
 
-func (h *Handler) checkAccountUsable(hostName string, runtime runtimeChoice, account string) error {
+func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
 	if account == "" {
 		return nil
 	}
@@ -459,10 +459,10 @@ func (h *Handler) checkAccountUsable(hostName string, runtime runtimeChoice, acc
 	if hostName == "" {
 		return h.checkAccount(runtime, account)
 	}
-	return h.checkAccountOnHost(hostName, runtime, account)
+	return h.checkAccountOnHost(ctx, hostName, runtime, account)
 }
 
-func (h *Handler) checkAccountOnHost(hostName string, runtime runtimeChoice, account string) error {
+func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
 	if h.hs == nil {
 		return nil
 	}
@@ -473,9 +473,9 @@ func (h *Handler) checkAccountOnHost(hostName string, runtime runtimeChoice, acc
 	if vendor == "" {
 		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, ErrAccountVendor)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), accountCheckTimeout)
+	checkCtx, cancel := context.WithTimeout(ctx, accountCheckTimeout)
 	defer cancel()
-	if err := h.hs.CheckAccount(ctx, hostName, vendor, account); err != nil {
+	if err := h.hs.CheckAccount(checkCtx, hostName, vendor, account); err != nil {
 		return h.causedBy(clitext.HostErrAccountOnHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, err)
 	}
 	return nil

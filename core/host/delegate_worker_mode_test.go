@@ -199,3 +199,75 @@ func TestDelegateToABackendAgentChecksTheModeAgainstItsBackend(t *testing.T) {
 		t.Fatalf("the mode must be checked against the backend the agent names: got %q", checked)
 	}
 }
+
+type spawnPath struct {
+	name  string
+	spawn func(*coordinator) error
+}
+
+func spawnPathsWithoutApprovals() []spawnPath {
+	return []spawnPath{
+		{name: "delegate", spawn: func(c *coordinator) error {
+			_, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
+			return err
+		}},
+		{name: "handoff", spawn: func(c *coordinator) error {
+			_, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
+			return err
+		}},
+		{name: "fanout", spawn: func(c *coordinator) error {
+			_, err := c.FanOut(context.Background(), contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"lis"}})
+			return err
+		}},
+		{name: "route", spawn: func(c *coordinator) error {
+			_, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "lis"})
+			return err
+		}},
+	}
+}
+
+func TestEverySpawnPathChecksTheCapAgainstTheBackendTheWorkerLaunches(t *testing.T) {
+	cases := []struct {
+		name         string
+		leadVendor   string
+		agentBackend string
+		wantVendor   string
+		refused      bool
+	}{
+		{name: "the worker inherits an enforcing lead", leadVendor: "banyan", wantVendor: "banyan"},
+		{name: "the worker inherits an unenforced lead", leadVendor: "cypress", refused: true},
+		{name: "the agent names an enforcing backend", leadVendor: "cypress", agentBackend: "banyan"},
+		{name: "the agent names an unenforced backend", leadVendor: "banyan", agentBackend: "cypress", refused: true},
+	}
+	for _, tc := range cases {
+		for _, path := range spawnPathsWithoutApprovals() {
+			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
+				var events []string
+				creator := &fakeCreator{}
+				c := newWorkerModeCoordinator(t, tc.leadVendor, "plan", creator, &events)
+				scripter := agent.Agent{Name: "scripter", Backend: tc.agentBackend, Tags: []string{"lis"}}
+				c.agents = fakeAgents{profiles: map[string]agent.Agent{"scripter": scripter}, roster: []agent.Agent{scripter}}
+
+				err := path.spawn(c)
+				if tc.refused {
+					if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
+						t.Fatalf("plan on a backend that cannot hold it = %v, want the localized refusal", err)
+					}
+					if creator.spec.Name != "" || len(events) != 0 {
+						t.Fatalf("the refused worker must not be created: spec=%+v events=%v", creator.spec, events)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("plan on a backend that holds it was refused: %v", err)
+				}
+				if want := []string{"posture:lead-scripter:plan", "seed:lead-scripter"}; !slices.Equal(events, want) {
+					t.Fatalf("events = %v, want %v", events, want)
+				}
+				if creator.vendor != tc.wantVendor {
+					t.Fatalf("created on vendor %q, want %q", creator.vendor, tc.wantVendor)
+				}
+			})
+		}
+	}
+}

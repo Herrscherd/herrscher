@@ -336,14 +336,15 @@ func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (st
 }
 
 func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
-	if _, ok := c.agents.Get(req.ToAgent); !ok {
+	target, ok := c.agents.Get(req.ToAgent)
+	if !ok {
 		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: req.ToAgent}, msgHandoffWrap, nil)
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindSession, Name: req.FromSession}, msgHandoffWrap, nil)
 	}
-	return c.spawn(ctx, from, req.ToAgent, req.Task, spawnPlan{})
+	return c.spawn(ctx, from, req.ToAgent, req.Task, inheritedRuntimePlan(from, target))
 }
 
 func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
@@ -373,17 +374,21 @@ func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateReques
 	if role != "" {
 		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, approvals)
 	}
-	plan := spawnPlan{parent: req.FromSession, approvals: approvals, backend: target.Backend}
-	if plan.backend == "" {
-		plan.backend = from.Vendor
-	}
-	if target.Backend == "" {
-		plan.vendor = from.Vendor
-		if target.Cmd == "" {
-			plan.cmd = from.Cmd
-		}
-	}
+	plan := inheritedRuntimePlan(from, target)
+	plan.parent = req.FromSession
+	plan.approvals = approvals
 	return c.spawn(ctx, from, name, req.Task, plan)
+}
+
+func inheritedRuntimePlan(from state.Session, target agent.Agent) spawnPlan {
+	if target.Backend != "" {
+		return spawnPlan{backend: target.Backend}
+	}
+	plan := spawnPlan{backend: from.Vendor, vendor: from.Vendor}
+	if target.Cmd == "" {
+		plan.cmd = from.Cmd
+	}
+	return plan
 }
 
 func splitAgentRole(toAgent, role string) (string, string, error) {
@@ -623,7 +628,8 @@ func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 	if len(req.Tasks) == 0 {
 		return nil, errFanoutNoTasks
 	}
-	plan := spawnPlan{parent: req.FromSession}
+	plan := inheritedRuntimePlan(lead, target)
+	plan.parent = req.FromSession
 	if role != "" {
 		resolved, err := c.resolveRole(msgFanoutWrap, lead, name, role, "", target)
 		if err != nil {
@@ -669,7 +675,10 @@ func (c *coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 	if !ok {
 		return "", "", errRouteNoAgent
 	}
-	session, err := c.spawn(ctx, from, chosen, req.Task, spawnPlan{parent: req.FromSession})
+	target, _ := findAgent(roster, chosen)
+	plan := inheritedRuntimePlan(from, target)
+	plan.parent = req.FromSession
+	session, err := c.spawn(ctx, from, chosen, req.Task, plan)
 	if err != nil {
 		return "", "", err
 	}

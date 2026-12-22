@@ -30,8 +30,6 @@ const (
 	CmdHelpSessionInterrupt               = "cli.help.cmd.session.interrupt"
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
-	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
-	CmdHelpAttach                         = "cli.help.cmd.attach"
 	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
 	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
@@ -212,9 +210,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionPick:                                   nil,
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
 		CmdHelpSessionResume:                                 nil,
-		CommandHelpKey([]string{sessionWord, "scrollback"}):  nil,
-		CmdHelpSessionWatch:                                  nil,
-		CmdHelpAttach:                                        nil,
 		CmdHelpSessionFollow:                                 nil,
 		CmdHelpSessionUnfollow:                               nil,
 		CmdParamSessionFollowGateway:                         nil,

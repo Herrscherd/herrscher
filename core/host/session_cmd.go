@@ -54,8 +54,6 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
 		verbs.Add(sessionSeenVerb(seen))
-		verbs.Add(sessionWatchVerb(sessions.messages, store, sessions.journal))
-		verbs.Add(attachVerb(sessions.messages, store, sessions.journal))
 		verbs.Add(sessionFollowVerb(store, sessions))
 		verbs.Add(sessionUnfollowVerb(store, sessions))
 		verbs.Add(sessionInterruptVerb(cliMessages, lang, sessions))

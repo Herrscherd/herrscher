@@ -23,12 +23,14 @@ type approvalModeHelpTarget struct {
 	separator string
 }
 
-var approvalModeHelpTargets = []approvalModeHelpTarget{
-	{[]string{"approve", "mode"}, "", ", "},
-	{[]string{"approve", "mode"}, "mode", "|"},
-	{[]string{"session", "set-mode"}, "", ", "},
-	{[]string{"session", "set-mode"}, "mode", "|"},
-	{[]string{"session", "create"}, "approvals", ", "},
+func approvalModeHelpTargets() []approvalModeHelpTarget {
+	return []approvalModeHelpTarget{
+		{[]string{"approve", "mode"}, "", ", "},
+		{[]string{"approve", "mode"}, "mode", "|"},
+		{[]string{"session", "set-mode"}, "", ", "},
+		{[]string{"session", "set-mode"}, "mode", "|"},
+		{[]string{"session", "create"}, "approvals", ", "},
+	}
 }
 
 func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
@@ -42,7 +44,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Specs(%v): %v", lang, err)
 		}
-		for _, target := range approvalModeHelpTargets {
+		for _, target := range approvalModeHelpTargets() {
 			assertApprovalModeHelp(t, lang, specs, target)
 		}
 	}

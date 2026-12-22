@@ -33,6 +33,7 @@ const (
 	CmdHelpSessionInfo                    = "cli.help.cmd.session.info"
 	CmdHelpSessionInterrupt               = "cli.help.cmd.session.interrupt"
 	CmdHelpSessionList                    = "cli.help.cmd.session.list"
+	CmdHelpSessionBackstage               = "cli.help.cmd.session.backstage"
 	CmdHelpSessionLog                     = "cli.help.cmd.session.log"
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
@@ -157,6 +158,7 @@ const (
 	CmdParamSessionHandoffTo              = "cli.help.param.session.handoff.to"
 	CmdParamSessionHandoffUnder           = "cli.help.param.session.handoff.under"
 	CmdParamSessionHandoffVendor          = "cli.help.param.session.handoff.vendor"
+	CmdParamSessionBackstageLimit         = "cli.help.param.session.backstage.limit"
 	CmdParamSessionLogLimit               = "cli.help.param.session.log.limit"
 	CmdParamSessionPickValue              = "cli.help.param.session.pick.value"
 	CmdParamSessionRenameTo               = "cli.help.param.session.rename.to"
@@ -223,6 +225,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionInfo:                             nil,
 		CmdHelpSessionInterrupt:                        nil,
 		CmdHelpSessionList:                             nil,
+		CmdHelpSessionBackstage:                        nil,
 		CmdHelpSessionLog:                              nil,
 		CmdHelpSessionOverview:                         nil,
 		CmdHelpSessionPick:                             nil,
@@ -354,6 +357,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionHandoffTo:                       nil,
 		CmdParamSessionHandoffUnder:                    nil,
 		CmdParamSessionHandoffVendor:                   nil,
+		CmdParamSessionBackstageLimit:                  nil,
 		CmdParamSessionLogLimit:                        nil,
 		CmdParamSessionPickValue:                       nil,
 		CmdParamSessionRenameTo:                        nil,

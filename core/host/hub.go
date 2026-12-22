@@ -143,6 +143,7 @@ func (h *hub) bindSessionState() {
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, classOf connectorClassOf, opts ...hubOption) *hub {
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), classOf: classOf}
 	created.bindSessionState()
+	sessions.readAdmission = created.admitTranscriptRead
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
 		opt(created)

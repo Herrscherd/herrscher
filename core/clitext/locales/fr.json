@@ -2604,6 +2604,16 @@
     "other": "lister les participants observés dans une session"
   },
   {
+    "id": "cli.help.cmd.session.backstage",
+    "description": "Help of the command session backstage",
+    "other": "échanges d'une session avec ses sous-agents (consignes, comptes rendus, fusions), par ordre chronologique ; --json"
+  },
+  {
+    "id": "cli.help.param.session.backstage.limit",
+    "description": "Help of the --limit param of the command session backstage",
+    "other": "nombre maximal d'échanges à renvoyer (défaut 200, les plus récents gardés)"
+  },
+  {
     "id": "cli.help.cmd.session.log",
     "description": "Help of the command session log",
     "other": "afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app"

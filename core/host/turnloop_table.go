@@ -23,27 +23,28 @@ var (
 )
 
 type sessionTable struct {
-	mu           sync.Mutex
-	rebindMu     sync.Mutex
-	access       *accessTable
-	liveness     func() (map[string]bool, error)
-	transcriptTs func(name string) string
-	onRegister   func(name string)
-	m            map[string]*sessionDriver
-	watchers     map[string]*sessionDriver
-	messages     *hostMessages
-	cliMessages  *clitext.Messages
-	checkpoints  checkpoint.Store
-	prSightings  *prSightings
-	persists     *persistWrites
-	compaction   compactionPolicy
-	store        *state.State
-	quiet        noticeGate
-	outboxRoot   string
-	signIns      *signInWaits
-	ledger       *operatorPostLedger
-	keeper       *mcpregistry.Keeper
-	relay        relayHub
+	mu            sync.Mutex
+	rebindMu      sync.Mutex
+	access        *accessTable
+	liveness      func() (map[string]bool, error)
+	transcriptTs  func(name string) string
+	onRegister    func(name string)
+	m             map[string]*sessionDriver
+	watchers      map[string]*sessionDriver
+	messages      *hostMessages
+	cliMessages   *clitext.Messages
+	checkpoints   checkpoint.Store
+	prSightings   *prSightings
+	persists      *persistWrites
+	compaction    compactionPolicy
+	store         *state.State
+	quiet         noticeGate
+	outboxRoot    string
+	signIns       *signInWaits
+	ledger        *operatorPostLedger
+	keeper        *mcpregistry.Keeper
+	relay         relayHub
+	readAdmission func(ctx context.Context, session string) error
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

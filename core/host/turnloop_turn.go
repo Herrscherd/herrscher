@@ -159,8 +159,13 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	if d.sink.Checkpoint != nil {
 		d.sink.Checkpoint(event.TurnID, event.Text)
 	}
-	logCleanup(d.recordEntry("user", event.Origin, event.Text, event.Text, 0, turnUsage{}))
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated})
+	logCleanup(d.recordEntry("user", event.Origin, item.exchange, event.Text, event.Text, 0, turnUsage{}))
+	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated}
+	if item.exchange.sentBySession() {
+		d.tapEvent(d.stamp(human))
+	} else {
+		d.fanOut(ctx, human)
+	}
 	return event, tokenGuard{headroom: verdict.Headroom, capped: verdict.Capped}, true
 }
 

@@ -1,0 +1,112 @@
+package host
+
+import (
+	"context"
+	"sort"
+	"strconv"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	verbBackstage         = "backstage"
+	backstageLimitParam   = "limit"
+	backstageDefaultLimit = 200
+	backstageMaxLimit     = 1000
+)
+
+type backstageLine struct {
+	Date string              `json:"date"`
+	From string              `json:"from"`
+	To   string              `json:"to"`
+	Kind state.ExchangeGenre `json:"kind"`
+	Text string              `json:"text"`
+}
+
+type backstageView struct {
+	Session   string          `json:"session"`
+	Limit     int             `json:"limit"`
+	Truncated bool            `json:"truncated"`
+	Hidden    int             `json:"hidden"`
+	Entries   []backstageLine `json:"entries"`
+}
+
+func backstageVerb(name func(string) contracts.Name, store *state.State, partDir string, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name(verbBackstage), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		view, err := backstageFor(ctx, store, partDir, sessions, SessionSlug(input.Get(paramName)), backstageLimit(input))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return cli.Data(marshalJSON(view))
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).
+		Help(clitext.CmdHelpSessionBackstage).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		Param(backstageLimitParam, clitext.CmdParamSessionBackstageLimit, false)
+}
+
+func backstageLimit(input contracts.Input) int {
+	raw, ok := input.Lookup(backstageLimitParam)
+	if !ok {
+		return backstageDefaultLimit
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return backstageDefaultLimit
+	}
+	return min(n, backstageMaxLimit)
+}
+
+func backstageFor(ctx context.Context, store *state.State, partDir string, sessions *sessionTable, parent string, limit int) (backstageView, error) {
+	if _, ok := store.FindSession(parent); !ok {
+		return backstageView{}, &NotFoundError{Kind: kindSession, Name: parent}
+	}
+	var lines []backstageLine
+	hidden := 0
+	for _, owner := range backstageOwners(store, parent) {
+		if err := sessions.readAdmission(ctx, owner); err != nil {
+			if !isAccessRefusal(err) {
+				return backstageView{}, err
+			}
+			hidden++
+			continue
+		}
+		for _, entry := range state.ReadTranscript(store.Log(), state.TranscriptPath(partDir, owner), 0) {
+			if entry.From == "" {
+				continue
+			}
+			lines = append(lines, backstageLine{Date: entry.Ts, From: entry.From, To: owner, Kind: entry.Genre, Text: entry.Text})
+		}
+	}
+	sort.SliceStable(lines, func(i, j int) bool { return lines[i].Date < lines[j].Date })
+	truncated := len(lines) > limit
+	if truncated {
+		lines = lines[len(lines)-limit:]
+	}
+	return backstageView{Session: parent, Limit: limit, Truncated: truncated, Hidden: hidden, Entries: lines}, nil
+}
+
+func backstageOwners(store *state.State, parent string) []string {
+	seen := map[string]bool{parent: true}
+	owners := []string{parent}
+	add := func(name string) {
+		if !seen[name] {
+			seen[name] = true
+			owners = append(owners, name)
+		}
+	}
+	for _, sess := range store.SnapshotSessions() {
+		if sess.Parent == parent {
+			add(sess.Name)
+		}
+	}
+	if sess, ok := store.FindSession(parent); ok {
+		for _, agent := range sess.ClosedAgents {
+			add(agent.Name)
+		}
+	}
+	return owners
+}

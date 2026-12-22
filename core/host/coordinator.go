@@ -239,7 +239,10 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 }
 
 func spawnSender(plan spawnPlan) handoffSender {
-	return handoffSender{delegated: plan.parent != ""}
+	if plan.parent == "" {
+		return handoffSender{}
+	}
+	return handoffSender{delegated: true, exchange: exchange{from: plan.parent, genre: state.GenreConsigne}}
 }
 
 func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
@@ -401,7 +404,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	}
 
 	msg := reportMessage(req.FromSession, branch, req.Summary, done, total, isSealed)
-	if !c.seedWithRetry(ctx, from.Parent, msg, handoffSender{}) {
+	if !c.seedWithRetry(ctx, from.Parent, msg, handoffSender{exchange: exchange{from: req.FromSession, genre: state.GenreCompteRendu}}) {
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
@@ -494,7 +497,7 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	case worktree.MergeConflict:
 		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, conflictsParam: strings.Join(conflicts, ", ")})
 	}
-	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{}) {
+	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{exchange: exchange{from: req.Worker, genre: state.GenreFusion}}) {
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)
 	}
 	return req.FromSession, nil

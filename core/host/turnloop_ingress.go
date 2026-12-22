@@ -69,6 +69,16 @@ func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason
 
 type handoffSender struct {
 	delegated bool
+	exchange  exchange
+}
+
+type exchange struct {
+	from  string
+	genre state.ExchangeGenre
+}
+
+func (e exchange) sentBySession() bool {
+	return e.from != ""
 }
 
 func (d *sessionDriver) Seed(task string) bool {
@@ -76,11 +86,11 @@ func (d *sessionDriver) Seed(task string) bool {
 }
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
-	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+	return d.enqueue(queued{ev: handoffEvent(task, sender), exchange: sender.exchange, guaranteed: true}) == nil
 }
 
 func (d *sessionDriver) SeedAttempt(task string, sender handoffSender) bool {
-	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), exchange: sender.exchange, guaranteed: true}) == nil
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {

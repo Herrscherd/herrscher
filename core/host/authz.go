@@ -511,7 +511,10 @@ func withCallerHolder(ctx context.Context, holder authz.Holder) context.Context 
 }
 
 func callerHolder(ctx context.Context) authz.Holder {
-	holder, _ := ctx.Value(holderKey{}).(authz.Holder)
+	var holder authz.Holder
+	if stored, ok := ctx.Value(holderKey{}).(authz.Holder); ok {
+		holder = stored
+	}
 	return holder
 }
 

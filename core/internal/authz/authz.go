@@ -548,6 +548,8 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	return true, Refusal{}
 }
 
+// PersonVisible reports whether a session of owner may be acted on or listed by
+// caller. An owner-held human role overrides the rule only for follow and listing verbs.
 func PersonVisible(holder Holder, verb, caller, owner string) bool {
 	if caller == "" || owner == "" || owner == caller {
 		return true
@@ -567,6 +569,7 @@ func isOwnerListingVerb(verb string) bool {
 	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
 }
 
+// ListPRInboxVerb and ListApprovalsVerb are the listing verbs the owner sees across persons.
 const (
 	ListPRInboxVerb   = "session pr inbox"
 	ListApprovalsVerb = "approve list"

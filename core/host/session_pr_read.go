@@ -126,7 +126,7 @@ func (p sessionPRs) file(_ context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, p.fileFailure(language, raw, err)
 	}
-	if err := p.checkFileLine(language, raw, absolute, line); err != nil {
+	if err = p.checkFileLine(language, raw, absolute, line); err != nil {
 		return contracts.Result{}, err
 	}
 	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Absolute: absolute, Line: line})
@@ -169,16 +169,21 @@ func (p sessionPRs) checkFileLine(language i18n.Language, raw, absolute string, 
 }
 
 func lineExists(path string, line int) (bool, error) {
-	file, err := os.Open(path)
+	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return false, err
 	}
-	defer func() { _ = file.Close() }()
+	defer func() { logCleanup(root.Close()) }()
+	file, err := root.Open(filepath.Base(path))
+	if err != nil {
+		return false, err
+	}
+	defer func() { logCleanup(file.Close()) }()
 	reader := bufio.NewReader(file)
 	for range line - 1 {
-		ended, err := skipLine(reader)
-		if err != nil || !ended {
-			return false, err
+		ended, skipErr := skipLine(reader)
+		if skipErr != nil || !ended {
+			return false, skipErr
 		}
 	}
 	_, err = reader.Peek(1)

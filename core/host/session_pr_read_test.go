@@ -131,16 +131,16 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	}
 	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{})
 
-	seen := listedApprovalSessions(t, list, anaAs(authz.Human(authz.RoleMember)))
+	seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list)
 	if len(seen) != 1 || seen[0] != "alpha" {
 		t.Fatalf("approve list seen by ana = %v, want only alpha", seen)
 	}
-	if owner := listedApprovalSessions(t, list, anaAs(authz.Human(authz.RoleOwner))); len(owner) != 2 {
+	if owner := listedApprovalSessions(anaAs(authz.Human(authz.RoleOwner)), t, list); len(owner) != 2 {
 		t.Fatalf("approve list seen by the owner = %v, want alpha and beta", owner)
 	}
 }
 
-func listedApprovalSessions(t *testing.T, list func(context.Context, contracts.Input) (contracts.Result, error), ctx context.Context) []string {
+func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context.Context, contracts.Input) (contracts.Result, error)) []string {
 	t.Helper()
 	res, err := list(ctx, contracts.Input{JSON: true})
 	if err != nil {

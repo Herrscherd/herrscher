@@ -51,7 +51,9 @@ func (r *replay) stream(streams Streams) int {
 var errCrashed = errors.New("crashed as scripted")
 
 type userLine struct {
-	Message struct {
+	Type      string `json:"type"`
+	RequestID string `json:"request_id"`
+	Message   struct {
 		Content string `json:"content"`
 	} `json:"message"`
 }
@@ -60,6 +62,9 @@ func (r *replay) answer(streams Streams, line []byte) (turnOutcome, error) {
 	var user userLine
 	if err := json.Unmarshal(line, &user); err != nil {
 		return 0, fmt.Errorf("cannot decode a user line: %w", err)
+	}
+	if user.Type == valueControlRequest {
+		return outcomeAnswered, writeJSON(streams.Out, servedModels(user.RequestID))
 	}
 	prompt := user.Message.Content
 	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {

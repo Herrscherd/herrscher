@@ -49,6 +49,7 @@ func governedReads() []string {
 		"host discover",
 		"host list",
 		"mcp list",
+		"memory list",
 		"memory locate",
 		"memory search",
 		"models list",

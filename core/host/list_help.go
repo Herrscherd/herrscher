@@ -11,7 +11,7 @@ import (
 )
 
 func addListHelp(reg *cli.Registry) {
-	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CmdHelpSessionLang, clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
+	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CommandHelpKey([]string{nsSession, "lang"}), clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
 	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{nsAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.CmdHelpConnectorGrant, clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, whatValues(), clitext.CmdParamSessionRewindWhat)
@@ -22,7 +22,7 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, mcpTransports(), clitext.CmdParamMCPTransport)
 	setChoices(reg, clitext.ParamChoices, manager.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
 	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(setupCheckPath()))
-	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{nsApprove, "mode"}), clitext.CmdHelpSessionSetMode, clitext.CmdParamSessionCreateApprovals)
+	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{nsApprove, "mode"}), clitext.CommandHelpKey([]string{nsSession, "set-mode"}), clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
 }
 

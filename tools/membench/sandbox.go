@@ -108,7 +108,6 @@ func (s sandbox) environ(model, owner, memoryAgentEnv string, assignments []stri
 		"HERRSCHER_INSTANCE_ID=" + filepath.Base(s.root),
 		"HERRSCHER_OWNER_ID=" + owner,
 		"HERRSCHER_DEFAULT_MODEL=" + model,
-		"HERRSCHER_MODELS_DISCOVER=none",
 	}
 	if memoryAgentEnv != "" {
 		env = append(env, memoryAgentEnv+"="+owner)

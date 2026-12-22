@@ -503,7 +503,7 @@ func (h *hub) localized(err error) error {
 	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
 }
 
-func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {
+func withIdentityPrincipal(ctx context.Context, principal authz.Principal) context.Context {
 	ctx = contracts.WithPrincipal(ctx, principal.ID)
 	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
@@ -521,7 +521,7 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result
 	call, err := a.hub.beginDeviceCall(a.who, args)
 	if err == nil {
-		res, err = a.hub.Dispatch(withDevicePrincipal(ctx, a.who.principal), args)
+		res, err = a.hub.Dispatch(withIdentityPrincipal(ctx, a.who.principal), args)
 	}
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.lang())

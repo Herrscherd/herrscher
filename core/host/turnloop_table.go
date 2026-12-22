@@ -44,6 +44,7 @@ type sessionTable struct {
 	ledger       *operatorPostLedger
 	keeper       *mcpregistry.Keeper
 	relay        relayHub
+	routes       mentionResolver
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

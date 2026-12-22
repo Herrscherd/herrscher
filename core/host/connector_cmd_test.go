@@ -357,7 +357,7 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 	if _, err := rig.store.SetRole(device, "member", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withDevicePrincipal(t.Context(), authz.Principal{ID: device})
+	ctx := withIdentityPrincipal(t.Context(), authz.Principal{ID: device})
 	path := []string{"alpha", "read"}
 	verbs, isConnector := rig.hub.connectors.of(path)
 	if !isConnector {

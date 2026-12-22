@@ -407,6 +407,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgAccessRefusalNameTaken):          nil,
 		string(msgSessionChoiceRefused):            {"Name"},
 		string(msgMentionAmbiguous):                {"Name", "Sessions"},
+		string(msgMentionEmpty):                    {"Name"},
 		string(msgMentionRouted):                   {"Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))

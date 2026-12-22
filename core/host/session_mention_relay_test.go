@@ -1,0 +1,166 @@
+package host
+
+import (
+	"context"
+	"io"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+type relayFixture struct {
+	table  *sessionTable
+	lead   *sessionDriver
+	worker *sessionDriver
+	sent   []recordedSend
+	events []contracts.Event
+}
+
+func newRelayFixture(t *testing.T, extra ...state.Session) *relayFixture {
+	t.Helper()
+	return newRelayFixtureOver(t, mentionState(t, extra...))
+}
+
+func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
+	t.Helper()
+	fx := &relayFixture{}
+	h := mentionHub(t, st, &fx.sent)
+	fx.table = newSessionTable(newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	fx.table.routes = h.routeMention
+	fx.lead = newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	fx.lead.emitTap = func(event contracts.Event) { fx.events = append(fx.events, event) }
+	fx.worker = newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
+	fx.lead.sessions = fx.table
+	fx.worker.sessions = fx.table
+	fx.table.register("lead", fx.lead)
+	fx.table.register("worker", fx.worker)
+	return fx
+}
+
+func polledMessage(id, author, content string) contracts.Message {
+	return contracts.Message{ID: id, AuthorID: author, AuthorName: "shan", Content: content}
+}
+
+func queuedTexts(d *sessionDriver) []string {
+	var texts []string
+	for _, entry := range d.queue.snapshot() {
+		texts = append(texts, entry.item.ev.Text)
+	}
+	return texts
+}
+
+func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
+	fx := newRelayFixture(t)
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "1", "@reviewer relis le diff")}, ""); !ok {
+		t.Fatal("a routed polled message must not stop the reader")
+	}
+	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
+		t.Fatalf("worker queue = %v, want the text after the name", got)
+	}
+	if got := queuedTexts(fx.lead); len(got) != 0 {
+		t.Fatalf("the parent received a routed message: %v", got)
+	}
+	if !hasStatusMentioning(fx.events, "worker") {
+		t.Fatalf("the origin channel got no acknowledgement naming worker: %v", fx.events)
+	}
+}
+
+func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
+	fx := newRelayFixture(t, state.Session{Name: "other", Parent: "lead", Agent: "reviewer"})
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "1", "@reviewer relis")}, ""); !ok {
+		t.Fatal("a refused polled message must not stop the reader")
+	}
+	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
+		t.Fatalf("an ambiguous polled @name queued messages: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
+	}
+	if len(fx.sent) != 0 {
+		t.Fatalf("an ambiguous polled @name reached a session: %v", fx.sent)
+	}
+	if !hasStatusMentioning(fx.events, "worker") || !hasStatusMentioning(fx.events, "other") {
+		t.Fatalf("the refusal must name both children: %v", fx.events)
+	}
+}
+
+func TestAPolledSenderWhoMayNotWriteTheChildIsRefusedWithoutFallback(t *testing.T) {
+	fx := newRelayFixtureOver(t, peopleState(t, "person-chat:1", "bob"))
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "1", "@reviewer relis")}, ""); !ok {
+		t.Fatal("a refused polled message must not stop the reader")
+	}
+	if len(queuedTexts(fx.worker)) != 0 {
+		t.Fatalf("a sender without the right reached the child: %v", queuedTexts(fx.worker))
+	}
+	if len(queuedTexts(fx.lead)) != 0 {
+		t.Fatalf("a refused polled message fell back to the parent: %v", queuedTexts(fx.lead))
+	}
+	if len(fx.events) == 0 {
+		t.Fatal("the origin channel was not told why the message was refused")
+	}
+}
+
+func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
+	fx := newRelayFixture(t)
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "9", "@reviewer relis")}, ""); !ok {
+		t.Fatal("an unknown name must be forwarded")
+	}
+	if len(queuedTexts(fx.worker)) != 0 {
+		t.Fatalf("a sender who cannot see the child reached it: %v", queuedTexts(fx.worker))
+	}
+	if got := queuedTexts(fx.lead); len(got) != 1 || got[0] != "@reviewer relis" {
+		t.Fatalf("parent queue = %v, want the message unchanged", got)
+	}
+}
+
+func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
+	fx := newRelayFixture(t)
+	if _, ok := fx.lead.forwardPolled(context.Background(), "", []contracts.Message{polledMessage("m1", "1", "@reviewer relis")}, ""); !ok {
+		t.Fatal("an unrouted polled message must be forwarded")
+	}
+	if len(queuedTexts(fx.worker)) != 0 {
+		t.Fatalf("an agent message was routed to the child: %v", queuedTexts(fx.worker))
+	}
+	if got := queuedTexts(fx.lead); len(got) != 1 || got[0] != "@reviewer relis" {
+		t.Fatalf("parent queue = %v, want the message kept whole", got)
+	}
+}
+
+func TestABotAuthoredPolledMessageIsSkippedBeforeAnyRouting(t *testing.T) {
+	fx := newRelayFixture(t)
+	bot := polledMessage("m1", "1", "@reviewer relis")
+	bot.AuthorBot = true
+	fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{bot}, "")
+	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
+		t.Fatalf("a bot message was delivered: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
+	}
+}
+
+func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
+	fx := newRelayFixture(t)
+	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
+		t.Fatal(err)
+	}
+	id := fx.lead.queue.snapshot()[0].id
+	family := queueFamily{sessions: fx.table}
+	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis le diff"); err != nil {
+		t.Fatal(err)
+	}
+	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
+		t.Fatalf("worker queue = %v, want the edited message", got)
+	}
+	if got := queuedTexts(fx.lead); len(got) != 0 {
+		t.Fatalf("the parent still holds the moved message: %v", got)
+	}
+}
+
+func hasStatusMentioning(events []contracts.Event, word string) bool {
+	for _, event := range events {
+		if event.T == eventwire.EventStatus && strings.Contains(event.Text, word) {
+			return true
+		}
+	}
+	return false
+}

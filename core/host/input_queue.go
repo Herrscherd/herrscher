@@ -182,24 +182,32 @@ func (q *inputQueue) snapshot() []pendingInput {
 }
 
 func (q *inputQueue) drop(messageID string) error {
+	_, err := q.withdraw(messageID)
+	if err != nil {
+		return err
+	}
+	q.announce(contracts.QueueDropped, messageID)
+	return nil
+}
+
+func (q *inputQueue) withdraw(messageID string) (queued, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	idx := q.indexOf(messageID)
 	if idx < 0 {
-		return errQueueNotWaiting
+		return queued{}, errQueueNotWaiting
 	}
 	entry := q.entries[idx]
 	if entry.item.ev.T != eventwire.EventInput {
-		return errQueueNotWaiting
+		return queued{}, errQueueNotWaiting
 	}
 	if entry.item.guaranteed {
-		return errQueueGuaranteedDrop
+		return queued{}, errQueueGuaranteedDrop
 	}
 	q.entries = slices.Delete(q.entries, idx, idx+1)
 	close(q.freed)
 	q.freed = make(chan struct{})
-	q.announce(contracts.QueueDropped, messageID)
-	return nil
+	return entry.item, nil
 }
 
 func (q *inputQueue) edit(messageID, text string) error {

@@ -778,6 +778,11 @@
     "other": "the name \"{{.Name}}\" matches several child sessions: {{.Sessions}}; nothing was sent, write the exact name of the one you mean"
   },
   {
+    "id": "mention.empty",
+    "description": "An @name written alone, with no text and no attachment, is refused and nothing is sent, Name is the name written",
+    "other": "write a message after \"@{{.Name}}\", or attach a file, to send it to \"{{.Name}}\""
+  },
+  {
     "id": "mention.routed",
     "description": "A message addressed with @name reached that child session, Name names the child session",
     "other": "message sent to \"{{.Name}}\""

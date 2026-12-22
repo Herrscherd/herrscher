@@ -46,6 +46,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{msgHandoffBriefFrom, map[string]any{"Source": "alpha", "Detail": "boom"}, `le brief de "alpha" : boom`, `the brief from "alpha": boom`},
 		},
 		"mention": {
+			{msgMentionEmpty, map[string]any{"Name": "worker"}, `écrivez un message après "@worker", ou joignez un fichier, pour l'envoyer à "worker"`, `write a message after "@worker", or attach a file, to send it to "worker"`},
 			{msgMentionRouted, map[string]any{"Name": "worker"}, `message envoyé à "worker"`, `message sent to "worker"`},
 			{msgMentionAmbiguous, map[string]any{"Name": "reviewer", "Sessions": `"alpha", "reviewer"`}, `le nom "reviewer" désigne plusieurs sessions enfants : "alpha", "reviewer" ; rien n'a été envoyé, écrivez le nom exact de celle que vous visez`, `the name "reviewer" matches several child sessions: "alpha", "reviewer"; nothing was sent, write the exact name of the one you mean`},
 		},

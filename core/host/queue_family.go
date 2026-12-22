@@ -130,7 +130,7 @@ func (f queueFamily) dropRun(_ context.Context, input contracts.Input) (contract
 	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
-func (f queueFamily) editRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := SessionSlug(input.Get(paramName))
 	messageID := input.Get(paramQueueID)
 	if _, ok := f.store.FindSession(name); !ok {
@@ -140,10 +140,40 @@ func (f queueFamily) editRun(_ context.Context, input contracts.Input) (contract
 	if driver == nil {
 		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
 	}
-	if err := driver.queue.edit(messageID, input.Get(paramQueueText)); err != nil {
+	text := input.Get(paramQueueText)
+	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if routed {
+		if err := f.moveToChild(ctx, driver, messageID, child, rest); err != nil {
+			return contracts.Result{}, f.refusal(err, messageID)
+		}
+	} else if err := driver.queue.edit(messageID, text); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+}
+
+func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, messageID, child, rest string) error {
+	target := f.sessions.lookup(child)
+	if target == nil {
+		return errQueueNotWaiting
+	}
+	item, err := driver.queue.withdraw(messageID)
+	if err != nil {
+		return err
+	}
+	moved := item
+	moved.ev.Text = rest
+	if err := target.enqueue(moved); err != nil {
+		if restoreErr := driver.enqueue(item); restoreErr != nil {
+			return restoreErr
+		}
+		return err
+	}
+	driver.ackMention(ctx, child)
+	return nil
 }
 
 func (f queueFamily) refusal(err error, messageID string) error {

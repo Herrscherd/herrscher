@@ -229,13 +229,8 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 }
 
 func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	for _, plugin := range fakePlugins() {
-		contracts.Default.Register(plugin)
-	}
-	models := ModelDiscoveryFor(NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	registerPlugins(t, fakePlugins())
+	models := listedModels(t, fakePlugins())
 	created := 0
 	h := hubRunning(t, []string{nsSession, "create"}, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 		if err := validateModelChoice(models, in.Args["vendor"], in.Args["model"]); err != nil {

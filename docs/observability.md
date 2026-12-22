@@ -495,8 +495,8 @@ the known classes reads as an unknown failure.
 
 ## Model routing
 
-Each backend declares the models it offers in its manifest, so the catalog is
-queryable without instantiating anything. A route policy picks which of them a
+No model is written in the code. Each backend answers the models its vendor serves
+right now, and the catalog is made of those answers. A route policy picks which of them a
 build may use. `all` runs on this machine's own vendor logins. `gateway-only`
 runs every turn through a gateway you supply, and refuses the two ways around the
 catalog: a free-form `--cmd`, or a session with no model at all.
@@ -516,14 +516,16 @@ A fallback that belongs to another vendor than the one requested is skipped, and
 logged unless it is the global default. An explicit `--model` that the catalog
 refuses is an error.
 
-Backends that can list their models are asked at startup, in the background, and
-their answers are cached on disk. Discovered models are added to the static
-catalog; they never remove one. `herrscher models list` shows where each model
-comes from (`catalog` or `discovered`), and `herrscher models refresh` asks again
-right away. Both take `--state FILE`, the daemon state file whose directory holds the
+Each backend is asked for its models at startup, then again every time its last
+answer is older than `HERRSCHER_MODELS_TTL`, for as long as the daemon runs. A model a
+vendor releases therefore appears without an update nor a restart. The answers are
+cached on disk. A model the vendor stops listing becomes hidden, so the sessions
+recorded on it still resume. When two backends list the same ID, the first registered
+one keeps it. `herrscher models list` shows the catalog, and `herrscher models refresh`
+asks again right away. Both take `--state FILE`, the daemon state file whose directory holds the
 cache; without it they use the daemon default, the same cache the daemon reads.
 
-A model that a backend declares `Hidden`, or that `HERRSCHER_MODELS_HIDDEN` names, is
+A model that a backend answers as `Hidden`, that its vendor withdrew, or that `HERRSCHER_MODELS_HIDDEN` names, is
 left out of the selector and of `herrscher models list`, but it still resolves: a
 session recorded on it resumes it, and an explicit `--model` naming it works. Each
 time the host resolves such a model it logs a warning, and it never switches to
@@ -534,7 +536,9 @@ also lists the hidden models, marked `hidden: true`, which still resolve when re
 without it the output is unchanged. Prices
 are in USD per million tokens (`inputPrice`, `outputPrice`, `cacheReadPrice`,
 `cacheWritePrice`), and a price of 0 means the price is unknown, never free.
-`contextWindow` is the model's window in tokens, 0 when its backend declares none.
+Prices, and the window of a model whose backend gives none, come from the public price
+list the usage command downloads; the daemon refreshes it with the model lists.
+`contextWindow` is the model's window in tokens, 0 when neither source knows it.
 A turn's cost is the one its backend reports. When the backend reports none, the host
 estimates it from the turn's tokens and the resolved model's prices: uncached input,
 output, cache read and cache write, each times its price, summed and divided by
@@ -549,8 +553,8 @@ their turns show no cost.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `HERRSCHER_MODELS_DISCOVER` | every backend | comma-separated vendors that may be asked (`claude,codex`), or `none`; with `HERRSCHER_ROUTE_POLICY=gateway-only` vendors are asked only through the gateway, and only when its credentials are set |
-| `HERRSCHER_MODELS_TTL` | `24h` | how long a cached list is kept before it is asked again |
+| `HERRSCHER_MODELS_DISCOVER` | every backend | comma-separated vendors that may be asked (`claude,codex`), or `none`, which also stops the background refresh of the price list; with `HERRSCHER_ROUTE_POLICY=gateway-only` vendors are asked only through the gateway, and only when its credentials are set |
+| `HERRSCHER_MODELS_TTL` | `1h` | how long a cached list is kept before it is asked again |
 | `HERRSCHER_MODELS_TIMEOUT` | `15s` | longest wait for one vendor's answer |
 | `HERRSCHER_MODELS_HIDDEN` | none | comma-separated model IDs hidden from the list and the selector; a session already on one still resumes it, with a warning |
 | `HERRSCHER_DEFAULT_MODEL_<VENDOR>` | none | default model of one vendor |
@@ -560,7 +564,8 @@ The cache is `models-discovered.json`, next to the daemon state file: the direct
 It is created on first write, readable by its owner only. Writers take an exclusive lock
 (`flock` on Unix, `LockFileEx` on Windows), so two writers never drop each other's vendor.
 A vendor that fails or stays silent past its timeout keeps its last known list, and the
-daemon logs a warning. The daemon never waits for discovery to start.
+daemon logs a warning. The daemon waits for the answers at startup only when no model is
+known yet; otherwise it starts on the cached lists.
 A bridge started by a local daemon receives that daemon's `--state` and reads its cache; a
 remote bridge reads the cache of its own machine and receives no `--state`. A clash warning
 is logged once per model ID for the life of the process, and each bridge keeps one

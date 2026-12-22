@@ -3365,9 +3365,9 @@
     "other": "never runs {{.Verbs}}"
   },
   {
-    "id": "cli.host.models.discovery_static",
-    "description": "Reply of a host command, models discovery static",
-    "other": "discovery failed, static catalog only"
+    "id": "cli.host.models.discovery_failed",
+    "description": "Reply of a host command, models discovery failed",
+    "other": "discovery failed, no model known yet"
   },
   {
     "id": "cli.host.memory.forgotten",

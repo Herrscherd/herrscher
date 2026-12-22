@@ -167,7 +167,7 @@ func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, mo
 	if vendor == "" {
 		vendor = os.Getenv("HERRSCHER_BACKEND")
 	}
-	entry, err := LookupModelWith(plugins, ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	entry, err := LookupModel(plugins, ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
 		return "", CatalogEntry{}, err
 	}

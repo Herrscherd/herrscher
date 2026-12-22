@@ -425,7 +425,7 @@ func launchVendor(models *ModelDiscovery, vendor, modelID, cmd string) (string, 
 }
 
 func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
-	entry, err := LookupModelWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	entry, err := LookupModel(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
 		return err
 	}
@@ -436,7 +436,7 @@ func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
 }
 
 func modelVendor(models *ModelDiscovery, modelID string) (string, error) {
-	entry, err := LookupModelWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	entry, err := LookupModel(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
 		return "", err
 	}
@@ -454,7 +454,7 @@ func validateEffortWith(plugins []contracts.Plugin, policy contracts.RoutePolicy
 	if modelID == "" {
 		return &effortNeedsModelError{Effort: effort}
 	}
-	entry, err := LookupModelWith(plugins, policy, sources, modelID)
+	entry, err := LookupModel(plugins, policy, sources, modelID)
 	if err != nil {
 		return err
 	}

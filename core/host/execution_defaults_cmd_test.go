@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -246,9 +247,18 @@ func registerLearnedSkillsPlugin(t *testing.T) {
 			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
 		},
 		Orchestrator: func(context.Context, contracts.PluginConfig, contracts.Memory) (contracts.Orchestrator, error) {
-			return nil, nil
+			return nil, errors.New("the fake orchestrator is never opened")
 		},
 	})
+}
+
+func plainApprove(t *testing.T, reg *cli.Registry, args ...string) string {
+	t.Helper()
+	out, err := cli.Plain(reg.Dispatch(context.Background(), append([]string{"approve", "defaults"}, args...)))
+	if err != nil {
+		t.Fatalf("approve defaults %v: %v", args, err)
+	}
+	return out
 }
 
 func TestApproveDefaultsNamesTheSourceOfTheLearnedSkillsValue(t *testing.T) {
@@ -270,22 +280,14 @@ func TestApproveDefaultsNamesTheSourceOfTheLearnedSkillsValue(t *testing.T) {
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
 			reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 			if tc.daemon != "" {
-				if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", tc.daemon})); err != nil {
-					t.Fatalf("approve defaults --learned-skills %s: %v", tc.daemon, err)
-				}
+				plainApprove(t, reg, "--learned-skills", tc.daemon)
 			}
-			out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--json"}))
-			if err != nil {
-				t.Fatalf("approve defaults --json: %v", err)
-			}
+			out := plainApprove(t, reg, "--json")
 			want := `"learned_skills_effective":"` + tc.wantEffective + `","learned_skills_source":"` + tc.wantSource + `"`
 			if !strings.Contains(out, want) {
 				t.Fatalf("json = %s, want it to contain %s", out, want)
 			}
-			text, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults"}))
-			if err != nil {
-				t.Fatalf("approve defaults: %v", err)
-			}
+			text := plainApprove(t, reg)
 			if got := strings.Contains(text, "MEMORY_LEARNED_SKILLS is set to"); got != tc.warns {
 				t.Fatalf("the environment warning shown = %v, want %v in %q", got, tc.warns, text)
 			}

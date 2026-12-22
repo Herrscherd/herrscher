@@ -47,9 +47,11 @@ func LearnedSkillsDefault(statePath string) (string, error) {
 }
 
 func learnedSkillsEnvironment() (string, string) {
-	for _, plugin := range contracts.Default.Orchestrators() {
-		for _, setting := range plugin.Manifest.Config {
-			if setting.Key == learnedSkillsKey {
+	orchestrators := contracts.Default.Orchestrators()
+	for index := range orchestrators {
+		config := orchestrators[index].Manifest.Config
+		for position := range config {
+			if setting := &config[position]; setting.Key == learnedSkillsKey {
 				return setting.Env, os.Getenv(setting.Env)
 			}
 		}

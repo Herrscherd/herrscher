@@ -126,7 +126,7 @@ func (p sessionPRs) file(ctx context.Context, input contracts.Input) (contracts.
 	if err != nil {
 		return contracts.Result{}, p.fileFailure(language, raw, err)
 	}
-	if lineErr := p.checkFileLine(ctx, language, raw, absolute, line); lineErr != nil {
+	if lineErr := p.checkFileLine(ctx, language, raw, absolute, line, nil); lineErr != nil {
 		return contracts.Result{}, lineErr
 	}
 	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Line: line})
@@ -145,8 +145,13 @@ func (p sessionPRs) fileFailure(language i18n.Language, raw string, err error) e
 	}
 }
 
-func (p sessionPRs) checkFileLine(ctx context.Context, language i18n.Language, raw, absolute string, line int) error {
-	info, err := os.Stat(absolute)
+func (p sessionPRs) checkFileLine(ctx context.Context, language i18n.Language, raw, absolute string, line int, beforeOpen func()) error {
+	file, err := openWorktreeFile(absolute, beforeOpen)
+	if err != nil {
+		return p.fileFailure(language, raw, err)
+	}
+	defer func() { logCleanup(file.Close()) }()
+	info, err := file.Stat()
 	if err != nil {
 		return p.faultError(language, err, prFacts{})
 	}
@@ -160,7 +165,7 @@ func (p sessionPRs) checkFileLine(ctx context.Context, language i18n.Language, r
 	if line == defaultFileLine {
 		return nil
 	}
-	exists, err := lineExists(ctx, absolute, line)
+	exists, err := lineExists(ctx, file, line)
 	if err != nil {
 		return p.faultError(language, err, prFacts{})
 	}
@@ -171,25 +176,27 @@ func (p sessionPRs) checkFileLine(ctx context.Context, language i18n.Language, r
 	return nil
 }
 
-func lineExists(ctx context.Context, path string, line int) (bool, error) {
-	root, err := os.OpenRoot(filepath.Dir(path))
+func openWorktreeFile(absolute string, beforeOpen func()) (*os.File, error) {
+	root, err := os.OpenRoot(filepath.Dir(absolute))
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	defer func() { logCleanup(root.Close()) }()
-	file, err := root.Open(filepath.Base(path))
-	if err != nil {
-		return false, err
+	if beforeOpen != nil {
+		beforeOpen()
 	}
-	defer func() { logCleanup(file.Close()) }()
-	reader := bufio.NewReader(file)
+	return openNonBlocking(root, filepath.Base(absolute))
+}
+
+func lineExists(ctx context.Context, content io.Reader, line int) (bool, error) {
+	reader := bufio.NewReader(content)
 	for range line - 1 {
 		ended, skipErr := skipLine(ctx, reader)
 		if skipErr != nil || !ended {
 			return false, skipErr
 		}
 	}
-	_, err = reader.Peek(1)
+	_, err := reader.Peek(1)
 	if errors.Is(err, io.EOF) {
 		return false, nil
 	}

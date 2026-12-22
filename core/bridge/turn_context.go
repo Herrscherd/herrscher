@@ -22,6 +22,7 @@ type injectedBlock struct {
 	part    contracts.ContextPart
 	text    string
 	items   *int
+	keys    []string
 	omitted bool
 }
 
@@ -44,11 +45,12 @@ func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, mess
 	return turnContext{blocks: append([]injectedBlock{memoryBlock, skillBlock}, stable...), selfToolsBytes: aff.selfTools}
 }
 
-func (c turnContext) withMemoryItems(items *int) turnContext {
+func (c turnContext) withMemoryItems(items recallItems) turnContext {
 	blocks := slices.Clone(c.blocks)
 	for index := range blocks {
 		if blocks[index].part == contracts.ContextMemory {
-			blocks[index].items = items
+			blocks[index].items = items.count
+			blocks[index].keys = items.keys
 		}
 	}
 	return turnContext{blocks: blocks, selfToolsBytes: c.selfToolsBytes}
@@ -204,9 +206,21 @@ func (c turnContext) String() string {
 }
 
 func (c turnContext) sizes() []contracts.InjectedPart {
+	return c.partSizes(false)
+}
+
+func (c turnContext) sizesWithKeys() []contracts.InjectedPart {
+	return c.partSizes(true)
+}
+
+func (c turnContext) partSizes(withKeys bool) []contracts.InjectedPart {
 	parts := make([]contracts.InjectedPart, 0, len(c.blocks))
 	for _, block := range c.blocks {
-		parts = append(parts, contracts.InjectedPart{Part: block.part, Tokens: contextwindow.EstimateTokens(block.text), Items: block.items})
+		part := contracts.InjectedPart{Part: block.part, Tokens: contextwindow.EstimateTokens(block.text), Items: block.items}
+		if withKeys && !block.omitted {
+			part.Keys = block.keys
+		}
+		parts = append(parts, part)
 	}
 	if c.selfToolsBytes > 0 {
 		parts = append(parts, contracts.InjectedPart{Part: contracts.ContextSelfTools, Tokens: contextwindow.EstimateBytes(c.selfToolsBytes)})

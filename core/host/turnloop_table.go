@@ -42,6 +42,7 @@ type sessionTable struct {
 	outboxRoot   string
 	signIns      *signInWaits
 	ledger       *operatorPostLedger
+	recalls      *memoryRecalls
 	keeper       *mcpregistry.Keeper
 	relay        relayHub
 
@@ -151,6 +152,13 @@ func (t *sessionTable) renewLease(session string) {
 		return
 	}
 	t.relay.renewSession(session)
+}
+
+func (t *sessionTable) recallLedger() *memoryRecalls {
+	if t == nil {
+		return nil
+	}
+	return t.recalls
 }
 
 func (t *sessionTable) forget(name string, driver *sessionDriver) {

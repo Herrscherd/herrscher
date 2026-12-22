@@ -141,8 +141,6 @@ func sessionPRKeys() map[Key][]string {
 		CommandHelpKey([]string{sessionWord, prWord, "comments"}):  nil,
 		CommandHelpKey([]string{sessionWord, prWord, "reviewers"}): nil,
 		CommandHelpKey([]string{sessionWord, prWord, "commits"}):   nil,
-		CmdParamSessionPRPage:  nil,
-		CmdParamSessionPRLimit: nil,
 		CmdParamSessionPRTitle: nil,
 		CmdParamSessionPRBody:  nil,
 		CmdParamSessionPRBase:  nil,
@@ -154,6 +152,8 @@ func sessionPRKeys() map[Key][]string {
 		CmdParamSessionPRLine:     nil,
 		CmdParamSessionPRSide:     nil,
 		CmdParamSessionPRLineBody: nil,
+		CmdParamSessionPRPage:     nil,
+		CmdParamSessionPRLimit:    nil,
 		CmdHelpSessionEnd:         nil,
 
 		SessionPROpened:             {ParamName, ParamNumber, ParamURL},

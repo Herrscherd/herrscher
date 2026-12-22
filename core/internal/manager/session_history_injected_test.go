@@ -5,7 +5,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/injectedtest"
 )
 
 func TestSessionHistoryJSONCarriesTheInjectedSizesOfATurn(t *testing.T) {
@@ -16,7 +15,7 @@ func TestSessionHistoryJSONCarriesTheInjectedSizesOfATurn(t *testing.T) {
 		{Ts: "t2", Role: "assistant", Text: "found", TurnID: "turn_t", Injected: injected},
 	})
 	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
-	if len(turns) != 1 || !injectedtest.Same(turns[0].Injected, injected) {
+	if len(turns) != 1 || !sameJSON(t, turns[0].Injected, injected) {
 		t.Fatalf("turns = %+v, want one turn carrying %+v", turns, injected)
 	}
 }

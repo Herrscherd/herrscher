@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -25,7 +24,7 @@ func commandsNode(cliMessages *clitext.Messages, lang languageSource, reg *cli.R
 			if specsErr != nil {
 				slog.Warn("command help texts not fully rendered", "err", specsErr)
 			}
-			raw, marshalErr := json.Marshal(commandSpecsJSON(specs))
+			raw, marshalErr := json.Marshal(specs)
 			return contracts.DataResult(string(raw)), marshalErr
 		}
 		help, helpErr := reg.Help(lang())
@@ -38,31 +37,4 @@ func commandsNode(cliMessages *clitext.Messages, lang languageSource, reg *cli.R
 		}
 		return contracts.DataResult(help + "\n" + warning + cliMessages.CauseDetail(lang(), helpErr)), nil
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
-}
-
-type paramJSON struct {
-	Name          string `json:"Name"`
-	Help          string `json:"Help"`
-	Required      bool   `json:"Required"`
-	ValueRequired bool   `json:"ValueRequired"`
-}
-
-type commandSpecJSON struct {
-	Path         []string    `json:"path"`
-	Help         string      `json:"help,omitempty"`
-	Params       []paramJSON `json:"params,omitempty"`
-	Tool         bool        `json:"tool,omitempty"`
-	BoundSeconds int64       `json:"bound_seconds"`
-}
-
-func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
-	out := make([]commandSpecJSON, 0, len(specs))
-	for _, spec := range specs {
-		params := make([]paramJSON, 0, len(spec.Params))
-		for _, p := range spec.Params {
-			params = append(params, paramJSON{Name: p.Name, Help: p.Help, Required: p.Required, ValueRequired: p.ValueRequired})
-		}
-		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params, Tool: spec.Tool, BoundSeconds: int64(spec.Bound / time.Second)})
-	}
-	return out
 }

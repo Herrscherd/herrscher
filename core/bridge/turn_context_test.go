@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/identity"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/injectedtest"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -107,7 +106,7 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
-	if !injectedtest.Same(got, want) {
+	if !sameJSON(t, got, want) {
 		t.Fatalf("sizes = %+v, want %+v", got, want)
 	}
 }
@@ -174,13 +173,13 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 			reply := sink.events[len(sink.events)-1]
 			memoryItems := 3
 			want := []contracts.InjectedPart{
-				{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems},
+				{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems, Keys: []string{"first", "second", "third"}},
 				{Part: contracts.ContextSkills, Tokens: (skillsBytes + 3) / 4},
 				{Part: contracts.ContextDelegation, Tokens: (tc.delegation + 3) / 4},
 				{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 				{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
 			}
-			if !reply.Done || !injectedtest.Same(reply.Injected, want) {
+			if !reply.Done || !sameJSON(t, reply.Injected, want) {
 				t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
 			}
 		})

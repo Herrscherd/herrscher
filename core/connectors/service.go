@@ -42,7 +42,7 @@ var (
 	// ErrPathRequired reports an operation that needs a path and got the root of the instance.
 	ErrPathRequired = errors.New("name a path inside the instance")
 	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
-	ErrOperatorOnly = errors.New("only the operator runs this operation, never a session, not even with the operator's approval")
+	ErrOperatorOnly = localized.NewSentinel(clitext.HostFaultOperatorOnly, "only the operator runs this operation, never a session, not even with the operator's approval")
 	// ErrOperatorOnlyParam reports a parameter kept for the operator that a session gave.
 	ErrOperatorOnlyParam = localized.NewSentinel(clitext.HostFaultOperatorOnlyParam, "only the operator gives this parameter, never a session")
 	// ErrUnknownEffect reports an operation whose effect the host has no access level for, so no grant can reach it.

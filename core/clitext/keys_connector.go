@@ -120,6 +120,7 @@ const (
 	HostFaultOAuthNeedsSignIn               = "cli.host.fault.oauth_needs_sign_in"
 	HostFaultOAuthTokensBusy                = "cli.host.fault.oauth_tokens_busy"
 	HostFaultRemoveAgain                    = "cli.host.fault.remove_again"
+	HostFaultOperatorOnly                   = "cli.host.fault.operator_only"
 	HostFaultOperatorOnlyParam              = "cli.host.fault.operator_only_param"
 	HostFaultUnknownEffect                  = "cli.host.fault.unknown_effect"
 	HostFaultLedgerWithoutToken             = "cli.host.fault.ledger_without_token"
@@ -267,6 +268,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthNeedsSignIn:               nil,
 		HostFaultOAuthTokensBusy:                nil,
 		HostFaultRemoveAgain:                    nil,
+		HostFaultOperatorOnly:                   nil,
 		HostFaultOperatorOnlyParam:              nil,
 		HostFaultUnknownEffect:                  nil,
 		HostFaultLedgerWithoutToken:             nil,

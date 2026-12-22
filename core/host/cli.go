@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -279,6 +280,11 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err != nil {
 		return err
 	}
+	openProject, err := handler.SessionOpenProjectLeaf()
+	if err != nil {
+		return err
+	}
+	settings = append(settings, openProject)
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, settings); err != nil {
 		return err
 	}
@@ -382,6 +388,11 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
 	hdl.SetHosts(newHostPlacer(sessions.messages, sessions.cliMessages, lang, warn, hostState, layout, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
+	hdl.SetVendorInstalled(func(vendor string) bool {
+		_, ok := declaration.Of(vendor)
+		return ok
+	})
+	hdl.SetSessionClaim(sessions.claimTurnSlot)
 	hdl.SetGatewayOnly(func() bool { return ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
 	hdl.SetDefaultModel(envx.Getenv(EnvDefaultModel))
 	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(VendorDefaultModelEnv(vendor)) })
@@ -609,7 +620,18 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	if err := mountSessionFamily(reg, append(append(repo, forge...), settings...)...); err != nil {
+	watch, err := sessionWatchNode(sessions.messages, hostState, sessions.journal)
+	if err != nil {
+		return err
+	}
+	attach, err := attachNode(sessions.messages, hostState, sessions.journal)
+	if err != nil {
+		return err
+	}
+	if err := mountNative(reg, attach); err != nil {
+		return err
+	}
+	if err := mountSessionFamily(reg, append(append(append(repo, forge...), settings...), watch)...); err != nil {
 		return err
 	}
 	return prs.addTo(reg)

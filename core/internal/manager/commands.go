@@ -47,14 +47,6 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("cohort-cost-cap", clitext.CmdParamSessionCreateCohortCostCap, false).
 		Param("cohort-token-cap", clitext.CmdParamSessionCreateCohortTokCap, false).
 		Do(h.sessionCreateRun))
-	decls.Add(contracts.New("session", "open-project").Bound(CloneTimeout+supervisorGrace).
-		Access("session", contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionOpenProject).
-		Param(nameParam, clitext.CmdParamSessionOpenProjectName, true).
-		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
-		Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
-		Param("base", clitext.CmdParamSessionOpenProjectBase, false).
-		Do(h.sessionOpenProjectRun))
 	decls.Add(contracts.New("session", "close").
 		Access("session", contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionClose).

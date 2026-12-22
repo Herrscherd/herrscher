@@ -3741,6 +3741,36 @@
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
   },
   {
+    "id": "cli.host.fault.conversation_remote",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
+    "other": "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel"
+  },
+  {
+    "id": "cli.host.fault.session_turn",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "other": "the session is in a turn: wait for it to finish, then retry"
+  },
+  {
+    "id": "cli.host.fault.backend_cli_missing",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (backend cli missing)",
+    "other": "the backend command of the session is not installed on this machine: install it, then retry"
+  },
+  {
+    "id": "cli.host.fault.account_saved_restart",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "other": "the account is already recorded, but the bridge did not restart: rerun the same command to retry the restart"
+  },
+  {
+    "id": "cli.host.fault.switch_same_runtime",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "other": "the session already runs on this provider with this command: name another provider or another command to switch it"
+  },
+  {
+    "id": "cli.host.fault.vendor_not_installed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "other": "the provider is not installed on this host: install its backend first"
+  },
+  {
     "id": "cli.host.fault.conversation_fork",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation fork)",
     "other": "fork refused: the conversation cannot be taken to this checkpoint (its backend keeps no message position); nothing was created"
@@ -4004,6 +4034,16 @@
     "id": "cli.host.fault.memory_forget_unsupported",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (memory forget unsupported)",
     "other": "memory backend does not support forget"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "other": "the memory recall ledger {{.Path}} cannot be read: recall counts are unknown and the file is left untouched"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_not_cleared",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "other": "the memory is forgotten but its recall count could not be cleared: see the log"
   },
   {
     "id": "cli.host.fault.protocol_mismatch",
@@ -9436,6 +9476,11 @@
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
   },
   {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "only the operator runs this operation, never a session, not even with the operator's approval"
+  },
+  {
     "id": "cli.host.fault.operator_only_param",
     "description": "Refusal of a parameter kept for the operator, after the name of its flag",
     "other": "only the operator gives this parameter, never a session"
@@ -12383,8 +12428,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches",
-    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}"
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches, LearnedSkills whether the agent may write its own skills",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}, learned skills {{.LearnedSkills}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -12412,6 +12457,11 @@
     "other": "on or off: whether sessions may start sub-agents"
   },
   {
+    "id": "cli.help.param.approve.defaults.learned_skills",
+    "description": "Help of the parameter approve defaults --learned-skills",
+    "other": "on, off or default: whether the agent may write its own skills in new sessions; default leaves the choice to the orchestrator plugin, which keeps it off. Takes effect at the next session start; the environment variable of the orchestrator setting, when set in the daemon environment, takes precedence over this value for local bridges"
+  },
+  {
     "id": "cli.help.param.approve.defaults.subscriptions",
     "description": "Help of the parameter approve defaults --subscriptions",
     "other": "on or off: whether usage of subscription accounts counts toward the day and session caps and toward the session and cohort token caps, valued at API prices"
@@ -12425,6 +12475,16 @@
     "id": "cli.host.fault.execution_switch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
     "other": "invalid switch \"{{.Value}}\": it must be on or off"
+  },
+  {
+    "id": "cli.host.fault.execution_learned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, valeur de skills appris autre que on, off ou default), Value est la valeur donnée",
+    "other": "invalid learned skills value \"{{.Value}}\": it must be on, off or default"
+  },
+  {
+    "id": "cli.host.execution.learned_env",
+    "description": "Avertissement d'approve defaults quand la variable d'environnement du démon fixe le réglage des skills appris, Env est son nom, Value sa valeur",
+    "other": "{{.Env}} is set to \"{{.Value}}\" in the daemon environment: it takes precedence over the learned skills default for local bridges, which inherit that environment; remote bridges do not receive it. The effective value is \"{{.Value}}\""
   },
   {
     "id": "cli.host.fault.coordination_no_caller",

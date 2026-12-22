@@ -38,8 +38,6 @@ const (
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
-	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
-	CmdHelpAttach                         = "cli.help.cmd.attach"
 	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
 	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
@@ -78,8 +76,8 @@ const (
 	CmdParamHostAddSSH                    = "cli.help.param.host.add.ssh"
 	CmdParamHostAddWorkspace              = "cli.help.param.host.add.workspace"
 	CmdParamHostCheckName                 = "cli.help.param.host.check.name"
-	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
 	CmdParamMemoryLocateKey               = "cli.help.param.memory.locate.key"
+	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
 	CmdParamMemoryRecordBody              = "cli.help.param.memory.record.body"
 	CmdParamMemoryRecordKind              = "cli.help.param.memory.record.kind"
 	CmdParamMemoryRecordTitle             = "cli.help.param.memory.record.title"
@@ -223,8 +221,6 @@ func helpKeys() map[Key][]string {
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
 		CmdHelpSessionResume:                                 nil,
 		CmdHelpSessionScrollback:                             nil,
-		CmdHelpSessionWatch:                                  nil,
-		CmdHelpAttach:                                        nil,
 		CmdHelpSessionFollow:                                 nil,
 		CmdHelpSessionUnfollow:                               nil,
 		CmdParamSessionFollowGateway:                         nil,

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -88,6 +89,11 @@ func (p sessionPRs) merge(ctx context.Context, input contracts.Input) (contracts
 	}
 	if err := target.reviewer.MergeAtHead(ctx, merge); err != nil {
 		return contracts.Result{}, p.reviewFailure(target.language, number, confirmed.String(), err)
+	}
+	merged := state.NewPullRequestRecord(number, live)
+	merged.State = contracts.PullRequestMerged
+	if err := p.recordPullRequest(name, merged); err != nil {
+		return contracts.Result{}, p.failure(target.language, err)
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: number}))
 }

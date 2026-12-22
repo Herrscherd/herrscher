@@ -132,9 +132,11 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	}
 	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
 
-	seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list)
-	if len(seen) != 1 || seen[0] != "alpha" {
-		t.Fatalf("approve list seen by ana = %v, want only alpha", seen)
+	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 0 {
+		t.Fatalf("approve list seen by a member of ana = %v, want none: approve allow refuses it to a member", seen)
+	}
+	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleOperator)), t, list); len(seen) != 2 {
+		t.Fatalf("approve list seen by an operator of ana = %v, want alpha and beta, both unbound to a person", seen)
 	}
 	if owner := listedApprovalSessions(anaAs(authz.Human(authz.RoleOwner)), t, list); len(owner) != 2 {
 		t.Fatalf("approve list seen by the owner = %v, want alpha and beta", owner)
@@ -295,6 +297,16 @@ func TestPRFileResolvesAFileOfTheWorktreeWithItsLine(t *testing.T) {
 	}
 }
 
+func openForLine(t *testing.T, path string) *os.File {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+	return file
+}
+
 func TestLineExistsStopsWhenTheContextIsCancelled(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a.go")
 	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
@@ -302,7 +314,7 @@ func TestLineExistsStopsWhenTheContextIsCancelled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := lineExists(ctx, path, 3); !errors.Is(err, context.Canceled) {
+	if _, err := lineExists(ctx, openForLine(t, path), 3); !errors.Is(err, context.Canceled) {
 		t.Fatalf("lineExists under a cancelled context = %v, want context.Canceled", err)
 	}
 }
@@ -423,10 +435,10 @@ func TestLineExistsReadsOnlyUpToTheLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte(long+"\nsecond\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := lineExists(context.Background(), path, 2); err != nil || !ok {
+	if ok, err := lineExists(context.Background(), openForLine(t, path), 2); err != nil || !ok {
 		t.Fatalf("line 2 across a long line: exists = %v, err = %v", ok, err)
 	}
-	if ok, err := lineExists(context.Background(), path, 4); err != nil || ok {
+	if ok, err := lineExists(context.Background(), openForLine(t, path), 4); err != nil || ok {
 		t.Fatalf("line 4 past the end: exists = %v, err = %v", ok, err)
 	}
 }

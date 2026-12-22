@@ -114,13 +114,55 @@ func TestApproveListShowsAConnectionManagerTheAccessQuestionOfAnotherSession(t *
 	}
 }
 
-func TestApproveListHidesAnotherSessionsEntriesFromAMemberAndAViewerOfAna(t *testing.T) {
+func TestApproveListHidesAnAccessQuestionFromAMemberWithoutTheConnection(t *testing.T) {
 	f := newListControlFixture(t, "")
 	for _, holder := range []authz.Holder{authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer)} {
-		if seen := f.seenBy(holderCtx(authz.Principal{ID: "ana"}, holder), t); containsSession(seen, "beta") {
-			t.Fatalf("holder %v of ana sees %v, want no entry of beta", holder, seen)
+		ctx := holderCtx(authz.Principal{ID: "bob"}, holder)
+		if seen := f.sessionsWhere(ctx, t, accessTool); containsSession(seen, "beta") {
+			t.Fatalf("holder %v without a right on conn-ana sees access questions %v, want no question of beta", holder, seen)
 		}
 	}
+}
+
+func TestApproveListHidesAnotherSessionsEntriesFromAMemberAndAViewerWithoutARight(t *testing.T) {
+	f := newListControlFixture(t, "")
+	for _, holder := range []authz.Holder{authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer)} {
+		if seen := f.seenBy(holderCtx(authz.Principal{ID: "bob"}, holder), t); containsSession(seen, "beta") {
+			t.Fatalf("holder %v of bob sees %v, want no entry of beta", holder, seen)
+		}
+	}
+}
+
+func TestApproveListShowsAMemberWhoManagesTheConnectionTheAccessQuestion(t *testing.T) {
+	f := newListControlFixture(t, "")
+	ctx := holderCtx(authz.Principal{ID: "ana"}, authz.Human(authz.RoleMember))
+	if seen := f.sessionsWhere(ctx, t, accessTool); !containsSession(seen, "beta") {
+		t.Fatalf("member ana, owner of conn-ana, sees access questions %v, want the question of beta that session pick answers for it", seen)
+	}
+}
+
+func TestApproveListHidesARequiresHumanApprovalFromAnOperator(t *testing.T) {
+	f := newRequiresHumanFixture(t)
+	if seen := f.sessionsWhere(holderCtx(authz.Principal{ID: "ana"}, authz.Human(authz.RoleOperator)), t, requiresHumanTool); containsSession(seen, "beta") {
+		t.Fatalf("operator of ana sees %v, but approve allow refuses a human-only approval to anyone but the owner", seen)
+	}
+}
+
+func TestApproveListShowsARequiresHumanApprovalToTheOwner(t *testing.T) {
+	f := newRequiresHumanFixture(t)
+	if seen := f.sessionsWhere(holderCtx(authz.Principal{ID: "ana"}, authz.Human(authz.RoleOwner)), t, requiresHumanTool); !containsSession(seen, "beta") {
+		t.Fatalf("owner sees %v, want the human-only approval of beta", seen)
+	}
+}
+
+const requiresHumanTool = "Bash"
+
+func newRequiresHumanFixture(t *testing.T) listControlFixture {
+	t.Helper()
+	f := newListControlFixture(t, "")
+	now := time.Now()
+	f.approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: requiresHumanTool, Subject: "xargs herrscher approve allow"}, asked: now, deadline: now.Add(time.Hour)}
+	return f
 }
 
 func TestApproveListHidesAnotherSessionsEntriesFromAnAgentOutsideItsSubtree(t *testing.T) {

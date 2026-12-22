@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -444,4 +445,39 @@ func TestVerdictVerbsDeclareTheirLevelAndNoAgentReachesThem(t *testing.T) {
 	requireDecision(t, reg, merge, authz.Human(authz.RoleMember), false)
 	requireDecision(t, reg, merge, authz.Agent(), false)
 	requireDecision(t, reg, approve, authz.Agent(), false)
+}
+
+func TestMergeTakesThePullRequestOutOfTheInboxAtOnce(t *testing.T) {
+	fake := reviewFake(t)
+	st := prState(t, prFixtureRepo(t), "")
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
+		t.Fatal(err)
+	}
+	reg := verdictRegistry(t, st, fake)
+	if got := inboxSessions(t, reg); !slices.Contains(got, "alpha") {
+		t.Fatalf("inbox before the merge = %v, want alpha awaiting the user", got)
+	}
+	if _, err := runPR(t, reg, verbPRMerge, "--name", "alpha", "--confirm", verdictRecordedHead); err != nil {
+		t.Fatal(err)
+	}
+	if got := inboxSessions(t, reg); slices.Contains(got, "alpha") {
+		t.Fatalf("inbox right after the merge = %v, want alpha gone without waiting for the watcher", got)
+	}
+}
+
+func inboxSessions(t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	out, err := runPR(t, reg, verbPRInbox, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []prInboxView
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("inbox %q does not decode: %v", out, err)
+	}
+	var sessions []string
+	for _, row := range rows {
+		sessions = append(sessions, row.Session)
+	}
+	return sessions
 }

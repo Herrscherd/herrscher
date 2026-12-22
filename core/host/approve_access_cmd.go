@@ -32,18 +32,12 @@ func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostStat
 }
 
 func toolApprovalListed(ctx context.Context, store *state.State, approvals *approvalTable, tree approval.Tree, entry PendingApproval) bool {
-	if listedForCaller(ctx, store, authz.ListApprovalsVerb, entry.Session) {
-		return true
-	}
 	request, found := approvals.requestOf(entry.ID)
 	return found && mayAnswer(ctx) && approvalAnswerable(ctx, store, tree, request)
 }
 
 func accessQuestionListed(ctx context.Context, store *state.State, question *accessQuestion) bool {
-	if listedForCaller(ctx, store, authz.ListApprovalsVerb, question.session) {
-		return true
-	}
-	return store != nil && mayAnswer(ctx) && approvalAllowRoleOK(callerHolder(ctx)) && requireManage(ctx, store, question.connection) == nil
+	return store != nil && mayAnswer(ctx) && requireManage(ctx, store, question.connection) == nil
 }
 
 func mayAnswer(ctx context.Context) bool {

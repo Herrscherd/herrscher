@@ -149,3 +149,53 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 		t.Fatal("each message must be taken once")
 	}
 }
+
+func TestRetireKeepsTheStoppingDriverClaimedUntilItsLateTurnEnds(t *testing.T) {
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	oldRun := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	sessions.register("s1", oldRun)
+	if !oldRun.enterTurn(t.Context()) {
+		t.Fatal("entering the late turn of the old run must succeed")
+	}
+
+	stopCtx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	retired := make(chan struct{})
+	go func() {
+		sessions.retire("s1", oldRun, stop, done)
+		close(retired)
+	}()
+	select {
+	case <-stopCtx.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("retire must stop the driver")
+	}
+
+	if sessions.lookup("s1") != oldRun {
+		t.Fatal("a stopping driver must stay registered until its run ends, so a claim sees it")
+	}
+	if _, ok := sessions.claimTurnSlot("s1"); ok {
+		t.Fatal("a claim must be refused while the late turn of the old run is in flight")
+	}
+	oldRun.releaseTurn()
+	select {
+	case <-retired:
+		t.Fatal("retire must not return before the old run has ended")
+	default:
+	}
+	close(done)
+	<-retired
+	if sessions.lookup("s1") != nil {
+		t.Fatal("a retired driver must leave the table")
+	}
+
+	newRun := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	sessions.register("s1", newRun)
+	sessions.retire("s1", oldRun, stop, done)
+	if sessions.lookup("s1") != newRun {
+		t.Fatal("retiring an old driver must not remove the driver that replaced it")
+	}
+	if _, ok := sessions.claimTurnSlot("s1"); !ok {
+		t.Fatal("the replacing driver must be claimable once the old run has ended")
+	}
+}

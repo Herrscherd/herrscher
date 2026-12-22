@@ -122,6 +122,12 @@ func (t *sessionTable) unregister(name string, driver *sessionDriver) {
 	t.mu.Unlock()
 }
 
+func (t *sessionTable) retire(name string, driver *sessionDriver, stop context.CancelFunc, done <-chan struct{}) {
+	stop()
+	<-done
+	t.unregister(name, driver)
+}
+
 func (t *sessionTable) lookup(name string) *sessionDriver {
 	t.mu.Lock()
 	defer t.mu.Unlock()

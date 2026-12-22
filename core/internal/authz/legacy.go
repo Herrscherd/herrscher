@@ -15,7 +15,7 @@ func legacyVerbs() []string {
 	var verbs []string
 	for _, list := range [][]string{
 		viewerVerbs(),
-		agentVerbs(), agentDenies(), sessionTitleVerbs(),
+		agentVerbs(),
 	} {
 		verbs = append(verbs, list...)
 	}

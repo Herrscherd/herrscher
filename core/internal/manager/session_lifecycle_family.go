@@ -2,19 +2,12 @@ package manager
 
 import (
 	"errors"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-)
-
-const (
-	sessionResource      = contracts.Resource("session")
-	sessionRemoteWait    = time.Minute
-	sessionWorkspaceWait = time.Minute
 )
 
 // SessionLifecycleCommands returns the session leaves that open, close, pause and switch sessions, to be mounted in the
@@ -61,13 +54,13 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Param("cohort-cost-cap", clitext.CmdParamSessionCreateCohortCostCap, false).
 			Param("cohort-token-cap", clitext.CmdParamSessionCreateCohortTokCap, false),
 		contracts.Leaf(name("close"), contracts.EffectWrite, h.sessionCloseRun).
-			Bound(sessionWorkspaceWait+sessionRemoteWait+supervisorGrace).
+			Bound(HostRoomWait+CloneTimeout+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
 			Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("force", clitext.CmdParamSessionCloseForce, false),
 		contracts.Leaf(name("archive"), contracts.EffectWrite, h.sessionArchiveRun).
-			Bound(sessionRemoteWait+supervisorGrace).
+			Bound(HostRoomWait+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
 			Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true),

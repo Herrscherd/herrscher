@@ -390,7 +390,6 @@ type Refusal struct {
 type definition struct {
 	allowAll bool
 	allow    []string
-	deny     []string
 	plugins  bool
 }
 
@@ -401,13 +400,13 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOperator):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleMember):
-		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
+		return definition{allow: append(viewerVerbs(), agentVerbs()...)}, true
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
-		allow := append(agentVerbs(), sessionTitleVerbs()...)
+		allow := agentVerbs()
 		allow = append(allow, attachProject)
-		return definition{allow: allow, deny: agentDenies(), plugins: true}, true
+		return definition{allow: allow, plugins: true}, true
 	case Steward():
 		return definition{allowAll: true, plugins: true}, true
 	}
@@ -421,14 +420,6 @@ func agentVerbs() []string {
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback",
 		"memory restore",
 	}
-}
-
-func agentDenies() []string {
-	return []string{"session set-budget"}
-}
-
-func sessionTitleVerbs() []string {
-	return []string{"session set-title"}
 }
 
 func unnamedRefused(req Request) bool {
@@ -560,26 +551,14 @@ func permits(holder Holder, req Request) bool {
 	if !ok {
 		return false
 	}
-	verb := strings.Join(req.Path, " ")
-	if forbidden(def, verb) {
-		return false
-	}
 	if def.allowAll {
 		return true
 	}
 	if req.Contributed && def.plugins {
 		return true
 	}
+	verb := strings.Join(req.Path, " ")
 	for _, p := range def.allow {
-		if p == verb {
-			return true
-		}
-	}
-	return false
-}
-
-func forbidden(def definition, verb string) bool {
-	for _, p := range def.deny {
 		if p == verb {
 			return true
 		}

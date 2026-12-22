@@ -237,7 +237,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals, lifecycle)
+	err = addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals, hdl, lifecycle)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -277,8 +277,12 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, lifecycle []contracts.Command) error {
-	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, lifecycle); err != nil {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, handler *manager.Handler, lifecycle []contracts.Command) error {
+	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler)
+	if err != nil {
+		return err
+	}
+	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, append(settings, lifecycle...)); err != nil {
 		return err
 	}
 	if err := mountMemoryFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
@@ -580,7 +584,7 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 	return false
 }
 
-func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, lifecycle []contracts.Command) error {
+func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, commands []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.cliMessages, options.live.Get, hostState, sessions, options.modelDiscovery(sessions.messages))
 	if err != nil {
 		return err
@@ -595,8 +599,8 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	commands := append(append(append(repo, forge...), lifecycle...), end)
-	return mountSessionFamily(reg, commands...)
+	all := append(append(append(repo, forge...), commands...), end)
+	return mountSessionFamily(reg, all...)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {

@@ -550,5 +550,8 @@ func (approveMounts) HumanDecides(args []string) (bool, bool) {
 	if len(args) >= 2 && args[0] == "approve" && slices.Contains([]string{"mode", "allow", "rule"}, args[1]) {
 		return true, true
 	}
+	if len(args) >= 2 && args[0] == "session" && args[1] == "set-mode" {
+		return true, true
+	}
 	return false, false
 }

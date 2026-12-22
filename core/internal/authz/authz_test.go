@@ -29,9 +29,6 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	if ok, _ := Decide(req(p, "session", "send"), Human(RoleViewer)); ok {
 		t.Fatal("viewer must not run session send")
 	}
-	if ok, _ := Decide(req(p, "session", "set-title"), Human(RoleViewer)); ok {
-		t.Fatal("viewer must not title a session")
-	}
 }
 
 func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
@@ -76,7 +73,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	allowed := [][]string{
 		{"session", "send"},
 		{"session", "seed"},
-		{"session", "set-title"},
 	}
 	for _, path := range allowed {
 		if ok, why := Decide(req(p, path...), Agent()); !ok {

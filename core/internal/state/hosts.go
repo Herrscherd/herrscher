@@ -85,6 +85,9 @@ type Host struct {
 	MemoryUsedBytes *uint64    `json:"memoryusedbytes,omitempty"`
 	Reachable       *bool      `json:"reachable,omitempty"`
 	ReachableAt     *time.Time `json:"reachableat,omitempty"`
+	Ephemeral       bool       `json:"ephemeral,omitempty"`
+	HourlyPrice     *Price     `json:"hourlyprice,omitempty"`
+	StartAt         *time.Time `json:"startat,omitempty"`
 }
 
 // KnownHostsFile names the dedicated known_hosts file of host name, beside the state file.

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -23,6 +24,10 @@ const (
 	paramAllowAll     = "allow-all-projects"
 	paramMaxSessions  = "max-sessions"
 	paramWhenFull     = "when-full"
+	paramEphemeral    = "ephemeral"
+	paramHourlyPrice  = "hourly-price"
+	paramCurrency     = "currency"
+	paramStartAt      = "start-at"
 	sha256Prefix      = "SHA256:"
 )
 
@@ -105,7 +110,7 @@ func presentedKey(cliMessages *clitext.Messages, lang i18n.Language, name string
 }
 
 func settingsRequested(input contracts.Input) bool {
-	for _, name := range []string{paramAllowProject, paramMaxSessions, paramWhenFull} {
+	for _, name := range []string{paramAllowProject, paramMaxSessions, paramWhenFull, paramEphemeral, paramHourlyPrice, paramCurrency, paramStartAt} {
 		if _, ok := input.Lookup(name); ok {
 			return true
 		}
@@ -117,12 +122,12 @@ func applySettings(host *state.Host, input contracts.Input) error {
 	projects, hasProjects := input.Lookup(paramAllowProject)
 	allProjects := input.Bool(paramAllowAll)
 	if hasProjects && allProjects {
-		return errSetConflict
+		return fieldRefusalError{field: paramAllowAll, cause: errSetConflict}
 	}
 	if hasProjects {
 		list, err := parseProjects(projects)
 		if err != nil {
-			return err
+			return fieldRefusalError{field: paramAllowProject, value: projects, cause: err}
 		}
 		host.Projects, host.AllProjects = list, false
 	}
@@ -132,18 +137,102 @@ func applySettings(host *state.Host, input contracts.Input) error {
 	if raw, ok := input.Lookup(paramMaxSessions); ok {
 		limit, err := strconv.Atoi(strings.TrimSpace(raw))
 		if err != nil || limit < 0 {
-			return errMaxSessionsInvalid
+			return fieldRefusalError{field: paramMaxSessions, value: raw, cause: errMaxSessionsInvalid}
 		}
 		host.MaxSessions = limit
 	}
 	if raw, ok := input.Lookup(paramWhenFull); ok {
 		policy, err := state.ParseFullPolicy(strings.TrimSpace(raw))
 		if err != nil {
-			return err
+			return fieldRefusalError{field: paramWhenFull, value: raw, cause: err}
 		}
 		host.WhenFull = policy
 	}
+	return applyEphemeral(host, input)
+}
+
+func applyEphemeral(host *state.Host, input contracts.Input) error {
+	if raw, ok := input.Lookup(paramEphemeral); ok {
+		flag, err := parseEphemeralFlag(raw)
+		if err != nil {
+			return err
+		}
+		host.Ephemeral = flag
+	}
+	if err := applyHourlyPrice(host, input); err != nil {
+		return err
+	}
+	if raw, ok := input.Lookup(paramStartAt); ok {
+		if strings.TrimSpace(raw) == "" {
+			host.StartAt = nil
+		} else {
+			startAt, err := parseStartAt(raw)
+			if err != nil {
+				return err
+			}
+			host.StartAt = &startAt
+		}
+	}
+	if !host.Ephemeral && (host.HourlyPrice != nil || host.StartAt != nil) {
+		return fieldRefusalError{field: paramEphemeral, value: strconv.FormatBool(host.Ephemeral), cause: errEphemeralNeeded}
+	}
 	return nil
+}
+
+func parseEphemeralFlag(raw string) (bool, error) {
+	switch strings.TrimSpace(raw) {
+	case "true":
+		return true, nil
+	case valueFalse:
+		return false, nil
+	}
+	return false, fieldRefusalError{field: paramEphemeral, value: raw, cause: errEphemeralInvalid}
+}
+
+func applyHourlyPrice(host *state.Host, input contracts.Input) error {
+	amount, hasAmount := input.Lookup(paramHourlyPrice)
+	currency, hasCurrency := input.Lookup(paramCurrency)
+	amount, currency = strings.TrimSpace(amount), strings.TrimSpace(currency)
+	switch {
+	case hasAmount && amount == "":
+		if hasCurrency {
+			return fieldRefusalError{field: paramCurrency, value: currency, cause: errCurrencyWithoutPrice}
+		}
+		host.HourlyPrice = nil
+	case hasAmount:
+		if !hasCurrency && host.HourlyPrice != nil {
+			currency = host.HourlyPrice.Currency
+		}
+		return setHourlyPrice(host, amount, currency)
+	case hasCurrency:
+		if host.HourlyPrice == nil {
+			return fieldRefusalError{field: paramCurrency, value: currency, cause: errCurrencyWithoutPrice}
+		}
+		return setHourlyPrice(host, host.HourlyPrice.Amount, currency)
+	}
+	return nil
+}
+
+func setHourlyPrice(host *state.Host, amount, currency string) error {
+	price, err := state.NewPrice(amount, currency)
+	if err != nil {
+		field := paramHourlyPrice
+		value := amount
+		if errors.Is(err, state.ErrPriceCurrency) {
+			field, value = paramCurrency, currency
+		}
+		return fieldRefusalError{field: field, value: value, cause: err}
+	}
+	host.HourlyPrice = price
+	return nil
+}
+
+func parseStartAt(raw string) (time.Time, error) {
+	startAt, err := time.Parse(time.RFC3339, strings.TrimSpace(raw))
+	if err != nil {
+		return time.Time{}, fieldRefusalError{field: paramStartAt, value: raw, cause: errStartAtInvalid}
+	}
+	return startAt.UTC(), nil
 }
 
 var projectNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)

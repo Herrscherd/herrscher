@@ -5621,6 +5621,26 @@
     "other": "section inconnue : {{.Name}}"
   },
   {
+    "id": "cli.setup.screen.usage",
+    "description": "Usage de la commande setup screen, qui prend un nom de plugin",
+    "other": "usage : herrscher setup screen <plugin>"
+  },
+  {
+    "id": "cli.setup.screen.unreadable",
+    "description": "Error: setup screen could not read the state of the forge it shows",
+    "other": "l'état de ce forge n'a pas pu être lu"
+  },
+  {
+    "id": "cli.setup.screen.unknown",
+    "description": "Erreur : setup screen a reçu un plugin que ce binaire ne contient pas",
+    "other": "aucun plugin nommé {{.Name}} dans ce binaire"
+  },
+  {
+    "id": "cli.help.param.setup.screen.kind",
+    "description": "Aide du paramètre plugin de setup screen",
+    "other": "le genre du plugin, tel que plugin list le nomme"
+  },
+  {
     "id": "cli.setup.stack_takes_no_section",
     "description": "Error: setup composing a stack was also given a section name",
     "other": "setup --yes et les options de pile ne prennent pas de section (reçu {{.Name}}) ; lancez herrscher setup {{.Name}} seul"
@@ -7483,6 +7503,11 @@
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
     "other": "donner l'état de chaque section de la configuration ({{.Choices}}), sans rien changer"
+  },
+  {
+    "id": "cli.help.cmd.setup.screen",
+    "description": "Aide de la commande setup screen",
+    "other": "décrire en JSON l'écran de configuration d'un plugin : ses modes, ses champs, la commande de connexion et s'il est configuré, jamais une valeur secrète"
   },
   {
     "id": "cli.help.cmd.connect.status",

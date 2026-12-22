@@ -55,8 +55,8 @@ The daemon decides each call under the role of the session, as it decides the
 
 - **Reads pass.** What the `agent` role runs runs at once, now including
   `health`, `usage`, `skill list`, `schedule list`, `host list`, `plugin list`,
-  `connect status`, `setup check`, `config get`, `env get`, `env request` and
-  `approve list`.
+  `connect status`, `setup check`, `setup screen`, `config get`, `env get`,
+  `env request` and `approve list`.
   `approve list` shows the session its own questions and those of the sessions
   it delegated, nothing else.
 - **Writes are asked.** A verb the `agent` role does not run is not refused any

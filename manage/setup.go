@@ -58,6 +58,9 @@ func SetupCmd(ctx context.Context, messages *clitext.Messages, hostMessages *hos
 	if len(args) > 0 && args[0] == setupCheckVerb {
 		return setupCheckCmd(ctx, messages, hostMessages, args[1:])
 	}
+	if len(args) > 0 && args[0] == setupScreenVerb {
+		return setupScreenCmd(ctx, messages, args[1:])
+	}
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
 	return errwriter.Finish(setupHost(ctx, messages, hostMessages, availableModules(), out, errOut, terminal, args), out, errOut)

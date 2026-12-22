@@ -89,12 +89,14 @@ func (v *connectorVerbs) addDeclared() []string {
 }
 
 func (v *connectorVerbs) addLeaf(tree *connectorTree) contracts.LeafNode {
-	leaf := v.hostLeaf(tree, verbAdd, clitext.CmdHelpConnectorAdd, v.add).
+	leaf := v.hostLeaf(tree, verbAdd, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorAdd, v.add).
 		ValueParam(paramName, clitext.CmdParamConnectorNew, false).
 		ValueParam(paramConnectorKind, clitext.CmdParamConnectorKind, false).
 		ValueParam(paramConnectorFolders, clitext.CmdParamConnectorFolders, false).
 		ValueParam(paramConnectorAgents, clitext.CmdParamConnectorAgents, false).
-		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false)
+		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
+		Bound(connectorSignInWait + operatorWithdrawWait).
+		Reconciled(false)
 	for _, key := range v.settingKeys() {
 		leaf = leaf.ValueParam(key, v.settingHelp(key), false)
 	}

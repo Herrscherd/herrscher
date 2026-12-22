@@ -123,6 +123,7 @@ type connectorRemover interface {
 
 type connectorVerbs struct {
 	family    string
+	classes   map[string]authz.ConnectorClass
 	service   connectors.Service
 	remover   connectorRemover
 	store     *state.State
@@ -178,14 +179,14 @@ func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
 }
 
 func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
-	if spec, ok := v.operationOf(path); ok {
-		return effectClass(spec.Effect)
+	if len(path) != familyVerbWords {
+		return authz.NotConnector
 	}
-	verb, ok := v.hostVerb(path)
+	class, ok := v.classes[path[1]]
 	if !ok {
 		return authz.NotConnector
 	}
-	return hostVerbClass(verb)
+	return class
 }
 
 func (v *connectorVerbs) request(spec contracts.OperationSpec, input contracts.Input) (connectors.Request, error) {

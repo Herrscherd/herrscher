@@ -42,7 +42,6 @@ type Registry struct {
 	secrets     map[string]map[string]bool
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
-	tools       map[string]bool
 	contributed map[string]bool
 }
 
@@ -96,15 +95,6 @@ func (r *Registry) MarkCredentialURL(path []string, names ...string) {
 // secret forms masked, as RedactCommand masks them.
 func (r *Registry) MarkCommand(path []string, names ...string) {
 	r.commands = markParams(r.commands, path, names)
-}
-
-// MarkTool declares the command at path a self tool of its own, given to a
-// session beside the everyday verbs.
-func (r *Registry) MarkTool(path []string) {
-	if r.tools == nil {
-		r.tools = make(map[string]bool)
-	}
-	r.tools[key(path)] = true
 }
 
 func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
@@ -590,7 +580,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)] || treeTools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
+		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: treeTools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)
@@ -636,7 +626,7 @@ func (r *Registry) helpText(translator *clitext.Translator, path []string, helpK
 
 func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts.Cmd) (string, error) {
 	if _, mounted := r.Index().Mounted(cmd.Path); mounted {
-		key := clitext.CommandHelpKey(cmd.Path)
+		key := mountedHelpKey(cmd.Path, cmd.Help)
 		return translator.Render(key, r.helpParams[key])
 	}
 	return r.helpText(translator, cmd.Path, cmd.Help)

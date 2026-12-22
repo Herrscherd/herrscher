@@ -176,7 +176,7 @@ func commandGolden(t *testing.T) string {
 
 func goldenHostedConnectorLines(t *testing.T) []string {
 	t.Helper()
-	reg, _ := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
+	reg, _ := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), deskOperations(&memoryRemote{})})
 	specs, err := reg.Specs(i18n.English)
 	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func goldenHostedConnectorLines(t *testing.T) []string {
 	holders := goldenHolders()
 	var lines []string
 	for _, spec := range specs {
-		if len(spec.Path) == 0 || spec.Path[0] != "alpha" {
+		if len(spec.Path) == 0 || (spec.Path[0] != "alpha" && spec.Path[0] != deskFamily) {
 			continue
 		}
 		key := strings.Join(spec.Path, " ")

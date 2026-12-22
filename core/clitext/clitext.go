@@ -371,6 +371,8 @@ const (
 // after its registrations, and passes it to every caller that renders a message.
 type Messages struct {
 	catalogue localized.Catalogue
+	texts     HostTexts
+	textsErr  error
 }
 
 // NewMessages reads the catalog of the command line from the locales and from the
@@ -380,7 +382,7 @@ func NewMessages() *Messages {
 	if err != nil {
 		return &Messages{catalogue: localized.Broken(err)}
 	}
-	return newMessages(cat)
+	return newMessages(cat, pluginCatalogs())
 }
 
 // MessagesWithCatalogs reads the catalog of the command line from the locales and from
@@ -395,15 +397,48 @@ func MessagesWithCatalogs(catalogs map[string]fs.FS) (*Messages, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newMessages(cat), nil
+	return newMessages(cat, plugins), nil
 }
 
-func newMessages(cat *i18n.Catalog) *Messages {
+func newMessages(cat *i18n.Catalog, plugins []namedCatalog) *Messages {
 	declared := declaredKeys()
-	return &Messages{catalogue: localized.NewCatalogue(cat, func(key Key) ([]string, bool) {
-		fields, found := declared[key]
-		return fields, found
-	})}
+	texts, textsErr := presentTexts(plugins)
+	return &Messages{
+		catalogue: localized.NewCatalogue(cat, func(key Key) ([]string, bool) {
+			fields, found := declared[key]
+			return fields, found
+		}),
+		texts:    texts,
+		textsErr: textsErr,
+	}
+}
+
+func presentTexts(plugins []namedCatalog) (HostTexts, error) {
+	host, err := Locales()
+	if err != nil {
+		return nil, fmt.Errorf("command line locales: %w", err)
+	}
+	sources := []fs.FS{host}
+	for idx := range plugins {
+		sources = append(sources, plugins[idx].fsys)
+	}
+	texts := make(HostTexts, len(i18n.Languages()))
+	for _, lang := range i18n.Languages() {
+		messages, err := i18n.Messages(lang, sources...)
+		if err != nil {
+			return nil, fmt.Errorf("message catalogs in %s: %w", lang, err)
+		}
+		texts[lang] = messages
+	}
+	return texts, nil
+}
+
+// Untexted lists the languages in which key has no message of its own in the catalogs.
+func (m *Messages) Untexted(key Key) ([]i18n.Language, error) {
+	if m.textsErr != nil {
+		return nil, m.textsErr
+	}
+	return m.texts.Untexted(key), nil
 }
 
 // Err returns the failure that kept the catalog from being built, or nil.

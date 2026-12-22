@@ -621,10 +621,11 @@ func (r *Registry) catalogOwned(path []string) bool {
 }
 
 func (r *Registry) helpKey(path []string, raw string) (clitext.Key, error) {
-	if r.catalogOwned(path) {
-		return clitext.ExternalKey(raw), nil
+	key, err := clitext.DeclaredKey(raw)
+	if err == nil || !r.catalogOwned(path) {
+		return key, err
 	}
-	return clitext.DeclaredKey(raw)
+	return clitext.ExternalKey(raw), nil
 }
 
 func (r *Registry) helpText(translator *clitext.Translator, path []string, helpKey string) (string, error) {
@@ -650,8 +651,15 @@ func (r *Registry) checkParamText(texts clitext.HostTexts, path []string, raw st
 }
 
 func (r *Registry) checkHelpText(texts clitext.HostTexts, path []string, key clitext.Key) error {
-	if !r.catalogOwned(path) {
+	if _, err := clitext.DeclaredKey(string(key)); err == nil || !r.catalogOwned(path) {
 		return checkUntexted(texts, key)
+	}
+	missing, err := r.messages.Untexted(key)
+	if err != nil {
+		return fmt.Errorf("%w %q %w", errUntextKey, key, err)
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%w %q %v", errUntextKey, key, missing)
 	}
 	for lang := range texts {
 		if _, err := r.messages.For(lang).Render(key, r.helpParams[key]); err != nil {

@@ -21,33 +21,26 @@ const (
 
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
-func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) (contracts.Cmd, error) {
-	return watchVerb(contracts.New(nsSession, "watch"), clitext.CmdHelpSessionWatch, messages, store, journal)
+func sessionWatchRun(messages *hostMessages, store *state.State, journal *eventJournal) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		if replayRequested(input) {
+			return contracts.Result{}, errSessionWatchLocalOnly
+		}
+		events, err := journaledEvents(messages, store, journal, input.Get(paramName), input.Get(paramSince))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		b, err := json.Marshal(events)
+		return contracts.DataResult(string(b)), err
+	}
 }
 
-func attachVerb(messages *hostMessages, store *state.State, journal *eventJournal) (contracts.Cmd, error) {
-	return watchVerb(contracts.New("attach"), clitext.CmdHelpAttach, messages, store, journal)
-}
-
-func watchVerb(builder *contracts.Builder, help string, messages *hostMessages, store *state.State, journal *eventJournal) (contracts.Cmd, error) {
-	return builder.
-		Access(nsSession, contracts.LevelRead).
-		Help(help).
+func watchLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+	return contracts.Leaf(path, contracts.EffectRead, run).Access(sessionResource).Identified(true).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).
 		ValueParam(paramHistory, clitext.CmdParamSessionWatchHistory, false).
-		ValueParam(paramSinceTurn, clitext.CmdParamSessionWatchSinceTurn, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			if replayRequested(input) {
-				return contracts.Result{}, errSessionWatchLocalOnly
-			}
-			events, err := journaledEvents(messages, store, journal, input.Get(paramName), input.Get(paramSince))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			b, err := json.Marshal(events)
-			return contracts.DataResult(string(b)), err
-		})
+		ValueParam(paramSinceTurn, clitext.CmdParamSessionWatchSinceTurn, false)
 }
 
 func replayRequested(input contracts.Input) bool {

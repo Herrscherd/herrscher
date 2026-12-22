@@ -29,7 +29,7 @@ node	approve mode	read_only=false	access=approve/administrer	reach=all=false own
 node	approve quiet	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=from,to,remind
 node	approve rule	read_only=false	access=approve/administrer	reach=all=false own=true other=false	params=rule,rm,session
 node	approve rules	read_only=true	access=-	reach=all=false own=true other=false	params=session
-node	attach	read_only=false	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
+node	attach	read_only=true	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
 node	commands	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	condense	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	config get	read_only=true	access=-	reach=all=false own=true other=false	params=key
@@ -205,7 +205,7 @@ node	session shell	read_only=false	access=session/administrer	reach=all=false ow
 node	session switch	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*,vendor*,cmd*,model,handoff
 node	session undo	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*
 node	session unfollow	read_only=false	access=session/écrire	reach=all=true own=true other=true	params=name*,gateway*
-node	session watch	read_only=false	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
+node	session watch	read_only=true	access=session/lire	reach=all=false own=true other=false	params=name*,since,history,since-turn
 node	session who	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	set home	read_only=false	access=set/administrer	reach=all=false own=true other=false	params=channel*
 node	set lang	read_only=false	access=set/administrer	reach=all=false own=true other=false	params=lang
@@ -268,7 +268,7 @@ decide	approve mode	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	o
 decide	approve quiet	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	approve rule	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	approve rules	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	attach	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	attach	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	commands	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	condense	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	config get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok

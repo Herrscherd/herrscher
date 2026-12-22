@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -20,6 +21,21 @@ type openProjectRequest struct {
 	repo    string
 	base    string
 	actor   state.Actor
+}
+
+func (h *Handler) SessionOpenProjectLeaf() (contracts.LeafNode, error) {
+	var failures []error
+	leaf := contracts.Leaf(cli.TreeName("open-project", &failures), contracts.EffectWrite, h.sessionOpenProjectRun).
+		Bound(CloneTimeout+supervisorGrace).Role(contracts.RoleOperator).Access(contracts.Resource("session")).
+		Sessions(contracts.SessionOwn).Stewards(contracts.SessionOwn).Unnamed(true).SessionParam(nameParam).
+		Param(nameParam, clitext.CmdParamSessionOpenProjectName, true).
+		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
+		Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
+		Param("base", clitext.CmdParamSessionOpenProjectBase, false)
+	if len(failures) > 0 {
+		return contracts.LeafNode{}, errors.Join(failures...)
+	}
+	return leaf, nil
 }
 
 func (h *Handler) sessionOpenProjectRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

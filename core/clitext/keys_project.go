@@ -11,7 +11,6 @@ const (
 	CmdHelpSessionSetProject         = "cli.help.cmd.session.set_project"
 	CmdParamSessionSetProjectName    = "cli.help.param.session.set_project.name"
 	CmdParamSessionSetProjectProject = "cli.help.param.session.set_project.project"
-	CmdHelpSessionOpenProject        = "cli.help.cmd.session.open_project"
 	CmdParamSessionOpenProjectName   = "cli.help.param.session.open_project.name"
 	CmdParamSessionOpenProjectBase   = "cli.help.param.session.open_project.base"
 	CmdParamSessionCreateRepo        = "cli.help.param.session.create.repo"
@@ -86,7 +85,6 @@ func projectKeys() map[Key][]string {
 		CmdHelpSessionSetProject:         nil,
 		CmdParamSessionSetProjectName:    nil,
 		CmdParamSessionSetProjectProject: nil,
-		CmdHelpSessionOpenProject:        nil,
 		CmdParamSessionOpenProjectName:   nil,
 		CmdParamSessionOpenProjectBase:   nil,
 		CmdParamSessionCreateRepo:        nil,

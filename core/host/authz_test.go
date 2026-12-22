@@ -396,7 +396,7 @@ func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string,
 	if _, mounted := index.Mounted(path); mounted || (param != "name" && param != "session") {
 		return true
 	}
-	return sessionArgs()[verb] == param || notASessionArgs()[verb+" "+param] || hosted.notASessionArg(path, param)
+	return sessionArgs()[verb] == param || hosted.notASessionArg(path, param)
 }
 
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {

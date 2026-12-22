@@ -75,9 +75,7 @@ func sessionArgs() map[string]string {
 		"session seed":        paramName,
 		"session send":        paramName,
 		"session scrollback":  paramName,
-		"session interrupt":   paramName,
 		"session pick":        paramName,
-		"session compact":     paramName,
 		"session seen":        paramName,
 		"session who":         paramName,
 		"session log":         paramName,
@@ -87,11 +85,7 @@ func sessionArgs() map[string]string {
 		"session follow":      paramName,
 		"session unfollow":    paramName,
 		"attach":              paramName,
-		"session close":       paramName,
-		"session archive":     paramName,
 		"session rename":      paramName,
-		"session resume":      paramName,
-		"session switch":      paramName,
 		"session handoff":     paramName,
 		"session set-budget":  paramName,
 		"session set-compact": paramName,
@@ -101,18 +95,9 @@ func sessionArgs() map[string]string {
 		"session accounts":    paramName,
 		"session set-mode":    paramName,
 		"session get-mode":    paramName,
-		"session shell":       paramName,
-		"session move":        paramName,
 
 		"session set-project":  paramName,
 		"session open-project": paramName,
-		"session end":          paramName,
-	}
-}
-
-func notASessionArgs() map[string]bool {
-	return map[string]bool{
-		"session create name": true,
 	}
 }
 

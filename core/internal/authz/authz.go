@@ -187,7 +187,6 @@ func (h Holder) isSession() bool {
 
 const (
 	attachProject = "session open-project"
-	sessionCreate = "session create"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -283,12 +282,15 @@ type Request struct {
 // the lists of this package: its Level is the level of the leaf's effect, which every holder must hold unless the leaf acts on
 // the caller itself (Self).
 type Rule struct {
-	Mounted  bool
-	Role     contracts.Role
-	Sessions contracts.SessionAccess
-	Stewards contracts.SessionAccess
-	Level    contracts.Level
-	Self     bool
+	Mounted        bool
+	Role           contracts.Role
+	Sessions       contracts.SessionAccess
+	Stewards       contracts.SessionAccess
+	Level          contracts.Level
+	Self           bool
+	Lifecycle      bool
+	Unnamed        bool
+	SessionRefusal string
 }
 
 func (rule Rule) reaches(holder Holder) bool {
@@ -352,7 +354,7 @@ const (
 	RefusalOtherPerson
 	// RefusalNeverForSession is a verb never run for a session, even with the operator's approval.
 	RefusalNeverForSession
-	// RefusalSessionCreate is a session asking to open a session, which it must delegate instead.
+	// RefusalSessionCreate is a session refused a leaf whose declared key words the refusal, such as a session asking to open a session.
 	RefusalSessionCreate
 	// RefusalSessionAlone is a verb a session may not run alone.
 	RefusalSessionAlone
@@ -373,6 +375,7 @@ const (
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
 type Refusal struct {
 	Kind       RefusalKind
+	Key        string
 	Verb       string
 	Session    string
 	OwnSession string
@@ -402,11 +405,11 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleViewer):
 		return definition{allow: viewerVerbs()}, true
 	case Agent():
-		allow := append(append(agentVerbs(), sessionLifecycleVerbs()...), sessionTitleVerbs()...)
+		allow := append(agentVerbs(), sessionTitleVerbs()...)
 		allow = append(allow, attachProject)
 		return definition{allow: allow, deny: agentDenies(), plugins: true}, true
 	case Steward():
-		return definition{allowAll: true, deny: stewardAsks(), plugins: true}, true
+		return definition{allowAll: true, plugins: true}, true
 	}
 	return definition{}, false
 }
@@ -421,32 +424,20 @@ func agentVerbs() []string {
 }
 
 func agentDenies() []string {
-	return []string{
-		sessionCreate,
-		"session resume",
-		"session switch", "session set-budget",
-	}
-}
-
-func sessionLifecycleVerbs() []string {
-	return []string{"session close", "session archive", "session interrupt"}
+	return []string{"session set-budget"}
 }
 
 func sessionTitleVerbs() []string {
 	return []string{"session set-title"}
 }
 
-func isSessionLifecycle(verb string) bool {
-	return slices.Contains(sessionLifecycleVerbs(), verb)
-}
-
-func isUnnamedRefused(verb string) bool {
-	return isSessionLifecycle(verb) || verb == "session end" || verb == attachProject
+func unnamedRefused(req Request) bool {
+	return req.Rule.Unnamed || strings.Join(req.Path, " ") == attachProject
 }
 
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
 func StewardAct(holder Holder, req Request) bool {
-	return holder == Steward() && (!AgentRuns(req) || isSessionLifecycle(strings.Join(req.Path, " ")))
+	return holder == Steward() && (!AgentRuns(req) || req.Rule.Lifecycle)
 }
 
 func viewerVerbs() []string {
@@ -471,10 +462,6 @@ func (req Request) level() (contracts.Level, bool) {
 	return req.Access.Level, true
 }
 
-func stewardAsks() []string {
-	return []string{sessionCreate}
-}
-
 func isNeverForSessions(req Request, holder Holder) bool {
 	if req.Connector == ConnectorOperatorOnly {
 		return true
@@ -496,12 +483,11 @@ func Escalable(req Request, holder Holder) bool {
 	if Undeclared(req, holder) {
 		return false
 	}
-	verb := strings.Join(req.Path, " ")
-	if isUnnamedRefused(verb) && req.Subject.Session == "" {
+	if unnamedRefused(req) && req.Subject.Session == "" {
 		return false
 	}
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
-		return isSessionLifecycle(verb) && !req.Contributed && !otherPerson(req)
+		return req.Rule.Lifecycle && !req.Contributed && !otherPerson(req)
 	}
 	classed := req.classed()
 	return !permits(holder, classed) && !isNeverForSessions(classed, holder)
@@ -526,7 +512,7 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if Undeclared(req, holder) {
 		return false, Refusal{}
 	}
-	if req.Principal.Session != "" && isUnnamedRefused(verb) && req.Subject.Session == "" {
+	if req.Principal.Session != "" && unnamedRefused(req) && req.Subject.Session == "" {
 		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
 	if !permits(holder, req.classed()) {
@@ -613,10 +599,6 @@ func connectorPermits(holder Holder, class ConnectorClass) bool {
 	return false
 }
 
-func isSessionCreate(verb string) bool {
-	return verb == sessionCreate
-}
-
 func refusal(req Request, holder Holder, verb string) Refusal {
 	if holder.isSession() {
 		return sessionRefusal(req.classed(), holder)
@@ -634,8 +616,8 @@ func sessionRefusal(req Request, holder Holder) Refusal {
 	if isNeverForSessions(req, holder) {
 		return Refusal{Kind: RefusalNeverForSession, Verb: verb}
 	}
-	if isSessionCreate(verb) {
-		return Refusal{Kind: RefusalSessionCreate, Verb: verb}
+	if req.Rule.SessionRefusal != "" {
+		return Refusal{Kind: RefusalSessionCreate, Key: req.Rule.SessionRefusal, Verb: verb}
 	}
 	return Refusal{Kind: RefusalSessionAlone, Verb: verb}
 }

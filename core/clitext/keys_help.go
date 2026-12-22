@@ -23,21 +23,15 @@ const (
 	CmdParamPersonID                      = "cli.help.param.person.id"
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
 	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
-	CmdHelpSessionArchive                 = "cli.help.cmd.session.archive"
-	CmdHelpSessionClose                   = "cli.help.cmd.session.close"
-	CmdHelpSessionCompact                 = "cli.help.cmd.session.compact"
 	CmdHelpSessionContext                 = "cli.help.cmd.session.context"
-	CmdHelpSessionCreate                  = "cli.help.cmd.session.create"
 	CmdHelpSessionGetMode                 = "cli.help.cmd.session.get_mode"
 	CmdHelpSessionHandoff                 = "cli.help.cmd.session.handoff"
 	CmdHelpSessionInfo                    = "cli.help.cmd.session.info"
-	CmdHelpSessionInterrupt               = "cli.help.cmd.session.interrupt"
 	CmdHelpSessionList                    = "cli.help.cmd.session.list"
 	CmdHelpSessionLog                     = "cli.help.cmd.session.log"
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionRename                  = "cli.help.cmd.session.rename"
-	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
 	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
 	CmdHelpAttach                         = "cli.help.cmd.attach"
@@ -54,8 +48,6 @@ const (
 	CmdHelpSessionSetBudget               = "cli.help.cmd.session.set_budget"
 	CmdHelpSessionSetCompact              = "cli.help.cmd.session.set_compact"
 	CmdHelpSessionSetMode                 = "cli.help.cmd.session.set_mode"
-	CmdHelpSessionShell                   = "cli.help.cmd.session.shell"
-	CmdHelpSessionSwitch                  = "cli.help.cmd.session.switch"
 	CmdHelpSessionWho                     = "cli.help.cmd.session.who"
 	CmdHelpSessionLang                    = "cli.help.cmd.session.lang"
 	CmdHelpSessionSetTitle                = "cli.help.cmd.session.set-title"
@@ -213,21 +205,15 @@ func helpKeys() map[Key][]string {
 		CmdParamPersonID:                               nil,
 		CmdParamPersonIdentity:                         nil,
 		CmdHelpSessionAccounts:                         nil,
-		CmdHelpSessionArchive:                          nil,
-		CmdHelpSessionClose:                            nil,
-		CmdHelpSessionCompact:                          nil,
 		CmdHelpSessionContext:                          nil,
-		CmdHelpSessionCreate:                           nil,
 		CmdHelpSessionGetMode:                          nil,
 		CmdHelpSessionHandoff:                          nil,
 		CmdHelpSessionInfo:                             nil,
-		CmdHelpSessionInterrupt:                        nil,
 		CmdHelpSessionList:                             nil,
 		CmdHelpSessionLog:                              nil,
 		CmdHelpSessionOverview:                         nil,
 		CmdHelpSessionPick:                             nil,
 		CmdHelpSessionRename:                           nil,
-		CmdHelpSessionResume:                           nil,
 		CmdHelpSessionScrollback:                       nil,
 		CmdHelpSessionWatch:                            nil,
 		CmdHelpAttach:                                  nil,
@@ -244,8 +230,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionSetBudget:                        nil,
 		CmdHelpSessionSetCompact:                       nil,
 		CmdHelpSessionSetMode:                          {ParamModes},
-		CmdHelpSessionShell:                            nil,
-		CmdHelpSessionSwitch:                           nil,
 		CmdHelpSessionWho:                              nil,
 		CmdHelpSessionLang:                             {ParamChoices},
 		CmdHelpSessionSetTitle:                         nil,

@@ -14,8 +14,8 @@ func LegacyPaths() [][]string {
 func legacyVerbs() []string {
 	var verbs []string
 	for _, list := range [][]string{
-		viewerVerbs(), stewardAsks(),
-		agentVerbs(), agentDenies(), sessionLifecycleVerbs(), sessionTitleVerbs(),
+		viewerVerbs(),
+		agentVerbs(), agentDenies(), sessionTitleVerbs(),
 	} {
 		verbs = append(verbs, list...)
 	}

@@ -37,18 +37,14 @@ type sessionEndTarget struct {
 	headMerged bool
 }
 
-func (p sessionPRs) endVerb(reg *cli.Registry) (contracts.Cmd, error) {
+func (p sessionPRs) endLeaf(name func(string) contracts.Name, reg *cli.Registry) contracts.LeafNode {
 	closeSession := func(ctx context.Context, name string) error {
 		_, err := reg.Run(ctx, []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: name}})
 		return err
 	}
-	return contracts.New(nsSession, verbEnd).Bound(sessionPRForgeLimit).
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionEnd).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return p.end(ctx, input.Get(paramName), closeSession)
-		})
+	return contracts.Leaf(name(verbEnd), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return p.end(ctx, input.Get(paramName), closeSession)
+	}).Bound(sessionPRForgeLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func (p sessionPRs) end(ctx context.Context, name string, closeSession func(context.Context, string) error) (contracts.Result, error) {

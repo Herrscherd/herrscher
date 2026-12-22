@@ -5,6 +5,8 @@ const (
 	HostFaultCoordinationNoCaller      = "cli.host.fault.coordination_no_caller"
 	HostFaultCoordinationExpect        = "cli.host.fault.coordination_expect"
 	HostFaultCoordinationNoCoordinator = "cli.host.fault.coordination_no_coordinator"
+	HostFaultCoordinationNoPosture     = "cli.host.fault.coordination_no_posture"
+	HostFaultPostureHook               = "cli.host.fault.posture_hook"
 	CmdHelpSessionDelegate             = "cli.help.cmd.session.delegate"
 	CmdHelpSessionFanout               = "cli.help.cmd.session.fanout"
 	CmdHelpSessionRoute                = "cli.help.cmd.session.route"
@@ -25,6 +27,8 @@ func coordinationKeys() map[Key][]string {
 		HostFaultCoordinationNoCaller:      nil,
 		HostFaultCoordinationExpect:        nil,
 		HostFaultCoordinationNoCoordinator: nil,
+		HostFaultCoordinationNoPosture:     nil,
+		HostFaultPostureHook:               nil,
 		CmdHelpSessionDelegate:             nil,
 		CmdHelpSessionFanout:               nil,
 		CmdHelpSessionRoute:                nil,

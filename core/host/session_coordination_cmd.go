@@ -44,6 +44,7 @@ var (
 	errCoordinationNoCaller      = localized.NewSentinel(clitext.HostFaultCoordinationNoCaller, "this command runs from an agent session: the session that calls it is the lead or the worker it speaks for")
 	errCoordinationExpectNumber  = localized.NewSentinel(clitext.HostFaultCoordinationExpect, "--expected must be a whole number of workers")
 	errCoordinationNoCoordinator = localized.NewSentinel(clitext.HostFaultCoordinationNoCoordinator, "no coordinator is wired on this host")
+	errCoordinationNoPosture     = localized.NewSentinel(clitext.HostFaultCoordinationNoPosture, "this host cannot set the approval mode of a worker, so --approvals is refused")
 )
 
 func isSessionCoordinationCommand(args []string) bool {
@@ -168,7 +169,7 @@ func delegateWithPosture(ctx context.Context, coord contracts.Coordinator, req c
 	}
 	posted, ok := coord.(postureDelegator)
 	if !ok {
-		return "", errCoordinationNoCoordinator
+		return "", errCoordinationNoPosture
 	}
 	return posted.DelegateWithPosture(ctx, req, approvals)
 }

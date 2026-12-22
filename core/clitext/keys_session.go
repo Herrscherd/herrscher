@@ -77,6 +77,7 @@ const (
 	SessionResumed                = "cli.session.resumed"
 	SessionModeSet                = "cli.session.mode.set"
 	SessionModeUnenforced         = "cli.session.mode.unenforced"
+	SessionModeUnsupported        = "cli.session.mode.unsupported"
 	SessionPicked                 = "cli.session.picked"
 	SessionInterrupted            = "cli.session.interrupted"
 	SessionCompactMergedKept      = "cli.session.compact.merged_kept"
@@ -165,6 +166,7 @@ func sessionKeys() map[Key][]string {
 		SessionResumed:                {ParamName},
 		SessionModeSet:                {ParamName, ParamMode},
 		SessionModeUnenforced:         {ParamVendor, ParamName},
+		SessionModeUnsupported:        {ParamName, ParamMode, ParamVendor, ParamWhy},
 		SessionPicked:                 {ParamName},
 		SessionInterrupted:            {ParamName},
 		SessionCompactMergedKept:      {ParamName},

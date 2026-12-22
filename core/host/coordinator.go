@@ -58,6 +58,7 @@ type coordinator struct {
 	seed       func(session, task string, sender handoffSender) bool
 	refuse     func(session, task string, sender handoffSender)
 	posture    func(ctx context.Context, session, mode string) error
+	workerMode func(name, vendor, mode string) error
 	daemonMode func() string
 
 	mu       sync.Mutex
@@ -70,12 +71,15 @@ type coordinator struct {
 func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, handoffSender) bool) *coordinator {
 	return &coordinator{
 		messages: messages, creator: creator, agents: agents, wt: worktrees, sessions: sessions, closer: closer, seed: seed,
-		reported: make(map[string]map[string]bool),
-		expected: make(map[string]int),
-		gates:    make(map[string]chan struct{}),
-		orphans:  make(map[string]string),
+		workerMode: noWorkerModeCheck,
+		reported:   make(map[string]map[string]bool),
+		expected:   make(map[string]int),
+		gates:      make(map[string]chan struct{}),
+		orphans:    make(map[string]string),
 	}
 }
+
+func noWorkerModeCheck(string, string, string) error { return nil }
 
 func (c *coordinator) findSession(name string) (state.Session, bool) {
 	return findByName(c.sessions.SnapshotSessions(), name)
@@ -217,6 +221,11 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		bName = fmt.Sprintf("%s-%d", base, attempt)
 	}
 
+	if plan.approvals != "" {
+		if err := c.workerMode(bName, plan.vendor, plan.approvals); err != nil {
+			return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		}
+	}
 	fromBranch, err := c.sessionBranch(ctx, from)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)

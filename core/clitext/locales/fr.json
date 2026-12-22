@@ -1768,6 +1768,11 @@
     "other": " ({{.Vendor}} ne peut pas l'appliquer, donc {{.Name}} tourne sans contrôle)"
   },
   {
+    "id": "cli.session.mode.unsupported",
+    "description": "Le mode d'une session qui ne peut pas l'appliquer est refusé, avec la raison",
+    "other": "la session {{.Name}} ne peut pas tourner en mode {{.Mode}} : {{.Vendor}} ne peut pas l'appliquer ({{.Why}}), le mode ne tiendrait pas ; choisis un autre mode"
+  },
+  {
     "id": "cli.session.picked",
     "description": "Confirmation de session pick : le choix en attente de la session a reçu sa réponse",
     "other": "choix pris pour {{.Name}}"
@@ -12345,6 +12350,16 @@
     "id": "cli.host.fault.coordination_expect",
     "description": "Erreur de --expected non numérique dans session seal",
     "other": "--expected doit être un nombre entier de workers"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_posture",
+    "description": "session delegate a reçu --approvals mais le coordinateur de cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier",
+    "other": "cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier, --approvals est donc refusé"
+  },
+  {
+    "id": "cli.host.fault.posture_hook",
+    "description": "Le hook d'approbation d'un ouvrier n'a pas pu être écrit après la pose de son mode, l'ouvrier est donc refermé",
+    "other": "le mode d'approbation de l'ouvrier n'a pas pu être appliqué, l'ouvrier a donc été refermé"
   },
   {
     "id": "cli.host.fault.coordination_no_coordinator",

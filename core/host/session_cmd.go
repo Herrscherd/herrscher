@@ -57,7 +57,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionCompactVerb(cliMessages, lang, store, sessions))
 		verbs.Add(sessionContextVerb(store, sessions))
 		verbs.Add(sessionSetCompactVerb(sessions.messages, store))
-		verbs.Add(sessionSetAccountVerb(sessions.messages, cliMessages, lang, store, sessions.InTurn))
+		verbs.Add(sessionSetAccountVerb(sessions.messages, cliMessages, lang, store, sessions))
 		verbs.Add(sessionLangVerb(cliMessages, store, lang))
 		verbs.Add(sessionTitleVerb(cliMessages, store, lang))
 		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))

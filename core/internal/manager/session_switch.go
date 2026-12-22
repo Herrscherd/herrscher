@@ -43,6 +43,11 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if err := h.checkSwitchTarget(name, prior, vendor, cmd); err != nil {
 		return contracts.Result{}, err
 	}
+	release, err := h.claimSession(name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	defer release()
 	var targeted bool
 	persistErr := h.persisted(func() error {
 		var err error
@@ -73,10 +78,18 @@ func (h *Handler) checkSwitchTarget(name string, prior state.Session, vendor, cm
 	if vendor == prior.Vendor && cmd == prior.Cmd {
 		return ErrSwitchSameRuntime
 	}
-	if h.sessionBusy != nil && h.sessionBusy(name) {
-		return ErrSessionInTurn
-	}
 	return nil
+}
+
+func (h *Handler) claimSession(name string) (func(), error) {
+	if h.sessionClaim == nil {
+		return func() {}, nil
+	}
+	release, ok := h.sessionClaim(name)
+	if !ok {
+		return nil, ErrSessionInTurn
+	}
+	return release, nil
 }
 
 func (h *Handler) prepareSwitched(ctx context.Context, sess state.Session) error {

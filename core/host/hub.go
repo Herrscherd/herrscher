@@ -89,6 +89,7 @@ type hub struct {
 	listen           func(ctx context.Context, path string) (net.Listener, error)
 	startBridge      func(sess state.Session, grace time.Duration) error
 	stopBridge       func(name string) error
+	restartBridge    func(sess state.Session, grace time.Duration) error
 	stopping         func(name string) <-chan struct{}
 	refused          map[string]string
 	closes           closeMarks
@@ -158,6 +159,7 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 		sup.SetFailureSink(created.reportSessionFailure)
 		created.startBridge = sup.StartWithin
 		created.stopBridge = sup.Stop
+		created.restartBridge = sup.RestartWithin
 		created.stopping = sup.Stopping
 	}
 	return created

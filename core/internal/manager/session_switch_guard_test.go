@@ -23,7 +23,7 @@ func switchGuardHandler(t *testing.T, installed, busy func(string) bool) (*Handl
 		h.SetVendorInstalled(installed)
 	}
 	if busy != nil {
-		h.SetSessionBusy(busy)
+		h.SetSessionClaim(func(name string) (func(), bool) { return func() {}, !busy(name) })
 	}
 	return h, sup, st
 }

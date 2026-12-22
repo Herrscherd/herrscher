@@ -105,3 +105,23 @@ func TestAClaimedSessionIsRefusedButNotWorking(t *testing.T) {
 		t.Fatal("a released claim must free the session")
 	}
 }
+
+func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	sessions.register("s1", driver)
+	mustPush(t, driver.queue, queued{})
+
+	release, ok := sessions.claimTurnSlot("s1")
+	if !ok {
+		t.Fatal("a queued message must not block the turn slot: the message waits in the queue")
+	}
+	if _, again := sessions.claimTurnSlot("s1"); again {
+		t.Fatal("a held turn slot must refuse a second claim")
+	}
+	release()
+	if driver.queue.pending() != 1 {
+		t.Fatalf("the queued message must survive the claim: pending = %d", driver.queue.pending())
+	}
+	mustTake(t, driver.queue)
+}

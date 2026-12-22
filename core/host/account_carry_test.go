@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -90,7 +92,7 @@ func threeMessages() []string {
 }
 
 func (f carryFixture) run(inTurn bool) (string, error) {
-	return setSessionAccount(f.messages, clitext.NewMessages(), i18n.French, f.store, func(string) bool { return inTurn }, "alpha", "pro", false)
+	return setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, idleClaim(inTurn), "alpha", "pro", false)
 }
 
 func (f carryFixture) session() state.Session {
@@ -147,8 +149,8 @@ func TestSetAccountRefusesWhileTheSessionIsInATurn(t *testing.T) {
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 
 	_, err := f.run(true)
-	if !errors.Is(err, errSessionTurn) {
-		t.Fatalf("err = %v, want errSessionTurn", err)
+	if !errors.Is(err, manager.ErrSessionInTurn) {
+		t.Fatalf("err = %v, want manager.ErrSessionInTurn", err)
 	}
 	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
 		t.Fatalf("a refused change must leave the session as it was: %+v", sess)
@@ -216,4 +218,8 @@ func TestSetAccountDiscardsTheCopyWhenTheSaveFails(t *testing.T) {
 	if len(entries) != 0 {
 		t.Fatalf("the copy of a failed change must be discarded, %d transcript(s) left", len(entries))
 	}
+}
+
+func idleClaim(busy bool) turnClaim {
+	return func(string) (func(), bool) { return func() {}, !busy }
 }

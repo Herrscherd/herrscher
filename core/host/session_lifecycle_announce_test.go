@@ -44,3 +44,17 @@ func TestAnAgentIsRefusedACloseOfAnotherSessionOutsideItsSubtree(t *testing.T) {
 		t.Fatal("an agent closed a session outside its subtree through the hub")
 	}
 }
+
+func TestTheManagedSessionLeavesDeclareTheResourceOfSessionCreate(t *testing.T) {
+	reg := productionRegistry(t)
+	create := reg.AccessOf([]string{"session", "create"})
+	if create == nil {
+		t.Fatal("session create declares no access")
+	}
+	for _, leaf := range []string{"close", "archive", "resume", "switch"} {
+		declared := reg.AccessOf([]string{"session", leaf})
+		if declared == nil || declared.Resource != create.Resource {
+			t.Errorf("session %s declares %+v, want the resource of session create", leaf, declared)
+		}
+	}
+}

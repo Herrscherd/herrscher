@@ -122,10 +122,23 @@ func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, 
 }
 
 func (t *sessionTable) lockFollow(name string) func() {
-	lock, _ := t.followLocks.LoadOrStore(name, &sync.Mutex{})
-	mu, _ := lock.(*sync.Mutex)
+	mu := t.followLock(name)
 	mu.Lock()
 	return mu.Unlock
+}
+
+func (t *sessionTable) followLock(name string) *sync.Mutex {
+	t.followGate.Lock()
+	defer t.followGate.Unlock()
+	if t.followLocks == nil {
+		t.followLocks = make(map[string]*sync.Mutex)
+	}
+	mu, ok := t.followLocks[name]
+	if !ok {
+		mu = &sync.Mutex{}
+		t.followLocks[name] = mu
+	}
+	return mu
 }
 
 func droppedSalons(store *state.State, name, kind string, transfer bool) map[string]string {

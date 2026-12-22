@@ -57,6 +57,7 @@ type coordinator struct {
 	closer   sessionCloser
 	seed     func(session, task string, sender handoffSender) bool
 	refuse   func(session, task string, sender handoffSender)
+	posture  func(ctx context.Context, session, mode string) error
 
 	mu       sync.Mutex
 	reported map[string]map[string]bool
@@ -176,10 +177,11 @@ func (c *coordinator) isOrphanLocked(session *state.Session) bool {
 }
 
 type spawnPlan struct {
-	parent string
-	vendor string
-	cmd    string
-	model  string
+	parent    string
+	vendor    string
+	cmd       string
+	model     string
+	approvals string
 }
 
 func (p spawnPlan) params(name, role string) map[string]any {
@@ -232,6 +234,11 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
+	if plan.approvals != "" {
+		if postureErr := c.posture(ctx, bName, plan.approvals); postureErr != nil {
+			return "", c.abandonSpawn(ctx, bName, postureErr)
+		}
+	}
 	if !c.seedWithRetry(ctx, bName, task, spawnSender(plan)) {
 		return "", c.rollbackSeed(ctx, bName)
 	}
@@ -240,6 +247,15 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 
 func spawnSender(plan spawnPlan) handoffSender {
 	return handoffSender{delegated: plan.parent != ""}
+}
+
+func (c *coordinator) abandonSpawn(ctx context.Context, name string, cause error) error {
+	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
+		c.markOrphan(name)
+		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: cause, rollback: rollbackErr}
+		return wrapHost(c.messages, orphan, msgCoordinationWrap, nil)
+	}
+	return wrapHost(c.messages, cause, msgCoordinationWrap, nil)
 }
 
 func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
@@ -271,6 +287,14 @@ func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest)
 }
 
 func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
+	return c.delegate(ctx, req, "")
+}
+
+func (c *coordinator) DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
+	return c.delegate(ctx, req, approvals)
+}
+
+func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
@@ -287,9 +311,9 @@ func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateReques
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
 	}
 	if role != "" {
-		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target)
+		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, approvals)
 	}
-	plan := spawnPlan{parent: req.FromSession}
+	plan := spawnPlan{parent: req.FromSession, approvals: approvals}
 	if target.Backend == "" {
 		plan.vendor = from.Vendor
 		if target.Cmd == "" {
@@ -315,11 +339,12 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 	}
 }
 
-func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent) (string, error) {
+func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent, approvals string) (string, error) {
 	plan, err := c.resolveRole(msgDelegateWrap, from, name, role, model, target)
 	if err != nil {
 		return "", err
 	}
+	plan.approvals = approvals
 	worker, err := c.spawn(ctx, from, name, task, plan)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgDelegateRole, plan.params(name, role))

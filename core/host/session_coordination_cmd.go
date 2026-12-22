@@ -12,21 +12,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
-	verbDelegate = "delegate"
-	verbFanout   = "fanout"
-	verbRoute    = "route"
-	verbSeal     = "seal"
-	verbMerge    = "merge"
-	verbDone     = "done"
-	verbRelay    = "relay"
-	paramTask    = "task"
-	paramRole    = "role"
-	paramWorker  = "worker"
-	paramExpect  = "expected"
+	verbDelegate   = "delegate"
+	verbFanout     = "fanout"
+	verbRoute      = "route"
+	verbSeal       = "seal"
+	verbMerge      = "merge"
+	verbDone       = "done"
+	verbRelay      = "relay"
+	paramTask      = "task"
+	paramRole      = "role"
+	paramWorker    = "worker"
+	paramExpect    = "expected"
+	paramApprovals = "approvals"
 )
 
 func isCoordinationVerb(verb string) bool {
@@ -155,6 +158,21 @@ func addSessionCoordinationVerbs(verbs *cli.Declared, messages *hostMessages, cl
 	verbs.Add(sessionRelayVerb(deps))
 }
 
+type postureDelegator interface {
+	DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error)
+}
+
+func delegateWithPosture(ctx context.Context, coord contracts.Coordinator, req contracts.DelegateRequest, approvals string) (string, error) {
+	if approvals == "" {
+		return coord.Delegate(ctx, req)
+	}
+	posted, ok := coord.(postureDelegator)
+	if !ok {
+		return "", errCoordinationNoCoordinator
+	}
+	return posted.DelegateWithPosture(ctx, req, approvals)
+}
+
 func sessionDelegateVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbDelegate).Bound(sessionSpawnLimit).
 		Access(nsSession, contracts.LevelSend).
@@ -162,14 +180,19 @@ func sessionDelegateVerb(deps coordinationVerbDeps) (contracts.Cmd, error) {
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
+		ValueParam(paramApprovals, clitext.CmdParamSessionCreateApprovals, false).
 		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
 			ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
 			defer cancel()
+			approvals := strings.TrimSpace(input.Get(paramApprovals))
+			if _, ok := approval.ParseMode(approvals); approvals != "" && !ok {
+				return "", &manager.UnknownApprovalModeError{Mode: approvals}
+			}
 			return deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 				agent := input.Get(paramAgent)
-				target, err := coord.Delegate(ctx, contracts.DelegateRequest{
+				target, err := delegateWithPosture(ctx, coord, contracts.DelegateRequest{
 					FromSession: from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
-				})
+				}, approvals)
 				if err != nil {
 					refusal := deps.refused(from, msgCoordinationDelegateRefused, err)
 					deps.publish(from, coordinationEvent(contracts.CoordinationEvent{

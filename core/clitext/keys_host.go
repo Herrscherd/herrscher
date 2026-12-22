@@ -128,7 +128,7 @@ const (
 	HostErrNoHostRegistered         = "cli.host.err.no_host"
 	HostErrAccountResolve           = "cli.host.err.account_resolve"
 	HostErrAccountRemote            = "cli.host.err.account_remote"
-	HostErrAccountHost              = "cli.host.err.account_host"
+	HostErrAccountOnHost            = "cli.host.err.account_on_host"
 	HostErrAccountConnection        = "cli.host.err.account_connection"
 	HostErrConnectionVendor         = "cli.host.err.connection_vendor"
 	HostErrConnectionUnverified     = "cli.host.err.connection_unverified"
@@ -345,7 +345,7 @@ func hostKeys() map[Key][]string {
 		HostErrNoHostRegistered:         {ParamHost},
 		HostErrAccountResolve:           {ParamAccount},
 		HostErrAccountRemote:            {ParamAccount},
-		HostErrAccountHost:              {ParamAccount, ParamHost},
+		HostErrAccountOnHost:            {ParamAccount, ParamHost},
 		HostErrAccountConnection:        {ParamAccount, ParamConnection},
 		HostErrConnectionVendor:         {ParamConnection},
 		HostErrConnectionUnverified:     {ParamConnection},

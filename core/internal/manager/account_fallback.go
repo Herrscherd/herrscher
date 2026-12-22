@@ -53,11 +53,7 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 }
 
 func (h *Handler) fallbackTargetUsable(hostName string, runtime runtimeChoice, account string) bool {
-	if err := h.checkAccountUsable(hostName, account); err != nil {
-		slog.Warn("account fallback target refused, planned account kept", "err", err)
-		return false
-	}
-	if err := h.checkAccount(runtime, account); err != nil {
+	if err := h.checkAccountUsable(hostName, runtime, account); err != nil {
 		slog.Warn("account fallback target refused, planned account kept", "err", err)
 		return false
 	}

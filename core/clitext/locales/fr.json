@@ -1643,6 +1643,16 @@
     "other": "la transcription de la conversation de la session est plus grande que ce qu'un déplacement de session transporte"
   },
   {
+    "id": "cli.host.fault.move_profile_unavailable",
+    "description": "Erreur de déplacement de session dont le profil de compte n'est pas configuré sur cette machine",
+    "other": "le profil de compte n'est pas configuré sur cette machine : créez-le ici et connectez-vous, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.move_bad_value",
+    "description": "Erreur de déplacement de session dont la valeur n'est pas un nom ou un jeton simple",
+    "other": "une valeur du déplacement de session n'est pas un nom ou un jeton simple"
+  },
+  {
     "id": "cli.host.fault.conversation_token",
     "description": "Erreur quand un jeton de conversation n'est pas un nom de fichier unique",
     "other": "le jeton de conversation doit être un nom de fichier unique"
@@ -3535,6 +3545,11 @@
     "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"
   },
   {
+    "id": "cli.host.err.account_on_host",
+    "description": "Reply of a host command, err account on host",
+    "other": "le compte \"{{.Account}}\" ne peut pas servir sur l'hôte \"{{.Host}}\""
+  },
+  {
     "id": "cli.host.err.account_connection",
     "description": "Reply of a host command, err account connection",
     "other": "compte \"{{.Account}}\" et connexion \"{{.Connection}}\" : une session prend soit un compte (abonnement), soit une connexion (clé d'API), pas les deux ; retirez l'un des deux"
@@ -3548,11 +3563,6 @@
     "id": "cli.host.err.connection_vendor",
     "description": "Reply of a host command, err connection vendor",
     "other": "connexion \"{{.Connection}}\" : aucun fournisseur connu pour cette session, donc sa clé ne peut pas être vérifiée ; passez --vendor ou réglez HERRSCHER_BACKEND"
-  },
-  {
-    "id": "cli.host.err.account_host",
-    "description": "Reply of a host command, err account host",
-    "other": "compte \"{{.Account}}\" sur l'hôte \"{{.Host}}\" : un compte ne peut pas servir à une session placée sur un autre hôte ; lancez la session sur cet hôte ou retirez le compte"
   },
   {
     "id": "cli.host.err.session_limit",
@@ -3741,9 +3751,14 @@
     "other": "la session a une conversation sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
   },
   {
-    "id": "cli.host.fault.conversation_remote",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
-    "other": "la session tourne sur une autre machine, sa conversation ne peut pas la suivre sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
+    "id": "cli.host.fault.remote_profile_absent",
+    "description": "Erreur d'un changement de compte de session vérifié sur une autre machine qui n'a pas le profil",
+    "other": "le compte n'est pas configuré sur l'autre machine : créez-le là-bas et connectez-vous, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.remote_account",
+    "description": "Erreur d'un changement de compte de session qui n'a pas pu aboutir sur une autre machine, la session restant inchangée",
+    "other": "l'autre machine n'a pas terminé le changement de compte, la session est inchangée : vérifiez que l'hôte est joignable et que son herrscher est installé, puis réessayez"
   },
   {
     "id": "cli.host.fault.session_turn",

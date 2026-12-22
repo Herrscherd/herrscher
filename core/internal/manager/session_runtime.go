@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -18,14 +19,13 @@ type runtimeChoice struct {
 	model    string
 }
 
+const accountCheckTimeout = 30 * time.Second
+
 func (h *Handler) checkSessionAccount(input contracts.Input, runtime runtimeChoice) (string, string, error) {
 	explicitAccount, _ := input.Lookup("account")
 	hostName := normalizeHost(h.requestedHost(input, runtime.agent))
 	account := chooseSessionAccount(explicitAccount, h.agentAccount(runtime.agent))
-	err := h.checkAccountUsable(hostName, account)
-	if err == nil {
-		err = h.checkAccount(runtime, account)
-	}
+	err := h.checkAccountUsable(hostName, runtime, account)
 	if err != nil {
 		if account != explicitAccount {
 			err = h.causedBy(clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent}, err)

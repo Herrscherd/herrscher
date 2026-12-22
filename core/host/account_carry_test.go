@@ -3,8 +3,10 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -91,8 +94,43 @@ func threeMessages() []string {
 	return []string{`{"uuid":"a","sessionId":"tok"}`, `{"uuid":"b","sessionId":"tok"}`}
 }
 
+func localEnds(messages *hostMessages) accountEndOf {
+	return func(sess state.Session) (accountEnd, error) {
+		return localAccounts{messages: messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
+	}
+}
+
 func (f carryFixture) run(inTurn bool) (string, error) {
-	return setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, idleClaim(inTurn), "alpha", "pro", false)
+	return setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, idleClaim(inTurn), localEnds(f.messages), "alpha", "pro", false)
+}
+
+func (f carryFixture) runWith(end accountEnd) (string, error) {
+	ends := func(state.Session) (accountEnd, error) { return end, nil }
+	return setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, idleClaim(false), ends, "alpha", "pro", false)
+}
+
+type fakeEnd struct {
+	checkErr  error
+	carryErr  error
+	carried   string
+	checked   []string
+	carries   []string
+	uncarried []string
+}
+
+func (e *fakeEnd) check(_ context.Context, profile string) error {
+	e.checked = append(e.checked, profile)
+	return e.checkErr
+}
+
+func (e *fakeEnd) carry(_ context.Context, from, to, token string) (string, error) {
+	e.carries = append(e.carries, from+">"+to+":"+token)
+	return e.carried, e.carryErr
+}
+
+func (e *fakeEnd) uncarry(_ context.Context, profile, token string) error {
+	e.uncarried = append(e.uncarried, profile+":"+token)
+	return nil
 }
 
 func (f carryFixture) session() state.Session {
@@ -133,15 +171,71 @@ func TestSetAccountWithoutMessagesClearsTheTokenWithoutACopy(t *testing.T) {
 	}
 }
 
-func TestSetAccountRefusesAConversationOnAnotherMachine(t *testing.T) {
+func TestSetAccountOnAnotherMachineRecordsTheTokenTheRemoteCopyReturned(t *testing.T) {
 	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
+	end := &fakeEnd{carried: "remote-tok"}
 
-	_, err := f.run(false)
-	if !errors.Is(err, errConversationRemote) {
-		t.Fatalf("err = %v, want errConversationRemote", err)
+	if _, err := f.runWith(end); err != nil {
+		t.Fatalf("set-account = %v", err)
+	}
+	if sess := f.session(); sess.Account != "pro" || sess.ResumeToken != "remote-tok" {
+		t.Fatalf("session = account %q token %q; want pro with the remote token", sess.Account, sess.ResumeToken)
+	}
+	if want := []string{"perso>pro:tok"}; !slices.Equal(end.carries, want) {
+		t.Fatalf("carries = %v, want %v", end.carries, want)
+	}
+	if len(end.uncarried) != 0 {
+		t.Fatalf("a copy that was recorded must not be undone: %v", end.uncarried)
+	}
+}
+
+func TestSetAccountOnAnotherMachineRefusesAProfileAbsentThere(t *testing.T) {
+	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
+	end := &fakeEnd{checkErr: errRemoteProfileAbsent}
+
+	_, err := f.runWith(end)
+	if !errors.Is(err, errRemoteProfileAbsent) {
+		t.Fatalf("err = %v, want errRemoteProfileAbsent", err)
+	}
+	if len(end.carries) != 0 {
+		t.Fatalf("no copy may start for a profile the other machine lacks: %v", end.carries)
 	}
 	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
 		t.Fatalf("a refused change must leave the session as it was: %+v", sess)
+	}
+}
+
+func TestSetAccountOnAnotherMachineLeavesTheSessionWhenTheHostFails(t *testing.T) {
+	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
+	end := &fakeEnd{carryErr: errRemoteAccount}
+
+	_, err := f.runWith(end)
+	if !errors.Is(err, errRemoteAccount) {
+		t.Fatalf("err = %v, want errRemoteAccount", err)
+	}
+	if len(end.uncarried) != 0 {
+		t.Fatalf("a copy that never came back must not be undone: %v", end.uncarried)
+	}
+	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
+		t.Fatalf("a failed remote copy must leave the session as it was: %+v", sess)
+	}
+}
+
+func TestSetAccountOnAnotherMachineUndoesTheCopyWhenTheSaveFails(t *testing.T) {
+	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.store = state.NewState(filepath.Join(blocker, "state.json"))
+	f.store.Sessions = append(f.store.Sessions, carrySession("box"))
+	end := &fakeEnd{carried: "remote-tok"}
+
+	if _, err := f.runWith(end); err == nil {
+		t.Fatal("a session that cannot be saved must be reported")
+	}
+	if want := []string{"pro:remote-tok"}; !slices.Equal(end.uncarried, want) {
+		t.Fatalf("uncarried = %v, want %v: the remote copy must be undone when recording fails", end.uncarried, want)
 	}
 }
 
@@ -222,4 +316,23 @@ func TestSetAccountDiscardsTheCopyWhenTheSaveFails(t *testing.T) {
 
 func idleClaim(busy bool) turnClaim {
 	return func(string) (func(), bool) { return func() {}, !busy }
+}
+
+func TestRemoteAccountFaultsReachTheSessionAsTheirOwnRefusal(t *testing.T) {
+	transport := errors.New("ssh: connect to host box: no route")
+	for _, tc := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"profile absent on the other machine", fmt.Errorf("carry: %w", sessionmove.ErrProfileUnavailable), errRemoteProfileAbsent},
+		{"other machine unreachable", transport, errRemoteAccount},
+	} {
+		if err := remoteAccountFault(tc.err); !errors.Is(err, tc.want) {
+			t.Fatalf("%s: err = %v, want %v", tc.name, err, tc.want)
+		}
+	}
+	if err := remoteAccountFault(nil); err != nil {
+		t.Fatalf("no fault must stay no fault: %v", err)
+	}
 }

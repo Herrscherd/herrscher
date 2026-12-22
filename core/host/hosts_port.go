@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -286,6 +287,37 @@ func (p hostPlacer) CheckProject(name, project string) error {
 		return unknownHost(p.st, name, "")
 	}
 	return checkProject(host, project)
+}
+
+func (p hostPlacer) CheckAccount(ctx context.Context, name, vendor, profile string) error {
+	remote, err := p.remoteWorktreeOn(name, "", "", vendor)
+	if err != nil {
+		return err
+	}
+	return checkAccountChoice(ctx, remoteAccounts{remote: remote}, profile)
+}
+
+func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
+	if sess.Host == "" {
+		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
+	}
+	remote, err := p.remoteWorktreeOn(sess.Host, sess.RepoName(), sess.Worktree, sess.Vendor)
+	if err != nil {
+		return nil, err
+	}
+	return remoteAccounts{remote: remote}, nil
+}
+
+func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (sessionmove.RemoteWorktree, error) {
+	host, _, err := p.resolve(hostName)
+	if err != nil {
+		return sessionmove.RemoteWorktree{}, err
+	}
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	if err != nil {
+		return sessionmove.RemoteWorktree{}, err
+	}
+	return sessionmove.RemoteWorktree{Run: transport, Bin: host.Bin, Repo: manager.RepoFor(host.Workspace, project), Instance: p.local.InstanceID(), Dir: dir, Backend: backend}, nil
 }
 
 func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo string) error {

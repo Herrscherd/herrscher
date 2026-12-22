@@ -318,7 +318,7 @@ func handoffAccount(input contracts.Input, inherited string) string {
 
 func isAccountRefusal(err error) bool {
 	return errors.Is(err, accounts.ErrNotFound) || errors.Is(err, manager.ErrAccountVendor) ||
-		errors.Is(err, manager.ErrAccountHost) || errors.Is(err, manager.ErrAccountRemote)
+		errors.Is(err, manager.ErrAccountRemote)
 }
 
 func inheritedAccountError(messages *hostMessages, input contracts.Input, source, account string, err error) error {

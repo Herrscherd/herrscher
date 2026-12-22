@@ -34,7 +34,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return err
 	}
 	if flags.sub == worktreeSubMove {
-		return runWorktreeMove(ctx, cliMessages, flags)
+		return runWorktreeMove(ctx, cliMessages, hostMessages.owner, flags)
 	}
 	if flags.sub != worktreeSubMaterialize && (flags.repo == "" || flags.name == "") {
 		return &worktreeFlagsError{Sub: flags.sub}
@@ -69,6 +69,8 @@ type worktreeFlags struct {
 	op           string
 	backend      string
 	token        string
+	profile      string
+	target       string
 	manifest     string
 	mcp          bool
 }
@@ -84,6 +86,8 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	step := flags.String("op", "", "session move step (move only)")
 	backend := flags.String("backend", "", "backend the conversation of the session belongs to (move only)")
 	token := flags.String("token", "", "conversation token of the session (move only)")
+	profile := flags.String("profile", "", "account profile the conversation is read from (move only)")
+	target := flags.String("target", "", "account profile the conversation is copied to (move only)")
 	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
 	mcp := flags.Bool("mcp", false, "regenerate the provider files of the MCP servers read as JSON on stdin (materialize only)")
 	if err := flags.Parse(rest); err != nil {
@@ -100,6 +104,8 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		op:           *step,
 		backend:      *backend,
 		token:        *token,
+		profile:      *profile,
+		target:       *target,
 		manifest:     *manifest,
 		mcp:          *mcp,
 	}, nil

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+	"unicode"
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
@@ -29,6 +30,12 @@ const (
 	OpTranscript Op = "transcript"
 	// OpDeposit stores the transcript read from stdin under the worktree.
 	OpDeposit Op = "deposit"
+	// OpAccount checks that the account profile is set up on the remote machine.
+	OpAccount Op = "account"
+	// OpCarry copies the conversation of profile into profile target at its current position and answers the new token as JSON on stdout.
+	OpCarry Op = "carry"
+	// OpUncarry removes the conversation token from the transcripts of profile target.
+	OpUncarry Op = "uncarry"
 )
 
 // RemoteWorktree is a worktree on another machine, reached through the ssh runner. Every step is one call of the
@@ -47,7 +54,14 @@ type RemoteWorktree struct {
 }
 
 func (r RemoteWorktree) command(ctx context.Context, op Op, extra ...string) *exec.Cmd {
-	argv := []string{r.Bin, "worktree", "move", "--op", string(op), "--repo", r.Repo, "--instance", r.Instance, "--worktree", r.Dir}
+	argv := []string{r.Bin, "worktree", "move", "--op", string(op)}
+	if r.Repo != "" {
+		argv = append(argv, "--repo", r.Repo)
+	}
+	argv = append(argv, "--instance", r.Instance)
+	if r.Dir != "" {
+		argv = append(argv, "--worktree", r.Dir)
+	}
 	return r.Run.Command(ctx, "", append(argv, extra...)...)
 }
 
@@ -128,6 +142,58 @@ func (r RemoteWorktree) Deposit(ctx context.Context, token string, stream io.Rea
 	cmd := r.command(ctx, OpDeposit, "--backend", r.Backend, "--token", token)
 	cmd.Stdin = stream
 	return r.runCmd(cmd, OpDeposit)
+}
+
+// CheckProfile fails with [ErrProfileUnavailable] when the remote machine has no profile named profile under the backend.
+func (r RemoteWorktree) CheckProfile(ctx context.Context, profile string) error {
+	args, err := flagArgs("backend", r.Backend, "profile", profile)
+	if err != nil {
+		return err
+	}
+	return r.run(ctx, OpAccount, args...)
+}
+
+// CarryProfile copies the conversation of token from profile on the remote machine into profile target there, and returns
+// the token of the copy, or an empty token when the conversation has no message yet.
+func (r RemoteWorktree) CarryProfile(ctx context.Context, from, target, token string) (string, error) {
+	args, err := flagArgs("backend", r.Backend, "profile", from, "target", target, "token", token)
+	if err != nil {
+		return "", err
+	}
+	cmd := r.command(ctx, OpCarry, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return "", remoteError(OpCarry, &stderr, err)
+	}
+	var answer struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &answer); err != nil {
+		return "", fmt.Errorf("read the conversation copy made on %s: %w", r.Dir, err)
+	}
+	return answer.Token, nil
+}
+
+// UncarryProfile removes the conversation copy of token from profile target on the remote machine.
+func (r RemoteWorktree) UncarryProfile(ctx context.Context, target, token string) error {
+	args, err := flagArgs("backend", r.Backend, "target", target, "token", token)
+	if err != nil {
+		return err
+	}
+	return r.run(ctx, OpUncarry, args...)
+}
+
+func flagArgs(pairs ...string) ([]string, error) {
+	args := make([]string, 0, len(pairs)/2)
+	for index := 0; index+1 < len(pairs); index += 2 {
+		name, value := pairs[index], pairs[index+1]
+		if strings.HasPrefix(value, "-") || strings.ContainsFunc(value, unicode.IsControl) {
+			return nil, ErrBadValue
+		}
+		args = append(args, "--"+name+"="+value)
+	}
+	return args, nil
 }
 
 // Discard removes the refs staged on the remote worktree.

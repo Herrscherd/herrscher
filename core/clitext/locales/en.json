@@ -1643,6 +1643,16 @@
     "other": "the conversation transcript of the session is larger than a session move carries"
   },
   {
+    "id": "cli.host.fault.move_profile_unavailable",
+    "description": "Error of session move whose account profile is not set up on this machine",
+    "other": "the account profile is not set up on this machine: create it there and sign in, then retry"
+  },
+  {
+    "id": "cli.host.fault.move_bad_value",
+    "description": "Error of session move whose value is not a plain name or token",
+    "other": "a value of the session move is not a plain name or token"
+  },
+  {
     "id": "cli.host.fault.conversation_token",
     "description": "Error when a conversation token is not a single file name",
     "other": "conversation token must be a single file name"
@@ -3535,6 +3545,11 @@
     "other": "account \"{{.Account}}\": an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account"
   },
   {
+    "id": "cli.host.err.account_on_host",
+    "description": "Reply of a host command, err account on host",
+    "other": "account \"{{.Account}}\" cannot be used on host \"{{.Host}}\""
+  },
+  {
     "id": "cli.host.err.account_connection",
     "description": "Reply of a host command, err account connection",
     "other": "account \"{{.Account}}\" and connection \"{{.Connection}}\": a session takes either an account (subscription) or a connection (API key), not both; drop one of them"
@@ -3548,11 +3563,6 @@
     "id": "cli.host.err.connection_vendor",
     "description": "Reply of a host command, err connection vendor",
     "other": "connection \"{{.Connection}}\": no backend vendor is known for this session, so its key cannot be checked; pass --vendor, or set HERRSCHER_BACKEND"
-  },
-  {
-    "id": "cli.host.err.account_host",
-    "description": "Reply of a host command, err account host",
-    "other": "account \"{{.Account}}\" on host \"{{.Host}}\": an account cannot be used for a session placed on another host; run the session on this host or drop the account"
   },
   {
     "id": "cli.host.err.session_limit",
@@ -3741,9 +3751,14 @@
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
   },
   {
-    "id": "cli.host.fault.conversation_remote",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
-    "other": "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel"
+    "id": "cli.host.fault.remote_profile_absent",
+    "description": "Error of a session whose account change is checked on another machine that lacks the profile",
+    "other": "the account is not set up on the other machine: create it there and sign in, then retry"
+  },
+  {
+    "id": "cli.host.fault.remote_account",
+    "description": "Error of a session whose account change could not be completed on another machine, which leaves the session unchanged",
+    "other": "the other machine did not complete the account change, so the session is unchanged: check that the host is reachable and that its herrscher is installed, then retry"
   },
   {
     "id": "cli.host.fault.session_turn",

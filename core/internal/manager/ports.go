@@ -98,6 +98,7 @@ type Hosts interface {
 	// agreement on versions.
 	Ready(ctx context.Context, name string) (*state.HostSlot, error)
 	ReadyForSession(ctx context.Context, name, session, project string) (*state.HostSlot, error)
+	CheckAccount(ctx context.Context, name, vendor, profile string) error
 	// Worktrees returns the worktree implementation for a host name. An empty
 	// name is this machine.
 	Worktrees(name string) (Worktrees, error)

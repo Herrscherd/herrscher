@@ -230,6 +230,26 @@ Limits:
 - The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another
   account, and refuse to run against the account that runs them.
 
+## Changing the account of a remote session
+
+A session on an SSH placement changes account with the same command as a local one. The daemon
+asks the remote herrscher to resolve the profile in its own account store, so no account identifier
+or secret crosses the network. The steps, in order:
+
+- The remote herrscher checks that the profile exists under the backend. An absent profile is refused
+  with the account name and the remote side named, and the session is unchanged.
+- The conversation is copied to the new profile at its current position, under a fresh token that the
+  remote herrscher returns. The daemon records the token only after the copy succeeded.
+- If recording the new account fails, the copy is removed on the remote side and the original
+  conversation stays intact.
+- An unreachable host or a missing remote herrscher is reported as a failure of the other machine, and
+  the session stays on its account.
+- A session in the middle of a turn is refused, as on a local host.
+
+The remote backend resolves the profile in the environment of the remote herrscher, so the backend
+binary sees the same profile variables as a local launch. A gRPC remote backend (`HERRSCHER_REMOTE`)
+still refuses an account, since its accounts cannot travel to it.
+
 ## Trust model of remote sessions
 
 A session on a remote backend is a runner over there, and the daemon keeps every
@@ -244,7 +264,7 @@ decision. What crosses the network and what stays here:
   answer an approval for any session. The local outbox path is dropped from the
   prompt, because it names a directory of this machine. A gateway model and an
   account are refused on a remote backend, since they resolve in this daemon's
-  store.
+  store. An SSH placement is the exception for accounts: see [Changing the account of a remote session](#changing-the-account-of-a-remote-session).
 - **Who decides an approval:** the daemon, always. The remote backend asks through
   the approval stream the turn carries, and the answer is the daemon's desk
   decision for that session. A turn that reaches the remote backend without an

@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -19,15 +20,16 @@ var (
 	errMoveManifest    = localized.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
 )
 
-func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts worktreeFlags) error {
-	if opts.repo == "" || opts.worktreePath == "" {
+func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, messages *hostMessages, opts worktreeFlags) error {
+	step := sessionmove.Op(opts.op)
+	if step != sessionmove.OpAccount && (opts.repo == "" || opts.worktreePath == "") {
 		return &worktreeFlagsError{Sub: opts.sub}
 	}
 	if !instanceid.Validate(opts.instance) {
 		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(opts.instance)})
 		return &worktreeInstanceError{text: text}
 	}
-	if !worktree.OwnsSessionPath(opts.repo, opts.instance, opts.worktreePath) {
+	if step != sessionmove.OpAccount && !worktree.OwnsSessionPath(opts.repo, opts.instance, opts.worktreePath) {
 		return errMoveForeignPath
 	}
 	want, err := decodeMoveManifest(opts.manifest)
@@ -39,12 +41,17 @@ func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts wo
 		return err
 	}
 	return sessionmove.Serve(ctx, sessionmove.Request{
-		Op:      sessionmove.Op(opts.op),
+		Op:      step,
 		Dir:     opts.worktreePath,
 		Home:    home,
 		Backend: opts.backend,
 		Token:   opts.token,
 		Want:    want,
+		Profile: opts.profile,
+		Target:  opts.target,
+		Stores: func(profile string) (conversation.Store, error) {
+			return conversationStoreOf(messages, opts.backend, profile)
+		},
 	}, os.Stdin, os.Stdout, os.Stderr)
 }
 

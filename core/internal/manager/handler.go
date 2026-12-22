@@ -383,10 +383,6 @@ func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
 // backend vendor cannot be determined, so the account cannot be checked.
 var ErrAccountVendor = localized.CauseError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
 
-// ErrAccountHost is returned when an account is requested for a session placed on
-// another host, which resolves accounts in its own store.
-var ErrAccountHost = localized.CauseError("an account cannot be used for a session placed on another host; run the session on this host or drop the account")
-
 // ErrAccountConnection is returned when a session names both an account and a connection, which would
 // leave the connection unused by the account the session spends on.
 var ErrAccountConnection = localized.CauseError("a session takes either an account (a subscription) or a connection (an API key), not both; drop one of them")
@@ -453,24 +449,36 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 	return h.validateAccount(vendor, profile)
 }
 
-func (h *Handler) checkAccountUsable(hostName, account string) error {
+func (h *Handler) checkAccountUsable(hostName string, runtime runtimeChoice, account string) error {
 	if account == "" {
 		return nil
-	}
-	if err := h.checkAccountHost(hostName, account); err != nil {
-		return err
 	}
 	if h.remoteBackend {
 		return h.failure(clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
 	}
-	return nil
+	if hostName == "" {
+		return h.checkAccount(runtime, account)
+	}
+	return h.checkAccountOnHost(hostName, runtime, account)
 }
 
-func (h *Handler) checkAccountHost(hostName, account string) error {
-	if hostName == "" || account == "" {
+func (h *Handler) checkAccountOnHost(hostName string, runtime runtimeChoice, account string) error {
+	if h.hs == nil {
 		return nil
 	}
-	return h.failure(clitext.HostErrAccountHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrAccountHost)
+	vendor, err := h.launchVendor(runtime)
+	if err != nil {
+		return h.causedBy(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, err, ErrAccountVendor)
+	}
+	if vendor == "" {
+		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, ErrAccountVendor)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), accountCheckTimeout)
+	defer cancel()
+	if err := h.hs.CheckAccount(ctx, hostName, vendor, account); err != nil {
+		return h.causedBy(clitext.HostErrAccountOnHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, err)
+	}
+	return nil
 }
 
 func (h *Handler) launchVendor(runtime runtimeChoice) (string, error) {

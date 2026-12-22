@@ -10,13 +10,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, handler *manager.Handler) ([]contracts.Command, error) {
+func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, handler *manager.Handler, ends accountEndOf) ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	commands := []contracts.Command{
 		sessionLangLeaf(name, sessions.cliMessages, store, lang),
 		sessionSetCompactLeaf(name, sessions.messages, store),
-		sessionSetAccountLeaf(name, sessions.messages, sessions.cliMessages, lang, store, sessions),
+		sessionSetAccountLeaf(name, sessions.messages, sessions.cliMessages, lang, store, sessions, ends),
 		sessionTitleLeaf(name, sessions.cliMessages, store, lang),
 	}
 	managed, err := handler.SessionSettingsCommands()

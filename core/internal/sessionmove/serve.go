@@ -20,6 +20,9 @@ type Request struct {
 	Backend string
 	Token   string
 	Want    Manifest
+	Profile string
+	Target  string
+	Stores  func(profile string) (conversation.Store, error)
 }
 
 // Serve runs one step of a remote move on this machine. Its streams are the wire of [RemoteWorktree]: capture
@@ -62,8 +65,45 @@ func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 		return errors.Join(copyErr, transcript.Close())
 	case OpDeposit:
 		return local.Deposit(ctx, req.Token, stdin)
+	case OpAccount:
+		_, err := req.store(req.Profile)
+		return err
+	case OpCarry:
+		return req.carry(ctx, stdout)
+	case OpUncarry:
+		target, err := req.store(req.Target)
+		if err != nil {
+			return err
+		}
+		return target.Discard(req.Dir, req.Token)
 	}
 	return fmt.Errorf("%w: %q", ErrUnknownOp, req.Op)
+}
+
+func (r Request) carry(ctx context.Context, stdout io.Writer) error {
+	from, err := r.store(r.Profile)
+	if err != nil {
+		return err
+	}
+	to, err := r.store(r.Target)
+	if err != nil {
+		return err
+	}
+	carried, err := conversation.CarryCurrent(from, to, r.Dir, r.Token)
+	if err != nil {
+		return err
+	}
+	return writeJSON(stdout, struct {
+		Token string `json:"token"`
+	}{Token: carried})
+}
+
+func (r Request) store(profile string) (conversation.Store, error) {
+	store, err := r.Stores(profile)
+	if err != nil {
+		return conversation.Store{}, fmt.Errorf("%w: %w", ErrProfileUnavailable, err)
+	}
+	return store, nil
 }
 
 func writeJSON(dst io.Writer, v any) error {
@@ -92,6 +132,7 @@ func knownFaults() []knownFault {
 		{code: "transcript-unreadable", err: ErrTranscriptUnreadable},
 		{code: "transcript-too-large", err: ErrTranscriptTooLarge},
 		{code: "invalid-token", err: conversation.ErrInvalidToken},
+		{code: "profile-unavailable", err: ErrProfileUnavailable},
 	}
 }
 

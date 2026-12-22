@@ -233,6 +233,8 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 				continue
 			}
 			if event.T == eventwire.EventReply && event.Done {
+				d.recalls.observe(event)
+				event.Injected = withoutRecallKeys(event.Injected)
 				d.completeTurn(ctx, event, turnStart, live, files)
 				return true
 			}

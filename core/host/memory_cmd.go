@@ -135,17 +135,20 @@ func memoryForgetRun(messages *hostMessages, cliMessages *clitext.Messages, lang
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-			return cli.Data(forgetMemoryNode(cmdCtx, cliMessages, lang(), mem, input))
+			return cli.Data(forgetMemoryNode(cmdCtx, cliMessages, lang(), mem, input, store))
 		})
 	}
 }
 
-func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
+func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input, store *state.State) (string, error) {
 	del, ok := mem.(contracts.Deleter)
 	if !ok {
 		return "", errMemoryForgetUnsupported
 	}
 	if err := del.Delete(ctx, input.Get("key")); err != nil {
+		return "", err
+	}
+	if err := newMemoryRecalls(memoryRecallsPath(statePathOf(store)), slog.Default()).forget(input.Get("key")); err != nil {
 		return "", err
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
@@ -545,10 +548,12 @@ const (
 )
 
 type memoryRow struct {
-	ID    string `json:"id"`
-	Scope string `json:"scope"`
-	Title string `json:"title"`
-	Date  string `json:"date,omitempty"`
+	ID             string `json:"id"`
+	Scope          string `json:"scope"`
+	Title          string `json:"title"`
+	Date           string `json:"date,omitempty"`
+	Recalls        int    `json:"recalls"`
+	LastRecalledAt string `json:"lastRecalledAt,omitempty"`
 }
 
 func memoryListRun(messages *hostMessages, store *state.State) cli.Runner {
@@ -557,12 +562,12 @@ func memoryListRun(messages *hostMessages, store *state.State) cli.Runner {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-			return listMemoryJSON(cmdCtx, mem, input)
+			return listMemoryJSON(cmdCtx, mem, input, store)
 		})
 	}
 }
 
-func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input, store *state.State) (contracts.Result, error) {
 	hits, err := mem.Search(ctx, contracts.Query{
 		Kinds: memoryKinds(),
 		Limit: limitOf(input.Get(memoryParamListLimit), defaultListLimit),
@@ -570,25 +575,38 @@ func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.I
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	recalled, err := readMemoryRecallFile(memoryRecallsPath(statePathOf(store)))
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	rows := make([]memoryRow, 0, len(hits))
 	for _, hit := range hits {
-		if row, ok := memoryRowOf(hit); ok {
+		if row, ok := memoryRowOf(hit, recalled.Memories[hit.Key]); ok {
 			rows = append(rows, row)
 		}
 	}
 	return jsonDataResult(rows)
 }
 
-func memoryRowOf(node contracts.Node) (memoryRow, bool) {
+func statePathOf(store *state.State) string {
+	if store == nil {
+		return ""
+	}
+	return store.Path()
+}
+
+func memoryRowOf(node contracts.Node, tally memoryRecallTally) (memoryRow, bool) {
 	scope, ok := memoryScopeOf(node.Key)
 	if !ok || !memoryKindAllowed(node.Kind) {
 		return memoryRow{}, false
 	}
 	return memoryRow{
-		ID:    node.Key,
-		Scope: scope,
-		Title: memoryTitleOf(node),
-		Date:  node.Meta[contracts.MetaLastSeen],
+		ID:             node.Key,
+		Scope:          scope,
+		Title:          memoryTitleOf(node),
+		Date:           node.Meta[contracts.MetaLastSeen],
+		Recalls:        tally.Recalls,
+		LastRecalledAt: tally.Last,
 	}, true
 }
 

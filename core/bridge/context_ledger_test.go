@@ -100,7 +100,7 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 }
 
 func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
-	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages(), caps: "  session: list"}, "", i18n.English).withMemoryItems(countOf(2))
+	turn := composeTurnContext("MEM", nil, affordances{log: testLogger(), messages: testMessages(), caps: "  session: list"}, "", i18n.English).withMemoryItems(recallItems{count: countOf(2)})
 	turn.blocks[0].omitted = true
 	turn.blocks[1].omitted = true
 	turn.blocks[3].omitted = true

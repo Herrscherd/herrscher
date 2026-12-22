@@ -42,6 +42,7 @@ type sessionTable struct {
 	outboxRoot   string
 	signIns      *signInWaits
 	ledger       *operatorPostLedger
+	recalls      *memoryRecalls
 	keeper       *mcpregistry.Keeper
 	relay        relayHub
 

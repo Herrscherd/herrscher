@@ -148,6 +148,13 @@ func (t *sessionTable) renewLease(session string) {
 	t.relay.renewSession(session)
 }
 
+func (t *sessionTable) recallLedger() *memoryRecalls {
+	if t == nil {
+		return nil
+	}
+	return t.recalls
+}
+
 func (t *sessionTable) forget(name string, driver *sessionDriver) {
 	if t == nil {
 		return

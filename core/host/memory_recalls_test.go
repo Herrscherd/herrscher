@@ -2,7 +2,6 @@ package host
 
 import (
 	"encoding/json"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -14,15 +13,15 @@ import (
 )
 
 func recallLog() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
+	return slog.New(slog.DiscardHandler)
 }
 
-func recallEvent(incarnation, turn string, keys ...string) contracts.Event {
+func recallEvent(turn string, keys ...string) contracts.Event {
 	parts := []contracts.InjectedPart{{Part: contracts.ContextIdentity, Tokens: 3}}
 	if len(keys) > 0 {
 		parts = append(parts, contracts.InjectedPart{Part: contracts.ContextMemory, Keys: keys, Items: countPtr(len(keys))})
 	}
-	return contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: incarnation, TurnID: turn, Injected: parts}
+	return contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: turn, Injected: parts}
 }
 
 func countPtr(n int) *int {
@@ -48,8 +47,8 @@ func readRecallsFile(t *testing.T, path string) memoryRecallFile {
 
 func TestRecallsCountEachMemoryOncePerTurn(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	recalls.observe(recallEvent("inc", "t1", "agents/a", "projects/b"))
-	recalls.observe(recallEvent("inc", "t2", "agents/a"))
+	recalls.observe(recallEvent("t1", "agents/a", "projects/b"))
+	recalls.observe(recallEvent("t2", "agents/a"))
 	if err := recalls.flush(); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
@@ -67,7 +66,7 @@ func TestRecallsCountEachMemoryOncePerTurn(t *testing.T) {
 
 func TestRecallsDoNotCountAReplayedTurnTwice(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	turn := recallEvent("inc", "t1", "agents/a")
+	turn := recallEvent("t1", "agents/a")
 	recalls.observe(turn)
 	if err := recalls.flush(); err != nil {
 		t.Fatalf("flush: %v", err)
@@ -83,7 +82,7 @@ func TestRecallsDoNotCountAReplayedTurnTwice(t *testing.T) {
 
 func TestRecallsDoNotCountAReplayAfterARestart(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	turn := recallEvent("inc", "t1", "agents/a")
+	turn := recallEvent("t1", "agents/a")
 	recalls.observe(turn)
 	if err := recalls.flush(); err != nil {
 		t.Fatalf("flush: %v", err)
@@ -100,7 +99,7 @@ func TestRecallsDoNotCountAReplayAfterARestart(t *testing.T) {
 
 func TestRecallsKeepsPendingCountsUntilTheFlushSucceeds(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	recalls.observe(recallEvent("inc", "t1", "agents/a"))
+	recalls.observe(recallEvent("t1", "agents/a"))
 	failing := true
 	recalls.write = func(path string, raw []byte, mode os.FileMode) error {
 		if failing {
@@ -122,7 +121,7 @@ func TestRecallsKeepsPendingCountsUntilTheFlushSucceeds(t *testing.T) {
 
 func TestRecallsIgnoreATurnWithoutIdentity(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	recalls.observe(recallEvent("inc", "", "agents/a"))
+	recalls.observe(recallEvent("", "agents/a"))
 	if err := recalls.flush(); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
@@ -133,7 +132,7 @@ func TestRecallsIgnoreATurnWithoutIdentity(t *testing.T) {
 
 func TestRecallsIgnoreATurnWithoutMemory(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	recalls.observe(recallEvent("inc", "t1"))
+	recalls.observe(recallEvent("t1"))
 	if err := recalls.flush(); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
@@ -144,7 +143,7 @@ func TestRecallsIgnoreATurnWithoutMemory(t *testing.T) {
 
 func TestForgetRemovesTheMemoryFromTheLedger(t *testing.T) {
 	recalls, path := newTestRecalls(t)
-	recalls.observe(recallEvent("inc", "t1", "agents/a", "agents/b"))
+	recalls.observe(recallEvent("t1", "agents/a", "agents/b"))
 	if err := recalls.flush(); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
@@ -173,7 +172,7 @@ func TestStrippedPartsLeaveNoKeysAndKeepTheCounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode stripped parts: %v", err)
 	}
-	if string(raw) == "" || containsKeysField(raw) {
+	if len(raw) == 0 || containsKeysField(raw) {
 		t.Fatalf("stripped parts still encode keys: %s", raw)
 	}
 }
@@ -220,7 +219,7 @@ func containsLastRecalledAt(raw []byte) bool {
 func TestSettleRecallsCountsTheTurnAndHandsItOnWithoutKeys(t *testing.T) {
 	recalls, path := newTestRecalls(t)
 	driver := &sessionDriver{recalls: recalls}
-	settled := driver.settleRecalls(recallEvent("inc", "t1", "agents/a"))
+	settled := driver.settleRecalls(recallEvent("t1", "agents/a"))
 	for _, part := range settled.Injected {
 		if part.Keys != nil {
 			t.Fatalf("settled part %+v still carries keys for the gateways and transcript", part)

@@ -176,8 +176,8 @@ func TestMemoryListCarriesTheRecallsAndTheLastRecallDateOfEachMemory(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, _ := res.Data().(string)
-	if strings.Count(encoded, `"lastRecalledAt"`) != 1 || !strings.Contains(encoded, `"recalls":0`) {
+	encoded, ok := res.Data().(string)
+	if !ok || strings.Count(encoded, `"lastRecalledAt"`) != 1 || !strings.Contains(encoded, `"recalls":0`) {
 		t.Fatalf("memory list JSON = %s, want the date only on the recalled memory and recalls 0 on the other", encoded)
 	}
 }

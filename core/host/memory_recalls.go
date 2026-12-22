@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -21,6 +20,7 @@ const (
 	memoryRecallTurnsRetained = 4096
 	memoryRecallSeparator     = "/"
 	memoryRecallTimeLayout    = time.RFC3339
+	memoryRecallFileMode      = 0o600
 )
 
 type memoryRecallTally struct {
@@ -50,7 +50,7 @@ type memoryRecalls struct {
 }
 
 func newMemoryRecalls(path string, log *slog.Logger) *memoryRecalls {
-	recalls := &memoryRecalls{path: path, write: atomicfile.Write, seen: map[string]bool{}, deltas: map[string]memoryRecallDelta{}, log: log, now: time.Now}
+	recalls := &memoryRecalls{path: path, write: atomicfile.Write, seen: make(map[string]bool), deltas: make(map[string]memoryRecallDelta), log: log, now: time.Now}
 	stored, err := readMemoryRecallFile(path)
 	if err != nil {
 		log.Warn("memory recall ledger unreadable; recalls start from an empty ledger", "err", err)
@@ -89,11 +89,11 @@ func (r *memoryRecalls) observe(event contracts.Event) {
 	}
 	r.seen[turn] = true
 	r.newTurns = append(r.newTurns, turn)
-	at := r.now()
+	recalledAt := r.now()
 	for _, key := range keys {
 		delta := r.deltas[key]
 		delta.count++
-		delta.last = at
+		delta.last = recalledAt
 		r.deltas[key] = delta
 	}
 }
@@ -130,7 +130,7 @@ func (r *memoryRecalls) flush() error {
 		return err
 	}
 	if stored.Memories == nil {
-		stored.Memories = map[string]memoryRecallTally{}
+		stored.Memories = make(map[string]memoryRecallTally)
 	}
 	for key, delta := range r.deltas {
 		tally := stored.Memories[key]
@@ -178,9 +178,9 @@ func (r *memoryRecalls) flushLogged() {
 func (r *memoryRecalls) writeLocked(stored memoryRecallFile) error {
 	raw, err := json.Marshal(stored)
 	if err != nil {
-		return fmt.Errorf("encode memory recalls: %w", err)
+		return err
 	}
-	return r.write(r.path, raw, 0o600)
+	return r.write(r.path, raw, memoryRecallFileMode)
 }
 
 func retainedTurns(turns []string) []string {
@@ -195,15 +195,15 @@ func readMemoryRecallFile(path string) (memoryRecallFile, error) {
 	if path == "" {
 		return stored, nil
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
 		return stored, nil
 	}
 	if err != nil {
-		return stored, fmt.Errorf("read memory recalls: %w", err)
+		return stored, err
 	}
 	if err := json.Unmarshal(raw, &stored); err != nil {
-		return stored, fmt.Errorf("decode memory recalls: %w", err)
+		return stored, err
 	}
 	return stored, nil
 }

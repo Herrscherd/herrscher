@@ -268,7 +268,6 @@ func helpKeys() map[Key][]string {
 		CmdParamHostCheckName:                                nil,
 		CmdParamMemoryListLimit:                              nil,
 		CmdParamMemoryLocateKey:                              nil,
-		CmdParamMemoryListLimit:                              nil,
 		CmdParamMemoryRecordBody:                             nil,
 		CmdParamMemoryRecordKind:                             nil,
 		CmdParamMemoryRecordTitle:                            nil,

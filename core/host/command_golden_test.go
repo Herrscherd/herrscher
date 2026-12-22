@@ -183,7 +183,7 @@ func goldenSpecsJSONLines(t *testing.T, reg *cli.Registry) []string {
 			continue
 		}
 		for _, spec := range specs {
-			raw, marshalErr := json.Marshal(commandSpecsJSON([]cli.Spec{spec}))
+			raw, marshalErr := json.Marshal([]contracts.Spec{spec})
 			if marshalErr != nil {
 				t.Fatal(marshalErr)
 			}
@@ -209,7 +209,7 @@ func goldenExposureLines(t *testing.T, reg *cli.Registry) []string {
 	}
 	lines := []string{fmt.Sprintf("exposure\tcore-total\ttools=%d\tbytes=%d", all, bytes)}
 	for _, spec := range specs {
-		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []cli.Spec{spec}), selftools.ExposureCore)
+		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []contracts.Spec{spec}), selftools.ExposureCore)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,9 +218,9 @@ func goldenExposureLines(t *testing.T, reg *cli.Registry) []string {
 	return lines
 }
 
-func mustMarshalSpecs(t *testing.T, specs []cli.Spec) []byte {
+func mustMarshalSpecs(t *testing.T, specs []contracts.Spec) []byte {
 	t.Helper()
-	raw, err := json.Marshal(commandSpecsJSON(specs))
+	raw, err := json.Marshal(specs)
 	if err != nil {
 		t.Fatal(err)
 	}

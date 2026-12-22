@@ -4036,6 +4036,16 @@
     "other": "memory backend does not support forget"
   },
   {
+    "id": "cli.host.fault.memory_recalls_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "other": "the memory recall ledger {{.Path}} cannot be read: recall counts are unknown and the file is left untouched"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_not_cleared",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "other": "the memory is forgotten but its recall count could not be cleared: see the log"
+  },
+  {
     "id": "cli.host.fault.protocol_mismatch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
     "other": "command socket: daemon speaks another protocol version"

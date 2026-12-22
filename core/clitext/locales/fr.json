@@ -4036,6 +4036,16 @@
     "other": "le backend mémoire ne gère pas forget"
   },
   {
+    "id": "cli.host.fault.memory_recalls_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "other": "le registre des rappels mémoire {{.Path}} ne peut pas être lu : les compteurs de rappels sont inconnus et le fichier reste intact"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_not_cleared",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "other": "la mémoire est oubliée mais son compteur de rappels n'a pas pu être effacé : voir le journal"
+  },
+  {
     "id": "cli.host.fault.protocol_mismatch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
     "other": "socket de commande : le daemon parle une autre version du protocole"

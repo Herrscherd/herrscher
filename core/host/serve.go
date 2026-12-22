@@ -12,7 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -245,7 +244,7 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 	return sup
 }
 
-func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
+func hubBridgeEnv(specs []contracts.Spec, kinds map[string]bool, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...)
 	if pair := CapabilityEnvPair(specs, verbOf, func(family string) bool { return kinds[family] }); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)

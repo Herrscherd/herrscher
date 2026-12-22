@@ -563,27 +563,16 @@ func (r *Registry) missingRequired(path []string, params []contracts.Param, args
 	return nil
 }
 
-// Spec is one command's declared shape, without its Run. Help() renders the same
-// facts as a paragraph for a human; a frontend that draws its own menu needs them
-// apart, and handing it the contracts.Cmd would hand it the closure too.
-type Spec struct {
-	Path   []string          `json:"path"`
-	Help   string            `json:"help,omitempty"`
-	Params []contracts.Param `json:"params,omitempty"`
-	Tool   bool              `json:"tool,omitempty"`
-	Access *contracts.Access `json:"access,omitempty"`
-	Bound  time.Duration     `json:"bound"`
-}
-
 // Specs returns every registered command's shape, sorted by path, with its help texts rendered in lang.
-func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
+func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 	translator := r.messages.For(lang)
 	if err := translator.Err(); err != nil {
 		return nil, err
 	}
 	var failures []error
 	commands := r.Commands()
-	out := make([]Spec, 0, len(commands))
+	effects := r.effectsByKey()
+	out := make([]contracts.Spec, 0, len(commands))
 	for index := range commands {
 		cmd := commands[index]
 		help, err := r.commandHelpText(translator, cmd)
@@ -594,10 +583,18 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
+		out = append(out, contracts.Spec{Path: cmd.Path, Help: help, Params: params, Effect: effects[key(cmd.Path)], Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)
+}
+
+func (r *Registry) effectsByKey() map[string]contracts.Effect {
+	effects := make(map[string]contracts.Effect)
+	for _, spec := range r.tree.Specs() {
+		effects[key(spec.Path)] = spec.Effect
+	}
+	return effects
 }
 
 func accessPointer(access contracts.Access) *contracts.Access {
@@ -636,19 +633,31 @@ func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts
 	return r.helpText(translator, cmd.Path, cmd.Help)
 }
 
-func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.Param, error) {
+func (r *Registry) shown(path []string, name string) contracts.Shown {
+	switch command := key(path); {
+	case r.secrets[command][name]:
+		return contracts.ShownSecret
+	case r.credentials[command][name]:
+		return contracts.ShownCredentialURL
+	case r.commands[command][name]:
+		return contracts.ShownCommand
+	default:
+		return contracts.ShownPlain
+	}
+}
+
+func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.SpecParam, error) {
 	if len(cmd.Params) == 0 {
 		return nil, nil
 	}
 	var failures []error
-	out := make([]contracts.Param, 0, len(cmd.Params))
+	out := make([]contracts.SpecParam, 0, len(cmd.Params))
 	for _, param := range cmd.Params {
 		help, err := r.helpText(translator, cmd.Path, param.Help)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("param %q: %w", param.Name, err))
 		}
-		param.Help = help
-		out = append(out, param)
+		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: r.shown(cmd.Path, param.Name)})
 	}
 	return out, errors.Join(failures...)
 }

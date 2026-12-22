@@ -37,6 +37,20 @@ func TestMountRefusesAPathOverlappingARegisteredCommandAndLeavesTheTreeUnchanged
 	}
 }
 
+func TestAPluginLeafOverlappingARegisteredCommandIsRefusedWithATypedError(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	if err := reg.Add(mustCmd(contracts.New("session", "list").Do(nil))); err != nil {
+		t.Fatalf("Add(session list): %v", err)
+	}
+	err := reg.Mount(contracts.PluginRoot(), sessionListFamily(t))
+	if !errors.Is(err, errMountOverlap) {
+		t.Fatalf("plugin mount over a registered command = %v, want errMountOverlap", err)
+	}
+	if specs := reg.tree.Specs(); len(specs) != 0 {
+		t.Fatalf("a refused plugin mount left %v in the tree", specs)
+	}
+}
+
 func TestAMountedLeafRunsUnderTheBoundItsFactsCarry(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
 	bounded, err := contracts.ParseName("bounded")

@@ -155,6 +155,44 @@ func TestAPluginSkillApproveIsAdmittedToAnOperator(t *testing.T) {
 	}
 }
 
+func memoryKindHub(t *testing.T, st *state.State, cmds ...contracts.Command) *hub {
+	t.Helper()
+	reg := memoryRegistry(t)
+	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: declaredVerbsGateway{kind: "memory", cmds: cmds}}})
+	if err != nil {
+		t.Fatalf("CollectCommands: %v", err)
+	}
+	if err := mountContributedFamilies(newHostMessages(), reg, families); err != nil {
+		t.Fatalf("a gateway of kind memory was refused: %v", err)
+	}
+	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+}
+
+func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
+	h := memoryKindHub(t, authzState(t, nil, nil), pluginReadLeaf(t, "probe"))
+	if !h.reg.Contributed([]string{"memory", "probe"}) {
+		t.Fatal("the gateway's leaf is not mounted into the open memory family")
+	}
+}
+
+func TestAMemoryLeafWithoutAccessIsRefusedToASession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
+	h := memoryKindHub(t, st, pluginReadLeaf(t, "probe"))
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
+		t.Fatal("a memory leaf without an Access ran for a session")
+	}
+}
+
+func TestAMemoryLeafWithAccessIsAdmittedToAnOperator(t *testing.T) {
+	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
+	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
+	h := memoryKindHub(t, st, sync)
+	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	if _, err := h.authorize(ctx, []string{"memory", "sync"}); err != nil {
+		t.Fatalf("an operator was refused a memory leaf with an Access: %v", err)
+	}
+}
+
 type failingCommandsGateway struct {
 	fakeGateway
 

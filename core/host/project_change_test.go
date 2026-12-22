@@ -61,8 +61,8 @@ func TestProjectChangesRelaysTheProjectEventToTheSessionGateways(t *testing.T) {
 	if relayed[0].T != eventwire.EventProject || relayed[0].Project != "lib" {
 		t.Fatalf("relayed event = %+v, want a project event for lib", relayed[0])
 	}
-	if relayed[0].Notice == nil || relayed[0].Notice.Code != contracts.CodeSessionProjectSet {
-		t.Fatalf("relayed notice = %+v, want CodeSessionProjectSet", relayed[0].Notice)
+	if relayed[0].Notice != nil {
+		t.Fatalf("relayed notice = %+v, want none: no gateway reads it", relayed[0].Notice)
 	}
 }
 

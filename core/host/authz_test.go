@@ -137,8 +137,12 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 	}
 	h := authzHubOver(t, st, reg)
 	ctx := withSessionPrincipal(context.Background(), "revue")
-	if _, err := h.authorize(ctx, []string{"session", "open-project", "--name", "revue", "--project", "p"}); err != nil {
+	adm, err := h.authorize(ctx, []string{"session", "open-project", "--name", "revue", "--project", "p"})
+	if err != nil {
 		t.Fatalf("a session must attach itself to a project: %v", err)
+	}
+	if adm.session != "revue" {
+		t.Fatalf("the attach of a session to a project is announced to %q, want its own session revue", adm.session)
 	}
 	for _, other := range []string{"release", "worker"} {
 		_, err := h.authorize(ctx, []string{"session", "open-project", "--name", other, "--project", "p"})

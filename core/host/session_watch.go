@@ -36,7 +36,7 @@ func sessionWatchRun(messages *hostMessages, store *state.State, journal *eventJ
 }
 
 func watchLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(path, contracts.EffectRead, run).Access(sessionResource).Identified(true).SessionParam(paramName).
+	return contracts.Leaf(path, contracts.EffectRead, run).Access(sessionResource).Identified(true).Announced(false).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).
 		ValueParam(paramHistory, clitext.CmdParamSessionWatchHistory, false).

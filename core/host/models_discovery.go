@@ -231,8 +231,8 @@ func (d *ModelDiscovery) refreshPrices(ctx context.Context) {
 	}
 }
 
-// EnsureListed asks the backends for their models when none is known yet, and
-// waits for the answers; it returns at once as soon as one model is known.
+// EnsureListed does nothing when the cache already names a model. Otherwise it asks
+// the backends and waits until all have answered or the discovery deadline passes.
 func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.Plugin) error {
 	cache, err := loadDiscoveryCache(d.messages, d.cachePath())
 	if err == nil && cache.listsAny() {
@@ -278,6 +278,7 @@ func (d *ModelDiscovery) probeAccess(vendor string, access contracts.ProbeAccess
 	if d == nil {
 		return access
 	}
+	access.Deep = access.Deep && ResolvePolicy(envx.Getenv).Allows(contracts.RouteNative)
 	cheapest := 0.0
 	entries := CatalogAll(contracts.Default.Backends(), contracts.PolicyAll, d.Sources())
 	for idx := range entries {

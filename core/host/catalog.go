@@ -42,7 +42,7 @@ func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sour
 	out := []CatalogEntry{}
 	for idx := range plugins {
 		kind := plugins[idx].Manifest.Kind
-		offered := view(servedModels(kind, sources, owner), policy)
+		offered := view(servedModels(kind, policy, sources, owner), policy)
 		for position := range offered {
 			out = append(out, sources.entryOf(kind, offered[position]))
 		}
@@ -141,7 +141,7 @@ func ResolvePolicy(getenv func(string) string) contracts.RoutePolicy {
 	return contracts.PolicyAll
 }
 
-func servedModels(kind string, sources Sources, owner map[string]string) []contracts.ModelSpec {
+func servedModels(kind string, policy contracts.RoutePolicy, sources Sources, owner map[string]string) []contracts.ModelSpec {
 	models, err := contracts.PrepareDiscovered(kind, sources.discovered.modelsOf(kind))
 	if err != nil {
 		if sources.notices.first(err.Error()) {
@@ -149,7 +149,7 @@ func servedModels(kind string, sources Sources, owner map[string]string) []contr
 		}
 		return nil
 	}
-	return claimModels(kind, models, owner, sources.notices)
+	return claimModels(kind, contracts.FilterModels(models, policy), owner, sources.notices)
 }
 
 func claimModels(kind string, models []contracts.ModelSpec, owner map[string]string, notices *onceNotices) []contracts.ModelSpec {

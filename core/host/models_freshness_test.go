@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
@@ -68,35 +67,36 @@ func (refusingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errModelsOffline
 }
 
+type countingTransport struct{ requests atomic.Int32 }
+
+func (c *countingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	c.requests.Add(1)
+	return nil, errModelsOffline
+}
+
 func TestTheLoopDownloadsThePricesUnlessDiscoveryIsOff(t *testing.T) {
 	cases := map[string]struct {
-		discover string
-		want     int32
+		discover   string
+		downloaded bool
 	}{
-		"on":  {"", 1},
-		"off": {noneVendors, 0},
+		"on":  {"", true},
+		"off": {noneVendors, false},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(envModelsDiscover, test.discover)
-			var downloads atomic.Int32
-			answered := make(chan struct{}, 1)
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				downloads.Add(1)
-				w.WriteHeader(http.StatusServiceUnavailable)
-				answered <- struct{}{}
-			}))
-			t.Cleanup(server.Close)
-			models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
-			models.prices.URL, models.prices.Client = server.URL, server.Client()
-			stop := models.Start(t.Context(), nil)
-			if test.want > 0 {
-				<-answered
-			}
-			stop()
-			if got := downloads.Load(); got != test.want {
-				t.Fatalf("price downloads = %d, want %d", got, test.want)
-			}
+			statePath := filepath.Join(t.TempDir(), "state.json")
+			synctest.Test(t, func(t *testing.T) {
+				transport := &countingTransport{}
+				models := newModelDiscovery(newHostMessages(), statePath)
+				models.prices.Client = &http.Client{Transport: transport}
+				stop := models.Start(t.Context(), nil)
+				defer stop()
+				time.Sleep(discoveryCheckEvery + time.Minute)
+				if got := transport.requests.Load(); (got > 0) != test.downloaded {
+					t.Fatalf("price downloads = %d, want some: %t", got, test.downloaded)
+				}
+			})
 		})
 	}
 }
@@ -151,5 +151,34 @@ func TestProbeAccessNamesTheCheapestOfferedModelOfTheVendor(t *testing.T) {
 	access := models.probeAccess("alpha", contracts.ProbeAccess{})
 	if access.CheapestModel != "a-small" || len(access.Models) != 4 {
 		t.Fatalf("access = %+v, want a-small among the 4 models of alpha", access)
+	}
+}
+
+func TestProbeAccessRunsNoNativeModelUnderGatewayOnly(t *testing.T) {
+	plugins := []contracts.Plugin{servingPlugin("alpha", nativeModel("a-1"))}
+	registerPlugins(t, plugins)
+	models := listedModels(t, plugins)
+	for policy, want := range map[contracts.RoutePolicy]bool{contracts.PolicyAll: true, contracts.PolicyGatewayOnly: false} {
+		t.Run(string(policy), func(t *testing.T) {
+			t.Setenv(EnvRoutePolicy, string(policy))
+			if got := models.probeAccess("alpha", contracts.ProbeAccess{Deep: true}).Deep; got != want {
+				t.Fatalf("deep check = %t, want %t", got, want)
+			}
+		})
+	}
+}
+
+func TestAModelThePolicyExcludesDoesNotReserveItsID(t *testing.T) {
+	served := nativeModel("shared")
+	throughGateway := nativeModel("shared")
+	throughGateway.Route = contracts.RouteGateway
+	sources := Sources{discovered: discoveryCache{Vendors: map[string]vendorDiscovery{
+		"alpha": {Models: toCached([]contracts.ModelSpec{served})},
+		"beta":  {Models: toCached([]contracts.ModelSpec{throughGateway})},
+	}}}
+	plugins := []contracts.Plugin{servingPlugin("alpha"), servingPlugin("beta")}
+	entries := Catalog(plugins, contracts.PolicyGatewayOnly, sources)
+	if len(entries) != 1 || entries[0].Vendor != "beta" {
+		t.Fatalf("gateway-only catalog = %+v, want the gateway model of beta", entries)
 	}
 }

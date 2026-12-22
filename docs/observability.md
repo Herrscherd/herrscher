@@ -158,7 +158,8 @@ backend. `--json` prints the same snapshot as structured data for a script. A ga
 
 Each probe runs under a bounded pool with a five second limit. `--deep` lifts the
 limit to thirty seconds and asks the plugins that support it for a real round trip
-rather than a local check, which costs requests, so it is opt-in. `--watch`
+rather than a local check, which costs requests, so it is opt-in. Under
+`HERRSCHER_ROUTE_POLICY=gateway-only` a backend stays on its local check. `--watch`
 refreshes the table every fifteen seconds until interrupted, and `--quiet` prints
 nothing and only sets the exit code. A watch refreshes the successful forge facts,
 a low-quota report included, every five minutes, so GitHub is asked once every five
@@ -516,8 +517,9 @@ A fallback that belongs to another vendor than the one requested is skipped, and
 logged unless it is the global default. An explicit `--model` that the catalog
 refuses is an error.
 
-Each backend is asked for its models at startup, then again every time its last
-answer is older than `HERRSCHER_MODELS_TTL`, for as long as the daemon runs. A model a
+Each backend is asked for its models at startup. The daemon then checks every ten
+minutes, and asks again a backend whose last answer is older than
+`HERRSCHER_MODELS_TTL`, for as long as it runs. A model a
 vendor releases therefore appears without an update nor a restart. The answers are
 cached on disk. A model the vendor stops listing becomes hidden, so the sessions
 recorded on it still resume. When two backends list the same ID, the first registered
@@ -568,7 +570,7 @@ daemon logs a warning. The daemon waits for the answers at startup only when no 
 known yet; otherwise it starts on the cached lists.
 A bridge started by a local daemon receives that daemon's `--state` and reads its cache; a
 remote bridge reads the cache of its own machine and receives no `--state`. A clash warning
-is logged once per model ID for the life of the process, and each bridge keeps one
+is logged once per backend and model ID for the life of the process, and each bridge keeps one
 model discovery for its whole life. Under `gateway-only` the host drops every native answer
 whatever the backend returned; a backend that ignores the policy would still launch its own
 CLI, which only that backend's gate prevents.

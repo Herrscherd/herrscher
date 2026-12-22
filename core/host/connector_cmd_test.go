@@ -93,7 +93,11 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
 	hosted.register(reg)
 	journal := newEventJournal()
-	if err := registerVerbs(reg, mustCmd(sessionWatchVerb(newHostMessages(), st, journal))); err != nil {
+	watch, err := sessionWatchNode(newHostMessages(), st, journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
 	eventSockets := newJournaledEventSocket(journal)

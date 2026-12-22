@@ -34,31 +34,6 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	}
 }
 
-func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
-	p := SessionPrincipal("revue")
-	attach := func(subject Subject) Request {
-		return Request{Principal: p, Path: []string{"session", "open-project"}, Subject: subject}
-	}
-	if allowed, refusal := Decide(attach(Subject{Session: "revue", InSubtree: true}), Agent()); !allowed {
-		t.Fatalf("a session must attach itself: %+v", refusal)
-	}
-	ok, why := Decide(attach(Subject{Session: "release"}), Agent())
-	if ok || why.Kind != RefusalAttachOther {
-		t.Fatalf("a session attached another session: ok=%v refusal=%+v", ok, why)
-	}
-	ok, why = Decide(attach(Subject{Session: "revue-worker", InSubtree: true}), Agent())
-	if ok || why.Kind != RefusalAttachOther || why.Session != "revue-worker" || why.OwnSession != "revue" {
-		t.Fatalf("a session attached a session it delegated: ok=%v refusal=%+v", ok, why)
-	}
-	if allowed, _ := Decide(attach(Subject{Session: "revue-worker", InSubtree: true}), Steward()); allowed {
-		t.Fatal("a steward session attached a session it delegated")
-	}
-	ok, why = Decide(attach(Subject{}), Agent())
-	if ok || why.Kind != RefusalSessionUnnamed {
-		t.Fatalf("an attach naming no session must be refused as unnamed: ok=%v refusal=%+v", ok, why)
-	}
-}
-
 func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Holder{Human(RoleViewer), Agent()} {
@@ -476,7 +451,6 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"memory restore",
 		"session close", "session archive", "session interrupt", "session set-title",
-		"session open-project",
 	}
 	def, _ := definitionOf(Agent())
 	for _, verb := range def.allow {

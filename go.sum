@@ -16,8 +16,8 @@ github.com/Herrscherd/herrscher-claude-backend v0.28.0 h1:FUJQqY9xU5z5MyNv2krQG5
 github.com/Herrscherd/herrscher-claude-backend v0.28.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
 github.com/Herrscherd/herrscher-codex-backend v0.15.0 h1:nxoeDsAnZQeMUNIHiaJmGs4F8lK/Js87a0xRtT3GSgk=
 github.com/Herrscherd/herrscher-codex-backend v0.15.0/go.mod h1:i22s5Zhv1328rSqzZTrdMMFistjx/GwiarKAbyQfMCE=
-github.com/Herrscherd/herrscher-contracts v0.120.0 h1:HnrjFUKIcXyoo+YDoX50y3gjHlQz3d1TItRd/hA2e4k=
-github.com/Herrscherd/herrscher-contracts v0.120.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.122.1-0.20261222152240-eaf20ad035d2 h1:gWtUsUKy/yb6x7X5TyudC7ab6nuGA2AGO9vkhv3IBZg=
+github.com/Herrscherd/herrscher-contracts v0.122.1-0.20261222152240-eaf20ad035d2/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.11.0 h1:UZP15WlppEHKVFpvy0eqawgR7Bs5MMUhtuOWz1hnfn4=
 github.com/Herrscherd/herrscher-cursor-backend v0.11.0/go.mod h1:+66Z1vZU75m4J1Tt6jCAUDhpOgPnOiowAr64h0LMfnE=
 github.com/Herrscherd/herrscher-discord-gateway v0.52.0 h1:E4TntJfS6dq7mVTDiXuEw6Rnrd4LC5b7EoHgCKVeVFQ=
@@ -26,6 +26,8 @@ github.com/Herrscherd/herrscher-github-forge v0.16.0 h1:z0O9Ol+QmbeEgtA984H3N6Pg
 github.com/Herrscherd/herrscher-github-forge v0.16.0/go.mod h1:ZrF1TIiHtD9M6w9RCVQo31nk+Tsrr9EbQoYsHF51bRQ=
 github.com/Herrscherd/herrscher-grok-backend v0.4.0 h1:iuU2pJYC6/2kCAn+8KA/hwWnwaa8NIzkXtRxlALPzNE=
 github.com/Herrscherd/herrscher-grok-backend v0.4.0/go.mod h1:N91nOT0JgBAUsH4cv6LKCPZbSPuIa4nveVA4zmo0koo=
+github.com/Herrscherd/herrscher-imagebank v0.0.0-20261222154527-38a3a73e42b1 h1:6+RLxS9bKy17Z/7NKNBSq0ElOtjWKkvLFHF0Ro60yM0=
+github.com/Herrscherd/herrscher-imagebank v0.0.0-20261222154527-38a3a73e42b1/go.mod h1:5dzrw09OyJ1mRuixl2qXsHpkgbETRcVGGeOPA5AB/8E=
 github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45 h1:H/wtRAI9Y3TarFfKekUd4TsgzX08cagCqr65X4EOZB0=
 github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45/go.mod h1:m0AnuM75EeiKNcKPICMfz49hTQORn/dOkTlfVM9UvrA=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.1-0.20261211052056-f7105cc08094 h1:gRxGerGwzq8Ot2HmkPznpIoeVDu0y6qWfFa95F4vCQ4=

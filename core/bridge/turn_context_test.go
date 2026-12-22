@@ -107,7 +107,7 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
-	if !slices.Equal(got, want) {
+	if !sameInjected(got, want) {
 		t.Fatalf("sizes = %+v, want %+v", got, want)
 	}
 }
@@ -189,7 +189,7 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 
 func sameInjected(got, want []contracts.InjectedPart) bool {
 	return slices.EqualFunc(got, want, func(a, b contracts.InjectedPart) bool {
-		return a.Part == b.Part && a.Tokens == b.Tokens && sameItems(a.Items, b.Items)
+		return a.Part == b.Part && a.Tokens == b.Tokens && sameItems(a.Items, b.Items) && slices.Equal(a.Keys, b.Keys)
 	})
 }
 

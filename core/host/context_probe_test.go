@@ -66,7 +66,7 @@ func TestContextProbeReturnsTheSizesTheBridgeAnswers(t *testing.T) {
 	from <- contracts.Event{T: "reply", Who: request.Who, Done: true}
 	from <- probewire.Answer(request, contracts.Event{T: probewire.EventSizes, Injected: want})
 	result := awaitProbeResult(t, done)
-	if result.err != nil || !slices.Equal(result.sizes, want) {
+	if result.err != nil || !slices.EqualFunc(result.sizes, want, sameSizes) {
 		t.Fatalf("probe = %+v, want %+v from the answer of its own call", result, want)
 	}
 }
@@ -109,7 +109,7 @@ func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	var back []contracts.InjectedPart
-	if err := json.Unmarshal([]byte(raw), &back); err != nil || !slices.Equal(back, parts) {
+	if err := json.Unmarshal([]byte(raw), &back); err != nil || !slices.EqualFunc(back, parts, sameSizes) {
 		t.Fatalf("encoded %q decodes to %+v (%v), want %+v", raw, back, err, parts)
 	}
 }
@@ -122,4 +122,8 @@ func TestProbeAnswerIsNotRelayedToGatewaysDuringATurn(t *testing.T) {
 	if live := d.relayTurnEvent(context.Background(), &tokenGuard{}, answer, 5); live != 5 || len(relayed) != 0 {
 		t.Fatalf("a probe answer during a turn was relayed %+v (live %d)", relayed, live)
 	}
+}
+
+func sameSizes(got, want contracts.InjectedPart) bool {
+	return got.Part == want.Part && got.Tokens == want.Tokens && got.Items == nil && want.Items == nil
 }

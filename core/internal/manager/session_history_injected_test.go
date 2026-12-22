@@ -16,7 +16,11 @@ func TestSessionHistoryJSONCarriesTheInjectedSizesOfATurn(t *testing.T) {
 		{Ts: "t2", Role: "assistant", Text: "found", TurnID: "turn_t", Injected: injected},
 	})
 	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
-	if len(turns) != 1 || !slices.Equal(turns[0].Injected, injected) {
+	if len(turns) != 1 || !slices.EqualFunc(turns[0].Injected, injected, sameSizes) {
 		t.Fatalf("turns = %+v, want one turn carrying %+v", turns, injected)
 	}
+}
+
+func sameSizes(got, want contracts.InjectedPart) bool {
+	return got.Part == want.Part && got.Tokens == want.Tokens && got.Items == nil && want.Items == nil
 }

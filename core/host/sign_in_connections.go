@@ -124,3 +124,38 @@ func (s SignInConnections) instanceName(forgeHost contracts.ForgeHost) string {
 	}
 	return family + "-" + strings.NewReplacer("-", "-h", ".", "-d", ":", "-c").Replace(strings.ToLower(text))
 }
+
+// HelpKey returns the help key the kind declares for its name.
+func (s SignInConnections) HelpKey() string {
+	return s.kind.Help
+}
+
+// HostSetting returns the setting that names the host a connection serves.
+func (s SignInConnections) HostSetting() string {
+	return s.kind.HostSetting
+}
+
+// Settings returns the settings the operator types to add a connection, never a secret.
+func (s SignInConnections) Settings() []contracts.ConnectorSetting {
+	return slices.DeleteFunc(slices.Clone(s.kind.Settings), func(setting contracts.ConnectorSetting) bool {
+		return setting.Secret || setting.SignInOnly
+	})
+}
+
+// LoginCommand returns the command line that adds a connection of the family.
+func (s SignInConnections) LoginCommand() []string {
+	return []string{s.Family(), verbAdd}
+}
+
+// Connected reports whether a connection serves the default host.
+func (s SignInConnections) Connected(ctx context.Context) (bool, error) {
+	forgeHost, err := s.DefaultHost()
+	if err != nil {
+		return false, nil
+	}
+	connections, err := s.Connections(ctx)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(connections, func(connection connectors.ForgeConnection) bool { return connection.Host == forgeHost }), nil
+}

@@ -2,6 +2,7 @@ package manage
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"os"
 	"slices"
@@ -58,12 +59,16 @@ func setupScreenCmd(messages *clitext.Messages, args []string) int {
 		errOut.Println(failure(messages, errScreenUsage, clitext.SetupScreenUsage, nil))
 		return errwriter.Finish(exitUsage, out, errOut)
 	}
-	plugin, found := screenPlugin(args[0])
+	report, found, err := screenReportOf(context.Background(), messages, args[0], envx.Getenv)
+	if err != nil {
+		errOut.Println(err)
+		return errwriter.Finish(1, out, errOut)
+	}
 	if !found {
 		errOut.Println(failure(messages, errUnknownPlugin, clitext.SetupScreenUnknown, clitext.Params{clitext.ParamName: args[0]}))
 		return errwriter.Finish(exitUsage, out, errOut)
 	}
-	raw, err := json.Marshal(screenOf(messages, plugin, envx.Getenv))
+	raw, err := json.Marshal(report)
 	if err != nil {
 		errOut.Println(err)
 		return errwriter.Finish(1, out, errOut)

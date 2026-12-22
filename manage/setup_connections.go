@@ -37,10 +37,7 @@ type liveForge struct {
 }
 
 func (link liveForge) name() string {
-	if declared := forgeport.Declaration(); declared != nil && declared.Name != "" {
-		return declared.Name
-	}
-	return link.connections.Family()
+	return forgeTitle(link.connections)
 }
 
 func (link liveForge) installURL() string {

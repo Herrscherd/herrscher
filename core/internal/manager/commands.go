@@ -11,16 +11,6 @@ import (
 // so the registry holding these stays agnostic of the gateway, git, or the backend.
 func (h *Handler) Commands() ([]contracts.Cmd, error) {
 	var decls cli.Declared
-
-	decls.Add(contracts.New("session", "open-project").Bound(CloneTimeout+supervisorGrace).
-		Access("session", contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionOpenProject).
-		Param(nameParam, clitext.CmdParamSessionOpenProjectName, true).
-		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
-		Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
-		Param("base", clitext.CmdParamSessionOpenProjectBase, false).
-		Do(h.sessionOpenProjectRun))
-
 	decls.Add(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionList).
 		Do(h.sessionListRun))

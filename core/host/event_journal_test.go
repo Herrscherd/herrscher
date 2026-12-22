@@ -602,9 +602,9 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	verb := mustCmd(sessionWatchVerb(newHostMessages(), st, newEventJournalFrom(journalTestBase)))
+	run := sessionWatchRun(newHostMessages(), st, newEventJournalFrom(journalTestBase))
 	for _, flag := range []string{paramHistory, paramSinceTurn} {
-		_, err := verb.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "a", flag: "1"}})
+		_, err := run(context.Background(), contracts.Input{Args: map[string]string{paramName: "a", flag: "1"}})
 		if !errors.Is(err, errSessionWatchLocalOnly) {
 			t.Fatalf("session watch --%s on the daemon = %v, want the local only refusal", flag, err)
 		}
@@ -619,9 +619,9 @@ func TestSessionWatchVerb(t *testing.T) {
 	journal := newEventJournalFrom(journalTestBase)
 	first := journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
-	verb := mustCmd(sessionWatchVerb(newHostMessages(), st, journal))
+	watch := sessionWatchRun(newHostMessages(), st, journal)
 	run := func(args map[string]string) ([]wireEvent, error) {
-		res, err := verb.Run(context.Background(), contracts.Input{Args: args})
+		res, err := watch(context.Background(), contracts.Input{Args: args})
 		if err != nil {
 			return nil, err
 		}

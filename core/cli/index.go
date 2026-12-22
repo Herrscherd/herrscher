@@ -60,7 +60,7 @@ func (x CommandIndex) Verb(path []string) authz.Verb {
 }
 
 func mountedRule(facts contracts.Facts) authz.Rule {
-	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Lifecycle: facts.Lifecycle, Unnamed: facts.Unnamed, SessionRefusal: facts.SessionRefusal}
+	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Identified: facts.Identified, Lifecycle: facts.Lifecycle, Unnamed: facts.Unnamed, SessionRefusal: facts.SessionRefusal}
 }
 
 // OpenFamilies returns the first word of every mounted family whose commands declare it open to plugins.

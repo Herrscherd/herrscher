@@ -49,8 +49,6 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}))
 		verbs.Add(sessionSeenVerb(seen))
 		verbs.Add(sessionScrollbackVerb(store.Log(), partDir, lang))
-		verbs.Add(sessionWatchVerb(sessions.messages, store, sessions.journal))
-		verbs.Add(attachVerb(sessions.messages, store, sessions.journal))
 		verbs.Add(sessionFollowVerb(store, sessions))
 		verbs.Add(sessionUnfollowVerb(store, sessions))
 		verbs.Add(sessionContextVerb(store, sessions))

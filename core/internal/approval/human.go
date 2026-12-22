@@ -93,7 +93,7 @@ func writesHerrscher(args []string) bool {
 	family, verb := args[0], args[1]
 	switch family {
 	case "session":
-		return verb == "set-mode" || verb == "create" && HasFlag(args, "--approvals")
+		return verb == "create" && HasFlag(args, "--approvals")
 	case "skill":
 		return verb == wordApprove
 	}

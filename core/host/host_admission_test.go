@@ -310,3 +310,22 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 func stagingBeside(path, suffix string) string {
 	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+"."+suffix)
 }
+
+func TestCommitHostRemovesTheHostWhenItsPinCannotBeCommitted(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	final := st.KnownHostsFile("build1")
+	staged, err := runner.StagePinHostKey(final, runner.HostKey{Line: "build1 ssh-ed25519 AAAA", Fingerprint: "SHA256:second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removeErr := os.RemoveAll(filepath.Dir(final)); removeErr != nil {
+		t.Fatal(removeErr)
+	}
+	err = commitHost(st, state.Host{AllProjects: true, Name: "build1", SSH: "me@second", Workspace: "/srv/work", KnownHosts: final}, staged)
+	if err == nil {
+		t.Fatal("a pin that cannot be committed must fail the add")
+	}
+	if _, ok := st.FindHost("build1"); ok {
+		t.Fatal("the host must leave the store when its pin is not committed")
+	}
+}

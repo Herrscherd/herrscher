@@ -175,7 +175,7 @@ func mountedDeskSpecs(t *testing.T) []contracts.Spec {
 	return specs
 }
 
-func deskTitleParam(specs []contracts.Spec, leaf string) (found, required bool) {
+func deskTitleParam(specs []contracts.Spec, leaf string) (bool, bool) {
 	for _, spec := range specs {
 		if len(spec.Path) != 2 || spec.Path[0] != deskFamily || spec.Path[1] != leaf {
 			continue

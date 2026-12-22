@@ -23,7 +23,7 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 	}
 }
 
-func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Session, explicitProject bool) (contracts.Orchestrator, contracts.Memory, error) {
+func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, contracts.Memory, error) {
 	memProject, memAgent := sess.MemoryRoots()
 	resolver, err := newResolverWithTLS(messages, nil, os.Getenv("HERRSCHER_NATS"), RemoteTLSFromEnv())
 	if err != nil {
@@ -42,7 +42,7 @@ func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Se
 	if orchResolved {
 		return orch, mem, nil
 	}
-	orch, found, err := buildLocalOrchestrator(ctx, resolver.log, sess, mem, memProject, memAgent, explicitProject)
+	orch, found, err := buildLocalOrchestrator(ctx, resolver.log, sess, mem, memProject, memAgent, explicitProject, learnedSkills)
 	if err != nil {
 		closeMemory(mem)
 		return nil, nil, err
@@ -53,7 +53,7 @@ func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Se
 	return orch, mem, nil
 }
 
-func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool) (contracts.Orchestrator, bool, error) {
+func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool, learnedSkills string) (contracts.Orchestrator, bool, error) {
 	orchestrators := contracts.Default.Orchestrators()
 	for idx := range orchestrators {
 		plugin := orchestrators[idx]
@@ -65,6 +65,7 @@ func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Se
 			return nil, false, err
 		}
 		ApplyOrchestratorScope(&cfg, sess.Name, memProject, memAgent, sess.Extractor, sess.Journal, sess.ConsolidateEvery, explicitProject)
+		ApplyLearnedSkillsDefault(&cfg, learnedSkills)
 		orch, err := NewLocalOrchestrator(ctx, log, plugin, cfg, mem)
 		if err != nil {
 			return nil, false, err

@@ -226,38 +226,32 @@ func spawnPathsWithoutApprovals() []spawnPath {
 	}
 }
 
-func TestEverySpawnPathChecksTheCapAgainstTheBackendTheWorkerLaunches(t *testing.T) {
-	cases := []struct {
-		name         string
-		leadVendor   string
-		agentBackend string
-		wantVendor   string
-		refused      bool
-	}{
-		{name: "the worker inherits an enforcing lead", leadVendor: "banyan", wantVendor: "banyan"},
-		{name: "the worker inherits an unenforced lead", leadVendor: "cypress", refused: true},
-		{name: "the agent names an enforcing backend", leadVendor: "cypress", agentBackend: "banyan"},
-		{name: "the agent names an unenforced backend", leadVendor: "banyan", agentBackend: "cypress", refused: true},
-	}
-	for _, tc := range cases {
+type spawnBackendCase struct {
+	name         string
+	leadVendor   string
+	agentBackend string
+	wantVendor   string
+}
+
+func spawnOnBackend(t *testing.T, tc spawnBackendCase, path spawnPath) (*fakeCreator, []string, error) {
+	t.Helper()
+	var events []string
+	creator := &fakeCreator{}
+	c := newWorkerModeCoordinator(t, tc.leadVendor, "plan", creator, &events)
+	scripter := agent.Agent{Name: "scripter", Backend: tc.agentBackend, Tags: []string{"lis"}}
+	c.agents = fakeAgents{profiles: map[string]agent.Agent{"scripter": scripter}, roster: []agent.Agent{scripter}}
+	err := path.spawn(c)
+	return creator, events, err
+}
+
+func TestEverySpawnPathAcceptsTheCapOnABackendThatEnforcesIt(t *testing.T) {
+	for _, tc := range []spawnBackendCase{
+		{name: "inherited from the lead", leadVendor: "banyan", wantVendor: "banyan"},
+		{name: "named by the agent", leadVendor: "cypress", agentBackend: "banyan"},
+	} {
 		for _, path := range spawnPathsWithoutApprovals() {
 			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
-				var events []string
-				creator := &fakeCreator{}
-				c := newWorkerModeCoordinator(t, tc.leadVendor, "plan", creator, &events)
-				scripter := agent.Agent{Name: "scripter", Backend: tc.agentBackend, Tags: []string{"lis"}}
-				c.agents = fakeAgents{profiles: map[string]agent.Agent{"scripter": scripter}, roster: []agent.Agent{scripter}}
-
-				err := path.spawn(c)
-				if tc.refused {
-					if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
-						t.Fatalf("plan on a backend that cannot hold it = %v, want the localized refusal", err)
-					}
-					if creator.spec.Name != "" || len(events) != 0 {
-						t.Fatalf("the refused worker must not be created: spec=%+v events=%v", creator.spec, events)
-					}
-					return
-				}
+				creator, events, err := spawnOnBackend(t, tc, path)
 				if err != nil {
 					t.Fatalf("plan on a backend that holds it was refused: %v", err)
 				}
@@ -266,6 +260,25 @@ func TestEverySpawnPathChecksTheCapAgainstTheBackendTheWorkerLaunches(t *testing
 				}
 				if creator.vendor != tc.wantVendor {
 					t.Fatalf("created on vendor %q, want %q", creator.vendor, tc.wantVendor)
+				}
+			})
+		}
+	}
+}
+
+func TestEverySpawnPathRefusesTheCapOnABackendThatCannotEnforceIt(t *testing.T) {
+	for _, tc := range []spawnBackendCase{
+		{name: "inherited from the lead", leadVendor: "cypress"},
+		{name: "named by the agent", leadVendor: "banyan", agentBackend: "cypress"},
+	} {
+		for _, path := range spawnPathsWithoutApprovals() {
+			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
+				creator, events, err := spawnOnBackend(t, tc, path)
+				if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
+					t.Fatalf("plan on a backend that cannot hold it = %v, want the localized refusal", err)
+				}
+				if creator.spec.Name != "" || len(events) != 0 {
+					t.Fatalf("the refused worker must not be created: spec=%+v events=%v", creator.spec, events)
 				}
 			})
 		}

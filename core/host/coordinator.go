@@ -675,7 +675,7 @@ func (c *coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 	if !ok {
 		return "", "", errRouteNoAgent
 	}
-	target, _ := findAgent(roster, chosen)
+	target := agentNamed(roster, chosen)
 	plan := inheritedRuntimePlan(from, target)
 	plan.parent = req.FromSession
 	session, err := c.spawn(ctx, from, chosen, req.Task, plan)
@@ -702,7 +702,7 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 	if !ok {
 		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, msgRouteWrap, nil)
 	}
-	target, _ := findAgent(roster, chosen)
+	target := agentNamed(roster, chosen)
 	plan, err := c.resolveRole(msgRouteWrap, from, chosen, req.Role, "", target)
 	if err != nil {
 		return "", "", err
@@ -714,13 +714,13 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 	return chosen, session, nil
 }
 
-func findAgent(roster []agent.Agent, name string) (agent.Agent, bool) {
+func agentNamed(roster []agent.Agent, name string) agent.Agent {
 	for idx := range roster {
 		if roster[idx].Name == name {
-			return roster[idx], true
+			return roster[idx]
 		}
 	}
-	return agent.Agent{}, false
+	return agent.Agent{}
 }
 
 func (c *coordinator) forget(name string) {

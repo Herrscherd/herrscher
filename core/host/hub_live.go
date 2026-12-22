@@ -18,13 +18,13 @@ func eventTap(publish func(string, contracts.Event), session string) func(contra
 func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 	return sessionSink{
 		Resume: func(tok string) {
-			h.keepResumeToken(sess.Name, tok)
+			h.keepResumeTokenOf(sess, tok)
 		},
 		TurnOpened: func(turnID string) {
 			h.openTurnMark(sess.Name, turnID)
 		},
 		TurnFinished: func(turnID, token string) {
-			h.markTurnFinished(sess.Name, turnID, token)
+			h.markTurnFinishedOf(sess, turnID, token)
 		},
 		TurnSettled: func(turnID string) {
 			h.clearTurnMark(sess.Name, turnID)

@@ -210,3 +210,60 @@ func TestBridgeRequestsNameTheLearnedSkillHomeOfTheWorkingDirectory(t *testing.T
 		t.Fatalf("SkillRoot = %q, want %q so the vendor loads the skills the bridge projects there", got, want)
 	}
 }
+
+func TestBuildOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{
+			Kind:     "fake",
+			Category: contracts.CategoryOrchestrator,
+			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
+		},
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+			return recordingOrchestrator{config: cfg, memory: mem}, nil
+		},
+	})
+	for _, tc := range []struct {
+		name    string
+		env     string
+		learned string
+		want    string
+	}{
+		{name: "daemon on", learned: "on", want: "true"},
+		{name: "daemon off", learned: "off", want: "false"},
+		{name: "no daemon default", want: ""},
+		{name: "environment beats the daemon", env: "false", learned: "on", want: "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
+			orch := buildOrchestrator(context.Background(), testMessages(), host.NewMessages(), quietMemory{}, "sess", "alpha", "",
+				learnConfig{learnedSkills: tc.learned}, host.Logger(false))
+			built, ok := orch.(recordingOrchestrator)
+			if !ok {
+				t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
+			}
+			if got := built.config.Get("learned-skills"); got != tc.want {
+				t.Fatalf("learned-skills = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLearnedSkillsDefaultIsReadFromTheStateFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.json")
+	if err := os.WriteFile(path, []byte(`{"learnedSkills":"on"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := learnedSkillsDefault(path, host.Logger(false)); got != "on" {
+		t.Fatalf("learnedSkillsDefault = %q, want on", got)
+	}
+	if got := learnedSkillsDefault(filepath.Join(dir, "absent.json"), host.Logger(false)); got != "" {
+		t.Fatalf("learnedSkillsDefault without a state file = %q, want empty", got)
+	}
+	if got := learnedSkillsDefault("", host.Logger(false)); got != "" {
+		t.Fatalf("learnedSkillsDefault without a path = %q, want empty", got)
+	}
+}

@@ -19,7 +19,7 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
 
-	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
+	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "beta", "value": approvalPickPrefix + p.id + ":allow"}})
 	if !errors.Is(err, errApprovalNotOwned) {
 		t.Fatalf("err = %v, want errApprovalNotOwned", err)

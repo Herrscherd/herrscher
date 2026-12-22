@@ -53,6 +53,7 @@ type discoverySettings struct {
 	timeout time.Duration
 	vendors map[string]bool
 	policy  contracts.RoutePolicy
+	logins  vendorLogins
 }
 
 type discoveryCache struct {
@@ -62,6 +63,7 @@ type discoveryCache struct {
 type vendorDiscovery struct {
 	FetchedAt time.Time     `json:"fetchedAt"`
 	Models    []cachedModel `json:"models"`
+	SignedOut bool          `json:"signedOut,omitempty"`
 }
 
 type cachedModel struct {
@@ -107,9 +109,12 @@ func (n *onceNotices) first(subject string) bool {
 
 type discoveryOutcome struct {
 	Vendor    string
+	Login     string
 	Count     int
 	Refreshed bool
 	Kept      bool
+	SignedOut bool
+	remarked  bool
 	Err       error
 }
 
@@ -220,7 +225,7 @@ func (d *ModelDiscovery) refreshLogged(ctx context.Context, plugins []contracts.
 			continue
 		}
 		level := slog.LevelDebug
-		if !errors.Is(outcome.Err, exec.ErrNotFound) && d.notices.first(outcome.Vendor+" "+outcome.Err.Error()) {
+		if !outcome.SignedOut && !errors.Is(outcome.Err, exec.ErrNotFound) && d.notices.first(outcome.Vendor+" "+outcome.Err.Error()) {
 			level = slog.LevelWarn
 		}
 		slog.Log(ctx, level, "model discovery failed", "vendor", outcome.Vendor, "kept", outcome.Kept, "err", outcome.Err)
@@ -234,8 +239,7 @@ func (d *ModelDiscovery) refreshPrices(ctx context.Context) {
 	}
 }
 
-// EnsureListed does nothing when the cache already names a model. Otherwise it asks
-// the backends and waits until all have answered or the discovery deadline passes.
+// EnsureListed asks the backends and waits for their answers when the cache names no model, and does not count a vendor that waits for a login as a failure.
 func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.Plugin) error {
 	if d.listsAny() {
 		return nil
@@ -249,7 +253,9 @@ func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.P
 		if outcome.Count > 0 {
 			return nil
 		}
-		failures = append(failures, outcome.Err)
+		if !outcome.SignedOut {
+			failures = append(failures, outcome.Err)
+		}
 	}
 	return errors.Join(failures...)
 }
@@ -260,7 +266,7 @@ func (d *ModelDiscovery) listsAny() bool {
 }
 
 func (d *ModelDiscovery) ensureListedFor(ctx context.Context, plugins []contracts.Plugin, modelID string) {
-	if d == nil || modelID == "" || d.listsAny() {
+	if d == nil || modelID == "" || !d.mayList(plugins, modelID) {
 		return
 	}
 	select {
@@ -269,15 +275,13 @@ func (d *ModelDiscovery) ensureListedFor(ctx context.Context, plugins []contract
 		return
 	}
 	defer func() { <-d.listing }()
-	if time.Now().Before(d.retryAt) {
+	if time.Now().Before(d.retryAt) || !d.mayList(plugins, modelID) {
 		return
 	}
-	err := d.EnsureListed(ctx, plugins)
-	if err == nil {
-		return
+	if err := d.askUnlisted(ctx, plugins); err != nil {
+		slog.Warn("no model listed yet", "model", modelID, "err", err)
 	}
-	slog.Warn("no model listed yet", "model", modelID, "err", err)
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && d.mayList(plugins, modelID) {
 		d.retryAt = time.Now().Add(unlistedRetryAfter)
 	}
 }
@@ -288,8 +292,10 @@ func (d *ModelDiscovery) refresh(ctx context.Context, plugins []contracts.Plugin
 	if err != nil && d.notices.first(path) {
 		slog.Warn("model cache unreadable, asking the backends again", "path", path, "err", err)
 	}
-	next, outcomes := refreshDiscovery(ctx, plugins, cache, resolveDiscoverySettings(), time.Now(), force)
-	if !anyRefreshed(outcomes) {
+	settings := resolveDiscoverySettings()
+	settings.logins = d.storedLogins()
+	next, outcomes := refreshDiscovery(ctx, plugins, cache, settings, time.Now(), force)
+	if !anyToSave(outcomes) {
 		return outcomes, nil
 	}
 	return outcomes, persistRefreshed(ctx, d.messages, path, next, outcomes)
@@ -490,8 +496,13 @@ func persistRefreshed(ctx context.Context, messages *hostMessages, path string, 
 	defer cancel()
 	err := updateDiscoveryCache(lockCtx, messages, path, func(latest discoveryCache) discoveryCache {
 		for _, outcome := range outcomes {
-			if outcome.Refreshed {
-				latest.Vendors[outcome.Vendor] = next.Vendors[outcome.Vendor]
+			saved, answered := latest.Vendors[outcome.Vendor], next.Vendors[outcome.Vendor]
+			switch {
+			case outcome.Refreshed:
+				latest.Vendors[outcome.Vendor] = answered
+			case outcome.remarked && !saved.FetchedAt.After(answered.FetchedAt):
+				saved.SignedOut = answered.SignedOut
+				latest.Vendors[outcome.Vendor] = saved
 			}
 		}
 		return latest
@@ -504,7 +515,7 @@ func persistRefreshed(ctx context.Context, messages *hostMessages, path string, 
 
 func (c discoveryCache) stale(vendor string, now time.Time, ttl time.Duration) bool {
 	entry, ok := c.Vendors[vendor]
-	if !ok || len(entry.Models) == 0 {
+	if !ok || len(entry.Models) == 0 || entry.SignedOut {
 		return true
 	}
 	age := now.Sub(entry.FetchedAt)
@@ -534,7 +545,7 @@ func refreshDiscovery(ctx context.Context, plugins []contracts.Plugin, cache dis
 	}
 	jobs := discoveryJobs(plugins, cache, settings, now, force, credsErr == nil)
 	access := contracts.DiscoveryAccess{Gateway: creds, Policy: settings.policy, Getenv: envx.Getenv}
-	answers := askVendors(ctx, jobs, settings.timeout, access)
+	answers := askVendors(ctx, jobs, settings, access)
 	next := cloneCache(cache)
 	outcomes := make([]discoveryOutcome, 0, len(jobs))
 	for _, job := range jobs {
@@ -567,7 +578,7 @@ func discoveryJobs(plugins []contracts.Plugin, cache discoveryCache, settings di
 	return jobs
 }
 
-func askVendors(ctx context.Context, jobs []discoveryJob, timeout time.Duration, access contracts.DiscoveryAccess) map[string]discoveryAnswer {
+func askVendors(ctx context.Context, jobs []discoveryJob, settings discoverySettings, access contracts.DiscoveryAccess) map[string]discoveryAnswer {
 	type reply struct {
 		kind   string
 		answer discoveryAnswer
@@ -575,14 +586,14 @@ func askVendors(ctx context.Context, jobs []discoveryJob, timeout time.Duration,
 	replies := make(chan reply, len(jobs))
 	for _, job := range jobs {
 		go func(job discoveryJob) {
-			vendorCtx, cancel := context.WithTimeout(ctx, timeout)
+			vendorCtx, cancel := context.WithTimeout(ctx, settings.timeout)
 			defer cancel()
-			models, err := job.plugin.Discover(vendorCtx, access)
-			replies <- reply{kind: job.kind, answer: discoveryAnswer{models: models, err: err}}
+			answer := discoverSignedIn(vendorCtx, job.plugin.Discover, access, settings.logins.of(job.kind))
+			replies <- reply{kind: job.kind, answer: answer}
 		}(job)
 	}
 	answers := make(map[string]discoveryAnswer, len(jobs))
-	deadline := time.NewTimer(timeout + discoveryGrace)
+	deadline := time.NewTimer(settings.timeout + discoveryGrace)
 	defer deadline.Stop()
 	for range jobs {
 		select {
@@ -596,7 +607,7 @@ func askVendors(ctx context.Context, jobs []discoveryJob, timeout time.Duration,
 }
 
 func applyAnswer(next *discoveryCache, job discoveryJob, answer discoveryAnswer, now time.Time) discoveryOutcome {
-	outcome := discoveryOutcome{Vendor: job.kind}
+	outcome := discoveryOutcome{Vendor: job.kind, Login: loginLine(job.plugin)}
 	previous := next.modelsOf(job.kind)
 	models, err := answer.models, answer.err
 	if err == nil {
@@ -605,6 +616,13 @@ func applyAnswer(next *discoveryCache, job discoveryJob, answer discoveryAnswer,
 	if err != nil {
 		outcome.Err, outcome.Kept = err, len(previous) > 0
 		outcome.Count = visibleCount(previous)
+		entry := next.Vendors[job.kind]
+		signedOut := entry.signedOutAfter(err)
+		outcome.SignedOut, outcome.remarked = errors.Is(err, contracts.ErrSignedOut), signedOut != entry.SignedOut
+		if outcome.remarked {
+			entry.SignedOut = signedOut
+			next.Vendors[job.kind] = entry
+		}
 		return outcome
 	}
 	if len(models) == 0 {
@@ -665,9 +683,9 @@ func cloneCache(cache discoveryCache) discoveryCache {
 	return next
 }
 
-func anyRefreshed(outcomes []discoveryOutcome) bool {
+func anyToSave(outcomes []discoveryOutcome) bool {
 	for _, outcome := range outcomes {
-		if outcome.Refreshed {
+		if outcome.Refreshed || outcome.remarked {
 			return true
 		}
 	}

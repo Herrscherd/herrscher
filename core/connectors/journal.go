@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
@@ -66,7 +68,7 @@ func (e *OperationCapError) Error() string {
 }
 
 // ErrOperatorJournal reports a prune asked for the operator's files, which are never removed.
-var ErrOperatorJournal = errors.New("the operator's journal is never pruned")
+var ErrOperatorJournal = localized.NewSentinel(clitext.HostFaultConnectorOperatorJournal, "the operator's journal is never pruned")
 
 // ErrJournalFull reports a journal past JournalMaxBytes even after the files
 // of the sessions gone from the daemon were pruned: every session operation is

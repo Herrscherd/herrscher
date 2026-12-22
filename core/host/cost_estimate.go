@@ -1,15 +1,31 @@
 package host
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"math"
 
-const tokensPerPriceUnit = 1_000_000
+	"github.com/Herrscherd/herrscher/core/usage"
+)
+
+const (
+	tokensPerPriceUnit = 1_000_000
+	priceUnitPrecision = 1_000_000
+)
 
 type modelRates struct {
 	input, output, cacheRead, cacheWrite float64
 }
 
-func ratesOf(spec contracts.ModelSpec) modelRates {
-	return modelRates{input: spec.InputPrice, output: spec.OutputPrice, cacheRead: spec.CacheReadPrice, cacheWrite: spec.CacheWritePrice}
+func ratesPerUnit(perToken usage.Rates) modelRates {
+	return modelRates{
+		input:      pricePerUnit(perToken.In),
+		output:     pricePerUnit(perToken.Out),
+		cacheRead:  pricePerUnit(perToken.CacheRead),
+		cacheWrite: pricePerUnit(perToken.CacheWrite),
+	}
+}
+
+func pricePerUnit(perToken float64) float64 {
+	return math.Round(perToken*tokensPerPriceUnit*priceUnitPrecision) / priceUnitPrecision
 }
 
 type priceableTokens struct {

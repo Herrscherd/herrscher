@@ -1,0 +1,37 @@
+package host
+
+import (
+	"context"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestAStewardsSessionLifecycleLeavesAreAnnouncedUnderTheirCaller(t *testing.T) {
+	reg := productionRegistry(t)
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
+	h := authzHubOver(t, st, reg)
+	ctx := withSessionPrincipal(context.Background(), "lead")
+	calls := map[string][]string{
+		"close":     {"session", "close", "--name", "worker"},
+		"archive":   {"session", "archive", "--name", "worker"},
+		"resume":    {"session", "resume", "--name", "worker"},
+		"switch":    {"session", "switch", "--name", "worker", "--vendor", "claude", "--cmd", "claude"},
+		"interrupt": {"session", "interrupt", "--name", "worker"},
+		"compact":   {"session", "compact", "--name", "worker"},
+		"shell":     {"session", "shell", "--name", "worker", "--cmd", "ls"},
+		"move":      {"session", "move", "--name", "worker"},
+		"end":       {"session", "end", "--name", "worker"},
+	}
+	for verb, call := range calls {
+		admitted, err := h.authorize(ctx, call)
+		if err != nil {
+			t.Errorf("session %s: the steward was refused through the hub: %v", verb, err)
+			continue
+		}
+		if admitted.session != "lead" {
+			t.Errorf("session %s: admitted as %+v, want a run announced to the caller lead", verb, admitted)
+		}
+	}
+}

@@ -217,7 +217,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	var handoffFailures []error
 	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), sessions.cliMessages, options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
-	if err := errors.Join(handoffFailures...); err != nil {
+	err = errors.Join(handoffFailures...)
+	if err != nil {
 		return hostDeps{}, err
 	}
 	lot = append(lot, handoff)

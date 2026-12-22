@@ -495,7 +495,7 @@ func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
 	}
 }
 
-func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []cli.Spec {
+func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []contracts.Spec {
 	t.Helper()
 	specs, err := r.Specs(lang)
 	if err != nil {

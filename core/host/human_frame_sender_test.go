@@ -82,7 +82,7 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 			if err := tc.spawn(context.Background(), c); err != nil {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
-			want := handoffSender{delegated: true}
+			want := handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}
 			if len(senders) != tc.wantSeeds {
 				t.Fatalf("%s seeded %d workers, want %d", tc.name, len(senders), tc.wantSeeds)
 			}

@@ -80,6 +80,7 @@ func sessionReads() []string {
 		"session list",
 		"session who",
 		"session log",
+		"session backstage",
 		"session history",
 		"session get-mode",
 		"session info",

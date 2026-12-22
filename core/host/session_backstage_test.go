@@ -68,8 +68,8 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 }
 
 func hasHumanText(events []contracts.Event, text string) bool {
-	for _, e := range events {
-		if e.T == eventwire.EventHuman && e.Text == text {
+	for i := range events {
+		if events[i].T == eventwire.EventHuman && events[i].Text == text {
 			return true
 		}
 	}

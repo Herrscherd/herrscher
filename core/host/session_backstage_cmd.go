@@ -53,11 +53,11 @@ func backstageLimit(input contracts.Input) int {
 	if !ok {
 		return backstageDefaultLimit
 	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
+	limit, err := strconv.Atoi(raw)
+	if err != nil || limit <= 0 {
 		return backstageDefaultLimit
 	}
-	return min(n, backstageMaxLimit)
+	return min(limit, backstageMaxLimit)
 }
 
 func backstageFor(ctx context.Context, store *state.State, partDir string, sessions *sessionTable, parent string, limit int) (backstageView, error) {
@@ -74,11 +74,12 @@ func backstageFor(ctx context.Context, store *state.State, partDir string, sessi
 			hidden++
 			continue
 		}
-		for _, entry := range state.ReadTranscript(store.Log(), state.TranscriptPath(partDir, owner), 0) {
-			if entry.From == "" {
+		entries := state.ReadTranscript(store.Log(), state.TranscriptPath(partDir, owner), 0)
+		for i := range entries {
+			if entries[i].From == "" {
 				continue
 			}
-			lines = append(lines, backstageLine{Date: entry.Ts, From: entry.From, To: owner, Kind: entry.Genre, Text: entry.Text})
+			lines = append(lines, backstageLine{Date: entries[i].Ts, From: entries[i].From, To: owner, Kind: entries[i].Genre, Text: entries[i].Text})
 		}
 	}
 	sort.SliceStable(lines, func(i, j int) bool { return lines[i].Date < lines[j].Date })
@@ -98,9 +99,10 @@ func backstageOwners(store *state.State, parent string) []string {
 			owners = append(owners, name)
 		}
 	}
-	for _, sess := range store.SnapshotSessions() {
-		if sess.Parent == parent {
-			add(sess.Name)
+	sessions := store.SnapshotSessions()
+	for i := range sessions {
+		if sessions[i].Parent == parent {
+			add(sessions[i].Name)
 		}
 	}
 	if sess, ok := store.FindSession(parent); ok {

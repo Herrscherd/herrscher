@@ -20,6 +20,7 @@ const KindTurnInterrupted = "turn_interrupted"
 // ExchangeGenre names the kind of an exchange between a session and one of its sub-agents.
 type ExchangeGenre string
 
+// Exchange genres recorded on transcript entries that cross between a session and its sub-agents.
 const (
 	GenreConsigne    ExchangeGenre = "consigne"
 	GenreCompteRendu ExchangeGenre = "compte_rendu"

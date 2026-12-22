@@ -7,4 +7,5 @@ const (
 	msgModelEffortSet         messageKey = "model.effort_set"
 	msgModelEffortUnsupported messageKey = "model.effort_unsupported"
 	msgModelUnknown           messageKey = "model.unknown"
+	msgModelUnknownSignedOut  messageKey = "model.unknown_signed_out"
 )

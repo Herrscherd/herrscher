@@ -30,7 +30,7 @@ type modelJSON struct {
 	Vendor          string   `json:"vendor"`
 }
 
-func modelsListJSON(entries []CatalogEntry) (string, error) {
+func modelsListJSON(entries []CatalogEntry, logins []pendingLogin) (string, error) {
 	models := make([]modelJSON, 0, len(entries))
 	for idx := range entries {
 		entry := &entries[idx]
@@ -47,16 +47,17 @@ func modelsListJSON(entries []CatalogEntry) (string, error) {
 		})
 	}
 	payload, err := json.Marshal(struct {
-		Models []modelJSON `json:"models"`
-	}{Models: models})
+		Models    []modelJSON    `json:"models"`
+		SignedOut []pendingLogin `json:"signedOut"`
+	}{Models: models, SignedOut: logins})
 	if err != nil {
 		return "", err
 	}
 	return string(payload), nil
 }
 
-func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry) string {
-	if len(entries) == 0 {
+func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
+	if len(entries) == 0 && len(logins) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostModelsNone, nil)
 	}
 	var builder strings.Builder
@@ -67,6 +68,9 @@ func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries [
 			builder.WriteString(replyText(cliMessages, lang).Text(clitext.HostModelsHidden, nil) + "\n")
 		}
 	}
+	for _, login := range logins {
+		writeVendorLine(&builder, login.Vendor, signedOutText(cliMessages, lang, login.Command))
+	}
 	return strings.TrimRight(builder.String(), "\n")
 }
 
@@ -76,15 +80,25 @@ func modelsRefreshText(cliMessages *clitext.Messages, lang i18n.Language, outcom
 	}
 	var builder strings.Builder
 	for _, outcome := range outcomes {
-		fmt.Fprintf(&builder, "%-12s %s\n", outcome.Vendor, outcomeSummary(cliMessages, lang, outcome))
+		writeVendorLine(&builder, outcome.Vendor, outcomeSummary(cliMessages, lang, outcome))
 	}
 	return strings.TrimRight(builder.String(), "\n")
+}
+
+func writeVendorLine(builder *strings.Builder, vendor, text string) {
+	fmt.Fprintf(builder, "%-12s %s\n", vendor, text)
+}
+
+func signedOutText(cliMessages *clitext.Messages, lang i18n.Language, command string) string {
+	return replyText(cliMessages, lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
 }
 
 func outcomeSummary(cliMessages *clitext.Messages, lang i18n.Language, outcome discoveryOutcome) string {
 	switch {
 	case outcome.Refreshed:
 		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
+	case outcome.SignedOut:
+		return signedOutText(cliMessages, lang, outcome.Login)
 	case outcome.Kept:
 		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	default:
@@ -132,11 +146,12 @@ func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 	node := contracts.Family(
 		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,
 		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			entries := listCatalog(input.Bool(modelsParamAll), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
+			plugins, policy, sources := contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources()
+			entries, logins := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources), sources.pendingLogins(plugins, policy)
 			if input.JSON {
-				return cli.Data(modelsListJSON(entries))
+				return cli.Data(modelsListJSON(entries, logins))
 			}
-			return contracts.DataResult(modelsListText(cliMessages, lang(), entries)), nil
+			return contracts.DataResult(modelsListText(cliMessages, lang(), entries, logins)), nil
 		}).Sessions(contracts.SessionReads).
 			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
 			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),

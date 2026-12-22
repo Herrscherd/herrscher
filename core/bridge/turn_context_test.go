@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/identity"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/injectedtest"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -107,7 +107,7 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
-	if !slices.Equal(got, want) {
+	if !injectedtest.Same(got, want) {
 		t.Fatalf("sizes = %+v, want %+v", got, want)
 	}
 }
@@ -180,24 +180,11 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 				{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 				{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
 			}
-			if !reply.Done || !sameInjected(reply.Injected, want) {
+			if !reply.Done || !injectedtest.Same(reply.Injected, want) {
 				t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
 			}
 		})
 	}
-}
-
-func sameInjected(got, want []contracts.InjectedPart) bool {
-	return slices.EqualFunc(got, want, func(a, b contracts.InjectedPart) bool {
-		return a.Part == b.Part && a.Tokens == b.Tokens && sameItems(a.Items, b.Items)
-	})
-}
-
-func sameItems(got, want *int) bool {
-	if got == nil || want == nil {
-		return got == want
-	}
-	return *got == *want
 }
 
 func describeInjected(parts []contracts.InjectedPart) string {

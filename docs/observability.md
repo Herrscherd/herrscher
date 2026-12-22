@@ -540,6 +540,7 @@ are in USD per million tokens (`inputPrice`, `outputPrice`, `cacheReadPrice`,
 `cacheWritePrice`), and a price of 0 means the price is unknown, never free.
 Prices, and the window of a model whose backend gives none, come from the public price
 list the usage command downloads; the daemon refreshes it with the model lists.
+A vendor that waits for a login is in `signedOut` as `{"vendor", "command"}`, an empty list when there is none.
 `contextWindow` is the model's window in tokens, 0 when neither source knows it.
 A turn's cost is the one its backend reports. When the backend reports none, the host
 estimates it from the turn's tokens and the resolved model's prices: uncached input,
@@ -566,11 +567,24 @@ The cache is `models-discovered.json`, next to the daemon state file: the direct
 It is created on first write, readable by its owner only. Writers take an exclusive lock
 (`flock` on Unix, `LockFileEx` on Windows), so two writers never drop each other's vendor.
 A vendor that fails or stays silent past its timeout keeps its last known list, and the
-daemon logs a warning. The daemon waits for the answers at startup only when no model is
+daemon logs a warning, except for a vendor that only waits for a login. The daemon waits for the answers at startup only when no model is
 known yet; otherwise it starts on the cached lists. A command or a session that names a
 model while none is known, such as the first `herrscher --print` on a new machine, waits for
 the answers too. When no list could be obtained or saved, the next 10 seconds reuse that
 failure instead of waiting again.
+
+A vendor whose CLI is not signed in lists no models. The host asks the vendor's default
+account, then the login of the machine, then its other accounts, and uses the first that is
+signed in. When none is, the vendor keeps its last known list and is marked as signed out:
+`herrscher models list` and `herrscher models refresh` name it with its login command
+(for example `grok login`), and the error on an unknown model does too, since the model may
+belong to that vendor. The daemon asks a signed out vendor again at every ten minute check,
+whatever the age of its list. A command or a session that names an unknown model asks the
+signed out vendors again before it fails, at most once every 10 seconds.
+`herrscher account add` and a login made from `herrscher setup` ask that vendor again as
+soon as the login succeeds. After a login made directly with the vendor's CLI,
+`herrscher models refresh` lists the models without waiting for the daemon.
+
 A bridge started by a local daemon receives that daemon's `--state` and reads its cache; a
 remote bridge reads the cache of its own machine and receives no `--state`. A clash warning
 is logged once per backend and model ID for the life of the process, and each bridge keeps one

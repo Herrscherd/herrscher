@@ -5,9 +5,14 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -51,6 +56,40 @@ func TestRunBridgeLeavesTheAnnounceKeyInTheEnvironmentWhenItRefusesTheConfig(t *
 	got, ok := os.LookupEnv("HERRSCHER_ANNOUNCE_KEY")
 	if !ok || got != secret {
 		t.Fatalf("a refused config entry consumed the announce key: set=%v value=%q", ok, got)
+	}
+}
+
+func TestARegistryVerbAnswersInTheClientLanguage(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	fillRequiredSettings(t)
+	t.Setenv("HERRSCHER_MODELS_DISCOVER", "off")
+	want := map[i18n.Language]string{i18n.English: "no model", i18n.French: "aucun modèle"}
+	for lang, fragment := range want {
+		t.Run(lang.String(), func(t *testing.T) {
+			reg, err := newOperatorRegistry(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), config.Config{}, lang, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			answer, err := reg.Dispatch(context.Background(), []string{"models", "list"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			text, err := cli.Text(answer, lang)
+			if err != nil || !strings.Contains(text, fragment) {
+				t.Fatalf("models list = %q (%v), want %q", text, err, fragment)
+			}
+		})
+	}
+}
+
+func fillRequiredSettings(t *testing.T) {
+	t.Helper()
+	for _, plugin := range contracts.Plugins() {
+		for _, setting := range plugin.Manifest().Config {
+			if setting.Required && setting.Env != "" {
+				t.Setenv(setting.Env, t.TempDir())
+			}
+		}
 	}
 }
 

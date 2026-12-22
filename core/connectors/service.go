@@ -30,23 +30,25 @@ const (
 
 var (
 	// ErrNoWorktree reports a session that has no worktree to read from or write to.
-	ErrNoWorktree = errors.New("the session has no worktree to hold the file")
+	ErrNoWorktree = localized.NewSentinel(clitext.HostFaultConnectorNoWorktree, "the session has no worktree to hold the file")
 	// ErrLocalPathOutside reports a session path that leaves its worktree, or an operator path that is not absolute.
-	ErrLocalPathOutside = errors.New("a session names a file inside its worktree, the operator an absolute path")
+	ErrLocalPathOutside = localized.NewSentinel(clitext.HostFaultConnectorLocalOutside, "a session names a file inside its worktree, the operator an absolute path")
 	// ErrNoIncarnation reports a session the daemon holds no identity for, which never reaches an instance since its journal could be read by a later session of the same name.
 	ErrNoIncarnation = localized.NewSentinel(clitext.HostFaultNoIncarnation, "this session has no persisted identity in the daemon's state, so it reaches no connector")
 	// ErrNoDirectory reports a prune of the sessions gone from a service that does not know the daemon's sessions.
-	ErrNoDirectory = errors.New("only the daemon, which knows its sessions, prunes the journal of the sessions gone")
+	ErrNoDirectory = localized.NewSentinel(clitext.HostFaultConnectorNoDirectory, "only the daemon, which knows its sessions, prunes the journal of the sessions gone")
 	// ErrNotRegularFile reports a local source that is not a regular file.
-	ErrNotRegularFile = errors.New("the source is not a regular file")
+	ErrNotRegularFile = localized.NewSentinel(clitext.HostFaultConnectorNotRegularFile, "the source is not a regular file")
 	// ErrPathRequired reports an operation that needs a path and got the root of the instance.
-	ErrPathRequired = errors.New("name a path inside the instance")
+	ErrPathRequired = localized.NewSentinel(clitext.HostFaultConnectorPathRequired, "name a path inside the instance")
 	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
-	ErrOperatorOnly = errors.New("only the operator runs this operation, never a session, not even with the operator's approval")
+	ErrOperatorOnly = localized.NewSentinel(clitext.HostFaultOperatorOnly, "only the operator runs this operation, never a session, not even with the operator's approval")
+	// ErrOperatorOnlyParam reports a parameter kept for the operator that a session gave.
+	ErrOperatorOnlyParam = localized.NewSentinel(clitext.HostFaultOperatorOnlyParam, "only the operator gives this parameter, never a session")
 	// ErrUnknownEffect reports an operation whose effect the host has no access level for, so no grant can reach it.
 	ErrUnknownEffect = localized.NewSentinel(clitext.HostFaultUnknownEffect, "the connector declares an effect the host does not know, so no grant reaches it")
 	// ErrUndeclaredSecret reports a sign in that returned a secret its kind does not store.
-	ErrUndeclaredSecret = errors.New("the sign in returned a secret its kind does not declare")
+	ErrUndeclaredSecret = localized.NewSentinel(clitext.HostFaultConnectorUndeclaredSecret, "the sign in returned a secret its kind does not declare")
 )
 
 // NotTextError reports a stream returned inline that is not UTF-8 text. Sink
@@ -116,6 +118,8 @@ func withReason(entry Entry, err error, fallback Reason) Entry {
 	switch {
 	case errors.Is(err, ErrOperatorOnly):
 		entry.Reason = ReasonOperatorOnly
+	case errors.Is(err, ErrOperatorOnlyParam):
+		entry.Reason = ReasonOperatorOnlyParam
 	case errors.Is(err, ErrJournalFull):
 		entry.Reason = ReasonJournalFull
 	case errors.Is(err, contracts.ErrUnknownOperation):
@@ -171,7 +175,7 @@ func NewService(catalog Catalog, connector *contracts.Connector) Service {
 }
 
 // Protecting is the service with names, first path segments of a worktree,
-// that a session never reads into or sends from. .git, at any depth, always is.
+// that a session never writes to or sends from. .git, at any depth, always is.
 func (s Service) Protecting(names []string) Service {
 	s.protected = append([]string(nil), names...)
 	return s
@@ -345,7 +349,7 @@ func (s Service) admit(caller Caller, request Request) (admission, error) {
 	if err := s.admitPaths(&admitted, request); err != nil {
 		return admission{}, err
 	}
-	if err := admitValues(spec, request); err != nil {
+	if err := admitValues(caller, spec, request); err != nil {
 		return admission{}, err
 	}
 	return admitted, s.admitLocal(caller, spec, request)
@@ -415,13 +419,17 @@ func (a *admission) parsePaths(request Request) (bool, error) {
 	return atRoot, nil
 }
 
-func admitValues(spec contracts.OperationSpec, request Request) error {
+func admitValues(caller Caller, spec contracts.OperationSpec, request Request) error {
 	for _, param := range spec.Params {
-		if param.Role != contracts.ParamValue || !param.Required {
+		if param.Role != contracts.ParamValue {
 			continue
 		}
-		if _, given := request.Values[param.Name]; !given {
+		_, given := request.Values[param.Name]
+		if param.Required && !given {
 			return fmt.Errorf("--%s: %w", param.Name, contracts.ErrMissingParam)
+		}
+		if param.OperatorOnly && given && !caller.isOperator() {
+			return fmt.Errorf("--%s: %w", param.Name, ErrOperatorOnlyParam)
 		}
 	}
 	return nil

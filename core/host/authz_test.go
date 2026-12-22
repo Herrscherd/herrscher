@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -36,17 +37,20 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 			t.Fatal(err)
 		}
 	}
+	var sessionLeaves []contracts.Command
 	for _, path := range verbs {
-		cmd := contracts.New(path...).Help("test verb")
-		if path[0] == "session" {
-			cmd = cmd.ValueParam("name", "session name", false)
+		if leaf, ok := sessionLeafOfPath(path); ok {
+			sessionLeaves = append(sessionLeaves, leaf)
+			continue
 		}
-		if slices.Equal(path, []string{"session", "pick"}) {
-			cmd = cmd.ValueParam("value", "picked value", false)
-		}
-		if err := reg.Add(mustCmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(mustCmd(testVerbCmd(path).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
 		}))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(sessionLeaves) > 0 {
+		if err := mountSessionFamily(reg, sessionLeaves...); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -55,9 +59,43 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 	return h
 }
 
+func sessionLeafOfPath(path []string) (contracts.Command, bool) {
+	if path[0] != nsSession {
+		var none contracts.Command
+		return none, false
+	}
+	return sessionAuthzLeaf(path[1])
+}
+
+func testVerbCmd(path []string) *contracts.Builder {
+	cmd := contracts.New(path...).Help("test verb")
+	if path[0] == "session" {
+		cmd = cmd.ValueParam("name", "session name", false)
+	}
+	if slices.Equal(path, []string{"session", "pick"}) {
+		cmd = cmd.ValueParam("value", "picked value", false)
+	}
+	return cmd
+}
+
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
 	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+}
+
+func lifecycleHub(t *testing.T, st *state.State, approvals *approvalTable) *hub {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, approvals, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := authzHubOver(t, st, reg)
+	h.approvals = approvals
+	return h
 }
 
 func authzState(t *testing.T, sessions []state.Session, roles map[string]string) *state.State {
@@ -201,7 +239,7 @@ func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 
 func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, nil)
-	h := authzHub(t, st, []string{"session", "close"}, []string{"session", "archive"}, []string{"session", "interrupt"})
+	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
 	ctx := withSessionPrincipal(context.Background(), "lead")
 	for _, verb := range []string{"close", "archive", "interrupt"} {
 		for _, target := range []string{"lead", "worker"} {
@@ -218,7 +256,7 @@ func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 
 func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
-	h := authzHub(t, st, []string{"session", "close"}, []string{"session", "archive"}, []string{"session", "interrupt"}, []string{"session", "end"})
+	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
 	ctx := withSessionPrincipal(context.Background(), "lead")
 	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
 		adm, err := h.authorize(ctx, []string{"session", verb, "--name", "worker"})
@@ -233,7 +271,7 @@ func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 
 func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
-	h := authzHub(t, st, []string{"session", "close"})
+	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
 	_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "close", "--name", "release"})
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalOtherSession {
@@ -246,7 +284,7 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-		h := authzHub(t, st, []string{"session", "close"})
+		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
 		go func() {
@@ -268,7 +306,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-		h := authzHub(t, st, []string{"session", "close"})
+		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
 		go func() {
@@ -292,7 +330,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 
 func TestANamelessSessionCloseIsRefusedAsUnnamed(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
-	h := authzHub(t, st, []string{"session", "close"})
+	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
 	_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "close"})
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionUnnamed {
@@ -306,7 +344,7 @@ func TestASessionReadsTheContextOfItsSubtreeOnly(t *testing.T) {
 		{Name: "worker", Parent: "lead"},
 		{Name: "stranger"},
 	}, nil)
-	h := authzHub(t, st, []string{"session", "context"})
+	h := authzHubOver(t, st, mountSessionReads(t, sessionReadSource{store: st}))
 	ctx := withSessionPrincipal(context.Background(), "lead")
 	for _, target := range []string{"lead", "worker"} {
 		if _, err := h.authorize(ctx, []string{"session", "context", "--name", target}); err != nil {
@@ -433,11 +471,10 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 }
 
 func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string, param string) bool {
-	verb := strings.Join(path, " ")
 	if _, mounted := index.Mounted(path); mounted || (param != "name" && param != "session") {
 		return true
 	}
-	return sessionArgs()[verb] == param || notASessionArgs()[verb+" "+param] || hosted.notASessionArg(path, param)
+	return hosted.notASessionArg(path, param)
 }
 
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
@@ -676,5 +713,15 @@ func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 	_, err := h.authorize(context.Background(), []string{nsConnection, "list"})
 	if !errors.Is(err, errConnectionNeedsOperator) {
 		t.Fatalf("connection list with no identity: err = %v, want %v", err, errConnectionNeedsOperator)
+	}
+}
+
+func TestASessionCreateWithApprovalsIsPutToAPerson(t *testing.T) {
+	reg := operatorRegistryForTest(t)
+	if !approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: "herrscher session create x --approvals bypass"}, reg.Index()) {
+		t.Fatal("session create with --approvals must need a person")
+	}
+	if approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: "herrscher session create x"}, reg.Index()) {
+		t.Fatal("session create without --approvals must not need a person")
 	}
 }

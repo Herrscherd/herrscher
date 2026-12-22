@@ -58,6 +58,9 @@ func SetupCmd(ctx context.Context, messages *clitext.Messages, hostMessages *hos
 	if len(args) > 0 && args[0] == setupCheckVerb {
 		return setupCheckCmd(ctx, messages, hostMessages, args[1:])
 	}
+	if len(args) > 0 && args[0] == setupScreenVerb {
+		return setupScreenCmd(ctx, messages, args[1:])
+	}
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
 	return errwriter.Finish(setupHost(ctx, messages, hostMessages, availableModules(), out, errOut, terminal, args), out, errOut)
@@ -152,12 +155,14 @@ func setupEntry(messages *clitext.Messages, available setupModules, rest []strin
 }
 
 func liveDeps(messages *clitext.Messages, hostMessages *host.Messages, available setupModules, hostDir string) setupDeps {
+	models := host.DefaultModelDiscovery(hostMessages)
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),
 		forge:       liveForgeLink(),
 		login:       execLogin,
-		catalog:     liveCatalog(host.DefaultModelDiscovery(hostMessages)),
+		catalog:     liveCatalog(models),
+		relist:      liveRelist(models),
 		run:         execRunner,
 		envPath:     envTarget(),
 		abandonWait: abandonLimit,

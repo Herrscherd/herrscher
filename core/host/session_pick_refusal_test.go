@@ -16,7 +16,7 @@ func TestSessionPickRefusedByAnUnknownSessionReturnsTheChoiceRefusedNotice(t *te
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 
-	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
+	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "revue", "value": "no-such-choice"}})
 	if !errors.Is(err, errNoPendingChoice) {
 		t.Fatalf("err = %v, want errNoPendingChoice", err)

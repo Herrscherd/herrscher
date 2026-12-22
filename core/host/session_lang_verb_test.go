@@ -46,7 +46,7 @@ func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testi
 
 func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha"})
-	reg := sessionLeafRegistry(t, sessionLangLeaf(sessionLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
+	reg := sessionLeafRegistry(t, sessionLangLeaf(testLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
 	runSessionLeaf(t, reg, "lang", contracts.Input{Args: map[string]string{paramName: "alpha", paramLang: "fr"}})
 	if sess, _ := st.FindSession("alpha"); sess.Language != "fr" {
 		t.Fatalf("stored language = %q after the command, want fr", sess.Language)

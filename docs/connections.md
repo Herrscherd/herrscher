@@ -194,7 +194,8 @@ offers is therefore this same list, for every connection type.
 
 A computed connection is created by the verb of its source:
 
-- A profile: `herrscher account add`, removed with `herrscher account remove`.
+- A profile: `herrscher account add`, removed with `herrscher account remove`. The add
+  also lists the vendor's models once the login succeeds.
 - A provider key: the `keys.providers` section of the configuration.
 - A connector: its family's add verb (`<famille> add`, with `--default` to make
   the new connection the default of its owner and type), removed with its

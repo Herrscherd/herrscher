@@ -24,7 +24,7 @@ func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
 
-	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
+	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": approvalPickPrefix + p.id + ":bogus"}})
 	if got := noticeCode(err); got != contracts.CodeApprovalPickMalformed {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeApprovalPickMalformed)
@@ -44,7 +44,7 @@ func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
 
-	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
+	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "beta", "value": approvalPickPrefix + p.id + ":allow"}})
 	if got := noticeCode(err); got != contracts.CodeApprovalPickNotOwned {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeApprovalPickNotOwned)

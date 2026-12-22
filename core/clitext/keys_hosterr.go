@@ -84,6 +84,8 @@ const (
 	HostFaultUsageEmptyValue              = "cli.host.fault.usage_empty_value"
 	HostFaultMemoryLocateUnsupported      = "cli.host.fault.memory_locate_unsupported"
 	HostFaultMemoryForgetUnsupported      = "cli.host.fault.memory_forget_unsupported"
+	HostFaultMemoryRecallsUnreadable      = "cli.host.fault.memory_recalls_unreadable"
+	HostFaultMemoryRecallsNotCleared      = "cli.host.fault.memory_recalls_not_cleared"
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
 	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
 	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
@@ -160,7 +162,6 @@ const (
 	HostFaultHandoffTargets               = "cli.host.fault.handoff_targets"
 	HostFaultHandoffAgentTargets          = "cli.host.fault.handoff_agent_targets"
 	HostFaultHandoffAgentHost             = "cli.host.fault.handoff_agent_host"
-	HostFaultHandoffNoCreate              = "cli.host.fault.handoff_no_create"
 	HostFaultHandoffNoSource              = "cli.host.fault.handoff_no_source"
 	HostFaultHandoffBusy                  = "cli.host.fault.handoff_busy"
 	HostFaultHandoffQuota                 = "cli.host.fault.handoff_quota"
@@ -277,6 +278,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultUsageEmptyValue:              nil,
 		HostFaultMemoryLocateUnsupported:      nil,
 		HostFaultMemoryForgetUnsupported:      nil,
+		HostFaultMemoryRecallsUnreadable:      {ParamPath},
+		HostFaultMemoryRecallsNotCleared:      nil,
 		HostFaultCommandSocketEmpty:           nil,
 		HostFaultCommandSocketAbsent:          nil,
 		HostFaultApprovalNotOwned:             nil,
@@ -353,7 +356,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultHandoffTargets:               nil,
 		HostFaultHandoffAgentTargets:          nil,
 		HostFaultHandoffAgentHost:             nil,
-		HostFaultHandoffNoCreate:              nil,
 		HostFaultHandoffNoSource:              nil,
 		HostFaultHandoffBusy:                  nil,
 		HostFaultHandoffQuota:                 nil,

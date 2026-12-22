@@ -154,6 +154,7 @@ type sessionDriver struct {
 	warnings          io.Writer
 	messages          *hostMessages
 	cliMessages       *clitext.Messages
+	recalls           *memoryRecalls
 }
 
 type queued struct {

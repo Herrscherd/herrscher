@@ -4051,6 +4051,16 @@
     "other": "le backend mémoire ne gère pas forget"
   },
   {
+    "id": "cli.host.fault.memory_recalls_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "other": "le registre des rappels mémoire {{.Path}} ne peut pas être lu : les compteurs de rappels sont inconnus et le fichier reste intact"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_not_cleared",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "other": "la mémoire est oubliée mais son compteur de rappels n'a pas pu être effacé : voir le journal"
+  },
+  {
     "id": "cli.host.fault.protocol_mismatch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
     "other": "socket de commande : le daemon parle une autre version du protocole"
@@ -4230,11 +4240,7 @@
     "description": "Erreur d'une commande hôte donnée par un agent : une passation sur une autre machine",
     "other": "un agent passe la main sur sa propre machine : choisir une autre machine revient à l'opérateur, ou l'agent déplace sa propre session avec session move, qui demande à l'opérateur"
   },
-  {
-    "id": "cli.host.fault.handoff_no_create",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no create)",
-    "other": "session create n'est pas enregistré, donc la passation de session n'a rien pour créer la nouvelle session"
-  },
+
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",
@@ -9459,6 +9465,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "les jetons de cette instance sont en cours de rafraîchissement : réessayez quand ce sera fini"
+  },
+  {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"
   },
   {
     "id": "cli.host.fault.unknown_effect",

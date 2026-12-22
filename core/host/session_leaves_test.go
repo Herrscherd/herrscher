@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionLeafNames(t *testing.T) func(string) contracts.Name {
+func testLeafNames(t *testing.T) func(string) contracts.Name {
 	t.Helper()
 	return func(text string) contracts.Name {
 		var failures []error
@@ -51,4 +51,13 @@ func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.Stat
 	if err := mountSessionFamily(reg, commands...); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func handlerSessionCmds(t *testing.T, hdl *manager.Handler) []contracts.Cmd {
+	t.Helper()
+	leaves, err := hdl.SessionLifecycleCommands()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(mustCmds(hdl.Commands()), sessionLeafRegistry(t, leaves...).Commands()...)
 }

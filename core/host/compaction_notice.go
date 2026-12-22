@@ -28,7 +28,7 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 			return
 		}
 		if queueable {
-			if outcome := d.queueNotice(ctx, index, gateway, notice, d.failedFallback(trigger, notice)); outcome != noticeDropped {
+			if outcome := d.queueNotice(ctx, index, gateway, notice, d.failedFallback(trigger, notice)); outcome == noticeQueued || outcome == noticeHeld {
 				d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
 				return
 			}
@@ -176,7 +176,9 @@ type relayedEvent struct {
 
 func (d *sessionDriver) notifyGateways(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event) {
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		d.queueNotice(ctx, index, gateway, notice, fallback)
+		if d.queueNotice(ctx, index, gateway, notice, fallback) == noticeFull {
+			d.countUndelivered(index, gateway)
+		}
 	})
 }
 
@@ -204,7 +206,9 @@ func (d *sessionDriver) enqueueNotice(ctx context.Context, index int, gateway co
 	if !ok {
 		return
 	}
-	d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway, agreement: agreement})
+	if d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway, agreement: agreement}) == noticeFull {
+		d.countUndelivered(index, gateway)
+	}
 }
 
 func (d *sessionDriver) tellLanguage() i18n.Language {
@@ -232,6 +236,7 @@ const (
 	noticeQueued noticeSend = iota
 	noticeHeld
 	noticeDropped
+	noticeFull
 )
 
 func (d *sessionDriver) sendNoticeDelivery(ctx context.Context, delivery noticeDelivery) noticeSend {
@@ -249,7 +254,7 @@ func (d *sessionDriver) sendNoticeDelivery(ctx context.Context, delivery noticeD
 		return noticeDropped
 	default:
 		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
-		return noticeDropped
+		return noticeFull
 	}
 }
 
@@ -323,6 +328,9 @@ func (d *sessionDriver) relayToGateways(ctx context.Context, event contracts.Eve
 			d.countAfterStop(ctx, index, gateway, unreadCount(relay))
 		default:
 			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", gateway.Gateway.Manifest().Kind)
+			if displaysOrApplies(event) {
+				d.countUndelivered(index, gateway)
+			}
 		}
 	})
 }

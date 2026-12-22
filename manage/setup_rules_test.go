@@ -14,23 +14,31 @@ import (
 
 func TestEveryBuiltInBackendScreenLabelsEachModeAndField(t *testing.T) {
 	for _, kind := range []string{"claude", "codex", "grok"} {
-		plugin, found := screenPlugin(kind)
-		if !found {
-			t.Fatalf("plugin %s is not compiled into the build", kind)
-		}
-		report := screenOf(clitext.NewMessages(), plugin, fixtureEnv(nil))
-		if len(report.Modes) == 0 {
-			t.Fatalf("%s declares no mode on its screen", kind)
-		}
-		for _, mode := range report.Modes {
-			if mode.Label == "" {
-				t.Fatalf("%s has a mode without label", kind)
-			}
-			for _, field := range mode.Fields {
-				if field.Label == "" {
-					t.Fatalf("%s has a field %q without label", kind, field.Key)
-				}
-			}
+		checkBuiltInScreenLabels(t, kind)
+	}
+}
+
+func checkBuiltInScreenLabels(t *testing.T, kind string) {
+	plugin, found := screenPlugin(kind)
+	if !found {
+		t.Fatalf("plugin %s is not compiled into the build", kind)
+	}
+	report := screenOf(clitext.NewMessages(), plugin, fixtureEnv(nil))
+	if len(report.Modes) == 0 {
+		t.Fatalf("%s declares no mode on its screen", kind)
+	}
+	for _, mode := range report.Modes {
+		checkScreenModeLabels(t, kind, mode)
+	}
+}
+
+func checkScreenModeLabels(t *testing.T, kind string, mode screenMode) {
+	if mode.Label == "" {
+		t.Fatalf("%s has a mode without label", kind)
+	}
+	for _, field := range mode.Fields {
+		if field.Label == "" {
+			t.Fatalf("%s has a field %q without label", kind, field.Key)
 		}
 	}
 }

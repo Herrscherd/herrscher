@@ -13,8 +13,8 @@ type settingValue func(env string) string
 
 type fieldValue func(field *contracts.SetupField) string
 
-func modeTexts(mode *contracts.SetupMode) (label, hint clitext.Key) {
-	label, hint = clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
+func modeTexts(mode *contracts.SetupMode) (clitext.Key, clitext.Key) {
+	label, hint := clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
 	if mode.Form == contracts.LoginKey && label == "" {
 		return clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
 	}

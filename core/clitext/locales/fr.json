@@ -3275,6 +3275,11 @@
     "other": "non connecté : lancez `{{.Command}}`, puis `herrscher models refresh`"
   },
   {
+    "id": "cli.host.models.signed_out_bare",
+    "description": "A host command names a vendor whose models need a login and that declares no login command",
+    "other": "non connecté : connectez-vous chez ce fournisseur, puis `herrscher models refresh`"
+  },
+  {
     "id": "cli.host.role.none",
     "description": "Reply of a host command, role none",
     "other": "aucun rôle n'est attribué : herrscher ne décide rien pour les humains, et les règles propres à chaque passerelle s'appliquent seules."

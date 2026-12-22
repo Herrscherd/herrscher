@@ -3275,6 +3275,11 @@
     "other": "not signed in: run `{{.Command}}`, then `herrscher models refresh`"
   },
   {
+    "id": "cli.host.models.signed_out_bare",
+    "description": "A host command names a vendor whose models need a login and that declares no login command",
+    "other": "not signed in: sign in with this vendor, then `herrscher models refresh`"
+  },
+  {
     "id": "cli.host.role.none",
     "description": "Reply of a host command, role none",
     "other": "nobody holds a role, so herrscher decides nothing about humans and each gateway's own rules stand alone."

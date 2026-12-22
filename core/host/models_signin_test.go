@@ -297,8 +297,9 @@ func TestAVendorWithoutADeclaredLoginIsNeverGivenACommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := answer.Text(clitext.NewMessages(), i18n.French); !strings.HasPrefix(got, "alpha") || strings.Contains(got, "`") {
-		t.Fatalf("refresh = %q, want a line without a login command", got)
+	const want = "alpha        non connecté : connectez-vous chez ce fournisseur, puis `herrscher models refresh`"
+	if got := answer.Text(clitext.NewMessages(), i18n.French); got != want {
+		t.Fatalf("refresh = %q, want %q", got, want)
 	}
 }
 

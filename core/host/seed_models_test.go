@@ -1,0 +1,56 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
+	t.Setenv(envModelsDiscover, "")
+	t.Setenv(EnvRoutePolicy, "")
+	t.Setenv("HERRSCHER_BACKEND", "")
+	model := nativeModel("a-1")
+	served := servingPlugin("alpha", model)
+	served.Backend = func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+		return nil, errBackendReached
+	}
+	registerPlugins(t, []contracts.Plugin{served})
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	store := state.NewState(statePath)
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: "alpha", ModelID: model.ID}, nil); err != nil {
+		t.Fatal(err)
+	}
+	messages := newHostMessages()
+	sessions := newSessionTable(messages, clitext.NewMessages(), nil, nil)
+	models := newModelDiscovery(messages, statePath)
+	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
+	layout := RuntimeLayout{}
+	reg := sessionLeafRegistry(t, seedLeaf(testLeafNames(t), sessions, store, layout, "", &coordinatorSlot{}, models, ledger))
+	paths := map[string]func() error{
+		"seed": func() error {
+			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, contracts.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
+			return err
+		},
+		"handoff brief": func() error {
+			_, err := sessionBrief(store, sessions, testLanguage(), layout, "", &coordinatorSlot{}, models, ledger)(t.Context(), "alpha")
+			return err
+		},
+	}
+	for name, run := range paths {
+		t.Run(name, func(t *testing.T) {
+			if err := run(); !errors.Is(err, errBackendReached) {
+				t.Fatalf("error = %v, want the backend to be built for the listed model", err)
+			}
+		})
+	}
+}

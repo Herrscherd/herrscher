@@ -176,7 +176,7 @@ func deskTools(t *testing.T, rig connRig) map[string]bool {
 func TestAProposalWritesNothingAndAsksTheOperatorNothing(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	id := proposeRevue(t, rig)
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a proposal asked the operator: %+v", pending)
 	}
 	if put, invites := remote.snapshot(); len(put) != 0 || invites != 0 {
@@ -337,7 +337,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 	if put, invites := remote.snapshot(); len(put) != 0 || invites != 0 {
 		t.Fatalf("a read-only device reached the remote: put %v, invites %d", put, invites)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a read-only device asked the operator: %+v", pending)
 	}
 	listed, err = operatorDispatch(t, rig, deskFamily, "proposals")
@@ -357,7 +357,7 @@ func TestAnOperationThatIsProposableCannotRunFromASessionButTheOperatorCan(t *te
 	case <-time.After(10 * time.Second):
 		t.Fatal("a session's put waited for an answer: the refusal must come before any question")
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a session's put asked the operator: %+v", pending)
 	}
 	if put, _ := remote.snapshot(); len(put) != 0 {
@@ -632,7 +632,7 @@ func TestAProposalTheSessionMayNotMakeIsRefusedWithoutAQuestion(t *testing.T) {
 			t.Fatalf("propose-put %s waited for an answer: the refusal must come before any question", instance)
 		}
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
 		t.Fatalf("a refused proposal asked the operator: %+v", pending)
 	}
 	if put, invites := remote.snapshot(); len(put) != 0 || invites != 0 {

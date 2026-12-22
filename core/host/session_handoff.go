@@ -107,10 +107,10 @@ func (l *handoffLimiter) forgetIdle(now time.Time) {
 
 type handoffBrief func(ctx context.Context, source string) (string, error)
 
-func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) handoffBrief {
+func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) handoffBrief {
 	return func(ctx context.Context, source string) (string, error) {
 		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefWait.String()}}
-		return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger)
+		return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
 	}
 }
 

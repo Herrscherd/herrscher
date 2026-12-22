@@ -1973,6 +1973,16 @@
     "other": "list the skills agents wrote for themselves, with their state, approval and last use"
   },
   {
+    "id": "cli.help.param.memory.list.limit",
+    "description": "Help of the --limit param of the command memory list",
+    "other": "max memories (default 50)"
+  },
+  {
+    "id": "cli.help.cmd.memory.list",
+    "description": "Help of the command memory list",
+    "other": "list the agent and project memories of the memory vault, as JSON: memories (id, scope, title or excerpt, last seen), total, and truncated when --limit cuts the list"
+  },
+  {
     "id": "cli.help.cmd.memory.search",
     "description": "Help of the command memory search",
     "other": "full-text search the memory vault; --raw also searches the raw per-turn transcript tier (G7)"
@@ -3365,9 +3375,9 @@
     "other": "never runs {{.Verbs}}"
   },
   {
-    "id": "cli.host.models.discovery_static",
-    "description": "Reply of a host command, models discovery static",
-    "other": "discovery failed, static catalog only"
+    "id": "cli.host.models.discovery_failed",
+    "description": "Reply of a host command, models discovery failed",
+    "other": "discovery failed, no model known yet"
   },
   {
     "id": "cli.host.memory.forgotten",
@@ -4546,7 +4556,7 @@
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
   },
   {
-    "id": "cli.help.cmd.session.set-title",
+    "id": "cli.help.cmd.session.set_title",
     "description": "Aide d'une commande de session (session set-title)",
     "other": "set the persistent title of a session, shown beside its name; an empty title clears it"
   },
@@ -8188,6 +8198,26 @@
     "other": "what a session does when the host is full: refuse (default) or wait"
   },
   {
+    "id": "cli.help.param.host.add.ephemeral",
+    "description": "Help of the --ephemeral param of the command host add",
+    "other": "whether the host is ephemeral: true or false"
+  },
+  {
+    "id": "cli.help.param.host.add.hourly_price",
+    "description": "Help of the --hourly-price param of the command host add",
+    "other": "what the host costs per hour, a plain decimal such as 0.0104, empty to clear"
+  },
+  {
+    "id": "cli.help.param.host.add.currency",
+    "description": "Help of the --currency param of the command host add",
+    "other": "three uppercase letters of the currency of the hourly price, such as EUR"
+  },
+  {
+    "id": "cli.help.param.host.add.start_at",
+    "description": "Help of the --start-at param of the command host add",
+    "other": "when the ephemeral host starts, as an RFC 3339 time, empty to clear; a past time is accepted, since the host may have started before it was added, and it is stored in UTC"
+  },
+  {
     "id": "cli.help.param.host.trust.host_key",
     "description": "Help of the --host-key param of the command host trust",
     "other": "the fingerprint shown by host trust, to pin it (SHA256:...)"
@@ -8213,6 +8243,26 @@
     "other": "what a session does when the host is full: refuse or wait"
   },
   {
+    "id": "cli.help.param.host.set.ephemeral",
+    "description": "Help of the --ephemeral param of the command host set",
+    "other": "whether the host is ephemeral: true or false"
+  },
+  {
+    "id": "cli.help.param.host.set.hourly_price",
+    "description": "Help of the --hourly-price param of the command host set",
+    "other": "what the host costs per hour, a plain decimal such as 0.0104, empty to clear"
+  },
+  {
+    "id": "cli.help.param.host.set.currency",
+    "description": "Help of the --currency param of the command host set",
+    "other": "three uppercase letters of the currency of the hourly price, such as EUR"
+  },
+  {
+    "id": "cli.help.param.host.set.start_at",
+    "description": "Help of the --start-at param of the command host set",
+    "other": "when the ephemeral host starts, as an RFC 3339 time, empty to clear; a past time is accepted, since the host may have started before it was added, and it is stored in UTC"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "the host cannot be reached over ssh"
@@ -8226,6 +8276,41 @@
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project and --allow-all-projects cannot be given together"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_needed",
+    "description": "Reply of host add or host set, the ephemeral fields given to a host that is not ephemeral",
+    "other": "--hourly-price and --start-at need an ephemeral host: pass --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_invalid",
+    "description": "Reply of host add or host set, the --ephemeral value is neither true nor false",
+    "other": "--ephemeral must be true or false"
+  },
+  {
+    "id": "cli.host.fault.currency_without_price",
+    "description": "Reply of host add or host set, --currency given with no hourly price to name it",
+    "other": "--currency needs an hourly price: pass --hourly-price with it"
+  },
+  {
+    "id": "cli.host.fault.price_amount",
+    "description": "Reply of host add or host set, an hourly price that is not a plain decimal",
+    "other": "hourly-price must be a plain decimal such as 0.0104, with no sign, exponent or comma"
+  },
+  {
+    "id": "cli.host.fault.price_currency",
+    "description": "Reply of host add or host set, a currency that is not three uppercase letters",
+    "other": "currency must be three uppercase letters such as EUR"
+  },
+  {
+    "id": "cli.host.fault.start_at_invalid",
+    "description": "Reply of host add or host set, the --start-at value is not an RFC 3339 time",
+    "other": "--start-at must be an RFC 3339 time, such as 2026-12-22T09:00:00Z"
+  },
+  {
+    "id": "cli.host.fault.ssh_target_dash",
+    "description": "Reply of host add, the ssh target starts with a dash",
+    "other": "the ssh target must not start with a dash, or ssh would read it as an option"
   },
   {
     "id": "cli.host.fault.key_format",
@@ -8275,7 +8360,32 @@
   {
     "id": "cli.host.approve.row",
     "description": "Row of the pending approvals listing: cli.host.approve.row",
-    "other": "- {{.ID}}  {{.Session}}  {{.Tool}}({{.Subject}})  waiting {{.Age}}"
+    "other": "- {{.ID}}  {{.Session}}  {{.Tool}}({{.Subject}})  waiting {{.Age}}  {{.Due}}  {{.Risk}}"
+  },
+  {
+    "id": "cli.host.approve.due",
+    "description": "Deadline of a pending approval in the approvals listing: cli.host.approve.due",
+    "other": "deadline {{.Deadline}}"
+  },
+  {
+    "id": "cli.host.approve.risk",
+    "description": "Risk of a pending approval in the approvals listing: cli.host.approve.risk",
+    "other": "risk {{.Level}}"
+  },
+  {
+    "id": "cli.host.risk.low",
+    "description": "Word for the low risk rating of a pending approval: cli.host.risk.low",
+    "other": "low"
+  },
+  {
+    "id": "cli.host.risk.medium",
+    "description": "Word for the medium risk rating of a pending approval: cli.host.risk.medium",
+    "other": "medium"
+  },
+  {
+    "id": "cli.host.risk.high",
+    "description": "Word for the high risk rating of a pending approval: cli.host.risk.high",
+    "other": "high"
   },
   {
     "id": "cli.host.list.row",

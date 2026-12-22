@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -47,11 +46,8 @@ func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testi
 
 func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha"})
-	cmd := mustCmd(sessionLangVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English)))
-	in := contracts.Input{Args: map[string]string{paramName: "alpha", paramLang: "fr"}}
-	if _, err := cmd.Run(context.Background(), in); err != nil {
-		t.Fatalf("session lang alpha fr: %v", err)
-	}
+	reg := sessionLeafRegistry(t, sessionLangLeaf(testLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
+	runSessionLeaf(t, reg, "lang", contracts.Input{Args: map[string]string{paramName: "alpha", paramLang: "fr"}})
 	if sess, _ := st.FindSession("alpha"); sess.Language != "fr" {
 		t.Fatalf("stored language = %q after the command, want fr", sess.Language)
 	}

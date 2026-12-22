@@ -15,56 +15,37 @@ type CatalogEntry struct {
 	contracts.ModelSpec
 
 	Vendor string
-	Source string
+	rates  modelRates
 }
 
-// Catalog aggregates the Models of every registered backend and applies the
-// route policy. The aggregation works off the Manifests, so it never
-// instantiates a single backend, which is what lets the app populate its
-// selector before any session exists.
+// Catalog lists the models the registered backends were last found to serve,
+// under the route policy and without the hidden ones. It reads the given
+// sources only and never instantiates a backend, which is what lets the app
+// populate its selector before any session exists.
 //
-// An inconsistent catalog (empty ID, duplicate within one backend, duplicate
-// across two backends) is an error, not a warning: the daemon must refuse to
-// start rather than silently serve a wrong selector.
-func Catalog(plugins []contracts.Plugin, policy contracts.RoutePolicy) ([]CatalogEntry, error) {
-	return CatalogWith(plugins, policy, Sources{})
+// No model is written in the code, so a wrong answer of one vendor never stops
+// the daemon: an invalid list is discarded, and an ID two backends serve goes
+// to the first registered one.
+func Catalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []CatalogEntry {
+	return withoutHidden(buildCatalog(plugins, policy, sources, contracts.SelectableModels), sources.hidden)
 }
 
-// CatalogWith is Catalog with the discovered models and the hidden IDs of the given sources applied.
-func CatalogWith(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) ([]CatalogEntry, error) {
-	entries, err := buildCatalog(plugins, policy, sources, contracts.SelectableModels)
-	if err != nil {
-		return nil, err
-	}
-	return withoutHidden(entries, sources.hidden), nil
-}
-
-// CatalogAll is CatalogWith that keeps the hidden models, each marked Hidden, since they still resolve.
-func CatalogAll(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) ([]CatalogEntry, error) {
+// CatalogAll is Catalog that keeps the hidden models, each marked Hidden, since they still resolve.
+func CatalogAll(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []CatalogEntry {
 	return buildCatalog(plugins, policy, sources, contracts.FilterModels)
 }
 
 type modelView func(models []contracts.ModelSpec, policy contracts.RoutePolicy) []contracts.ModelSpec
 
-func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, view modelView) ([]CatalogEntry, error) {
+func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, view modelView) []CatalogEntry {
 	owner := make(map[string]string)
-	for idx := range plugins {
-		plugin := &plugins[idx]
-		kind := plugin.Manifest.Kind
-		if err := contracts.ValidateModels(kind, plugin.Manifest.Models); err != nil {
-			return nil, err
-		}
-		if err := claimModelIDs(owner, kind, plugin.Manifest.Models); err != nil {
-			return nil, err
-		}
-	}
 	out := []CatalogEntry{}
 	for idx := range plugins {
-		plugin := &plugins[idx]
-		kind := plugin.Manifest.Kind
-		static := plugin.Manifest.Models
-		merged := mergedModels(kind, static, sources.discovered, owner, sources.notices)
-		out = append(out, offeredEntries(kind, static, merged, policy, view, sources.hidden)...)
+		kind := plugins[idx].Manifest.Kind
+		offered := view(servedModels(kind, policy, sources, owner), policy)
+		for position := range offered {
+			out = append(out, sources.entryOf(kind, offered[position]))
+		}
 	}
 	sort.SliceStable(out, func(left, right int) bool {
 		if out[left].Vendor != out[right].Vendor {
@@ -72,37 +53,26 @@ func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sour
 		}
 		return out[left].ID < out[right].ID
 	})
-	return out, nil
+	return out
 }
 
-func claimModelIDs(owner map[string]string, kind string, models []contracts.ModelSpec) error {
-	for idx := range models {
-		modelID := models[idx].ID
-		if prev, clash := owner[modelID]; clash {
-			return &duplicateModelError{ID: modelID, First: prev, Second: kind}
-		}
-		owner[modelID] = kind
+func (s Sources) entryOf(kind string, model contracts.ModelSpec) CatalogEntry {
+	entry := CatalogEntry{Vendor: kind, ModelSpec: model}
+	entry.Hidden = model.Hidden || s.hidden[model.ID]
+	listed, ok := s.prices.Lookup(model.ID)
+	if !ok {
+		listed, ok = s.prices.Lookup(model.Arg)
 	}
-	return nil
-}
-
-func offeredEntries(kind string, static, merged []contracts.ModelSpec, policy contracts.RoutePolicy, view modelView, envHidden map[string]bool) []CatalogEntry {
-	staticIDs := make(map[string]bool, len(static))
-	for idx := range static {
-		staticIDs[static[idx].ID] = true
+	if !ok {
+		return entry
 	}
-	var entries []CatalogEntry
-	offered := view(merged, policy)
-	for idx := range offered {
-		model := &offered[idx]
-		source := sourceDiscovered
-		if staticIDs[model.ID] {
-			source = sourceCatalog
-		}
-		model.Hidden = model.Hidden || envHidden[model.ID]
-		entries = append(entries, CatalogEntry{Vendor: kind, ModelSpec: *model, Source: source})
+	if entry.ContextWindow == 0 {
+		entry.ContextWindow = listed.Window
 	}
-	return entries
+	if model.Route != contracts.RouteGateway {
+		entry.rates = ratesPerUnit(listed)
+	}
+	return entry
 }
 
 func withoutHidden(entries []CatalogEntry, hidden map[string]bool) []CatalogEntry {
@@ -119,12 +89,7 @@ func withoutHidden(entries []CatalogEntry, hidden map[string]bool) []CatalogEntr
 // policy. A model the policy excludes is NOT FOUND, not merely hidden: a
 // persisted session naming it fails to resume, which is the intended
 // behavior when a public build inherits internal state.
-func LookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, modelID string) (CatalogEntry, error) {
-	return LookupModelWith(plugins, policy, Sources{}, modelID)
-}
-
-// LookupModelWith is LookupModel over the catalog with the given sources applied.
-func LookupModelWith(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (CatalogEntry, error) {
+func LookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (CatalogEntry, error) {
 	entry, err := lookupModel(plugins, policy, sources, modelID)
 	if err != nil {
 		return CatalogEntry{}, err
@@ -136,10 +101,10 @@ func LookupModelWith(plugins []contracts.Plugin, policy contracts.RoutePolicy, s
 }
 
 func lookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (CatalogEntry, error) {
-	entries, err := buildCatalog(plugins, policy, sources, contracts.FilterModels)
-	if err != nil {
-		return CatalogEntry{}, err
-	}
+	return findModel(CatalogAll(plugins, policy, sources), policy, modelID)
+}
+
+func findModel(entries []CatalogEntry, policy contracts.RoutePolicy, modelID string) (CatalogEntry, error) {
 	for idx := range entries {
 		if entries[idx].ID == modelID {
 			return entries[idx], nil
@@ -176,39 +141,29 @@ func ResolvePolicy(getenv func(string) string) contracts.RoutePolicy {
 	return contracts.PolicyAll
 }
 
-func mergedModels(kind string, static []contracts.ModelSpec, discovered discoveryCache, owner map[string]string, notices *clashNotices) []contracts.ModelSpec {
-	cached := unclaimedBy(kind, discovered.modelsOf(kind), owner, notices)
-	if len(cached) == 0 {
-		return static
-	}
-	merged, err := contracts.MergeDiscovered(kind, static, cached)
+func servedModels(kind string, policy contracts.RoutePolicy, sources Sources, owner map[string]string) []contracts.ModelSpec {
+	models, err := contracts.PrepareDiscovered(kind, sources.discovered.modelsOf(kind))
 	if err != nil {
-		slog.Warn("cached models rejected, using the static catalog", "vendor", kind, "err", err)
-		return static
+		if sources.notices.first(err.Error()) {
+			slog.Warn("cached models rejected", "vendor", kind, "err", err)
+		}
+		return nil
 	}
-	claimDiscoveredIDs(owner, kind, merged)
-	return merged
+	return claimModels(kind, contracts.FilterModels(models, policy), owner, sources.notices)
 }
 
-func unclaimedBy(kind string, models []contracts.ModelSpec, owner map[string]string, notices *clashNotices) []contracts.ModelSpec {
+func claimModels(kind string, models []contracts.ModelSpec, owner map[string]string, notices *onceNotices) []contracts.ModelSpec {
 	kept := make([]contracts.ModelSpec, 0, len(models))
 	for idx := range models {
 		model := models[idx]
-		if other, taken := owner[model.ID]; taken && other != kind {
-			if notices.first(model.ID) {
+		if other, taken := owner[model.ID]; taken {
+			if notices.first(kind + " " + model.ID) {
 				slog.Warn("discovered model ID is served by another backend, discarded", "vendor", kind, "model", model.ID, "owner", other)
 			}
 			continue
 		}
+		owner[model.ID] = kind
 		kept = append(kept, model)
 	}
 	return kept
-}
-
-func claimDiscoveredIDs(owner map[string]string, kind string, models []contracts.ModelSpec) {
-	for idx := range models {
-		if _, taken := owner[models[idx].ID]; !taken {
-			owner[models[idx].ID] = kind
-		}
-	}
 }

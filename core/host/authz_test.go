@@ -265,7 +265,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 		default:
 			t.Fatal("a session asked the operator about another person's session")
 		}
-		if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+		if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
 			t.Fatalf("another person's session put %d approval(s) to the operator", len(pending))
 		}
 	})

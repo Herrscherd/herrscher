@@ -29,9 +29,6 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	if ok, _ := Decide(req(p, "session", "send"), Human(RoleViewer)); ok {
 		t.Fatal("viewer must not run session send")
 	}
-	if ok, _ := Decide(req(p, "session", "set-title"), Human(RoleViewer)); ok {
-		t.Fatal("viewer must not title a session")
-	}
 }
 
 func TestAgentAttachesOnlyItsOwnSession(t *testing.T) {
@@ -74,7 +71,8 @@ func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	p := SessionPrincipal("revue")
 	allowed := [][]string{
-		{"session", "set-title"},
+		{"session", "list"},
+		{"session", "info"},
 	}
 	for _, path := range allowed {
 		if ok, why := Decide(req(p, path...), Agent()); !ok {
@@ -88,7 +86,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"session", "close"},
 		{"session", "archive"},
 		{"session", "switch"},
-		{"session", "set-compact"},
 	}
 	for _, path := range refused {
 		if ok, _ := Decide(req(p, path...), Agent()); ok {
@@ -120,15 +117,15 @@ func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
 
 func TestScopeBindsSessionsToTheirOwnSubtree(t *testing.T) {
 	p := SessionPrincipal("revue")
-	own := Request{Principal: p, Path: []string{"session", "set-title"}, Subject: Subject{Session: "revue", InSubtree: true}}
+	own := Request{Principal: p, Path: []string{"session", "info"}, Subject: Subject{Session: "revue", InSubtree: true}}
 	if ok, why := Decide(own, Agent()); !ok {
 		t.Fatalf("a session must reach itself: %+v", why)
 	}
-	child := Request{Principal: p, Path: []string{"session", "set-title"}, Subject: Subject{Session: "revue-worker", InSubtree: true}}
+	child := Request{Principal: p, Path: []string{"session", "info"}, Subject: Subject{Session: "revue-worker", InSubtree: true}}
 	if ok, why := Decide(child, Agent()); !ok {
 		t.Fatalf("a session must reach a session it delegated: %+v", why)
 	}
-	cousin := Request{Principal: p, Path: []string{"session", "set-title"}, Subject: Subject{Session: "release", InSubtree: false}}
+	cousin := Request{Principal: p, Path: []string{"session", "info"}, Subject: Subject{Session: "release", InSubtree: false}}
 	ok, why := Decide(cousin, Agent())
 	if ok {
 		t.Fatal("a session must not drive a session outside its subtree")
@@ -212,7 +209,6 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 	}{
 		{[]string{"session", "list"}, runs, runs, Rule{}},
 		{[]string{"session", "create"}, asks, asks, Rule{}},
-		{[]string{"session", "set-budget"}, asks, runs, Rule{}},
 		{[]string{"session", "info"}, runs, runs, Rule{}},
 		{[]string{"session", "switch"}, asks, runs, Rule{}},
 		{[]string{"acme", "leaf"}, never, never, Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}},
@@ -338,9 +334,9 @@ func TestALifecycleVerbThatNamesNoSessionIsRefusedOutright(t *testing.T) {
 	}
 }
 
-func TestResumeSwitchSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.T) {
+func TestResumeSwitchAndSendStayOutOfReachOutsideTheSubtree(t *testing.T) {
 	for _, role := range []Holder{Agent(), Steward()} {
-		for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}, {"session", "set-budget"}, {"session", "send"}} {
+		for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}, {"session", "send"}} {
 			request := Request{Principal: SessionPrincipal("revue"), Path: path, Subject: Subject{Session: "release"}}
 			if ok, _ := Decide(request, role); ok {
 				t.Fatalf("%s ran %v outside its subtree", role, path)
@@ -352,8 +348,8 @@ func TestResumeSwitchSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.
 	}
 }
 
-func TestResumeSwitchAndSetBudgetInItsOwnSubtreeStayPutToTheOperatorForAnAgent(t *testing.T) {
-	for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}, {"session", "set-budget"}} {
+func TestResumeAndSwitchInItsOwnSubtreeStayPutToTheOperatorForAnAgent(t *testing.T) {
+	for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}} {
 		request := Request{Principal: SessionPrincipal("revue"), Path: path, Subject: Subject{Session: "revue", InSubtree: true}}
 		if ok, _ := Decide(request, Agent()); ok {
 			t.Fatalf("an agent ran %v on its own session", path)
@@ -470,7 +466,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"memory restore",
-		"session close", "session archive", "session interrupt", "session set-title",
+		"session close", "session archive", "session interrupt",
 		"session open-project",
 	}
 	def, _ := definitionOf(Agent())

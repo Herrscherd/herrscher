@@ -48,7 +48,7 @@ func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the never rule went to the operator in bypass instead of being enforced")
 	}
-	if n := len(pendingApprovals(approvalTab)); n != 0 {
+	if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
 		t.Fatalf("%d approvals pending, want none", n)
 	}
 }

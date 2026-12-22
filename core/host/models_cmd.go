@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 
@@ -28,7 +28,6 @@ type modelJSON struct {
 	ContextWindow   int      `json:"contextWindow"`
 	Hidden          bool     `json:"hidden"`
 	Vendor          string   `json:"vendor"`
-	Source          string   `json:"source"`
 }
 
 func modelsListJSON(entries []CatalogEntry) (string, error) {
@@ -41,10 +40,10 @@ func modelsListJSON(entries []CatalogEntry) (string, error) {
 		}
 		models = append(models, modelJSON{
 			ID: entry.ID, Label: entry.Label, Efforts: efforts,
-			Route: string(entry.Route), InputPrice: entry.InputPrice,
-			OutputPrice: entry.OutputPrice, CacheReadPrice: entry.CacheReadPrice, CacheWritePrice: entry.CacheWritePrice,
+			Route: string(entry.Route), InputPrice: entry.rates.input,
+			OutputPrice: entry.rates.output, CacheReadPrice: entry.rates.cacheRead, CacheWritePrice: entry.rates.cacheWrite,
 			ContextWindow: entry.ContextWindow, Hidden: entry.Hidden,
-			Vendor: entry.Vendor, Source: entry.Source,
+			Vendor: entry.Vendor,
 		})
 	}
 	payload, err := json.Marshal(struct {
@@ -63,7 +62,7 @@ func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries [
 	var builder strings.Builder
 	for idx := range entries {
 		entry := &entries[idx]
-		fmt.Fprintf(&builder, "%-32s %-24s %-8s %-10s %s\n", entry.ID, entry.Label, entry.Route, entry.Source, entry.Vendor)
+		fmt.Fprintf(&builder, "%-32s %-24s %-8s %s\n", entry.ID, entry.Label, entry.Route, entry.Vendor)
 		if entry.Hidden {
 			builder.WriteString(replyText(cliMessages, lang).Text(clitext.HostModelsHidden, nil) + "\n")
 		}
@@ -89,15 +88,15 @@ func outcomeSummary(cliMessages *clitext.Messages, lang i18n.Language, outcome d
 	case outcome.Kept:
 		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	default:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryStatic, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
+		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryFailed, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	}
 }
 
-func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) ([]CatalogEntry, error) {
+func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []CatalogEntry {
 	if all {
 		return CatalogAll(plugins, policy, sources)
 	}
-	return CatalogWith(plugins, policy, sources)
+	return Catalog(plugins, policy, sources)
 }
 
 func modelDiscoveryFor(messages *hostMessages, input contracts.Input) *ModelDiscovery {
@@ -109,16 +108,12 @@ func modelDiscoveryFor(messages *hostMessages, input contracts.Input) *ModelDisc
 }
 
 func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, plugins []contracts.Plugin, models *ModelDiscovery) (string, error) {
-	path := models.cachePath()
-	cache, err := loadDiscoveryCache(models.messages, path)
+	if err := models.prices.Refresh(ctx); err != nil {
+		slog.Warn("price list not refreshed", "err", err)
+	}
+	outcomes, err := models.refresh(ctx, plugins, true)
 	if err != nil {
 		return "", err
-	}
-	next, outcomes := refreshDiscovery(ctx, plugins, cache, resolveDiscoverySettings(), time.Now(), true)
-	if anyRefreshed(outcomes) {
-		if err := persistRefreshed(ctx, models.messages, path, next, outcomes); err != nil {
-			return "", err
-		}
 	}
 	return modelsRefreshText(cliMessages, lang, outcomes), nil
 }
@@ -137,10 +132,7 @@ func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 	node := contracts.Family(
 		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,
 		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			entries, err := listCatalog(input.Bool(modelsParamAll), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
-			if err != nil {
-				return contracts.Result{}, err
-			}
+			entries := listCatalog(input.Bool(modelsParamAll), contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources())
 			if input.JSON {
 				return cli.Data(modelsListJSON(entries))
 			}

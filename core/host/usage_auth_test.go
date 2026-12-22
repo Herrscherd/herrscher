@@ -26,7 +26,7 @@ func TestAuthModeOfAKindWithoutTokenIsSubscription(t *testing.T) {
 }
 
 func TestLimitTargetCarriesTheAuthModeWithoutCredential(t *testing.T) {
-	target := limitTarget(testBackendPlugin(backendfixture.Kind), "", false, envGetter(map[string]string{backendfixture.TokenEnv: "sk-secret"}))
+	target := limitTarget(testBackendPlugin(backendfixture.Kind), "", false, envGetter(map[string]string{backendfixture.TokenEnv: "sk-secret"}), nil)
 	if target.Auth != usage.AuthKey {
 		t.Fatalf("limitTarget Auth = %v, want key", target.Auth)
 	}

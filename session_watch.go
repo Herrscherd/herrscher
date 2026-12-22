@@ -328,6 +328,9 @@ func (p *watchView) render(event *host.DaemonEvent) error {
 		}
 		return p.line(clitext.SessionWatchSubagent, clitext.Params{clitext.ParamName: event.Subagent.Name, clitext.ParamState: event.Subagent.State})
 	case eventwire.EventNotice, eventwire.EventProject:
+		if event.Notice == nil {
+			return nil
+		}
 		return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: clitext.RenderNotice(p.lang, *event.Notice)})
 	case eventwire.EventBackendNotice:
 		return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: event.Text})

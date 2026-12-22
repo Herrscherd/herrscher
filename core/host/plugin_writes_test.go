@@ -52,7 +52,7 @@ func TestUnderAllowAPluginWriteRunsWithoutAQuestion(t *testing.T) {
 	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post = %q, %v", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 || verbs.posts.Load() != 1 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
 		t.Fatalf("pending %+v, posts %d, want the post run at once", pending, verbs.posts.Load())
 	}
 }
@@ -140,7 +140,7 @@ func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
 	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post under a rule = %q, %v", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals); len(pending) != 0 || verbs.posts.Load() != 1 {
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
 		t.Fatalf("pending %+v, posts %d, want the rule to let it through unasked", pending, verbs.posts.Load())
 	}
 }

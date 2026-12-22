@@ -212,7 +212,7 @@ func DeclareWithLimits(registry *contracts.Registry, limits contracts.LimitReade
 	registry.Register(plugin(limits, nil, nil))
 }
 
-// DeclareWith registers the testbackend fixture declaration with the given models, its backend built by build.
+// DeclareWith registers the testbackend fixture declaration, whose discovery answers the given models, its backend built by build.
 func DeclareWith(registry *contracts.Registry, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (contracts.Backend, error)) {
 	registry.Register(plugin(nil, models, build))
 }
@@ -231,11 +231,13 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Kind:         Kind,
 			Category:     contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool},
-			Models:       models,
 			Config:       []contracts.Setting{{Key: "cmd", Default: Kind}},
 		},
 		Backend: build,
-		Limits:  limits,
+		Discover: func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+			return models, nil
+		},
+		Limits: limits,
 		Declaration: &contracts.BackendDeclaration{
 			Login:         contracts.LoginDeclaration{Command: []string{Kind, "login"}, Form: contracts.LoginBrowser},
 			Status:        []string{Kind, "status"},

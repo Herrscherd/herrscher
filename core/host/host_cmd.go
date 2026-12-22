@@ -32,6 +32,7 @@ const (
 
 type addOutcome struct {
 	cli.Steps
+
 	Host        string `json:"host"`
 	Registered  bool   `json:"registered"`
 	SSH         string `json:"ssh"`

@@ -119,14 +119,16 @@ func (st Step) row(messages *clitext.Messages, lang i18n.Language) (string, erro
 	return messages.Text(lang, clitext.StepRow, clitext.Params{clitext.ParamStep: label, clitext.ParamState: state})
 }
 
-var stateKeys = map[StepState]clitext.Key{
-	StepDone:    clitext.StepStateDone,
-	StepFailed:  clitext.StepStateFailed,
-	StepSkipped: clitext.StepStateSkipped,
-}
-
 func stateKey(state StepState) clitext.Key {
-	return stateKeys[state]
+	switch state {
+	case StepDone:
+		return clitext.StepStateDone
+	case StepFailed:
+		return clitext.StepStateFailed
+	case StepSkipped:
+		return clitext.StepStateSkipped
+	}
+	return ""
 }
 
 func argValues(args []contracts.Arg) map[string]any {

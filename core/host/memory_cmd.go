@@ -650,8 +650,8 @@ func memoryTitleOf(node contracts.Node) string {
 	var excerpt strings.Builder
 	runes := 0
 	pendingSpace := false
-	for _, r := range node.Body {
-		if unicode.IsSpace(r) {
+	for _, character := range node.Body {
+		if unicode.IsSpace(character) {
 			pendingSpace = runes > 0
 			continue
 		}
@@ -666,7 +666,7 @@ func memoryTitleOf(node contracts.Node) string {
 		if runes == memoryExcerptRunes {
 			break
 		}
-		excerpt.WriteRune(r)
+		excerpt.WriteRune(character)
 		runes++
 	}
 	return excerpt.String()

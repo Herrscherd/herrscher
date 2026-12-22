@@ -114,29 +114,39 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 	outcome.passed(addStepValidate)
 	outcome.passed(addStepReach)
 	outcome.passed(addStepKey)
-	outcome.Status = addStatusKeyWait
 	body, err := outcome.json()
 	if err != nil {
 		t.Fatal(err)
 	}
 	var decoded struct {
-		Status string `json:"status"`
-		Steps  []struct {
-			Step   string `json:"step"`
-			Status string `json:"status"`
+		Registered bool `json:"registered"`
+		Steps      []struct {
+			Step string `json:"step"`
+			Done bool   `json:"done"`
 		} `json:"steps"`
 	}
 	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"validate", "reach", "key", "provision", "register"}
-	wantStatus := []string{"ok", "ok", "ok", "pending", "pending"}
-	if decoded.Status != addStatusKeyWait || len(decoded.Steps) != len(want) {
-		t.Fatalf("the outcome must carry its status and all steps, got %+v", decoded)
+	wantDone := []bool{true, true, true, false, false}
+	if decoded.Registered || len(decoded.Steps) != len(want) {
+		t.Fatalf("the outcome must carry its registration and all steps, got %+v", decoded)
 	}
 	for idx := range want {
-		if decoded.Steps[idx].Step != want[idx] || decoded.Steps[idx].Status != wantStatus[idx] {
-			t.Fatalf("step %d must be %s %s, got %+v", idx, want[idx], wantStatus[idx], decoded.Steps[idx])
+		if decoded.Steps[idx].Step != want[idx] || decoded.Steps[idx].Done != wantDone[idx] {
+			t.Fatalf("step %d must be %s done=%v, got %+v", idx, want[idx], wantDone[idx], decoded.Steps[idx])
 		}
+	}
+}
+
+func TestApplySettingsEmptyStartAtClearsIt(t *testing.T) {
+	startAt := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	host := state.Host{Ephemeral: true, StartAt: &startAt}
+	if err := applySettings(&host, contracts.Input{Args: map[string]string{paramStartAt: ""}}); err != nil {
+		t.Fatal(err)
+	}
+	if host.StartAt != nil {
+		t.Fatalf("an empty start time must clear it, got %v", host.StartAt)
 	}
 }

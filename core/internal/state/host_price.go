@@ -6,12 +6,14 @@ import (
 )
 
 var (
-	ErrPriceAmount   = errors.New("hourly price must be a plain decimal such as 0.0104")
+	// ErrPriceAmount names an hourly price that is not a plain decimal.
+	ErrPriceAmount = errors.New("hourly price must be a plain decimal such as 0.0104")
+	// ErrPriceCurrency names a currency that is not an ISO 4217 code.
 	ErrPriceCurrency = errors.New("currency must be an ISO 4217 code such as EUR")
 )
 
 var (
-	priceAmountPattern   = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]+)?$`)
+	priceAmountPattern   = regexp.MustCompile(`^(0|[1-9]\d*)(\.\d+)?$`)
 	priceCurrencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 

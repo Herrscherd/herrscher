@@ -7,29 +7,29 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-type fieldRefusal struct {
+type fieldRefusalError struct {
 	field string
 	value string
 	cause error
 }
 
-func (e fieldRefusal) Error() string { return e.cause.Error() }
+func (e fieldRefusalError) Error() string { return e.cause.Error() }
 
-func (e fieldRefusal) Unwrap() error { return e.cause }
+func (e fieldRefusalError) Unwrap() error { return e.cause }
 
-type unreachableRefusal struct {
+type unreachableRefusalError struct {
 	cause error
 }
 
-func (e unreachableRefusal) Error() string { return e.cause.Error() }
+func (e unreachableRefusalError) Error() string { return e.cause.Error() }
 
-func (e unreachableRefusal) Unwrap() error { return e.cause }
+func (e unreachableRefusalError) Unwrap() error { return e.cause }
 
-func (e unreachableRefusal) Notice() contracts.Notice {
+func (e unreachableRefusalError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeHealthUnreachable, Args: []contracts.Arg{contracts.Text("Reason", e.cause.Error())}}
 }
 
-func (e fieldRefusal) Notice() contracts.Notice {
+func (e fieldRefusalError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeInvalidValue, Args: []contracts.Arg{contracts.Text("Field", e.field), contracts.Text("Value", e.value)}}
 }
 

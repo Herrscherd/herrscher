@@ -29,23 +29,20 @@ const (
 	addStepKey       addStepName = "key"
 	addStepProvision addStepName = "provision"
 	addStepRegister  addStepName = "register"
-
-	addStepOK        = "ok"
-	addStepPending   = "pending"
-	addStatusKeyWait = "key_to_confirm"
-	addStatusDone    = "registered"
 )
 
-var addStepOrder = []addStepName{addStepValidate, addStepReach, addStepKey, addStepProvision, addStepRegister}
+func addStepNames() []addStepName {
+	return []addStepName{addStepValidate, addStepReach, addStepKey, addStepProvision, addStepRegister}
+}
 
 type addStep struct {
-	Step   addStepName `json:"step"`
-	Status string      `json:"status"`
+	Step addStepName `json:"step"`
+	Done bool        `json:"done"`
 }
 
 type addOutcome struct {
 	Host        string    `json:"host"`
-	Status      string    `json:"status"`
+	Registered  bool      `json:"registered"`
 	SSH         string    `json:"ssh"`
 	Fingerprint string    `json:"fingerprint,omitempty"`
 	Version     string    `json:"version,omitempty"`
@@ -56,17 +53,18 @@ type addOutcome struct {
 }
 
 func newAddOutcome(host state.Host) addOutcome {
-	steps := make([]addStep, 0, len(addStepOrder))
-	for _, name := range addStepOrder {
-		steps = append(steps, addStep{Step: name, Status: addStepPending})
+	names := addStepNames()
+	steps := make([]addStep, 0, len(names))
+	for _, name := range names {
+		steps = append(steps, addStep{Step: name})
 	}
 	return addOutcome{Host: host.Name, SSH: host.SSH, Steps: steps}
 }
 
-func (o *addOutcome) passed(name addStepName) {
+func (o addOutcome) passed(name addStepName) {
 	for idx := range o.Steps {
 		if o.Steps[idx].Step == name {
-			o.Steps[idx].Status = addStepOK
+			o.Steps[idx].Done = true
 		}
 	}
 }
@@ -77,7 +75,7 @@ func (o addOutcome) json() (string, error) {
 }
 
 func (o addOutcome) render(cliMessages *clitext.Messages, lang i18n.Language) string {
-	if o.Status == addStatusKeyWait {
+	if !o.Registered {
 		return presentedKey(cliMessages, lang, o.Host, o.key)
 	}
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", o.Host, o.SSH, o.GOOS, o.GOARCH, o.Version)
@@ -93,7 +91,7 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 		return addOutcome{}, err
 	}
 	if !projectsDeclared(input) {
-		return addOutcome{}, fieldRefusal{field: paramAllowProject, cause: errProjectsRequired}
+		return addOutcome{}, fieldRefusalError{field: paramAllowProject, cause: errProjectsRequired}
 	}
 	if err := applySettings(&host, input); err != nil {
 		return addOutcome{}, err
@@ -102,7 +100,7 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	outcome.passed(addStepValidate)
 	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 	if err != nil {
-		return addOutcome{}, unreachableRefusal{cause: err}
+		return addOutcome{}, unreachableRefusalError{cause: err}
 	}
 	if strengthErr := runner.CheckHostKeyStrength(ctx, key); strengthErr != nil {
 		return addOutcome{}, strengthErr
@@ -112,11 +110,10 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	outcome.Fingerprint, outcome.key = key.Fingerprint, key
 	given := strings.TrimSpace(input.Get(paramHostKey))
 	if given == "" {
-		outcome.Status = addStatusKeyWait
 		return outcome, nil
 	}
 	if keyErr := checkGivenKey(given, key); keyErr != nil {
-		return addOutcome{}, fieldRefusal{field: paramHostKey, value: given, cause: keyErr}
+		return addOutcome{}, fieldRefusalError{field: paramHostKey, value: given, cause: keyErr}
 	}
 	final := hostState.KnownHostsFile(host.Name)
 	staged, err := runner.StagePinHostKey(final, key)
@@ -140,7 +137,7 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 		return addOutcome{}, err
 	}
 	outcome.passed(addStepRegister)
-	outcome.Status, outcome.Version, outcome.GOOS, outcome.GOARCH = addStatusDone, provisioned.Version, provisioned.GOOS, provisioned.GOARCH
+	outcome.Registered, outcome.Version, outcome.GOOS, outcome.GOARCH = true, provisioned.Version, provisioned.GOOS, provisioned.GOARCH
 	return outcome, nil
 }
 

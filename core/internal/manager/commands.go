@@ -78,23 +78,6 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("name", clitext.CmdParamSessionName, true).
 		Param("to", clitext.CmdParamSessionRenameTo, true).
 		Do(h.sessionRenameRun))
-	decls.Add(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionList).
-		Do(h.sessionListRun))
-	decls.Add(contracts.New("session", "who").Reads().
-		Help(clitext.CmdHelpSessionWho).
-		Param("name", clitext.CmdParamSessionName, true).
-		Do(h.sessionWhoRun))
-	decls.Add(contracts.New("session", "log").Reads().
-		Help(clitext.CmdHelpSessionLog).
-		Param("name", clitext.CmdParamSessionName, true).
-		Param("limit", clitext.CmdParamSessionLogLimit, false).
-		Do(h.sessionLogRun))
-	decls.Add(contracts.New("session", "history").Reads().
-		Help(clitext.CmdHelpSessionHistory).
-		Param("name", clitext.CmdParamSessionName, true).
-		Param("since", clitext.CmdParamSessionHistorySince, false).
-		Do(h.sessionHistoryRun))
 	decls.Add(contracts.New("session", "resume").Bound(HostRoomWait+supervisorGrace).
 		Access("session", contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionResume).
@@ -125,9 +108,5 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("name", clitext.CmdParamSessionName, true).
 		Param("mode", clitext.CmdParamSessionSetModeMode, true).
 		Do(h.sessionSetModeRun))
-	decls.Add(contracts.New("session", "get-mode").Reads().
-		Help(clitext.CmdHelpSessionGetMode).
-		Param("name", clitext.CmdParamSessionName, true).
-		Do(h.sessionGetModeRun))
 	return decls.Result()
 }

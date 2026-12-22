@@ -235,9 +235,9 @@ func TestDispatchGlobalJSONFlag(t *testing.T) {
 func TestHelpRendersSortedUsage(t *testing.T) {
 	r := build(
 		t,
-		mustCmd(contracts.New("set", "home").Help(string(clitext.CmdHelpSessionAccounts)).Param("channel", "", true).
+		mustCmd(contracts.New("set", "home").Help(string(clitext.CmdHelpSessionWatch)).Param("channel", "", true).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
-		mustCmd(contracts.New("session", "list").Help(string(clitext.CmdHelpSessionAccounts)).
+		mustCmd(contracts.New("session", "list").Help(string(clitext.CmdHelpSessionWatch)).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
 	)
 	h := mustHelp(t, r, i18n.English)
@@ -295,9 +295,9 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 		}
 	}
 	okRun := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	must(r.Add(mustCmd(contracts.New("zulu").Help(string(clitext.CmdHelpSessionAccounts)).Do(okRun))))
+	must(r.Add(mustCmd(contracts.New("zulu").Help(string(clitext.CmdHelpSessionWatch)).Do(okRun))))
 	must(r.Add(mustCmd(contracts.New("alpha", "one").
-		Help(string(clitext.CmdHelpSessionAccounts)).
+		Help(string(clitext.CmdHelpSessionWatch)).
 		Param("name", "", true).
 		Do(okRun))))
 
@@ -308,7 +308,7 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 	if got := strings.Join(specs[0].Path, " "); got != "alpha one" {
 		t.Fatalf("first spec = %q, want the alphabetical one", got)
 	}
-	if specs[0].Help != mustText(t, clitext.CmdHelpSessionAccounts) || len(specs[0].Params) != 1 || specs[0].Params[0].Name != "name" {
+	if specs[0].Help != mustText(t, clitext.CmdHelpSessionWatch) || len(specs[0].Params) != 1 || specs[0].Params[0].Name != "name" {
 		t.Fatalf("spec dropped declared shape: %+v", specs[0])
 	}
 }

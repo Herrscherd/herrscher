@@ -25,15 +25,6 @@ const (
 
 var errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
 
-func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "accounts").Reads().
-		Help(clitext.CmdHelpSessionAccounts).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(listSessionAccounts(messages, cliMessages, lang(), store, input.Get(paramName)))
-		})
-}
-
 func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "set-account").
 		Access(nsSession, contracts.LevelAdmin).

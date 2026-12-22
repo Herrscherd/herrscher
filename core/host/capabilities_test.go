@@ -53,9 +53,10 @@ func TestCapabilityEnvPairEmptyWithoutCommands(t *testing.T) {
 	if got := CapabilityEnvPair(nil, nil, nil); got != "" {
 		t.Fatalf("no commands must produce no env pair, got %q", got)
 	}
-	specs := []cli.Spec{{Path: []string{"session", "list"}}}
-	pair := CapabilityEnvPair(specs, specVerbs(specs, nil), nil)
-	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "session: list") {
+	index := mountSessionReads(t, sessionReadSource{store: authzState(t, nil, nil)}).Index()
+	specs := []cli.Spec{{Path: []string{"session", "context"}}}
+	pair := CapabilityEnvPair(specs, index.Verb, nil)
+	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "session: context") {
 		t.Fatalf("env pair: %q", pair)
 	}
 }

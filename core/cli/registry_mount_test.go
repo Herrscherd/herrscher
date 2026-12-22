@@ -19,7 +19,7 @@ func sessionListFamily(t *testing.T) contracts.TreeNode {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpSessionList))
+	return contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpSessionSend))
 }
 
 func TestMountRefusesAPathOverlappingARegisteredCommandAndLeavesTheTreeUnchanged(t *testing.T) {
@@ -49,8 +49,8 @@ func TestAMountedLeafRunsUnderTheBoundItsFactsCarry(t *testing.T) {
 	}
 	declared := 7 * time.Minute
 	leaves := []contracts.TreeNode{
-		contracts.Leaf(bounded, contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Bound(declared).Help(clitext.CmdHelpSessionList),
-		contracts.Leaf(plain, contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Help(clitext.CmdHelpSessionList),
+		contracts.Leaf(bounded, contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Bound(declared).Help(clitext.CmdHelpSessionSend),
+		contracts.Leaf(plain, contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Help(clitext.CmdHelpSessionSend),
 	}
 	for _, leaf := range leaves {
 		if err := reg.Mount(contracts.Native(), leaf); err != nil {

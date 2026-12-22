@@ -51,6 +51,18 @@ func (s *PriceSource) Book() PriceBook {
 	return s.book
 }
 
+// Load is the price list as its file holds it now, read again when another process
+// downloaded a newer one. It never downloads.
+func (s *PriceSource) Load() PriceBook {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	info, err := os.Stat(s.Path)
+	if err == nil && (s.book.Empty() || info.ModTime().After(s.fetchedAt)) {
+		s.loadFile()
+	}
+	return s.book
+}
+
 // Refresh loads the list from its file when none is loaded yet, then downloads it when
 // it is stale and the last attempt is more than a minute old. The download runs without
 // the lock, so Book keeps answering meanwhile.

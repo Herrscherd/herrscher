@@ -19,8 +19,8 @@ type PriceBook struct {
 }
 
 // Rates is what one token of each type costs, in dollars, the multiplier the fast speed
-// applies to every rate, and the rates of the requests whose context goes past a
-// threshold, by threshold.
+// applies to every rate, the rates of the requests whose context goes past a threshold,
+// by threshold, and the context window of the model, zero when the list gives none.
 type Rates struct {
 	In             float64
 	Out            float64
@@ -29,6 +29,7 @@ type Rates struct {
 	CacheWriteHour float64
 	Fast           float64
 	Long           map[int64]TokenRates
+	Window         int
 }
 
 // TokenRates is what one token of each type costs, in dollars.
@@ -83,6 +84,7 @@ type priceEntry struct {
 	CacheRead      *float64                   `json:"cache_read_input_token_cost"`
 	CacheWrite     *float64                   `json:"cache_creation_input_token_cost"`
 	CacheWriteHour *float64                   `json:"cache_creation_input_token_cost_above_1hr"`
+	Window         json.RawMessage            `json:"max_input_tokens"`
 	Provider       string                     `json:"litellm_provider"`
 	Specific       map[string]json.RawMessage `json:"provider_specific_entry"`
 }
@@ -145,6 +147,10 @@ func (e priceEntry) rates(raw json.RawMessage) Rates {
 	var fast float64
 	if json.Unmarshal(e.Specific["fast"], &fast) == nil && fast > 0 {
 		rates.Fast = fast
+	}
+	var window float64
+	if json.Unmarshal(e.Window, &window) == nil && window > 0 {
+		rates.Window = int(window)
 	}
 	rates.Long = longContextRates(raw, rates.tokens())
 	return rates

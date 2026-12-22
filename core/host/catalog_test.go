@@ -1,77 +1,113 @@
 package host
 
 import (
+	"maps"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func fakePlugins() []contracts.Plugin {
 	return []contracts.Plugin{
-		{Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend, Models: []contracts.ModelSpec{
-			{ID: "a-native", Label: "A native", Arg: "an", Route: contracts.RouteNative},
-			{ID: "a-gw", Label: "A gateway", Arg: "ag", Route: contracts.RouteGateway},
-		}}},
-		{Manifest: contracts.Manifest{Kind: "beta", Category: contracts.CategoryBackend, Models: []contracts.ModelSpec{
-			{ID: "b-native", Label: "B native", Arg: "bn", Route: contracts.RouteNative},
-		}}},
+		servingPlugin(
+			"alpha",
+			contracts.ModelSpec{ID: "a-native", Label: "A native", Arg: "an", Route: contracts.RouteNative},
+			contracts.ModelSpec{ID: "a-gw", Label: "A gateway", Arg: "ag", Route: contracts.RouteGateway},
+		),
+		servingPlugin("beta", contracts.ModelSpec{ID: "b-native", Label: "B native", Arg: "bn", Route: contracts.RouteNative}),
 	}
 }
 
-func TestCatalogAggregatesAcrossBackends(t *testing.T) {
-	got, err := Catalog(fakePlugins(), contracts.PolicyAll)
-	if err != nil {
-		t.Fatalf("Catalog: %v", err)
+func vendorsByModel(entries []CatalogEntry) map[string]string {
+	vendors := make(map[string]string, len(entries))
+	for idx := range entries {
+		vendors[entries[idx].ID] = entries[idx].Vendor
 	}
-	if len(got) != 3 {
-		t.Fatalf("Catalog returned %d entries, want 3: %+v", len(got), got)
+	return vendors
+}
+
+func TestCatalogTagsEachServedModelWithItsBackend(t *testing.T) {
+	plugins := fakePlugins()
+	got := vendorsByModel(Catalog(plugins, contracts.PolicyAll, servedSources(t, plugins)))
+	want := map[string]string{"a-native": "alpha", "a-gw": "alpha", "b-native": "beta"}
+	if !maps.Equal(got, want) {
+		t.Fatalf("catalog = %v, want %v", got, want)
 	}
 }
 
-func TestCatalogTagsTheServingVendor(t *testing.T) {
-	got, catalogErr := Catalog(fakePlugins(), contracts.PolicyAll)
-	if catalogErr != nil {
-		t.Fatal(catalogErr)
-	}
-	for _, e := range got {
-		if e.ID == "b-native" && e.Vendor != "beta" {
-			t.Fatalf("model b-native is tagged vendor %q, want beta", e.Vendor)
-		}
+func TestCatalogIsEmptyUntilABackendAnswers(t *testing.T) {
+	if got := Catalog(fakePlugins(), contracts.PolicyAll, Sources{}); len(got) != 0 {
+		t.Fatalf("catalog before any answer = %+v, want none: no model is written in the code", got)
 	}
 }
 
 func TestCatalogGatewayOnlyDropsNative(t *testing.T) {
-	got, err := Catalog(fakePlugins(), contracts.PolicyGatewayOnly)
+	plugins := fakePlugins()
+	got := vendorsByModel(Catalog(plugins, contracts.PolicyGatewayOnly, servedSources(t, plugins)))
+	if !maps.Equal(got, map[string]string{"a-gw": "alpha"}) {
+		t.Fatalf("gateway-only catalog = %v, want only a-gw", got)
+	}
+}
+
+func TestCatalogGivesASharedIDToTheFirstRegisteredBackend(t *testing.T) {
+	plugins := append(fakePlugins(), servingPlugin(
+		"gamma",
+		contracts.ModelSpec{ID: "a-native", Label: "clash", Arg: "x", Route: contracts.RouteNative},
+		contracts.ModelSpec{ID: "c-native", Label: "C native", Arg: "cn", Route: contracts.RouteNative},
+	))
+	entries := Catalog(plugins, contracts.PolicyAll, servedSources(t, plugins))
+	got := vendorsByModel(entries)
+	if got["a-native"] != "alpha" || got["c-native"] != "gamma" || len(entries) != 4 {
+		t.Fatalf("catalog = %v, want a-native once on alpha and c-native kept on gamma", got)
+	}
+}
+
+func TestCatalogDiscardsOnlyTheInvalidListOfABackend(t *testing.T) {
+	plugins := append(fakePlugins(), servingPlugin("broken", contracts.ModelSpec{Label: "x", Arg: "x", Route: contracts.RouteNative}))
+	got := vendorsByModel(Catalog(plugins, contracts.PolicyAll, servedSources(t, plugins)))
+	want := map[string]string{"a-native": "alpha", "a-gw": "alpha", "b-native": "beta"}
+	if !maps.Equal(got, want) {
+		t.Fatalf("catalog = %v, want %v without the broken backend", got, want)
+	}
+}
+
+func TestCatalogReadsWindowAndPricesFromThePriceList(t *testing.T) {
+	plugins := []contracts.Plugin{servingPlugin(
+		"alpha",
+		contracts.ModelSpec{ID: "a-native", Label: "A native", Arg: "an", Route: contracts.RouteNative},
+		contracts.ModelSpec{ID: "a-sized", Label: "A sized", Arg: "as", Route: contracts.RouteNative, ContextWindow: 300_000},
+		contracts.ModelSpec{ID: "a-gw", Label: "A gateway", Arg: "an", Route: contracts.RouteGateway},
+	)}
+	sources := servedSources(t, plugins)
+	sources.prices = priceBook(t, `{"an":{"input_cost_per_token":0.000005,"output_cost_per_token":0.000025,"max_input_tokens":900000},"as":{"max_input_tokens":900000}}`)
+	entries := make(map[string]CatalogEntry)
+	for _, entry := range Catalog(plugins, contracts.PolicyAll, sources) {
+		entries[entry.ID] = entry
+	}
+	if got := entries["a-native"]; got.ContextWindow != 900_000 || got.rates.input != 5 || got.rates.output != 25 {
+		t.Fatalf("a-native = %+v, want the listed 900000 window at 5 and 25", got)
+	}
+	if got := entries["a-sized"].ContextWindow; got != 300_000 {
+		t.Fatalf("a-sized window = %d, want the 300000 its backend answered", got)
+	}
+	if got := entries["a-gw"]; got.ContextWindow != 900_000 || got.rates.input != 0 {
+		t.Fatalf("a-gw = %+v, want the listed window and no price", got)
+	}
+}
+
+func priceBook(t *testing.T, list string) usage.PriceBook {
+	t.Helper()
+	book, err := usage.ParsePrices([]byte(list))
 	if err != nil {
-		t.Fatalf("Catalog: %v", err)
+		t.Fatalf("ParsePrices: %v", err)
 	}
-	if len(got) != 1 || got[0].ID != "a-gw" {
-		t.Fatalf("gateway-only catalog = %+v, want only a-gw", got)
-	}
-}
-
-func TestCatalogRejectsDuplicateIDsAcrossBackends(t *testing.T) {
-	plugins := append(fakePlugins(), contracts.Plugin{Manifest: contracts.Manifest{
-		Kind: "gamma", Category: contracts.CategoryBackend,
-		Models: []contracts.ModelSpec{{ID: "a-native", Label: "clash", Arg: "x", Route: contracts.RouteNative}},
-	}})
-	if _, err := Catalog(plugins, contracts.PolicyAll); err == nil {
-		t.Fatal("Catalog accepted the same model ID from two backends")
-	}
-}
-
-func TestCatalogRejectsInvalidBackendCatalog(t *testing.T) {
-	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
-		Kind: "broken", Category: contracts.CategoryBackend,
-		Models: []contracts.ModelSpec{{ID: "", Label: "x", Arg: "x", Route: contracts.RouteNative}},
-	}}}
-	if _, err := Catalog(plugins, contracts.PolicyAll); err == nil {
-		t.Fatal("Catalog accepted a backend with an invalid model")
-	}
+	return book
 }
 
 func TestLookupModelFindsAndTags(t *testing.T) {
-	e, err := LookupModel(fakePlugins(), contracts.PolicyAll, "a-gw")
+	plugins := fakePlugins()
+	e, err := LookupModel(plugins, contracts.PolicyAll, servedSources(t, plugins), "a-gw")
 	if err != nil {
 		t.Fatalf("LookupModel: %v", err)
 	}
@@ -81,13 +117,15 @@ func TestLookupModelFindsAndTags(t *testing.T) {
 }
 
 func TestLookupModelRespectsPolicy(t *testing.T) {
-	if _, err := LookupModel(fakePlugins(), contracts.PolicyGatewayOnly, "a-native"); err == nil {
+	plugins := fakePlugins()
+	if _, err := LookupModel(plugins, contracts.PolicyGatewayOnly, servedSources(t, plugins), "a-native"); err == nil {
 		t.Fatal("LookupModel resolved a native model under gateway-only")
 	}
 }
 
 func TestLookupModelUnknownIsAnError(t *testing.T) {
-	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, "nope"); err == nil {
+	plugins := fakePlugins()
+	if _, err := LookupModel(plugins, contracts.PolicyAll, servedSources(t, plugins), "nope"); err == nil {
 		t.Fatal("LookupModel resolved an unknown model ID")
 	}
 }

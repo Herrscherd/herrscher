@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,9 +24,10 @@ import (
 var errVendorDown = errors.New("vendor down")
 
 func discoveringPlugins(discover contracts.ModelDiscoverer) []contracts.Plugin {
-	plugins := fakePlugins()
-	plugins[0].Discover = discover
-	return plugins
+	return []contracts.Plugin{{
+		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
+		Discover: discover,
+	}}
 }
 
 func liveAnswer(models ...contracts.ModelSpec) contracts.ModelDiscoverer {
@@ -38,29 +40,11 @@ func cacheWith(fetchedAt time.Time, models ...cachedModel) discoveryCache {
 	return discoveryCache{Vendors: map[string]vendorDiscovery{"alpha": {FetchedAt: fetchedAt, Models: models}}}
 }
 
-func TestDiscoveredModelJoinsCatalogWithItsSource(t *testing.T) {
-	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
-	got, err := CatalogWith(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache})
-	if err != nil {
-		t.Fatalf("CatalogWith: %v", err)
-	}
-	sources := make(map[string]string)
-	for _, entry := range got {
-		sources[entry.ID] = entry.Source
-	}
-	if sources["a-live"] != sourceDiscovered {
-		t.Fatalf("a-live source = %q, want %q", sources["a-live"], sourceDiscovered)
-	}
-	if sources["a-native"] != sourceCatalog {
-		t.Fatalf("a-native source = %q, want %q", sources["a-native"], sourceCatalog)
-	}
-}
-
 func TestDiscoveredModelPassesItsArgThrough(t *testing.T) {
 	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live-arg", Route: "native"})
-	entry, err := LookupModelWith(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-live")
+	entry, err := LookupModel(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-live")
 	if err != nil {
-		t.Fatalf("LookupModelWith: %v", err)
+		t.Fatalf("LookupModel: %v", err)
 	}
 	if entry.Arg != "live-arg" {
 		t.Fatalf("Arg = %q, want live-arg", entry.Arg)
@@ -68,24 +52,21 @@ func TestDiscoveredModelPassesItsArgThrough(t *testing.T) {
 }
 
 func TestHiddenModelIsDroppedFromCatalog(t *testing.T) {
-	got, err := CatalogWith(fakePlugins(), contracts.PolicyAll, Sources{hidden: map[string]bool{"a-native": true}})
-	if err != nil {
-		t.Fatalf("CatalogWith: %v", err)
-	}
-	for _, entry := range got {
-		if entry.ID == "a-native" {
-			t.Fatal("hidden model a-native is still listed")
-		}
+	sources := servedSources(t, fakePlugins())
+	sources.hidden = map[string]bool{"a-native": true}
+	got := vendorsByModel(Catalog(fakePlugins(), contracts.PolicyAll, sources))
+	if !maps.Equal(got, map[string]string{"a-gw": "alpha", "b-native": "beta"}) {
+		t.Fatalf("catalog = %v, want every served model but the hidden a-native", got)
 	}
 }
 
 func TestPersistedModelGoneAtResumeIsNotFound(t *testing.T) {
 	cache := cacheWith(time.Now(), cachedModel{ID: "a-gone", Label: "gone", Arg: "gone", Route: "native"})
-	if _, err := LookupModelWith(fakePlugins(), contracts.PolicyAll, Sources{}, "a-gone"); err == nil {
-		t.Fatal("LookupModelWith found a-gone without a cache entry")
+	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, Sources{}, "a-gone"); err == nil {
+		t.Fatal("LookupModel found a-gone without a cache entry")
 	}
-	if _, err := LookupModelWith(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-gone"); err != nil {
-		t.Fatalf("LookupModelWith lost a-gone with its cache entry: %v", err)
+	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-gone"); err != nil {
+		t.Fatalf("LookupModel lost a-gone with its cache entry: %v", err)
 	}
 }
 
@@ -113,8 +94,14 @@ func TestExpiredCacheIsRefreshed(t *testing.T) {
 		t.Fatalf("expired cache not refreshed: %+v", outcomes)
 	}
 	models := next.modelsOf("alpha")
-	if len(models) != 1 || models[0].ID != "a-new" {
-		t.Fatalf("cache after refresh = %+v, want only a-new", models)
+	if len(models) != 2 || models[0].ID != "a-new" || models[0].Hidden {
+		t.Fatalf("cache after refresh = %+v, want a-new offered first", models)
+	}
+	if models[1].ID != "a-old" || !models[1].Hidden {
+		t.Fatalf("withdrawn model = %+v, want a-old kept hidden so its sessions still resume", models[1])
+	}
+	if outcomes[0].Count != 1 {
+		t.Fatalf("outcome count = %d, want 1: a withdrawn model is not offered", outcomes[0].Count)
 	}
 }
 
@@ -218,16 +205,17 @@ func TestMissingCacheFileLoadsEmpty(t *testing.T) {
 
 func TestSourcesReadTheCacheBesideTheStateFile(t *testing.T) {
 	dir := t.TempDir()
-	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
+	cache := cacheWith(
+		time.Now(),
+		cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"},
+		cachedModel{ID: "a-native", Label: "A native", Arg: "an", Route: "native"},
+	)
 	if err := saveDiscoveryCache(newHostMessages(), filepath.Join(dir, discoveryCacheName), cache); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(envModelsHidden, "a-native")
 	sources := ModelDiscoveryFor(NewMessages(), filepath.Join(dir, "state.json")).Sources()
-	got, err := CatalogWith(fakePlugins(), contracts.PolicyAll, sources)
-	if err != nil {
-		t.Fatalf("CatalogWith: %v", err)
-	}
+	got := Catalog(fakePlugins(), contracts.PolicyAll, sources)
 	ids := make(map[string]bool)
 	for _, entry := range got {
 		ids[entry.ID] = true
@@ -238,31 +226,10 @@ func TestSourcesReadTheCacheBesideTheStateFile(t *testing.T) {
 }
 
 func TestHiddenModelStillResumes(t *testing.T) {
-	sources := Sources{hidden: map[string]bool{"a-native": true}}
-	if _, err := LookupModelWith(fakePlugins(), contracts.PolicyAll, sources, "a-native"); err != nil {
+	sources := servedSources(t, fakePlugins())
+	sources.hidden = map[string]bool{"a-native": true}
+	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, sources, "a-native"); err != nil {
 		t.Fatalf("hidden model a-native no longer resumes: %v", err)
-	}
-}
-
-func TestDiscoveredIDServedByOtherBackendIsDiscarded(t *testing.T) {
-	cache := cacheWith(
-		time.Now(),
-		cachedModel{ID: "b-native", Label: "clash", Arg: "clash", Route: "native"},
-		cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"},
-	)
-	got, err := CatalogWith(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache})
-	if err != nil {
-		t.Fatalf("CatalogWith rejected the whole catalog for one clashing ID: %v", err)
-	}
-	counts := make(map[string]int)
-	for _, entry := range got {
-		counts[entry.ID]++
-		if entry.ID == "b-native" && entry.Vendor != "beta" {
-			t.Fatalf("b-native served by %q, want beta", entry.Vendor)
-		}
-	}
-	if counts["b-native"] != 1 || counts["a-live"] != 1 {
-		t.Fatalf("catalog counts = %v, want b-native once and a-live once", counts)
 	}
 }
 
@@ -354,10 +321,7 @@ func TestGatewayRoutesDroppedWithoutCredentials(t *testing.T) {
 
 func catalogIDs(t *testing.T) map[string]bool {
 	t.Helper()
-	got, err := CatalogWith(fakePlugins(), contracts.PolicyAll, DefaultModelDiscovery(NewMessages()).Sources())
-	if err != nil {
-		t.Fatalf("CatalogWith: %v", err)
-	}
+	got := Catalog(fakePlugins(), contracts.PolicyAll, DefaultModelDiscovery(NewMessages()).Sources())
 	ids := make(map[string]bool)
 	for idx := range got {
 		ids[got[idx].ID] = true
@@ -443,12 +407,7 @@ func modelsVerb(t *testing.T, verb string) contracts.Cmd {
 }
 
 func TestModelsListFollowsTheStateFlag(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	for _, plugin := range fakePlugins() {
-		contracts.Default.Register(plugin)
-	}
+	registerPlugins(t, fakePlugins())
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	dir := t.TempDir()
 	cache := cacheWith(time.Now(), cachedModel{ID: "alpha-state-live", Label: "state live", Arg: "sl", Route: "native"})
@@ -464,17 +423,23 @@ func TestModelsListFollowsTheStateFlag(t *testing.T) {
 	}
 }
 
+func clashingCache() discoveryCache {
+	shared := cachedModel{ID: "shared", Label: "shared", Arg: "shared", Route: "native"}
+	return discoveryCache{Vendors: map[string]vendorDiscovery{
+		"alpha": {FetchedAt: time.Now(), Models: []cachedModel{shared}},
+		"beta":  {FetchedAt: time.Now(), Models: []cachedModel{shared}},
+	}}
+}
+
 func TestClashWarnsOncePerCacheAcrossLoads(t *testing.T) {
 	logs := captureDefaultLog(t)
 	path := discoveryCacheIn(t.TempDir())
-	if err := saveDiscoveryCache(newHostMessages(), path, cacheWith(time.Now(), cachedModel{ID: "b-native", Label: "clash", Arg: "clash", Route: "native"})); err != nil {
+	if err := saveDiscoveryCache(newHostMessages(), path, clashingCache()); err != nil {
 		t.Fatal(err)
 	}
 	models := ModelDiscoveryFor(NewMessages(), filepath.Join(filepath.Dir(path), "state.json"))
 	for range 5 {
-		if _, err := CatalogWith(fakePlugins(), contracts.PolicyAll, models.Sources()); err != nil {
-			t.Fatalf("CatalogWith: %v", err)
-		}
+		Catalog(fakePlugins(), contracts.PolicyAll, models.Sources())
 	}
 	if count := strings.Count(logs.String(), "discovered model ID is served by another backend"); count != 1 {
 		t.Fatalf("clash warnings over 5 loads of one cache = %d, want 1\n%s", count, logs.String())
@@ -483,11 +448,9 @@ func TestClashWarnsOncePerCacheAcrossLoads(t *testing.T) {
 
 func TestClashWarnsOncePerIDPerCacheLoad(t *testing.T) {
 	logs := captureDefaultLog(t)
-	sources := Sources{discovered: cacheWith(time.Now(), cachedModel{ID: "b-native", Label: "clash", Arg: "clash", Route: "native"}), notices: newClashNotices()}
+	sources := Sources{discovered: clashingCache(), notices: newOnceNotices()}
 	for range 5 {
-		if _, err := CatalogWith(fakePlugins(), contracts.PolicyAll, sources); err != nil {
-			t.Fatalf("CatalogWith: %v", err)
-		}
+		Catalog(fakePlugins(), contracts.PolicyAll, sources)
 	}
 	if count := strings.Count(logs.String(), "discovered model ID is served by another backend"); count != 1 {
 		t.Fatalf("clash warnings over 5 catalog builds = %d, want 1\n%s", count, logs.String())
@@ -495,11 +458,14 @@ func TestClashWarnsOncePerIDPerCacheLoad(t *testing.T) {
 }
 
 func TestChooseVendorHonoursAHiddenRoutePolicy(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	models := listedModels(t, fakePlugins())
+	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), models); err != nil {
+		t.Fatalf("a-native does not resolve without a policy, the test proves nothing: %v", err)
+	}
 	t.Setenv(EnvRoutePolicy, string(contracts.PolicyGatewayOnly))
 	restore := envx.Hide([]string{EnvRoutePolicy})
 	defer restore()
-	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), nil); err == nil {
+	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), models); err == nil {
 		t.Fatal("a native model resolved under a gateway-only policy that is only hidden from the process environment")
 	}
 }
@@ -569,10 +535,7 @@ func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 	}
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	sources := BridgeModelDiscovery(NewMessages(), filepath.Join(stateDir, "state.json")).Sources()
-	got, err := CatalogWith(fakePlugins(), contracts.PolicyAll, sources)
-	if err != nil {
-		t.Fatalf("CatalogWith: %v", err)
-	}
+	got := Catalog(fakePlugins(), contracts.PolicyAll, sources)
 	for _, entry := range got {
 		if entry.ID == "a-live" {
 			return
@@ -582,24 +545,22 @@ func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 }
 
 func pluginsWithRetiredModel() []contracts.Plugin {
-	return []contracts.Plugin{{Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend, Models: []contracts.ModelSpec{
-		{ID: "a-visible", Label: "visible", Arg: "av", Route: contracts.RouteNative},
-		{ID: "a-retired", Label: "retired", Arg: "ar", Route: contracts.RouteNative, Hidden: true},
-	}}}}
+	return []contracts.Plugin{servingPlugin(
+		"alpha",
+		contracts.ModelSpec{ID: "a-visible", Label: "visible", Arg: "av", Route: contracts.RouteNative},
+		contracts.ModelSpec{ID: "a-retired", Label: "retired", Arg: "ar", Route: contracts.RouteNative, Hidden: true},
+	)}
 }
 
 func TestModelHiddenBySpecLeavesSelectorButResolves(t *testing.T) {
 	plugins := pluginsWithRetiredModel()
-	listed, err := CatalogWith(plugins, contracts.PolicyAll, Sources{})
-	if err != nil {
-		t.Fatalf("CatalogWith: %v", err)
-	}
-	for _, entry := range listed {
+	sources := servedSources(t, plugins)
+	for _, entry := range Catalog(plugins, contracts.PolicyAll, sources) {
 		if entry.ID == "a-retired" {
 			t.Fatal("spec-hidden model a-retired is still offered by the selector")
 		}
 	}
-	entry, err := LookupModelWith(plugins, contracts.PolicyAll, Sources{}, "a-retired")
+	entry, err := LookupModel(plugins, contracts.PolicyAll, sources, "a-retired")
 	if err != nil {
 		t.Fatalf("hidden model a-retired no longer resolves: %v", err)
 	}
@@ -610,9 +571,11 @@ func TestModelHiddenBySpecLeavesSelectorButResolves(t *testing.T) {
 
 func TestResolvingAHiddenModelWarnsWithoutSwitching(t *testing.T) {
 	logs := captureDefaultLog(t)
-	entry, err := LookupModelWith(pluginsWithRetiredModel(), contracts.PolicyAll, Sources{hidden: map[string]bool{"a-visible": true}}, "a-visible")
+	sources := servedSources(t, pluginsWithRetiredModel())
+	sources.hidden = map[string]bool{"a-visible": true}
+	entry, err := LookupModel(pluginsWithRetiredModel(), contracts.PolicyAll, sources, "a-visible")
 	if err != nil {
-		t.Fatalf("LookupModelWith: %v", err)
+		t.Fatalf("LookupModel: %v", err)
 	}
 	if entry.ID != "a-visible" {
 		t.Fatalf("resolved %q, want the requested a-visible", entry.ID)
@@ -624,8 +587,8 @@ func TestResolvingAHiddenModelWarnsWithoutSwitching(t *testing.T) {
 
 func TestResolvingAVisibleModelDoesNotWarn(t *testing.T) {
 	logs := captureDefaultLog(t)
-	if _, err := LookupModelWith(pluginsWithRetiredModel(), contracts.PolicyAll, Sources{}, "a-visible"); err != nil {
-		t.Fatalf("LookupModelWith: %v", err)
+	if _, err := LookupModel(pluginsWithRetiredModel(), contracts.PolicyAll, servedSources(t, pluginsWithRetiredModel()), "a-visible"); err != nil {
+		t.Fatalf("LookupModel: %v", err)
 	}
 	if strings.Contains(logs.String(), "hidden from the selector") {
 		t.Fatalf("visible model produced a hidden warning: %s", logs.String())

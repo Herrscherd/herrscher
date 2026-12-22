@@ -6,6 +6,8 @@ import (
 
 const (
 	paramName       = "name"
+	paramSSH        = "ssh"
+	paramWorkspace  = "workspace"
 	paramLang       = "lang"
 	paramSession    = "session"
 	paramAgent      = "agent"
@@ -36,4 +38,5 @@ const (
 	keyStatus       = "status"
 	authorSeed      = "seed"
 	valueTrue       = "true"
+	valueFalse      = "false"
 )

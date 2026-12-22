@@ -132,7 +132,7 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSessionFamily(reg, leaf); err != nil {
+	if err = mountSessionFamily(reg, leaf); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)

@@ -6820,8 +6820,8 @@
   },
   {
     "id": "cli.session.pr.commits_next",
-    "description": "Message: more commits follow, with the cursor that reads the next page",
-    "other": "d'autres commits suivent, les lire avec --cursor {{.Cursor}}"
+    "description": "Message: more commits follow, with the page token that reads the next page",
+    "other": "d'autres commits suivent, les lire avec --page {{.Page}}"
   },
   {
     "id": "cli.session.pr.commits_unsupported",
@@ -7659,8 +7659,8 @@
     "other": "le numéro de la ligne dans le fichier, à partir de 1"
   },
   {
-    "id": "cli.help.param.session.pr.cursor",
-    "description": "Help of the parameter cursor of session pr commits",
+    "id": "cli.help.param.session.pr.page",
+    "description": "Help of the parameter page of session pr commits",
     "other": "le curseur de la page à lire, tel qu'affiché après la page précédente"
   },
   {

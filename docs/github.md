@@ -221,10 +221,10 @@ the same token and only for github.com:
   account and its state, one of `approved`, `changes_requested`, `commented` or
   `pending`. A forge that does not list reviewers gives an explicit unknown answer
   (`known: false` in `--json`), never an empty list.
-- `herrscher session pr commits --name <session> [--cursor <cursor>] [--limit <n>]`
+- `herrscher session pr commits --name <session> [--page <jeton>] [--limit <n>]`
   lists one page of the commits of its pull request, oldest first, with SHA, date,
-  author and title. A page that has a successor prints the cursor to pass as
-  `--cursor` to read it; `--json` gives `commits` and `next`, the cursor passed back
+  author and title. A page that has a successor prints the page token to pass as
+  `--page` to read it; `--json` gives `commits` and `next`, the page token passed back
   unchanged. A forge error fails the whole command with no partial list.
 - `herrscher session pr file --name <session> --path <path> [--line <n>]` resolves a
   file of the session worktree to its path relative to the worktree and its line,

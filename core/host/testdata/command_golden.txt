@@ -176,7 +176,7 @@ node	session pr approve	read_only=false	access=session/envoyer	reach=all=true ow
 node	session pr checks	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	session pr comment-line	read_only=false	access=session/envoyer	reach=all=true own=true other=true	params=name*,path*,line*,side,body*
 node	session pr comments	read_only=true	access=-	reach=all=false own=true other=false	params=name*
-node	session pr commits	read_only=true	access=-	reach=all=false own=true other=false	params=name*,cursor,limit
+node	session pr commits	read_only=true	access=-	reach=all=false own=true other=false	params=name*,page,limit
 node	session pr file	read_only=true	access=-	reach=all=false own=true other=false	params=name*,path*,line
 node	session pr inbox	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	session pr merge	read_only=false	access=session/administrer	reach=all=true own=true other=true	params=name*,confirm*
@@ -2594,8 +2594,8 @@ argv	session pr comment-line	json=false	session pr comment-line --name golden-va
 argv	session pr comment-line	json=true	session pr comment-line --name golden-value --path golden-value --line golden-value --side golden-value --body golden-value --json
 argv	session pr comments	json=false	session pr comments --name golden-value
 argv	session pr comments	json=true	session pr comments --name golden-value --json
-argv	session pr commits	json=false	session pr commits --name golden-value --cursor golden-value --limit golden-value
-argv	session pr commits	json=true	session pr commits --name golden-value --cursor golden-value --limit golden-value --json
+argv	session pr commits	json=false	session pr commits --name golden-value --page golden-value --limit golden-value
+argv	session pr commits	json=true	session pr commits --name golden-value --page golden-value --limit golden-value --json
 argv	session pr file	json=false	session pr file --name golden-value --path golden-value --line golden-value
 argv	session pr file	json=true	session pr file --name golden-value --path golden-value --line golden-value --json
 argv	session pr inbox	json=false	session pr inbox
@@ -3084,7 +3084,7 @@ shown	session pr comment-line	side	masked=false	canary=true
 shown	session pr comment-line	body	masked=false	canary=true
 shown	session pr comments	name	masked=false	canary=true
 shown	session pr commits	name	masked=false	canary=true
-shown	session pr commits	cursor	masked=false	canary=true
+shown	session pr commits	page	masked=false	canary=true
 shown	session pr commits	limit	masked=false	canary=true
 shown	session pr file	name	masked=false	canary=true
 shown	session pr file	path	masked=false	canary=true
@@ -3557,7 +3557,7 @@ missing	session pr comments	en=session pr comments: missing required --name	fr=s
 novalue	session pr comments	name	en=session pr comments: flag --name needs a value	fr=session pr comments : l'option --name attend une valeur
 missing	session pr commits	en=session pr commits: missing required --name	fr=session pr commits : --name est obligatoire
 novalue	session pr commits	name	en=session pr commits: flag --name needs a value	fr=session pr commits : l'option --name attend une valeur
-novalue	session pr commits	cursor	en=session pr commits: flag --cursor needs a value	fr=session pr commits : l'option --cursor attend une valeur
+novalue	session pr commits	page	en=session pr commits: flag --page needs a value	fr=session pr commits : l'option --page attend une valeur
 novalue	session pr commits	limit	en=session pr commits: flag --limit needs a value	fr=session pr commits : l'option --limit attend une valeur
 missing	session pr file	en=session pr file: missing required --name	fr=session pr file : --name est obligatoire
 novalue	session pr file	name	en=session pr file: flag --name needs a value	fr=session pr file : l'option --name attend une valeur
@@ -3953,7 +3953,7 @@ help	en	  session pr approve --name <name> [--body <body>]: approve the pull req
 help	en	  session pr checks --name <name>: list the checks of a session's pull request, every page
 help	en	  session pr comment-line --name <name> --path <path> --line <line> [--side <side>] --body <body>: comment one line of the diff of a session's pull request, on the head the session knows
 help	en	  session pr comments --name <name>: list the review threads of a session's pull request, unresolved first
-help	en	  session pr commits --name <name> [--cursor <cursor>] [--limit <limit>]: list one page of the commits of a session's pull request, oldest first
+help	en	  session pr commits --name <name> [--page <page>] [--limit <limit>]: list one page of the commits of a session's pull request, oldest first
 help	en	  session pr file --name <name> --path <path> [--line <line>]: resolve a file of a session's worktree to its absolute path and line, for the editor
 help	en	  session pr inbox: list the pull requests of the sessions you can see that are open, those awaiting you first
 help	en	  session pr merge --name <name> --confirm <confirm>: merge the pull request of a session by a merge commit, on the head that --confirm names
@@ -4188,7 +4188,7 @@ help	fr	  session pr approve --name <name> [--body <body>]: approuver la pull re
 help	fr	  session pr checks --name <name>: lister les contrôles de la pull request d'une session, toutes les pages
 help	fr	  session pr comment-line --name <name> --path <path> --line <line> [--side <side>] --body <body>: commenter une ligne du diff de la pull request d'une session, sur la tête connue de la session
 help	fr	  session pr comments --name <name>: lister les fils de revue de la pull request d'une session, non résolus d'abord
-help	fr	  session pr commits --name <name> [--cursor <cursor>] [--limit <limit>]: lister une page des commits de la pull request d'une session, les plus anciens d'abord
+help	fr	  session pr commits --name <name> [--page <page>] [--limit <limit>]: lister une page des commits de la pull request d'une session, les plus anciens d'abord
 help	fr	  session pr file --name <name> --path <path> [--line <line>]: résoudre un fichier du worktree d'une session en chemin absolu et ligne, pour l'éditeur
 help	fr	  session pr inbox: lister les pull requests ouvertes des sessions visibles, celles qui attendent ton avis en premier
 help	fr	  session pr merge --name <name> --confirm <confirm>: fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne
@@ -4423,7 +4423,7 @@ specs-json	en	[{"path":["session","pr","approve"],"help":"approve the pull reque
 specs-json	en	[{"path":["session","pr","checks"],"help":"list the checks of a session's pull request, every page","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["session","pr","comment-line"],"help":"comment one line of the diff of a session's pull request, on the head the session knows","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"path","help":"the path of the file in the diff, relative to the repository root","required":true,"value":true,"shown":"plain"},{"name":"line","help":"the line number in the file, from 1","required":true,"value":true,"shown":"plain"},{"name":"side","help":"the side of the diff the line is read from: left or right (right by default)","value":true,"shown":"plain"},{"name":"body","help":"the comment, in Markdown","required":true,"value":true,"shown":"plain"}],"effect":"send","access":{"Resource":"session","Level":"envoyer"},"bound":60000000000}]
 specs-json	en	[{"path":["session","pr","comments"],"help":"list the review threads of a session's pull request, unresolved first","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
-specs-json	en	[{"path":["session","pr","commits"],"help":"list one page of the commits of a session's pull request, oldest first","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"cursor","help":"the cursor of the page to read, as printed after the previous page","value":true,"shown":"plain"},{"name":"limit","help":"the number of commits to read in this page","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
+specs-json	en	[{"path":["session","pr","commits"],"help":"list one page of the commits of a session's pull request, oldest first","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"page","help":"the page token of the page to read, as printed after the previous page","value":true,"shown":"plain"},{"name":"limit","help":"the number of commits to read in this page","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["session","pr","file"],"help":"resolve a file of a session's worktree to its absolute path and line, for the editor","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"path","help":"the path of the file in the diff, relative to the repository root","required":true,"value":true,"shown":"plain"},{"name":"line","help":"the line number in the file, from 1","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["session","pr","inbox"],"help":"list the pull requests of the sessions you can see that are open, those awaiting you first","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["session","pr","merge"],"help":"merge the pull request of a session by a merge commit, on the head that --confirm names","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"confirm","help":"the head of the pull request, as session pr show gives it: the merge runs only on that head","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":60000000000}]
@@ -4658,7 +4658,7 @@ specs-json	fr	[{"path":["session","pr","approve"],"help":"approuver la pull requ
 specs-json	fr	[{"path":["session","pr","checks"],"help":"lister les contrôles de la pull request d'une session, toutes les pages","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["session","pr","comment-line"],"help":"commenter une ligne du diff de la pull request d'une session, sur la tête connue de la session","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"path","help":"le chemin du fichier dans le diff, relatif à la racine du dépôt","required":true,"value":true,"shown":"plain"},{"name":"line","help":"le numéro de la ligne dans le fichier, à partir de 1","required":true,"value":true,"shown":"plain"},{"name":"side","help":"le côté du diff où la ligne est lue : left ou right (right par défaut)","value":true,"shown":"plain"},{"name":"body","help":"le commentaire, en Markdown","required":true,"value":true,"shown":"plain"}],"effect":"send","access":{"Resource":"session","Level":"envoyer"},"bound":60000000000}]
 specs-json	fr	[{"path":["session","pr","comments"],"help":"lister les fils de revue de la pull request d'une session, non résolus d'abord","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
-specs-json	fr	[{"path":["session","pr","commits"],"help":"lister une page des commits de la pull request d'une session, les plus anciens d'abord","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"cursor","help":"le curseur de la page à lire, tel qu'affiché après la page précédente","value":true,"shown":"plain"},{"name":"limit","help":"le nombre de commits à lire dans cette page","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
+specs-json	fr	[{"path":["session","pr","commits"],"help":"lister une page des commits de la pull request d'une session, les plus anciens d'abord","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"page","help":"le curseur de la page à lire, tel qu'affiché après la page précédente","value":true,"shown":"plain"},{"name":"limit","help":"le nombre de commits à lire dans cette page","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["session","pr","file"],"help":"résoudre un fichier du worktree d'une session en chemin absolu et ligne, pour l'éditeur","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"path","help":"le chemin du fichier dans le diff, relatif à la racine du dépôt","required":true,"value":true,"shown":"plain"},{"name":"line","help":"le numéro de la ligne dans le fichier, à partir de 1","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["session","pr","inbox"],"help":"lister les pull requests ouvertes des sessions visibles, celles qui attendent ton avis en premier","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["session","pr","merge"],"help":"fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"confirm","help":"la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":60000000000}]

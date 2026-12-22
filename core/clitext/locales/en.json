@@ -6835,8 +6835,8 @@
   },
   {
     "id": "cli.session.pr.commits_next",
-    "description": "Message: more commits follow, with the cursor that reads the next page",
-    "other": "more commits follow, read them with --cursor {{.Cursor}}"
+    "description": "Message: more commits follow, with the page token that reads the next page",
+    "other": "more commits follow, read them with --page {{.Page}}"
   },
   {
     "id": "cli.session.pr.commits_unsupported",
@@ -7674,9 +7674,9 @@
     "other": "the line number in the file, from 1"
   },
   {
-    "id": "cli.help.param.session.pr.cursor",
-    "description": "Help of the parameter cursor of session pr commits",
-    "other": "the cursor of the page to read, as printed after the previous page"
+    "id": "cli.help.param.session.pr.page",
+    "description": "Help of the parameter page of session pr commits",
+    "other": "the page token of the page to read, as printed after the previous page"
   },
   {
     "id": "cli.help.param.session.pr.limit",

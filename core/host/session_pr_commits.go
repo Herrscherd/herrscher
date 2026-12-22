@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-const paramCursor = "cursor"
+const paramPage = "page"
 
 var errPRCommitsUnsupported = sessionPRError{clitext.SessionPRCommitsUnsupported}
 
@@ -31,7 +31,7 @@ type prCommitsView struct {
 func (p sessionPRs) commitsLeaf(name func(string) contracts.Name) contracts.LeafNode {
 	return contracts.Leaf(name(verbPRCommits), contracts.EffectRead, p.commits).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramCursor, clitext.CmdParamSessionPRCursor, false).
+		ValueParam(paramPage, clitext.CmdParamSessionPRPage, false).
 		ValueParam(paramLimit, clitext.CmdParamSessionPRLimit, false)
 }
 
@@ -50,7 +50,7 @@ func (p sessionPRs) commits(ctx context.Context, input contracts.Input) (contrac
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	request := contracts.PageRequest{Cursor: contracts.PageCursor(input.Get(paramCursor)), Limit: limit}
+	request := contracts.PageRequest{Cursor: contracts.PageCursor(input.Get(paramPage)), Limit: limit}
 	page, err := lister.PullRequestCommits(ctx, target.ref, request)
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
@@ -92,7 +92,7 @@ func (p sessionPRs) commitsText(target prTarget, page contracts.Page[contracts.P
 		lines = append(lines, line)
 	}
 	if page.Next != "" {
-		next, err := p.messages.Text(target.language, clitext.SessionPRCommitsNext, clitext.Params{clitext.ParamCursor: escapeLine(string(page.Next))})
+		next, err := p.messages.Text(target.language, clitext.SessionPRCommitsNext, clitext.Params{clitext.ParamPage: escapeLine(string(page.Next))})
 		if err != nil {
 			return contracts.Result{}, err
 		}

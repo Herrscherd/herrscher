@@ -130,7 +130,7 @@ func TestPRReviewersFailureShowsNoList(t *testing.T) {
 	}
 }
 
-func TestPRCommitsPassesTheCursorAndLimitThrough(t *testing.T) {
+func TestPRCommitsPassesThePageAndLimitThrough(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestPRCommitsPassesTheCursorAndLimitThrough(t *testing.T) {
 	}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 
-	out, err := runPR(t, reg, verbPRCommits, "--name", "alpha", "--cursor", "1", "--limit", "1")
+	out, err := runPR(t, reg, verbPRCommits, "--name", "alpha", "--page", "1", "--limit", "1")
 	if err != nil {
 		t.Fatalf("commits: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestPRCommitsPassesTheCursorAndLimitThrough(t *testing.T) {
 	}
 }
 
-func TestPRCommitsJSONCarriesTheNextCursor(t *testing.T) {
+func TestPRCommitsJSONCarriesTheNextPage(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)

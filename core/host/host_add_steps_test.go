@@ -18,8 +18,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func addArgs(name, ssh, hostKey string) contracts.Input {
-	args := map[string]string{paramName: name, paramSSH: ssh, paramWorkspace: "/srv/work", paramAllowAll: "true"}
+func addArgs(ssh, hostKey string) contracts.Input {
+	args := map[string]string{paramName: "build1", paramSSH: ssh, paramWorkspace: "/srv/work", paramAllowAll: "true"}
 	if hostKey != "" {
 		args[paramHostKey] = hostKey
 	}
@@ -139,7 +139,7 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 				blockKnownHostsDir(t, statePath)
 			}
 			st := state.NewState(statePath)
-			outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("build1", target, hostKey))
+			outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs(target, hostKey))
 			if err == nil {
 				t.Fatal("the add must stop with a refusal")
 			}
@@ -176,11 +176,13 @@ func TestHostAddRefusesAHostThatExists(t *testing.T) {
 	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
-	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("build1", "me@build1", ""))
+	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("me@build1", ""))
 	if err == nil {
 		t.Fatal("adding a host that exists must stop with a refusal")
 	}
-	outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
+	if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+		t.Fatalf("a refusal must stop the steps as a partial error, got %v", err)
+	}
 	assertStoppedAt(t, outcome, addStepValidate, contracts.CodeHostExists)
 }
 
@@ -215,15 +217,6 @@ func TestRegisterAddedRemovesThePinWhenTheRegistryCannotSave(t *testing.T) {
 	}
 }
 
-func assertEveryStepDone(t *testing.T, outcome addOutcome) {
-	t.Helper()
-	for _, step := range outcome.Entries {
-		if step.State != cli.StepDone {
-			t.Fatalf("step %s must be done, got %+v", step.Name, outcome.Entries)
-		}
-	}
-}
-
 func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -232,7 +225,7 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 	target := unreachableTarget(t)
 	serveTestCommandSocket(ctx, t, layout, sock, dispatcherFunc(func(ctx context.Context, _ []string) (string, error) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-		outcome, err := addHost(ctx, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, layout, st, addArgs("build1", target, ""))
+		outcome, err := addHost(ctx, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, layout, st, addArgs(target, ""))
 		return "", outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
 	}), defaultCommandReadTimeout)
 
@@ -289,11 +282,13 @@ func TestHostAddLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 	if err := os.WriteFile(final, []byte("first pin\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("build1", "me@second", ""))
+	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs("me@second", ""))
 	if err == nil {
 		t.Fatal("a second add of a taken name must stop with a refusal")
 	}
-	outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
+	if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+		t.Fatalf("a refusal must stop the steps as a partial error, got %v", err)
+	}
 	assertStoppedAt(t, outcome, addStepValidate, contracts.CodeHostExists)
 	data, readErr := os.ReadFile(final)
 	if readErr != nil || string(data) != "first pin\n" {

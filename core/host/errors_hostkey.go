@@ -33,26 +33,26 @@ func (e fieldRefusalError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeInvalidValue, Args: []contracts.Arg{contracts.Text("Field", e.field), contracts.Text("Value", e.value)}}
 }
 
-type stepFailure struct {
+type stepFailureError struct {
 	code  contracts.Code
 	args  []contracts.Arg
 	cause error
 }
 
-func (e stepFailure) Error() string { return e.cause.Error() }
+func (e stepFailureError) Error() string { return e.cause.Error() }
 
-func (e stepFailure) Unwrap() error { return e.cause }
+func (e stepFailureError) Unwrap() error { return e.cause }
 
-func (e stepFailure) Notice() contracts.Notice {
+func (e stepFailureError) Notice() contracts.Notice {
 	return contracts.Notice{Code: e.code, Args: e.args}
 }
 
-func hostStepFailure(code contracts.Code, host string, cause error) stepFailure {
-	return stepFailure{code: code, args: []contracts.Arg{contracts.Text("Host", host), contracts.Text("Reason", cause.Error())}, cause: cause}
+func hostStepFailure(code contracts.Code, host string, cause error) stepFailureError {
+	return stepFailureError{code: code, args: []contracts.Arg{contracts.Text("Host", host), contracts.Text("Reason", cause.Error())}, cause: cause}
 }
 
-func knownHostsStepFailure(path string, cause error) stepFailure {
-	return stepFailure{code: contracts.CodeHostKeyStoreFailed, args: []contracts.Arg{contracts.Text("Path", path), contracts.Text("Reason", cause.Error())}, cause: cause}
+func knownHostsStepFailure(path string, cause error) stepFailureError {
+	return stepFailureError{code: contracts.CodeHostKeyStoreFailed, args: []contracts.Arg{contracts.Text("Path", path), contracts.Text("Reason", cause.Error())}, cause: cause}
 }
 
 type hostDetailError struct {

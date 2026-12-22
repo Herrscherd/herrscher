@@ -128,8 +128,8 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}
 	outcome.Pass(addStepKey)
 	final := hostState.KnownHostsFile(host.Name)
-	if err := pinHostKey(final, key); err != nil {
-		return knownHostsStepFailure(final, err)
+	if pinErr := pinHostKey(final, key); pinErr != nil {
+		return knownHostsStepFailure(final, pinErr)
 	}
 	outcome.Pass(addStepKnownHosts)
 	host.HostKey, host.KnownHosts = key.Fingerprint, final

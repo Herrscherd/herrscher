@@ -18,6 +18,7 @@ const (
 	valueCompleted          = "completed"
 	valueSuccess            = "success"
 	valueToolUse            = "tool_use"
+	valueControlRequest     = "control_request"
 	valueErrorDuringExecute = "error_during_execution"
 )
 

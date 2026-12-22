@@ -84,7 +84,8 @@ func printIntoVault(tb testing.TB, bins binaries, option setting, enabled bool, 
 	}
 	r := runner{binary: bins.herrscher, model: e2eModel, vaultEnv: e2eVaultEnv, consolidateEnv: e2eConsolidateEnv, memoryAgentEnv: e2eMemoryAgentEnv, configEnv: e2eConfigEnv, extraEnv: vendortest.QuietEnv()}
 	if _, invokeErr := r.invoke(tb.Context(), box, step{prompt: prompt, agent: agentAlpha}, r.assignments(box, option, enabled)); invokeErr != nil {
-		tb.Fatalf("herrscher --print: %v", invokeErr)
+		output, _ := errors.AsType[runOutputError](invokeErr)
+		tb.Fatalf("herrscher --print: %v: %s", invokeErr, output.stderr)
 	}
 	found, err := count(box.vault())
 	if err != nil {

@@ -79,7 +79,7 @@ const (
 	HostRolePlugins                 = "cli.host.role.plugins"
 	HostRoleConnectorReads          = "cli.host.role.connector_reads"
 	HostRoleNever                   = "cli.host.role.never"
-	HostModelsDiscoveryStatic       = "cli.host.models.discovery_static"
+	HostModelsDiscoveryFailed       = "cli.host.models.discovery_failed"
 	HostMemoryForgotten             = "cli.host.memory.forgotten"
 	HostMemoryRecorded              = "cli.host.memory.recorded"
 	HostMemorySkillsNone            = "cli.host.memory.skills_none"
@@ -306,7 +306,7 @@ func hostKeys() map[Key][]string {
 		HostRolePlugins:                 nil,
 		HostRoleConnectorReads:          nil,
 		HostRoleNever:                   {ParamVerbs},
-		HostModelsDiscoveryStatic:       nil,
+		HostModelsDiscoveryFailed:       nil,
 		HostMemoryForgotten:             {ParamKey},
 		HostMemoryRecorded:              {ParamKey},
 		HostMemorySkillsNone:            nil,

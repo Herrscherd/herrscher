@@ -383,7 +383,7 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	for _, spec := range specs {
 		verb := strings.Join(spec.Path, " ")
 		for _, p := range spec.Params {
-			if !classifiedArg(reg.Index(), deps.connectors, spec.Path, p.Name) {
+			if !classifiedArg(reg.Index(), spec.Path, p.Name) {
 				t.Errorf("`%s --%s` names something. Add it to sessionArg if that is a session "+
 					"the caller acts on, or to notASession with the reason if it is not.", verb, p.Name)
 			}
@@ -391,12 +391,12 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	}
 }
 
-func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string, param string) bool {
+func classifiedArg(index cli.CommandIndex, path []string, param string) bool {
 	verb := strings.Join(path, " ")
 	if _, mounted := index.Mounted(path); mounted || (param != "name" && param != "session") {
 		return true
 	}
-	return sessionArgs()[verb] == param || notASessionArgs()[verb+" "+param] || hosted.notASessionArg(path, param)
+	return sessionArgs()[verb] == param || notASessionArgs()[verb+" "+param]
 }
 
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {

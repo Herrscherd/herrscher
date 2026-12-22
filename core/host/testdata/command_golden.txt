@@ -3642,20 +3642,20 @@ export-file	import --to=golden --out=/golden/out	{recipient: out:}	ok=false
 export-file		{recipient: out:}	ok=false
 plugin-kind	en	plugin kind golden-kind is the family of a connector, so its commands are set aside and the connector stays hosted
 plugin-kind	fr	le genre de plugin golden-kind est la famille d'un connecteur : ses commandes sont écartées et le connecteur reste hébergé
+connector-subject	alpha add	ok=false	
+connector-subject	alpha count	ok=true	alpha count golden-value
+connector-subject	alpha grant	ok=true	alpha grant golden-value --agent golden-value --access golden-value
 connector-subject	alpha list	ok=false	
 connector-subject	alpha log	ok=false	
-connector-subject	alpha grant	ok=true	alpha grant golden-value --agent golden-value --access golden-value
-connector-subject	alpha remove	ok=true	alpha remove golden-value
-connector-subject	alpha add	ok=false	
-connector-subject	alpha usage	ok=false	
-connector-subject	alpha prune	ok=false	
 connector-subject	alpha ls	ok=true	alpha ls golden-value golden-value
-connector-subject	alpha read	ok=true	alpha read golden-value golden-value --to golden-value
-connector-subject	alpha write	ok=true	alpha write golden-value golden-value --from golden-value
 connector-subject	alpha move	ok=true	alpha move golden-value golden-value golden-value
-connector-subject	alpha count	ok=true	alpha count golden-value
-connector-subject	alpha send	ok=true	alpha send golden-value
+connector-subject	alpha prune	ok=false	
 connector-subject	alpha purge	ok=true	alpha purge golden-value golden-value
+connector-subject	alpha read	ok=true	alpha read golden-value golden-value --to golden-value
+connector-subject	alpha remove	ok=true	alpha remove golden-value
+connector-subject	alpha send	ok=true	alpha send golden-value
+connector-subject	alpha usage	ok=false	
+connector-subject	alpha write	ok=true	alpha write golden-value golden-value --from golden-value
 displayed	verb-unshown	…
 displayed	verb-shown	golden shown
 displayed	command	curl -H 'Authorization: Bearer …' https://example.test
@@ -4843,3 +4843,45 @@ exposure	worktree branches	core=false
 exposure	worktree delete-branch	core=false
 exposure	worktree list	core=false
 exposure	worktree prune-merged	core=false
+node	alpha add	read_only=false	access=-	reach=all=false own=true other=false	params=name,kind,folders,agents,default,region,username
+decide	alpha add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
+connector-exposure	alpha add	core=false
+node	alpha count	read_only=true	access=dossier/lire	reach=all=false own=true other=false	params=alpha
+decide	alpha count	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+connector-exposure	alpha count	core=true
+node	alpha grant	read_only=false	access=-	reach=all=false own=true other=false	params=alpha,agent*,access*
+decide	alpha grant	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+connector-exposure	alpha grant	core=false
+node	alpha list	read_only=true	access=-	reach=all=false own=true other=false	params=
+decide	alpha list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+connector-exposure	alpha list	core=true
+node	alpha log	read_only=true	access=-	reach=all=false own=true other=false	params=alpha,agent,session,limit
+decide	alpha log	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+connector-exposure	alpha log	core=true
+node	alpha ls	read_only=true	access=dossier/lire	reach=all=false own=true other=false	params=alpha,path
+decide	alpha ls	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+connector-exposure	alpha ls	core=true
+node	alpha move	read_only=false	access=dossier/écrire	reach=all=false own=true other=false	params=alpha,path,dest
+decide	alpha move	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
+connector-exposure	alpha move	core=false
+node	alpha prune	read_only=false	access=-	reach=all=false own=true other=false	params=session,gone
+decide	alpha prune	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+connector-exposure	alpha prune	core=false
+node	alpha purge	read_only=false	access=dossier/administrer	reach=all=false own=true other=false	params=alpha,path
+decide	alpha purge	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+connector-exposure	alpha purge	core=false
+node	alpha read	read_only=true	access=dossier/lire	reach=all=false own=true other=false	params=alpha,path,to
+decide	alpha read	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+connector-exposure	alpha read	core=true
+node	alpha remove	read_only=false	access=-	reach=all=false own=true other=false	params=alpha
+decide	alpha remove	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
+connector-exposure	alpha remove	core=false
+node	alpha send	read_only=false	access=dossier/envoyer	reach=all=false own=true other=false	params=alpha
+decide	alpha send	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+connector-exposure	alpha send	core=false
+node	alpha usage	read_only=false	access=-	reach=all=false own=true other=false	params=
+decide	alpha usage	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+connector-exposure	alpha usage	core=false
+node	alpha write	read_only=false	access=dossier/écrire	reach=all=false own=true other=false	params=alpha,path,from*
+decide	alpha write	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
+connector-exposure	alpha write	core=false

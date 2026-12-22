@@ -8,7 +8,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -48,53 +47,11 @@ func (c *connectorHost) register(reg *cli.Registry) {
 }
 
 func (c *connectorHost) registerFamily(reg *cli.Registry, verbs *connectorVerbs) error {
-	commands, err := verbs.commands()
+	node, err := verbs.node()
 	if err != nil {
 		return err
 	}
-	if err := freeVerbs(reg, commands); err != nil {
-		return err
-	}
-	for index := range commands {
-		if err := reg.Add(commands[index]); err != nil {
-			return err
-		}
-	}
-	for index := range commands {
-		if verbs.selfTool(commands[index].Path) {
-			reg.MarkTool(commands[index].Path)
-		}
-	}
-	return nil
-}
-
-func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {
-	seen := make(map[string]bool, len(commands))
-	for index := range commands {
-		command := &commands[index]
-		verb := strings.Join(command.Path, " ")
-		path, _, taken := reg.Index().Resolve(command.Path)
-		_, overlaps := reg.Overlap(command.Path)
-		if seen[verb] || overlaps || (taken && slices.Equal(path, command.Path)) {
-			return &verbTakenError{Verb: verb}
-		}
-		seen[verb] = true
-	}
-	return nil
-}
-
-type verbTakenError struct {
-	Verb string
-}
-
-func (e *verbTakenError) Error() string { return "the verb " + e.Verb + " is declared twice" }
-
-func (v *connectorVerbs) selfTool(path []string) bool {
-	if spec, ok := v.operationOf(path); ok {
-		return spec.Effect == contracts.EffectRead
-	}
-	verb, ok := v.hostVerb(path)
-	return ok && (verb == verbList || verb == verbLog || verb == verbPropose)
+	return reg.Mount(contracts.Native(), node)
 }
 
 func (c *connectorHost) of(path []string) (*connectorVerbs, bool) {
@@ -124,19 +81,6 @@ func (c *connectorHost) subject(path []string, input contracts.Input) (string, b
 		return "", false
 	}
 	return verbs.subject(path, input)
-}
-
-func (c *connectorHost) isAdd(args []string) bool {
-	if len(args) < familyVerbWords {
-		return false
-	}
-	path := args[:familyVerbWords]
-	verbs, ok := c.of(path)
-	if !ok {
-		return false
-	}
-	verb, hosted := verbs.hostVerb(path)
-	return hosted && verb == verbAdd
 }
 
 func (c *connectorHost) runSyncs(ctx context.Context, log *slog.Logger) {
@@ -361,23 +305,6 @@ func checkDeclaredConnection(messages *Messages, statePath string, connector *co
 	}
 	connID := connectorConnectionID(connector.Family(), name.String())
 	return connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID)
-}
-
-func (c *connectorHost) notASessionArg(path []string, param string) bool {
-	verbs, ok := c.of(path)
-	if !ok {
-		return false
-	}
-	verb, hosted := verbs.hostVerb(path)
-	switch {
-	case !hosted:
-		return false
-	case verb == verbAdd:
-		return param == paramName
-	case verb == verbLog, verb == verbPrune:
-		return param == paramSession
-	}
-	return false
 }
 
 func (c *connectorHost) familyNames() []string {

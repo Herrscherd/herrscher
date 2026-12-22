@@ -578,6 +578,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 	}
 	var failures []error
 	commands := r.Commands()
+	treeTools := r.treeTools()
 	out := make([]Spec, 0, len(commands))
 	for index := range commands {
 		cmd := commands[index]
@@ -589,10 +590,20 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
+		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)] || treeTools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)
+}
+
+func (r *Registry) treeTools() map[string]bool {
+	tools := make(map[string]bool)
+	for _, spec := range r.tree.Specs() {
+		if spec.Tool {
+			tools[key(spec.Path)] = true
+		}
+	}
+	return tools
 }
 
 func accessPointer(access contracts.Access) *contracts.Access {

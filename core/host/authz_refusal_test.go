@@ -93,7 +93,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 		"not oauth kind":       {connectors.ErrNotOAuthKind, "le type de cette instance ne se connecte pas par navigateur"},
 		"grant tokens":         {connectors.ErrGrantTokens, "la connexion a accordé des jetons qui ne correspondent pas au type de cette instance"},
 		"repository refused":   {connectors.ErrRepositoryRefused, "aucune connexion de ce connecteur ne vous donne ce dépôt à ce niveau d'accès"},
-		"repository malformed": {connectors.ErrRepositoryMalformed, "le dépôt ne s'écrit pas propriétaire/nom"},
+		"repository malformed": {connectors.ErrRepositoryMalformed, "le dépôt n'a pas la forme propriétaire/nom"},
 		"no worktree":          {connectors.ErrNoWorktree, "la session n'a pas de worktree où placer le fichier"},
 		"local path outside":   {connectors.ErrLocalPathOutside, "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"},
 		"no directory":         {connectors.ErrNoDirectory, "seul le daemon, qui connaît ses sessions, purge le journal des sessions disparues"},

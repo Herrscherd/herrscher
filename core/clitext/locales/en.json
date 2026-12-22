@@ -9195,12 +9195,12 @@
   {
     "id": "cli.host.connector.reason.local_short_name",
     "description": "Journal reason: a local path segment has the shape of a Windows short name",
-    "other": "a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder"
+    "other": "a segment holds ~ followed by a digit, the shape of a Windows short name, which could name a protected folder"
   },
   {
     "id": "cli.host.connector.reason.local_path_protected",
     "description": "Journal reason: the local path is under .git or a file herrscher writes for the agent",
-    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends"
+    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never writes to or sends"
   },
   {
     "id": "cli.host.connector.reason.local_path_outside",
@@ -9489,12 +9489,12 @@
   {
     "id": "cli.host.fault.connector_local_protected",
     "description": "Refusal of a connector",
-    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends"
+    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never writes to or sends"
   },
   {
     "id": "cli.host.fault.connector_local_short_name",
     "description": "Refusal of a connector",
-    "other": "a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder"
+    "other": "a segment holds ~ followed by a digit, the shape of a Windows short name, which could name a protected folder"
   },
   {
     "id": "cli.host.fault.connector_local_symlink",

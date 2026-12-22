@@ -171,7 +171,7 @@ func NewService(catalog Catalog, connector *contracts.Connector) Service {
 }
 
 // Protecting is the service with names, first path segments of a worktree,
-// that a session never reads into or sends from. .git, at any depth, always is.
+// that a session never writes to or sends from. .git, at any depth, always is.
 func (s Service) Protecting(names []string) Service {
 	s.protected = append([]string(nil), names...)
 	return s

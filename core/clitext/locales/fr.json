@@ -9180,12 +9180,12 @@
   {
     "id": "cli.host.connector.reason.local_short_name",
     "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
-    "other": "un segment contient ~ et un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
   },
   {
     "id": "cli.host.connector.reason.local_path_protected",
     "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
-    "other": "le chemin est sous .git ou dans un fichier qu'herrscher écrit pour l'agent, que le connecteur ne lit ni n'envoie jamais"
+    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
   },
   {
     "id": "cli.host.connector.reason.local_path_outside",
@@ -9504,7 +9504,7 @@
   {
     "id": "cli.host.fault.connector_repository_malformed",
     "description": "Refusal of a connector",
-    "other": "le dépôt ne s'écrit pas propriétaire/nom"
+    "other": "le dépôt n'a pas la forme propriétaire/nom"
   },
   {
     "id": "cli.host.fault.connector_no_worktree",

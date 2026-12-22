@@ -177,6 +177,23 @@ func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, e
 	return s.Carry(srcDir, token, position, s, dstDir, newToken)
 }
 
+// CarryCurrent copies the transcript of token in dir from store from into store to, up to its current position, under a fresh
+// token that it returns. It returns an empty token when the conversation has no message yet.
+func CarryCurrent(from, to Store, dir, token string) (string, error) {
+	position, err := from.Position(dir, token)
+	if err != nil {
+		return "", err
+	}
+	if position == Start {
+		return "", nil
+	}
+	newToken, err := NewToken()
+	if err != nil {
+		return "", err
+	}
+	return from.Carry(dir, token, position, to, dir, newToken)
+}
+
 // Carry copies the transcript of token up to message position into the store dst under newToken, or returns an empty token for [Start].
 func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken string) (string, error) {
 	if position == Start {

@@ -218,3 +218,18 @@ func sessionVerbRegistry(t *testing.T) *cli.Registry {
 	}
 	return reg
 }
+
+func TestSessionCreateNeedsWriteAccessLikeFollow(t *testing.T) {
+	cmds := sessionVerbRegistry(t).Commands()
+	levelOf := func(verb string) contracts.Level {
+		t.Helper()
+		index := slices.IndexFunc(cmds, func(cmd contracts.Cmd) bool { return strings.Join(cmd.Path, " ") == verb })
+		if index < 0 {
+			t.Fatalf("%q is not declared", verb)
+		}
+		return cmds[index].Access.Level
+	}
+	if create, follow := levelOf("session create"), levelOf("session follow"); create != contracts.LevelWrite || create != follow {
+		t.Fatalf("session create needs %v, want write access like session follow (%v)", create, follow)
+	}
+}

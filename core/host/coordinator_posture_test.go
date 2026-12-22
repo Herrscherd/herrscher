@@ -12,7 +12,7 @@ import (
 
 func newPostureCoordinator(events *[]string, closer *fakeCloser, posture func(string, string) error) *coordinator {
 	km := map[string]bool{"scripter": true}
-	seed := func(sess, task string, _ handoffSender) bool {
+	seed := func(sess, _ string, _ handoffSender) bool {
 		*events = append(*events, "seed:"+sess)
 		return true
 	}

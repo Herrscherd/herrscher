@@ -13,12 +13,12 @@ type postureNoteError struct {
 
 func (e *postureNoteError) Error() string { return e.note }
 
-func postureSetter(st *state.State, hook func(ctx context.Context, name string) string) func(ctx context.Context, session, mode string) error {
+func postureSetter(store *state.State, hook func(ctx context.Context, name string) string) func(ctx context.Context, session, mode string) error {
 	return func(ctx context.Context, session, mode string) error {
-		if _, err := manager.CheckSessionMode(st, GateFor, session, mode); err != nil {
+		if _, err := manager.CheckSessionMode(store, GateFor, session, mode); err != nil {
 			return err
 		}
-		if err := st.SetSessionApprovals(session, mode); err != nil {
+		if err := store.SetSessionApprovals(session, mode); err != nil {
 			return err
 		}
 		if note := hook(ctx, session); note != "" {

@@ -234,15 +234,22 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if plan.approvals != "" {
-		if postureErr := c.posture(ctx, bName, plan.approvals); postureErr != nil {
-			return "", c.abandonSpawn(ctx, bName, postureErr)
-		}
-	}
-	if !c.seedWithRetry(ctx, bName, task, spawnSender(plan)) {
-		return "", c.rollbackSeed(ctx, bName)
+	if err := c.seedSpawn(ctx, bName, task, plan); err != nil {
+		return "", err
 	}
 	return bName, nil
+}
+
+func (c *coordinator) seedSpawn(ctx context.Context, name, task string, plan spawnPlan) error {
+	if plan.approvals != "" {
+		if postureErr := c.posture(ctx, name, plan.approvals); postureErr != nil {
+			return c.abandonSpawn(ctx, name, postureErr)
+		}
+	}
+	if !c.seedWithRetry(ctx, name, task, spawnSender(plan)) {
+		return c.rollbackSeed(ctx, name)
+	}
+	return nil
 }
 
 func spawnSender(plan spawnPlan) handoffSender {

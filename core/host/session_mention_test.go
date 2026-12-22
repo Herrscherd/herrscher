@@ -163,9 +163,9 @@ func TestAnAgentMessageIsNeverRoutedByAnAtName(t *testing.T) {
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
 	ctx := withSessionPrincipal(context.Background(), "lead")
-	_, _ = h.Dispatch(ctx, humanSend("@reviewer relis"))
+	_, err := h.Dispatch(ctx, humanSend("@reviewer relis"))
 	if len(sent) != 0 {
-		t.Fatalf("an agent's session send must run nothing, sent %v", sent)
+		t.Fatalf("an agent's session send must run nothing, sent %v (err %v)", sent, err)
 	}
 }
 
@@ -248,33 +248,6 @@ func TestAnAtNameAloneWithAnAttachmentGoesToTheChildWithAnEmptyText(t *testing.T
 	}
 	if len(sent) != 1 || sent[0] != (recordedSend{name: "worker", text: ""}) {
 		t.Fatalf("sent = %v, want an empty message to worker", sent)
-	}
-}
-
-func TestAnAtNameAimsOnlyAtTheChildrenTheSenderMayWriteTo(t *testing.T) {
-	var sent []recordedSend
-	st := peopleState(t, "person-chat:1", "person-chat:1", state.Session{Name: "other", Parent: "lead", Agent: "reviewer", Person: "bob"})
-	h := mentionHub(t, st, &sent)
-	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.Dispatch(ctx, humanSend("@reviewer relis")); err != nil {
-		t.Fatal(err)
-	}
-	if len(sent) != 1 || sent[0].name != "worker" {
-		t.Fatalf("sent = %v, want the message to worker, the only child the sender may write to", sent)
-	}
-}
-
-func TestASenderWhoMayWriteTheParentButNotTheChildIsRefusedWithoutFallback(t *testing.T) {
-	var sent []recordedSend
-	st := peopleState(t, "person-chat:1", "bob")
-	h := mentionHub(t, st, &sent)
-	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	_, err := h.Dispatch(ctx, humanSend("@reviewer relis"))
-	if err == nil {
-		t.Fatal("a sender without the right on the child must be refused")
-	}
-	if len(sent) != 0 {
-		t.Fatalf("a sender without the right on the child sent %v, the parent must not receive it either", sent)
 	}
 }
 

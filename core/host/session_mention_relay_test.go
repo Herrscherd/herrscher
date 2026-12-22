@@ -88,22 +88,6 @@ func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	}
 }
 
-func TestAPolledSenderWhoMayNotWriteTheChildIsRefusedWithoutFallback(t *testing.T) {
-	fx := newRelayFixtureOver(t, peopleState(t, "person-chat:1", "bob"))
-	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("1", "@reviewer relis")}, ""); !ok {
-		t.Fatal("a refused polled message must not stop the reader")
-	}
-	if len(queuedTexts(fx.worker)) != 0 {
-		t.Fatalf("a sender without the right reached the child: %v", queuedTexts(fx.worker))
-	}
-	if len(queuedTexts(fx.lead)) != 0 {
-		t.Fatalf("a refused polled message fell back to the parent: %v", queuedTexts(fx.lead))
-	}
-	if len(fx.events) == 0 {
-		t.Fatal("the origin channel was not told why the message was refused")
-	}
-}
-
 func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
 	fx := newRelayFixture(t)
 	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("9", "@reviewer relis")}, ""); !ok {

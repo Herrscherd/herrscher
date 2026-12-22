@@ -206,7 +206,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 			return hostDeps{}, err
 		}
 	}
-	err = addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
+	lot, err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -215,27 +215,22 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
-	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
+	var handoffFailures []error
+	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), sessions.cliMessages, options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
+	err = errors.Join(handoffFailures...)
 	if err != nil {
 		return hostDeps{}, err
 	}
+	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
 	moves := newMoveRuns(ctx)
-	{
-		var verbs cli.Declared
-		verbs.Extend([]contracts.Cmd{handoff})
-		err = verbs.AddTo(reg)
-		if err != nil {
-			return hostDeps{}, err
-		}
-	}
 	registry := newMCPRegistry(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)
 	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderRun(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
 	if err != nil {
 		return hostDeps{}, err
 	}
 	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.cliMessages, options.live.Get, sessions.messages, options.Warnings, hostState, agents, approvals, sessions, placer, sup, partDir, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals, hdl, lifecycle))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle)))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -275,12 +270,12 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, handler *manager.Handler, lifecycle []contracts.Command) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command) error {
 	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler)
 	if err != nil {
 		return err
 	}
-	settings = append(settings, lifecycle...)
+	settings = append(settings, commands...)
 	openProject, err := handler.SessionOpenProjectLeaf()
 	if err != nil {
 		return err
@@ -629,8 +624,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err := mountNative(reg, attach); err != nil {
 		return err
 	}
-	all := append(append(append(append(repo, forge...), commands...), watch), end)
-	return mountSessionFamily(reg, all...)
+	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, end)...)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {

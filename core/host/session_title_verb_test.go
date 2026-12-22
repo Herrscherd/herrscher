@@ -79,7 +79,7 @@ func TestSessionSetTitleRefusesAnUnknownSession(t *testing.T) {
 func TestSessionSetTitleVerbRunsThroughTheCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha"})
-	reg := sessionLeafRegistry(t, sessionTitleLeaf(sessionLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
+	reg := sessionLeafRegistry(t, sessionTitleLeaf(testLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
 	runSessionLeaf(t, reg, "set-title", contracts.Input{Args: map[string]string{paramName: "alpha", paramTitle: "Refacto auth"}})
 	reloaded, err := state.LoadState(path)
 	if err != nil {

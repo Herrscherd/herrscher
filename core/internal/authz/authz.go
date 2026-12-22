@@ -410,8 +410,6 @@ func definitionOf(holder Holder) (definition, bool) {
 
 func agentVerbs() []string {
 	return []string{
-		"session send", "session seed", "session handoff",
-		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"session list", "session info", "session log", "session history", "session context", "session who", "session scrollback",
 		"memory restore",
 	}

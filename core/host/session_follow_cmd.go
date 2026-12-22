@@ -42,64 +42,58 @@ type followResult struct {
 	AppliesAt string            `json:"appliesAt"`
 }
 
-func sessionFollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "follow").
-		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionFollow).
+func sessionFollowLeaf(name func(string) contracts.Name, store *state.State, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name("follow"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		mode := valueOr(input.Get(paramFollowMode), followMirror)
+		if mode != followMirror && mode != followTransfer {
+			return contracts.Result{}, errFollowMode
+		}
+		level := valueOr(input.Get(paramFollowLvl), followLevelAll)
+		if level != followLevelAll && level != followAgreement {
+			return contracts.Result{}, errFollowLevel
+		}
+		kind, err := knownGateway(input.Get(paramGateway))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		name := SessionSlug(input.Get(paramName))
+		if linkErr := requireLinkedSession(store, name); linkErr != nil {
+			return contracts.Result{}, linkErr
+		}
+		if _, err := store.FollowSessionGateway(name, kind, level, mode == followTransfer); err != nil {
+			return contracts.Result{}, err
+		}
+		live := sessions.Rebind(store, name)
+		return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level}, live)
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 		ValueParam(paramFollowMode, clitext.CmdParamSessionFollowMode, false).
-		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			mode := valueOr(input.Get(paramFollowMode), followMirror)
-			if mode != followMirror && mode != followTransfer {
-				return contracts.Result{}, errFollowMode
-			}
-			level := valueOr(input.Get(paramFollowLvl), followLevelAll)
-			if level != followLevelAll && level != followAgreement {
-				return contracts.Result{}, errFollowLevel
-			}
-			kind, err := knownGateway(input.Get(paramGateway))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			name := SessionSlug(input.Get(paramName))
-			if linkErr := requireLinkedSession(store, name); linkErr != nil {
-				return contracts.Result{}, linkErr
-			}
-			if _, err := store.FollowSessionGateway(name, kind, level, mode == followTransfer); err != nil {
-				return contracts.Result{}, err
-			}
-			live := sessions.Rebind(store, name)
-			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level}, live)
-		})
+		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false)
 }
 
-func sessionUnfollowVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "unfollow").
-		Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionUnfollow).
+func sessionUnfollowLeaf(name func(string) contracts.Name, store *state.State, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name("unfollow"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		kind, err := knownGateway(input.Get(paramGateway))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		name := SessionSlug(input.Get(paramName))
+		if linkErr := requireLinkedSession(store, name); linkErr != nil {
+			return contracts.Result{}, linkErr
+		}
+		released, err := store.UnfollowSessionGateway(name, kind)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if !released {
+			return contracts.Result{}, errFollowUnbound
+		}
+		live := sessions.Rebind(store, name)
+		return followReply(store, name, followResult{Session: name, Gateway: kind}, live)
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			kind, err := knownGateway(input.Get(paramGateway))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			name := SessionSlug(input.Get(paramName))
-			if linkErr := requireLinkedSession(store, name); linkErr != nil {
-				return contracts.Result{}, linkErr
-			}
-			released, err := store.UnfollowSessionGateway(name, kind)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if !released {
-				return contracts.Result{}, errFollowUnbound
-			}
-			live := sessions.Rebind(store, name)
-			return followReply(store, name, followResult{Session: name, Gateway: kind}, live)
-		})
+		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true)
 }
 
 func requireLinkedSession(store *state.State, name string) error {

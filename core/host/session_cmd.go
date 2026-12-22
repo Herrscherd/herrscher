@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -36,58 +37,67 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) error {
+func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
 	seen := newSeenTable(time.Now())
 	branches := worktree.NewWorktreer(cliMessages, instID)
+	var failures []error
+	name := sessionLeafNames(&failures)
+	lot := []contracts.Command{
+		seedLeaf(name, sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
+		sessionSendLeaf(name, sessions),
+		sessionPickLeaf(name, cliMessages, lang, store, approvals, sessions),
+		sessionSeenLeaf(name, seen),
+		sessionFollowLeaf(name, store, sessions),
+		sessionUnfollowLeaf(name, store, sessions),
+	}
+	lot = append(lot, sessionCoordinationLeaves(name, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})...)
+	if err := errors.Join(failures...); err != nil {
+		return nil, err
+	}
 	{
 		var verbs cli.Declared
-		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
-		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})
-		verbs.Add(sessionSendVerb(sessions))
-		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
+
 		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))
 		verbs.Add(sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}))
-		verbs.Add(sessionSeenVerb(seen))
 		verbs.Add(sessionScrollbackVerb(store.Log(), partDir, lang))
-		verbs.Add(sessionFollowVerb(store, sessions))
-		verbs.Add(sessionUnfollowVerb(store, sessions))
 		verbs.Add(sessionContextVerb(store, sessions))
 		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
 		if err := verbs.AddTo(reg); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, cliMessages: cliMessages, lang: lang})
+	if err := mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, cliMessages: cliMessages, lang: lang}); err != nil {
+		return nil, err
+	}
+	return lot, nil
 }
 
-func sessionSeenVerb(seen *seenTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "seen").
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionSeen).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			seen.mark(input.Get(paramName), time.Now())
-			return contracts.Result{}, nil
-		})
+func sessionLeafNames(failures *[]error) func(string) contracts.Name {
+	return func(text string) contracts.Name { return cli.TreeName(text, failures) }
+}
+
+func sessionSeenLeaf(name func(string) contracts.Name, seen *seenTable) contracts.LeafNode {
+	return contracts.Leaf(name(verbSeen), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		seen.mark(input.Get(paramName), time.Now())
+		return contracts.Result{}, nil
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
-func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbSeed).Bound(seedLimit).
-		Access(nsSession, contracts.LevelSend).
-		Help(clitext.CmdHelpSessionSeed).
+func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) contracts.LeafNode {
+	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
+		defer cancel()
+		return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger))
+	}).Bound(seedLimit).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
-		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false).
-		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-			cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
-			defer cancel()
-			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger))
-		})
+		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false)
 }
 
 func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (string, error) {
@@ -122,18 +132,15 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	return reply, nil
 }
 
-func sessionSendVerb(sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "send").
-		Help(clitext.CmdHelpSessionSend).
-		Access(nsSession, contracts.LevelSend).
+func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name(verbSend), contracts.EffectSend, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		return contracts.Result{}, sendToSession(ctx, sessions, in)
+	}).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).
 		Param("attachments", clitext.CmdParamSessionSendAttachments, false).
-		Param("origin", clitext.CmdParamSessionSendOrigin, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return contracts.Result{}, sendToSession(ctx, sessions, in)
-		})
+		Param("origin", clitext.CmdParamSessionSendOrigin, false)
 }
 
 var errSessionOriginForged = localized.NewSentinel(clitext.HostFaultSessionOriginForged, "only the operator names the gateway a message comes from: a session or a device sends it without origin")
@@ -232,35 +239,32 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 	return lines
 }
 
-func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbPick).
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionPick).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		ValueParam("value", clitext.CmdParamSessionPickValue, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			name, value := input.Get(paramName), input.Get("value")
-			if strings.HasPrefix(value, accessPickPrefix) {
-				if err := answerAccessPick(ctx, store, sessions, value); err != nil {
-					return contracts.Result{}, err
-				}
-				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
-			}
-			if approvalPickMalformed(value) {
-				return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
-			}
-			if approvalPickNotOwned(approvals, name, value) {
-				return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
-			}
-			handled, err := answerApprovalPick(approvals, name, value)
-			if err != nil {
+func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(names(verbPick), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		name, value := input.Get(paramName), input.Get("value")
+		if strings.HasPrefix(value, accessPickPrefix) {
+			if err := answerAccessPick(ctx, store, sessions, value); err != nil {
 				return contracts.Result{}, err
 			}
-			if handled || sessions.pick(name, value) {
-				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
-			}
-			return contracts.Result{}, &choiceRefusedError{Name: name}
-		})
+			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+		}
+		if approvalPickMalformed(value) {
+			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
+		}
+		if approvalPickNotOwned(approvals, name, value) {
+			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
+		}
+		handled, err := answerApprovalPick(approvals, name, value)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if handled || sessions.pick(name, value) {
+			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+		}
+		return contracts.Result{}, &choiceRefusedError{Name: name}
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		ValueParam("value", clitext.CmdParamSessionPickValue, true)
 }
 
 func sessionInterruptVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.LeafNode {
@@ -271,6 +275,11 @@ func sessionInterruptVerb(name func(string) contracts.Name, cliMessages *clitext
 		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
 	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
+
+const (
+	verbSeen = "seen"
+	verbSend = "send"
+)
 
 const verbCompact = "compact"
 

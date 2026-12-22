@@ -6809,6 +6809,11 @@
     "other": "\"{{.Path}}\" is a directory, not a file"
   },
   {
+    "id": "cli.session.pr.file_not_regular",
+    "description": "Error: the path asked by session pr file is not a regular file (a device, a pipe or a socket)",
+    "other": "\"{{.Path}}\" is not a regular file"
+  },
+  {
     "id": "cli.session.pr.file_line_past_end",
     "description": "Error: the line asked by session pr file is past the end of the file",
     "other": "line {{.Line}} is past the end of \"{{.Path}}\""

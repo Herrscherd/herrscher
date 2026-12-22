@@ -19,16 +19,52 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) approveRunner {
+func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable, tree approval.Tree) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool {
-			return !listedForCaller(ctx, hostState, authz.ListApprovalsVerb, entry.Session)
+			return !toolApprovalListed(ctx, hostState, approvals, tree, entry)
 		})
-		pending = append(pending, slices.DeleteFunc(accessPendingEntries(ctx, hostState, sessions, time.Now()), func(entry PendingApproval) bool {
-			return !listedForCaller(ctx, hostState, authz.ListApprovalsVerb, entry.Session)
+		pending = append(pending, accessEntriesWhere(sessions, time.Now(), func(question *accessQuestion) bool {
+			return accessQuestionListed(ctx, hostState, question)
 		})...)
 		return cli.Data(listApprovals(cliMessages, lang(), pending, input.JSON))
 	}
+}
+
+func toolApprovalListed(ctx context.Context, store *state.State, approvals *approvalTable, tree approval.Tree, entry PendingApproval) bool {
+	if listedForCaller(ctx, store, authz.ListApprovalsVerb, entry.Session) {
+		return true
+	}
+	request, found := approvals.requestOf(entry.ID)
+	return found && mayAnswer(ctx) && approvalAnswerable(ctx, store, tree, request)
+}
+
+func accessQuestionListed(ctx context.Context, store *state.State, question *accessQuestion) bool {
+	if listedForCaller(ctx, store, authz.ListApprovalsVerb, question.session) {
+		return true
+	}
+	return store != nil && mayAnswer(ctx) && approvalAllowRoleOK(callerHolder(ctx)) && requireManage(ctx, store, question.connection) == nil
+}
+
+func mayAnswer(ctx context.Context) bool {
+	return principalOf(ctx).Session == ""
+}
+
+func approvalAnswerable(ctx context.Context, store *state.State, tree approval.Tree, request approval.Request) bool {
+	holder := callerHolder(ctx)
+	return approvalAllowRoleOK(holder) && approvalAnswerRoleOK(holder, request, tree) && approvalAnswerPersonOK(holder, personOf(store, principalOf(ctx)), request)
+}
+
+func approvalAllowRoleOK(holder authz.Holder) bool {
+	return holder == authz.Human(authz.RoleOwner) || holder == authz.Human(authz.RoleOperator)
+}
+
+func approvalAnswerRoleOK(holder authz.Holder, request approval.Request, tree approval.Tree) bool {
+	return !approval.RequiresHuman(request, tree) || holder == authz.Human(authz.RoleOwner)
+}
+
+func approvalAnswerPersonOK(holder authz.Holder, person string, request approval.Request) bool {
+	return holder == authz.Human(authz.RoleOwner) || request.Person == "" || person == request.Person
 }
 
 func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []PendingApproval, asJSON bool) (string, error) {

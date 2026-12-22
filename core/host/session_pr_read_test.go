@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -129,7 +131,7 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	for _, session := range []string{"alpha", "beta"} {
 		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: time.Now(), deadline: time.Now().Add(time.Hour)}
 	}
-	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{})
+	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list)
 	if len(seen) != 1 || seen[0] != "alpha" {
@@ -289,12 +291,43 @@ func TestPRFileResolvesAFileOfTheWorktreeWithItsLine(t *testing.T) {
 	if view.Path != "pkg/a.go" || view.Line != 7 || view.Host != state.LocalHost || view.Session != "alpha" {
 		t.Fatalf("file view = %+v", view)
 	}
-	resolved, err := filepath.EvalSymlinks(filepath.Join(dir, "pkg", "a.go"))
-	if err != nil {
+	if strings.Contains(out, dir) {
+		t.Fatalf("file output %q names the absolute worktree %q", out, dir)
+	}
+}
+
+func TestPRFileRefusesANonRegularFileWithoutBlocking(t *testing.T) {
+	dir := prFixtureRepo(t)
+	fifo := filepath.Join(dir, "pipe")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skipf("mkfifo: %v", err)
+	}
+	reg := prRegistry(t, prState(t, dir, ""), refusingOpener(t))
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := runPR(t, reg, verbPRFile, "--name", "alpha", "--path", "pipe", "--line", "2", "--json")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("file accepted a named pipe")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("file blocked on a named pipe")
+	}
+}
+
+func TestLineExistsStopsWhenTheContextIsCancelled(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if view.Absolute != resolved {
-		t.Fatalf("absolute = %q, want %q", view.Absolute, resolved)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := lineExists(ctx, path, 3); !errors.Is(err, context.Canceled) {
+		t.Fatalf("lineExists under a cancelled context = %v, want context.Canceled", err)
 	}
 }
 
@@ -414,10 +447,10 @@ func TestLineExistsReadsOnlyUpToTheLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte(long+"\nsecond\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := lineExists(path, 2); err != nil || !ok {
+	if ok, err := lineExists(context.Background(), path, 2); err != nil || !ok {
 		t.Fatalf("line 2 across a long line: exists = %v, err = %v", ok, err)
 	}
-	if ok, err := lineExists(path, 4); err != nil || ok {
+	if ok, err := lineExists(context.Background(), path, 4); err != nil || ok {
 		t.Fatalf("line 4 past the end: exists = %v, err = %v", ok, err)
 	}
 }

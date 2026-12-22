@@ -28,10 +28,11 @@ const (
 )
 
 var (
-	errSessionPRFileOutside   = sessionPRError{clitext.SessionPRFileOutside}
-	errSessionPRFileMissing   = sessionPRError{clitext.SessionPRFileMissing}
-	errSessionPRFileDirectory = sessionPRError{clitext.SessionPRFileDirectory}
-	errSessionPRFileLine      = sessionPRError{clitext.SessionPRFileLinePastEnd}
+	errSessionPRFileOutside    = sessionPRError{clitext.SessionPRFileOutside}
+	errSessionPRFileMissing    = sessionPRError{clitext.SessionPRFileMissing}
+	errSessionPRFileDirectory  = sessionPRError{clitext.SessionPRFileDirectory}
+	errSessionPRFileNotRegular = sessionPRError{clitext.SessionPRFileNotRegular}
+	errSessionPRFileLine       = sessionPRError{clitext.SessionPRFileLinePastEnd}
 )
 
 type prInboxView struct {
@@ -48,11 +49,10 @@ type prInboxView struct {
 }
 
 type prFileView struct {
-	Host     string `json:"host"`
-	Session  string `json:"session"`
-	Path     string `json:"path"`
-	Absolute string `json:"absolute"`
-	Line     int    `json:"line"`
+	Host    string `json:"host"`
+	Session string `json:"session"`
+	Path    string `json:"path"`
+	Line    int    `json:"line"`
 }
 
 func awaitsUser(record state.PullRequestRecord) bool {
@@ -103,7 +103,7 @@ func compareInbox(left, right prInboxView) int {
 	return cmp.Compare(left.Session, right.Session)
 }
 
-func (p sessionPRs) file(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (p sessionPRs) file(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	sess, err := p.session(name)
 	if err != nil {
@@ -126,10 +126,10 @@ func (p sessionPRs) file(_ context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, p.fileFailure(language, raw, err)
 	}
-	if lineErr := p.checkFileLine(language, raw, absolute, line); lineErr != nil {
+	if lineErr := p.checkFileLine(ctx, language, raw, absolute, line); lineErr != nil {
 		return contracts.Result{}, lineErr
 	}
-	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Absolute: absolute, Line: line})
+	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Line: line})
 	return contracts.DataResult(string(b)), err
 }
 
@@ -145,7 +145,7 @@ func (p sessionPRs) fileFailure(language i18n.Language, raw string, err error) e
 	}
 }
 
-func (p sessionPRs) checkFileLine(language i18n.Language, raw, absolute string, line int) error {
+func (p sessionPRs) checkFileLine(ctx context.Context, language i18n.Language, raw, absolute string, line int) error {
 	info, err := os.Stat(absolute)
 	if err != nil {
 		return p.faultError(language, err, prFacts{})
@@ -154,10 +154,13 @@ func (p sessionPRs) checkFileLine(language i18n.Language, raw, absolute string, 
 	if info.IsDir() {
 		return p.messages.Failure(language, errSessionPRFileDirectory, errSessionPRFileDirectory.key, path)
 	}
+	if !info.Mode().IsRegular() {
+		return p.messages.Failure(language, errSessionPRFileNotRegular, errSessionPRFileNotRegular.key, path)
+	}
 	if line == defaultFileLine {
 		return nil
 	}
-	exists, err := lineExists(absolute, line)
+	exists, err := lineExists(ctx, absolute, line)
 	if err != nil {
 		return p.faultError(language, err, prFacts{})
 	}
@@ -168,7 +171,7 @@ func (p sessionPRs) checkFileLine(language i18n.Language, raw, absolute string, 
 	return nil
 }
 
-func lineExists(path string, line int) (bool, error) {
+func lineExists(ctx context.Context, path string, line int) (bool, error) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return false, err
@@ -181,7 +184,7 @@ func lineExists(path string, line int) (bool, error) {
 	defer func() { logCleanup(file.Close()) }()
 	reader := bufio.NewReader(file)
 	for range line - 1 {
-		ended, skipErr := skipLine(reader)
+		ended, skipErr := skipLine(ctx, reader)
 		if skipErr != nil || !ended {
 			return false, skipErr
 		}
@@ -193,8 +196,11 @@ func lineExists(path string, line int) (bool, error) {
 	return err == nil, err
 }
 
-func skipLine(reader *bufio.Reader) (bool, error) {
+func skipLine(ctx context.Context, reader *bufio.Reader) (bool, error) {
 	for {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
 		_, err := reader.ReadSlice('\n')
 		switch {
 		case err == nil:

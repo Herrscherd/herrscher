@@ -30,6 +30,7 @@ const (
 	SessionPRFileOutside       = "cli.session.pr.file_outside"
 	SessionPRFileMissing       = "cli.session.pr.file_missing"
 	SessionPRFileDirectory     = "cli.session.pr.file_directory"
+	SessionPRFileNotRegular    = "cli.session.pr.file_not_regular"
 	SessionPRFileLinePastEnd   = "cli.session.pr.file_line_past_end"
 	SessionPRRecorded          = "cli.session.pr.recorded"
 	SessionPRRemote            = "cli.session.pr.remote"
@@ -158,6 +159,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRFileOutside:       {ParamPath},
 		SessionPRFileMissing:       {ParamPath},
 		SessionPRFileDirectory:     {ParamPath},
+		SessionPRFileNotRegular:    {ParamPath},
 		SessionPRFileLinePastEnd:   {ParamPath, ParamLine},
 		SessionPRRecorded:          {ParamName, ParamNumber},
 		SessionPRRemote:            {ParamName},

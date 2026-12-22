@@ -201,13 +201,16 @@ the same token and only for github.com:
   true when the pull request is not a draft, merges cleanly and has no failing,
   pending or action-required check. The owner sees every session; any other caller
   sees the sessions of its own person and lineage, as the other session verbs do.
+  The `host` column says where the worktree lives: `file` runs on the session's
+  host, so a row of another host can be read here but its file is refused by `file`.
   The latest review verdict is not read yet, so `awaitsUser` does not tell whether
   the last review asked for changes.
 - `herrscher session pr file --name <session> --path <path> [--line <n>]` resolves a
-  file of the session worktree to its absolute path and line, for an editor. A path
-  that leaves the worktree, through `..` or a symlink, is refused, and so are a
-  directory, a missing file and a line past the end of the file. The line defaults
-  to 1. It needs the member role on the session.
+  file of the session worktree to its path relative to the worktree and its line,
+  for an editor. A path that leaves the worktree, through `..` or a symlink, is
+  refused, and so are a directory, a file that is not regular (a pipe or a device),
+  a missing file and a line past the end of the file. The line defaults to 1. It
+  needs the member role on the session and runs on the session's host.
 
 Each command accepts `--json` for the raw structure, whose state and check words
 stay in English. A state that no forge reports is written `unknown`.

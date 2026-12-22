@@ -1,0 +1,173 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const listControlConnection = "conn-ana"
+
+func listControlState(t *testing.T) *state.State {
+	t.Helper()
+	st := twoPersonState(t)
+	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
+	if err := st.AddDeclaredConnection(listControlConnection, "testbackend", "ana", false, live); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+type listControlFixture struct {
+	store     *state.State
+	approvals *approvalTable
+	sessions  *sessionTable
+	tree      approval.Tree
+	list      func(context.Context, contracts.Input) (contracts.Result, error)
+}
+
+func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
+	t.Helper()
+	store := listControlState(t)
+	now := time.Now()
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: "shell", Person: toolPerson}, asked: now, deadline: now.Add(time.Hour)}
+	sessions := accessTestSessions(&now)
+	if !sessions.access.open(&accessQuestion{id: "q-beta", connection: listControlConnection, person: "bob", level: contracts.LevelRead, session: "beta", asked: now, expires: now.Add(time.Hour)}) {
+		t.Fatal("access question not opened")
+	}
+	tree := cli.NewRegistry(clitext.NewMessages()).Index()
+	return listControlFixture{
+		store:     store,
+		approvals: approvals,
+		sessions:  sessions,
+		tree:      tree,
+		list:      approveListRun(newHostMessages().cliMessages, englishLanguage(), store, approvals, sessions, tree),
+	}
+}
+
+func (f listControlFixture) toolSeenBy(ctx context.Context, t *testing.T) []string {
+	t.Helper()
+	return f.sessionsWhere(ctx, t, "shell")
+}
+
+func (f listControlFixture) seenBy(ctx context.Context, t *testing.T) []string {
+	t.Helper()
+	return f.sessionsWhere(ctx, t, "")
+}
+
+func (f listControlFixture) sessionsWhere(ctx context.Context, t *testing.T, tool string) []string {
+	t.Helper()
+	res, err := f.list(ctx, contracts.Input{JSON: true})
+	if err != nil {
+		t.Fatalf("approve list: %v", err)
+	}
+	raw, err := cli.Plain(res, nil)
+	if err != nil {
+		t.Fatalf("approve list render: %v", err)
+	}
+	var rows []PendingApproval
+	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+		t.Fatalf("approve list %q does not decode: %v", raw, err)
+	}
+	var sessions []string
+	for _, row := range rows {
+		if tool == "" || row.Tool == tool {
+			sessions = append(sessions, row.Session)
+		}
+	}
+	return sessions
+}
+
+func holderCtx(principal authz.Principal, holder authz.Holder) context.Context {
+	return withCallerHolder(withPrincipal(principal), holder)
+}
+
+func TestApproveListShowsAnOperatorOnlyTheApprovalItCanAllow(t *testing.T) {
+	f := newListControlFixture(t, "")
+	if seen := f.toolSeenBy(holderCtx(authz.Principal{ID: "ana"}, authz.Human(authz.RoleOperator)), t); !containsSession(seen, "beta") {
+		t.Fatalf("operator of ana sees tool approvals %v, want the approval of beta, which approve allow accepts for it", seen)
+	}
+}
+
+func TestApproveListHidesAnotherPersonsApprovalFromAnOperator(t *testing.T) {
+	f := newListControlFixture(t, "bob")
+	if seen := f.toolSeenBy(holderCtx(authz.Principal{ID: "ana"}, authz.Human(authz.RoleOperator)), t); containsSession(seen, "beta") {
+		t.Fatalf("operator of ana sees tool approvals %v, but approve allow refuses bob's approval to it", seen)
+	}
+}
+
+func TestApproveListShowsAConnectionManagerTheAccessQuestionOfAnotherSession(t *testing.T) {
+	f := newListControlFixture(t, "bob")
+	if seen := f.sessionsWhere(holderCtx(authz.Principal{ID: "ana"}, authz.Human(authz.RoleOperator)), t, accessTool); !containsSession(seen, "beta") {
+		t.Fatalf("connection manager ana sees access questions %v, want the question of beta", seen)
+	}
+}
+
+func TestApproveListHidesAnotherSessionsEntriesFromAMemberAndAViewerOfAna(t *testing.T) {
+	f := newListControlFixture(t, "")
+	for _, holder := range []authz.Holder{authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer)} {
+		if seen := f.seenBy(holderCtx(authz.Principal{ID: "ana"}, holder), t); containsSession(seen, "beta") {
+			t.Fatalf("holder %v of ana sees %v, want no entry of beta", holder, seen)
+		}
+	}
+}
+
+func TestApproveListHidesAnotherSessionsEntriesFromAnAgentOutsideItsSubtree(t *testing.T) {
+	f := newListControlFixture(t, "")
+	ctx := holderCtx(authz.SessionPrincipal("alpha"), authz.Agent())
+	if seen := f.seenBy(ctx, t); containsSession(seen, "beta") {
+		t.Fatalf("agent of alpha sees %v, want no entry of beta", seen)
+	}
+}
+
+func containsSession(sessions []string, want string) bool {
+	for _, session := range sessions {
+		if session == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) {
+	st := twoPersonState(t)
+	if _, err := st.SetRole("ana", "owner", ""); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	for _, session := range []string{"alpha", "beta"} {
+		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
+	}
+	h := authzHubWithApprovals(t, st, approvals)
+	res, err := h.Dispatch(withPrincipal(authz.Principal{ID: "ana"}), []string{"approve", "list", "--json"})
+	if err != nil {
+		t.Fatalf("approve list through the hub: %v", err)
+	}
+	raw, err := cli.Plain(res, nil)
+	if err != nil {
+		t.Fatalf("approve list render: %v", err)
+	}
+	var rows []PendingApproval
+	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+		t.Fatalf("approve list %q does not decode: %v", raw, err)
+	}
+	seen := make([]string, 0, len(rows))
+	for _, row := range rows {
+		seen = append(seen, row.Session)
+	}
+	if !containsSession(seen, "alpha") || !containsSession(seen, "beta") {
+		t.Fatalf("owner ana sees %v through the hub, want alpha and beta", seen)
+	}
+}

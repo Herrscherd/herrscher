@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -18,20 +19,20 @@ type approveRunner = func(context.Context, contracts.Input) (contracts.Result, e
 const approveResource = contracts.Resource(nsApprove)
 
 func mountApproveFamily(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
-	node, err := approveFamilyNode(messages, cliMessages, lang, warn, hostState, agents, approvals, sessions, hook)
+	node, err := approveFamilyNode(messages, cliMessages, lang, warn, hostState, agents, approvals, sessions, hook, reg.Index())
 	if err != nil {
 		return err
 	}
 	return mountNative(reg, node)
 }
 
-func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) (contracts.FamilyNode, error) {
+func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
 	node := contracts.Family(
 		name(nsApprove), contracts.RoleOperator,
-		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(cliMessages, lang, hostState, approvals, sessions)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true),
+		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(cliMessages, lang, hostState, approvals, sessions, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true),
 		contracts.Leaf(name("granted"), contracts.EffectRead, approveGrantedRun(hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
 		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(cliMessages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).

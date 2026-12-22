@@ -27,6 +27,12 @@ func addArgs(name, ssh, hostKey string) contracts.Input {
 
 func assertStoppedAt(t *testing.T, outcome addOutcome, failed string, code contracts.Code) {
 	t.Helper()
+	assertStepStates(t, outcome, failed)
+	assertRefusal(t, outcome, code)
+}
+
+func assertStepStates(t *testing.T, outcome addOutcome, failed string) {
+	t.Helper()
 	seen := false
 	for _, step := range outcome.Entries {
 		switch {
@@ -48,6 +54,10 @@ func assertStoppedAt(t *testing.T, outcome addOutcome, failed string, code contr
 	if !seen {
 		t.Fatalf("no step named %s in %+v", failed, outcome.Entries)
 	}
+}
+
+func assertRefusal(t *testing.T, outcome addOutcome, code contracts.Code) {
+	t.Helper()
 	if outcome.Refusal == nil || outcome.Refusal.Text == "" {
 		t.Fatalf("a stopped add must carry its refusal, got %+v", outcome.Refusal)
 	}
@@ -76,14 +86,18 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 			code:   contracts.CodeInvalidValue,
 		},
 		{
-			name:   "reach",
-			setup:  func(t *testing.T) (string, string) { return unreachableTarget(t), "" },
+			name: "reach",
+			setup: func(t *testing.T) (string, string) {
+				t.Helper()
+				return unreachableTarget(t), ""
+			},
 			failed: addStepReach,
 			code:   contracts.CodeHealthUnreachable,
 		},
 		{
 			name: "key",
 			setup: func(t *testing.T) (string, string) {
+				t.Helper()
 				return startTestSSHD(t).target(t), "SHA256:not-the-host-key"
 			},
 			failed: addStepKey,
@@ -92,6 +106,7 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 		{
 			name: "provision",
 			setup: func(t *testing.T) (string, string) {
+				t.Helper()
 				target := startTestSSHD(t).target(t)
 				key, err := runner.ScanHostKey(t.Context(), target, nil)
 				if err != nil {
@@ -111,7 +126,9 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 			if err == nil {
 				t.Fatal("the add must stop with a refusal")
 			}
-			outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
+			if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+				t.Fatal("a stopped add must render its step report")
+			}
 			assertStoppedAt(t, outcome, tc.failed, tc.code)
 		})
 	}
@@ -143,8 +160,8 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 			Code string `json:"code"`
 		} `json:"refusal"`
 	}
-	if err := json.Unmarshal([]byte(partial.PartialOutput()), &decoded); err != nil {
-		t.Fatalf("the partial output must be the step report, got %q: %v", partial.PartialOutput(), err)
+	if decodeErr := json.Unmarshal([]byte(partial.PartialOutput()), &decoded); decodeErr != nil {
+		t.Fatalf("the partial output must be the step report, got %q: %v", partial.PartialOutput(), decodeErr)
 	}
 	if len(decoded.Steps) != 5 || decoded.Steps[0].State != string(cli.StepDone) || decoded.Steps[1].Step != addStepReach || decoded.Steps[1].State != string(cli.StepFailed) {
 		t.Fatalf("the report must show validation done and reach failed, got %+v", decoded.Steps)

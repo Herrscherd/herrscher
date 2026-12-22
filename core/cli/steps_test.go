@@ -59,7 +59,8 @@ func TestStepsCarryTheRefusalInTheirJSON(t *testing.T) {
 
 func TestStepsTextNamesTheStepWhereTheCommandStopped(t *testing.T) {
 	messages := clitext.NewMessages()
-	text, err := threeSteps().Text(messages, i18n.English)
+	steps := threeSteps()
+	text, err := steps.Text(messages, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestStepsTextNamesTheStepWhereTheCommandStopped(t *testing.T) {
 	if text != want {
 		t.Fatalf("English report:\n%s\nwant:\n%s", text, want)
 	}
-	french, err := threeSteps().Text(messages, i18n.French)
+	french, err := steps.Text(messages, i18n.French)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,16 +85,16 @@ func TestStoppedKeepsItsPartialOutputThroughLocalize(t *testing.T) {
 	}
 }
 
-type keyedCause struct{}
+type keyedCauseError struct{}
 
-func (keyedCause) Error() string { return "english cause" }
+func (keyedCauseError) Error() string { return "english cause" }
 
-func (keyedCause) MessageKey() localized.Key { return clitext.HostAddStepReach }
+func (keyedCauseError) MessageKey() localized.Key { return clitext.HostAddStepReach }
 
-func (keyedCause) MessageParams() localized.Params { return nil }
+func (keyedCauseError) MessageParams() localized.Params { return nil }
 
 func TestStoppedLocalizesItsKeyedCauseAndKeepsThePartialOutput(t *testing.T) {
-	err := Localize(clitext.NewMessages(), Stopped(keyedCause{}, "partial report"), i18n.French)
+	err := Localize(clitext.NewMessages(), Stopped(keyedCauseError{}, "partial report"), i18n.French)
 	if !strings.Contains(err.Error(), "joindre l'hôte en ssh") {
 		t.Fatalf("the cause must be localized through the stop, got %q", err.Error())
 	}

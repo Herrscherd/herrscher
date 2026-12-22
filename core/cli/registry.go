@@ -716,7 +716,7 @@ func (e renderedError) Unwrap() error { return e.err }
 
 // Localize returns err with its notice rendered in lang, or err itself when it carries none.
 func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
-	if stopped, ok := err.(stoppedError); ok {
+	if stopped, ok := errors.AsType[stoppedError](err); ok {
 		return stoppedError{cause: Localize(messages, stopped.cause, lang), partial: stopped.partial}
 	}
 	if usage, ok := isUsage(err); ok {

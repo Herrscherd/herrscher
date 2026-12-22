@@ -74,7 +74,7 @@ func (s *Steps) stopAtFirstUnfinished() {
 }
 
 // Text renders the steps as lines, ending with the step where the command stopped.
-func (s Steps) Text(messages *clitext.Messages, lang i18n.Language) (string, error) {
+func (s *Steps) Text(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
 	for _, step := range s.Entries {
 		row, err := step.row(messages, lang)
@@ -98,7 +98,7 @@ func (s Steps) Text(messages *clitext.Messages, lang i18n.Language) (string, err
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func (s Steps) failed() (Step, bool) {
+func (s *Steps) failed() (Step, bool) {
 	for _, step := range s.Entries {
 		if step.State == StepFailed {
 			return step, true
@@ -119,15 +119,14 @@ func (st Step) row(messages *clitext.Messages, lang i18n.Language) (string, erro
 	return messages.Text(lang, clitext.StepRow, clitext.Params{clitext.ParamStep: label, clitext.ParamState: state})
 }
 
+var stateKeys = map[StepState]clitext.Key{
+	StepDone:    clitext.StepStateDone,
+	StepFailed:  clitext.StepStateFailed,
+	StepSkipped: clitext.StepStateSkipped,
+}
+
 func stateKey(state StepState) clitext.Key {
-	switch state {
-	case StepDone:
-		return clitext.StepStateDone
-	case StepFailed:
-		return clitext.StepStateFailed
-	default:
-		return clitext.StepStateSkipped
-	}
+	return stateKeys[state]
 }
 
 func argValues(args []contracts.Arg) map[string]any {

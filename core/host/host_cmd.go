@@ -31,6 +31,7 @@ const (
 )
 
 type addOutcome struct {
+	cli.Steps
 	Host        string `json:"host"`
 	Registered  bool   `json:"registered"`
 	SSH         string `json:"ssh"`
@@ -38,8 +39,7 @@ type addOutcome struct {
 	Version     string `json:"version,omitempty"`
 	GOOS        string `json:"goos,omitempty"`
 	GOARCH      string `json:"goarch,omitempty"`
-	cli.Steps
-	key runner.HostKey
+	key         runner.HostKey
 }
 
 func newAddOutcome(host state.Host) addOutcome {

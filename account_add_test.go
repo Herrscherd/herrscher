@@ -16,7 +16,7 @@ func TestAddAccountListsTheModelsOnceSignedIn(t *testing.T) {
 		loginFlag string
 		signedIn  bool
 	}{
-		"signed in": {"-test.run=^$", true},
+		"signed in": {"-test.list=^$", true},
 		"refused":   {"-test.no-such-flag", false},
 	}
 	for name, test := range cases {
@@ -29,7 +29,7 @@ func TestAddAccountListsTheModelsOnceSignedIn(t *testing.T) {
 				Declaration: &contracts.BackendDeclaration{
 					Home:   contracts.HomeDeclaration{Env: "ALPHA_HOME"},
 					Login:  contracts.LoginDeclaration{Command: []string{os.Args[0], test.loginFlag}, Form: contracts.LoginBrowser},
-					Status: []string{os.Args[0], "-test.run=^$"},
+					Status: []string{os.Args[0], "-test.list=^$"},
 				},
 			})
 			var reloaded []string

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -84,9 +84,11 @@ func TestARegistryVerbAnswersInTheClientLanguage(t *testing.T) {
 
 func fillRequiredSettings(t *testing.T) {
 	t.Helper()
-	for _, plugin := range contracts.Plugins() {
-		for _, setting := range plugin.Manifest().Config {
-			if setting.Required && setting.Env != "" {
+	memories := contracts.Default.Memories()
+	for index := range memories {
+		settings := memories[index].Manifest.Config
+		for position := range settings {
+			if setting := &settings[position]; setting.Required && setting.Env != "" {
 				t.Setenv(setting.Env, t.TempDir())
 			}
 		}

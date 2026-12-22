@@ -280,6 +280,11 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err != nil {
 		return err
 	}
+	openProject, err := handler.SessionOpenProjectLeaf()
+	if err != nil {
+		return err
+	}
+	settings = append(settings, openProject)
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, append(lot, settings...)); err != nil {
 		return err
 	}
@@ -610,7 +615,18 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	if err := mountSessionFamily(reg, slices.Concat(repo, forge, lot)...); err != nil {
+	watch, err := sessionWatchNode(sessions.messages, hostState, sessions.journal)
+	if err != nil {
+		return err
+	}
+	attach, err := attachNode(sessions.messages, hostState, sessions.journal)
+	if err != nil {
+		return err
+	}
+	if err := mountNative(reg, attach); err != nil {
+		return err
+	}
+	if err := mountSessionFamily(reg, append(slices.Concat(repo, forge, lot), watch)...); err != nil {
 		return err
 	}
 	return prs.addTo(reg)

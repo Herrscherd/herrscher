@@ -36,8 +36,6 @@ const (
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
 	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
-	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
-	CmdHelpAttach                         = "cli.help.cmd.attach"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
@@ -214,8 +212,6 @@ func helpKeys() map[Key][]string {
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
 		CmdHelpSessionResume:                                 nil,
 		CmdHelpSessionScrollback:                             nil,
-		CmdHelpSessionWatch:                                  nil,
-		CmdHelpAttach:                                        nil,
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,
 		CmdParamSessionFollowLevel:                           nil,

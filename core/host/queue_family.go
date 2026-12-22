@@ -141,7 +141,7 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
 	}
 	text := input.Get(paramQueueText)
-	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text)
+	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.queue.carriesAttachments(messageID))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -170,6 +170,7 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 		driver.queue.restore(idx, entry)
 		return err
 	}
+	driver.queue.announceMoved(messageID)
 	driver.ackMention(ctx, child)
 	return nil
 }

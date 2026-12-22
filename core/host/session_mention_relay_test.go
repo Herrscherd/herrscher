@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -88,6 +89,23 @@ func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	}
 }
 
+func TestAPolledSenderWhoSeesTheChildButMayNotWriteToItIsRefusedWithoutFallback(t *testing.T) {
+	st := authzState(t, []state.Session{
+		{Name: "lead", Agent: "codeur"},
+		{Name: "worker", Parent: "lead", Agent: "reviewer"},
+	}, map[string]string{"chat:2": "viewer"})
+	fx := newRelayFixtureOver(t, st)
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("2", "@reviewer relis")}, ""); !ok {
+		t.Fatal("a refused polled message must not stop the reader")
+	}
+	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
+		t.Fatalf("a refused polled message was delivered: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
+	}
+	if len(fx.events) == 0 {
+		t.Fatal("the origin channel was not told why the message was refused")
+	}
+}
+
 func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
 	fx := newRelayFixture(t)
 	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("9", "@reviewer relis")}, ""); !ok {
@@ -139,6 +157,29 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	}
 	if got := queuedTexts(fx.lead); len(got) != 0 {
 		t.Fatalf("the parent still holds the moved message: %v", got)
+	}
+	if !slices.ContainsFunc(fx.events, func(event contracts.Event) bool {
+		return event.Value == id && event.Queue != nil && event.Queue.Op == contracts.QueueDropped
+	}) {
+		t.Fatalf("the parent never announced that %s left its queue: %+v", id, fx.events)
+	}
+}
+
+func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
+	st := mentionState(t)
+	fx := newRelayFixtureOver(t, st)
+	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
+		t.Fatal(err)
+	}
+	id := fx.lead.queue.snapshot()[0].id
+	family := queueFamily{store: st, sessions: fx.table, cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
+	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
+	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
+		t.Fatal(err)
+	}
+	moved := fx.worker.queue.snapshot()
+	if len(moved) != 1 || moved[0].item.ev.Text != "" || !slices.Equal(moved[0].item.ev.Attachments, []string{"plan.png"}) {
+		t.Fatalf("worker queue = %+v, want the file moved with an empty text", moved)
 	}
 }
 

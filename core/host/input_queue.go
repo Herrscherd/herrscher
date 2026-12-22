@@ -197,6 +197,19 @@ func (q *inputQueue) withdraw(messageID string) (*pendingInput, int, error) {
 	return q.withdrawLocked(messageID)
 }
 
+func (q *inputQueue) announceMoved(messageID string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.announce(contracts.QueueDropped, messageID)
+}
+
+func (q *inputQueue) carriesAttachments(messageID string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	idx := q.indexOf(messageID)
+	return idx >= 0 && len(q.entries[idx].item.ev.Attachments) > 0
+}
+
 func (q *inputQueue) restore(idx int, entry *pendingInput) {
 	q.mu.Lock()
 	defer q.mu.Unlock()

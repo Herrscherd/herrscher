@@ -30,18 +30,14 @@ type mentionRoute struct {
 
 func (h *hub) mentionRouteOf(ctx context.Context, args []string) (mentionRoute, bool, error) {
 	path, input, ok := h.reg.Index().Resolve(args)
-	if !ok || !slices.Equal(path, []string{nsSession, verbSend}) {
+	if !ok || !slices.Equal(path, []string{nsSession, verbSend}) || h.reg.Index().Rejects(args) {
 		return mentionRoute{}, false, nil
 	}
 	child, rest, routed, err := h.routeMention(ctx, input.Get(paramName), input.Get("text"), input.Get("attachments") != "")
 	if err != nil || !routed {
 		return mentionRoute{}, false, err
 	}
-	routedArgs, ok := withSendTarget(args, child, rest)
-	if !ok {
-		return mentionRoute{}, false, nil
-	}
-	return mentionRoute{child: child, args: routedArgs}, true, nil
+	return mentionRoute{child: child, args: withSendTarget(args, child, rest)}, true, nil
 }
 
 func (h *hub) routeMention(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
@@ -129,11 +125,11 @@ func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound c
 	return true
 }
 
-func (t *sessionTable) mentionOf(ctx context.Context, parent, text string) (string, string, bool, error) {
+func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
 	if t.routes == nil {
 		return "", text, false, nil
 	}
-	return t.routes(ctx, parent, text, false)
+	return t.routes(ctx, parent, text, attached)
 }
 
 func (d *sessionDriver) ackMention(ctx context.Context, child string) {
@@ -146,7 +142,7 @@ func (d *sessionDriver) mentionStatus(err error) contracts.Event {
 }
 
 func sendArgs(session, text string) []string {
-	return []string{nsSession, verbSend, nameFlag, session, textFlag, text}
+	return []string{nsSession, verbSend, inlineFlag(nameFlag, session), inlineFlag(textFlag, text)}
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
@@ -202,24 +198,26 @@ func quotedNames(names []string) string {
 	return strings.Join(quoted, ", ")
 }
 
-func withSendTarget(args []string, child, text string) ([]string, bool) {
-	routed, named := setFlagValue(slices.Clone(args), nameFlag, child)
-	routed, texted := setFlagValue(routed, textFlag, text)
-	return routed, named && texted
+func withSendTarget(args []string, child, text string) []string {
+	kept := withoutFlag(withoutFlag(args, nameFlag), textFlag)
+	return append(kept, inlineFlag(nameFlag, child), inlineFlag(textFlag, text))
 }
 
-func setFlagValue(args []string, flag, value string) ([]string, bool) {
-	for idx, arg := range args {
-		if arg == flag && idx+1 < len(args) {
-			args[idx+1] = value
-			return args, true
-		}
-		if strings.HasPrefix(arg, flag+"=") {
-			args[idx] = flag + "=" + value
-			return args, true
+func withoutFlag(args []string, flag string) []string {
+	kept := make([]string, 0, len(args)+1)
+	for idx := 0; idx < len(args); idx++ {
+		switch {
+		case args[idx] == flag:
+			idx++
+		case !strings.HasPrefix(args[idx], flag+"="):
+			kept = append(kept, args[idx])
 		}
 	}
-	return args, false
+	return kept
+}
+
+func inlineFlag(flag, value string) string {
+	return flag + "=" + value
 }
 
 func mentionParams(name, sessions string) localized.Params {

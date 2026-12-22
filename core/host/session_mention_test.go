@@ -63,16 +63,13 @@ func TestTwoChildrenNamedTheSameAreAmbiguous(t *testing.T) {
 
 func TestTheSendArgumentsKeepTheirAttachmentsAndAuthorAndSwapOnlyTheTargetAndText(t *testing.T) {
 	args := []string{"session", "send", "--name", "lead", "--text", "@reviewer relis", "--attachments", "a.png", "--author", "shan"}
-	routed, ok := withSendTarget(args, "worker", "relis")
-	want := []string{"session", "send", "--name", "worker", "--text", "relis", "--attachments", "a.png", "--author", "shan"}
-	if !ok || !slices.Equal(routed, want) {
-		t.Fatalf("withSendTarget = %v %v, want %v", routed, ok, want)
+	routed := withSendTarget(args, "worker", "relis")
+	want := []string{"session", "send", "--attachments", "a.png", "--author", "shan", "--name=worker", "--text=relis"}
+	if !slices.Equal(routed, want) {
+		t.Fatalf("withSendTarget = %v, want %v", routed, want)
 	}
 	if !slices.Equal(args[2:5], []string{"--name", "lead", "--text"}) {
 		t.Fatal("withSendTarget modified the caller's arguments")
-	}
-	if _, ok := withSendTarget([]string{"session", "send", "--name", "lead"}, "worker", "relis"); ok {
-		t.Fatal("withSendTarget routed a send without a text flag")
 	}
 }
 
@@ -253,14 +250,53 @@ func TestAnAtNameAloneWithAnAttachmentGoesToTheChildWithAnEmptyText(t *testing.T
 
 func TestASenderWhoMayWriteTheChildButNotTheParentReachesTheChild(t *testing.T) {
 	var sent []recordedSend
-	st := peopleState(t, "bob", "person-chat:1")
-	h := mentionHub(t, st, &sent)
+	h := mentionHub(t, peopleState(t, "bob", "person-chat:1"), &sent)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
+	if _, err := h.Dispatch(ctx, humanSend("relis")); err == nil {
+		t.Fatal("the sender was expected to have no right on the parent")
+	}
 	if _, err := h.Dispatch(ctx, humanSend("@reviewer relis")); err != nil {
 		t.Fatal(err)
 	}
 	if len(sent) != 1 || sent[0] != (recordedSend{name: "worker", text: "relis"}) {
 		t.Fatalf("sent = %v, want the message to worker only", sent)
+	}
+}
+
+func TestASenderWhoMayWriteTheParentButNotTheChildIsRefusedWithoutFallback(t *testing.T) {
+	for _, text := range []string{"@reviewer relis", "@reviewer --name=lead", "@reviewer --name lead"} {
+		t.Run(text, func(t *testing.T) {
+			var sent []recordedSend
+			h := mentionHub(t, peopleState(t, "person-chat:1", "bob"), &sent)
+			lead, worker := wireRoutedTable(t, h)
+			ctx := contracts.WithPrincipal(context.Background(), "chat:1")
+			if _, err := h.Dispatch(ctx, humanSend(text)); err == nil {
+				t.Fatal("the dispatched message was not refused")
+			}
+			if err := h.Send(ctx, "lead", contracts.Inbound{Text: text}); err == nil {
+				t.Fatal("the message sent by a gateway was not refused")
+			}
+			if len(sent) != 0 || len(queuedTexts(lead)) != 0 || len(queuedTexts(worker)) != 0 {
+				t.Fatalf("a refused message was delivered: sent=%v lead=%v worker=%v", sent, queuedTexts(lead), queuedTexts(worker))
+			}
+		})
+	}
+}
+
+func TestARoutedMessageThatLooksLikeAFlagReachesTheChildWhole(t *testing.T) {
+	for _, form := range [][]string{
+		{nsSession, verbSend, "--name", "lead", "--text", "@reviewer --name=lead"},
+		{nsSession, verbSend, "--name=lead", "--text=@reviewer --name=lead"},
+		{nsSession, verbSend, "--name", "worker", "--name", "lead", "--text", "@reviewer --name=lead"},
+	} {
+		var sent []recordedSend
+		h := mentionHub(t, mentionState(t), &sent)
+		if _, err := h.Dispatch(contracts.WithPrincipal(context.Background(), "chat:1"), form); err != nil {
+			t.Fatalf("Dispatch(%q): %v", form, err)
+		}
+		if len(sent) != 1 || sent[0] != (recordedSend{name: "worker", text: "--name=lead"}) {
+			t.Fatalf("Dispatch(%q) sent %v, want --name=lead kept as the text for worker", form, sent)
+		}
 	}
 }
 

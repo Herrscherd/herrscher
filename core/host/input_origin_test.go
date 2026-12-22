@@ -24,7 +24,7 @@ func TestInputEventCarriesTheGatewayItCameFrom(t *testing.T) {
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
-		}); err != nil {
+		}, exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {

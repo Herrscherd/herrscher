@@ -181,17 +181,23 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	if err != nil {
 		return err
 	}
+	from := principalOf(ctx).Session
 	author := input.Get("author")
-	if author == "" {
+	sent := exchange{}
+	switch {
+	case from != "":
+		author = from
+		sent = exchange{from: from, genre: state.GenreMessage}
+	case author == "":
 		author = "you"
 	}
-	return sessions.Submit(ctx, input.Get(paramName), contracts.Inbound{
+	return sessions.SubmitFrom(ctx, input.Get(paramName), contracts.Inbound{
 		Author:       author,
 		AuthorID:     "local",
 		Text:         input.Get("text"),
 		Attachments:  atts,
 		Conversation: origin,
-	})
+	}, sent)
 }
 
 func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) (contracts.Cmd, error) {

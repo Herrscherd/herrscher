@@ -25,6 +25,7 @@ const (
 	GenreConsigne    ExchangeGenre = "consigne"
 	GenreCompteRendu ExchangeGenre = "compte_rendu"
 	GenreFusion      ExchangeGenre = "fusion"
+	GenreMessage     ExchangeGenre = "message"
 )
 
 // TranscriptEntry is one recorded turn side. Kept separate from the learning

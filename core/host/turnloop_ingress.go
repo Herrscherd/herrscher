@@ -253,14 +253,14 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 			Text:        msg.Content,
 			Attachments: msg.Attachments,
 			MessageID:   contracts.MessageID(msg.ID),
-		}); err != nil {
+		}, exchange{}); err != nil {
 			return last, false
 		}
 	}
 	return last, true
 }
 
-func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) error {
+func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound, sent exchange) error {
 	d.journal(inbound.AuthorID)
 	atts := d.resolveAttachments(ctx, contracts.Message{
 		ID:          string(inbound.MessageID),
@@ -272,6 +272,7 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) e
 	item := queued{
 		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
 		origin:     inbound.Conversation,
+		exchange:   sent,
 		interrupts: d.interrupts.Load(),
 	}
 	err := d.queue.push(ctx.Done(), item, nil)

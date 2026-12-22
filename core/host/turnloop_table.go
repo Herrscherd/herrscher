@@ -372,9 +372,20 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
+	return t.SubmitFrom(ctx, session, inbound, exchange{})
+}
+
+func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange) error {
 	driver := t.lookup(session)
 	if driver == nil {
 		return &NotFoundError{Kind: liveSessionKind, Name: session}
 	}
-	return driver.submit(ctx, inbound)
+	return driver.submit(ctx, inbound, sent)
+}
+
+func (t *sessionTable) admitRead(ctx context.Context, session string) error {
+	if t.readAdmission == nil {
+		return &accessDeniedError{}
+	}
+	return t.readAdmission(ctx, session)
 }

@@ -4256,6 +4256,11 @@
     "other": "the daemon is shutting down and starts no session"
   },
   {
+    "id": "cli.host.fault.backstage_limit",
+    "description": "The --limit of session backstage is not a non-negative integer",
+    "other": "the --limit of session backstage must be a non-negative integer, 0 for every entry"
+  },
+  {
     "id": "cli.host.fault.seed_timed_out",
     "description": "The seed of a coordinated session did not take in time and the session was rolled back",
     "other": "the session seeding timed out"

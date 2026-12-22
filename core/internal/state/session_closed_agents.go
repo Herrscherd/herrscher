@@ -17,11 +17,12 @@ const (
 
 // ClosedAgent is what a parent session keeps of a sub-agent once that sub-agent is closed.
 type ClosedAgent struct {
-	Name    string      `json:"name"`
-	Status  AgentStatus `json:"status"`
-	EndedAt string      `json:"endedAt"`
-	BusyMs  int         `json:"busyMs,omitempty"`
-	Cost    float64     `json:"cost,omitempty"`
+	Name       string      `json:"name"`
+	Status     AgentStatus `json:"status"`
+	EndedAt    string      `json:"endedAt"`
+	Transcript string      `json:"transcript,omitempty"`
+	BusyMs     int         `json:"busyMs,omitempty"`
+	Cost       float64     `json:"cost,omitempty"`
 }
 
 // RemoveSessionRecordingClosedAgent drops the session name and, when it has a parent still present, appends agent to that parent's closed sub-agents. Both change in one save and both revert if the save fails.

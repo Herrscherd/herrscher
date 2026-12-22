@@ -4,20 +4,24 @@ import (
 	"context"
 	"sort"
 	"strconv"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
 	verbBackstage         = "backstage"
 	backstageLimitParam   = "limit"
 	backstageDefaultLimit = 200
-	backstageMaxLimit     = 1000
 )
+
+var errBackstageLimit = localized.NewSentinel(clitext.HostFaultBackstageLimit, "the --limit of session backstage must be a non-negative integer, 0 for every entry")
 
 type backstageLine struct {
 	Date string              `json:"date"`
@@ -28,87 +32,172 @@ type backstageLine struct {
 }
 
 type backstageView struct {
-	Session   string          `json:"session"`
-	Limit     int             `json:"limit"`
-	Truncated bool            `json:"truncated"`
-	Hidden    int             `json:"hidden"`
-	Entries   []backstageLine `json:"entries"`
+	Session    string          `json:"session"`
+	Limit      int             `json:"limit"`
+	Truncated  bool            `json:"truncated"`
+	Hidden     bool            `json:"hidden"`
+	Unreadable int             `json:"unreadable"`
+	Entries    []backstageLine `json:"entries"`
 }
 
 func backstageVerb(name func(string) contracts.Name, store *state.State, partDir string, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbBackstage), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		view, err := backstageFor(ctx, store, partDir, sessions, SessionSlug(input.Get(paramName)), backstageLimit(input))
+		limit, err := backstageLimit(input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		view, err := backstageFor(ctx, store, partDir, sessions, SessionSlug(input.Get(paramName)), limit)
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		return cli.Data(marshalJSON(view))
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).
-		Help(clitext.CmdHelpSessionBackstage).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(backstageLimitParam, clitext.CmdParamSessionBackstageLimit, false)
 }
 
-func backstageLimit(input contracts.Input) int {
+func backstageLimit(input contracts.Input) (int, error) {
 	raw, ok := input.Lookup(backstageLimitParam)
 	if !ok {
-		return backstageDefaultLimit
+		return backstageDefaultLimit, nil
 	}
 	limit, err := strconv.Atoi(raw)
-	if err != nil || limit <= 0 {
-		return backstageDefaultLimit
+	if err != nil || limit < 0 {
+		return 0, errBackstageLimit
 	}
-	return min(limit, backstageMaxLimit)
+	return limit, nil
 }
 
 func backstageFor(ctx context.Context, store *state.State, partDir string, sessions *sessionTable, parent string, limit int) (backstageView, error) {
 	if _, ok := store.FindSession(parent); !ok {
 		return backstageView{}, &NotFoundError{Kind: kindSession, Name: parent}
 	}
-	var lines []backstageLine
-	hidden := 0
-	for _, owner := range backstageOwners(store, parent) {
-		if err := sessions.readAdmission(ctx, owner); err != nil {
-			if !isAccessRefusal(err) {
-				return backstageView{}, err
-			}
-			hidden++
-			continue
-		}
-		entries := state.ReadTranscript(store.Log(), state.TranscriptPath(partDir, owner), 0)
-		for index := range entries {
-			if entries[index].From == "" {
-				continue
-			}
-			lines = append(lines, backstageLine{Date: entries[index].Ts, From: entries[index].From, To: owner, Kind: entries[index].Genre, Text: entries[index].Text})
-		}
+	reader := &backstageReader{store: store, partDir: partDir, sessions: sessions, limit: limit}
+	reader.view.Session = parent
+	reader.view.Limit = limit
+	if err := reader.walk(ctx, parent); err != nil {
+		return backstageView{}, err
 	}
-	sort.SliceStable(lines, func(i, j int) bool { return lines[i].Date < lines[j].Date })
-	truncated := len(lines) > limit
-	if truncated {
-		lines = lines[len(lines)-limit:]
-	}
-	return backstageView{Session: parent, Limit: limit, Truncated: truncated, Hidden: hidden, Entries: lines}, nil
+	return reader.finish(), nil
 }
 
-func backstageOwners(store *state.State, parent string) []string {
-	seen := map[string]bool{parent: true}
-	owners := []string{parent}
-	add := func(name string) {
-		if !seen[name] {
-			seen[name] = true
-			owners = append(owners, name)
+type backstageReader struct {
+	store    *state.State
+	partDir  string
+	sessions *sessionTable
+	limit    int
+	capped   bool
+	lines    []backstageLine
+	view     backstageView
+}
+
+func (r *backstageReader) walk(ctx context.Context, root string) error {
+	queue := []string{root}
+	seen := map[string]bool{root: true}
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		if err := r.visit(ctx, node); err != nil {
+			return err
+		}
+		for _, child := range r.childrenOf(node) {
+			if !seen[child] {
+				seen[child] = true
+				queue = append(queue, child)
+			}
 		}
 	}
-	sessions := store.SnapshotSessions()
-	for index := range sessions {
-		if sessions[index].Parent == parent {
-			add(sessions[index].Name)
+	return nil
+}
+
+func (r *backstageReader) visit(ctx context.Context, node string) error {
+	readable, err := r.admits(ctx, node)
+	if err != nil {
+		return err
+	}
+	if readable {
+		r.read(node, state.TranscriptPath(r.partDir, node))
+	} else {
+		r.view.Hidden = true
+	}
+	for _, agent := range r.closedAgentsOf(node) {
+		if readable {
+			r.read(agent.Name, state.TranscriptPath(r.partDir, agent.Transcript))
+		} else {
+			r.view.Hidden = true
 		}
 	}
-	if sess, ok := store.FindSession(parent); ok {
-		for _, agent := range sess.ClosedAgents {
-			add(agent.Name)
+	return nil
+}
+
+func (r *backstageReader) admits(ctx context.Context, node string) (bool, error) {
+	err := r.sessions.admitRead(ctx, node)
+	if err == nil {
+		return true, nil
+	}
+	if !isAccessRefusal(err) {
+		return false, err
+	}
+	return false, nil
+}
+
+func (r *backstageReader) childrenOf(node string) []string {
+	var children []string
+	sessions := r.store.SnapshotSessions()
+	for idx := range sessions {
+		if sessions[idx].Parent == node {
+			children = append(children, sessions[idx].Name)
 		}
 	}
-	return owners
+	return children
+}
+
+func (r *backstageReader) closedAgentsOf(node string) []state.ClosedAgent {
+	sess, ok := r.store.FindSession(node)
+	if !ok {
+		return nil
+	}
+	var agents []state.ClosedAgent
+	for _, agent := range sess.ClosedAgents {
+		if agent.Transcript != "" {
+			agents = append(agents, agent)
+		}
+	}
+	return agents
+}
+
+func (r *backstageReader) read(owner, path string) {
+	entries, unreadable := transcripts.LastMatching(r.store.Log(), path, r.limit, isExchange)
+	r.view.Unreadable += unreadable
+	if r.limit > 0 && len(entries) == r.limit {
+		r.capped = true
+	}
+	for idx := range entries {
+		r.lines = append(r.lines, backstageLine{Date: entries[idx].Ts, From: entries[idx].From, To: owner, Kind: entries[idx].Genre, Text: entries[idx].Text})
+	}
+}
+
+func (r *backstageReader) finish() backstageView {
+	sort.SliceStable(r.lines, func(i, j int) bool {
+		return lineTime(r.lines[i]).Before(lineTime(r.lines[j]))
+	})
+	view := r.view
+	view.Truncated = r.limit > 0 && (r.capped || len(r.lines) > r.limit)
+	if r.limit > 0 && len(r.lines) > r.limit {
+		r.lines = r.lines[len(r.lines)-r.limit:]
+	}
+	view.Entries = r.lines
+	return view
+}
+
+func isExchange(entry state.TranscriptEntry) bool {
+	return entry.From != ""
+}
+
+func lineTime(line backstageLine) time.Time {
+	parsed, err := time.Parse(time.RFC3339Nano, line.Date)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
 }

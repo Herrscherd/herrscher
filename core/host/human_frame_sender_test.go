@@ -144,7 +144,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 					Author:       "alice",
 					Text:         "task",
 					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-				}); err != nil {
+				}, exchange{}); err != nil {
 					panic(err)
 				}
 			},

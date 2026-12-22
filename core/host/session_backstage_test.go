@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"path/filepath"
 	"testing"
@@ -102,8 +103,8 @@ func TestBackstageListsExchangesOfLiveAndClosedSubAgents(t *testing.T) {
 			t.Fatalf("entry %d = %+v, want %+v", i, view.Entries[i], want[i])
 		}
 	}
-	if view.Hidden != 1 || view.Truncated {
-		t.Fatalf("hidden = %d truncated = %v, want 1 and false", view.Hidden, view.Truncated)
+	if !view.Hidden || view.Truncated {
+		t.Fatalf("hidden = %v truncated = %v, want true and false", view.Hidden, view.Truncated)
 	}
 }
 
@@ -141,13 +142,13 @@ func backstageState(t *testing.T) (*state.State, string) {
 			t.Fatal(err)
 		}
 	}
-	mustAdd(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2"}}})
+	mustAdd(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}})
 	mustAdd(state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"})
 	mustAdd(state.Session{Person: state.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: state.GenreCompteRendu})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:03:00Z", Role: "user", Text: "question libre"})
 	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: state.GenreConsigne})
-	appendBackstage(t, st, partDir, "w2", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: state.GenreConsigne})
+	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: state.GenreConsigne})
 	appendBackstage(t, st, partDir, "w3", state.TranscriptEntry{Ts: "2026-01-01T10:04:00Z", Role: "user", Text: "secret", From: "lead", Genre: state.GenreConsigne})
 	return st, partDir
 }
@@ -195,5 +196,34 @@ func TestReportAndDelegateSeedTheExchangeGenre(t *testing.T) {
 		if senders[i] != want[i] {
 			t.Fatalf("sender %d = %+v, want %+v", i, senders[i], want[i])
 		}
+	}
+}
+
+func TestBackstageLimitRefusesANonNumericOrNegativeValue(t *testing.T) {
+	for _, raw := range []string{"abc", "-1", "1.5"} {
+		_, err := backstageLimit(contracts.Input{Args: map[string]string{backstageLimitParam: raw}})
+		if !errors.Is(err, errBackstageLimit) {
+			t.Fatalf("backstageLimit(%q) error = %v, want errBackstageLimit", raw, err)
+		}
+	}
+}
+
+func TestBackstageLimitHasNoCeiling(t *testing.T) {
+	limit, err := backstageLimit(contracts.Input{Args: map[string]string{backstageLimitParam: "5000"}})
+	if err != nil || limit != 5000 {
+		t.Fatalf("backstageLimit(5000) = %d, %v, want 5000 and nil", limit, err)
+	}
+}
+
+func TestBackstageLimitZeroReturnsEveryEntry(t *testing.T) {
+	st, partDir := backstageState(t)
+	sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
+
+	all, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 0)
+	if err != nil {
+		t.Fatalf("backstageFor: %v", err)
+	}
+	if all.Truncated || len(all.Entries) < 3 {
+		t.Fatalf("view = %+v, want every entry and truncated false", all)
 	}
 }

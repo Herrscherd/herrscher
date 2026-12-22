@@ -4256,6 +4256,11 @@
     "other": "le démon s'arrête et ne démarre plus de session"
   },
   {
+    "id": "cli.host.fault.backstage_limit",
+    "description": "The --limit of session backstage is not a non-negative integer",
+    "other": "--limit de session backstage doit être un entier positif ou nul, 0 pour toutes les entrées"
+  },
+  {
     "id": "cli.host.fault.seed_timed_out",
     "description": "Le semis d'une session coordonnée n'a pas abouti à temps et la session a été retirée",
     "other": "le semis de la session a expiré"

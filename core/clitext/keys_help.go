@@ -151,7 +151,6 @@ const (
 	CmdParamSessionHandoffTo              = "cli.help.param.session.handoff.to"
 	CmdParamSessionHandoffUnder           = "cli.help.param.session.handoff.under"
 	CmdParamSessionHandoffVendor          = "cli.help.param.session.handoff.vendor"
-	CmdHelpSessionBackstage               = "cli.help.cmd.session.backstage"
 	CmdParamSessionBackstageLimit         = "cli.help.param.session.backstage.limit"
 	CmdParamSessionLogLimit               = "cli.help.param.session.log.limit"
 	CmdParamSessionPickValue              = "cli.help.param.session.pick.value"
@@ -219,7 +218,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionInfo:                                   nil,
 		CmdHelpSessionInterrupt:                              nil,
 		CmdHelpSessionList:                                   nil,
-		CmdHelpSessionBackstage:                              nil,
 		CmdHelpSessionLog:                                    nil,
 		CmdHelpSessionOverview:                               nil,
 		CmdHelpSessionPick:                                   nil,

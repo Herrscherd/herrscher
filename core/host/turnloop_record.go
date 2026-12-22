@@ -130,7 +130,7 @@ func (d *sessionDriver) recordEntry(role, origin string, sender exchange, text, 
 		return nil
 	}
 	entry := state.TranscriptEntry{
-		Ts:          time.Now().UTC().Format(time.RFC3339),
+		Ts:          time.Now().UTC().Format(time.RFC3339Nano),
 		Role:        role,
 		Origin:      origin,
 		From:        sender.from,

@@ -143,13 +143,13 @@ func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 	}
 }
 
-func TestAccountChangeIsBlockedOnlyWithAConversationUnderAnotherAccount(t *testing.T) {
+func TestAccountChangeCarriesOnlyAConversationUnderAnotherAccount(t *testing.T) {
 	cases := []struct {
 		name    string
 		sess    state.Session
 		profile string
 		fresh   bool
-		blocked bool
+		carries bool
 	}{
 		{"no conversation yet", state.Session{Account: "perso"}, "pro", false, false},
 		{"same account", state.Session{Account: "perso", ResumeToken: "t"}, "perso", false, false},
@@ -157,8 +157,8 @@ func TestAccountChangeIsBlockedOnlyWithAConversationUnderAnotherAccount(t *testi
 		{"conversation, fresh", state.Session{Account: "perso", ResumeToken: "t"}, "pro", true, false},
 	}
 	for _, tc := range cases {
-		if got := accountChangeBlocked(tc.sess, tc.profile, tc.fresh); got != tc.blocked {
-			t.Fatalf("%s: blocked = %v, want %v", tc.name, got, tc.blocked)
+		if got := accountChangeCarries(tc.sess, tc.profile, tc.fresh); got != tc.carries {
+			t.Fatalf("%s: carries = %v, want %v", tc.name, got, tc.carries)
 		}
 	}
 }

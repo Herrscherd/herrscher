@@ -252,12 +252,18 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 				continue
 			}
 			if event.T == eventwire.EventReply && event.Done {
-				d.completeTurn(ctx, event, turnStart, live, files)
+				d.completeTurn(ctx, d.settleRecalls(event), turnStart, live, files)
 				return true
 			}
 			live = d.relayTurnEvent(ctx, &guard, event, live)
 		}
 	}
+}
+
+func (d *sessionDriver) settleRecalls(event contracts.Event) contracts.Event {
+	d.recalls.observe(event)
+	event.Injected = withoutRecallKeys(event.Injected)
+	return event
 }
 
 func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, event contracts.Event, live int) int {

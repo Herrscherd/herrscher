@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,8 +47,8 @@ func TestMemoryContextCountsEachInjectedRecall(t *testing.T) {
 			if got != recall {
 				t.Fatalf("memoryContext() text = %q, want the recall unchanged", got)
 			}
-			if items == nil || *items != 3 {
-				t.Fatalf("memoryContext() items = %v, want 3", items)
+			if items.count == nil || *items.count != 3 {
+				t.Fatalf("memoryContext() items = %v, want 3", items.count)
 			}
 		})
 	}
@@ -59,8 +60,8 @@ func TestMemoryContextCountsZeroWhenNothingIsRecalled(t *testing.T) {
 	if got != "" {
 		t.Fatalf("memoryContext() text = %q, want empty", got)
 	}
-	if items == nil || *items != 0 {
-		t.Fatalf("memoryContext() items = %v, want 0", items)
+	if items.count == nil || *items.count != 0 {
+		t.Fatalf("memoryContext() items = %v, want 0", items.count)
 	}
 }
 
@@ -71,29 +72,29 @@ func TestMemoryContextDropsTheCountWhenTheRecallIsCut(t *testing.T) {
 	if got == recall {
 		t.Fatalf("a budget of 60 tokens did not cut the recall")
 	}
-	if items != nil {
-		t.Fatalf("a cut recall reported %d items, want unknown", *items)
+	if items.count != nil {
+		t.Fatalf("a cut recall reported %d items, want unknown", *items.count)
 	}
 }
 
 func TestMemoryContextLeavesTheCountUnknownWithoutTheCapability(t *testing.T) {
 	recall, items := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "a recall", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "deploy", 300, i18n.English)
-	if recall != "a recall" || items != nil {
+	if recall != "a recall" || items.count != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the recall with an unknown count", recall, items)
 	}
 	digest, digestItems := memoryContext(context.Background(), testLogger(), memBudgetDigestOrch{digest: "a digest"}, "deploy", 0, i18n.English)
-	if digest != "a digest" || digestItems != nil {
+	if digest != "a digest" || digestItems.count != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the digest with an unknown count", digest, digestItems)
 	}
 	empty, emptyItems := memoryContext(context.Background(), testLogger(), &memBudgetRecallOrch{recall: "", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}, "hello", 300, i18n.English)
-	if empty != "" || emptyItems != nil {
+	if empty != "" || emptyItems.count != nil {
 		t.Fatalf("memoryContext() = %q, %v, want the empty recall with an unknown count", empty, emptyItems)
 	}
 }
 
 func TestMemoryContextWithoutAnOrchestratorCountsNothing(t *testing.T) {
 	got, items := memoryContext(context.Background(), testLogger(), nil, "deploy", 100, i18n.English)
-	if got != "" || items == nil || *items != 0 {
+	if got != "" || items.count == nil || *items.count != 0 {
 		t.Fatalf("memoryContext(nil) = %q, %v, want empty with 0 items", got, items)
 	}
 }
@@ -101,7 +102,7 @@ func TestMemoryContextWithoutAnOrchestratorCountsNothing(t *testing.T) {
 func TestMemoryItemsReachTheMemoryPartOnly(t *testing.T) {
 	aff := affordances{log: testLogger(), messages: testMessages()}
 	const memoryTokens = (len("## one\nfirst") + 3) / 4
-	counted := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).withMemoryItems(countOf(2)).sizes()
+	counted := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).withMemoryItems(recallItems{count: countOf(2)}).sizes()
 	probe := composeTurnContext("## one\nfirst", nil, aff, "", i18n.English).sizes()
 	for _, part := range counted {
 		if part.Part == contracts.ContextMemory {
@@ -197,4 +198,45 @@ func itemsText(items *int) string {
 		return "nil"
 	}
 	return strconv.Itoa(*items)
+}
+
+func TestRecalledItemsCarryTheKeyOfEachMemory(t *testing.T) {
+	nodes := []contracts.Node{{Key: "agents/a"}, {Key: "projects/b"}}
+	got := recalledItems(testLogger(), nodes)
+	if got.count == nil || *got.count != 2 {
+		t.Fatalf("recalledItems() count = %v, want 2", got.count)
+	}
+	if !slices.Equal(got.keys, []string{"agents/a", "projects/b"}) {
+		t.Fatalf("recalledItems() keys = %v, want the keys of both memories", got.keys)
+	}
+	part := composeTurnContext("## one\nfirst", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English).withMemoryItems(got).sizesWithKeys()
+	for _, sized := range part {
+		if sized.Part == contracts.ContextMemory && !slices.Equal(sized.Keys, []string{"agents/a", "projects/b"}) {
+			t.Fatalf("memory part keys = %v, want both keys", sized.Keys)
+		}
+	}
+}
+
+func TestRecalledItemsSendTheCountWithoutKeysWhenKeysAreNotUnique(t *testing.T) {
+	for _, nodes := range [][]contracts.Node{
+		{{Key: "agents/a"}, {Key: "agents/a"}},
+		{{Key: "agents/a"}, {Key: ""}},
+	} {
+		got := recalledItems(testLogger(), nodes)
+		if got.count == nil || *got.count != 2 {
+			t.Fatalf("recalledItems(%v) count = %v, want 2", nodes, got.count)
+		}
+		if got.keys != nil {
+			t.Fatalf("recalledItems(%v) keys = %v, want none", nodes, got.keys)
+		}
+	}
+}
+
+func TestProbeSizesNeverCarryRecallKeys(t *testing.T) {
+	items := recalledItems(testLogger(), []contracts.Node{{Key: "agents/a"}})
+	for _, sized := range composeTurnContext("## one\nfirst", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English).withMemoryItems(items).sizes() {
+		if sized.Keys != nil {
+			t.Fatalf("%s part of the probe carries keys %v", sized.Part, sized.Keys)
+		}
+	}
 }

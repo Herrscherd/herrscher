@@ -3741,6 +3741,36 @@
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
   },
   {
+    "id": "cli.host.fault.conversation_remote",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
+    "other": "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel"
+  },
+  {
+    "id": "cli.host.fault.session_turn",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "other": "the session is in a turn: wait for it to finish, then retry"
+  },
+  {
+    "id": "cli.host.fault.backend_cli_missing",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (backend cli missing)",
+    "other": "the backend command of the session is not installed on this machine: install it, then retry"
+  },
+  {
+    "id": "cli.host.fault.account_saved_restart",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "other": "the account is already recorded, but the bridge did not restart: rerun the same command to retry the restart"
+  },
+  {
+    "id": "cli.host.fault.switch_same_runtime",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "other": "the session already runs on this provider with this command: name another provider or another command to switch it"
+  },
+  {
+    "id": "cli.host.fault.vendor_not_installed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "other": "the provider is not installed on this host: install its backend first"
+  },
+  {
     "id": "cli.host.fault.conversation_fork",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation fork)",
     "other": "fork refused: the conversation cannot be taken to this checkpoint (its backend keeps no message position); nothing was created"
@@ -4006,6 +4036,16 @@
     "other": "memory backend does not support forget"
   },
   {
+    "id": "cli.host.fault.memory_recalls_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "other": "the memory recall ledger {{.Path}} cannot be read: recall counts are unknown and the file is left untouched"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_not_cleared",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "other": "the memory is forgotten but its recall count could not be cleared: see the log"
+  },
+  {
     "id": "cli.host.fault.protocol_mismatch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
     "other": "command socket: daemon speaks another protocol version"
@@ -4195,11 +4235,7 @@
     "description": "Error of a host command given to an agent: a handoff on another machine",
     "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
-  {
-    "id": "cli.host.fault.handoff_no_create",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no create)",
-    "other": "session create is not registered, so session handoff has nothing to create the new session with"
-  },
+
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",
@@ -9439,6 +9475,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
+  },
+  {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "only the operator runs this operation, never a session, not even with the operator's approval"
   },
   {
     "id": "cli.host.fault.unknown_effect",

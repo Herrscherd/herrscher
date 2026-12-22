@@ -112,7 +112,7 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 	return obs.NewLogger(warningWriter(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
 }
 
-func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []cli.Spec {
+func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []contracts.Spec {
 	specs, err := reg.Specs(lang)
 	if err != nil {
 		log.Warn("command help texts not fully rendered", "err", err)
@@ -262,6 +262,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	go sessions.runDayRelief(ctx)
 	sessions.quiet = noticeGate{store: store, now: time.Now}
 	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
+	sessions.recalls = newMemoryRecalls(memoryRecallsPath(options.StatePath), log)
+	go sessions.recalls.run(ctx)
+	defer sessions.recalls.flushLogged(context.WithoutCancel(ctx))
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}

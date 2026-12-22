@@ -7,7 +7,7 @@ export GOTMPDIR="${GOTMPDIR:-$HOME/.cache/herrscher-gotmp}"
 export GOTOOLCHAIN=local
 export GOWORK=off
 
-LOCK=/tmp/claude-1000/herrscher-go.lock
+LOCK="${HERRSCHER_GO_LOCK:?set HERRSCHER_GO_LOCK to the shared Go lock file}"
 HOST_PKG=./core/host/
 STATE_PKG=./core/internal/state/
 HOST_PATTERN='LearnedSkills|ApproveDefaults'

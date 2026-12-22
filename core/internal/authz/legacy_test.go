@@ -6,7 +6,7 @@ import (
 )
 
 func TestLegacyPathsKeepsAnExactVerbAsItsPath(t *testing.T) {
-	if !slices.ContainsFunc(LegacyPaths(), func(path []string) bool { return slices.Equal(path, []string{"session", "create"}) }) {
-		t.Fatal("LegacyPaths lacks the exact verb session create")
+	if !slices.ContainsFunc(LegacyPaths(), func(path []string) bool { return slices.Equal(path, []string{"memory", "restore"}) }) {
+		t.Fatal("LegacyPaths lacks the exact verb memory restore")
 	}
 }

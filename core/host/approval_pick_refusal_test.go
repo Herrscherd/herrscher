@@ -23,7 +23,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	defer release()
 	value := approvalPickPrefix + p.id + ":allow"
 
-	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
+	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)
@@ -47,7 +47,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	sessionTab.register("alpha", alpha)
 	value := approvalPickPrefix + "unknown-approval:allow"
 
-	cmd := mustCmd(sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
+	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)

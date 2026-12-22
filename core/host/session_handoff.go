@@ -38,7 +38,6 @@ var (
 	errHandoffTargets      = localized.NewSentinel(clitext.HostFaultHandoffTargets, "--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one")
 	errHandoffAgentTargets = localized.NewSentinel(clitext.HostFaultHandoffAgentTargets, "an agent hands off only under its own session: --under and --channel-id are the operator's to choose")
 	errHandoffAgentHost    = localized.NewSentinel(clitext.HostFaultHandoffAgentHost, "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator")
-	errHandoffNoCreate     = localized.NewSentinel(clitext.HostFaultHandoffNoCreate, "session create is not registered, so session handoff has nothing to create the new session with")
 	errHandoffNoSource     = localized.NewSentinel(clitext.HostFaultHandoffNoSource, "name the session to hand off with --name")
 	errHandoffBusy         = localized.NewSentinel(clitext.HostFaultHandoffBusy, "a handoff from this session is already running: wait for it to finish")
 	errHandoffQuota        = localized.NewSentinel(clitext.HostFaultHandoffQuota, "this session has reached its handoff limit for the last hour: the operator can still run the handoff")
@@ -114,12 +113,8 @@ func sessionBrief(store *state.State, sessions *sessionTable, lang languageSourc
 	}
 }
 
-func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, managerCmds []contracts.Cmd, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) (contracts.Cmd, error) {
-	create, ok := findCommand(managerCmds, nsSession, "create")
-	if !ok {
-		return contracts.Cmd{}, errHandoffNoCreate
-	}
-	return sessionHandoffVerb(handoffDeps{
+func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
+	return sessionHandoffLeaf(name, handoffDeps{
 		messages:    sessions.messages,
 		cliMessages: cliMessages,
 		lang:        lang,
@@ -140,7 +135,7 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 		},
 		brief: brief,
 		create: func(ctx context.Context, in contracts.Input) (string, error) {
-			res, err := create.Run(ctx, in)
+			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, in)
 			return cli.Render(sessions.cliMessages, res, err, i18n.English)
 		},
 		send: func(ctx context.Context, target, author, text string) error {
@@ -179,19 +174,12 @@ func knownHost(store *state.State) func(host string) error {
 	}
 }
 
-func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
-	for index := range cmds {
-		if slices.Equal(cmds[index].Path, path) {
-			return cmds[index], true
-		}
-	}
-	return contracts.Cmd{}, false
-}
-
-func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbHandoff).Bound(handoffLimit).
-		Access(nsSession, contracts.LevelSend).
-		Help(clitext.CmdHelpSessionHandoff).
+func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) contracts.LeafNode {
+	return contracts.Leaf(name(verbHandoff), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		ctx, cancel := context.WithTimeout(ctx, handoffLimit)
+		defer cancel()
+		return cli.Data(deps.run(ctx, input))
+	}).Bound(handoffLimit).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
 		Param(paramTo, clitext.CmdParamSessionHandoffTo, false).
 		Param("project", clitext.CmdParamSessionHandoffProject, false).
@@ -200,12 +188,7 @@ func sessionHandoffVerb(deps handoffDeps) (contracts.Cmd, error) {
 		Param(paramMoveHost, clitext.CmdParamSessionHandoffHost, false).
 		Param("account", clitext.CmdParamSessionHandoffAccount, false).
 		Param(paramUnder, clitext.CmdParamSessionHandoffUnder, false).
-		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false).
-		Do(cli.Handler(func(ctx context.Context, input contracts.Input) (string, error) {
-			ctx, cancel := context.WithTimeout(ctx, handoffLimit)
-			defer cancel()
-			return deps.run(ctx, input)
-		}))
+		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false)
 }
 
 func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, error) {

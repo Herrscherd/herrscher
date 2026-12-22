@@ -72,21 +72,21 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	}
 	worktree := t.TempDir()
 	if person != state.LocalPersonID {
-		if err := st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
+		if err = st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
 			t.Fatalf("AddPerson: %v", err)
 		}
 	}
-	if err := st.AddSessionInSlot(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	catalog := connectors.Open(partDir, connector.Family())
-	if err := catalog.Add(t.Context(), entry, nil, ""); err != nil {
+	if err = catalog.Add(t.Context(), entry, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err = mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	notices := &noticeSlot{}

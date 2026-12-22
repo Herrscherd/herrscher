@@ -23,6 +23,7 @@ type openProjectRequest struct {
 	actor   state.Actor
 }
 
+// SessionOpenProjectLeaf returns the open-project leaf of the session family, bound to the caller's own session.
 func (h *Handler) SessionOpenProjectLeaf() (contracts.LeafNode, error) {
 	var failures []error
 	leaf := contracts.Leaf(cli.TreeName("open-project", &failures), contracts.EffectWrite, h.sessionOpenProjectRun).

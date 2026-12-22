@@ -252,6 +252,15 @@ func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.P
 	return errors.Join(failures...)
 }
 
+func (d *ModelDiscovery) ensureListedFor(ctx context.Context, plugins []contracts.Plugin, modelID string) {
+	if d == nil || modelID == "" {
+		return
+	}
+	if err := d.EnsureListed(ctx, plugins); err != nil {
+		slog.Warn("no model listed yet", "model", modelID, "err", err)
+	}
+}
+
 func (d *ModelDiscovery) refresh(ctx context.Context, plugins []contracts.Plugin, force bool) ([]discoveryOutcome, error) {
 	path := d.cachePath()
 	cache, err := loadDiscoveryCache(d.messages, path)

@@ -111,7 +111,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 		runtime.shares = newShareLedger(store)
 	}
 	memProject, _ := sess.MemoryRoots()
-	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject))
+	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
 		return "", localizeHostError(runtime.messages, runtime.cliMessages, runtime.languageOf(sess)(), err)
 	}

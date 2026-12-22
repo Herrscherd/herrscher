@@ -558,7 +558,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
 	for _, cmd := range mustCmds(hdl.Commands()) {
 		if err := reg.Add(cmd); err != nil {

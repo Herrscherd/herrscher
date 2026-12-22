@@ -31,6 +31,9 @@ type executionDefaultsJSON struct {
 	DayCost        float64 `json:"day_cost"`
 	Subagents      bool    `json:"subagents"`
 	Subscriptions  bool    `json:"subscriptions"`
+	LearnedSkills  string  `json:"learned_skills"`
+	LearnedEffect  string  `json:"learned_skills_effective"`
+	LearnedSource  string  `json:"learned_skills_source"`
 	WaitMin        string  `json:"wait_min"`
 	WaitMax        string  `json:"wait_max"`
 	SessionCostMax float64 `json:"session_cost_max"`
@@ -71,12 +74,12 @@ func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, stor
 }
 
 func logExecutionChange(store *state.State, next state.ExecutionDefaults) {
-	store.Log().Info("approval defaults changed", "wait", next.ApprovalWait.String(), "mode", next.Mode, "session_cost", next.SessionCost, "day_cost", next.DayCost, "subagents", next.Subagents, "subscriptions", next.Subscriptions)
+	store.Log().Info("approval defaults changed", "wait", next.ApprovalWait.String(), "mode", next.Mode, "session_cost", next.SessionCost, "day_cost", next.DayCost, "subagents", next.Subagents, "subscriptions", next.Subscriptions, "learned_skills", learnedSkillsWord(next.LearnedSkills))
 }
 
 func wantsExecutionChange(input contracts.Input) bool {
 	return input.Get("wait") != "" || input.Get("mode") != "" || input.Get("session-cost") != "" ||
-		input.Get("day-cost") != "" || input.Get("subagents") != "" || input.Get("subscriptions") != ""
+		input.Get("day-cost") != "" || input.Get("subagents") != "" || input.Get("subscriptions") != "" || input.Get("learned-skills") != ""
 }
 
 func setsSmartMode(input contracts.Input) bool {
@@ -104,7 +107,57 @@ func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current 
 	if err := applySwitch(&next.Subscriptions, cliMessages, lang, "subscriptions", input.Get("subscriptions")); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
+	if err := applyLearnedSkills(&next, cliMessages, lang, input.Get("learned-skills")); err != nil {
+		return state.ExecutionDefaults{}, err
+	}
 	return next, nil
+}
+
+func applyLearnedSkills(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+	switch raw {
+	case "":
+		return nil
+	case learnedSkillsDefaultWord:
+		next.LearnedSkills = ""
+		return nil
+	case state.SwitchOn, state.SwitchOff:
+		next.LearnedSkills = raw
+		return nil
+	}
+	return executionFault(cliMessages, lang, clitext.HostFaultExecutionLearned, clitext.Params{clitext.ParamValue: raw}, &invalidExecutionError{Field: "learned-skills", Value: raw})
+}
+
+type learnedSkillsStatus struct {
+	daemon    string
+	effective string
+	source    string
+	envName   string
+	envValue  string
+}
+
+const (
+	learnedSkillsSourcePlugin      = "plugin"
+	learnedSkillsSourceDaemon      = "daemon"
+	learnedSkillsSourceEnvironment = "environment"
+)
+
+func learnedSkillsStatusOf(daemon string) learnedSkillsStatus {
+	status := learnedSkillsStatus{daemon: learnedSkillsWord(daemon), effective: learnedSkillsWord(daemon), source: learnedSkillsSourcePlugin}
+	status.envName, status.envValue = learnedSkillsEnvironment()
+	switch {
+	case status.envValue != "":
+		status.effective, status.source = status.envValue, learnedSkillsSourceEnvironment
+	case daemon != "":
+		status.source = learnedSkillsSourceDaemon
+	}
+	return status
+}
+
+func learnedSkillsWord(value string) string {
+	if value == "" {
+		return learnedSkillsDefaultWord
+	}
+	return value
 }
 
 func applyWait(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
@@ -178,16 +231,13 @@ func parseCap(raw string, ceiling float64) (float64, error) {
 	return cost, nil
 }
 
-const (
-	switchOnWord  = "on"
-	switchOffWord = "off"
-)
+const learnedSkillsDefaultWord = "default"
 
 func parseSwitch(field, raw string) (bool, error) {
 	switch raw {
-	case switchOnWord:
+	case state.SwitchOn:
 		return true, nil
-	case switchOffWord:
+	case state.SwitchOff:
 		return false, nil
 	}
 	return false, &invalidExecutionError{Field: field, Value: raw}
@@ -203,6 +253,7 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 		mode = approval.ModeAsk.String()
 	}
 	wait := defaults.ApprovalWait.String()
+	status := learnedSkillsStatusOf(defaults.LearnedSkills)
 	if asJSON {
 		encoded, err := json.Marshal(executionDefaultsJSON{
 			Wait:           wait,
@@ -211,6 +262,9 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 			DayCost:        defaults.DayCost,
 			Subagents:      defaults.Subagents,
 			Subscriptions:  defaults.Subscriptions,
+			LearnedSkills:  status.daemon,
+			LearnedEffect:  status.effective,
+			LearnedSource:  status.source,
 			WaitMin:        state.MinApprovalWait.String(),
 			WaitMax:        approvalWaitCeiling().String(),
 			SessionCostMax: state.MaxSessionCost,
@@ -218,21 +272,29 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 		})
 		return string(encoded), err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostExecutionDefaults, clitext.Params{
+	reply := replyText(cliMessages, lang).Text(clitext.HostExecutionDefaults, clitext.Params{
 		clitext.ParamWait:          wait,
 		clitext.ParamMode:          mode,
 		clitext.ParamCost:          formatCost(defaults.SessionCost),
 		clitext.ParamDay:           formatCost(defaults.DayCost),
 		clitext.ParamSubagents:     onOff(defaults.Subagents),
 		clitext.ParamSubscriptions: onOff(defaults.Subscriptions),
-	}), nil
+		clitext.ParamLearnedSkills: status.daemon,
+	})
+	if status.envValue != "" {
+		reply += "\n" + replyText(cliMessages, lang).Text(clitext.HostExecutionLearnedEnv, clitext.Params{
+			clitext.ParamEnv:   status.envName,
+			clitext.ParamValue: status.envValue,
+		})
+	}
+	return reply, nil
 }
 
 func onOff(enabled bool) string {
 	if enabled {
-		return switchOnWord
+		return state.SwitchOn
 	}
-	return switchOffWord
+	return state.SwitchOff
 }
 
 func formatCost(cost float64) string {

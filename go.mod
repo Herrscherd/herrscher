@@ -6,15 +6,15 @@ toolchain go1.27.5
 
 require (
 	filippo.io/age v1.4.0
-	github.com/Herrscherd/herrscher-antigravity-backend v0.3.0
+	github.com/Herrscherd/herrscher-antigravity-backend v0.4.0
 	github.com/Herrscherd/herrscher-calendar v0.8.0
-	github.com/Herrscherd/herrscher-claude-backend v0.27.0
-	github.com/Herrscherd/herrscher-codex-backend v0.14.0
-	github.com/Herrscherd/herrscher-contracts v0.118.0
-	github.com/Herrscherd/herrscher-cursor-backend v0.10.0
+	github.com/Herrscherd/herrscher-claude-backend v0.28.0
+	github.com/Herrscherd/herrscher-codex-backend v0.15.0
+	github.com/Herrscherd/herrscher-contracts v0.120.0
+	github.com/Herrscherd/herrscher-cursor-backend v0.11.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.52.0
 	github.com/Herrscherd/herrscher-github-forge v0.16.0
-	github.com/Herrscherd/herrscher-grok-backend v0.3.0
+	github.com/Herrscherd/herrscher-grok-backend v0.4.0
 	github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.1-0.20261211052056-f7105cc08094
 	github.com/Herrscherd/herrscher-mail v0.5.0

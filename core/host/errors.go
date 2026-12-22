@@ -228,16 +228,6 @@ func (e *modelNotRedirectableError) Error() string {
 	return fmt.Sprintf("model %q is routed through the gateway but backend %q cannot be redirected", e.Model, e.Backend)
 }
 
-type duplicateModelError struct {
-	ID     string
-	First  string
-	Second string
-}
-
-func (e *duplicateModelError) Error() string {
-	return fmt.Sprintf("model ID %q is declared by both %q and %q", e.ID, e.First, e.Second)
-}
-
 type unknownModelError struct {
 	Model  string
 	Policy string

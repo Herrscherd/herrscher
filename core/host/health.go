@@ -43,6 +43,7 @@ type healthInputs struct {
 	connectors    *connectorHost
 	configIgnored []health.ConfigValue
 	probes        *probeCache
+	models        *ModelDiscovery
 
 	selfToolsAnswer func(ctx context.Context, socket string) (int, error)
 	interfaces      func() []uiRejection
@@ -218,7 +219,7 @@ func backendProbes(inputs healthInputs) []health.Probe {
 	for index := range backends {
 		plugin := backends[index]
 		kind := plugin.Manifest.Kind
-		probes = append(probes, backendProbe(plugin, identified(health.Check{Group: health.GroupBackends, Name: kind}, plugin.Manifest), nil))
+		probes = append(probes, backendProbe(plugin, identified(health.Check{Group: health.GroupBackends, Name: kind}, plugin.Manifest), nil, inputs.models))
 		for _, profile := range profiles {
 			if profile.Vendor != kind {
 				continue
@@ -235,7 +236,7 @@ func backendProbes(inputs healthInputs) []health.Probe {
 				probes = append(probes, health.Probe{Check: check, Run: reportRun(profileEnvReport(envErr))})
 				continue
 			}
-			probes = append(probes, backendProbe(plugin, check, env))
+			probes = append(probes, backendProbe(plugin, check, env, inputs.models))
 		}
 	}
 	return probes
@@ -254,13 +255,16 @@ func identified(check health.Check, manifest contracts.Manifest) health.Check {
 	return check
 }
 
-func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string) health.Probe {
-	return health.Probe{Check: check, Run: backendRun(plugin, check.Account, env)}
+func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string, models *ModelDiscovery) health.Probe {
+	return health.Probe{Check: check, Run: backendRun(plugin, check.Account, env, models)}
 }
 
-func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string) runFunc {
+func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, models *ModelDiscovery) runFunc {
 	if plugin.Probe != nil {
-		return pluginProbeRun(plugin.Manifest.Config, plugin.Probe, account, envGetter(env))
+		probe := func(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
+			return plugin.Probe(ctx, models.probeAccess(plugin.Manifest.Kind, access))
+		}
+		return pluginProbeRun(plugin.Manifest.Config, probe, account, envGetter(env))
 	}
 	return func(runCtx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
 		return loginReport(runCtx, accounts.OSRunner, plugin.Manifest.Kind, account, env), health.Facts{}

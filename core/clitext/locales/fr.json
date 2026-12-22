@@ -2038,6 +2038,16 @@
     "other": "inclure les fragments bruts de transcription par tour (niveau d'archive G7)"
   },
   {
+    "id": "cli.help.param.memory.list.limit",
+    "description": "Help of the --limit param of the command memory list",
+    "other": "nombre maximal de souvenirs (défaut 50)"
+  },
+  {
+    "id": "cli.help.cmd.memory.list",
+    "description": "Help of the command memory list",
+    "other": "lister les souvenirs d'agent et de projet du dépôt de mémoire, en JSON : souvenirs (identifiant, portée, titre ou extrait, dernière consultation), total, et troncature quand --limit coupe la liste"
+  },
+  {
     "id": "cli.help.param.memory.search.limit",
     "description": "Help of the --limit param of the command memory search",
     "other": "nombre maximal de résultats (défaut 10)"
@@ -3365,9 +3375,9 @@
     "other": "ne lance jamais {{.Verbs}}"
   },
   {
-    "id": "cli.host.models.discovery_static",
-    "description": "Reply of a host command, models discovery static",
-    "other": "découverte échouée, catalogue statique seul"
+    "id": "cli.host.models.discovery_failed",
+    "description": "Reply of a host command, models discovery failed",
+    "other": "découverte échouée, aucun modèle connu pour le moment"
   },
   {
     "id": "cli.host.memory.forgotten",
@@ -12373,8 +12383,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs",
-    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}"
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs, LearnedSkills l'écriture de skills par l'agent",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}, skills appris {{.LearnedSkills}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -12402,6 +12412,11 @@
     "other": "on ou off : si les sessions peuvent lancer des sous-agents"
   },
   {
+    "id": "cli.help.param.approve.defaults.learned_skills",
+    "description": "Aide du paramètre approve defaults --learned-skills",
+    "other": "on, off ou default : autorise ou non l'agent à écrire ses propres skills dans les nouvelles sessions ; default laisse le choix au plugin d'orchestration, qui le garde désactivé. Prend effet au prochain démarrage de session ; la variable d'environnement du réglage du plugin d'orchestration, si elle est fixée dans l'environnement du démon, l'emporte sur cette valeur pour les bridges locaux"
+  },
+  {
     "id": "cli.help.param.approve.defaults.subscriptions",
     "description": "Aide du paramètre approve defaults --subscriptions",
     "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, et dans les plafonds de jetons par session et par cohorte, valorisé au prix de l'API"
@@ -12415,6 +12430,16 @@
     "id": "cli.host.fault.execution_switch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
     "other": "interrupteur « {{.Value}} » invalide : il doit valoir on ou off"
+  },
+  {
+    "id": "cli.host.fault.execution_learned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, valeur de skills appris autre que on, off ou default), Value est la valeur donnée",
+    "other": "valeur de skills appris « {{.Value}} » invalide : elle doit valoir on, off ou default"
+  },
+  {
+    "id": "cli.host.execution.learned_env",
+    "description": "Avertissement d'approve defaults quand la variable d'environnement du démon fixe le réglage des skills appris, Env est son nom, Value sa valeur",
+    "other": "{{.Env}} vaut « {{.Value}} » dans l'environnement du démon : il l'emporte sur le défaut des skills appris pour les bridges locaux, qui héritent de cet environnement ; les bridges distants ne le reçoivent pas. La valeur effective est « {{.Value}} »"
   },
   {
     "id": "cli.host.fault.coordination_no_caller",

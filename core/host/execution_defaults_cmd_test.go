@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -47,7 +48,7 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 	}
 }
 
-func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
+func TestApproveDefaultsJSONAnswersTheDaemonDefaults(t *testing.T) {
 	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--session-cost", "12.5", "--day-cost", "40"})); err != nil {
 		t.Fatalf("approve defaults --session-cost --day-cost: %v", err)
@@ -56,7 +57,7 @@ func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve defaults --json: %v", err)
 	}
-	want := `{"wait":"5m0s","mode":"ask","session_cost":12.5,"day_cost":40,"subagents":true,"subscriptions":true,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
+	want := `{"wait":"5m0s","mode":"ask","session_cost":12.5,"day_cost":40,"subagents":true,"subscriptions":true,"learned_skills":"default","learned_skills_effective":"default","learned_skills_source":"plugin","wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
 	if out != want {
 		t.Fatalf("answered %q, want %q", out, want)
 	}
@@ -213,5 +214,98 @@ func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	}
 	if _, ok := d.queue.take(); !ok {
 		t.Fatal("parked turn not resumed when the day cap rose")
+	}
+}
+
+func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "on"})); err != nil {
+		t.Fatalf("approve defaults --learned-skills on: %v", err)
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != state.SwitchOn {
+		t.Fatalf("learned skills = %q, want %q", got, state.SwitchOn)
+	}
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "default"})); err != nil {
+		t.Fatalf("approve defaults --learned-skills default: %v", err)
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != "" {
+		t.Fatalf("learned skills = %q after default, want the plugin default", got)
+	}
+}
+
+func TestApproveDefaultsRefusesAnUnknownLearnedSkillsValueWithoutChangingIt(t *testing.T) {
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "on"})); err != nil {
+		t.Fatalf("approve defaults --learned-skills on: %v", err)
+	}
+	_, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "maybe"}))
+	if err == nil {
+		t.Fatal("approve defaults --learned-skills maybe was accepted")
+	}
+	if !strings.Contains(err.Error(), "on, off or default") {
+		t.Fatalf("the refusal = %q, want it to name the accepted values", err)
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != state.SwitchOn {
+		t.Fatalf("learned skills = %q after a refused value, want %q", got, state.SwitchOn)
+	}
+}
+
+func registerLearnedSkillsPlugin(t *testing.T) {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{
+			Kind:     "fake",
+			Category: contracts.CategoryOrchestrator,
+			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
+		},
+		Orchestrator: func(context.Context, contracts.PluginConfig, contracts.Memory) (contracts.Orchestrator, error) {
+			return nil, errors.New("the fake orchestrator is never opened")
+		},
+	})
+}
+
+func plainApprove(t *testing.T, reg *cli.Registry, args ...string) string {
+	t.Helper()
+	out, err := cli.Plain(reg.Dispatch(context.Background(), append([]string{"approve", "defaults"}, args...)))
+	if err != nil {
+		t.Fatalf("approve defaults %v: %v", args, err)
+	}
+	return out
+}
+
+func TestApproveDefaultsNamesTheSourceOfTheLearnedSkillsValue(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		env           string
+		daemon        string
+		wantEffective string
+		wantSource    string
+		warns         bool
+	}{
+		{name: "nothing set", wantEffective: "default", wantSource: "plugin"},
+		{name: "daemon on", daemon: "on", wantEffective: "on", wantSource: "daemon"},
+		{name: "environment beats the daemon", env: "true", daemon: "off", wantEffective: "true", wantSource: "environment", warns: true},
+		{name: "environment alone", env: "false", wantEffective: "false", wantSource: "environment", warns: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			registerLearnedSkillsPlugin(t)
+			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
+			reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+			if tc.daemon != "" {
+				plainApprove(t, reg, "--learned-skills", tc.daemon)
+			}
+			out := plainApprove(t, reg, "--json")
+			want := `"learned_skills_effective":"` + tc.wantEffective + `","learned_skills_source":"` + tc.wantSource + `"`
+			if !strings.Contains(out, want) {
+				t.Fatalf("json = %s, want it to contain %s", out, want)
+			}
+			text := plainApprove(t, reg)
+			if got := strings.Contains(text, "MEMORY_LEARNED_SKILLS is set to"); got != tc.warns {
+				t.Fatalf("the environment warning shown = %v, want %v in %q", got, tc.warns, text)
+			}
+		})
 	}
 }

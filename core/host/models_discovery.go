@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -27,14 +29,13 @@ const (
 	envModelsHidden   = "HERRSCHER_MODELS_HIDDEN"
 
 	discoveryCacheName   = "models-discovered.json"
-	defaultModelsTTL     = 24 * time.Hour
+	defaultModelsTTL     = time.Hour
+	discoveryCheckEvery  = 10 * time.Minute
 	defaultModelsTimeout = 15 * time.Second
 	discoveryGrace       = 2 * time.Second
+	unlistedRetryAfter   = 10 * time.Second
 	cacheFileMode        = 0o600
 	noneVendors          = "none"
-
-	sourceCatalog    = "catalog"
-	sourceDiscovered = "discovered"
 )
 
 const (
@@ -71,34 +72,36 @@ type cachedModel struct {
 	Route         string   `json:"route"`
 	ContextWindow int      `json:"contextWindow,omitempty"`
 	Hidden        bool     `json:"hidden,omitempty"`
+	Default       bool     `json:"default,omitempty"`
 }
 
-// Sources carries the discovered model lists and the hidden model IDs.
+// Sources carries the discovered model lists, the hidden model IDs and the price list.
 type Sources struct {
 	discovered discoveryCache
 	hidden     map[string]bool
-	notices    *clashNotices
+	prices     usage.PriceBook
+	notices    *onceNotices
 }
 
-type clashNotices struct {
+type onceNotices struct {
 	mu   sync.Mutex
 	seen map[string]bool
 }
 
-func newClashNotices() *clashNotices {
-	return &clashNotices{seen: make(map[string]bool)}
+func newOnceNotices() *onceNotices {
+	return &onceNotices{seen: make(map[string]bool)}
 }
 
-func (n *clashNotices) first(modelID string) bool {
+func (n *onceNotices) first(subject string) bool {
 	if n == nil {
 		return true
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	if n.seen[modelID] {
+	if n.seen[subject] {
 		return false
 	}
-	n.seen[modelID] = true
+	n.seen[subject] = true
 	return true
 }
 
@@ -129,22 +132,27 @@ func (a discoveryAnswer) under(policy contracts.RoutePolicy) discoveryAnswer {
 type ModelDiscovery struct {
 	messages *hostMessages
 	dir      string
-	notices  *clashNotices
+	prices   *usage.PriceSource
+	notices  *onceNotices
+	listing  chan struct{}
+	retryAt  time.Time
 }
 
-// Sources returns the discovered models of this cache and the hidden IDs; a nil discovery yields the static catalog.
+// Sources returns the discovered models of this cache, the hidden IDs and the price list; a nil discovery knows no model.
 func (d *ModelDiscovery) Sources() Sources {
 	if d == nil {
 		return Sources{hidden: splitSet(envx.Getenv(envModelsHidden))}
 	}
-	return loadSourcesAt(d.messages, d.cachePath(), d.notices)
+	sources := loadSourcesAt(d.messages, d.cachePath(), d.notices)
+	sources.prices = d.prices.Load()
+	return sources
 }
 
-func loadSourcesAt(messages *hostMessages, path string, notices *clashNotices) Sources {
+func loadSourcesAt(messages *hostMessages, path string, notices *onceNotices) Sources {
 	sources := Sources{hidden: splitSet(envx.Getenv(envModelsHidden)), notices: notices}
 	cache, err := loadDiscoveryCache(messages, path)
-	if err != nil {
-		slog.Warn("model cache unreadable, using the static catalog", "path", path, "err", err)
+	if err != nil && notices.first(path) {
+		slog.Warn("model cache unreadable, no model is known until the next refresh", "path", path, "err", err)
 	}
 	if _, credsErr := loadGatewayCreds(envx.Getenv); credsErr != nil {
 		cache = withoutGatewayRoutes(cache)
@@ -168,22 +176,154 @@ func withoutGatewayRoutes(cache discoveryCache) discoveryCache {
 	return kept
 }
 
-// StartBackground refreshes the stale vendor lists in the background.
-func (d *ModelDiscovery) StartBackground(ctx context.Context, plugins []contracts.Plugin) {
-	go func() {
-		path := d.cachePath()
-		cache, err := loadDiscoveryCache(d.messages, path)
-		if err != nil {
-			slog.Warn("model cache unreadable, refreshing from the backends", "path", path, "err", err)
-		}
-		next, outcomes := refreshDiscovery(ctx, plugins, cache, resolveDiscoverySettings(), time.Now(), false)
-		if !anyRefreshed(outcomes) {
+// Start refreshes the vendor lists older than the TTL and the price list, now and
+// then every ten minutes, so a model released while the daemon runs appears without
+// a restart. It does nothing when HERRSCHER_MODELS_DISCOVER is none.
+// The returned function stops the loop and waits for it.
+func (d *ModelDiscovery) Start(ctx context.Context, plugins []contracts.Plugin) func() {
+	loopCtx, stop := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { d.keepFresh(loopCtx, plugins) })
+	return func() {
+		stop()
+		running.Wait()
+	}
+}
+
+func (d *ModelDiscovery) keepFresh(ctx context.Context, plugins []contracts.Plugin) {
+	if resolveDiscoverySettings().disabled() {
+		return
+	}
+	ticker := time.NewTicker(discoveryCheckEvery)
+	defer ticker.Stop()
+	for {
+		d.refreshLogged(ctx, plugins)
+		d.refreshPrices(ctx)
+		select {
+		case <-ctx.Done():
 			return
+		case <-ticker.C:
 		}
-		if err := persistRefreshed(ctx, d.messages, path, next, outcomes); err != nil {
-			slog.Warn("model cache not saved", "path", path, "err", err)
+	}
+}
+
+func (d *ModelDiscovery) refreshLogged(ctx context.Context, plugins []contracts.Plugin) {
+	outcomes, err := d.refresh(ctx, plugins, false)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		slog.Warn("model lists not saved", "path", d.cachePath(), "err", err)
+	}
+	for _, outcome := range outcomes {
+		if outcome.Err == nil {
+			continue
 		}
-	}()
+		level := slog.LevelDebug
+		if !errors.Is(outcome.Err, exec.ErrNotFound) && d.notices.first(outcome.Vendor+" "+outcome.Err.Error()) {
+			level = slog.LevelWarn
+		}
+		slog.Log(ctx, level, "model discovery failed", "vendor", outcome.Vendor, "kept", outcome.Kept, "err", outcome.Err)
+	}
+}
+
+func (d *ModelDiscovery) refreshPrices(ctx context.Context) {
+	err := d.prices.Refresh(ctx)
+	if err != nil && ctx.Err() == nil && d.notices.first(err.Error()) {
+		slog.Warn("price list not refreshed", "err", err)
+	}
+}
+
+// EnsureListed does nothing when the cache already names a model. Otherwise it asks
+// the backends and waits until all have answered or the discovery deadline passes.
+func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.Plugin) error {
+	if d.listsAny() {
+		return nil
+	}
+	outcomes, err := d.refresh(ctx, plugins, false)
+	if err != nil {
+		return err
+	}
+	failures := make([]error, 0, len(outcomes))
+	for _, outcome := range outcomes {
+		if outcome.Count > 0 {
+			return nil
+		}
+		failures = append(failures, outcome.Err)
+	}
+	return errors.Join(failures...)
+}
+
+func (d *ModelDiscovery) listsAny() bool {
+	cache, err := loadDiscoveryCache(d.messages, d.cachePath())
+	return err == nil && cache.listsAny()
+}
+
+func (d *ModelDiscovery) ensureListedFor(ctx context.Context, plugins []contracts.Plugin, modelID string) {
+	if d == nil || modelID == "" || d.listsAny() {
+		return
+	}
+	select {
+	case d.listing <- struct{}{}:
+	case <-ctx.Done():
+		return
+	}
+	defer func() { <-d.listing }()
+	if time.Now().Before(d.retryAt) {
+		return
+	}
+	err := d.EnsureListed(ctx, plugins)
+	if err == nil {
+		return
+	}
+	slog.Warn("no model listed yet", "model", modelID, "err", err)
+	if ctx.Err() == nil {
+		d.retryAt = time.Now().Add(unlistedRetryAfter)
+	}
+}
+
+func (d *ModelDiscovery) refresh(ctx context.Context, plugins []contracts.Plugin, force bool) ([]discoveryOutcome, error) {
+	path := d.cachePath()
+	cache, err := loadDiscoveryCache(d.messages, path)
+	if err != nil && d.notices.first(path) {
+		slog.Warn("model cache unreadable, asking the backends again", "path", path, "err", err)
+	}
+	next, outcomes := refreshDiscovery(ctx, plugins, cache, resolveDiscoverySettings(), time.Now(), force)
+	if !anyRefreshed(outcomes) {
+		return outcomes, nil
+	}
+	return outcomes, persistRefreshed(ctx, d.messages, path, next, outcomes)
+}
+
+func (c discoveryCache) listsAny() bool {
+	for _, entry := range c.Vendors {
+		if len(entry.Models) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *ModelDiscovery) probeAccess(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
+	if d == nil {
+		return access
+	}
+	access.Deep = access.Deep && ResolvePolicy(envx.Getenv).Allows(contracts.RouteNative)
+	cheapest := 0.0
+	entries := CatalogAll(contracts.Default.Backends(), contracts.PolicyAll, d.Sources())
+	for idx := range entries {
+		entry := &entries[idx]
+		if entry.Vendor != vendor || entry.Route != contracts.RouteNative {
+			continue
+		}
+		access.Models = append(access.Models, entry.ModelSpec)
+		price := entry.rates.input + entry.rates.output
+		if entry.Hidden || price <= 0 || (access.CheapestModel != "" && price >= cheapest) {
+			continue
+		}
+		access.CheapestModel, cheapest = entry.Arg, price
+	}
+	return access
 }
 
 func resolveDiscoverySettings() discoverySettings {
@@ -193,6 +333,10 @@ func resolveDiscoverySettings() discoverySettings {
 		vendors: vendorSetting(envx.Getenv(envModelsDiscover)),
 		policy:  ResolvePolicy(envx.Getenv),
 	}
+}
+
+func (s discoverySettings) disabled() bool {
+	return s.vendors != nil && len(s.vendors) == 0
 }
 
 func (s discoverySettings) enabled(vendor string) bool {
@@ -248,7 +392,13 @@ func newModelDiscovery(messages *hostMessages, statePath string) *ModelDiscovery
 	if envDir := envx.Get("STATE_DIR"); envDir != "" && filepath.Clean(envDir) != filepath.Clean(dir) {
 		slog.Warn("HERRSCHER_STATE_DIR differs from --state, the model cache follows --state", "env", envDir, "state", dir)
 	}
-	return &ModelDiscovery{messages: messages, dir: dir, notices: newClashNotices()}
+	return &ModelDiscovery{
+		messages: messages,
+		dir:      dir,
+		prices:   &usage.PriceSource{Path: filepath.Join(usageDir(dir), pricesFile), URL: usage.PricesURL, Now: time.Now},
+		notices:  newOnceNotices(),
+		listing:  make(chan struct{}, 1),
+	}
 }
 
 // DefaultModelDiscovery returns the model discovery of the default daemon state file.
@@ -354,7 +504,7 @@ func persistRefreshed(ctx context.Context, messages *hostMessages, path string, 
 
 func (c discoveryCache) stale(vendor string, now time.Time, ttl time.Duration) bool {
 	entry, ok := c.Vendors[vendor]
-	if !ok {
+	if !ok || len(entry.Models) == 0 {
 		return true
 	}
 	age := now.Sub(entry.FetchedAt)
@@ -371,7 +521,7 @@ func (c discoveryCache) modelsOf(vendor string) []contracts.ModelSpec {
 		specs = append(specs, contracts.ModelSpec{
 			ID: model.ID, Label: model.Label, Arg: model.Arg,
 			Efforts: model.Efforts, Route: contracts.Route(model.Route),
-			ContextWindow: model.ContextWindow, Hidden: model.Hidden,
+			ContextWindow: model.ContextWindow, Hidden: model.Hidden, Default: model.Default,
 		})
 	}
 	return specs
@@ -379,7 +529,7 @@ func (c discoveryCache) modelsOf(vendor string) []contracts.ModelSpec {
 
 func refreshDiscovery(ctx context.Context, plugins []contracts.Plugin, cache discoveryCache, settings discoverySettings, now time.Time, force bool) (discoveryCache, []discoveryOutcome) {
 	creds, credsErr := loadGatewayCreds(envx.Getenv)
-	if credsErr != nil {
+	if credsErr != nil && !errors.Is(credsErr, contracts.ErrCredsMissing) {
 		slog.Warn("gateway credentials unusable for model discovery, listing without them", "err", credsErr)
 	}
 	jobs := discoveryJobs(plugins, cache, settings, now, force, credsErr == nil)
@@ -447,20 +597,51 @@ func askVendors(ctx context.Context, jobs []discoveryJob, timeout time.Duration,
 
 func applyAnswer(next *discoveryCache, job discoveryJob, answer discoveryAnswer, now time.Time) discoveryOutcome {
 	outcome := discoveryOutcome{Vendor: job.kind}
-	err := answer.err
+	previous := next.modelsOf(job.kind)
+	models, err := answer.models, answer.err
 	if err == nil {
-		_, err = contracts.MergeDiscovered(job.kind, job.plugin.Manifest.Models, answer.models)
+		models, err = contracts.PrepareDiscovered(job.kind, models)
 	}
 	if err != nil {
-		_, hadCache := next.Vendors[job.kind]
-		outcome.Err, outcome.Kept = err, hadCache
-		outcome.Count = len(next.modelsOf(job.kind))
-		slog.Warn("model discovery failed, keeping the last known list", "vendor", job.kind, "kept", hadCache, "err", err)
+		outcome.Err, outcome.Kept = err, len(previous) > 0
+		outcome.Count = visibleCount(previous)
 		return outcome
 	}
-	next.Vendors[job.kind] = vendorDiscovery{FetchedAt: now, Models: toCached(answer.models)}
-	outcome.Count, outcome.Refreshed = len(answer.models), true
+	if len(models) == 0 {
+		models = previous
+	} else {
+		models = append(models, withdrawnModels(previous, models)...)
+	}
+	next.Vendors[job.kind] = vendorDiscovery{FetchedAt: now, Models: toCached(models)}
+	outcome.Count, outcome.Refreshed = visibleCount(models), true
 	return outcome
+}
+
+func withdrawnModels(previous, served []contracts.ModelSpec) []contracts.ModelSpec {
+	listed := make(map[string]bool, len(served))
+	for idx := range served {
+		listed[served[idx].ID] = true
+	}
+	var withdrawn []contracts.ModelSpec
+	for idx := range previous {
+		model := previous[idx]
+		if listed[model.ID] {
+			continue
+		}
+		model.Hidden, model.Default = true, false
+		withdrawn = append(withdrawn, model)
+	}
+	return withdrawn
+}
+
+func visibleCount(models []contracts.ModelSpec) int {
+	count := 0
+	for idx := range models {
+		if !models[idx].Hidden {
+			count++
+		}
+	}
+	return count
 }
 
 func toCached(models []contracts.ModelSpec) []cachedModel {
@@ -470,7 +651,7 @@ func toCached(models []contracts.ModelSpec) []cachedModel {
 		cached = append(cached, cachedModel{
 			ID: model.ID, Label: model.Label, Arg: model.Arg,
 			Efforts: model.Efforts, Route: string(model.Route),
-			ContextWindow: model.ContextWindow, Hidden: model.Hidden,
+			ContextWindow: model.ContextWindow, Hidden: model.Hidden, Default: model.Default,
 		})
 	}
 	return cached

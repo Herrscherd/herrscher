@@ -152,12 +152,14 @@ func setupEntry(messages *clitext.Messages, available setupModules, rest []strin
 }
 
 func liveDeps(messages *clitext.Messages, hostMessages *host.Messages, available setupModules, hostDir string) setupDeps {
+	models := host.DefaultModelDiscovery(hostMessages)
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),
 		forge:       liveForgeLink(),
 		login:       execLogin,
-		catalog:     liveCatalog(host.DefaultModelDiscovery(hostMessages)),
+		catalog:     liveCatalog(models),
+		relist:      liveRelist(models),
 		run:         execRunner,
 		envPath:     envTarget(),
 		abandonWait: abandonLimit,

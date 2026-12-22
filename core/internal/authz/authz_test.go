@@ -29,9 +29,6 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	if ok, _ := Decide(req(p, "session", "send"), Human(RoleViewer)); ok {
 		t.Fatal("viewer must not run session send")
 	}
-	if ok, _ := Decide(req(p, "session", "set-title"), Human(RoleViewer)); ok {
-		t.Fatal("viewer must not title a session")
-	}
 }
 
 func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
@@ -51,7 +48,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	allowed := [][]string{
 		{"session", "send"},
 		{"session", "seed"},
-		{"session", "set-title"},
 	}
 	for _, path := range allowed {
 		if ok, why := Decide(req(p, path...), Agent()); !ok {
@@ -65,7 +61,6 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"session", "close"},
 		{"session", "archive"},
 		{"session", "switch"},
-		{"session", "set-compact"},
 	}
 	for _, path := range refused {
 		if ok, _ := Decide(req(p, path...), Agent()); ok {
@@ -189,7 +184,6 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 	}{
 		{[]string{"session", "list"}, runs, runs, Rule{}},
 		{[]string{"session", "create"}, asks, asks, Rule{}},
-		{[]string{"session", "set-budget"}, asks, runs, Rule{}},
 		{[]string{"session", "info"}, runs, runs, Rule{}},
 		{[]string{"session", "switch"}, asks, runs, Rule{}},
 		{[]string{"acme", "leaf"}, never, never, Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}},
@@ -315,9 +309,9 @@ func TestALifecycleVerbThatNamesNoSessionIsRefusedOutright(t *testing.T) {
 	}
 }
 
-func TestResumeSwitchSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.T) {
+func TestResumeSwitchAndSendStayOutOfReachOutsideTheSubtree(t *testing.T) {
 	for _, role := range []Holder{Agent(), Steward()} {
-		for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}, {"session", "set-budget"}, {"session", "send"}} {
+		for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}, {"session", "send"}} {
 			request := Request{Principal: SessionPrincipal("revue"), Path: path, Subject: Subject{Session: "release"}}
 			if ok, _ := Decide(request, role); ok {
 				t.Fatalf("%s ran %v outside its subtree", role, path)
@@ -329,8 +323,8 @@ func TestResumeSwitchSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.
 	}
 }
 
-func TestResumeSwitchAndSetBudgetInItsOwnSubtreeStayPutToTheOperatorForAnAgent(t *testing.T) {
-	for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}, {"session", "set-budget"}} {
+func TestResumeAndSwitchInItsOwnSubtreeStayPutToTheOperatorForAnAgent(t *testing.T) {
+	for _, path := range [][]string{{"session", "resume"}, {"session", "switch"}} {
 		request := Request{Principal: SessionPrincipal("revue"), Path: path, Subject: Subject{Session: "revue", InSubtree: true}}
 		if ok, _ := Decide(request, Agent()); ok {
 			t.Fatalf("an agent ran %v on its own session", path)
@@ -450,7 +444,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session send", "session seed", "session handoff",
 		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
 		"memory restore",
-		"session close", "session archive", "session interrupt", "session set-title",
+		"session close", "session archive", "session interrupt",
 	}
 	def, _ := definitionOf(Agent())
 	for _, verb := range def.allow {

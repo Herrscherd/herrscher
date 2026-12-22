@@ -47,12 +47,6 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("cohort-cost-cap", clitext.CmdParamSessionCreateCohortCostCap, false).
 		Param("cohort-token-cap", clitext.CmdParamSessionCreateCohortTokCap, false).
 		Do(h.sessionCreateRun))
-	decls.Add(contracts.New("session", "set-project").
-		Access("session", contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionSetProject).
-		Param(nameParam, clitext.CmdParamSessionSetProjectName, true).
-		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
-		Do(h.sessionSetProjectRun))
 	decls.Add(contracts.New("session", "close").
 		Access("session", contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionClose).
@@ -64,12 +58,6 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Help(clitext.CmdHelpSessionArchive).
 		Param("name", clitext.CmdParamSessionName, true).
 		Do(h.sessionArchiveRun))
-	decls.Add(contracts.New("session", "rename").
-		Access("session", contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionRename).
-		Param("name", clitext.CmdParamSessionName, true).
-		Param("to", clitext.CmdParamSessionRenameTo, true).
-		Do(h.sessionRenameRun))
 	decls.Add(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionList).
 		Do(h.sessionListRun))
@@ -101,22 +89,6 @@ func (h *Handler) Commands() ([]contracts.Cmd, error) {
 		Param("model", clitext.CmdParamSessionSwitchModel, false).
 		Param("handoff", clitext.CmdParamSessionSwitchHandoff, false).
 		Do(h.sessionSwitchRun))
-	decls.Add(contracts.New("session", "set-budget").
-		Access("session", contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionSetBudget).
-		Param("name", clitext.CmdParamSessionName, true).
-		Param("cost-cap", clitext.CmdParamSessionSetBudgetCostCap, false).
-		Param("token-cap", clitext.CmdParamSessionSetBudgetTokCap, false).
-		Param("cohort-cost-cap", clitext.CmdParamSessionSetBudgetCohortCostCap, false).
-		Param("cohort-token-cap", clitext.CmdParamSessionSetBudgetCohortTokCap, false).
-		Param("scope", clitext.CmdParamSessionSetBudgetScope, false).
-		Do(h.sessionSetBudgetRun))
-	decls.Add(contracts.New("session", "set-mode").Bound(MCPOperationTimeout).
-		Access("session", contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionSetMode).
-		Param("name", clitext.CmdParamSessionName, true).
-		Param("mode", clitext.CmdParamSessionSetModeMode, true).
-		Do(h.sessionSetModeRun))
 	decls.Add(contracts.New("session", "get-mode").Reads().
 		Help(clitext.CmdHelpSessionGetMode).
 		Param("name", clitext.CmdParamSessionName, true).

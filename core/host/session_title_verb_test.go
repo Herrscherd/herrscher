@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -80,11 +79,8 @@ func TestSessionSetTitleRefusesAnUnknownSession(t *testing.T) {
 func TestSessionSetTitleVerbRunsThroughTheCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha"})
-	cmd := mustCmd(sessionTitleVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English)))
-	in := contracts.Input{Args: map[string]string{paramName: "alpha", paramTitle: "Refacto auth"}}
-	if _, err := cmd.Run(context.Background(), in); err != nil {
-		t.Fatalf("session set-title alpha: %v", err)
-	}
+	reg := sessionLeafRegistry(t, sessionTitleLeaf(sessionLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
+	runSessionLeaf(t, reg, "set-title", contracts.Input{Args: map[string]string{paramName: "alpha", paramTitle: "Refacto auth"}})
 	reloaded, err := state.LoadState(path)
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)

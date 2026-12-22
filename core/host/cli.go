@@ -178,7 +178,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	applyUserBudget(agents)
 	models := options.modelDiscovery(sessions.messages)
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
-	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
+	hdl := newManagerHandler(ctx, sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
 	hdl.SetBotTokens(voices)
 	hdl.SetKnownHost(func(name string) bool {
 		_, known := hostState.FindHost(name)
@@ -213,7 +213,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
+	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, managerCmds, hostState, sessions, brief, hdl.PreflightAccount)
 	if err != nil {
 		return hostDeps{}, err
@@ -274,8 +274,17 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, hdl *manager.Handler) error {
-	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, hdl); err != nil {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, handler *manager.Handler) error {
+	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler)
+	if err != nil {
+		return err
+	}
+	openProject, err := handler.SessionOpenProjectLeaf()
+	if err != nil {
+		return err
+	}
+	settings = append(settings, openProject)
+	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, settings); err != nil {
 		return err
 	}
 	if err := mountMemoryFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
@@ -360,9 +369,11 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
+func newManagerHandler(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
 	options = withOperatorLanguage(options)
-	launch := func(vendor, modelID, cmd string) (string, error) { return launchVendor(models, vendor, modelID, cmd) }
+	launch := func(vendor, modelID, cmd string) (string, error) {
+		return launchListedVendor(ctx, models, vendor, modelID, cmd)
+	}
 	hdl := manager.NewHandler(cliMessages, deps.Admin, sup, worktrees, forgeCloner{}, updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch)
 	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
@@ -380,13 +391,13 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetDefaultModel(envx.Getenv(EnvDefaultModel))
 	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(VendorDefaultModelEnv(vendor)) })
 	hdl.SetModelValidator(func(vendor, modelID string) error {
-		return validateModelChoice(models, vendor, modelID)
+		return validateModelChoice(ctx, models, vendor, modelID)
 	})
 	hdl.SetModelOwner(func(modelID string) (string, error) {
-		return modelVendor(models, modelID)
+		return modelVendor(ctx, models, modelID)
 	})
 	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
-		return validateEffortChoice(models, cmd, modelID, effort)
+		return validateEffortChoice(ctx, models, cmd, modelID, effort)
 	})
 	hdl.SetGateResolver(GateFor)
 	if sessions != nil {
@@ -408,6 +419,11 @@ func (t persistTracker) Begin() func() {
 	return t.persists.begin()
 }
 
+func launchListedVendor(ctx context.Context, models *ModelDiscovery, vendor, modelID, cmd string) (string, error) {
+	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
+	return launchVendor(models, vendor, modelID, cmd)
+}
+
 func launchVendor(models *ModelDiscovery, vendor, modelID, cmd string) (string, error) {
 	plugins := contracts.Default.Backends()
 	chosen, _, err := chooseVendor(vendor, cmd, modelID, plugins, models)
@@ -424,8 +440,9 @@ func launchVendor(models *ModelDiscovery, vendor, modelID, cmd string) (string, 
 	return plugin.Manifest.Kind, nil
 }
 
-func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
-	entry, err := LookupModelWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+func validateModelChoice(ctx context.Context, models *ModelDiscovery, vendor, modelID string) error {
+	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
+	entry, err := LookupModel(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
 		return err
 	}
@@ -435,15 +452,17 @@ func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
 	return nil
 }
 
-func modelVendor(models *ModelDiscovery, modelID string) (string, error) {
-	entry, err := LookupModelWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+func modelVendor(ctx context.Context, models *ModelDiscovery, modelID string) (string, error) {
+	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
+	entry, err := LookupModel(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
 		return "", err
 	}
 	return entry.Vendor, nil
 }
 
-func validateEffortChoice(models *ModelDiscovery, cmd, modelID, effort string) error {
+func validateEffortChoice(ctx context.Context, models *ModelDiscovery, cmd, modelID, effort string) error {
+	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
 	return validateEffortWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), cmd, modelID, effort)
 }
 
@@ -454,7 +473,7 @@ func validateEffortWith(plugins []contracts.Plugin, policy contracts.RoutePolicy
 	if modelID == "" {
 		return &effortNeedsModelError{Effort: effort}
 	}
-	entry, err := LookupModelWith(plugins, policy, sources, modelID)
+	entry, err := LookupModel(plugins, policy, sources, modelID)
 	if err != nil {
 		return err
 	}
@@ -584,7 +603,7 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 	return false
 }
 
-func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, hdl *manager.Handler) error {
+func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, settings []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.cliMessages, options.live.Get, hostState, sessions, options.modelDiscovery(sessions.messages))
 	if err != nil {
 		return err
@@ -599,10 +618,6 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	openProject, err := hdl.SessionOpenProjectLeaf()
-	if err != nil {
-		return err
-	}
 	attach, err := attachNode(sessions.messages, hostState, sessions.journal)
 	if err != nil {
 		return err
@@ -610,7 +625,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err := mountNative(reg, attach); err != nil {
 		return err
 	}
-	if err := mountSessionFamily(reg, append(append(repo, forge...), watch, openProject)...); err != nil {
+	if err := mountSessionFamily(reg, append(append(append(repo, forge...), settings...), watch)...); err != nil {
 		return err
 	}
 	return prs.addTo(reg)

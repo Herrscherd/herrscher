@@ -9,6 +9,7 @@ const (
 	HostFaultConversationAccount          = "cli.host.fault.conversation_account"
 	HostFaultConversationRemote           = "cli.host.fault.conversation_remote"
 	HostFaultSessionTurn                  = "cli.host.fault.session_turn"
+	HostFaultBackendCLIMissing            = "cli.host.fault.backend_cli_missing"
 	HostFaultSwitchSameRuntime            = "cli.host.fault.switch_same_runtime"
 	HostFaultVendorNotInstalled           = "cli.host.fault.vendor_not_installed"
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
@@ -195,6 +196,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultConversationAccount:          nil,
 		HostFaultConversationRemote:           nil,
 		HostFaultSessionTurn:                  nil,
+		HostFaultBackendCLIMissing:            nil,
 		HostFaultSwitchSameRuntime:            nil,
 		HostFaultVendorNotInstalled:           nil,
 		HostFaultConversationFork:             nil,

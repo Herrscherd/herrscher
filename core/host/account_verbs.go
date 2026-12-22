@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -29,6 +30,7 @@ const (
 
 var (
 	errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
+	errBackendCLIMissing   = localized.NewSentinel(clitext.HostFaultBackendCLIMissing, "the backend command of the session is not installed on this machine: install it, then retry")
 	errConversationRemote  = localized.NewSentinel(clitext.HostFaultConversationRemote, "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel")
 )
 
@@ -43,16 +45,13 @@ func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, 
 		})
 }
 
-func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "set-account").
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionSetAccount).
+func sessionSetAccountLeaf(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name("set-account"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(setSessionAccount(ctx, messages, cliMessages, lang(), store, sessions.claimTurnSlot, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
-		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setSessionAccount(ctx, messages, cliMessages, lang(), store, sessions.claimTurnSlot, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
-		})
+		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false)
 }
 
 func findSession(store *state.State, name string) (state.Session, bool) {
@@ -100,6 +99,20 @@ func profileLine(text *clitext.Translator, profile accounts.Profile, chosen stri
 	return line
 }
 
+func requireBackendCLI(sess state.Session) error {
+	if sess.Host != "" {
+		return nil
+	}
+	binary := commandBinary(commandWords(sess.Cmd))
+	if binary == "" {
+		return nil
+	}
+	if _, err := exec.LookPath(binary); err != nil {
+		return errBackendCLIMissing
+	}
+	return nil
+}
+
 func setSessionAccount(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, claim turnClaim, name, profile string, fresh bool) (string, error) {
 	sess, ok := findSession(store, name)
 	if !ok {
@@ -114,6 +127,9 @@ func setSessionAccount(ctx context.Context, messages *hostMessages, cliMessages 
 		return "", fmt.Errorf("%s: %w", name, manager.ErrSessionInTurn)
 	}
 	defer release()
+	if err := requireBackendCLI(sess); err != nil {
+		return "", err
+	}
 	if accountChangeCarries(sess, stored, fresh) {
 		if err := carryAccount(messages, store, sess, stored); err != nil {
 			return "", err

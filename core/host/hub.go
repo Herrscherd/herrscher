@@ -570,6 +570,13 @@ func (h *hub) keepResumeToken(session, token string) {
 	h.keepResumeTokenWith(h.persists, session, token)
 }
 
+func (h *hub) keepResumeTokenOf(origin state.Session, token string) {
+	if !h.sameRunAsStored(origin) {
+		return
+	}
+	h.keepResumeToken(origin.Name, token)
+}
+
 func (h *hub) keepResumeTokenWith(persists *persistWrites, session, token string) {
 	end := persists.begin()
 	defer end()

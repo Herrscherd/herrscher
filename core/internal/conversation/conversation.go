@@ -14,7 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -184,30 +183,51 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 	if err != nil {
 		return "", err
 	}
-	lines, err := kept.readLines(source, token)
+	cut, err := kept.cutLine(source, token, position)
 	if err != nil {
 		return "", err
-	}
-	cut := kept.lineOf(lines, position)
-	if cut < 0 {
-		return "", fmt.Errorf("%w: %s in %s", ErrMessageNotFound, position, token)
-	}
-	var out bytes.Buffer
-	for _, line := range lines[:cut+1] {
-		renamed, renameErr := kept.format.Rename(line, newToken)
-		if renameErr != nil {
-			return "", renameErr
-		}
-		out.Write(renamed)
-		out.WriteByte('\n')
 	}
 	if err := os.MkdirAll(filepath.Dir(target), dirMode); err != nil {
 		return "", err
 	}
-	if err := atomicfile.Write(target, out.Bytes(), fileMode); err != nil {
+	if err := kept.writeRenamedPrefix(source, token, cut, newToken, target); err != nil {
 		return "", err
 	}
 	return newToken, nil
+}
+
+func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken, target string) error {
+	file, err := t.openTranscript(source, token)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	reader, writer := io.Pipe()
+	renamed := make(chan error, 1)
+	go func() {
+		err := t.renamedPrefix(writer, file, cut, newToken)
+		writer.CloseWithError(err)
+		renamed <- err
+	}()
+	writeErr := atomicfile.WriteStream(target, reader, fileMode)
+	reader.CloseWithError(writeErr)
+	return errors.Join(writeErr, <-renamed)
+}
+
+func (t transcripts) renamedPrefix(out io.Writer, src io.Reader, cut int, newToken string) error {
+	return eachLine(src, func(index int, line []byte) (bool, error) {
+		if index > cut {
+			return false, nil
+		}
+		renamed, err := t.format.Rename(line, newToken)
+		if err != nil {
+			return false, err
+		}
+		if _, err := out.Write(append(renamed, '\n')); err != nil {
+			return false, err
+		}
+		return true, nil
+	})
 }
 
 // Discard removes the transcript of token stored for dir, and a transcript already gone is not an error.
@@ -256,19 +276,35 @@ func checkToken(token string) error {
 	return nil
 }
 
-func (t transcripts) readLines(name, token string) ([][]byte, error) {
+func (t transcripts) cutLine(name, token, position string) (int, error) {
+	file, err := t.openTranscript(name, token)
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	cut := -1
+	err = eachLine(file, func(index int, line []byte) (bool, error) {
+		if t.format.MessageID(line) != position {
+			return true, nil
+		}
+		cut = index
+		return false, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	if cut < 0 {
+		return 0, fmt.Errorf("%w: %s in %s", ErrMessageNotFound, position, token)
+	}
+	return cut, nil
+}
+
+func (t transcripts) openTranscript(name, token string) (*os.File, error) {
 	file, err := t.open(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("%w: no transcript for %s", ErrUnsupported, token)
 	}
-	if err != nil {
-		return nil, err
-	}
-	raw, readErr := io.ReadAll(file)
-	if err := errors.Join(readErr, file.Close()); err != nil {
-		return nil, err
-	}
-	return splitLines(raw)
+	return file, err
 }
 
 func (t transcripts) open(name string) (*os.File, error) {
@@ -280,20 +316,20 @@ func (t transcripts) open(name string) (*os.File, error) {
 	return file, errors.Join(openErr, root.Close())
 }
 
-func splitLines(raw []byte) ([][]byte, error) {
-	var lines [][]byte
-	scanner := bufio.NewScanner(bytes.NewReader(raw))
+func eachLine(src io.Reader, visit func(index int, line []byte) (bool, error)) error {
+	scanner := bufio.NewScanner(src)
 	scanner.Buffer(make([]byte, 0, scannerInitialBuffer), scannerMaxLine)
+	index := 0
 	for scanner.Scan() {
-		if line := bytes.TrimSpace(scanner.Bytes()); len(line) > 0 {
-			lines = append(lines, append([]byte(nil), line...))
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 {
+			continue
 		}
+		more, err := visit(index, line)
+		if err != nil || !more {
+			return err
+		}
+		index++
 	}
-	return lines, scanner.Err()
-}
-
-func (t transcripts) lineOf(lines [][]byte, position string) int {
-	return slices.IndexFunc(lines, func(line []byte) bool {
-		return t.format.MessageID(line) == position
-	})
+	return scanner.Err()
 }

@@ -20,6 +20,18 @@ func TestSetAccountCarriedSetsTheAccountAndTheCarriedToken(t *testing.T) {
 	}
 }
 
+func TestSetAccountCarriedDropsTheInterruptedTurnOfTheConversationItLeaves(t *testing.T) {
+	st := NewState(filepath.Join(t.TempDir(), "state.json"))
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Vendor: "banyan", Account: "perso", ResumeToken: "old", InterruptedTurn: "turn-7"})
+
+	if _, err := st.SetAccountCarried("alpha", "pro", "carried"); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.Sessions[0].InterruptedTurn; got != "" {
+		t.Fatalf("InterruptedTurn = %q; the carried conversation must not keep the mark of the one it left", got)
+	}
+}
+
 func TestSetAccountCarriedReportsAnUnknownSession(t *testing.T) {
 	st := NewState(filepath.Join(t.TempDir(), "state.json"))
 	ok, err := st.SetAccountCarried("ghost", "pro", "carried")

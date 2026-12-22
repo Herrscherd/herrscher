@@ -125,3 +125,27 @@ func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
 	}
 	mustTake(t, driver.queue)
 }
+
+func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T) {
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	sessions.register("s1", driver)
+
+	release, ok := sessions.claimTurnSlot("s1")
+	if !ok {
+		t.Fatal("the turn slot must be claimed")
+	}
+	mustPush(t, driver.queue, queued{interrupts: 1})
+	mustPush(t, driver.queue, queued{interrupts: 2})
+	release()
+
+	if first := mustTake(t, driver.queue); first.interrupts != 1 {
+		t.Fatalf("first taken message = %d, want the first one received", first.interrupts)
+	}
+	if second := mustTake(t, driver.queue); second.interrupts != 2 {
+		t.Fatalf("second taken message = %d, want the second one received", second.interrupts)
+	}
+	if _, more := driver.queue.take(); more {
+		t.Fatal("each message must be taken once")
+	}
+}

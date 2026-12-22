@@ -120,12 +120,6 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings}
 }
 
-func (p sessionPRs) addTo(reg *cli.Registry) error {
-	var verbs cli.Declared
-	verbs.Add(p.endVerb(reg))
-	return verbs.AddTo(reg)
-}
-
 func (p sessionPRs) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()

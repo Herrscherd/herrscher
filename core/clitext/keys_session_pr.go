@@ -10,7 +10,6 @@ const (
 	CmdParamSessionPRLine     = "cli.help.param.session.pr.line"
 	CmdParamSessionPRSide     = "cli.help.param.session.pr.side"
 	CmdParamSessionPRLineBody = "cli.help.param.session.pr.line_body"
-	CmdHelpSessionEnd         = "cli.help.cmd.session.end"
 
 	SessionPROpened            = "cli.session.pr.opened"
 	SessionPROpenedUnrecorded  = "cli.session.pr.opened_unrecorded"
@@ -139,7 +138,6 @@ func sessionPRKeys() map[Key][]string {
 		CmdParamSessionPRLine:                                         nil,
 		CmdParamSessionPRSide:                                         nil,
 		CmdParamSessionPRLineBody:                                     nil,
-		CmdHelpSessionEnd:                                             nil,
 
 		SessionPROpened:            {ParamName, ParamNumber, ParamURL},
 		SessionPROpenedUnrecorded:  {ParamName, ParamNumber, ParamURL},

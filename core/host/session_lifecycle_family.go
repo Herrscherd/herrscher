@@ -20,7 +20,7 @@ func sessionLifecycleCommands(hdl *manager.Handler, cliMessages *clitext.Message
 	}
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	commands := append(managed,
+	managed = append(managed,
 		sessionInterruptVerb(name, cliMessages, lang, sessions),
 		sessionCompactVerb(name, cliMessages, lang, store, sessions),
 		sessionShellVerb(name, messages, lang, warn, store, agents, approvals, sessions),
@@ -29,5 +29,5 @@ func sessionLifecycleCommands(hdl *manager.Handler, cliMessages *clitext.Message
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
-	return commands, nil
+	return managed, nil
 }

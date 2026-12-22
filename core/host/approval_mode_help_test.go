@@ -16,11 +16,39 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+type approvalModeHelpTarget struct {
+	path      []string
+	param     string
+	separator string
+}
+
+var approvalModeHelpTargets = []approvalModeHelpTarget{
+	{[]string{"approve", "mode"}, "", ", "},
+	{[]string{"approve", "mode"}, "mode", "|"},
+	{[]string{"session", "set-mode"}, "", ", "},
+	{[]string{"session", "set-mode"}, "mode", "|"},
+	{[]string{"session", "create"}, "approvals", ", "},
+}
+
 func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
+	reg := mountApprovalModeHelp(t, st)
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		specs, err := reg.Specs(lang)
+		if err != nil {
+			t.Fatalf("Specs(%v): %v", lang, err)
+		}
+		for _, target := range approvalModeHelpTargets {
+			assertApprovalModeHelp(t, lang, specs, target)
+		}
+	}
+}
+
+func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
+	t.Helper()
 	reg := newRegistry(clitext.NewMessages())
 	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -29,45 +57,34 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)
 	}
-	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
+	err = registerVerbs(reg, mustCmds(handler.Commands())...)
+	if err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
 	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, handler)
 	if err != nil {
 		t.Fatalf("sessionSettingsCommands: %v", err)
 	}
-	if err := mountSessionFamily(reg, append(settings, lifecycle...)...); err != nil {
+	err = mountSessionFamily(reg, append(settings, lifecycle...)...)
+	if err != nil {
 		t.Fatalf("mountSessionFamily: %v", err)
 	}
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	err = mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil)
+	if err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
-	targets := []struct {
-		path      []string
-		param     string
-		separator string
-	}{
-		{[]string{"approve", "mode"}, "", ", "},
-		{[]string{"approve", "mode"}, "mode", "|"},
-		{[]string{"session", "set-mode"}, "", ", "},
-		{[]string{"session", "set-mode"}, "mode", "|"},
-		{[]string{"session", "create"}, "approvals", ", "},
+	return reg
+}
+
+func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []cli.Spec, target approvalModeHelpTarget) {
+	t.Helper()
+	text := approvalModeHelpText(t, specs, target.path, target.param)
+	want := clitext.Pipes(approval.ModeNames())
+	if target.separator == ", " {
+		want = modeListIn(t, lang)
 	}
-	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		specs, err := reg.Specs(lang)
-		if err != nil {
-			t.Fatalf("Specs(%v): %v", lang, err)
-		}
-		for _, target := range targets {
-			text := approvalModeHelpText(t, specs, target.path, target.param)
-			want := clitext.Pipes(approval.ModeNames())
-			if target.separator == ", " {
-				want = modeListIn(t, lang)
-			}
-			if !strings.Contains(text, want) {
-				t.Errorf("%v help of %v %q = %q, want the full mode list %q", lang, target.path, target.param, text, want)
-			}
-		}
+	if !strings.Contains(text, want) {
+		t.Errorf("%v help of %v %q = %q, want the full mode list %q", lang, target.path, target.param, text, want)
 	}
 }
 

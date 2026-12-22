@@ -91,8 +91,7 @@ func writesHerrscher(args []string) bool {
 		return false
 	}
 	family, verb := args[0], args[1]
-	switch family {
-	case "skill":
+	if family == "skill" {
 		return verb == wordApprove
 	}
 	return verb == "grant" || verb == wordAdd && HasFlag(args, "--default")

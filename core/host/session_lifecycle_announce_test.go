@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -17,7 +18,7 @@ func TestAStewardsSessionLifecycleLeavesAreAnnouncedUnderTheirCaller(t *testing.
 		"close":     {"session", "close", "--name", "worker"},
 		"archive":   {"session", "archive", "--name", "worker"},
 		"resume":    {"session", "resume", "--name", "worker"},
-		"switch":    {"session", "switch", "--name", "worker", "--vendor", "claude", "--cmd", "claude"},
+		"switch":    {"session", "switch", "--name", "worker", "--vendor", backendfixture.Kind, "--cmd", "ls"},
 		"interrupt": {"session", "interrupt", "--name", "worker"},
 		"compact":   {"session", "compact", "--name", "worker"},
 		"shell":     {"session", "shell", "--name", "worker", "--cmd", "ls"},

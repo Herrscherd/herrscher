@@ -54,14 +54,15 @@ func TestEndAndCloseAreDecidedAlikeForTheOperatorAndAStewardOnItsSubtree(t *test
 		name      string
 		principal authz.Principal
 		holder    authz.Holder
-		ctx       context.Context
+		session   string
 	}{
-		{"steward", authz.SessionPrincipal("lead"), authz.Steward(), withSessionPrincipal(context.Background(), "lead")},
-		{"operator", operator, authz.Human(authz.RoleOperator), context.Background()},
+		{"steward", authz.SessionPrincipal("lead"), authz.Steward(), "lead"},
+		{"operator", operator, authz.Human(authz.RoleOperator), ""},
 	}
 	for _, c := range cases {
-		_, closeErr := h.authorizeHeld(c.ctx, []string{"session", "close", "--name", "worker"}, c.principal, c.holder)
-		_, endErr := h.authorizeHeld(c.ctx, []string{"session", "end", "--name", "worker"}, c.principal, c.holder)
+		ctx := callerContext(c.session)
+		_, closeErr := h.authorizeHeld(ctx, []string{"session", "close", "--name", "worker"}, c.principal, c.holder)
+		_, endErr := h.authorizeHeld(ctx, []string{"session", "end", "--name", "worker"}, c.principal, c.holder)
 		if (closeErr == nil) != (endErr == nil) {
 			t.Fatalf("%s: session end refused=%v, session close refused=%v", c.name, endErr != nil, closeErr != nil)
 		}
@@ -79,4 +80,11 @@ func TestAnAgentsSessionCreateIsRefusedWithItsReason(t *testing.T) {
 	if refusal.Refusal.Key == "" {
 		t.Fatal("the session create refusal carries no catalog key")
 	}
+}
+
+func callerContext(session string) context.Context {
+	if session == "" {
+		return context.Background()
+	}
+	return withSessionPrincipal(context.Background(), session)
 }

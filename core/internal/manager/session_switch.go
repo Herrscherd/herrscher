@@ -40,6 +40,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if err := h.checkSpawnSource(cmdSupplied, modelID); err != nil {
 		return contracts.Result{}, err
 	}
+	if err := h.checkSwitchTarget(name, prior, vendor, cmd); err != nil {
+		return contracts.Result{}, err
+	}
 	var targeted bool
 	persistErr := h.persisted(func() error {
 		var err error
@@ -61,6 +64,19 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, h.revertSwitch(name, prior, err)
 	}
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
+}
+
+func (h *Handler) checkSwitchTarget(name string, prior state.Session, vendor, cmd string) error {
+	if h.vendorInstalled != nil && !h.vendorInstalled(vendor) {
+		return ErrVendorNotInstalled
+	}
+	if vendor == prior.Vendor && cmd == prior.Cmd {
+		return ErrSwitchSameRuntime
+	}
+	if h.sessionBusy != nil && h.sessionBusy(name) {
+		return ErrSessionInTurn
+	}
+	return nil
 }
 
 func (h *Handler) prepareSwitched(ctx context.Context, sess state.Session) error {

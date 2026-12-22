@@ -56,6 +56,7 @@ var (
 type Store struct {
 	Backend string
 	Home    string
+	Profile string
 }
 
 type transcripts struct {
@@ -68,7 +69,11 @@ func (s Store) transcripts() (transcripts, error) {
 	if !ok || decl.Conversations == nil || decl.Transcripts == nil {
 		return transcripts{}, ErrUnsupported
 	}
-	dir, kept := decl.Transcripts.Dir(filepath.Join(s.Home, decl.Home.Dir))
+	root := s.Profile
+	if root == "" {
+		root = filepath.Join(s.Home, decl.Home.Dir)
+	}
+	dir, kept := decl.Transcripts.Dir(root)
 	if !kept {
 		return transcripts{}, ErrUnsupported
 	}
@@ -159,6 +164,11 @@ func (t transcripts) messageIDFrom(file *os.File, start, size int64) (string, er
 // transcript to copy. It returns an error wrapping [ErrMessageNotFound] when
 // position is not in the transcript.
 func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, error) {
+	return s.Carry(srcDir, token, position, s, dstDir, newToken)
+}
+
+// Carry copies the transcript of token up to message position into the store dst under newToken, or returns an empty token for [Start].
+func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken string) (string, error) {
 	if position == Start {
 		return "", nil
 	}
@@ -170,7 +180,7 @@ func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, e
 	if err != nil {
 		return "", err
 	}
-	target, err := s.TranscriptPath(dstDir, newToken)
+	target, err := dst.TranscriptPath(dstDir, newToken)
 	if err != nil {
 		return "", err
 	}
@@ -198,6 +208,18 @@ func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, e
 		return "", err
 	}
 	return newToken, nil
+}
+
+// Discard removes the transcript of token stored for dir, and a transcript already gone is not an error.
+func (s Store) Discard(dir, token string) error {
+	target, err := s.TranscriptPath(dir, token)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // NewToken returns a random version 4 UUID, the id a forked conversation takes.

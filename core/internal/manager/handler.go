@@ -54,6 +54,8 @@ type Handler struct {
 	modelOwner         func(modelID string) (string, error)
 	validateEffort     func(cmd, modelID, effort string) error
 	validateAccount    func(vendor, profile string) error
+	vendorInstalled    func(vendor string) bool
+	sessionBusy        func(name string) bool
 	validateConnection func(ctx context.Context, vendor, connID string) error
 	gate               func(vendor string) (grain, why string)
 	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool
@@ -345,6 +347,12 @@ func (h *Handler) checkSpawnSource(cmdExplicit bool, modelID string) error {
 // not own the model fails at the command instead of much later, as an opaque
 // spawn failure, or worse, as a turn silently run on the machine's own login.
 func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.validateModel = fn }
+
+// SetVendorInstalled wires the check that a provider named by a switch is installed on this host; nil skips the check.
+func (h *Handler) SetVendorInstalled(fn func(vendor string) bool) { h.vendorInstalled = fn }
+
+// SetSessionBusy wires the check that a session has a turn in flight, which a runtime switch must wait for; nil skips the check.
+func (h *Handler) SetSessionBusy(fn func(name string) bool) { h.sessionBusy = fn }
 
 // SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
 func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }

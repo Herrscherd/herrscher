@@ -2,7 +2,9 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -11,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -23,7 +26,11 @@ const (
 	noProfileChoice = ""
 )
 
-var errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
+var (
+	errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
+	errConversationRemote  = localized.NewSentinel(clitext.HostFaultConversationRemote, "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel")
+	errSessionTurn         = localized.NewSentinel(clitext.HostFaultSessionTurn, "the session is in a turn: wait for it to finish, then retry")
+)
 
 func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "accounts").Reads().
@@ -34,7 +41,7 @@ func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, 
 		})
 }
 
-func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, inTurn func(string) bool) (contracts.Cmd, error) {
 	return contracts.New(nsSession, "set-account").
 		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionSetAccount).
@@ -42,7 +49,7 @@ func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
 		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setSessionAccount(messages, cliMessages, lang(), store, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
+			return cli.Data(setSessionAccount(messages, cliMessages, lang(), store, inTurn, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
 		})
 }
 
@@ -91,7 +98,7 @@ func profileLine(text *clitext.Translator, profile accounts.Profile, chosen stri
 	return line
 }
 
-func setSessionAccount(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, name, profile string, fresh bool) (string, error) {
+func setSessionAccount(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, inTurn func(string) bool, name, profile string, fresh bool) (string, error) {
 	sess, ok := findSession(store, name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -100,8 +107,11 @@ func setSessionAccount(messages *hostMessages, cliMessages *clitext.Messages, la
 	if err := validateProfileChoice(messages, sess.Vendor, stored); err != nil {
 		return "", err
 	}
-	if accountChangeBlocked(sess, stored, fresh) {
-		return "", fmt.Errorf("%s: %w", name, errConversationAccount)
+	if accountChangeCarries(sess, stored, fresh) {
+		if err := carryAccount(messages, store, sess, stored, inTurn); err != nil {
+			return "", err
+		}
+		return accountChangeNotice(cliMessages, lang, name, stored, false), nil
 	}
 	found, err := store.SetAccount(name, stored, fresh)
 	if err != nil {
@@ -132,8 +142,69 @@ func accountLabel(text *clitext.Translator, profile string) string {
 	return profile
 }
 
-func accountChangeBlocked(sess state.Session, profile string, fresh bool) bool {
+func accountChangeCarries(sess state.Session, profile string, fresh bool) bool {
 	return !fresh && sess.ResumeToken != "" && sess.Account != profile
+}
+
+func carryAccount(messages *hostMessages, store *state.State, sess state.Session, profile string, inTurn func(string) bool) error {
+	if sess.Host != "" {
+		return fmt.Errorf("%s: %w", sess.Name, errConversationRemote)
+	}
+	if inTurn(sess.Name) {
+		return fmt.Errorf("%s: %w", sess.Name, errSessionTurn)
+	}
+	from, err := conversationStoreOf(messages, sess.Vendor, sess.Account)
+	if err != nil {
+		return err
+	}
+	to, err := conversationStoreOf(messages, sess.Vendor, profile)
+	if err != nil {
+		return err
+	}
+	dir := backendDir(sess)
+	position, err := from.Position(dir, sess.ResumeToken)
+	if err != nil {
+		return fmt.Errorf("%s: %w", sess.Name, errConversationAccount)
+	}
+	carried, err := carryConversation(from, to, dir, sess.ResumeToken, position)
+	if err != nil {
+		return fmt.Errorf("%s: %w: %w", sess.Name, errConversationAccount, err)
+	}
+	found, err := store.SetAccountCarried(sess.Name, profile, carried)
+	if err == nil && !found {
+		err = &NotFoundError{Kind: kindSession, Name: sess.Name}
+	}
+	if err != nil && carried != "" {
+		return errors.Join(err, to.Discard(dir, carried))
+	}
+	return err
+}
+
+func carryConversation(from, to conversation.Store, dir, token, position string) (string, error) {
+	if position == conversation.Start {
+		return "", nil
+	}
+	carried, err := conversation.NewToken()
+	if err != nil {
+		return "", err
+	}
+	return from.Carry(dir, token, position, to, dir, carried)
+}
+
+func conversationStoreOf(messages *hostMessages, vendor, account string) (conversation.Store, error) {
+	accountsStore, err := accountStore(messages, BackendRequest{})
+	if err != nil {
+		return conversation.Store{}, err
+	}
+	_, profileDir, err := accountsStore.Resolve(account, vendor)
+	if err != nil {
+		return conversation.Store{}, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return conversation.Store{}, wrapHost(messages, err, msgAccountHome, nil)
+	}
+	return conversation.Store{Backend: vendor, Home: home, Profile: profileDir}, nil
 }
 
 func validateProfileChoice(messages *hostMessages, vendor, profile string) error {

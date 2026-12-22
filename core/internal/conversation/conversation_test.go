@@ -206,3 +206,73 @@ func TestStoreRefusesABackendThatKeepsNoConversationOrNamesAFileOutside(t *testi
 		}
 	}
 }
+
+func writeIn(t *testing.T, s Store, dir, token string, lines ...string) {
+	t.Helper()
+	path, err := s.TranscriptPath(dir, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCarryCopiesTheTranscriptIntoAnotherProfile(t *testing.T) {
+	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`, `{"uuid":"c","sessionId":"old"}`)
+
+	carried, err := from.Carry("/src", "old", "b", to, "/src", "new")
+	if err != nil || carried != "new" {
+		t.Fatalf("Carry = %q, %v", carried, err)
+	}
+	position, err := to.Position("/src", "new")
+	if err != nil || position != "b" {
+		t.Fatalf("carried conversation ends at %q, %v; want b", position, err)
+	}
+	if _, err := from.Position("/src", "new"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("the carried copy must not appear in the source profile, err = %v", err)
+	}
+}
+
+func TestCarryToTheStartCopiesNothing(t *testing.T) {
+	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	carried, err := from.Carry("/src", "", Start, to, "/src", "new")
+	if err != nil || carried != "" {
+		t.Fatalf("Carry to the start = %q, %v; want no token", carried, err)
+	}
+}
+
+func TestCarryOfAMissingMessageLeavesTheTargetUntouched(t *testing.T) {
+	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`)
+
+	_, err := from.Carry("/src", "old", "zz", to, "/src", "new")
+	if !errors.Is(err, ErrMessageNotFound) {
+		t.Fatalf("err = %v, want ErrMessageNotFound", err)
+	}
+	if _, err := to.Position("/src", "new"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("a failed carry must write nothing, err = %v", err)
+	}
+}
+
+func TestDiscardRemovesTheCarriedTranscriptAndToleratesItsAbsence(t *testing.T) {
+	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	writeIn(t, to, "/src", "new", `{"uuid":"a","sessionId":"new"}`)
+
+	if err := to.Discard("/src", "new"); err != nil {
+		t.Fatalf("Discard = %v", err)
+	}
+	if _, err := to.Position("/src", "new"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("the discarded transcript must be gone, err = %v", err)
+	}
+	if err := to.Discard("/src", "new"); err != nil {
+		t.Fatalf("discarding a missing transcript = %v, want nil", err)
+	}
+}

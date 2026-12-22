@@ -3731,6 +3731,26 @@
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
   },
   {
+    "id": "cli.host.fault.conversation_remote",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
+    "other": "the session runs on another machine, so its conversation cannot follow it under another account: rerun with fresh to start a new conversation, or cancel"
+  },
+  {
+    "id": "cli.host.fault.session_turn",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "other": "the session is in a turn: wait for it to finish, then retry"
+  },
+  {
+    "id": "cli.host.fault.switch_same_runtime",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "other": "the session already runs on this provider with this command: name another provider or another command to switch it"
+  },
+  {
+    "id": "cli.host.fault.vendor_not_installed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "other": "the provider is not installed on this host: install its backend first"
+  },
+  {
     "id": "cli.host.fault.conversation_fork",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation fork)",
     "other": "fork refused: the conversation cannot be taken to this checkpoint (its backend keeps no message position); nothing was created"

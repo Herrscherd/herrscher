@@ -7,6 +7,10 @@ import (
 // Host failure keys name the catalog texts of the sentinels the host returns.
 const (
 	HostFaultConversationAccount          = "cli.host.fault.conversation_account"
+	HostFaultConversationRemote           = "cli.host.fault.conversation_remote"
+	HostFaultSessionTurn                  = "cli.host.fault.session_turn"
+	HostFaultSwitchSameRuntime            = "cli.host.fault.switch_same_runtime"
+	HostFaultVendorNotInstalled           = "cli.host.fault.vendor_not_installed"
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
 	HostFaultConversationRestore          = "cli.host.fault.conversation_restore"
 	HostFaultScopeConflict                = "cli.host.fault.scope_conflict"
@@ -189,6 +193,10 @@ func HostErrorParams() map[Key][]string {
 func hostErrKeys() map[Key][]string {
 	return map[Key][]string{
 		HostFaultConversationAccount:          nil,
+		HostFaultConversationRemote:           nil,
+		HostFaultSessionTurn:                  nil,
+		HostFaultSwitchSameRuntime:            nil,
+		HostFaultVendorNotInstalled:           nil,
 		HostFaultConversationFork:             nil,
 		HostFaultConversationRestore:          nil,
 		HostFaultScopeConflict:                nil,

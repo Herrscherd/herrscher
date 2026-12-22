@@ -186,6 +186,11 @@ func (t *sessionTable) pick(session, value string) bool {
 	return driver.Pick(value)
 }
 
+func (t *sessionTable) InTurn(session string) bool {
+	driver := t.lookup(session)
+	return driver != nil && driver.inTurn()
+}
+
 func (t *sessionTable) Interrupt(session string) bool {
 	driver := t.lookup(session)
 	if driver == nil {

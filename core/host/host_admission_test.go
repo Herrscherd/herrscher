@@ -318,8 +318,8 @@ func TestCommitHostRemovesTheHostWhenItsPinCannotBeCommitted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Dir(final)); err != nil {
-		t.Fatal(err)
+	if removeErr := os.RemoveAll(filepath.Dir(final)); removeErr != nil {
+		t.Fatal(removeErr)
 	}
 	err = commitHost(st, state.Host{AllProjects: true, Name: "build1", SSH: "me@second", Workspace: "/srv/work", KnownHosts: final}, staged)
 	if err == nil {

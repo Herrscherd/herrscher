@@ -78,6 +78,9 @@ type sessionDriver struct {
 	turnStart      time.Time
 	parkStore      parkedTurnStore
 	parkedClaims   map[string]bool
+	heldParked     map[string]bool
+	removedParked  map[string]bool
+	parkEpoch      atomic.Uint64
 	onDayCapParked func()
 	turn           chan struct{}
 	running        atomic.Bool
@@ -170,6 +173,7 @@ type queued struct {
 	guaranteed bool
 	resumed    bool
 	parkID     string
+	parkEpoch  uint64
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {

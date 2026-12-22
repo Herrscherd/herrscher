@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -28,8 +27,23 @@ func (t *sessionTable) wakeDayRelief() {
 	}
 }
 
+func (t *sessionTable) hasRelaunchableDayParked() bool {
+	t.mu.Lock()
+	drivers := make([]*sessionDriver, 0, len(t.m))
+	for _, driver := range t.m {
+		drivers = append(drivers, driver)
+	}
+	t.mu.Unlock()
+	for _, driver := range drivers {
+		if driver.hasRelaunchableDayParked() {
+			return true
+		}
+	}
+	return false
+}
+
 func (t *sessionTable) dayReliefWait() (time.Duration, bool) {
-	if t.store == nil || t.relief.oldest == nil || !t.store.HasParkedRefusal(state.PausedDayCost) {
+	if t.store == nil || t.relief.oldest == nil || !t.hasRelaunchableDayParked() {
 		return 0, false
 	}
 	oldest, ok := t.relief.oldest()

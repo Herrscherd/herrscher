@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -113,11 +114,26 @@ func parkedItem(turn *state.ParkedTurn) queued {
 	return queued{ev: turn.Event, origin: origin, parkID: turn.ID}
 }
 
+func (d *sessionDriver) claimable(turn *state.ParkedTurn) bool {
+	return !d.parkedClaims[turn.ID] && !d.heldParked[turn.ID] && !d.removedParked[turn.ID]
+}
+
 func (d *sessionDriver) hasUnclaimedParked() bool {
 	d.stateMu.Lock()
 	defer d.stateMu.Unlock()
 	for _, turn := range d.durableParked() {
-		if !d.parkedClaims[turn.ID] {
+		if d.claimable(turn) {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *sessionDriver) hasRelaunchableDayParked() bool {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	for _, turn := range d.durableParked() {
+		if turn.Refusal == state.PausedDayCost && d.claimable(turn) {
 			return true
 		}
 	}
@@ -131,14 +147,16 @@ func (d *sessionDriver) claimParked() []queued {
 		d.parkedClaims = make(map[string]bool)
 	}
 	var items []queued
+	epoch := d.parkEpoch.Load()
 	for _, turn := range d.durableParked() {
-		if d.parkedClaims[turn.ID] {
+		if !d.claimable(turn) {
 			continue
 		}
 		d.parkedClaims[turn.ID] = true
 		item := parkedItem(turn)
 		item.resumed = true
 		item.interrupts = d.interrupts.Load()
+		item.parkEpoch = epoch
 		items = append(items, item)
 	}
 	return items
@@ -149,7 +167,7 @@ func (d *sessionDriver) unclaimedParked() []queued {
 	defer d.stateMu.Unlock()
 	var items []queued
 	for _, turn := range d.durableParked() {
-		if !d.parkedClaims[turn.ID] {
+		if !d.parkedClaims[turn.ID] && !d.removedParked[turn.ID] {
 			items = append(items, parkedItem(turn))
 		}
 	}
@@ -165,10 +183,41 @@ func (d *sessionDriver) unclaimParked(parkID string) {
 	delete(d.parkedClaims, parkID)
 }
 
+func (d *sessionDriver) holdParked(parkID string) {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	delete(d.parkedClaims, parkID)
+	if d.heldParked == nil {
+		d.heldParked = make(map[string]bool)
+	}
+	d.heldParked[parkID] = true
+}
+
+func (d *sessionDriver) releaseHeldParked() {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	clear(d.heldParked)
+}
+
+func (d *sessionDriver) removeParkedInMemory(parkID string) {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	delete(d.parkedClaims, parkID)
+	delete(d.heldParked, parkID)
+	if d.removedParked == nil {
+		d.removedParked = make(map[string]bool)
+	}
+	d.removedParked[parkID] = true
+}
+
 func (d *sessionDriver) keptItems() []queued {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
 	var items []queued
 	for _, turn := range d.durableParked() {
-		items = append(items, parkedItem(turn))
+		if !d.removedParked[turn.ID] {
+			items = append(items, parkedItem(turn))
+		}
 	}
 	return items
 }
@@ -204,6 +253,16 @@ func (d *sessionDriver) resumeParked() {
 	}
 }
 
+func (d *sessionDriver) resumeParkedOnTrigger() {
+	d.releaseHeldParked()
+	d.resumeParked()
+}
+
+func (d *sessionDriver) nextQueued() (queued, bool) {
+	d.resumeParked()
+	return d.queue.take()
+}
+
 func (d *sessionDriver) discardParked(key messageKey, reason string) {
 	items := d.unclaimedParked()
 	for index := range items {
@@ -215,14 +274,46 @@ func (d *sessionDriver) discardParkedForInterrupt() {
 	d.discardParked(msgTurnParkInterrupted, discardInterrupted)
 }
 
-func (d *sessionDriver) settleParked(item queued) {
+func (d *sessionDriver) discardQueuedKept() {
+	resumed := d.queue.takeResumed()
+	for index := range resumed {
+		d.discard(resumed[index], msgTurnParkInterrupted, discardInterrupted)
+	}
+}
+
+func (d *sessionDriver) settleParked(item queued) bool {
 	if item.parkID == "" {
-		return
+		return true
 	}
 	if _, err := d.parkStore.DropParkedTurn(d.name, item.parkID); err != nil {
-		slog.Error("an accepted turn cannot be removed from the kept turns", "session", d.name, "err", err)
+		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
+		d.holdParked(item.parkID)
+		return false
 	}
 	d.unclaimParked(item.parkID)
+	return true
+}
+
+func (d *sessionDriver) keepRefused(item queued, reason state.PauseReason) (messageKey, bool) {
+	if d.parkRefused(item, reason) {
+		return parkedRefusalKey(reason), true
+	}
+	if d.settleParked(item) {
+		return msgTurnBudgetRefused, false
+	}
+	return msgTurnParkStoreFailed, true
+}
+
+func (d *sessionDriver) refuseTurn(ctx context.Context, item queued, reason state.PauseReason) {
+	d.emitPaused(ctx, reason)
+	key, kept := d.keepRefused(item, reason)
+	if isOrchestratedTurn(item.ev) {
+		d.failAwaitedReply(item.ev.TurnID, errSeedRefusedBudget)
+	}
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(key, map[string]any{reasonParam: d.hostText(pauseReasonLabel(reason), nil)})})
+	if !kept {
+		d.abandonItem(ctx, item)
+	}
 }
 
 func (d *sessionDriver) abandonUnstarted(ctx context.Context, item queued) {
@@ -230,13 +321,50 @@ func (d *sessionDriver) abandonUnstarted(ctx context.Context, item queued) {
 		d.unclaimParked(item.parkID)
 		return
 	}
-	d.settleParked(item)
+	if d.settleParked(item) {
+		d.abandonItem(ctx, item)
+	}
+}
+
+func (d *sessionDriver) retire(item queued) {
+	if !d.settleParked(item) {
+		d.removeParkedInMemory(item.parkID)
+	}
+}
+
+func (d *sessionDriver) retireKept(ctx context.Context, item queued) {
+	d.retire(item)
 	d.abandonItem(ctx, item)
+}
+
+func (d *sessionDriver) dropMessage(ctx context.Context, messageID string) error {
+	item, err := d.queue.drop(messageID)
+	if err == nil {
+		if item.parkID != "" {
+			d.retireKept(ctx, item)
+		}
+		return nil
+	}
+	if !errors.Is(err, errQueueNotWaiting) {
+		return err
+	}
+	return d.dropUnclaimedKept(ctx, messageID)
+}
+
+func (d *sessionDriver) dropUnclaimedKept(ctx context.Context, messageID string) error {
+	unclaimed := d.unclaimedParked()
+	for index := range unclaimed {
+		if unclaimed[index].parkID == messageID {
+			d.retireKept(ctx, unclaimed[index])
+			return nil
+		}
+	}
+	return errQueueNotWaiting
 }
 
 func (d *sessionDriver) discard(item queued, key messageKey, reason string) {
 	logDiscard(d.name, item, reason)
-	d.settleParked(item)
+	d.retire(item)
 	select {
 	case d.drops <- parkedDrop{item: item, key: key}:
 	default:
@@ -271,7 +399,7 @@ func excerpt(text string) string {
 }
 
 func (d *sessionDriver) supersededResume(item queued) bool {
-	return item.resumed && item.interrupts != d.interrupts.Load()
+	return item.resumed && item.parkEpoch != d.parkEpoch.Load()
 }
 
 func (t *sessionTable) TurnStartedAt(name string) (time.Time, bool) {
@@ -289,7 +417,7 @@ func (t *sessionTable) ResumeParkedTurn(name string) {
 		}
 	}
 	if driver := t.lookup(name); driver != nil {
-		driver.resumeParked()
+		driver.resumeParkedOnTrigger()
 	}
 }
 

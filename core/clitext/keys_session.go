@@ -46,6 +46,7 @@ const (
 	SessionCloseUnsaved           = "cli.session.close.unsaved"
 	SessionWorkdirGone            = "cli.session.workdir_gone"
 	SessionArchived               = "cli.session.archived"
+	SessionArchiveKept            = "cli.session.archive_kept"
 	SessionRenamed                = "cli.session.renamed"
 	SessionRenameSameName         = "cli.session.rename.same_name"
 	SessionChannelLeftOpen        = "cli.session.channel.left_open"
@@ -134,6 +135,7 @@ func sessionKeys() map[Key][]string {
 		SessionCloseUnsaved:           {ParamName},
 		SessionWorkdirGone:            {ParamName},
 		SessionArchived:               {ParamName},
+		SessionArchiveKept:            {ParamCount},
 		SessionRenamed:                {ParamName, ParamTo},
 		SessionRenameSameName:         {ParamName},
 		SessionChannelLeftOpen:        nil,

@@ -54,8 +54,10 @@ func (d *sessionDriver) Interrupt() {
 	if d.compacting.Load() {
 		d.interrupts.Add(1)
 	}
+	d.parkEpoch.Add(1)
 	d.cancelSuspension()
 	d.discardParkedForInterrupt()
+	d.discardQueuedKept()
 	go func() {
 		select {
 		case d.toBridge <- contracts.Event{T: eventwire.EventInterrupt}:

@@ -59,7 +59,7 @@ func TestInputQueueDropRemovesAWaitingMessage(t *testing.T) {
 	mustPush(t, q, inputFrame("à retirer"))
 	mustPush(t, q, inputFrame("à garder"))
 	id := q.snapshot()[0].id
-	if err := q.drop(id); err != nil {
+	if _, err := q.drop(id); err != nil {
 		t.Fatalf("drop of a waiting message: %v", err)
 	}
 	got, ok := q.take()
@@ -96,7 +96,7 @@ func TestInputQueueRefusesEditAndDropOnceTheTurnHasTakenIt(t *testing.T) {
 	if err := q.edit(id, "trop tard"); !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("edit after the take = %v, want errQueueNotWaiting", err)
 	}
-	if err := q.drop(id); !errors.Is(err, errQueueNotWaiting) {
+	if _, err := q.drop(id); !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("drop after the take = %v, want errQueueNotWaiting", err)
 	}
 }
@@ -106,7 +106,7 @@ func TestInputQueueRefusesToDropAGuaranteedMessage(t *testing.T) {
 		q := newInputQueue(4)
 		mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventInput, Who: who, Text: "tâche"}, guaranteed: true})
 		id := q.snapshot()[0].id
-		if err := q.drop(id); !errors.Is(err, errQueueGuaranteedDrop) {
+		if _, err := q.drop(id); !errors.Is(err, errQueueGuaranteedDrop) {
 			t.Fatalf("drop of a guaranteed %s message = %v, want errQueueGuaranteedDrop", who, err)
 		}
 		if n := q.pending(); n != 1 {
@@ -237,7 +237,7 @@ func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
 	mustPush(t, q, inputFrame("trois"))
 	mustTake(t, q)
 	third := q.snapshot()[0].id
-	if err := q.drop(third); err != nil {
+	if _, err := q.drop(third); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
 	mustPush(t, q, inputFrame("quatre"))

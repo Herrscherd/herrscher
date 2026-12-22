@@ -202,25 +202,47 @@ func (q *inputQueue) snapshot() []pendingInput {
 	return out
 }
 
-func (q *inputQueue) drop(messageID string) error {
+func (q *inputQueue) drop(messageID string) (queued, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	idx := q.indexOf(messageID)
 	if idx < 0 {
-		return errQueueNotWaiting
+		return queued{}, errQueueNotWaiting
 	}
 	entry := q.entries[idx]
 	if entry.item.ev.T != eventwire.EventInput {
-		return errQueueNotWaiting
+		return queued{}, errQueueNotWaiting
 	}
 	if entry.item.guaranteed {
-		return errQueueGuaranteedDrop
+		return queued{}, errQueueGuaranteedDrop
 	}
 	q.entries = slices.Delete(q.entries, idx, idx+1)
 	close(q.freed)
 	q.freed = make(chan struct{})
 	q.announce(contracts.QueueDropped, messageID)
-	return nil
+	return entry.item, nil
+}
+
+func (q *inputQueue) takeResumed() []queued {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	var taken []queued
+	remaining := make([]*pendingInput, 0, len(q.entries))
+	for _, entry := range q.entries {
+		if !entry.item.resumed {
+			remaining = append(remaining, entry)
+			continue
+		}
+		taken = append(taken, entry.item)
+		q.announceInput(contracts.QueueDropped, entry)
+	}
+	if len(taken) == 0 {
+		return nil
+	}
+	q.entries = remaining
+	close(q.freed)
+	q.freed = make(chan struct{})
+	return taken
 }
 
 func (q *inputQueue) edit(messageID, text string) error {

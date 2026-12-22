@@ -1407,6 +1407,11 @@
     "other": "📦 Session **{{.Name}}** archivée. Reprenez-la depuis /resume."
   },
   {
+    "id": "cli.session.archive_kept",
+    "description": "Note ajoutée à la confirmation d'archivage quand des tours sont gardés, Count est leur nombre",
+    "other": "{{.Count}} tour(s) gardé(s) seront renvoyés au désarchivage, si le plafond le permet."
+  },
+  {
     "id": "cli.session.renamed",
     "description": "Confirmation du renommage d'une session, avant une éventuelle note sur les fichiers déplacés",
     "other": "✎ Session **{{.Name}}** renommée en **{{.To}}**."
@@ -12775,7 +12780,17 @@
   {
     "id": "cli.queue.list.row",
     "description": "Une ligne de la commande queue list, ID, Author, Origin, When, Preview et Attachments",
-    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+    "other": "{{.ID}}  {{.State}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.state.waiting",
+    "description": "État d'un message qui attend dans la file, affiché par la commande queue list",
+    "other": "en attente"
+  },
+  {
+    "id": "cli.queue.state.kept",
+    "description": "État d'un tour gardé pour être relancé plus tard, affiché par la commande queue list",
+    "other": "gardé, sera renvoyé"
   },
   {
     "id": "cli.queue.dropped",

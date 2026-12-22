@@ -810,7 +810,7 @@
   {
     "id": "turn.budget_refused_parked",
     "description": "A turn refused because the budget ceiling is reached and kept to be resent once the ceiling is raised, Reason gives the reason",
-    "other": "turn refused, budget ceiling reached ({{.Reason}}); the message is kept and will be resent as soon as the ceiling is raised with the session set-budget command, including after a daemon restart"
+    "other": "turn refused, budget ceiling reached ({{.Reason}}); the message is kept and will be resent as soon as the ceiling is raised with the session set-budget or approve defaults command, including after a daemon restart"
   },
   {
     "id": "turn.budget_refused_parked_day",
@@ -821,6 +821,11 @@
     "id": "turn.parked_interrupted",
     "description": "A message kept after a budget refusal and dropped because the turn was interrupted, Author is who sent it, Excerpt is the start of it",
     "other": "message from {{.Author}} not resent, the turn was interrupted: {{.Excerpt}}"
+  },
+  {
+    "id": "turn.park_store_failed",
+    "description": "A turn not run because its kept entry could not be removed from the store, it stays kept",
+    "other": "turn not run: its kept entry could not be removed from the store, it stays kept and is retried once on the next explicit ceiling or defaults change"
   },
   {
     "id": "turn.member_left",

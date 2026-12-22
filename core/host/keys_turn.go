@@ -5,6 +5,7 @@ const (
 	msgTurnBudgetRefusedParked    messageKey = "turn.budget_refused_parked"
 	msgTurnBudgetRefusedParkedDay messageKey = "turn.budget_refused_parked_day"
 	msgTurnParkInterrupted        messageKey = "turn.parked_interrupted"
+	msgTurnParkStoreFailed        messageKey = "turn.park_store_failed"
 	msgTurnMemberLeft             messageKey = "turn.member_left"
 	msgPauseReasonCost            messageKey = "pause.reason.cost"
 	msgPauseTokens                messageKey = "pause.reason.tokens"

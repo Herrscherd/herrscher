@@ -35,6 +35,14 @@ type queueView struct {
 	Since       string `json:"since"`
 	Preview     string `json:"preview"`
 	Attachments int    `json:"attachments"`
+	Kept        bool   `json:"kept"`
+}
+
+func queueStateKey(view queueView) clitext.Key {
+	if view.Kept {
+		return clitext.QueueStateKept
+	}
+	return clitext.QueueStateWaiting
 }
 
 func mountQueueFamily(reg *cli.Registry, family queueFamily) error {
@@ -71,27 +79,51 @@ func (f queueFamily) listRun(_ context.Context, input contracts.Input) (contract
 	if _, ok := f.store.FindSession(name); !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
-	var entries []pendingInput
+	var views []queueView
 	if driver := f.sessions.lookup(name); driver != nil {
-		entries = driver.queue.snapshot()
+		views = driver.queueViews()
 	}
-	return cli.Data(f.renderList(name, entries, input.JSON))
+	return cli.Data(f.renderList(name, views, input.JSON))
 }
 
-func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool) (string, error) {
-	lang := f.lang()
-	views := make([]queueView, 0, len(entries))
-	for idx := range entries {
-		entry := &entries[idx]
-		views = append(views, queueView{
-			ID:          entry.id,
-			Author:      entry.item.ev.Who,
-			Origin:      entry.item.ev.Origin,
-			Since:       entry.since.UTC().Format(time.RFC3339),
-			Preview:     clip(entry.item.ev.Text),
-			Attachments: len(entry.item.ev.Attachments),
-		})
+func (d *sessionDriver) queueViews() []queueView {
+	kept := d.unclaimedParked()
+	entries := d.queue.snapshot()
+	views := make([]queueView, 0, len(kept)+len(entries))
+	for index := range kept {
+		views = append(views, keptView(kept[index]))
 	}
+	for index := range entries {
+		views = append(views, queuedView(entries[index]))
+	}
+	return views
+}
+
+func keptView(item queued) queueView {
+	return queueView{
+		ID:          item.parkID,
+		Author:      item.ev.Who,
+		Origin:      item.ev.Origin,
+		Preview:     clip(item.ev.Text),
+		Attachments: len(item.ev.Attachments),
+		Kept:        true,
+	}
+}
+
+func queuedView(entry pendingInput) queueView {
+	return queueView{
+		ID:          entry.id,
+		Author:      entry.item.ev.Who,
+		Origin:      entry.item.ev.Origin,
+		Since:       entry.since.UTC().Format(time.RFC3339),
+		Preview:     clip(entry.item.ev.Text),
+		Attachments: len(entry.item.ev.Attachments),
+		Kept:        entry.item.parkID != "",
+	}
+}
+
+func (f queueFamily) renderList(name string, views []queueView, asJSON bool) (string, error) {
+	lang := f.lang()
 	if asJSON {
 		body, err := json.Marshal(views)
 		return string(body), err
@@ -104,6 +136,7 @@ func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool
 	for _, view := range views {
 		rows = append(rows, translator.Text(clitext.QueueListRow, clitext.Params{
 			clitext.ParamID:           view.ID,
+			clitext.ParamState:        translator.Text(queueStateKey(view), nil),
 			clitext.ParamQueueAuthor:  view.Author,
 			clitext.ParamOrigin:       view.Origin,
 			clitext.ParamWhen:         view.Since,
@@ -114,7 +147,7 @@ func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool
 	return strings.Join(rows, "\n"), nil
 }
 
-func (f queueFamily) dropRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (f queueFamily) dropRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := SessionSlug(input.Get(paramName))
 	messageID := input.Get(paramQueueID)
 	if _, ok := f.store.FindSession(name); !ok {
@@ -124,7 +157,7 @@ func (f queueFamily) dropRun(_ context.Context, input contracts.Input) (contract
 	if driver == nil {
 		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
 	}
-	if err := driver.queue.drop(messageID); err != nil {
+	if err := driver.dropMessage(ctx, messageID); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)

@@ -12,6 +12,8 @@ const (
 
 	QueueListEmpty    = "cli.queue.list.empty"
 	QueueListRow      = "cli.queue.list.row"
+	QueueStateWaiting = "cli.queue.state.waiting"
+	QueueStateKept    = "cli.queue.state.kept"
 	QueueDropped      = "cli.queue.dropped"
 	QueueEdited       = "cli.queue.edited"
 	ParamQueueAuthor  = "Author"
@@ -28,7 +30,9 @@ func queueKeys() map[Key][]string {
 		HostFaultQueueCanceled:       nil,
 		HostFaultQueueGuaranteedDrop: nil,
 		QueueListEmpty:               {ParamName},
-		QueueListRow:                 {ParamID, ParamQueueAuthor, ParamOrigin, ParamWhen, ParamQueuePreview, ParamQueueAttach},
+		QueueStateWaiting:            nil,
+		QueueStateKept:               nil,
+		QueueListRow:                 {ParamID, ParamState, ParamQueueAuthor, ParamOrigin, ParamWhen, ParamQueuePreview, ParamQueueAttach},
 		QueueDropped:                 {ParamID, ParamName},
 		QueueEdited:                  {ParamID, ParamName},
 	}

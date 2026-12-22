@@ -1407,6 +1407,11 @@
     "other": "📦 Session **{{.Name}}** archived. Resume it from /resume."
   },
   {
+    "id": "cli.session.archive_kept",
+    "description": "Note added to the archive confirmation when turns are kept, Count is their number",
+    "other": "{{.Count}} kept turn(s) will be resent when the session is unarchived, if the ceiling allows it."
+  },
+  {
     "id": "cli.session.renamed",
     "description": "Confirmation of session rename, before any note about the files moved",
     "other": "✎ Session **{{.Name}}** renamed to **{{.To}}**."
@@ -12775,7 +12780,17 @@
   {
     "id": "cli.queue.list.row",
     "description": "One row of the command queue list, ID, Author, Origin, When, Preview and Attachments",
-    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  attachments: {{.Attachments}}"
+    "other": "{{.ID}}  {{.State}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  attachments: {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.state.waiting",
+    "description": "State of a message waiting in the queue, shown in the command queue list",
+    "other": "waiting"
+  },
+  {
+    "id": "cli.queue.state.kept",
+    "description": "State of a turn kept for a later relaunch, shown in the command queue list",
+    "other": "kept, will be resent"
   },
   {
     "id": "cli.queue.dropped",

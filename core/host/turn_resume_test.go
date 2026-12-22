@@ -214,7 +214,7 @@ func TestResumedTurnSupersededOnlyByAnInterrupt(t *testing.T) {
 	if d.supersededResume(item) {
 		t.Fatal("fresh resumed turn reported as superseded")
 	}
-	d.interrupts.Add(1)
+	d.parkEpoch.Add(1)
 	if !d.supersededResume(item) {
 		t.Fatal("resumed turn kept after an interrupt")
 	}
@@ -378,7 +378,7 @@ func TestInterruptedResumeIsDroppedBeforeItRuns(t *testing.T) {
 	d, toBridge, _ := newParkingDriver(t, &switchGate{})
 	item := inputItem("old")
 	item.resumed = true
-	item.interrupts = 1
+	d.parkEpoch.Add(1)
 	done := make(chan bool, 1)
 	go func() { done <- d.handleQueued(context.Background(), item) }()
 	select {

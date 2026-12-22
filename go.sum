@@ -8,8 +8,8 @@ github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/Herrscherd/dctl v1.13.0 h1:JSzifoMUk/r3GrQwoIVeK9yztcDwfNcrQYj7Jn1dKv4=
 github.com/Herrscherd/dctl v1.13.0/go.mod h1:taQUzaDzKo3zzEkOT5TUlgGYbNesMwW3/fqQ6Q4+UzA=
-github.com/Herrscherd/herrscher-antigravity-backend v0.4.1-0.20261222190411-28d68f0e0776 h1:S782JGQmMndOy/g5eqDTDCPqAr/UM5fIcAC7+yj2aP4=
-github.com/Herrscherd/herrscher-antigravity-backend v0.4.1-0.20261222190411-28d68f0e0776/go.mod h1:kUcraI49O70qAXkwJRwDibqem6A9IZw7c1RpJ/x3Qgg=
+github.com/Herrscherd/herrscher-antigravity-backend v0.4.1-0.20261222195147-78d43e916968 h1:UTUAzhHtL/XmLn4O2DL/YxHOp6dMTTqlbSF/YwuQPLE=
+github.com/Herrscherd/herrscher-antigravity-backend v0.4.1-0.20261222195147-78d43e916968/go.mod h1:kUcraI49O70qAXkwJRwDibqem6A9IZw7c1RpJ/x3Qgg=
 github.com/Herrscherd/herrscher-calendar v0.8.0 h1:x6HX+lO18fEFFzOwN2fkxpibyxBAbnZMfj4limv+ltE=
 github.com/Herrscherd/herrscher-calendar v0.8.0/go.mod h1:mgLjdzajkDXVhUAHCXDtG3thHzRe4S33s/senWWR2LE=
 github.com/Herrscherd/herrscher-claude-backend v0.28.0 h1:FUJQqY9xU5z5MyNv2krQG5L9tNakpZJZzBrd52U6ZnE=

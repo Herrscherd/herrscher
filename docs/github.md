@@ -194,7 +194,9 @@ the same token and only for github.com:
   present only when both instants are known and the end is not before the start.
 - `herrscher session pr comments --name <session>` lists the review threads, the
   unresolved ones first, with their comments. Forge text is sanitized before it
-  is printed.
+  is printed. In `--json`, each comment's `reviewer` is true when its author is
+  trusted by the rule above (owner, members or a login in
+  `HERRSCHER_REVIEW_AUTHORS`); a bot is never a reviewer.
 - `herrscher session pr inbox` lists the open pull requests the sessions you can see
   record, those awaiting you first. Each row gives the session, its `host`, the
   number, URL, draft, merge, checks, author and latest review, and `awaitsUser`.

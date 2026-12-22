@@ -67,42 +67,44 @@ type sessionSink struct {
 }
 
 type sessionDriver struct {
-	held          heldTexts
-	name          string
-	renewLease    func(session string)
-	incarnation   string
-	agent         string
-	activeTurnID  string
-	pickTurnID    string
-	stateMu       sync.Mutex
-	turnStart     time.Time
-	parked        []queued
-	turn          chan struct{}
-	running       atomic.Bool
-	inputs        atomic.Uint64
-	compacting    atomic.Bool
-	interrupts    atomic.Uint64
-	historyCalls  atomic.Uint64
-	channel       string
-	outboxRoot    string
-	saidElsewhere bool
-	notices       chan noticeDelivery
-	quiet         noticeGate
-	relays        chan relayedEvent
-	noticeLog     *slog.Logger
-	bindMu        sync.RWMutex
-	gateways      []contracts.GatewaySet
-	toBridge      chan<- contracts.Event
-	bridgeFrames  <-chan contracts.Event
-	inbox         chan contracts.Event
-	replies       replyRouter
-	demuxMu       sync.Mutex
-	demuxDone     chan struct{}
-	queue         *inputQueue
-	renderers     map[string]*gatewayRenderer
-	grantMu       sync.Mutex
-	grants        map[approval.Request]bool
-	verdicts      map[approval.Request]approval.Risk
+	held           heldTexts
+	name           string
+	renewLease     func(session string)
+	incarnation    string
+	agent          string
+	activeTurnID   string
+	pickTurnID     string
+	stateMu        sync.Mutex
+	turnStart      time.Time
+	parkStore      parkedTurnStore
+	parkedClaims   map[string]bool
+	onDayCapParked func()
+	turn           chan struct{}
+	running        atomic.Bool
+	inputs         atomic.Uint64
+	compacting     atomic.Bool
+	interrupts     atomic.Uint64
+	historyCalls   atomic.Uint64
+	channel        string
+	outboxRoot     string
+	saidElsewhere  bool
+	notices        chan noticeDelivery
+	quiet          noticeGate
+	relays         chan relayedEvent
+	noticeLog      *slog.Logger
+	bindMu         sync.RWMutex
+	gateways       []contracts.GatewaySet
+	toBridge       chan<- contracts.Event
+	bridgeFrames   <-chan contracts.Event
+	inbox          chan contracts.Event
+	replies        replyRouter
+	demuxMu        sync.Mutex
+	demuxDone      chan struct{}
+	queue          *inputQueue
+	renderers      map[string]*gatewayRenderer
+	grantMu        sync.Mutex
+	grants         map[approval.Request]bool
+	verdicts       map[approval.Request]approval.Risk
 
 	hangup         chan struct{}
 	enqueueTimeout time.Duration
@@ -168,6 +170,7 @@ type queued struct {
 	guaranteed bool
 	resumed    bool
 	resumeSeq  uint64
+	parkID     string
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {

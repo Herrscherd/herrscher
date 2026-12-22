@@ -67,7 +67,12 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.signInKeeper = sessions.keeper
 	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
 	driver.signInWait = mcpSignInWait
+	if sessions.store != nil {
+		driver.parkStore = sessions.store
+	}
+	driver.onDayCapParked = sessions.wakeDayRelief
 	sessions.register(name, driver)
+	driver.resumeParked()
 	driverCtx, stopDriver := context.WithCancel(ctx)
 	driverDone := make(chan struct{})
 	defer func() { <-driverDone }()

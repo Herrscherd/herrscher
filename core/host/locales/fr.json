@@ -810,7 +810,12 @@
   {
     "id": "turn.budget_refused_parked",
     "description": "Un tour refusé parce que le plafond de budget est atteint, conservé pour être renvoyé dès que le plafond est relevé, Reason donne la raison",
-    "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; le message est conservé et sera renvoyé dès que le plafond sera relevé pendant que le démon tourne"
+    "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; le message est conservé et sera renvoyé dès que le plafond sera relevé, y compris après un redémarrage du démon"
+  },
+  {
+    "id": "turn.budget_refused_parked_day",
+    "description": "Un tour refusé parce que le plafond de coût du jour est atteint, conservé pour être renvoyé dès que la dépense des 24 dernières heures repasse sous le plafond ou que le plafond est relevé",
+    "other": "tour refusé, plafond de coût du jour atteint ; le message est conservé et sera renvoyé dès que la dépense des 24 dernières heures repassera sous le plafond, ou que le plafond sera relevé, y compris après un redémarrage du démon"
   },
   {
     "id": "turn.parked_superseded",

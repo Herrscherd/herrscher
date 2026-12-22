@@ -810,7 +810,12 @@
   {
     "id": "turn.budget_refused_parked",
     "description": "A turn refused because the budget ceiling is reached and kept to be resent once the ceiling is raised, Reason gives the reason",
-    "other": "turn refused, budget ceiling reached ({{.Reason}}); the message is kept and will be resent once the ceiling is raised while the daemon runs"
+    "other": "turn refused, budget ceiling reached ({{.Reason}}); the message is kept and will be resent as soon as the ceiling is raised, including after a daemon restart"
+  },
+  {
+    "id": "turn.budget_refused_parked_day",
+    "description": "A turn refused because the daily cost cap is reached and kept to be resent once the spend of the last 24 hours falls back under the cap or the cap is raised",
+    "other": "turn refused, the daily cost cap is reached; the message is kept and will be resent once the spend of the last 24 hours falls back under the cap, or the cap is raised, including after a daemon restart"
   },
   {
     "id": "turn.parked_superseded",

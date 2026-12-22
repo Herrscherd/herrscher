@@ -17,6 +17,10 @@ func (d *sessionDriver) announceQueue(change contracts.QueueOp, messageID string
 
 func (d *sessionDriver) abandonDrained(ctx context.Context, drained []*pendingInput) {
 	for _, entry := range drained {
+		if entry.item.parkID != "" {
+			d.unclaimParked(entry.item.parkID)
+			continue
+		}
 		d.abandonItem(ctx, entry.item)
 	}
 }

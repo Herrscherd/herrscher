@@ -203,10 +203,10 @@ func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
 
 func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	d, _, _ := newParkingDriver(&switchGate{})
+	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.name = "s1"
 	sessions.register("s1", d)
-	d.park(inputItem("hello"))
+	d.park(inputItem("hello"), state.PausedCost)
 	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), sessions)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --day-cost: %v", err)

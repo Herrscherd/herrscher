@@ -58,6 +58,8 @@ type sessionTable struct {
 	notices *sessionNotices
 
 	reviews *reviewLoop
+
+	relief dayRelief
 }
 
 func (t *sessionTable) reviewLoopFor() *reviewLoop {
@@ -77,6 +79,7 @@ func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang
 	table := &sessionTable{m: make(map[string]*sessionDriver), access: newAccessTable(), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
 	table.prSightings = newPRSightings(prwatch.SystemClock())
+	table.relief = newDayRelief()
 	return table
 }
 

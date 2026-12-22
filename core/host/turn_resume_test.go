@@ -23,12 +23,36 @@ func (g *switchGate) Check(string) manager.BudgetCheck {
 	return manager.BudgetCheck{Reason: g.reason}
 }
 
-func newParkingDriver(gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+func openParkingState(t *testing.T, path string, session string) *state.State {
+	t.Helper()
+	st, err := state.LoadState(path)
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	if _, ok := st.FindSession(session); !ok {
+		if err := st.AddSessionInSlot(state.Session{Name: session, Person: state.LocalPersonID, Vendor: "banyan", Cmd: "banyan"}, nil); err != nil {
+			t.Fatalf("AddSessionInSlot: %v", err)
+		}
+	}
+	return st
+}
+
+func newParkingDriver(t *testing.T, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+	return newNamedParkingDriver(t, "s1", gate)
+}
+
+func newNamedParkingDriver(t *testing.T, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), name)
+	return parkingDriverOn(st, name, gate)
+}
+
+func parkingDriverOn(st *state.State, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	d.gate = gate
+	d.parkStore = st
 	return d, toBridge, fromBridge
 }
 
@@ -53,13 +77,13 @@ func expectDrop(t *testing.T, d *sessionDriver, key messageKey) {
 }
 
 func (d *sessionDriver) hasParked() bool {
-	return d.hasParkedTurns()
+	return len(d.durableParked()) > 0
 }
 
 func TestParkedTurnWaitsWhileTheCapStillTrips(t *testing.T) {
 	gate := &switchGate{reason: state.PausedCost}
-	d, _, _ := newParkingDriver(gate)
-	d.park(inputItem("hello"))
+	d, _, _ := newParkingDriver(t, gate)
+	d.park(inputItem("hello"), state.PausedCost)
 	d.resumeParked()
 	if _, ok := d.queue.take(); ok {
 		t.Fatal("parked turn resumed while the cap still trips")
@@ -73,8 +97,8 @@ func TestParkedTurnWaitsWhileTheCapStillTrips(t *testing.T) {
 }
 
 func TestParkedTurnResumesOnlyOnce(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("hello"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("hello"), state.PausedCost)
 	var wg sync.WaitGroup
 	for range 2 {
 		wg.Add(1)
@@ -93,10 +117,10 @@ func TestParkedTurnResumesOnlyOnce(t *testing.T) {
 }
 
 func TestParkedTurnsResumeInArrivalOrder(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("one"))
-	d.park(inputItem("two"))
-	d.park(inputItem("three"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("one"), state.PausedCost)
+	d.park(inputItem("two"), state.PausedCost)
+	d.park(inputItem("three"), state.PausedCost)
 	d.resumeParked()
 	for _, want := range []string{"one", "two", "three"} {
 		item, ok := d.queue.take()
@@ -107,34 +131,34 @@ func TestParkedTurnsResumeInArrivalOrder(t *testing.T) {
 }
 
 func TestParkingIsBoundedAndRefusesTheOverflow(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
+	d, _, _ := newParkingDriver(t, &switchGate{})
 	for range maxParkedTurns {
-		if !d.park(inputItem("kept")) {
+		if !d.park(inputItem("kept"), state.PausedCost) {
 			t.Fatal("turn refused below the bound")
 		}
 	}
-	if d.park(inputItem("overflow")) {
+	if d.park(inputItem("overflow"), state.PausedCost) {
 		t.Fatal("turn parked beyond the bound")
 	}
-	if len(d.parked) != maxParkedTurns {
-		t.Fatalf("parked %d turns, want the bound %d", len(d.parked), maxParkedTurns)
+	if len(d.durableParked()) != maxParkedTurns {
+		t.Fatalf("parked %d turns, want the bound %d", len(d.durableParked()), maxParkedTurns)
 	}
 }
 
 func TestLostRelaunchNoticesTheTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
+	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.queue = newInputQueue(1)
 	if err := d.queue.push(nil, inputItem("filler"), nil); err != nil {
 		t.Fatal(err)
 	}
-	d.park(inputItem("kept"))
+	d.park(inputItem("kept"), state.PausedCost)
 	d.resumeParked()
 	expectDrop(t, d, msgTurnParkLost)
 }
 
 func TestNewInputSupersedesTheParkedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("old"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("old"), state.PausedCost)
 	d.supersedeParkedFor(inputItem("new"))
 	if d.hasParked() {
 		t.Fatal("parked turn kept after a newer message arrived")
@@ -143,8 +167,8 @@ func TestNewInputSupersedesTheParkedTurn(t *testing.T) {
 }
 
 func TestAcceptedSeedSupersedesTheParkedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("old"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("old"), state.PausedCost)
 	d.supersedeParkedFor(seedItem("task", "t1"))
 	if d.hasParked() {
 		t.Fatal("parked human turn kept after an accepted seed")
@@ -152,8 +176,8 @@ func TestAcceptedSeedSupersedesTheParkedTurn(t *testing.T) {
 }
 
 func TestAcceptedSeedSupersedesAResumedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("old"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("old"), state.PausedCost)
 	d.resumeParked()
 	item, _ := d.queue.take()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -165,8 +189,8 @@ func TestAcceptedSeedSupersedesAResumedTurn(t *testing.T) {
 }
 
 func TestNonInputDoesNotSupersedeTheParkedTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("hello"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("hello"), state.PausedCost)
 	d.supersedeParkedFor(queued{ev: contracts.Event{T: eventwire.EventCompactNow}})
 	if !d.hasParked() {
 		t.Fatal("a compaction request cancelled the parked turn")
@@ -174,8 +198,8 @@ func TestNonInputDoesNotSupersedeTheParkedTurn(t *testing.T) {
 }
 
 func TestInterruptDiscardsTheParkedTurnWithANotice(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("hello"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("hello"), state.PausedCost)
 	d.discardParkedForInterrupt()
 	if d.hasParked() {
 		t.Fatal("parked turn kept after an interrupt")
@@ -184,8 +208,8 @@ func TestInterruptDiscardsTheParkedTurnWithANotice(t *testing.T) {
 }
 
 func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
-	d.park(inputItem("old"))
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.park(inputItem("old"), state.PausedCost)
 	d.resumeParked()
 	item, _ := d.queue.take()
 	if d.supersededResume(item) {
@@ -196,8 +220,8 @@ func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
 		t.Fatal("resumed turn kept after an interrupt")
 	}
 
-	d2, _, _ := newParkingDriver(&switchGate{})
-	d2.park(inputItem("old"))
+	d2, _, _ := newParkingDriver(t, &switchGate{})
+	d2.park(inputItem("old"), state.PausedCost)
 	d2.resumeParked()
 	item2, _ := d2.queue.take()
 	d2.inputs.Add(1)
@@ -211,7 +235,7 @@ func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
 }
 
 func TestTurnStartTracksTheOpenTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{})
+	d, _, _ := newParkingDriver(t, &switchGate{})
 	if _, ok := d.TurnStartedAt(); ok {
 		t.Fatal("idle session reports a running turn")
 	}
@@ -227,7 +251,7 @@ func TestTurnStartTracksTheOpenTurn(t *testing.T) {
 }
 
 func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
-	d, toBridge, fromBridge := newParkingDriver(&switchGate{})
+	d, toBridge, fromBridge := newParkingDriver(t, &switchGate{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
@@ -266,10 +290,10 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 	st.Sessions = []state.Session{{Name: "s1", Archived: true}}
 	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	table.store = st
-	d, _, _ := newParkingDriver(&switchGate{})
+	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.name = "s1"
 	table.register("s1", d)
-	d.park(inputItem("hello"))
+	d.park(inputItem("hello"), state.PausedCost)
 
 	table.ResumeParkedTurn("s1")
 	if _, ok := d.queue.take(); ok {
@@ -285,14 +309,12 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 
 func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
 	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	first, _, _ := newParkingDriver(&switchGate{})
-	first.name = "a"
-	second, _, _ := newParkingDriver(&switchGate{})
-	second.name = "b"
+	first, _, _ := newNamedParkingDriver(t, "a", &switchGate{})
+	second, _, _ := newNamedParkingDriver(t, "b", &switchGate{})
 	table.register("a", first)
 	table.register("b", second)
-	first.park(inputItem("one"))
-	second.park(inputItem("two"))
+	first.park(inputItem("one"), state.PausedCost)
+	second.park(inputItem("two"), state.PausedCost)
 
 	table.resumeParkedTurns()
 	if _, ok := first.queue.take(); !ok {
@@ -305,7 +327,7 @@ func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
 
 func TestRefusedTurnIsParkedUntilTheCapLifts(t *testing.T) {
 	gate := &switchGate{reason: state.PausedCost}
-	d, _, _ := newParkingDriver(gate)
+	d, _, _ := newParkingDriver(t, gate)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
@@ -328,7 +350,7 @@ func TestRefusedTurnIsParkedUntilTheCapLifts(t *testing.T) {
 }
 
 func TestRefusedSeedIsNotParked(t *testing.T) {
-	d, _, _ := newParkingDriver(&switchGate{reason: state.PausedCost})
+	d, _, _ := newParkingDriver(t, &switchGate{reason: state.PausedCost})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan bool, 1)
@@ -344,7 +366,7 @@ func TestRefusedSeedIsNotParked(t *testing.T) {
 }
 
 func TestSupersededResumeIsDroppedBeforeItRuns(t *testing.T) {
-	d, toBridge, _ := newParkingDriver(&switchGate{})
+	d, toBridge, _ := newParkingDriver(t, &switchGate{})
 	item := inputItem("old")
 	item.resumed = true
 	item.resumeSeq = 7
@@ -368,7 +390,7 @@ func TestSupersededResumeIsDroppedBeforeItRuns(t *testing.T) {
 
 func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 	gate := &switchGate{reason: state.PausedCost}
-	d, toBridge, fromBridge := newParkingDriver(gate)
+	d, toBridge, fromBridge := newParkingDriver(t, gate)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
@@ -421,7 +443,7 @@ func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 }
 
 func TestHumanTurnIsNotDeliveredToAWaitingSeed(t *testing.T) {
-	d, toBridge, fromBridge := newParkingDriver(&switchGate{})
+	d, toBridge, fromBridge := newParkingDriver(t, &switchGate{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)

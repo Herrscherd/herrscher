@@ -218,6 +218,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgHandoffNotDelivered):             {"Name"},
 		string(msgTurnBudgetRefused):               {"Reason"},
 		string(msgTurnBudgetRefusedParked):         {"Reason"},
+		string(msgTurnBudgetRefusedParkedDay):      nil,
 		string(msgTurnParkSuperseded):              {"Author", "Excerpt"},
 		string(msgTurnParkInterrupted):             {"Author", "Excerpt"},
 		string(msgTurnParkLost):                    {"Author", "Excerpt"},

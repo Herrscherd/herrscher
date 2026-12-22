@@ -59,7 +59,7 @@ func SetupCmd(ctx context.Context, messages *clitext.Messages, hostMessages *hos
 		return setupCheckCmd(ctx, messages, hostMessages, args[1:])
 	}
 	if len(args) > 0 && args[0] == setupScreenVerb {
-		return setupScreenCmd(messages, args[1:])
+		return setupScreenCmd(ctx, messages, args[1:])
 	}
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)

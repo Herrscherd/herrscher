@@ -151,7 +151,7 @@ func (s SignInConnections) LoginCommand() []string {
 func (s SignInConnections) Connected(ctx context.Context) (bool, error) {
 	forgeHost, err := s.DefaultHost()
 	if err != nil {
-		return false, nil
+		return false, err
 	}
 	connections, err := s.Connections(ctx)
 	if err != nil {

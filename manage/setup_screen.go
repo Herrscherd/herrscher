@@ -53,13 +53,13 @@ type screenField struct {
 	Value       string `json:"value,omitempty"`
 }
 
-func setupScreenCmd(messages *clitext.Messages, args []string) int {
+func setupScreenCmd(ctx context.Context, messages *clitext.Messages, args []string) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		errOut.Println(failure(messages, errScreenUsage, clitext.SetupScreenUsage, nil))
 		return errwriter.Finish(exitUsage, out, errOut)
 	}
-	report, found, err := screenReportOf(context.Background(), messages, args[0], envx.Getenv)
+	report, found, err := screenReportOf(ctx, messages, args[0], envx.Getenv)
 	if err != nil {
 		errOut.Println(err)
 		return errwriter.Finish(1, out, errOut)

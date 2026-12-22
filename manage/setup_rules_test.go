@@ -109,3 +109,9 @@ func fixtureScreenOf(t *testing.T, plugin *contracts.Plugin, values map[string]s
 	t.Helper()
 	return screenOf(clitext.NewMessages(), plugin, fixtureEnv(values))
 }
+
+func TestAValueWithoutAnEnvironmentNameIsExposedAsItIs(t *testing.T) {
+	if got := exposedValue("", false, "https://forge.example"); got != "https://forge.example" {
+		t.Fatalf("exposedValue = %q, want the value itself", got)
+	}
+}

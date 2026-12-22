@@ -98,6 +98,13 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 		t.Fatal(err)
 	}
 	mountEnvFamily(t, reg, envFile, &noticeSlot{})
+	watch, err := sessionWatchNode(newHostMessages(), st, newEventJournal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = mountSessionFamily(reg, watch); err != nil {
+		t.Fatal(err)
+	}
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, envFile: envFile}

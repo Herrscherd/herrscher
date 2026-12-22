@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -161,5 +162,57 @@ func TestEmitStopsAtAGatewayReleasedByUnfollow(t *testing.T) {
 	driver.emitToGateway(context.Background(), 0, gateway, event)
 	if emitted != 2 {
 		t.Fatalf("a gateway followed again received %d events in total, want 2", emitted)
+	}
+}
+
+type stubChannelReader struct {
+	contracts.ChannelReader
+}
+
+func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	cancelled := 0
+	driver.bindMu.Lock()
+	driver.startPoll = func(contracts.ChannelReader) context.CancelFunc {
+		return func() { cancelled++ }
+	}
+	driver.bindMu.Unlock()
+	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: &stubChannelReader{}}
+
+	driver.bind([]contracts.GatewaySet{gateway}, nil, nil)
+	if len(driver.pollers) != 1 || cancelled != 0 {
+		t.Fatalf("a followed gateway has %d pollers and %d cancels, want 1 and 0", len(driver.pollers), cancelled)
+	}
+	driver.bind(nil, nil, nil)
+	if cancelled != 1 || len(driver.pollers) != 0 {
+		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 1 and 0", cancelled, len(driver.pollers))
+	}
+}
+
+type notifyCountingGateway struct {
+	kindedGateway
+	notified *int
+}
+
+func (g notifyCountingGateway) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
+	*g.notified++
+	return "", nil
+}
+
+func TestAnInFlightNoticeIsNotSentToAReleasedGateway(t *testing.T) {
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	notified := 0
+	gateway := notifyCountingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, notified: &notified}
+	driver.bind([]contracts.GatewaySet{{Gateway: gateway}}, nil, nil)
+	driver.bind(nil, nil, nil)
+
+	driver.deliverNotice(context.Background(), noticeDelivery{
+		sink:   gateway,
+		conv:   contracts.Conversation{Gateway: followProbeKind, ID: "S"},
+		lang:   func() i18n.Language { return i18n.English },
+		notice: contracts.Notice{Code: 1},
+	})
+	if notified != 0 {
+		t.Fatalf("a notice in flight reached a released gateway %d times, want 0", notified)
 	}
 }

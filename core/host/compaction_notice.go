@@ -269,6 +269,10 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
+	if d.releasedKind(delivery.conv.Gateway) {
+		d.noticeLog.Warn("notice for a gateway no longer followed not sent", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
+		return
+	}
 	if !delivery.released && d.quiet.holds(delivery.notice, delivery.agreement) {
 		d.holdNotice(parent, delivery)
 		return

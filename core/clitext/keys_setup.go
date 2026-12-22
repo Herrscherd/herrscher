@@ -4,6 +4,9 @@ package clitext
 const (
 	SetupUsage                = "cli.setup.usage"
 	SetupUnknownSection       = "cli.setup.unknown_section"
+	SetupScreenUsage          = "cli.setup.screen.usage"
+	SetupScreenUnknown        = "cli.setup.screen.unknown"
+	CmdParamSetupScreenKind   = "cli.help.param.setup.screen.kind"
 	SetupNeedsTerminal        = "cli.setup.needs_terminal"
 	SetupStackTakesNoSection  = "cli.setup.stack_takes_no_section"
 	SetupStackFlagNeedsYes    = "cli.setup.stack_flag_needs_yes"
@@ -121,6 +124,9 @@ func setupKeys() map[Key][]string {
 	return map[Key][]string{
 		SetupUsage:                {ParamName},
 		SetupUnknownSection:       {ParamName},
+		SetupScreenUsage:          nil,
+		SetupScreenUnknown:        {ParamName},
+		CmdParamSetupScreenKind:   nil,
 		SetupNeedsTerminal:        nil,
 		SetupStackTakesNoSection:  {ParamName},
 		SetupStackFlagNeedsYes:    {ParamName},

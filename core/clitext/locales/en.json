@@ -5621,6 +5621,21 @@
     "other": "unknown section {{.Name}}"
   },
   {
+    "id": "cli.setup.screen.usage",
+    "description": "Usage of the setup screen verb, which takes one plugin name",
+    "other": "usage: herrscher setup screen <plugin>"
+  },
+  {
+    "id": "cli.setup.screen.unknown",
+    "description": "Error: setup screen was given a plugin this build does not compile in",
+    "other": "no plugin named {{.Name}} in this build"
+  },
+  {
+    "id": "cli.help.param.setup.screen.kind",
+    "description": "Help of the parameter plugin of setup screen",
+    "other": "the kind of the plugin, as plugin list names it"
+  },
+  {
     "id": "cli.setup.stack_takes_no_section",
     "description": "Error: setup composing a stack was also given a section name",
     "other": "setup --yes and the stack flags take no section (got {{.Name}}); run herrscher setup {{.Name}} on its own"
@@ -7498,6 +7513,11 @@
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
     "other": "report each section of the setup as {{.Choices}}, without changing anything"
+  },
+  {
+    "id": "cli.help.cmd.setup.screen",
+    "description": "Help of the command setup screen",
+    "other": "describe the setup screen of a plugin as JSON: its modes, fields, login command and whether it is configured, never a secret value"
   },
   {
     "id": "cli.help.cmd.connect.status",

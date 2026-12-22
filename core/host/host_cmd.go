@@ -21,56 +21,127 @@ import (
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
-func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (string, error) {
+type addStepName string
+
+const (
+	addStepValidate  addStepName = "validate"
+	addStepReach     addStepName = "reach"
+	addStepKey       addStepName = "key"
+	addStepProvision addStepName = "provision"
+	addStepRegister  addStepName = "register"
+
+	addStepOK        = "ok"
+	addStepPending   = "pending"
+	addStatusKeyWait = "key_to_confirm"
+	addStatusDone    = "registered"
+)
+
+var addStepOrder = []addStepName{addStepValidate, addStepReach, addStepKey, addStepProvision, addStepRegister}
+
+type addStep struct {
+	Step   addStepName `json:"step"`
+	Status string      `json:"status"`
+}
+
+type addOutcome struct {
+	Host        string    `json:"host"`
+	Status      string    `json:"status"`
+	SSH         string    `json:"ssh"`
+	Fingerprint string    `json:"fingerprint,omitempty"`
+	Version     string    `json:"version,omitempty"`
+	GOOS        string    `json:"goos,omitempty"`
+	GOARCH      string    `json:"goarch,omitempty"`
+	Steps       []addStep `json:"steps"`
+	key         runner.HostKey
+}
+
+func newAddOutcome(host state.Host) addOutcome {
+	steps := make([]addStep, 0, len(addStepOrder))
+	for _, name := range addStepOrder {
+		steps = append(steps, addStep{Step: name, Status: addStepPending})
+	}
+	return addOutcome{Host: host.Name, SSH: host.SSH, Steps: steps}
+}
+
+func (o *addOutcome) passed(name addStepName) {
+	for idx := range o.Steps {
+		if o.Steps[idx].Step == name {
+			o.Steps[idx].Status = addStepOK
+		}
+	}
+}
+
+func (o addOutcome) json() (string, error) {
+	body, err := json.Marshal(o)
+	return string(body), err
+}
+
+func (o addOutcome) render(cliMessages *clitext.Messages, lang i18n.Language) string {
+	if o.Status == addStatusKeyWait {
+		return presentedKey(cliMessages, lang, o.Host, o.key)
+	}
+	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", o.Host, o.SSH, o.GOOS, o.GOARCH, o.Version)
+}
+
+func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (addOutcome, error) {
 	host := state.Host{
 		Name:      hostNameOf(input),
-		SSH:       strings.TrimSpace(input.Get("ssh")),
-		Workspace: strings.TrimSpace(input.Get("workspace")),
+		SSH:       strings.TrimSpace(input.Get(paramSSH)),
+		Workspace: strings.TrimSpace(input.Get(paramWorkspace)),
 	}
 	if err := checkNewHost(hostState, host); err != nil {
-		return "", err
+		return addOutcome{}, err
 	}
 	if !projectsDeclared(input) {
-		return "", errProjectsRequired
+		return addOutcome{}, fieldRefusal{field: paramAllowProject, cause: errProjectsRequired}
 	}
 	if err := applySettings(&host, input); err != nil {
-		return "", err
+		return addOutcome{}, err
 	}
+	outcome := newAddOutcome(host)
+	outcome.passed(addStepValidate)
 	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 	if err != nil {
-		return "", err
+		return addOutcome{}, unreachableRefusal{cause: err}
 	}
 	if strengthErr := runner.CheckHostKeyStrength(ctx, key); strengthErr != nil {
-		return "", strengthErr
+		return addOutcome{}, strengthErr
 	}
+	outcome.passed(addStepReach)
+	outcome.passed(addStepKey)
+	outcome.Fingerprint, outcome.key = key.Fingerprint, key
 	given := strings.TrimSpace(input.Get(paramHostKey))
 	if given == "" {
-		return presentedKey(cliMessages, lang(), host.Name, key), nil
+		outcome.Status = addStatusKeyWait
+		return outcome, nil
 	}
 	if keyErr := checkGivenKey(given, key); keyErr != nil {
-		return "", keyErr
+		return addOutcome{}, fieldRefusal{field: paramHostKey, value: given, cause: keyErr}
 	}
 	final := hostState.KnownHostsFile(host.Name)
 	staged, err := runner.StagePinHostKey(final, key)
 	if err != nil {
-		return "", err
+		return addOutcome{}, err
 	}
 	host.HostKey, host.KnownHosts = key.Fingerprint, staged.Path()
 	run, err := runnerFor(messages, lang, warn, layout, host)
 	if err != nil {
 		staged.Abort()
-		return "", err
+		return addOutcome{}, err
 	}
 	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, hostState.SourceDir())
 	if err != nil {
 		staged.Abort()
-		return "", err
+		return addOutcome{}, err
 	}
+	outcome.passed(addStepProvision)
 	provisioned.KnownHosts = final
 	if err := commitHost(hostState, provisioned, staged); err != nil {
-		return "", err
+		return addOutcome{}, err
 	}
-	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", provisioned.Name, provisioned.SSH, provisioned.GOOS, provisioned.GOARCH, provisioned.Version), nil
+	outcome.passed(addStepRegister)
+	outcome.Status, outcome.Version, outcome.GOOS, outcome.GOARCH = addStatusDone, provisioned.Version, provisioned.GOOS, provisioned.GOARCH
+	return outcome, nil
 }
 
 func commitHost(store *state.State, host state.Host, staged *atomicfile.Staged) error {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
@@ -34,6 +35,10 @@ func (e *hostNeedsSSHError) Error() string {
 	return fmt.Sprintf("host %q needs an ssh target, e.g. --ssh me@%s", e.Name, e.Name)
 }
 
+func (e *hostNeedsSSHError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeInvalidValue, Args: []contracts.Arg{contracts.Text("Field", paramSSH), contracts.Text("Value", e.Name)}}
+}
+
 type hostWorkspaceError struct {
 	Name      string
 	Workspace string
@@ -43,12 +48,20 @@ func (e *hostWorkspaceError) Error() string {
 	return fmt.Sprintf("host %q needs an absolute workspace path, got %q", e.Name, e.Workspace)
 }
 
+func (e *hostWorkspaceError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeInvalidValue, Args: []contracts.Arg{contracts.Text("Field", paramWorkspace), contracts.Text("Value", e.Workspace)}}
+}
+
 type hostExistsError struct {
 	Name string
 }
 
 func (e *hostExistsError) Error() string {
 	return fmt.Sprintf("a host named %q already exists (remove it first, or run `host provision %s`)", e.Name, e.Name)
+}
+
+func (e *hostExistsError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeInvalidValue, Args: []contracts.Arg{contracts.Text("Field", paramName), contracts.Text("Value", e.Name)}}
 }
 
 type hostNotProvisionedError struct {

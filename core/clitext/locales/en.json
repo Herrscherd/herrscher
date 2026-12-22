@@ -8188,6 +8188,26 @@
     "other": "what a session does when the host is full: refuse (default) or wait"
   },
   {
+    "id": "cli.help.param.host.add.ephemeral",
+    "description": "Help of the --ephemeral param of the command host add",
+    "other": "whether the host is ephemeral: true or false"
+  },
+  {
+    "id": "cli.help.param.host.add.hourly_price",
+    "description": "Help of the --hourly-price param of the command host add",
+    "other": "what the host costs per hour, a plain decimal such as 0.0104, empty to clear"
+  },
+  {
+    "id": "cli.help.param.host.add.currency",
+    "description": "Help of the --currency param of the command host add",
+    "other": "ISO 4217 currency of the hourly price, such as EUR"
+  },
+  {
+    "id": "cli.help.param.host.add.start_at",
+    "description": "Help of the --start-at param of the command host add",
+    "other": "when the ephemeral host starts, as an RFC 3339 time, empty to clear"
+  },
+  {
     "id": "cli.help.param.host.trust.host_key",
     "description": "Help of the --host-key param of the command host trust",
     "other": "the fingerprint shown by host trust, to pin it (SHA256:...)"
@@ -8213,6 +8233,26 @@
     "other": "what a session does when the host is full: refuse or wait"
   },
   {
+    "id": "cli.help.param.host.set.ephemeral",
+    "description": "Help of the --ephemeral param of the command host set",
+    "other": "whether the host is ephemeral: true or false"
+  },
+  {
+    "id": "cli.help.param.host.set.hourly_price",
+    "description": "Help of the --hourly-price param of the command host set",
+    "other": "what the host costs per hour, a plain decimal such as 0.0104, empty to clear"
+  },
+  {
+    "id": "cli.help.param.host.set.currency",
+    "description": "Help of the --currency param of the command host set",
+    "other": "ISO 4217 currency of the hourly price, such as EUR"
+  },
+  {
+    "id": "cli.help.param.host.set.start_at",
+    "description": "Help of the --start-at param of the command host set",
+    "other": "when the ephemeral host starts, as an RFC 3339 time, empty to clear"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "the host cannot be reached over ssh"
@@ -8226,6 +8266,36 @@
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project and --allow-all-projects cannot be given together"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_needed",
+    "description": "Reply of host add or host set, the ephemeral fields given to a host that is not ephemeral",
+    "other": "--hourly-price and --start-at need an ephemeral host: pass --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_invalid",
+    "description": "Reply of host add or host set, the --ephemeral value is neither true nor false",
+    "other": "--ephemeral must be true or false"
+  },
+  {
+    "id": "cli.host.fault.currency_without_price",
+    "description": "Reply of host add or host set, --currency given with no hourly price to name it",
+    "other": "--currency needs an hourly price: pass --hourly-price with it"
+  },
+  {
+    "id": "cli.host.fault.price_amount",
+    "description": "Reply of host add or host set, an hourly price that is not a plain decimal",
+    "other": "hourly-price must be a plain decimal such as 0.0104, with no sign, exponent or comma"
+  },
+  {
+    "id": "cli.host.fault.price_currency",
+    "description": "Reply of host add or host set, a currency that is not an ISO 4217 code",
+    "other": "currency must be an ISO 4217 code such as EUR"
+  },
+  {
+    "id": "cli.host.fault.start_at_invalid",
+    "description": "Reply of host add or host set, the --start-at value is not an RFC 3339 time",
+    "other": "--start-at must be an RFC 3339 time, such as 2026-12-22T09:00:00Z"
   },
   {
     "id": "cli.host.fault.key_format",

@@ -59,7 +59,11 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 			ValueParam(paramAllowProject, clitext.CmdParamHostAddProjects, false).
 			Param(paramAllowAll, clitext.CmdParamHostAddAllowAll, false).
 			ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
-			ValueParam(paramWhenFull, clitext.CmdParamHostAddWhenFull, false),
+			ValueParam(paramWhenFull, clitext.CmdParamHostAddWhenFull, false).
+			ValueParam(paramEphemeral, clitext.CmdParamHostAddEphemeral, false).
+			ValueParam(paramHourlyPrice, clitext.CmdParamHostAddHourlyPrice, false).
+			ValueParam(paramCurrency, clitext.CmdParamHostAddCurrency, false).
+			ValueParam(paramStartAt, clitext.CmdParamHostAddStartAt, false),
 		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(name("check"), contracts.EffectRead, f.checkRun(checkPlan{open: runnerFor, rounds: defaultCheckRounds()})).Bound(hostCheckLimit).
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
@@ -73,7 +77,11 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 			ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).
 			Param(paramAllowAll, clitext.CmdParamHostSetAllowAll, false).
 			ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
-			ValueParam(paramWhenFull, clitext.CmdParamHostSetWhenFull, false),
+			ValueParam(paramWhenFull, clitext.CmdParamHostSetWhenFull, false).
+			ValueParam(paramEphemeral, clitext.CmdParamHostSetEphemeral, false).
+			ValueParam(paramHourlyPrice, clitext.CmdParamHostSetHourlyPrice, false).
+			ValueParam(paramCurrency, clitext.CmdParamHostSetCurrency, false).
+			ValueParam(paramStartAt, clitext.CmdParamHostSetStartAt, false),
 		contracts.Leaf(name("rm"), contracts.EffectAdmin, f.rmRun).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
 		contracts.Leaf(name("discover"), contracts.EffectRead, f.discoverRun).
@@ -86,11 +94,17 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 }
 
 func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	text, err := addHost(ctx, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input)
+	outcome, err := addHost(ctx, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input)
 	if errors.Is(err, context.DeadlineExceeded) {
 		err = wrapHost(f.messages, err, msgProvisionDeadline, map[string]any{limitParam: hostAddLimit.String()})
 	}
-	return cli.Data(text, err)
+	if err != nil {
+		return cli.Data("", err)
+	}
+	if input.JSON {
+		return cli.Data(outcome.json())
+	}
+	return cli.Data(outcome.render(f.cliMessages, f.lang()), nil)
 }
 
 func (f hostFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

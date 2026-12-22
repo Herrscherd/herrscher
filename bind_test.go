@@ -55,7 +55,7 @@ func (operatorTalker) WithdrawForOperator(context.Context, contracts.Conversatio
 func TestContributedCommandsSurviveDegrading(t *testing.T) {
 	sets := []host.Deps{{Gateway: talker{}}}
 
-	gws, _, extra, err := bindGateways(sets, i18n.English)
+	gws, _, extra, err := bindGateways(sets)
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestContributedCommandsSurviveDegrading(t *testing.T) {
 
 func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 	sets := []host.Deps{{Gateway: operatorTalker{}}, {Gateway: talker{}}}
-	gws, _, _, err := bindGateways(sets, i18n.English)
+	gws, _, _, err := bindGateways(sets)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +87,4 @@ func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 			t.Fatalf("gateway %d: OperatorPosterOf after binding = %v, want %v", index, got, want)
 		}
 	}
-}
-
-func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
-	if err != nil {
-		panic(err)
-	}
-	return cmd
 }

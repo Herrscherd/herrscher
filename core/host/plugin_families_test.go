@@ -157,6 +157,7 @@ func TestAPluginSkillApproveIsAdmittedToAnOperator(t *testing.T) {
 
 type failingCommandsGateway struct {
 	fakeGateway
+
 	kind string
 }
 
@@ -242,8 +243,8 @@ func buildRegistryWithConnectors(t *testing.T, lang i18n.Language, warnings io.W
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	for _, plugin := range plugins {
-		contracts.Default.Register(plugin)
+	for index := range plugins {
+		contracts.Default.Register(plugins[index])
 	}
 	ctx := t.Context()
 	dir := t.TempDir()

@@ -15,6 +15,7 @@ import (
 
 type declaredVerbsGateway struct {
 	fakeGateway
+
 	kind string
 	cmds []contracts.Command
 }
@@ -65,8 +66,8 @@ func contributedOwner(t *testing.T, hub *GatewayHub) string {
 		t.Fatalf("contributed families = %d, want exactly one", len(families))
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.PluginRoot(), families[0].Node); err != nil {
-		t.Fatalf("Mount: %v", err)
+	if mountErr := reg.Mount(contracts.PluginRoot(), families[0].Node); mountErr != nil {
+		t.Fatalf("Mount: %v", mountErr)
 	}
 	specs, err := reg.Specs(i18n.English)
 	if err != nil {

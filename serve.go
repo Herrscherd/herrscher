@@ -209,12 +209,12 @@ func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params, cause string) {
 		reportGatewayLine(stderr, renderCausedLine(messages, lang, key, params, cause))
 	})
-	return startedFrom(messages, hub, lang)
+	return startedFrom(hub)
 }
 
-func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Language) (startedGateways, error) {
+func startedFrom(hub *host.GatewayHub) (startedGateways, error) {
 	raw := hubGateways(hub)
-	gws, closers, families, refusals := bindGateways(raw, lang)
+	gws, closers, families, refusals := bindGateways(raw)
 	return startedGateways{gws: gws, closers: closers, families: families, refusals: refusals, live: liveGateways(hub)}, nil
 }
 
@@ -249,7 +249,7 @@ func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *host.
 	return host.RunHub(ctx, messages, hostMessages, gws, closers, opts)
 }
 
-func bindGateways(sets []host.Deps, lang i18n.Language) ([]host.Deps, []contracts.Gateway, []host.ContributedFamily, error) {
+func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, []host.ContributedFamily, error) {
 	families, refusals := host.CollectCommands(sets)
 	gws := make([]host.Deps, 0, len(sets))
 	closers := make([]contracts.Gateway, 0, len(sets))

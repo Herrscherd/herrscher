@@ -194,17 +194,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	managerCmds, err := hdl.Commands()
+	managerCmds, err := mountManagerCommands(reg, hdl)
 	if err != nil {
 		return hostDeps{}, err
-	}
-	{
-		var verbs cli.Declared
-		verbs.Extend(managerCmds)
-		err = verbs.AddTo(reg)
-		if err != nil {
-			return hostDeps{}, err
-		}
 	}
 	err = addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
@@ -360,6 +352,16 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	addProjectHelp(reg)
 	return reg
+}
+
+func mountManagerCommands(reg *cli.Registry, hdl *manager.Handler) ([]contracts.Cmd, error) {
+	managerCmds, err := hdl.Commands()
+	if err != nil {
+		return nil, err
+	}
+	var verbs cli.Declared
+	verbs.Extend(managerCmds)
+	return managerCmds, verbs.AddTo(reg)
 }
 
 func newManagerHandler(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {

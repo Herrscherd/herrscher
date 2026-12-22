@@ -72,28 +72,32 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	}
 	worktree := t.TempDir()
 	if person != state.LocalPersonID {
-		if err := st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
+		if err = st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
 			t.Fatalf("AddPerson: %v", err)
 		}
 	}
-	if err := st.AddSessionInSlot(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	catalog := connectors.Open(partDir, connector.Family())
-	if err := catalog.Add(t.Context(), entry, nil, ""); err != nil {
+	if err = catalog.Add(t.Context(), entry, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err = mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	notices := &noticeSlot{}
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
 	hosted.register(reg)
 	journal := newEventJournal()
-	if err := registerVerbs(reg, mustCmd(sessionWatchVerb(newHostMessages(), st, journal))); err != nil {
+	watch, err := sessionWatchNode(newHostMessages(), st, journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
 	eventSockets := newJournaledEventSocket(journal)
@@ -803,18 +807,35 @@ func startedSessionDriver(t *testing.T, name string, gateways []contracts.Gatewa
 }
 
 func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
-	for _, reason := range []connectors.Reason{connectors.ReasonRefused, connectors.ReasonOperatorOnly, connectors.ReasonJournalFull, connectors.ReasonFailed, connectors.ReasonCopyNotPlaced, connectors.ReasonPruned} {
-		key, _ := connectorReasonKey(reason)
-		entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: reason, Count: 2}
-		english := journalLine(&entry, clitext.For(i18n.English))
-		french := journalLine(&entry, clitext.For(i18n.French))
-		phrase, err := clitext.NewMessages().Text(i18n.French, key, journalReasonParams(&entry))
-		if err != nil {
-			t.Fatalf("%s: French phrase: %v", reason, err)
-		}
-		if !strings.Contains(french, phrase) || french == english {
-			t.Fatalf("%s: French line = %q, want the French phrase %q and not the English line %q", reason, french, phrase, english)
-		}
+	phrases := map[connectors.Reason]clitext.Key{
+		connectors.ReasonRefused:            clitext.HostConnectorReasonRefused,
+		connectors.ReasonOperatorOnly:       clitext.HostConnectorReasonOperatorOnly,
+		connectors.ReasonJournalFull:        clitext.HostConnectorReasonJournalFull,
+		connectors.ReasonFailed:             clitext.HostConnectorReasonFailed,
+		connectors.ReasonCopyNotPlaced:      clitext.HostConnectorReasonCopyNotPlaced,
+		connectors.ReasonPruned:             clitext.HostConnectorReasonPruned,
+		connectors.ReasonPathNotUTF8:        clitext.HostConnectorReasonPathNotUTF8,
+		connectors.ReasonPathControl:        clitext.HostConnectorReasonPathControl,
+		connectors.ReasonPathInvisible:      clitext.HostConnectorReasonPathInvisible,
+		connectors.ReasonUnknownOperation:   clitext.HostConnectorReasonUnknownOperation,
+		connectors.ReasonLocalSymlink:       clitext.HostConnectorReasonLocalSymlink,
+		connectors.ReasonLocalShortName:     clitext.HostConnectorReasonLocalShortName,
+		connectors.ReasonLocalPathProtected: clitext.HostConnectorReasonLocalPathProtected,
+		connectors.ReasonLocalPathOutside:   clitext.HostConnectorReasonLocalPathOutside,
+	}
+	for reason, key := range phrases {
+		t.Run(string(reason), func(t *testing.T) {
+			entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: reason, Count: 2}
+			english := journalLine(&entry, clitext.For(i18n.English))
+			french := journalLine(&entry, clitext.For(i18n.French))
+			phrase, err := clitext.NewMessages().Text(i18n.French, key, journalReasonParams(&entry))
+			if err != nil {
+				t.Fatalf("French phrase: %v", err)
+			}
+			if !strings.HasSuffix(french, "  "+phrase) || french == english {
+				t.Fatalf("French line = %q, want it to end with %q and not the English line %q", french, phrase, english)
+			}
+		})
 	}
 }
 

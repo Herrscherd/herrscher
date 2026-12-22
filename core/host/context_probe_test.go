@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/injectedtest"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
@@ -66,7 +65,7 @@ func TestContextProbeReturnsTheSizesTheBridgeAnswers(t *testing.T) {
 	from <- contracts.Event{T: "reply", Who: request.Who, Done: true}
 	from <- probewire.Answer(request, contracts.Event{T: probewire.EventSizes, Injected: want})
 	result := awaitProbeResult(t, done)
-	if result.err != nil || !injectedtest.Same(result.sizes, want) {
+	if result.err != nil || !sameJSON(t, result.sizes, want) {
 		t.Fatalf("probe = %+v, want %+v from the answer of its own call", result, want)
 	}
 }
@@ -109,7 +108,7 @@ func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
 		t.Fatalf("encode: %v", err)
 	}
 	var back []contracts.InjectedPart
-	if err := json.Unmarshal([]byte(raw), &back); err != nil || !injectedtest.Same(back, parts) {
+	if err := json.Unmarshal([]byte(raw), &back); err != nil || !sameJSON(t, back, parts) {
 		t.Fatalf("encoded %q decodes to %+v (%v), want %+v", raw, back, err, parts)
 	}
 }

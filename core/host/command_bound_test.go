@@ -35,15 +35,15 @@ func declaredBounds(t *testing.T) map[string]*int64 {
 		t.Fatalf("commands --json: %v", err)
 	}
 	var specs []struct {
-		Path         []string `json:"path"`
-		BoundSeconds *int64   `json:"bound_seconds"`
+		Path  []string `json:"path"`
+		Bound *int64   `json:"bound"`
 	}
 	if err := json.Unmarshal([]byte(out), &specs); err != nil {
 		t.Fatalf("commands --json did not answer JSON: %v", err)
 	}
 	bounds := make(map[string]*int64, len(specs))
 	for _, s := range specs {
-		bounds[strings.Join(s.Path, " ")] = s.BoundSeconds
+		bounds[strings.Join(s.Path, " ")] = s.Bound
 	}
 	return bounds
 }
@@ -75,11 +75,11 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	for path, d := range want {
 		got := bounds[path]
 		if got == nil {
-			t.Errorf("commands --json omits bound_seconds for %q", path)
+			t.Errorf("commands --json omits bound for %q", path)
 			continue
 		}
-		if *got != int64(d/time.Second) {
-			t.Errorf("bound_seconds of %q = %d, want %d", path, *got, int64(d/time.Second))
+		if *got != int64(d) {
+			t.Errorf("bound of %q = %v, want %v", path, time.Duration(*got), d)
 		}
 	}
 	if _, ok := bounds["session shell"]; !ok {
@@ -115,11 +115,11 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		}
 		got := bounds[path]
 		if got == nil {
-			t.Errorf("commands --json omits bound_seconds for %q", path)
+			t.Errorf("commands --json omits bound for %q", path)
 			continue
 		}
-		if *got != int64(sum/time.Second) {
-			t.Errorf("bound_seconds of %q = %ds, want the sum of its terms %ds", path, *got, int64(sum/time.Second))
+		if *got != int64(sum) {
+			t.Errorf("bound of %q = %v, want the sum of its terms %v", path, time.Duration(*got), sum)
 		}
 	}
 }

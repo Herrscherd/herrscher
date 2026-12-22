@@ -22,9 +22,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	vendor := input.Get("vendor")
 	cmd, cmdSupplied := input.Lookup("cmd")
 	cmdSupplied = cmdSupplied && cmd != ""
-	handoff, err := parseHandoffFlag(input.Get("handoff"))
-	if err != nil {
-		return contracts.Result{}, err
+	handoff, handoffErr := parseHandoffFlag(input.Get("handoff"))
+	if handoffErr != nil {
+		return contracts.Result{}, handoffErr
 	}
 	prior, exists := h.st.FindSession(name)
 	if !exists {
@@ -40,6 +40,14 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if err := h.checkSpawnSource(cmdSupplied, modelID); err != nil {
 		return contracts.Result{}, err
 	}
+	if err := h.checkSwitchTarget(prior, vendor, cmd); err != nil {
+		return contracts.Result{}, err
+	}
+	release, err := h.claimSession(name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	defer release()
 	var targeted bool
 	persistErr := h.persisted(func() error {
 		var err error
@@ -61,6 +69,27 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, h.revertSwitch(name, prior, err)
 	}
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
+}
+
+func (h *Handler) checkSwitchTarget(prior state.Session, vendor, cmd string) error {
+	if h.vendorInstalled != nil && !h.vendorInstalled(vendor) {
+		return ErrVendorNotInstalled
+	}
+	if vendor == prior.Vendor && cmd == prior.Cmd {
+		return ErrSwitchSameRuntime
+	}
+	return nil
+}
+
+func (h *Handler) claimSession(name string) (func(), error) {
+	if h.sessionClaim == nil {
+		return func() {}, nil
+	}
+	release, ok := h.sessionClaim(name)
+	if !ok {
+		return nil, ErrSessionInTurn
+	}
+	return release, nil
 }
 
 func (h *Handler) prepareSwitched(ctx context.Context, sess state.Session) error {

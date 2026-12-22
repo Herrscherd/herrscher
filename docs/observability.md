@@ -104,7 +104,27 @@ reaches the prompt whole: a recall cut to the budget, or a memory backend that d
 report its count, leaves `items` out. The `tokens` and `items` of an entry describe what the
 model holds in its context this turn, not only what the prompt carried: a block the host
 left out of the prompt because it was unchanged since the last turn keeps its full `tokens`,
-and an omitted `memory` block keeps its `items`.
+and an omitted `memory` block keeps its `items`. The memory `keys`, the keys of the recalled
+memories, travel on the reply event only, so the ledger below can count them: the turn record
+does not keep them, and `--json` never shows them. An omitted `memory` block carries no keys,
+so a memory the model still holds from an earlier turn is not counted again.
+
+`herrscher memory list` gives, for each memory, its `recalls` and its `lastRecalledAt`, the
+time of the last recall (RFC 3339, omitted when there is none). A recall is a memory whose key
+the host wrote into the context of a turn that reached the model. The counts live in
+`memory-recalls.json`, in the state directory next to the state file. Its `memories` map gives
+each key its `recalls` and its `last`, `counted` is true once the orchestrator has reported its
+recall count, `forgotten` holds the forget times still to apply, and `turns` lists the latest
+turn identities, at most 4096, so that a replayed reply is not counted twice. A turn counts
+once per memory and is identified by its session incarnation and its turn id: two incarnations
+that reuse the same turn id count twice. A reply without a turn id is not counted. `recalls`
+is absent when the orchestrator does not report its count, and is 0 for a memory never recalled
+when it does. `memory forget` removes the count of its memory, and a recall still pending in the
+daemon when the forget runs is not counted; a memory recreated under the same key starts at zero.
+The daemon writes the file every 30 seconds and at shutdown, and keeps the pending counts while a
+write fails. A file that cannot be read is reported by `memory list` with its path, the counts
+are then unknown, and the file is left untouched. The host never renames a memory: `memory unlink`
+removes links only, so the count follows the key.
 A turn with tool calls and no reply is kept. The `detail` and the `error` of a call are
 kept up to 4096 bytes: a longer one is cut at the last whole character under that bound,
 and the rest is dropped. Within that bound they are stored verbatim: the `detail` is what

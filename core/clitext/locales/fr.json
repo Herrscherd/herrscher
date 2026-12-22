@@ -2038,6 +2038,16 @@
     "other": "inclure les fragments bruts de transcription par tour (niveau d'archive G7)"
   },
   {
+    "id": "cli.help.param.memory.list.limit",
+    "description": "Help of the --limit param of the command memory list",
+    "other": "nombre maximal de souvenirs (défaut 50)"
+  },
+  {
+    "id": "cli.help.cmd.memory.list",
+    "description": "Help of the command memory list",
+    "other": "lister les souvenirs d'agent et de projet du dépôt de mémoire, en JSON : souvenirs (identifiant, portée, titre ou extrait, dernière consultation), total, et troncature quand --limit coupe la liste"
+  },
+  {
     "id": "cli.help.param.memory.search.limit",
     "description": "Help of the --limit param of the command memory search",
     "other": "nombre maximal de résultats (défaut 10)"

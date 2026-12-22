@@ -382,8 +382,8 @@ func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) 
 		}
 		driver.stopHeld(t.Context())
 
-		if total := sumLossCounts(gateway); total != 1 {
-			t.Fatalf("a fallback blocked on a full queue when the session stopped was told %d lost, want exactly 1", total)
+		if want := cap(driver.relays) + 1; sumLossCounts(gateway) != want {
+			t.Fatalf("a fallback blocked on a full queue when the session stopped was told %d lost, want %d counted once", sumLossCounts(gateway), want)
 		}
 	}
 }

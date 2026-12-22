@@ -121,6 +121,7 @@ type admission struct {
 	subject  string
 	how      string
 	restarts bool
+	holder   authz.Holder
 }
 
 const (
@@ -227,20 +228,20 @@ func (h *hub) verdict(ctx context.Context, args []string, holder authz.Holder, p
 
 func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.Request) (admission, error) {
 	if session == "" {
-		return admission{}, nil
+		return admission{holder: holder}, nil
 	}
 	restarts, err := h.admitRestart(session, req.Path)
 	if err != nil {
 		return admission{}, err
 	}
 	if !authz.Writes(req) || !announcedRun(h.reg.Index(), req.Path) {
-		return admission{}, nil
+		return admission{holder: holder}, nil
 	}
 	how := admittedDirect
 	if authz.StewardAct(holder, req) {
 		how = admittedSteward
 	}
-	return admission{session: session, subject: subject, how: how, restarts: restarts}, nil
+	return admission{session: session, subject: subject, how: how, restarts: restarts, holder: holder}, nil
 }
 
 func (h *hub) admitRestart(session string, path []string) (bool, error) {
@@ -501,6 +502,29 @@ func (h *hub) answeredApproval(path []string, input contracts.Input) (string, ap
 
 func (h *hub) localized(err error) error {
 	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
+}
+
+type holderKey struct{}
+
+func withCallerHolder(ctx context.Context, holder authz.Holder) context.Context {
+	return context.WithValue(ctx, holderKey{}, holder)
+}
+
+func callerHolder(ctx context.Context) authz.Holder {
+	holder, _ := ctx.Value(holderKey{}).(authz.Holder)
+	return holder
+}
+
+func listedForCaller(ctx context.Context, store *state.State, verb, session string) bool {
+	principal := principalOf(ctx)
+	if principal.Session != "" && !inSubtreeOf(store, principal.Session, session) {
+		return false
+	}
+	owner := ""
+	if store != nil {
+		owner = store.PersonOfSession(session)
+	}
+	return authz.PersonVisible(callerHolder(ctx), verb, personOf(store, principal), owner)
 }
 
 func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {

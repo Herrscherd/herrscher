@@ -542,19 +542,35 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(holder, verb) {
+	if !PersonVisible(holder, verb, req.Person, req.Subject.Person) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
 }
 
+func PersonVisible(holder Holder, verb, caller, owner string) bool {
+	if caller == "" || owner == "" || owner == caller {
+		return true
+	}
+	return ownerOverridesPerson(holder, verb)
+}
+
 func ownerOverridesPerson(holder Holder, verb string) bool {
-	return holder == Human(RoleOwner) && isFollowVerb(verb)
+	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
 }
 
 func isFollowVerb(verb string) bool {
 	return verb == "session follow" || verb == "session unfollow"
 }
+
+func isOwnerListingVerb(verb string) bool {
+	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
+}
+
+const (
+	ListPRInboxVerb   = "session pr inbox"
+	ListApprovalsVerb = "approve list"
+)
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	if req.Principal.ID == "" && !req.ReadOnly {

@@ -332,14 +332,8 @@ session pr file	owner	true	0
 session pr file	operator	true	0
 session pr file	steward	true	0
 session pr file	member	true	0
-session pr file	viewer	true	0
-session pr file	agent	true	0
-session pr commits	owner	true	0
-session pr commits	operator	true	0
-session pr commits	steward	true	0
-session pr commits	member	true	0
-session pr commits	viewer	true	0
-session pr commits	agent	true	0
+session pr file	viewer	false	6
+session pr file	agent	false	5
 session pr reply	owner	true	0
 session pr reply	operator	true	0
 session pr reply	steward	true	0

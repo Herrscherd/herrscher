@@ -195,6 +195,19 @@ the same token and only for github.com:
 - `herrscher session pr comments --name <session>` lists the review threads, the
   unresolved ones first, with their comments. Forge text is sanitized before it
   is printed.
+- `herrscher session pr inbox` lists the open pull requests the sessions you can see
+  record, those awaiting you first. Each row gives the session, its `host`, the
+  number, URL, draft, merge, checks, author and latest review, and `awaitsUser`:
+  true when the pull request is not a draft, merges cleanly and has no failing,
+  pending or action-required check. The owner sees every session; any other caller
+  sees the sessions of its own person and lineage, as the other session verbs do.
+  The latest review verdict is not read yet, so `awaitsUser` does not tell whether
+  the last review asked for changes.
+- `herrscher session pr file --name <session> --path <path> [--line <n>]` resolves a
+  file of the session worktree to its absolute path and line, for an editor. A path
+  that leaves the worktree, through `..` or a symlink, is refused, and so are a
+  directory, a missing file and a line past the end of the file. The line defaults
+  to 1. It needs the member role on the session.
 
 Each command accepts `--json` for the raw structure, whose state and check words
 stay in English. A state that no forge reports is written `unknown`.
@@ -218,7 +231,7 @@ part: `ACME/Widget` is judged as `acme/widget`, while `acme/widget/` and
 `acme/../widget` are refused. A connection covers a repository through its folders,
 written as `owner/name`. The levels are:
 
-- `read`: `session pr status`, `show`, `checks` and `comments`;
+- `read`: `session pr status`, `show`, `checks`, `comments` and `inbox`;
 - `write`: `session pr reply`, `session pr ready`, `session pr resolve`,
   `session pr comment-line` and `session end`;
 - `send`: `session pr open`, `session pr approve` and `session pr request-changes`;

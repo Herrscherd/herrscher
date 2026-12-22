@@ -15,17 +15,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		visible := func(string) bool { return true }
-		if caller := principalOf(ctx).Session; caller != "" {
-			visible = func(session string) bool { return inSubtreeOf(hostState, caller, session) }
-		}
-		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool { return !visible(entry.Session) })
-		pending = append(pending, accessPendingEntries(ctx, hostState, sessions, time.Now())...)
+		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool {
+			return !listedForCaller(ctx, hostState, authz.ListApprovalsVerb, entry.Session)
+		})
+		pending = append(pending, slices.DeleteFunc(accessPendingEntries(ctx, hostState, sessions, time.Now()), func(entry PendingApproval) bool {
+			return !listedForCaller(ctx, hostState, authz.ListApprovalsVerb, entry.Session)
+		})...)
 		return cli.Data(listApprovals(cliMessages, lang(), pending, input.JSON))
 	}
 }

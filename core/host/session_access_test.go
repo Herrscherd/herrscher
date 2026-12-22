@@ -99,7 +99,6 @@ func sessionReads() []string {
 		"session pr comments",
 		"session pr inbox",
 		"session pr file",
-		"session pr commits",
 	}
 }
 

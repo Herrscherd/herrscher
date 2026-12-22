@@ -1,14 +1,20 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -40,10 +46,119 @@ func inboxState(t *testing.T) *state.State {
 }
 
 type inboxRow struct {
+	Host       string `json:"host"`
 	Session    string `json:"session"`
 	Number     int    `json:"number"`
 	Author     string `json:"author"`
 	AwaitsUser bool   `json:"awaitsUser"`
+}
+
+func twoPersonState(t *testing.T) *state.State {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, person := range []string{"ana", "bob"} {
+		if err := st.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, person := range map[string]string{"alpha": "ana", "beta": "bob"} {
+		if err := st.AddSessionInSlot(state.Session{Person: person, Name: name, ChannelID: "chan-" + name, Dir: t.TempDir()}, nil); err != nil {
+			t.Fatal(err)
+		}
+		record := state.PullRequestRecord{Number: 40 + len(name), State: contracts.PullRequestOpen, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+		if err := st.RecordPullRequest(name, record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return st
+}
+
+func anaAs(holder authz.Holder) context.Context {
+	ctx := withPrincipal(authz.Principal{ID: "ana"})
+	return withCallerHolder(ctx, holder)
+}
+
+func TestPRInboxHidesAnotherPersonsSessionsFromAMember(t *testing.T) {
+	st := twoPersonState(t)
+	pr := sessionPRs{store: st}
+
+	res, err := pr.inbox(anaAs(authz.Human(authz.RoleMember)), contracts.Input{})
+	if err != nil {
+		t.Fatalf("inbox: %v", err)
+	}
+	raw, err := cli.Plain(res, nil)
+	if err != nil {
+		t.Fatalf("inbox render: %v", err)
+	}
+	var rows []inboxRow
+	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+		t.Fatalf("inbox %q does not decode: %v", raw, err)
+	}
+	if len(rows) != 1 || rows[0].Session != "alpha" {
+		t.Fatalf("inbox seen by ana = %+v, want only alpha", rows)
+	}
+}
+
+func TestPRInboxShowsEverySessionToTheOwner(t *testing.T) {
+	st := twoPersonState(t)
+	pr := sessionPRs{store: st}
+
+	res, err := pr.inbox(anaAs(authz.Human(authz.RoleOwner)), contracts.Input{})
+	if err != nil {
+		t.Fatalf("inbox: %v", err)
+	}
+	raw, err := cli.Plain(res, nil)
+	if err != nil {
+		t.Fatalf("inbox render: %v", err)
+	}
+	var rows []inboxRow
+	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+		t.Fatalf("inbox %q does not decode: %v", raw, err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("inbox seen by the owner = %+v, want alpha and beta", rows)
+	}
+}
+
+func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
+	st := twoPersonState(t)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	for _, session := range []string{"alpha", "beta"} {
+		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: time.Now(), deadline: time.Now().Add(time.Hour)}
+	}
+	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{})
+
+	seen := listedApprovalSessions(t, list, anaAs(authz.Human(authz.RoleMember)))
+	if len(seen) != 1 || seen[0] != "alpha" {
+		t.Fatalf("approve list seen by ana = %v, want only alpha", seen)
+	}
+	if owner := listedApprovalSessions(t, list, anaAs(authz.Human(authz.RoleOwner))); len(owner) != 2 {
+		t.Fatalf("approve list seen by the owner = %v, want alpha and beta", owner)
+	}
+}
+
+func listedApprovalSessions(t *testing.T, list func(context.Context, contracts.Input) (contracts.Result, error), ctx context.Context) []string {
+	t.Helper()
+	res, err := list(ctx, contracts.Input{JSON: true})
+	if err != nil {
+		t.Fatalf("approve list: %v", err)
+	}
+	raw, err := cli.Plain(res, nil)
+	if err != nil {
+		t.Fatalf("approve list render: %v", err)
+	}
+	var pending []PendingApproval
+	if err := json.Unmarshal([]byte(raw), &pending); err != nil {
+		t.Fatalf("approve list %q does not decode: %v", raw, err)
+	}
+	sessions := make([]string, 0, len(pending))
+	for _, entry := range pending {
+		sessions = append(sessions, entry.Session)
+	}
+	return sessions
 }
 
 func TestPRInboxListsOpenRecordedPullRequestsAwaitingTheUserFirst(t *testing.T) {
@@ -59,9 +174,9 @@ func TestPRInboxListsOpenRecordedPullRequestsAwaitingTheUserFirst(t *testing.T) 
 		t.Fatalf("inbox %q does not decode: %v", out, err)
 	}
 	want := []inboxRow{
-		{Session: "alpha", Number: 11, Author: "shan-bot", AwaitsUser: true},
-		{Session: "beta", Number: 12, AwaitsUser: false},
-		{Session: "epsilon", Number: 15, Author: "shan-bot", AwaitsUser: false},
+		{Host: state.LocalHost, Session: "alpha", Number: 11, Author: "shan-bot", AwaitsUser: true},
+		{Host: state.LocalHost, Session: "beta", Number: 12, AwaitsUser: false},
+		{Host: state.LocalHost, Session: "epsilon", Number: 15, Author: "shan-bot", AwaitsUser: false},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("inbox rows = %+v, want %+v", rows, want)
@@ -117,10 +232,16 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 		record state.PullRequestRecord
 		want   bool
 	}{
-		{"clean and ready", state.PullRequestRecord{Draft: false, Merge: contracts.MergeStateClean}, true},
+		{"clean and ready", state.PullRequestRecord{Draft: false, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, true},
 		{"draft stays with the agent", state.PullRequestRecord{Draft: true, Merge: contracts.MergeStateClean}, false},
 		{"blocked waits on checks or reviews", state.PullRequestRecord{Merge: contracts.MergeStateBlocked}, false},
 		{"conflicting waits on the agent", state.PullRequestRecord{Merge: contracts.MergeStateConflicting}, false},
+		{"clean with a failed check waits on the agent", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, false},
+		{"clean with a pending check waits", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, false},
+		{"clean with an action-required check waits", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, false},
+		{"clean with unknown checks waits", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, false},
+		{"clean with passed checks is ready", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, true},
+		{"clean without any check is ready", state.PullRequestRecord{Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -152,7 +273,7 @@ func TestPRFileResolvesAFileOfTheWorktreeWithItsLine(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "pkg"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "pkg", "a.go"), []byte("package pkg\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "pkg", "a.go"), []byte(strings.Repeat("package pkg\n", 7)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistry(t, prState(t, dir, ""), refusingOpener(t))
@@ -232,20 +353,72 @@ func TestPRFileRefusesALineBelowOne(t *testing.T) {
 	}
 }
 
-func TestPRCommitsListsTheCommitsAheadOfTheBase(t *testing.T) {
+func TestPRFileRefusesADirectory(t *testing.T) {
+	dir := prFixtureRepo(t)
+	if err := os.MkdirAll(filepath.Join(dir, "pkg"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reg := prRegistry(t, prState(t, dir, ""), refusingOpener(t))
+
+	_, err := runPR(t, reg, verbPRFile, "--name", "alpha", "--path", "pkg", "--json")
+	if !errors.Is(err, errSessionPRFileDirectory) {
+		t.Fatalf("file on a directory: err = %v, want the directory refusal", err)
+	}
+}
+
+func TestPRFileReportsAMissingFileApartFromAnOutsidePath(t *testing.T) {
 	dir := prFixtureRepo(t)
 	reg := prRegistry(t, prState(t, dir, ""), refusingOpener(t))
 
-	out, err := runPR(t, reg, verbPRCommits, "--name", "alpha", "--json")
-	if err != nil {
-		t.Fatalf("commits: %v", err)
+	_, err := runPR(t, reg, verbPRFile, "--name", "alpha", "--path", "missing.go", "--json")
+	if !errors.Is(err, errSessionPRFileMissing) {
+		t.Fatalf("file missing.go: err = %v, want the missing-file refusal", err)
 	}
-	var commits []gitCommitView
-	if err := json.Unmarshal([]byte(out), &commits); err != nil {
-		t.Fatalf("commits %q does not decode: %v", out, err)
+	_, err = runPR(t, reg, verbPRFile, "--name", "alpha", "--path", "../missing.go", "--json")
+	if !errors.Is(err, errSessionPRFileOutside) {
+		t.Fatalf("file ../missing.go: err = %v, want the outside refusal", err)
 	}
-	if len(commits) != 1 {
-		t.Fatalf("commits = %+v, want the one commit above master", commits)
+}
+
+func TestPRFileRefusesALineBeyondTheEndOfTheFile(t *testing.T) {
+	dir := prFixtureRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte("package a\nfunc a() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "b.go"), []byte("package b\nfunc b() {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg := prRegistry(t, prState(t, dir, ""), refusingOpener(t))
+
+	cases := []struct {
+		path, line string
+		refused    bool
+	}{
+		{"a.go", "2", false},
+		{"a.go", "3", true},
+		{"b.go", "2", false},
+		{"b.go", "3", true},
+		{"a.go", "1", false},
+	}
+	for _, tc := range cases {
+		_, err := runPR(t, reg, verbPRFile, "--name", "alpha", "--path", tc.path, "--line", tc.line, "--json")
+		if refused := err != nil; refused != tc.refused {
+			t.Fatalf("file %s line %s: refused = %v (err %v), want %v", tc.path, tc.line, refused, err, tc.refused)
+		}
+	}
+}
+
+func TestLineExistsReadsOnlyUpToTheLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "long.txt")
+	long := strings.Repeat("x", 3*64*1024)
+	if err := os.WriteFile(path, []byte(long+"\nsecond\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := lineExists(path, 2); err != nil || !ok {
+		t.Fatalf("line 2 across a long line: exists = %v, err = %v", ok, err)
+	}
+	if ok, err := lineExists(path, 4); err != nil || ok {
+		t.Fatalf("line 4 past the end: exists = %v, err = %v", ok, err)
 	}
 }
 

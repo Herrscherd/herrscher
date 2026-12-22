@@ -1,9 +1,14 @@
 package host
 
 import (
+	"bufio"
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,19 +17,25 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
 	verbPRInbox     = "inbox"
 	verbPRFile      = "file"
-	verbPRCommits   = "commits"
 	defaultFileLine = 1
 )
 
-var errSessionPRFileOutside = sessionPRError{clitext.SessionPRFileOutside}
+var (
+	errSessionPRFileOutside   = sessionPRError{clitext.SessionPRFileOutside}
+	errSessionPRFileMissing   = sessionPRError{clitext.SessionPRFileMissing}
+	errSessionPRFileDirectory = sessionPRError{clitext.SessionPRFileDirectory}
+	errSessionPRFileLine      = sessionPRError{clitext.SessionPRFileLinePastEnd}
+)
 
 type prInboxView struct {
+	Host         string `json:"host"`
 	Session      string `json:"session"`
 	Number       int    `json:"number"`
 	URL          string `json:"url"`
@@ -45,11 +56,10 @@ type prFileView struct {
 }
 
 func awaitsUser(record state.PullRequestRecord) bool {
-	return !record.Draft && record.Merge == contracts.MergeStateClean
+	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone)
 }
 
 func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-	caller := principalOf(ctx).Session
 	views := []prInboxView{}
 	sessions := p.store.SnapshotSessions()
 	for i := range sessions {
@@ -58,19 +68,20 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 		if record.Number == 0 || record.State != contracts.PullRequestOpen {
 			continue
 		}
-		if caller != "" && !inSubtreeOf(p.store, caller, sess.Name) {
+		if !listedForCaller(ctx, p.store, authz.ListPRInboxVerb, sess.Name) {
 			continue
 		}
-		views = append(views, inboxViewOf(sess.Name, record))
+		views = append(views, inboxViewOf(*sess, record))
 	}
 	slices.SortStableFunc(views, compareInbox)
 	b, err := json.Marshal(views)
 	return contracts.DataResult(string(b)), err
 }
 
-func inboxViewOf(name string, record state.PullRequestRecord) prInboxView {
+func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView {
 	return prInboxView{
-		Session:      name,
+		Host:         hostOfSession(sess),
+		Session:      sess.Name,
 		Number:       record.Number,
 		URL:          record.URL,
 		Draft:        record.Draft,
@@ -110,12 +121,87 @@ func (p sessionPRs) file(_ context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	absolute, relative, err := resolveWorktreeFile(dir, input.Get(paramPath))
+	raw := input.Get(paramPath)
+	absolute, relative, err := resolveWorktreeFile(dir, raw)
 	if err != nil {
-		return contracts.Result{}, p.messages.Failure(language, errSessionPRFileOutside, errSessionPRFileOutside.key, clitext.Params{clitext.ParamPath: escapeLine(input.Get(paramPath))})
+		return contracts.Result{}, p.fileFailure(language, raw, err)
+	}
+	if err := p.checkFileLine(language, raw, absolute, line); err != nil {
+		return contracts.Result{}, err
 	}
 	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Absolute: absolute, Line: line})
 	return contracts.DataResult(string(b)), err
+}
+
+func (p sessionPRs) fileFailure(language i18n.Language, raw string, err error) error {
+	path := clitext.Params{clitext.ParamPath: escapeLine(raw)}
+	switch {
+	case errors.Is(err, errSessionPRFileOutside):
+		return p.messages.Failure(language, errSessionPRFileOutside, errSessionPRFileOutside.key, path)
+	case errors.Is(err, fs.ErrNotExist):
+		return p.messages.Failure(language, errSessionPRFileMissing, errSessionPRFileMissing.key, path)
+	default:
+		return p.faultError(language, err, prFacts{})
+	}
+}
+
+func (p sessionPRs) checkFileLine(language i18n.Language, raw, absolute string, line int) error {
+	info, err := os.Stat(absolute)
+	if err != nil {
+		return p.faultError(language, err, prFacts{})
+	}
+	path := clitext.Params{clitext.ParamPath: escapeLine(raw)}
+	if info.IsDir() {
+		return p.messages.Failure(language, errSessionPRFileDirectory, errSessionPRFileDirectory.key, path)
+	}
+	if line == defaultFileLine {
+		return nil
+	}
+	exists, err := lineExists(absolute, line)
+	if err != nil {
+		return p.faultError(language, err, prFacts{})
+	}
+	if !exists {
+		path[clitext.ParamLine] = line
+		return p.messages.Failure(language, errSessionPRFileLine, errSessionPRFileLine.key, path)
+	}
+	return nil
+}
+
+func lineExists(path string, line int) (bool, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = file.Close() }()
+	reader := bufio.NewReader(file)
+	for range line - 1 {
+		ended, err := skipLine(reader)
+		if err != nil || !ended {
+			return false, err
+		}
+	}
+	_, err = reader.Peek(1)
+	if errors.Is(err, io.EOF) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func skipLine(reader *bufio.Reader) (bool, error) {
+	for {
+		_, err := reader.ReadSlice('\n')
+		switch {
+		case err == nil:
+			return true, nil
+		case errors.Is(err, bufio.ErrBufferFull):
+			continue
+		case errors.Is(err, io.EOF):
+			return false, nil
+		default:
+			return false, err
+		}
+	}
 }
 
 func (p sessionPRs) fileLine(language i18n.Language, raw string) (int, error) {
@@ -153,32 +239,4 @@ func hostOfSession(sess state.Session) string {
 		return state.LocalHost
 	}
 	return sess.Host
-}
-
-func (p sessionPRs) commits(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
-	defer cancel()
-	name := input.Get(paramName)
-	sess, err := p.session(name)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	language := namedSessionLanguage(p.store, name, p.lang())
-	if refusal := p.remoteRefusal(language, name, sess); refusal != nil {
-		return contracts.Result{}, refusal
-	}
-	dir, err := p.workDir(language, name, sess)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	base, err := sessionGitBase(ctx, dir, sess)
-	if err != nil {
-		return contracts.Result{}, p.faultError(language, err, prFacts{})
-	}
-	commits, err := unpushedCommits(ctx, dir, base+"..HEAD")
-	if err != nil {
-		return contracts.Result{}, p.faultError(language, err, prFacts{})
-	}
-	b, err := json.Marshal(commits)
-	return contracts.DataResult(string(b)), err
 }

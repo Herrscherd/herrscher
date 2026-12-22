@@ -6714,11 +6714,6 @@
     "other": "resolve a file of a session's worktree to its absolute path and line, for the editor"
   },
   {
-    "id": "cli.help.cmd.session.pr.commits",
-    "description": "Help of the command session pr commits",
-    "other": "list the commits of a session's branch above its base"
-  },
-  {
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "list the review threads of a session's pull request, unresolved first"
@@ -6792,6 +6787,21 @@
     "id": "cli.session.pr.file_outside",
     "description": "Error: the path asked by session pr file is not a file inside the session worktree",
     "other": "\"{{.Path}}\" is not a file of the session worktree"
+  },
+  {
+    "id": "cli.session.pr.file_missing",
+    "description": "Error: the file asked by session pr file does not exist in the session worktree",
+    "other": "\"{{.Path}}\" does not exist in the session worktree"
+  },
+  {
+    "id": "cli.session.pr.file_directory",
+    "description": "Error: the path asked by session pr file is a directory, not a file",
+    "other": "\"{{.Path}}\" is a directory, not a file"
+  },
+  {
+    "id": "cli.session.pr.file_line_past_end",
+    "description": "Error: the line asked by session pr file is past the end of the file",
+    "other": "line {{.Line}} is past the end of \"{{.Path}}\""
   },
   {
     "id": "cli.session.pr.none",

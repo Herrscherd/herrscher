@@ -32,7 +32,6 @@ func (p sessionPRs) commands() ([]contracts.Command, error) {
 			p.mergeLeaf(name),
 			p.inboxLeaf(name),
 			p.fileLeaf(name),
-			p.commitsLeaf(name),
 		),
 		contracts.Group(
 			name(verbIssue),
@@ -133,15 +132,10 @@ func (p sessionPRs) inboxLeaf(name func(string) contracts.Name) contracts.LeafNo
 }
 
 func (p sessionPRs) fileLeaf(name func(string) contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name(verbPRFile), contracts.EffectRead, p.file).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
+	return contracts.Leaf(name(verbPRFile), contracts.EffectRead, p.file).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAsks).Role(contracts.RoleMember).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramPath, clitext.CmdParamSessionPRPath, true).
 		ValueParam(paramLine, clitext.CmdParamSessionPRLine, false)
-}
-
-func (p sessionPRs) commitsLeaf(name func(string) contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name(verbPRCommits), contracts.EffectRead, p.commits).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
-		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func (p sessionPRs) issueListLeaf(name func(string) contracts.Name) contracts.LeafNode {

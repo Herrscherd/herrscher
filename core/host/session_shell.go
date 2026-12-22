@@ -38,17 +38,10 @@ var (
 	errRemoteShellSession  = localized.NewSentinel(clitext.HostFaultRemoteShellSession, "session shell: remote session, command refused")
 )
 
-func addSessionShell(reg *cli.Registry, messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) error {
-	var verbs cli.Declared
-	verbs.Add(contracts.New(nsSession, "shell").Bound(state.MaxApprovalWait+shellTimeout).
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionShell).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Param(paramCommand, clitext.CmdParamSessionShellCmd, true).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(runSessionShell(ctx, messages, lang, warn, store, agents, approvals, sessions, input.Get(paramName), input.Get(paramCommand)))
-		}))
-	return verbs.AddTo(reg)
+func sessionShellVerb(name func(string) contracts.Name, messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name("shell"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(runSessionShell(ctx, messages, lang, warn, store, agents, approvals, sessions, input.Get(paramName), input.Get(paramCommand)))
+	}).Bound(state.MaxApprovalWait+shellTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()
 }
 
 func runSessionShell(ctx context.Context, messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, name, command string) (string, error) {

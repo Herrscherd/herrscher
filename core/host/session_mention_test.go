@@ -98,7 +98,7 @@ func mentionHub(t *testing.T, st *state.State, sent *[]recordedSend) *hub {
 func mentionState(t *testing.T, extra ...state.Session) *state.State {
 	t.Helper()
 	sessions := []state.Session{
-		{Name: "lead", Agent: "claude"},
+		{Name: "lead", Agent: "codeur"},
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}
 	return authzState(t, append(sessions, extra...), map[string]string{"chat:1": "member"})
@@ -172,7 +172,9 @@ func TestAMessageRoutedToAChildNeedsTheSameRightAsWritingToItDirectly(t *testing
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
-	h.st.SetRole("chat:9", "viewer", "")
+	if _, err := h.st.SetRole("chat:9", "viewer", ""); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := h.Dispatch(ctx, humanSend("@reviewer relis")); err == nil {
 		t.Fatal("a viewer must not reach a child by an @name")
 	}

@@ -119,7 +119,7 @@ func isPlainChoice(path []string, input contracts.Input) bool {
 
 func choiceAnsweredAsMessage(path []string, input contracts.Input) []string {
 	if isPlainChoice(path, input) {
-		return []string{nsSession, "send"}
+		return []string{nsSession, sendVerb}
 	}
 	return path
 }

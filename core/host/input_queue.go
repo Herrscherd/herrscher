@@ -182,8 +182,9 @@ func (q *inputQueue) snapshot() []pendingInput {
 }
 
 func (q *inputQueue) drop(messageID string) error {
-	_, err := q.withdraw(messageID)
-	if err != nil {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if _, err := q.withdrawLocked(messageID); err != nil {
 		return err
 	}
 	q.announce(contracts.QueueDropped, messageID)
@@ -193,6 +194,10 @@ func (q *inputQueue) drop(messageID string) error {
 func (q *inputQueue) withdraw(messageID string) (queued, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	return q.withdrawLocked(messageID)
+}
+
+func (q *inputQueue) withdrawLocked(messageID string) (queued, error) {
 	idx := q.indexOf(messageID)
 	if idx < 0 {
 		return queued{}, errQueueNotWaiting

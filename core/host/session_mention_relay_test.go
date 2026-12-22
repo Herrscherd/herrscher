@@ -42,21 +42,22 @@ func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
 	return fx
 }
 
-func polledMessage(id, author, content string) contracts.Message {
-	return contracts.Message{ID: id, AuthorID: author, AuthorName: "shan", Content: content}
+func polledMessage(author, content string) contracts.Message {
+	return contracts.Message{ID: "m1", AuthorID: author, AuthorName: "shan", Content: content}
 }
 
 func queuedTexts(d *sessionDriver) []string {
 	var texts []string
-	for _, entry := range d.queue.snapshot() {
-		texts = append(texts, entry.item.ev.Text)
+	entries := d.queue.snapshot()
+	for index := range entries {
+		texts = append(texts, entries[index].item.ev.Text)
 	}
 	return texts
 }
 
 func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "1", "@reviewer relis le diff")}, ""); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("1", "@reviewer relis le diff")}, ""); !ok {
 		t.Fatal("a routed polled message must not stop the reader")
 	}
 	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
@@ -72,7 +73,7 @@ func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 
 func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	fx := newRelayFixture(t, state.Session{Name: "other", Parent: "lead", Agent: "reviewer"})
-	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "1", "@reviewer relis")}, ""); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("1", "@reviewer relis")}, ""); !ok {
 		t.Fatal("a refused polled message must not stop the reader")
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
@@ -88,7 +89,7 @@ func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 
 func TestAPolledSenderWhoMayNotWriteTheChildIsRefusedWithoutFallback(t *testing.T) {
 	fx := newRelayFixtureOver(t, peopleState(t, "person-chat:1", "bob"))
-	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "1", "@reviewer relis")}, ""); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("1", "@reviewer relis")}, ""); !ok {
 		t.Fatal("a refused polled message must not stop the reader")
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
@@ -104,7 +105,7 @@ func TestAPolledSenderWhoMayNotWriteTheChildIsRefusedWithoutFallback(t *testing.
 
 func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("m1", "9", "@reviewer relis")}, ""); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{polledMessage("9", "@reviewer relis")}, ""); !ok {
 		t.Fatal("an unknown name must be forwarded")
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
@@ -117,7 +118,7 @@ func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testin
 
 func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), "", []contracts.Message{polledMessage("m1", "1", "@reviewer relis")}, ""); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), "", []contracts.Message{polledMessage("1", "@reviewer relis")}, ""); !ok {
 		t.Fatal("an unrouted polled message must be forwarded")
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
@@ -130,7 +131,7 @@ func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 
 func TestABotAuthoredPolledMessageIsSkippedBeforeAnyRouting(t *testing.T) {
 	fx := newRelayFixture(t)
-	bot := polledMessage("m1", "1", "@reviewer relis")
+	bot := polledMessage("1", "@reviewer relis")
 	bot.AuthorBot = true
 	fx.lead.forwardPolled(context.Background(), "chat", []contracts.Message{bot}, "")
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
@@ -157,8 +158,8 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 }
 
 func hasStatusMentioning(events []contracts.Event, word string) bool {
-	for _, event := range events {
-		if event.T == eventwire.EventStatus && strings.Contains(event.Text, word) {
+	for index := range events {
+		if events[index].T == eventwire.EventStatus && strings.Contains(events[index].Text, word) {
 			return true
 		}
 	}

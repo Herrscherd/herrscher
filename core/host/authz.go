@@ -543,7 +543,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 }
 
 func (h *hub) admitChat(ctx context.Context, name string) error {
-	guest, err := h.admitSpeaker(ctx, "send", name)
+	guest, err := h.admitSpeaker(ctx, sendVerb, name)
 	if err != nil {
 		return h.accessRefused(ctx, name, err)
 	}

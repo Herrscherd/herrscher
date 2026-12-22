@@ -19,6 +19,7 @@ const (
 	mentionMark = "@"
 	textFlag    = "--text"
 	nameFlag    = "--" + paramName
+	sendVerb    = "send"
 	sessionsKey = "Sessions"
 )
 
@@ -29,7 +30,7 @@ type mentionRoute struct {
 
 func (h *hub) mentionRouteOf(ctx context.Context, args []string) (mentionRoute, bool, error) {
 	path, input, ok := h.reg.Index().Resolve(args)
-	if !ok || !slices.Equal(path, []string{nsSession, "send"}) {
+	if !ok || !slices.Equal(path, []string{nsSession, sendVerb}) {
 		return mentionRoute{}, false, nil
 	}
 	child, rest, routed, err := h.routeMention(ctx, input.Get(paramName), input.Get("text"), input.Get("attachments") != "")
@@ -92,8 +93,8 @@ func (h *hub) sessionListVisible(ctx context.Context) bool {
 
 type mentionResolver func(ctx context.Context, parent, text string, attached bool) (string, string, bool, error)
 
-func (t *sessionTable) sendRouted(ctx context.Context, parent, child string, in contracts.Inbound) error {
-	if err := t.Submit(context.WithoutCancel(ctx), child, in); err != nil {
+func (t *sessionTable) sendRouted(ctx context.Context, parent, child string, inbound contracts.Inbound) error {
+	if err := t.Submit(context.WithoutCancel(ctx), child, inbound); err != nil {
 		return err
 	}
 	if driver := t.lookup(parent); driver != nil {
@@ -102,12 +103,12 @@ func (t *sessionTable) sendRouted(ctx context.Context, parent, child string, in 
 	return nil
 }
 
-func (d *sessionDriver) relayMention(ctx context.Context, kind string, in contracts.Inbound) bool {
-	if d.sessions == nil || d.sessions.routes == nil || kind == "" || in.AuthorID == "" {
+func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound contracts.Inbound) bool {
+	if d.sessions == nil || d.sessions.routes == nil || kind == "" || inbound.AuthorID == "" {
 		return false
 	}
-	ctx = withIdentityPrincipal(ctx, authz.Principal{ID: kind + ":" + in.AuthorID})
-	child, rest, routed, err := d.sessions.routes(ctx, d.name, in.Text, len(in.Attachments) > 0)
+	ctx = withIdentityPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
+	child, rest, routed, err := d.sessions.routes(ctx, d.name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		d.fanOutHost(ctx, d.mentionStatus(err))
 		return true
@@ -115,8 +116,8 @@ func (d *sessionDriver) relayMention(ctx context.Context, kind string, in contra
 	if !routed {
 		return false
 	}
-	in.Text = rest
-	if err := d.sessions.sendRouted(ctx, d.name, child, in); err != nil {
+	inbound.Text = rest
+	if err := d.sessions.sendRouted(ctx, d.name, child, inbound); err != nil {
 		d.fanOutHost(ctx, d.mentionStatus(err))
 	}
 	return true
@@ -139,7 +140,7 @@ func (d *sessionDriver) mentionStatus(err error) contracts.Event {
 }
 
 func sendArgs(session, text string) []string {
-	return []string{nsSession, "send", nameFlag, session, textFlag, text}
+	return []string{nsSession, sendVerb, nameFlag, session, textFlag, text}
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {

@@ -116,6 +116,8 @@ type Session struct {
 
 	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
 
+	Salons map[string]string `json:"salons,omitempty"`
+
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`

@@ -1,0 +1,165 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+type fakeSalons struct {
+	opened    []string
+	discarded []string
+	err       error
+}
+
+func (f *fakeSalons) OpenGatewaySalon(_ context.Context, kind, _, _ string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	id := kind + "-salon-" + strconv.Itoa(len(f.opened)+1)
+	f.opened = append(f.opened, id)
+	return id, nil
+}
+
+func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string) error {
+	f.discarded = append(f.discarded, channelID)
+	return nil
+}
+
+type countingGateway struct {
+	kindedGateway
+	emitted *int
+}
+
+func (g countingGateway) Emit(contracts.Event) {
+	*g.emitted++
+}
+
+func sessionOf(t *testing.T, st *state.State) state.Session {
+	t.Helper()
+	sess, ok := st.FindSession("alpha")
+	if !ok {
+		t.Fatal("session alpha vanished")
+	}
+	return sess
+}
+
+func TestFollowOpensOneSalonPerNewGateway(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	cmd := mustCmd(sessionFollowVerb(st, table))
+	for range 2 {
+		if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	salons := table.salons.(*fakeSalons)
+	if len(salons.opened) != 1 {
+		t.Fatalf("salons opened = %v, want one for the gateway followed twice", salons.opened)
+	}
+	if got := sessionOf(t, st).Salons[followProbeKind]; got != salons.opened[0] {
+		t.Fatalf("the session binds salon %q, want the one opened %q", got, salons.opened[0])
+	}
+}
+
+func TestFollowBindsNothingWhenNoSalonCanBeOpened(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	table.salons = &fakeSalons{err: errors.New("no channel")}
+	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), followArgs(nil)); err == nil {
+		t.Fatal("follow whose salon cannot be opened succeeded")
+	}
+	if got := sessionOf(t, st).Gateways; len(got) != 0 {
+		t.Fatalf("a failed salon left gateways %v bound", got)
+	}
+}
+
+func TestFollowRefusesWithoutAnySalonOpener(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	table.salons = nil
+	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), followArgs(nil)); !errors.Is(err, errFollowSalon) {
+		t.Fatalf("follow without a salon opener = %v, want %v", err, errFollowSalon)
+	}
+}
+
+func TestUnfollowDropsTheSalonOfTheReleasedGateway(t *testing.T) {
+	st, table := followVerbFixture(t, false, nil)
+	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mustCmd(sessionUnfollowVerb(st, table)).Run(context.Background(), followArgs(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionOf(t, st).Salons; len(got) != 0 {
+		t.Fatalf("salons after unfollow = %v, want none", got)
+	}
+}
+
+func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
+	dir := t.TempDir()
+	st := state.NewState(filepath.Join(dir, "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followProbeKind, Category: contracts.CategoryGateway}})
+	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
+	table.salons = &fakeSalons{}
+
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	args := followArgs(map[string]string{paramFollowMode: followTransfer})
+	if _, err := mustCmd(sessionFollowVerb(st, table)).Run(context.Background(), args); err == nil {
+		t.Skip("the state directory stayed writable, the save failure cannot be provoked here")
+	}
+	salons := table.salons.(*fakeSalons)
+	if len(salons.discarded) != 1 || salons.discarded[0] != salons.opened[0] {
+		t.Fatalf("salons discarded = %v, want the one opened %v", salons.discarded, salons.opened)
+	}
+	if got := sessionOf(t, st).Gateways; len(got) != 1 || got[0] != "chat" {
+		t.Fatalf("a failed transfer left gateways %v, want the initial chat", got)
+	}
+}
+
+func TestRenderChannelUsesTheSalonOfTheGateway(t *testing.T) {
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}}
+	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
+	if got := driver.renderChannel(gateway); got != "S1" {
+		t.Fatalf("the channel of a gateway with a salon is %q, want S1", got)
+	}
+}
+
+func TestEmitStopsAtAGatewayReleasedByUnfollow(t *testing.T) {
+	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	emitted := 0
+	gateway := contracts.GatewaySet{Gateway: countingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, emitted: &emitted}}
+	event := contracts.Event{T: "text"}
+
+	driver.bind([]contracts.GatewaySet{gateway}, nil, nil)
+	driver.emitToGateway(context.Background(), 0, gateway, event)
+	if emitted != 1 {
+		t.Fatalf("a bound gateway received %d events, want 1", emitted)
+	}
+
+	driver.bind(nil, nil, nil)
+	driver.emitToGateway(context.Background(), 0, gateway, event)
+	if emitted != 1 {
+		t.Fatalf("a released gateway received an event, total %d", emitted)
+	}
+
+	driver.bind([]contracts.GatewaySet{gateway}, nil, nil)
+	driver.emitToGateway(context.Background(), 0, gateway, event)
+	if emitted != 2 {
+		t.Fatalf("a gateway followed again received %d events in total, want 2", emitted)
+	}
+}

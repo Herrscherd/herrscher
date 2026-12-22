@@ -115,6 +115,8 @@ type sessionDriver struct {
 
 	attachHosts map[string]bool
 	levels      map[string]string
+	salons      map[string]string
+	released    map[string]bool
 	startPoll   func(contracts.ChannelReader) context.CancelFunc
 	pollers     map[contracts.ChannelReader]context.CancelFunc
 
@@ -175,11 +177,13 @@ func (d *sessionDriver) attachmentAllowlist() map[string]bool {
 	return d.attachHosts
 }
 
-func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels map[string]string) {
+func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels map[string]string, salons map[string]string) {
 	d.bindMu.Lock()
 	defer d.bindMu.Unlock()
+	d.noteBindChange(d.gateways, gws)
 	d.gateways = gws
 	d.levels = levels
+	d.salons = salons
 	d.attachHosts = attachmentHosts(gws)
 	d.reconcilePollersLocked(gws)
 }

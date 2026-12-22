@@ -44,6 +44,7 @@ type sessionTable struct {
 	ledger       *operatorPostLedger
 	keeper       *mcpregistry.Keeper
 	relay        relayHub
+	salons       gatewaySalons
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
@@ -109,7 +110,7 @@ func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	if !ok {
 		return false
 	}
-	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels)
+	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels, sess.Salons)
 	return true
 }
 

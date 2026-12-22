@@ -96,22 +96,50 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 	if req.admin == nil {
 		return channelSlot{}, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
+	return h.openUnder(ctx, req.admin, req.home, req.lang, title)
+}
+
+func (h *Handler) openUnder(ctx context.Context, admin channelAdmin, home state.HomeRef, lang, title string) (channelSlot, error) {
 	switch {
-	case state.KindOfHome(req.home.Type).OpensChannels():
-		chID, err := req.admin.CreateUnder(ctx, req.home.ID, title)
+	case state.KindOfHome(home.Type).OpensChannels():
+		chID, err := admin.CreateUnder(ctx, home.ID, title)
 		if err != nil {
 			return channelSlot{}, h.causedBy(clitext.HostErrCreateChannel, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
-	case state.KindOfHome(req.home.Type).PostsToForum():
-		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
+	case state.KindOfHome(home.Type).PostsToForum():
+		chID, err := admin.ForumPost(ctx, home.ID, title, h.textIn(h.noticeLanguage(lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
 			return channelSlot{}, h.causedBy(clitext.HostErrCreateForumPost, clitext.Params{}, err)
 		}
-		return channelSlot{id: chID, owned: true, typ: req.home.Type}, nil
+		return channelSlot{id: chID, owned: true, typ: home.Type}, nil
 	default:
-		return channelSlot{}, &UnsupportedHomeTypeError{Type: req.home.Type}
+		return channelSlot{}, &UnsupportedHomeTypeError{Type: home.Type}
 	}
+}
+
+func (h *Handler) OpenGatewaySalon(ctx context.Context, kind, under, title string) (string, error) {
+	admin := h.gatewayAdmins[kind]
+	if admin == nil {
+		return "", h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
+	}
+	home, err := h.inspectHome(ctx, admin, under)
+	if err != nil {
+		return "", err
+	}
+	slot, err := h.openUnder(ctx, admin, home, "", title)
+	if err != nil {
+		return "", err
+	}
+	return slot.id, nil
+}
+
+func (h *Handler) DiscardGatewaySalon(ctx context.Context, kind, channelID string) error {
+	admin := h.gatewayAdmins[kind]
+	if admin == nil {
+		return h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
+	}
+	return admin.Archive(ctx, channelID)
 }
 
 func (h *Handler) adminFor(sess state.Session) channelAdmin {

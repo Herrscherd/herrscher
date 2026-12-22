@@ -10,7 +10,7 @@ func TestFollowSessionGatewayMirrorsThenTransfers(t *testing.T) {
 	st := newTestState(t)
 	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}})
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	sess, _ := st.FindSession("alpha")
@@ -18,7 +18,7 @@ func TestFollowSessionGatewayMirrorsThenTransfers(t *testing.T) {
 		t.Fatalf("mirror kept %v, want chat and relay", sess.Gateways)
 	}
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", followAgreements, true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAgreements, "", true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	sess, _ = st.FindSession("alpha")
@@ -47,7 +47,7 @@ func TestUnfollowSessionGatewayReleasesOnlyThatKind(t *testing.T) {
 
 func TestFollowSessionGatewayMissingSessionChangesNothing(t *testing.T) {
 	st := newTestState(t)
-	found, err := st.FollowSessionGateway("ghost", "chat", followAll, false)
+	found, err := st.FollowSessionGateway("ghost", "chat", followAll, "", false)
 	if err != nil || found {
 		t.Fatalf("follow of a missing session: found=%v err=%v", found, err)
 	}
@@ -66,7 +66,7 @@ func TestAReadSessionIsNotChangedByALaterFollow(t *testing.T) {
 	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}, NotifyLevels: map[string]string{"chat": followAgreements}})
 
 	before, _ := st.FindSession("alpha")
-	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	if _, err := st.UnfollowSessionGateway("alpha", "chat"); err != nil {
@@ -74,5 +74,47 @@ func TestAReadSessionIsNotChangedByALaterFollow(t *testing.T) {
 	}
 	if !maps.Equal(before.NotifyLevels, map[string]string{"chat": followAgreements}) || !slices.Equal(before.Gateways, []string{"chat"}) {
 		t.Fatalf("a session read earlier changed to gateways %v and levels %v", before.Gateways, before.NotifyLevels)
+	}
+}
+
+func TestFollowSessionGatewayKeepsOneSalonPerGateway(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha"})
+
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, "S1", false); err != nil {
+		t.Fatalf("first follow: %v", err)
+	}
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, "", false); err != nil {
+		t.Fatalf("second follow: %v", err)
+	}
+	sess, _ := st.FindSession("alpha")
+	if !maps.Equal(sess.Salons, map[string]string{"relay": "S1"}) {
+		t.Fatalf("salons after two follows = %v, want relay bound to S1 only", sess.Salons)
+	}
+}
+
+func TestTransferKeepsOnlyTheSalonOfTheNewGateway(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}, Salons: map[string]string{"chat": "C1"}})
+
+	if _, err := st.FollowSessionGateway("alpha", "relay", followAll, "R1", true); err != nil {
+		t.Fatalf("transfer: %v", err)
+	}
+	sess, _ := st.FindSession("alpha")
+	if !maps.Equal(sess.Salons, map[string]string{"relay": "R1"}) {
+		t.Fatalf("salons after transfer = %v, want relay bound to R1 only", sess.Salons)
+	}
+}
+
+func TestUnfollowSessionGatewayReleasesItsSalon(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat", "relay"}, Salons: map[string]string{"chat": "C1", "relay": "R1"}})
+
+	if _, err := st.UnfollowSessionGateway("alpha", "chat"); err != nil {
+		t.Fatalf("unfollow: %v", err)
+	}
+	sess, _ := st.FindSession("alpha")
+	if !maps.Equal(sess.Salons, map[string]string{"relay": "R1"}) {
+		t.Fatalf("salons after unfollow = %v, want relay bound to R1 only", sess.Salons)
 	}
 }

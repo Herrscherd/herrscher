@@ -25,6 +25,7 @@ func followVerbFixture(t *testing.T, live bool, bound []string) (*state.State, *
 	}
 	table := newSessionTable(newHostMessages(), nil, nil, nil)
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
+	table.salons = &fakeSalons{}
 	if live {
 		table.register("alpha", newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil))
 	}

@@ -2145,12 +2145,12 @@
   {
     "id": "cli.help.cmd.session.follow",
     "description": "Help of the command session follow",
-    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. The binding applies at the next start of the session"
+    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. A running session takes the binding at once; otherwise it applies at the next start"
   },
   {
     "id": "cli.help.cmd.session.unfollow",
     "description": "Help of the command session unfollow",
-    "other": "release a gateway from a session; the binding stops at the next start of the session"
+    "other": "release a gateway from a session; a running session stops at once; otherwise the binding stops at the next start"
   },
   {
     "id": "cli.help.param.session.follow.gateway",
@@ -8416,6 +8416,11 @@
     "id": "cli.host.fault.follow_gateway",
     "description": "Error of a host command, gateway unknown",
     "other": "no gateway of this kind is installed"
+  },
+  {
+    "id": "cli.host.fault.follow_salon",
+    "description": "Error of a host command, the gateway's salon could not be opened",
+    "other": "the gateway's salon could not be opened, the session keeps its gateways"
   },
   {
     "id": "cli.host.fault.follow_unbound",

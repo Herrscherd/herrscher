@@ -2145,12 +2145,12 @@
   {
     "id": "cli.help.cmd.session.follow",
     "description": "Aide de la commande session follow",
-    "other": "lier une passerelle à une session en direct : mirror la garde à côté des autres, transfer en fait la seule passerelle ; --level all donne toutes les notes, agreements seulement les accords et la fin de tour. La liaison prend effet au prochain démarrage de la session"
+    "other": "lier une passerelle à une session en direct : mirror la garde à côté des autres, transfer en fait la seule passerelle ; --level all donne toutes les notes, agreements seulement les accords et la fin de tour. Une session en cours prend la liaison aussitôt, sinon elle l'applique au prochain démarrage"
   },
   {
     "id": "cli.help.cmd.session.unfollow",
     "description": "Aide de la commande session unfollow",
-    "other": "délier une passerelle d'une session ; la liaison cesse au prochain démarrage de la session"
+    "other": "délier une passerelle d'une session ; une session en cours cesse aussitôt, sinon la liaison cesse au prochain démarrage"
   },
   {
     "id": "cli.help.param.session.follow.gateway",
@@ -8401,6 +8401,11 @@
     "id": "cli.host.fault.follow_gateway",
     "description": "Erreur d'une commande hôte, passerelle inconnue",
     "other": "aucune passerelle de ce type n'est installée"
+  },
+  {
+    "id": "cli.host.fault.follow_salon",
+    "description": "Erreur d'une commande hôte, le salon de la passerelle n'a pas pu être ouvert",
+    "other": "le salon de la passerelle n'a pas pu être ouvert, la session garde ses passerelles"
   },
   {
     "id": "cli.host.fault.follow_unbound",

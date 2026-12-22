@@ -57,21 +57,24 @@ func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
 }
 
 func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) {
+	kind := gateway.Gateway.Manifest().Kind
+	if d.releasedKind(kind) {
+		d.noticeLog.Warn("event for a gateway no longer followed not sent", keySession, d.name, "gateway", kind, "event", event.T)
+		return
+	}
+	channel := d.renderChannel(gateway)
 	if rs, ok := gateway.Gateway.(contracts.RoutedEventSink); ok {
-		rs.EmitTo(contracts.Conversation{
-			Gateway: gateway.Gateway.Manifest().Kind,
-			ID:      d.renderChannel(gateway),
-		}, event)
+		rs.EmitTo(contracts.Conversation{Gateway: kind, ID: channel}, event)
 		return
 	}
 	if sink, ok := gateway.Gateway.(contracts.EventSink); ok {
 		sink.Emit(event)
 		return
 	}
-	key := strconv.Itoa(index) + ":" + gateway.Gateway.Manifest().Kind
+	key := strconv.Itoa(index) + ":" + kind + ":" + channel
 	renderer := d.renderers[key]
 	if renderer == nil {
-		renderer = newGatewayRenderer(gateway.Gateway, d.renderChannel(gateway))
+		renderer = newGatewayRenderer(gateway.Gateway, channel)
 		d.renderers[key] = renderer
 	}
 	renderer.handle(ctx, event)
@@ -206,6 +209,11 @@ func gatewayChannel(gateway contracts.GatewaySet) string {
 }
 
 func (d *sessionDriver) renderChannel(gateway contracts.GatewaySet) string {
+	if gateway.Gateway != nil {
+		if salon := d.salonOf(gateway.Gateway.Manifest().Kind); salon != "" {
+			return salon
+		}
+	}
 	if d.channel != "" {
 		return d.channel
 	}

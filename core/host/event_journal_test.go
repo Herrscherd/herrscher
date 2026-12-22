@@ -565,6 +565,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	mountSessionSettingsForTest(t, reg, st, hdl)
 	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)

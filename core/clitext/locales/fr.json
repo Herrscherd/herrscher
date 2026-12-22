@@ -3741,6 +3741,36 @@
     "other": "la session a une conversation sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
   },
   {
+    "id": "cli.host.fault.conversation_remote",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
+    "other": "la session tourne sur une autre machine, sa conversation ne peut pas la suivre sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
+  },
+  {
+    "id": "cli.host.fault.session_turn",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "other": "la session est en plein tour : attendez qu'il se termine, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.backend_cli_missing",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (backend cli missing)",
+    "other": "la commande du backend de la session n'est pas installée sur cette machine : installez-la, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.account_saved_restart",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "other": "le compte est déjà enregistré, mais le bridge n'a pas redémarré : relancez la même commande pour réessayer le redémarrage"
+  },
+  {
+    "id": "cli.host.fault.switch_same_runtime",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "other": "la session tourne déjà sur ce fournisseur avec cette commande : nommez un autre fournisseur ou une autre commande pour la changer"
+  },
+  {
+    "id": "cli.host.fault.vendor_not_installed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "other": "le fournisseur n'est pas installé sur cet hôte : installez d'abord son backend"
+  },
+  {
     "id": "cli.host.fault.conversation_fork",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation fork)",
     "other": "bifurcation refusée : la conversation ne peut pas être ramenée à ce point de contrôle (son backend ne garde aucune position de message) ; rien n'a été créé"
@@ -4004,6 +4034,16 @@
     "id": "cli.host.fault.memory_forget_unsupported",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (memory forget unsupported)",
     "other": "le backend mémoire ne gère pas forget"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_unreadable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "other": "le registre des rappels mémoire {{.Path}} ne peut pas être lu : les compteurs de rappels sont inconnus et le fichier reste intact"
+  },
+  {
+    "id": "cli.host.fault.memory_recalls_not_cleared",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "other": "la mémoire est oubliée mais son compteur de rappels n'a pas pu être effacé : voir le journal"
   },
   {
     "id": "cli.host.fault.protocol_mismatch",

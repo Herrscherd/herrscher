@@ -344,7 +344,7 @@ func TestASessionReadsTheContextOfItsSubtreeOnly(t *testing.T) {
 		{Name: "worker", Parent: "lead"},
 		{Name: "stranger"},
 	}, nil)
-	h := authzHub(t, st, []string{"session", "context"})
+	h := authzHubOver(t, st, mountSessionReads(t, sessionReadSource{store: st}))
 	ctx := withSessionPrincipal(context.Background(), "lead")
 	for _, target := range []string{"lead", "worker"} {
 		if _, err := h.authorize(ctx, []string{"session", "context", "--name", target}); err != nil {
@@ -471,11 +471,10 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 }
 
 func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string, param string) bool {
-	verb := strings.Join(path, " ")
 	if _, mounted := index.Mounted(path); mounted || (param != "name" && param != "session") {
 		return true
 	}
-	return sessionArgs()[verb] == param || hosted.notASessionArg(path, param)
+	return hosted.notASessionArg(path, param)
 }
 
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {

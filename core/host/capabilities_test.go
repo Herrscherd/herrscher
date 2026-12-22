@@ -52,9 +52,9 @@ func TestCapabilityEnvPairEmptyWithoutCommands(t *testing.T) {
 	if got := CapabilityEnvPair(nil, nil, nil); got != "" {
 		t.Fatalf("no commands must produce no env pair, got %q", got)
 	}
-	specs := []contracts.Spec{{Path: []string{"session", "list"}}}
+	specs := []contracts.Spec{{Path: []string{"memory", "restore"}}}
 	pair := CapabilityEnvPair(specs, specVerbs(specs, nil), nil)
-	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "session: list") {
+	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "memory: restore") {
 		t.Fatalf("env pair: %q", pair)
 	}
 }

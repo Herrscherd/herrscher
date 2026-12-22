@@ -141,6 +141,7 @@ func (d *sessionDriver) run(parent context.Context) {
 type pollKey struct {
 	reader  contracts.ChannelReader
 	channel string
+	pinned  bool
 }
 
 func (d *sessionDriver) reconcilePollersLocked(gateways []contracts.GatewaySet) {
@@ -156,7 +157,7 @@ func (d *sessionDriver) reconcilePollersLocked(gateways []contracts.GatewaySet) 
 			continue
 		}
 		kind := gatewayKind(gateway)
-		key := pollKey{reader: gateway.Reader, channel: d.pollChannelLocked(kind, gateway.Reader)}
+		key := d.pollTargetLocked(kind, gateway.Reader)
 		if _, seen := wanted[key]; !seen {
 			wanted[key] = kind
 		}
@@ -175,23 +176,27 @@ func (d *sessionDriver) reconcilePollersLocked(gateways []contracts.GatewaySet) 
 	}
 }
 
-func (d *sessionDriver) pollChannelLocked(kind string, reader contracts.ChannelReader) string {
+func (d *sessionDriver) pollTargetLocked(kind string, reader contracts.ChannelReader) pollKey {
 	if salon := d.salons[kind]; salon != "" {
-		return salon
+		return pollKey{reader: reader, channel: salon, pinned: true}
 	}
 	if d.channel != "" {
-		return d.channel
+		return pollKey{reader: reader, channel: d.channel, pinned: true}
 	}
-	return reader.DefaultChannel()
+	return pollKey{reader: reader, channel: reader.DefaultChannel()}
 }
 
 func (d *sessionDriver) poll(ctx context.Context, key pollKey, kind string) {
 	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", key.channel)
-	cursor, ok := initPollCursor(ctx, key.reader, key.channel, log)
-	if !ok {
-		return
+	var last string
+	if key.pinned {
+		cursor, ok := initPollCursor(ctx, key.reader, key.channel, log)
+		if !ok {
+			return
+		}
+		last = cursor
 	}
-	d.pollLoop(ctx, key.reader, key.channel, kind, cursor, log)
+	d.pollLoop(ctx, key.reader, key.channel, kind, last, log)
 }
 
 func initPollCursor(ctx context.Context, reader contracts.ChannelReader, channel string, log *slog.Logger) (string, bool) {

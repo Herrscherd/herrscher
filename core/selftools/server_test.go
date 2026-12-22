@@ -17,11 +17,11 @@ import (
 const specsJSON = `[
  {"path":["session","list"],"help":"List the sessions."},
  {"path":["schedule","add"],"help":"Add a schedule.","params":[
-  {"Name":"name","Help":"Schedule name","Required":true,"ValueRequired":true},
-  {"Name":"task","Help":"Task","Required":true,"ValueRequired":true},
-  {"Name":"every","Help":"Period","Required":false,"ValueRequired":true}]},
+  {"name":"name","help":"Schedule name","required":true,"value":true},
+  {"name":"task","help":"Task","required":true,"value":true},
+  {"name":"every","help":"Period","value":true}]},
  {"path":["approve","allow"],"help":"Allow a call.","params":[
-  {"Name":"session","Help":"Session","Required":false,"ValueRequired":false}]}
+  {"name":"session","help":"Session"}]}
 ]`
 
 var errRefused = errors.New("herrscher: `schedule add` is not something a session may run")

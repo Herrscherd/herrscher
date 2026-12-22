@@ -29,23 +29,32 @@ func modelTermsFor(models *ModelDiscovery) func(state.Session) modelTerms {
 }
 
 func resolvedTermsFor(models *ModelDiscovery) func(state.Session) (modelTerms, error) {
-	sources := models.Sources()
 	policy := ResolvePolicy(envx.Getenv)
-	plugins := contracts.Default.Backends()
+	entries := CatalogAll(contracts.Default.Backends(), policy, models.Sources())
 	return func(session state.Session) (modelTerms, error) {
 		modelID := sessionModel(session)
 		terms := modelTerms{vendor: session.Vendor, model: modelID}
 		if modelID == "" {
+			terms.window = defaultModelWindow(entries, session.Vendor)
 			return terms, nil
 		}
-		entry, err := lookupModel(plugins, policy, sources, modelID)
+		entry, err := findModel(entries, policy, modelID)
 		if err != nil {
 			return terms, err
 		}
 		terms.window = entry.ContextWindow
-		terms.rates = ratesOf(entry.ModelSpec)
+		terms.rates = entry.rates
 		return terms, nil
 	}
+}
+
+func defaultModelWindow(entries []CatalogEntry, vendor string) int {
+	for idx := range entries {
+		if entries[idx].Vendor == vendor && entries[idx].Default {
+			return entries[idx].ContextWindow
+		}
+	}
+	return 0
 }
 
 type unresolvedWarnings struct {
@@ -67,14 +76,13 @@ func (w *unresolvedWarnings) warnOnce(modelID string, err error) {
 }
 
 func liveModelTerms(store *state.State, models *ModelDiscovery, name string) func() modelTerms {
-	resolve := resolvedTermsFor(models)
 	warnings := &unresolvedWarnings{session: name, warned: make(map[string]bool)}
 	return func() modelTerms {
 		session, ok := store.FindSession(name)
 		if !ok {
 			return modelTerms{}
 		}
-		terms, err := resolve(session)
+		terms, err := resolvedTermsFor(models)(session)
 		if err != nil {
 			warnings.warnOnce(sessionModel(session), err)
 		}

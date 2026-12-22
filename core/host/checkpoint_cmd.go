@@ -51,6 +51,7 @@ var (
 
 type sessionRestarter interface {
 	RestartWithResume(name, token string) error
+	RestartBridge(name string) error
 }
 
 type restarterKey struct{}

@@ -425,7 +425,7 @@ func TestRenderPicksTheErrorOrTheResult(t *testing.T) {
 func TestSpecsAndHelpRenderTheHelpKeyInTheRequestedLanguage(t *testing.T) {
 	r := build(
 		t,
-		mustCmd(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).
+		mustCmd(contracts.New("session", "set-account").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })),
 	)
 	english := mustSpecs(t, r, i18n.English)[0].Help
@@ -464,10 +464,10 @@ func TestRawHelpTextIsReportedWithItsCommand(t *testing.T) {
 func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	r := cli.NewRegistry(clitext.NewMessages())
-	if err := r.Add(mustCmd(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).Do(noop))); err != nil {
+	if err := r.Add(mustCmd(contracts.New("session", "set-account").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Add(mustCmd(contracts.New("chat", "read").Help(clitext.CmdHelpSessionSetAccount).Do(noop))); err != nil {
+	if err := r.Add(mustCmd(contracts.New("chat", "read").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
 	r.MarkContributed([]string{"chat", "read"})
@@ -495,7 +495,7 @@ func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
 	}
 }
 
-func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []cli.Spec {
+func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []contracts.Spec {
 	t.Helper()
 	specs, err := r.Specs(lang)
 	if err != nil {

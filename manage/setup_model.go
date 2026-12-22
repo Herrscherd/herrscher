@@ -545,8 +545,9 @@ func (model *setupModel) loadCatalog() tea.Cmd {
 		model.route.loading = false
 		return nil
 	}
+	ctx := model.ctx
 	return func() tea.Msg {
-		entries, err := fetch(policy)
+		entries, err := fetch(ctx, policy)
 		return catalogMsg{policy: policy, entries: entries, err: err}
 	}
 }

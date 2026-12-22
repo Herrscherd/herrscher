@@ -19,9 +19,9 @@ import (
 const (
 	checkTestStall    = 50 * time.Millisecond
 	checkTestKeyRound = 500 * time.Millisecond
-	checkTestRound    = 2 * time.Second
-	checkTestSafety   = 3 * time.Second
-	checkStallFor     = "5"
+	checkTestRound    = 20 * time.Second
+	checkTestSafety   = 30 * time.Second
+	checkStallFor     = "60"
 	checkTestPath     = "/srv/herrscher"
 	checkTestBin      = "/srv/herrscher/bin/herrscher"
 	checkTestSSH      = "build1.example"

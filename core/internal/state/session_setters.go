@@ -209,6 +209,28 @@ func (s *State) SetAccount(name, account string, fresh bool) (bool, error) {
 	return false, nil
 }
 
+// SetAccountCarried sets a session's account and the resume token of the conversation carried there in one save, and drops the interrupted-turn mark of the conversation it leaves.
+func (s *State) SetAccountCarried(name, account, token string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Name != name {
+			continue
+		}
+		sess := &s.Sessions[idx]
+		previous := *sess
+		sess.Account = account
+		sess.ResumeToken = token
+		sess.InterruptedTurn = ""
+		if err := s.saveLocked(); err != nil {
+			*sess = previous
+			return true, err
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
 // SetBackendTarget re-points a live session's backend: it rewrites Vendor and the
 // opaque Cmd string (which carries model+effort) and clears the resume token,
 // which is backend-specific and meaningless once the vendor/model changes. It also

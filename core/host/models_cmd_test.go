@@ -17,7 +17,7 @@ func TestModelsListJSONShape(t *testing.T) {
 		},
 		rates: modelRates{input: 5},
 	}}
-	out, err := modelsListJSON(entries)
+	out, err := modelsListJSON(entries, nil)
 	if err != nil {
 		t.Fatalf("modelsListJSON: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestModelsListJSONNeverLeaksArg(t *testing.T) {
 	entries := []CatalogEntry{{Vendor: "banyan", ModelSpec: contracts.ModelSpec{
 		ID: "x", Label: "X", Arg: "SECRET-ARG-VALUE", Route: contracts.RouteNative,
 	}}}
-	out, listErr := modelsListJSON(entries)
+	out, listErr := modelsListJSON(entries, nil)
 	logCleanup(listErr)
 	if strings.Contains(out, "SECRET-ARG-VALUE") {
 		t.Fatalf("Arg leaked into the JSON payload: %s", out)
@@ -58,9 +58,9 @@ func TestModelsListJSONNeverLeaksArg(t *testing.T) {
 }
 
 func TestModelsListJSONEmptyIsAnArrayNotNull(t *testing.T) {
-	out, err := modelsListJSON(nil)
+	out, err := modelsListJSON(nil, nil)
 	if err != nil {
-		t.Fatalf("modelsListJSON(nil): %v", err)
+		t.Fatalf("modelsListJSON(nil, nil): %v", err)
 	}
 	if !strings.Contains(out, `"models":[]`) {
 		t.Fatalf("empty catalog rendered as %s, want an empty array", out)
@@ -71,7 +71,7 @@ func TestModelsListJSONCarriesPricesWindowAndHidden(t *testing.T) {
 	out, err := modelsListJSON([]CatalogEntry{{Vendor: "banyan", ModelSpec: contracts.ModelSpec{
 		ID: "banyan-long", Label: "Long", Arg: "banyan-long", Route: contracts.RouteNative,
 		ContextWindow: 1_000_000, Hidden: true,
-	}, rates: modelRates{input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25}}})
+	}, rates: modelRates{input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25}}}, nil)
 	if err != nil {
 		t.Fatalf("modelsListJSON: %v", err)
 	}

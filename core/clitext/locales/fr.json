@@ -3270,6 +3270,16 @@
     "other": "découverte échouée, dernière liste connue conservée"
   },
   {
+    "id": "cli.host.models.signed_out",
+    "description": "A host command names a vendor whose models need a login, Command is its login command",
+    "other": "non connecté : lancez `{{.Command}}`, puis `herrscher models refresh`"
+  },
+  {
+    "id": "cli.host.models.signed_out_bare",
+    "description": "A host command names a vendor whose models need a login and that declares no login command",
+    "other": "non connecté : connectez-vous chez ce fournisseur, puis `herrscher models refresh`"
+  },
+  {
     "id": "cli.host.role.none",
     "description": "Reply of a host command, role none",
     "other": "aucun rôle n'est attribué : herrscher ne décide rien pour les humains, et les règles propres à chaque passerelle s'appliquent seules."
@@ -5611,6 +5621,26 @@
     "other": "section inconnue : {{.Name}}"
   },
   {
+    "id": "cli.setup.screen.usage",
+    "description": "Usage de la commande setup screen, qui prend un nom de plugin",
+    "other": "usage : herrscher setup screen <plugin>"
+  },
+  {
+    "id": "cli.setup.screen.unreadable",
+    "description": "Error: setup screen could not read the state of the forge it shows",
+    "other": "l'état de ce forge n'a pas pu être lu"
+  },
+  {
+    "id": "cli.setup.screen.unknown",
+    "description": "Erreur : setup screen a reçu un plugin que ce binaire ne contient pas",
+    "other": "aucun plugin nommé {{.Name}} dans ce binaire"
+  },
+  {
+    "id": "cli.help.param.setup.screen.kind",
+    "description": "Aide du paramètre plugin de setup screen",
+    "other": "le genre du plugin, tel que plugin list le nomme"
+  },
+  {
     "id": "cli.setup.stack_takes_no_section",
     "description": "Error: setup composing a stack was also given a section name",
     "other": "setup --yes et les options de pile ne prennent pas de section (reçu {{.Name}}) ; lancez herrscher setup {{.Name}} seul"
@@ -7555,6 +7585,11 @@
     "other": "donner l'état de chaque section de la configuration ({{.Choices}}), sans rien changer"
   },
   {
+    "id": "cli.help.cmd.setup.screen",
+    "description": "Aide de la commande setup screen",
+    "other": "décrire en JSON l'écran de configuration d'un plugin : ses modes, ses champs, la commande de connexion et s'il est configuré, jamais une valeur secrète"
+  },
+  {
     "id": "cli.help.cmd.connect.status",
     "description": "Help of the command connect status",
     "other": "afficher les connexions forge de l'hôte et l'origine de chaque jeton"
@@ -9222,6 +9257,11 @@
     "other": "seul l'opérateur lance cette opération"
   },
   {
+    "id": "cli.host.connector.reason.operator_only_param",
+    "description": "Reason of a journal entry, a session gave a parameter kept for the operator",
+    "other": "un paramètre de cette opération n'est donné que par l'opérateur"
+  },
+  {
     "id": "cli.host.connector.reason.journal_full",
     "description": "Reason of a journal entry, the journal is full",
     "other": "le journal est plein"
@@ -9270,12 +9310,12 @@
   {
     "id": "cli.host.connector.reason.local_short_name",
     "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
-    "other": "un segment contient ~ et un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
   },
   {
     "id": "cli.host.connector.reason.local_path_protected",
     "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
-    "other": "le chemin est sous .git ou dans un fichier qu'herrscher écrit pour l'agent, que le connecteur ne lit ni n'envoie jamais"
+    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
   },
   {
     "id": "cli.host.connector.reason.local_path_outside",
@@ -9545,6 +9585,91 @@
     "id": "cli.host.fault.operator_only",
     "description": "A refused operation that only the operator runs",
     "other": "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"
+  },
+  {
+    "id": "cli.host.fault.operator_only_param",
+    "description": "Refusal of a parameter kept for the operator, after the name of its flag",
+    "other": "seul l'opérateur donne ce paramètre, jamais une session"
+  },
+  {
+    "id": "cli.host.fault.connector_no_default_host",
+    "description": "Refusal of a connector",
+    "other": "aucune connexion par navigateur de ce connecteur ne nomme d'hôte par défaut"
+  },
+  {
+    "id": "cli.host.fault.connector_outside_folders",
+    "description": "Refusal of a connector",
+    "other": "le chemin n'est dans aucun des dossiers que cette instance expose"
+  },
+  {
+    "id": "cli.host.fault.connector_operator_journal",
+    "description": "Refusal of a connector",
+    "other": "le journal de l'opérateur n'est jamais purgé"
+  },
+  {
+    "id": "cli.host.fault.connector_local_protected",
+    "description": "Refusal of a connector",
+    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
+  },
+  {
+    "id": "cli.host.fault.connector_local_short_name",
+    "description": "Refusal of a connector",
+    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+  },
+  {
+    "id": "cli.host.fault.connector_local_symlink",
+    "description": "Refusal of a connector",
+    "other": "le chemin passe par un lien symbolique"
+  },
+  {
+    "id": "cli.host.fault.connector_not_oauth_kind",
+    "description": "Refusal of a connector",
+    "other": "le type de cette instance ne se connecte pas par navigateur"
+  },
+  {
+    "id": "cli.host.fault.connector_grant_tokens",
+    "description": "Refusal of a connector",
+    "other": "la connexion a accordé des jetons qui ne correspondent pas au type de cette instance"
+  },
+  {
+    "id": "cli.host.fault.connector_repository_refused",
+    "description": "Refusal of a connector",
+    "other": "aucune connexion de ce connecteur ne vous donne ce dépôt à ce niveau d'accès"
+  },
+  {
+    "id": "cli.host.fault.connector_repository_malformed",
+    "description": "Refusal of a connector",
+    "other": "le dépôt n'a pas la forme propriétaire/nom"
+  },
+  {
+    "id": "cli.host.fault.connector_no_worktree",
+    "description": "Refusal of a connector",
+    "other": "la session n'a pas de worktree où placer le fichier"
+  },
+  {
+    "id": "cli.host.fault.connector_local_outside",
+    "description": "Refusal of a connector",
+    "other": "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"
+  },
+  {
+    "id": "cli.host.fault.connector_no_directory",
+    "description": "Refusal of a connector",
+    "other": "seul le daemon, qui connaît ses sessions, purge le journal des sessions disparues"
+  },
+  {
+    "id": "cli.host.fault.connector_not_regular_file",
+    "description": "Refusal of a connector",
+    "other": "la source n'est pas un fichier ordinaire"
+  },
+  {
+    "id": "cli.host.fault.connector_path_required",
+    "description": "Refusal of a connector",
+    "other": "nommez un chemin dans l'instance"
+  },
+  {
+    "id": "cli.host.fault.connector_undeclared_secret",
+    "description": "Refusal of a connector",
+    "other": "la connexion a renvoyé un secret que son type ne déclare pas"
   },
   {
     "id": "cli.host.fault.unknown_effect",

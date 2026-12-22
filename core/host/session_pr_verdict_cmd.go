@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -93,7 +94,7 @@ func (p sessionPRs) merge(ctx context.Context, input contracts.Input) (contracts
 	merged := state.NewPullRequestRecord(number, live)
 	merged.State = contracts.PullRequestMerged
 	if err := p.recordPullRequest(name, merged); err != nil {
-		return contracts.Result{}, p.failure(target.language, err)
+		slog.Warn("merged pull request not recorded, the watcher will correct it", "session", name, "number", number, "err", err)
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: number}))
 }

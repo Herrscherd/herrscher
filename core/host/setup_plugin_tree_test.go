@@ -14,7 +14,7 @@ import (
 )
 
 func hostVerbReads() [][]string {
-	return [][]string{setupCheckPath(), {nsPlugin, verbList}}
+	return [][]string{setupCheckPath(), {nsSetup, verbScreen}, {nsPlugin, verbList}}
 }
 
 func pluginChanges() [][]string {
@@ -114,6 +114,7 @@ func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
 	}{
 		{connectStatusPath(), hostVerbReadWait, false},
 		{setupCheckPath(), hostVerbReadWait, true},
+		{[]string{nsSetup, verbScreen}, hostVerbReadWait, false},
 		{[]string{nsPlugin, verbList}, hostVerbReadWait, false},
 		{[]string{nsPlugin, verbAdd}, hostVerbBuildWait, false},
 		{[]string{nsPlugin, verbRm}, hostVerbBuildWait, false},

@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionLeafNames(t *testing.T) func(string) contracts.Name {
+func testLeafNames(t *testing.T) func(string) contracts.Name {
 	t.Helper()
 	return func(text string) contracts.Name {
 		var failures []error

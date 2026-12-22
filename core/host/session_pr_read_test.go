@@ -135,8 +135,8 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	}
 	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
 
-	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 0 {
-		t.Fatalf("approve list seen by a member of ana = %v, want none: approve allow refuses it to a member", seen)
+	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
+		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)
 	}
 	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleOperator)), t, list); len(seen) != 2 {
 		t.Fatalf("approve list seen by an operator of ana = %v, want alpha and beta, both unbound to a person", seen)
@@ -320,7 +320,7 @@ func openForLine(t *testing.T, path string) *os.File {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = file.Close() })
+	t.Cleanup(func() { logCleanup(file.Close()) })
 	return file
 }
 

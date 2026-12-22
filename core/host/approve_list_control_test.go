@@ -114,10 +114,19 @@ func TestApproveListShowsAConnectionManagerTheAccessQuestionOfAnotherSession(t *
 	}
 }
 
-func TestApproveListHidesAnAccessQuestionFromAMemberWithoutTheConnection(t *testing.T) {
+func newOutsiderFixture(t *testing.T) listControlFixture {
+	t.Helper()
 	f := newListControlFixture(t, "")
+	if err := f.store.AddPerson(state.Person{ID: "cara", Name: "cara", Identities: []string{"cara"}}); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func TestApproveListHidesAnAccessQuestionFromAMemberWithoutTheConnection(t *testing.T) {
+	f := newOutsiderFixture(t)
 	for _, holder := range []authz.Holder{authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer)} {
-		ctx := holderCtx(authz.Principal{ID: "bob"}, holder)
+		ctx := holderCtx(authz.Principal{ID: "cara"}, holder)
 		if seen := f.sessionsWhere(ctx, t, accessTool); containsSession(seen, "beta") {
 			t.Fatalf("holder %v without a right on conn-ana sees access questions %v, want no question of beta", holder, seen)
 		}
@@ -125,11 +134,19 @@ func TestApproveListHidesAnAccessQuestionFromAMemberWithoutTheConnection(t *test
 }
 
 func TestApproveListHidesAnotherSessionsEntriesFromAMemberAndAViewerWithoutARight(t *testing.T) {
-	f := newListControlFixture(t, "")
+	f := newOutsiderFixture(t)
 	for _, holder := range []authz.Holder{authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer)} {
-		if seen := f.seenBy(holderCtx(authz.Principal{ID: "bob"}, holder), t); containsSession(seen, "beta") {
-			t.Fatalf("holder %v of bob sees %v, want no entry of beta", holder, seen)
+		if seen := f.seenBy(holderCtx(authz.Principal{ID: "cara"}, holder), t); containsSession(seen, "beta") {
+			t.Fatalf("holder %v of cara sees %v, want no entry of beta", holder, seen)
 		}
+	}
+}
+
+func TestApproveListShowsAMemberTheAccessQuestionOfHisOwnSession(t *testing.T) {
+	f := newListControlFixture(t, "")
+	ctx := holderCtx(authz.Principal{ID: "bob"}, authz.Human(authz.RoleMember))
+	if seen := f.sessionsWhere(ctx, t, accessTool); !containsSession(seen, "beta") {
+		t.Fatalf("member bob, owner of beta, sees access questions %v, want the question of his own session", seen)
 	}
 }
 

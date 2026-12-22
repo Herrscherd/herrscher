@@ -43,6 +43,7 @@ type setupDeps struct {
 	forge       forgeLink
 	login       func(ctx context.Context, path string, command setupCommand) tea.Cmd
 	catalog     catalogFn
+	relist      relistFn
 	run         commandRunner
 	envPath     string
 	hostDir     string
@@ -62,9 +63,14 @@ type routeModels struct {
 }
 
 type probeDoneMsg struct {
-	input  string
-	result probeResult
-	path   string
+	input      string
+	result     probeResult
+	path       string
+	afterLogin bool
+}
+
+type relistDoneMsg struct {
+	err error
 }
 
 type loginDoneMsg struct {
@@ -221,7 +227,14 @@ func (model *setupModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case probeDoneMsg:
 		if mod := model.available.at(typed.path); mod != nil && typed.input == model.probeInput(mod) {
 			model.probes[typed.path] = typed.result
+			if typed.afterLogin && typed.result.state == probePassed {
+				cmd := model.relistModels(mod)
+				return model, cmd
+			}
 		}
+	case relistDoneMsg:
+		cmd := model.relistDone(typed)
+		return model, cmd
 	case loginDoneMsg:
 		cmd := model.loginDone(typed)
 		return model, cmd
@@ -508,7 +521,7 @@ func (model *setupModel) probe(mod *setupModule, afterLogin bool) tea.Cmd {
 	request, input, parent, prober := model.probeRequest(mod), model.probeInput(mod), model.ctx, model.deps.prober
 	request.loginExpected = afterLogin || model.mode(mod).Form == contracts.LoginKey
 	return func() tea.Msg {
-		return probeDoneMsg{path: mod.Path, input: input, result: prober.ask(parent, request)}
+		return probeDoneMsg{path: mod.Path, input: input, result: prober.ask(parent, request), afterLogin: afterLogin}
 	}
 }
 
@@ -531,6 +544,24 @@ func (model *setupModel) loginDone(done loginDoneMsg) tea.Cmd {
 		return nil
 	}
 	return model.probe(mod, true)
+}
+
+func (model *setupModel) relistModels(mod *setupModule) tea.Cmd {
+	if mod.Category != catBackend || model.deps.relist == nil {
+		return nil
+	}
+	ctx, relist, vendor := model.ctx, model.deps.relist, mod.Kind
+	return func() tea.Msg { return relistDoneMsg{err: relist(ctx, vendor)} }
+}
+
+func (model *setupModel) relistDone(done relistDoneMsg) tea.Cmd {
+	if done.err != nil {
+		model.notice = done.err
+	}
+	if model.screen != screenRoute {
+		return nil
+	}
+	return model.loadCatalog()
 }
 
 func execLogin(ctx context.Context, path string, command setupCommand) tea.Cmd {

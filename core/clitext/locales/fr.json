@@ -9456,6 +9456,11 @@
     "other": "les jetons de cette instance sont en cours de rafraîchissement : réessayez quand ce sera fini"
   },
   {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"
+  },
+  {
     "id": "cli.host.fault.unknown_effect",
     "description": "Text shown to the operator",
     "other": "le connecteur déclare un effet que cet hôte ne connaît pas, aucun accord ne l'atteint"

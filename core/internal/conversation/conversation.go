@@ -196,12 +196,15 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 	return newToken, nil
 }
 
-func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken, target string) (err error) {
+func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken, target string) error {
 	file, err := t.openTranscript(source, token)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, file.Close()) }()
+	return errors.Join(t.streamRenamedPrefix(file, cut, newToken, target), file.Close())
+}
+
+func (t transcripts) streamRenamedPrefix(file io.Reader, cut int, newToken, target string) error {
 	reader, writer := io.Pipe()
 	renamed := make(chan error, 1)
 	go func() {
@@ -275,14 +278,18 @@ func checkToken(token string) error {
 	return nil
 }
 
-func (t transcripts) cutLine(name, token, position string) (cut int, err error) {
+func (t transcripts) cutLine(name, token, position string) (int, error) {
 	file, err := t.openTranscript(name, token)
 	if err != nil {
 		return 0, err
 	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	cut = -1
-	err = eachLine(file, func(index int, line []byte) (bool, error) {
+	cut, err := t.positionLine(file, token, position)
+	return cut, errors.Join(err, file.Close())
+}
+
+func (t transcripts) positionLine(file io.Reader, token, position string) (int, error) {
+	cut := -1
+	err := eachLine(file, func(index int, line []byte) (bool, error) {
 		if t.format.MessageID(line) != position {
 			return true, nil
 		}

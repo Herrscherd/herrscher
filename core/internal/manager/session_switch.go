@@ -22,9 +22,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	vendor := input.Get("vendor")
 	cmd, cmdSupplied := input.Lookup("cmd")
 	cmdSupplied = cmdSupplied && cmd != ""
-	handoff, err := parseHandoffFlag(input.Get("handoff"))
-	if err != nil {
-		return contracts.Result{}, err
+	handoff, handoffErr := parseHandoffFlag(input.Get("handoff"))
+	if handoffErr != nil {
+		return contracts.Result{}, handoffErr
 	}
 	prior, exists := h.st.FindSession(name)
 	if !exists {
@@ -34,13 +34,13 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if v, supplied := input.Lookup("model"); supplied {
 		modelID = v
 	}
-	if err = h.checkModel(vendor, modelID); err != nil {
+	if err := h.checkModel(vendor, modelID); err != nil {
 		return contracts.Result{}, err
 	}
-	if err = h.checkSpawnSource(cmdSupplied, modelID); err != nil {
+	if err := h.checkSpawnSource(cmdSupplied, modelID); err != nil {
 		return contracts.Result{}, err
 	}
-	if err = h.checkSwitchTarget(prior, vendor, cmd); err != nil {
+	if err := h.checkSwitchTarget(prior, vendor, cmd); err != nil {
 		return contracts.Result{}, err
 	}
 	release, err := h.claimSession(name)

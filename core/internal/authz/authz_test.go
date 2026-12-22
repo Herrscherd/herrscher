@@ -206,8 +206,24 @@ func TestANeverVerbSaysEvenApprovalWillNotRunIt(t *testing.T) {
 	}
 }
 
+func lifecycleRule() Rule {
+	return Rule{Mounted: true, Role: contracts.RoleOperator, Level: contracts.LevelWrite, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll, Lifecycle: true}
+}
+
+func TestAStewardsLifecycleRunIsAStewardActThoughAnAgentRunsItToo(t *testing.T) {
+	request := Request{Principal: SessionPrincipal("lead"), Path: []string{"acme", "stop"}, Rule: lifecycleRule()}
+	if !StewardAct(Steward(), request) {
+		t.Fatal("a steward's lifecycle run is announced as a direct one")
+	}
+	request.Rule.Lifecycle = false
+	if StewardAct(Steward(), request) {
+		t.Fatal("a steward's run of a leaf every agent runs is announced as a steward act")
+	}
+}
+
 func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T) {
 	session := SessionPrincipal("revue")
+	lifecycle := lifecycleRule()
 	cases := []struct {
 		name string
 		req  Request
@@ -220,6 +236,9 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 		{"a verb the agent already runs", req(session, "session", "list"), Agent(), false},
 		{"a verb outside the subtree that is not a lifecycle verb", Request{Principal: session, Path: []string{"session", "send"}, Subject: Subject{Session: "other"}}, Agent(), false},
 		{"a human viewer", req(Principal{ID: "chat:1"}, "session", "set-budget"), Human(RoleViewer), false},
+		{"a lifecycle leaf outside the subtree", Request{Principal: session, Path: []string{"acme", "stop"}, Rule: lifecycle, Subject: Subject{Session: "other"}}, Agent(), true},
+		{"a contributed lifecycle leaf outside the subtree", Request{Principal: session, Path: []string{"acme", "stop"}, Rule: lifecycle, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelWrite}, Subject: Subject{Session: "other"}}, Agent(), false},
+		{"a lifecycle leaf on the session of another person", Request{Principal: session, Person: "ana", Path: []string{"acme", "stop"}, Rule: lifecycle, Subject: Subject{Session: "other", Person: "bob"}}, Agent(), false},
 	}
 	for _, tc := range cases {
 		if got := Escalable(tc.req, tc.role); got != tc.want {
@@ -234,7 +253,7 @@ func TestAnEmptyTableEnforcesNothingOnHumans(t *testing.T) {
 	}
 }
 
-func TestResumeSwitchSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.T) {
+func TestSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.T) {
 	for _, role := range []Holder{Agent(), Steward()} {
 		for _, path := range [][]string{{"session", "set-budget"}, {"session", "send"}} {
 			request := Request{Principal: SessionPrincipal("revue"), Path: path, Subject: Subject{Session: "release"}}
@@ -248,15 +267,13 @@ func TestResumeSwitchSetBudgetAndSendStayOutOfReachOutsideTheSubtree(t *testing.
 	}
 }
 
-func TestResumeSwitchAndSetBudgetInItsOwnSubtreeStayPutToTheOperatorForAnAgent(t *testing.T) {
-	for _, path := range [][]string{{"session", "set-budget"}} {
-		request := Request{Principal: SessionPrincipal("revue"), Path: path, Subject: Subject{Session: "revue", InSubtree: true}}
-		if ok, _ := Decide(request, Agent()); ok {
-			t.Fatalf("an agent ran %v on its own session", path)
-		}
-		if !Escalable(request, Agent()) {
-			t.Fatalf("an agent's %v on its own session is no longer put to the operator", path)
-		}
+func TestSetBudgetInItsOwnSubtreeStaysPutToTheOperatorForAnAgent(t *testing.T) {
+	request := Request{Principal: SessionPrincipal("revue"), Path: []string{"session", "set-budget"}, Subject: Subject{Session: "revue", InSubtree: true}}
+	if ok, _ := Decide(request, Agent()); ok {
+		t.Fatal("an agent ran set-budget on its own session")
+	}
+	if !Escalable(request, Agent()) {
+		t.Fatal("an agent's set-budget on its own session is no longer put to the operator")
 	}
 }
 

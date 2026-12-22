@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -124,18 +125,58 @@ func TestASessionMayNotSpeakForAnother(t *testing.T) {
 }
 
 func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
-	h := authzHub(t, st, []string{"session", "open-project"})
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}, {Name: "worker", Parent: "revue"}}, nil)
+	var handler manager.Handler
+	leaf, err := handler.SessionOpenProjectLeaf()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err = mountSessionFamily(reg, leaf); err != nil {
+		t.Fatal(err)
+	}
+	h := authzHubOver(t, st, reg)
 	ctx := withSessionPrincipal(context.Background(), "revue")
-	if _, err := h.authorize(ctx, []string{"session", "open-project", "--name", "revue"}); err != nil {
+	adm, err := h.authorize(ctx, []string{"session", "open-project", "--name", "revue", "--project", "p"})
+	if err != nil {
 		t.Fatalf("a session must attach itself to a project: %v", err)
 	}
-	_, err := h.authorize(ctx, []string{"session", "open-project", "--name", "release"})
-	if err == nil {
-		t.Fatal("a session must not attach another session to a project")
+	if adm.session != "revue" {
+		t.Fatalf("the attach of a session to a project is announced to %q, want its own session revue", adm.session)
 	}
-	if !strings.Contains(err.Error(), "release") || !strings.Contains(err.Error(), "revue") {
-		t.Fatalf("refusal %q must name both sessions", err)
+	for _, other := range []string{"release", "worker"} {
+		_, err := h.authorize(ctx, []string{"session", "open-project", "--name", other, "--project", "p"})
+		if err == nil {
+			t.Fatalf("a session must not attach %q to a project", other)
+		}
+		if !strings.Contains(err.Error(), other) || !strings.Contains(err.Error(), "revue") {
+			t.Fatalf("refusal %q must name both sessions", err)
+		}
+	}
+}
+
+func TestSessionWatchAndAttachNeedAnIdentity(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
+	watch, err := sessionWatchNode(newHostMessages(), st, newEventJournal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attach, err := attachNode(newHostMessages(), st, newEventJournal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountSessionFamily(reg, watch); err != nil {
+		t.Fatal(err)
+	}
+	if err := mountNative(reg, attach); err != nil {
+		t.Fatal(err)
+	}
+	h := authzHubOver(t, st, reg)
+	for _, path := range [][]string{{"session", "watch", "--name", "revue"}, {"attach", "--name", "revue"}} {
+		if _, err := h.authorize(context.Background(), path); err == nil {
+			t.Fatalf("%v ran without an identity", path)
+		}
 	}
 }
 

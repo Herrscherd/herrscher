@@ -107,7 +107,7 @@ func TestTurnContextSizesEveryBlockWithZeroForAnEmptyOne(t *testing.T) {
 		{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 		{Part: contracts.ContextIdentity, Tokens: 0},
 	}
-	if !slices.Equal(got, want) {
+	if !sameJSON(t, got, want) {
 		t.Fatalf("sizes = %+v, want %+v", got, want)
 	}
 }

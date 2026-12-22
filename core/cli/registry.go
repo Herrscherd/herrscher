@@ -628,6 +628,19 @@ func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts
 	return r.helpText(translator, cmd.Path, cmd.Help)
 }
 
+func (r *Registry) shown(path []string, name string) contracts.Shown {
+	switch command := key(path); {
+	case r.secrets[command][name]:
+		return contracts.ShownSecret
+	case r.credentials[command][name]:
+		return contracts.ShownCredentialURL
+	case r.commands[command][name]:
+		return contracts.ShownCommand
+	default:
+		return contracts.ShownPlain
+	}
+}
+
 func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.SpecParam, error) {
 	if len(cmd.Params) == 0 {
 		return nil, nil
@@ -639,7 +652,7 @@ func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts
 		if err != nil {
 			failures = append(failures, fmt.Errorf("param %q: %w", param.Name, err))
 		}
-		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: param.Shown})
+		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: r.shown(cmd.Path, param.Name)})
 	}
 	return out, errors.Join(failures...)
 }

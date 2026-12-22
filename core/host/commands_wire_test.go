@@ -117,3 +117,24 @@ func TestSelftoolsBuildsTheRequiredToolFromTheHub(t *testing.T) {
 	}
 	t.Fatal("tools/list over the hub builds no agent_delete tool")
 }
+
+func TestEveryPublishedParamSaysHowItsValueIsRedacted(t *testing.T) {
+	reg := productionRegistry(t)
+	specs, err := reg.Specs(i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[bool]bool{}
+	for _, spec := range specs {
+		for _, param := range spec.Params {
+			masked, _ := goldenProbeShape(reg, spec.Path, param.Name)
+			seen[masked] = true
+			if plain := param.Shown == contracts.ShownPlain; plain == masked {
+				t.Errorf("%s --%s is published as %v, its rendering is masked: %t", strings.Join(spec.Path, " "), param.Name, param.Shown, masked)
+			}
+		}
+	}
+	if !seen[true] || !seen[false] {
+		t.Fatalf("masked and plain params seen = %v, want both", seen)
+	}
+}

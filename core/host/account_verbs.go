@@ -34,16 +34,13 @@ func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, 
 		})
 }
 
-func sessionSetAccountVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "set-account").
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionSetAccount).
+func sessionSetAccountLeaf(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("set-account"), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(setSessionAccount(messages, cliMessages, lang(), store, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
-		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setSessionAccount(messages, cliMessages, lang(), store, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
-		})
+		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false)
 }
 
 func findSession(store *state.State, name string) (state.Session, bool) {

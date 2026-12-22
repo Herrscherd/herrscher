@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"log/slog"
 	"sort"
 	"strings"
@@ -101,7 +102,11 @@ func LookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sourc
 }
 
 func lookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (CatalogEntry, error) {
-	return findModel(CatalogAll(plugins, policy, sources), policy, modelID)
+	entry, err := findModel(CatalogAll(plugins, policy, sources), policy, modelID)
+	if unknown, ok := errors.AsType[*unknownModelError](err); ok {
+		unknown.Logins = sources.pendingLogins(plugins, policy)
+	}
+	return entry, err
 }
 
 func findModel(entries []CatalogEntry, policy contracts.RoutePolicy, modelID string) (CatalogEntry, error) {

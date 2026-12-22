@@ -81,7 +81,7 @@ func TestLearnedSkillsDaemonDefaultFillsOnlyAnUnsetPlugin(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := contracts.PluginConfig{Settings: map[string]string{}}
+			cfg := contracts.PluginConfig{Settings: make(map[string]string)}
 			if tc.env != "" {
 				cfg.Settings["learned-skills"] = tc.env
 			}
@@ -99,7 +99,7 @@ func TestLearnedSkillsDefaultIsReadFromTheStateFileForASessionWithoutAnAgent(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
+	if _, err = store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
 		current.LearnedSkills = state.LearnedSkillsOn
 		return current, nil
 	}); err != nil {
@@ -109,7 +109,7 @@ func TestLearnedSkillsDefaultIsReadFromTheStateFileForASessionWithoutAnAgent(t *
 	if err != nil || daemon != state.LearnedSkillsOn {
 		t.Fatalf("daemon default = %q, %v; want on, nil", daemon, err)
 	}
-	cfg := contracts.PluginConfig{Settings: map[string]string{}}
+	cfg := contracts.PluginConfig{Settings: make(map[string]string)}
 	ApplyOrchestratorScope(&cfg, "sess", "", "", "", "", 0, false)
 	ApplyLearnedSkillsDefault(&cfg, daemon)
 	if got := cfg.Get("learned-skills"); got != "true" {

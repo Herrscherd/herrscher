@@ -169,7 +169,7 @@ func TestALearnedSkillsDefaultSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+	if _, err = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
 		current.LearnedSkills = LearnedSkillsOff
 		return current, nil
 	}); err != nil {

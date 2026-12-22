@@ -16,10 +16,10 @@ func (d *sessionDriver) park(item queued) {
 	d.parked = &parkedTurn{item: item, seq: d.inputs.Load()}
 }
 
-func (d *sessionDriver) openTurn(at time.Time) {
+func (d *sessionDriver) openTurn(started time.Time) {
 	d.stateMu.Lock()
 	defer d.stateMu.Unlock()
-	d.turnStart = at
+	d.turnStart = started
 }
 
 func (d *sessionDriver) closeTurn() {

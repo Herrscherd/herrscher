@@ -38,7 +38,7 @@ func TestCommandsJSONOverTheHubDecodesAsSpecs(t *testing.T) {
 		t.Fatalf("commands --json over the hub: %v", err)
 	}
 	var specs []contracts.Spec
-	if err := json.Unmarshal([]byte(out), &specs); err != nil {
+	if err = json.Unmarshal([]byte(out), &specs); err != nil {
 		t.Fatalf("commands --json does not decode as []contracts.Spec: %v", err)
 	}
 
@@ -66,7 +66,7 @@ func TestCommandsHelpIsTranslatedOnTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	var decoded []contracts.Spec
-	if err := json.Unmarshal(raw, &decoded); err != nil {
+	if err = json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
 	path := []string{"agent", "delete"}

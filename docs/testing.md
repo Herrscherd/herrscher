@@ -231,7 +231,7 @@ The e2e scenarios run beside the other steps, so their 240-second budget leaves 
 The race tests run only on the packages a change can reach. The script lists the files changed since the merge base
 with `origin/master` (`HERRSCHER_CHECK_BASE` names another base), plus the untracked files, and maps each file to the
 package of its directory or of the nearest parent that holds Go files. It keeps those packages, every package whose
-dependencies include one of them, and every package whose tests import such a package. Four packages always run,
+dependencies include one of them, and every package whose tests import such a package. Five packages always run,
 because their tests read the whole repository or build the binary: `core/internal/keyguard`, `internal/productionlayout`, `tools/i18ncheck`,
 `tools/commentcheck` and `tools/membench`. Some tests read files outside their package, so a change to those files
 selects them: `plugins.go` selects `manage`, and any file

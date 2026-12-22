@@ -55,8 +55,12 @@ func TestAForgeWithoutAConnectionIsNotConnected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connected, err := sign.Connected(context.Background())
-	if err != nil || connected {
-		t.Fatalf("Connected() = %v, %v, want false and no error on an empty state", connected, err)
+	forgeHost, err := sign.DefaultHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := sign.Account(context.Background(), forgeHost)
+	if err != nil || account.Connected {
+		t.Fatalf("Account = %+v, %v, want not connected and no error on an empty state", account, err)
 	}
 }

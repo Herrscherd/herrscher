@@ -24,32 +24,28 @@ func forgeTitle(sign host.SignInConnections) string {
 	return sign.Family()
 }
 
-func forgeScreenOf(messages *clitext.Messages, sign host.SignInConnections, connected bool) screenReport {
-	mode := screenMode{
+func forgeScreenOf(messages *clitext.Messages, sign host.SignInConnections, forgeHost contracts.ForgeHost, connected bool) screenReport {
+	mode := contracts.SetupMode{Form: contracts.LoginDevice}
+	screen := screenMode{
 		Form:   contracts.LoginDevice,
 		Label:  screenText(messages, clitext.ExternalKey(sign.HelpKey())),
 		Login:  sign.LoginCommand(),
 		Fields: []screenField{},
 	}
-	forgeHost, hostErr := sign.DefaultHost()
 	for _, setting := range sign.Settings() {
-		field := screenField{
-			Key:      setting.Key,
-			Label:    screenText(messages, clitext.ExternalKey(setting.Help)),
-			Required: setting.Required,
+		field := contracts.SetupField{Key: setting.Key, Label: setting.Help, Required: setting.Required}
+		value := ""
+		if setting.Key == sign.HostSetting() {
+			value = forgeHost.String()
 		}
-		if setting.Key == sign.HostSetting() && hostErr == nil {
-			field.Set = true
-			field.Value = forgeHost.String()
-		}
-		mode.Fields = append(mode.Fields, field)
+		screen.Fields = append(screen.Fields, screenFieldOf(messages, &mode, &field, value))
 	}
 	return screenReport{
 		Kind:       sign.Family(),
 		Declared:   true,
 		Title:      forgeTitle(sign),
-		Configured: connected && !screenLacksRequired(mode),
-		Modes:      []screenMode{mode},
+		Configured: connected,
+		Modes:      []screenMode{screen},
 	}
 }
 
@@ -59,11 +55,15 @@ func screenReportOf(ctx context.Context, messages *clitext.Messages, kind string
 		return screenOf(messages, plugin, getenv), true, nil
 	}
 	if sign, isForge := forgeSignIn(kind); isForge {
-		connected, err := sign.Connected(ctx)
+		forgeHost, err := sign.DefaultHost()
 		if err != nil {
 			return screenReport{}, true, err
 		}
-		return forgeScreenOf(messages, sign, connected), true, nil
+		account, err := sign.Account(ctx, forgeHost)
+		if err != nil {
+			return screenReport{}, true, err
+		}
+		return forgeScreenOf(messages, sign, forgeHost, account.Connected), true, nil
 	}
 	if found {
 		return screenOf(messages, plugin, getenv), true, nil

@@ -2,8 +2,10 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -11,6 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
+
+const accountTimeout = 15 * time.Second
 
 var (
 	// ErrSignInConnectorMissing is returned when no connector of this build declares an interactive sign in with a host setting.
@@ -147,15 +151,44 @@ func (s SignInConnections) LoginCommand() []string {
 	return []string{s.Family(), verbAdd}
 }
 
-// Connected reports whether a connection serves the default host.
-func (s SignInConnections) Connected(ctx context.Context) (bool, error) {
-	forgeHost, err := s.DefaultHost()
-	if err != nil {
-		return false, err
-	}
+// ForgeAccount is the state of the account a sign in holds on one forge host.
+type ForgeAccount struct {
+	Connected   bool
+	Source      contracts.TokenSource
+	Credentials contracts.ForgeCredentials
+}
+
+// Account reports whether a connection on forgeHost holds a usable token, bounded by accountTimeout.
+func (s SignInConnections) Account(ctx context.Context, forgeHost contracts.ForgeHost) (ForgeAccount, error) {
 	connections, err := s.Connections(ctx)
 	if err != nil {
-		return false, err
+		return ForgeAccount{}, err
 	}
-	return slices.ContainsFunc(connections, func(connection connectors.ForgeConnection) bool { return connection.Host == forgeHost }), nil
+	bounded, cancel := context.WithTimeout(ctx, accountTimeout)
+	defer cancel()
+	return accountOf(bounded, connections, forgeHost)
+}
+
+func accountOf(ctx context.Context, connections []connectors.ForgeConnection, forgeHost contracts.ForgeHost) (ForgeAccount, error) {
+	connection, found := connectionOf(connections, forgeHost)
+	if !found {
+		return ForgeAccount{}, nil
+	}
+	token, err := connection.Credentials.Token(ctx, forgeHost)
+	if errors.Is(err, contracts.ErrForgeNotConnected) {
+		return ForgeAccount{}, nil
+	}
+	if err != nil {
+		return ForgeAccount{}, err
+	}
+	return ForgeAccount{Connected: true, Source: token.Source(), Credentials: connection.Credentials}, nil
+}
+
+func connectionOf(connections []connectors.ForgeConnection, forgeHost contracts.ForgeHost) (connectors.ForgeConnection, bool) {
+	for _, connection := range connections {
+		if connection.Host == forgeHost {
+			return connection, true
+		}
+	}
+	return connectors.ForgeConnection{}, false
 }

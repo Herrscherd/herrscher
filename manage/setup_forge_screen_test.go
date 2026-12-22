@@ -24,9 +24,18 @@ func forgeFixtureSignIn(t *testing.T) host.SignInConnections {
 	return sign
 }
 
+func defaultForgeHost(t *testing.T, sign host.SignInConnections) contracts.ForgeHost {
+	t.Helper()
+	forgeHost, err := sign.DefaultHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return forgeHost
+}
+
 func TestTheForgeScreenOffersTheDeviceModeWithItsLoginCommand(t *testing.T) {
 	sign := forgeFixtureSignIn(t)
-	report := forgeScreenOf(clitext.NewMessages(), sign, false)
+	report := forgeScreenOf(clitext.NewMessages(), sign, defaultForgeHost(t, sign), false)
 	if !report.Declared || len(report.Modes) != 1 {
 		t.Fatalf("report = %+v, want one declared device mode", report)
 	}
@@ -37,7 +46,7 @@ func TestTheForgeScreenOffersTheDeviceModeWithItsLoginCommand(t *testing.T) {
 }
 
 func TestTheForgeScreenShowsItsHostWithTheDefaultValue(t *testing.T) {
-	report := forgeScreenOf(clitext.NewMessages(), forgeFixtureSignIn(t), false)
+	report := forgeScreenOf(clitext.NewMessages(), forgeFixtureSignIn(t), defaultForgeHost(t, forgeFixtureSignIn(t)), false)
 	fields := report.Modes[0].Fields
 	if len(fields) != 1 || fields[0].Key != "host" || !fields[0].Set || fields[0].Value != "forge.example.test" {
 		t.Fatalf("fields = %+v, want the host set to forge.example.test", fields)
@@ -46,16 +55,16 @@ func TestTheForgeScreenShowsItsHostWithTheDefaultValue(t *testing.T) {
 
 func TestTheForgeScreenIsConfiguredOnlyWhenAConnectionExists(t *testing.T) {
 	sign := forgeFixtureSignIn(t)
-	if forgeScreenOf(clitext.NewMessages(), sign, false).Configured {
+	if forgeScreenOf(clitext.NewMessages(), sign, defaultForgeHost(t, sign), false).Configured {
 		t.Fatal("a forge without a connection is configured")
 	}
-	if !forgeScreenOf(clitext.NewMessages(), sign, true).Configured {
+	if !forgeScreenOf(clitext.NewMessages(), sign, defaultForgeHost(t, sign), true).Configured {
 		t.Fatal("a forge with a connection is not configured")
 	}
 }
 
 func TestTheForgeTitleFallsBackToItsFamilyWhenNoForgeIsBuilt(t *testing.T) {
-	if title := forgeScreenOf(clitext.NewMessages(), forgeFixtureSignIn(t), false).Title; title != "forgefix" {
+	if title := forgeScreenOf(clitext.NewMessages(), forgeFixtureSignIn(t), defaultForgeHost(t, forgeFixtureSignIn(t)), false).Title; title != "forgefix" {
 		t.Fatalf("Title = %q, want the family when no forge declares a name", title)
 	}
 }

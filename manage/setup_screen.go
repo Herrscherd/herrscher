@@ -60,7 +60,7 @@ func setupScreenCmd(ctx context.Context, messages *clitext.Messages, args []stri
 	}
 	report, found, err := screenReportOf(ctx, messages, args[0], envx.Getenv)
 	if err != nil {
-		errOut.Println(err)
+		errOut.Println(msgCaused(messages, clitext.SetupScreenUnreadable, nil, err))
 		return errwriter.Finish(1, out, errOut)
 	}
 	if !found {
@@ -131,12 +131,19 @@ func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *contracts.
 		out.Login = mod.loginCommand()
 	}
 	for index := range mode.Fields {
-		out.Fields = append(out.Fields, screenFieldOf(messages, mode, &mode.Fields[index], settings))
+		out.Fields = append(out.Fields, screenFieldOf(messages, mode, &mode.Fields[index], settingFor(&mode.Fields[index], settings)))
 	}
 	return out
 }
 
-func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field *contracts.SetupField, settings map[string]string) screenField {
+func settingFor(field *contracts.SetupField, settings map[string]string) string {
+	if field.Env == "" {
+		return ""
+	}
+	return settings[field.Env]
+}
+
+func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field *contracts.SetupField, value string) screenField {
 	out := screenField{
 		Key:         field.Key,
 		Env:         field.Env,
@@ -147,10 +154,10 @@ func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field 
 		Path:        field.Path,
 		Required:    field.Required,
 		Summary:     field.Summary,
-		Set:         field.Env != "" && settings[field.Env] != "",
+		Set:         value != "",
 	}
 	if out.Set {
-		out.Value = exposedValue(field.Env, field.Secret, settings[field.Env])
+		out.Value = exposedValue(field.Env, field.Secret, value)
 	}
 	return out
 }

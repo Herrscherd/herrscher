@@ -1,12 +1,14 @@
 package connectors
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
 const settingHost = "host"
@@ -333,4 +335,33 @@ func forgeHost(t *testing.T, text string) contracts.ForgeHost {
 		t.Fatal(err)
 	}
 	return host
+}
+
+type unreachableSecrets struct {
+	contracts.ConnectorSecrets
+	err error
+}
+
+func (s unreachableSecrets) Secret(context.Context, string) (contracts.ConnectorSecret, error) {
+	return contracts.ConnectorSecret{}, s.err
+}
+
+func TestAnUnreachableTokenServiceIsAnErrorNotAnAbsentConnection(t *testing.T) {
+	outage := errors.New("dial tcp: connection refused")
+	creds := boundForgeCredentials{host: testForgeHost(t), key: "access", secrets: unreachableSecrets{err: outage}}
+	_, err := creds.Token(t.Context(), testForgeHost(t))
+	if !errors.Is(err, outage) {
+		t.Fatalf("Token err = %v, want the outage itself so callers do not read it as a missing connection", err)
+	}
+	if errors.Is(err, contracts.ErrForgeNotConnected) {
+		t.Fatalf("Token err = %v, an outage must not be reported as ErrForgeNotConnected", err)
+	}
+}
+
+func TestARefusedTokenIsStillAnAbsentConnection(t *testing.T) {
+	refusal := errors.Join(oauthflow.ErrReconnect)
+	creds := boundForgeCredentials{host: testForgeHost(t), key: "access", secrets: unreachableSecrets{err: refusal}}
+	if _, err := creds.Token(t.Context(), testForgeHost(t)); !errors.Is(err, contracts.ErrForgeNotConnected) {
+		t.Fatalf("Token err = %v, want ErrForgeNotConnected for a refused token", err)
+	}
 }

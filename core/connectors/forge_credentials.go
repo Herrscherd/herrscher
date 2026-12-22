@@ -104,12 +104,21 @@ func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHo
 	}
 	secret, err := c.secrets.Secret(ctx, c.key)
 	if err != nil {
-		if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) {
+		if absentToken(err) {
 			return contracts.ForgeToken{}, errors.Join(contracts.ErrForgeNotConnected, err)
 		}
-		return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+		return contracts.ForgeToken{}, err
 	}
 	return contracts.NewForgeToken(secret.Reveal(), "", contracts.TokenSourceSaved)
+}
+
+func absentToken(err error) bool {
+	for _, absent := range []error{oauthflow.ErrReconnect, oauthflow.ErrNeedsSignIn, oauthflow.ErrNoTokens, contracts.ErrConnectorSecretMissing} {
+		if errors.Is(err, absent) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c boundForgeCredentials) Invalidate(context.Context, contracts.ForgeHost) {}

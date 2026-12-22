@@ -585,17 +585,17 @@ func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
 	})
 }
 
-func memoryKindAllowed(kind contracts.NodeKind) bool {
-	switch kind {
-	case contracts.KindOrganization, contracts.KindProject, contracts.KindRepo,
+func memoryKinds() []contracts.NodeKind {
+	return []contracts.NodeKind{
+		contracts.KindOrganization, contracts.KindProject, contracts.KindRepo,
 		contracts.KindServer, contracts.KindArchitecture, contracts.KindProduction,
 		contracts.KindSession, contracts.KindDecision, contracts.KindUser,
-		contracts.KindAgent, contracts.KindDomain:
-		return true
-	case contracts.KindTranscript, contracts.KindSkill:
-		return false
+		contracts.KindAgent, contracts.KindDomain,
 	}
-	return false
+}
+
+func memoryKindAllowed(kind contracts.NodeKind) bool {
+	return slices.Contains(memoryKinds(), kind)
 }
 
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, settings []contracts.Command) error {

@@ -12288,8 +12288,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches",
-    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}"
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches, LearnedSkills whether the agent may write its own skills",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}, learned skills {{.LearnedSkills}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -12315,6 +12315,11 @@
     "id": "cli.help.param.approve.defaults.subagents",
     "description": "Help of the parameter approve defaults --subagents",
     "other": "on or off: whether sessions may start sub-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.learned_skills",
+    "description": "Help of the parameter approve defaults --learned-skills",
+    "other": "on, off or default: whether the agent may write its own skills in new sessions; default leaves the choice to the orchestrator plugin, which keeps it off. Takes effect at the next session start"
   },
   {
     "id": "cli.help.param.approve.defaults.subscriptions",

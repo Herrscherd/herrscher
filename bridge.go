@@ -105,7 +105,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		provisionScope(ctx, mem, *project, *agent, log)
 	}
 	orch := buildOrchestrator(ctx, messages, hostMessages, mem, *session, *project, *agent,
-		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery, explicitProject: projectGoverned(*statePath, *project, log)}, log)
+		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery, explicitProject: projectGoverned(*statePath, *project, log), learnedSkills: learnedSkillsDefault(*statePath, log)}, log)
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
@@ -288,6 +288,15 @@ type learnConfig struct {
 	journal          string
 	consolidateEvery int
 	explicitProject  bool
+	learnedSkills    string
+}
+
+func learnedSkillsDefault(statePath string, log *slog.Logger) string {
+	value, err := host.LearnedSkillsDefault(statePath)
+	if err != nil {
+		log.Debug("learned-skills default unreadable, keeping the plugin default", "err", err)
+	}
+	return value
 }
 
 func projectGoverned(statePath, project string, log *slog.Logger) bool {
@@ -332,6 +341,7 @@ func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMess
 			return disabled(plugin.Manifest.Kind, err)
 		}
 		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery, learn.explicitProject)
+		host.ApplyLearnedSkillsDefault(&cfg, learn.learnedSkills)
 		orch, err := host.NewLocalOrchestrator(ctx, log, *plugin, cfg, mem)
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)

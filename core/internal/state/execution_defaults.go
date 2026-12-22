@@ -11,6 +11,10 @@ const (
 	MinApprovalWait = time.Minute
 	// MaxSessionCost is the largest default session cost cap the daemon accepts.
 	MaxSessionCost = 1000.0
+	// LearnedSkillsOn is the daemon-wide learned-skills value that lets the agent write its skills.
+	LearnedSkillsOn = "on"
+	// LearnedSkillsOff is the daemon-wide learned-skills value that keeps the agent from writing skills.
+	LearnedSkillsOff = "off"
 	// MaxDayCost is the largest daemon-wide spend cap over a rolling day the daemon accepts.
 	MaxDayCost = 10000.0
 )
@@ -23,6 +27,7 @@ type ExecutionDefaults struct {
 	DayCost       float64
 	Subagents     bool
 	Subscriptions bool
+	LearnedSkills string
 }
 
 // ExecutionDefaults returns the daemon-wide defaults as they stand now.
@@ -51,6 +56,7 @@ func (s *State) ChangeExecutionDefaults(change func(ExecutionDefaults) (Executio
 	s.DefaultDayCost = next.DayCost
 	s.SubagentsOff = !next.Subagents
 	s.SubscriptionsOff = !next.Subscriptions
+	s.LearnedSkills = next.LearnedSkills
 	err = s.saveOrRevertLocked(func() {
 		s.restoreExecutionDefaults(previous)
 	})
@@ -72,6 +78,7 @@ type storedDefaults struct {
 	timeout, mode                  string
 	sessionCost, dayCost           float64
 	subagentsOff, subscriptionsOff bool
+	learnedSkills                  string
 }
 
 func (s *State) storedExecutionDefaults() storedDefaults {
@@ -82,6 +89,7 @@ func (s *State) storedExecutionDefaults() storedDefaults {
 		dayCost:          s.DefaultDayCost,
 		subagentsOff:     s.SubagentsOff,
 		subscriptionsOff: s.SubscriptionsOff,
+		learnedSkills:    s.LearnedSkills,
 	}
 }
 
@@ -92,6 +100,7 @@ func (s *State) restoreExecutionDefaults(previous storedDefaults) {
 	s.DefaultDayCost = previous.dayCost
 	s.SubagentsOff = previous.subagentsOff
 	s.SubscriptionsOff = previous.subscriptionsOff
+	s.LearnedSkills = previous.learnedSkills
 }
 
 func (s *State) executionDefaultsLocked() ExecutionDefaults {
@@ -102,6 +111,7 @@ func (s *State) executionDefaultsLocked() ExecutionDefaults {
 		DayCost:       s.DefaultDayCost,
 		Subagents:     !s.SubagentsOff,
 		Subscriptions: !s.SubscriptionsOff,
+		LearnedSkills: s.LearnedSkills,
 	}
 }
 
@@ -110,6 +120,7 @@ func (s *State) revalidateExecutionDefaults() {
 	s.revalidateApprovalTimeout()
 	s.revalidateSessionCost()
 	s.revalidateDayCost()
+	s.revalidateLearnedSkills()
 }
 
 func (s *State) revalidateMode() {
@@ -157,4 +168,13 @@ func (s *State) revalidateDayCost() {
 	}
 	s.logger().Warn("stored default day cost is out of bounds, clamped to the accepted range", "cost", s.DefaultDayCost, "clamped", bounded, "max", MaxDayCost)
 	s.DefaultDayCost = bounded
+}
+
+func (s *State) revalidateLearnedSkills() {
+	switch s.LearnedSkills {
+	case "", LearnedSkillsOn, LearnedSkillsOff:
+		return
+	}
+	s.logger().Warn("stored learned-skills default is unknown, falling back to the plugin default", "value", s.LearnedSkills)
+	s.LearnedSkills = ""
 }

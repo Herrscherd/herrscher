@@ -65,3 +65,61 @@ func TestProjectGovernedReadsMembershipFromTheStateFile(t *testing.T) {
 		t.Fatalf("without a state file = %v, %v; want false, nil", none, err)
 	}
 }
+
+func TestLearnedSkillsDaemonDefaultFillsOnlyAnUnsetPlugin(t *testing.T) {
+	cases := []struct {
+		name   string
+		env    string
+		daemon string
+		want   string
+	}{
+		{name: "daemon on enables", daemon: state.LearnedSkillsOn, want: "true"},
+		{name: "daemon off disables", daemon: state.LearnedSkillsOff, want: "false"},
+		{name: "no daemon default keeps the plugin default", want: ""},
+		{name: "explicit env false beats daemon on", env: "false", daemon: state.LearnedSkillsOn, want: "false"},
+		{name: "explicit env true beats daemon off", env: "true", daemon: state.LearnedSkillsOff, want: "true"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := contracts.PluginConfig{Settings: map[string]string{}}
+			if tc.env != "" {
+				cfg.Settings["learned-skills"] = tc.env
+			}
+			ApplyLearnedSkillsDefault(&cfg, tc.daemon)
+			if got := cfg.Get("learned-skills"); got != tc.want {
+				t.Fatalf("learned-skills = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLearnedSkillsDefaultIsReadFromTheStateFileForASessionWithoutAnAgent(t *testing.T) {
+	path := governedStateFile(t)
+	store, err := state.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
+		current.LearnedSkills = state.LearnedSkillsOn
+		return current, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	daemon, err := LearnedSkillsDefault(path)
+	if err != nil || daemon != state.LearnedSkillsOn {
+		t.Fatalf("daemon default = %q, %v; want on, nil", daemon, err)
+	}
+	cfg := contracts.PluginConfig{Settings: map[string]string{}}
+	ApplyOrchestratorScope(&cfg, "sess", "", "", "", "", 0, false)
+	ApplyLearnedSkillsDefault(&cfg, daemon)
+	if got := cfg.Get("learned-skills"); got != "true" {
+		t.Fatalf("a session without agent gets learned-skills %q, want true", got)
+	}
+}
+
+func TestLearnedSkillsDefaultWithoutAStateFileIsEmpty(t *testing.T) {
+	daemon, err := LearnedSkillsDefault("")
+	if err != nil || daemon != "" {
+		t.Fatalf("daemon default = %q, %v; want empty, nil", daemon, err)
+	}
+}

@@ -56,7 +56,7 @@ func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve defaults --json: %v", err)
 	}
-	want := `{"wait":"5m0s","mode":"ask","session_cost":12.5,"day_cost":40,"subagents":true,"subscriptions":true,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
+	want := `{"wait":"5m0s","mode":"ask","session_cost":12.5,"day_cost":40,"subagents":true,"subscriptions":true,"learned_skills":"default","wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
 	if out != want {
 		t.Fatalf("answered %q, want %q", out, want)
 	}
@@ -198,5 +198,34 @@ func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
 	}
 	if bridgeDeskBound() >= BridgeApprovalWait() || hookDeskBound() >= HookAnswerWait() {
 		t.Fatalf("a desk bound must stay below its answer wait: bridge %v of %v, hook %v of %v", bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), HookAnswerWait())
+	}
+}
+
+func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "on"})); err != nil {
+		t.Fatalf("approve defaults --learned-skills on: %v", err)
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != state.LearnedSkillsOn {
+		t.Fatalf("learned skills = %q, want %q", got, state.LearnedSkillsOn)
+	}
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "default"})); err != nil {
+		t.Fatalf("approve defaults --learned-skills default: %v", err)
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != "" {
+		t.Fatalf("learned skills = %q after default, want the plugin default", got)
+	}
+}
+
+func TestApproveDefaultsRefusesAnUnknownLearnedSkillsValueWithoutChangingIt(t *testing.T) {
+	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "on"})); err != nil {
+		t.Fatalf("approve defaults --learned-skills on: %v", err)
+	}
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--learned-skills", "maybe"})); err == nil {
+		t.Fatal("approve defaults --learned-skills maybe was accepted")
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != state.LearnedSkillsOn {
+		t.Fatalf("learned skills = %q after a refused value, want %q", got, state.LearnedSkillsOn)
 	}
 }

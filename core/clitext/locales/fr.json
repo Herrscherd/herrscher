@@ -12288,8 +12288,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs",
-    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}"
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs, LearnedSkills l'écriture de skills par l'agent",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}, skills appris {{.LearnedSkills}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -12315,6 +12315,11 @@
     "id": "cli.help.param.approve.defaults.subagents",
     "description": "Aide du paramètre approve defaults --subagents",
     "other": "on ou off : si les sessions peuvent lancer des sous-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.learned_skills",
+    "description": "Aide du paramètre approve defaults --learned-skills",
+    "other": "on, off ou default : autorise ou non l'agent à écrire ses propres skills dans les nouvelles sessions ; default laisse le choix au plugin d'orchestration, qui le garde désactivé. Prend effet au prochain démarrage de session"
   },
   {
     "id": "cli.help.param.approve.defaults.subscriptions",

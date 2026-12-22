@@ -162,3 +162,42 @@ func TestAHandEditedOutOfBoundsWaitAndCostAreClampedWithAWarning(t *testing.T) {
 		}
 	}
 }
+
+func TestALearnedSkillsDefaultSurvivesAReload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+		current.LearnedSkills = LearnedSkillsOff
+		return current, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.ExecutionDefaults().LearnedSkills; got != LearnedSkillsOff {
+		t.Fatalf("after a reload learned skills = %q, want %q", got, LearnedSkillsOff)
+	}
+}
+
+func TestAnUnknownStoredLearnedSkillsFallsBackToThePluginDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, []byte(`{"learnedSkills":"maybe"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	st, err := LoadState(path, Logger(slog.New(slog.NewTextHandler(&logged, nil))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.ExecutionDefaults().LearnedSkills; got != "" {
+		t.Fatalf("learned skills = %q, want the plugin default", got)
+	}
+	if !strings.Contains(logged.String(), "learned-skills") {
+		t.Fatalf("the daemon log does not warn about learned-skills: %q", logged.String())
+	}
+}

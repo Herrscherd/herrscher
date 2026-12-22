@@ -193,7 +193,7 @@ func describeInjected(parts []contracts.InjectedPart) string {
 		if part.Items != nil {
 			items = strconv.Itoa(*part.Items)
 		}
-		described = append(described, fmt.Sprintf("%s tokens=%d items=%s", part.Part, part.Tokens, items))
+		described = append(described, fmt.Sprintf("%s tokens=%d items=%s keys=%v", part.Part, part.Tokens, items, part.Keys))
 	}
 	return "[" + strings.Join(described, "; ") + "]"
 }

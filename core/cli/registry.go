@@ -86,18 +86,6 @@ func (r *Registry) MarkSecret(path []string, names ...string) {
 	r.secrets = markParams(r.secrets, path, names)
 }
 
-// MarkCredentialURL declares the params of the command at path whose URL values a rendering shows without their
-// user and password, the rest of the URL staying as it is.
-func (r *Registry) MarkCredentialURL(path []string, names ...string) {
-	r.credentials = markParams(r.credentials, path, names)
-}
-
-// MarkCommand declares the params of the command at path whose value is a command line: a rendering shows it with its
-// secret forms masked, as RedactCommand masks them.
-func (r *Registry) MarkCommand(path []string, names ...string) {
-	r.commands = markParams(r.commands, path, names)
-}
-
 func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
 	if table == nil {
 		table = make(map[string]map[string]bool)
@@ -696,9 +684,19 @@ func (r *Registry) checkHelpText(texts clitext.HostTexts, path []string, key cli
 	return nil
 }
 
+func (r *Registry) mountedHelpKey(path []string, declared string) (clitext.Key, error) {
+	if declared == "" {
+		return clitext.CommandHelpKey(path), nil
+	}
+	return r.helpKey(path, declared)
+}
+
 func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts.Cmd) (string, error) {
 	if _, mounted := r.Index().Mounted(cmd.Path); mounted {
-		key := mountedHelpKey(cmd.Path, cmd.Help)
+		key, err := r.mountedHelpKey(cmd.Path, cmd.Help)
+		if err != nil {
+			return "", err
+		}
 		return translator.Render(key, r.helpParams[key])
 	}
 	return r.helpText(translator, cmd.Path, cmd.Help)

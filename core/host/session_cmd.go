@@ -51,8 +51,6 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionScrollbackVerb(store.Log(), partDir, lang))
 		verbs.Add(sessionFollowVerb(store, sessions))
 		verbs.Add(sessionUnfollowVerb(store, sessions))
-		verbs.Add(sessionInterruptVerb(cliMessages, lang, sessions))
-		verbs.Add(sessionCompactVerb(cliMessages, lang, store, sessions))
 		verbs.Add(sessionContextVerb(store, sessions))
 		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
 		if err := verbs.AddTo(reg); err != nil {
@@ -265,31 +263,21 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 		})
 }
 
-func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "interrupt").
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionInterrupt).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			if !sessions.Interrupt(input.Get(paramName)) {
-				return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
-			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
-		})
+func sessionInterruptVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name("interrupt"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		if !sessions.Interrupt(input.Get(paramName)) {
+			return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
+		}
+		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
+	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 const verbCompact = "compact"
 
-func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbCompact).Bound(historyCallTimeout+compactionCallTimeout).
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionCompact).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Param("instruction", clitext.CmdParamSessionCompactInstruction, false).
-		Param("origin", clitext.CmdParamSessionSendOrigin, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(compactSession(ctx, cliMessages, lang(), store, sessions, in))
-		})
+func sessionCompactVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
+	return contracts.Leaf(name(verbCompact), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		return cli.Data(compactSession(ctx, cliMessages, lang(), store, sessions, in))
+	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
 }
 
 func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {

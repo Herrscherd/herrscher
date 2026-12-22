@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -306,7 +308,7 @@ func unreadCount(relay relayedEvent) int {
 	if relay.lost > 0 {
 		return relay.lost
 	}
-	if relay.released || relay.notice != nil || relay.event.Notice != nil {
+	if relay.released || relay.notice != nil || displaysOrApplies(relay.event) {
 		return 1
 	}
 	return 0
@@ -338,7 +340,8 @@ func (d *sessionDriver) emitReports(ctx context.Context, reports []report) []rep
 	var refused []report
 	var flights sync.WaitGroup
 	var started []*flight
-	for index, members := range batches {
+	for _, index := range slices.Sorted(maps.Keys(batches)) {
+		members := batches[index]
 		if !d.beginEmit(index) {
 			for _, member := range members {
 				refused = append(refused, reports[member])
@@ -394,7 +397,7 @@ func (d *sessionDriver) logUnfinished(started []*flight) {
 	defer d.held.mu.Unlock()
 	for _, flying := range started {
 		if flying.remaining > 0 {
-			d.noticeLog.Warn("reports not taken by the gateway in time, not retried", keySession, d.name, "gateway", flying.gateway.Gateway.Manifest().Kind, "count", flying.remaining)
+			d.noticeLog.Warn("reports not confirmed by the gateway within the delay, not retried", keySession, d.name, "gateway", flying.gateway.Gateway.Manifest().Kind, "count", flying.remaining)
 		}
 	}
 }

@@ -241,7 +241,7 @@ func TestAStalledStopLogsTheTimeoutAndAfterwardsEmitsNothingMore(t *testing.T) {
 	case <-time.After(flightGuard):
 		t.Fatal("stop did not return within 2.5s with a gateway that never takes the report")
 	}
-	if !strings.Contains(logs.String(), "not taken by the gateway in time") {
+	if !strings.Contains(logs.String(), "not confirmed by the gateway within the delay") {
 		t.Fatalf("logs = %q, want the stalled report to be logged", logs.String())
 	}
 	before := gateway.calls.Load()

@@ -461,8 +461,8 @@ func TestTheStopCountsEachCutNoticeExactlyOnce(t *testing.T) {
 	close(awaitDeadline(t, requests))
 	stop()
 	driver.stopHeld(t.Context())
-	if total := sumLossCounts(gateway); total != 2 {
-		t.Fatalf("two notices were cut at their deadline, the gateway was told %d lost, want 2 counted once", total)
+	if want := cap(driver.relays) + 2; sumLossCounts(gateway) != want {
+		t.Fatalf("the relay queue and two notices were cut at the stop, the gateway was told %d lost, want %d counted once", sumLossCounts(gateway), want)
 	}
 }
 

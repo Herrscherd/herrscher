@@ -51,6 +51,8 @@ func (g *gatedRecordingGateway) peakConcurrency() int {
 	return g.peak
 }
 
+const firstGateway = 0
+
 func openGate() chan struct{} {
 	gate := make(chan struct{})
 	close(gate)
@@ -72,21 +74,21 @@ func awaitWithin(t *testing.T, condition func() bool) {
 	}
 }
 
-func awaitInFlight(t *testing.T, driver *sessionDriver, index int) {
+func awaitInFlight(t *testing.T, driver *sessionDriver) {
 	t.Helper()
 	awaitWithin(t, func() bool {
 		driver.held.mu.Lock()
 		defer driver.held.mu.Unlock()
-		return driver.held.inFlight[index]
+		return driver.held.inFlight[firstGateway]
 	})
 }
 
-func awaitIdle(t *testing.T, driver *sessionDriver, index int) {
+func awaitIdle(t *testing.T, driver *sessionDriver) {
 	t.Helper()
 	awaitWithin(t, func() bool {
 		driver.held.mu.Lock()
 		defer driver.held.mu.Unlock()
-		return !driver.held.inFlight[index]
+		return !driver.held.inFlight[firstGateway]
 	})
 }
 
@@ -94,7 +96,7 @@ func TestLossesCountedWhileAGatewayIsBusyAreAnnouncedAsOneTotal(t *testing.T) {
 	gateway := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: gateway})
 	go driver.emitLoss(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, 1)
-	awaitInFlight(t, driver, 0)
+	awaitInFlight(t, driver)
 
 	fillNoticeQueue(driver)
 	for range 3 {
@@ -102,7 +104,7 @@ func TestLossesCountedWhileAGatewayIsBusyAreAnnouncedAsOneTotal(t *testing.T) {
 	}
 	driver.flushUndelivered(t.Context())
 	close(gateway.gate)
-	awaitIdle(t, driver, 0)
+	awaitIdle(t, driver)
 	driver.flushUndelivered(t.Context())
 	driver.flushUndelivered(t.Context())
 
@@ -119,9 +121,10 @@ func TestABusyGatewayDoesNotDelayAHealthyOneOutsideTheStop(t *testing.T) {
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
-	fillNoticeQueue(driver)
-	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
-
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked})
+	go driver.flushUndelivered(t.Context())
+	awaitInFlight(t, driver)
+	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy})
 	go driver.flushUndelivered(t.Context())
 	awaitWithin(t, func() bool { return len(healthy.undeliveredCounts()) == 1 })
 	if got := healthy.undeliveredCounts(); !slices.Equal(got, []int{1}) {
@@ -134,8 +137,10 @@ func TestABusyGatewayDoesNotDelayAHealthyOneAtTheStop(t *testing.T) {
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
-	fillNoticeQueue(driver)
-	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked})
+	go driver.flushUndelivered(t.Context())
+	awaitInFlight(t, driver)
+	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy})
 
 	returned := make(chan struct{})
 	go func() {
@@ -160,7 +165,7 @@ func TestAStopLogsAGatewayStillBusyWithItsCountOnce(t *testing.T) {
 	driver := gatedDriver(contracts.GatewaySet{Gateway: gateway})
 	driver.noticeLog = slog.New(slog.NewTextHandler(&logs, nil))
 	go driver.emitLoss(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, 1)
-	awaitInFlight(t, driver, 0)
+	awaitInFlight(t, driver)
 
 	fillNoticeQueue(driver)
 	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)

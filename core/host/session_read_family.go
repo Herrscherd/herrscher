@@ -48,7 +48,7 @@ func sessionInfoLeaf(name contracts.Name, src sessionReadSource) contracts.LeafN
 		defer cancel()
 		b, err := json.Marshal(sessionInfos(budgeted, src.store, src.partDir, src.folds, src.branches, src.sessions.compaction, modelTermsFor(src.models)))
 		return contracts.DataResult(string(b)), err
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Announced(false)
 }
 
 func sessionOverviewLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
@@ -57,7 +57,7 @@ func sessionOverviewLeaf(name contracts.Name, src sessionReadSource) contracts.L
 		defer cancel()
 		b, err := json.Marshal(src.overview.overviews(budgeted))
 		return contracts.DataResult(string(b)), err
-	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll())
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Announced(false)
 }
 
 func sessionScrollbackLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
@@ -65,20 +65,20 @@ func sessionScrollbackLeaf(name contracts.Name, src sessionReadSource) contracts
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		b, err := json.Marshal(cliScrollback(log, src.partDir, in.Get(paramName), clitext.CallerLanguage(ctx, src.lang)))
 		return contracts.DataResult(string(b)), err
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).Announced(false).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func sessionContextLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return cli.Data(sizeSessionContext(ctx, src.store, src.sessions, in.Get(paramName)))
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).Announced(false).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func sessionAccountsLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(listSessionAccounts(src.sessions.messages, src.cliMessages, src.lang(), src.store, input.Get(paramName)))
-	}).Role(contracts.RoleOperator).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).SessionParam(paramName).Announced(false).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }

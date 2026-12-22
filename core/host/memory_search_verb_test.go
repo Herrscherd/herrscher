@@ -19,7 +19,7 @@ func TestMemorySearchVerbReturnsFormattedHits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"memory", "search", "--text", "decision"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"memory", "search", "--text", "decision"}))
 	if err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
@@ -35,14 +35,14 @@ func TestMemorySearchVerbRawFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := reg.Dispatch(context.Background(), []string{"memory", "search", "--text", "x", "--raw"}); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"memory", "search", "--text", "x", "--raw"}); err != nil {
 		t.Fatalf("dispatch with --raw: %v", err)
 	}
 	if !mem.lastQuery.IncludeRaw {
 		t.Errorf("IncludeRaw = false, want true when --raw is set")
 	}
 
-	if _, err := reg.Dispatch(context.Background(), []string{"memory", "search", "--text", "x"}); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"memory", "search", "--text", "x"}); err != nil {
 		t.Fatalf("dispatch without --raw: %v", err)
 	}
 	if mem.lastQuery.IncludeRaw {

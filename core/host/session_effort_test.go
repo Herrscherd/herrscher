@@ -10,18 +10,19 @@ import (
 )
 
 func effortPlugins() []contracts.Plugin {
-	return []contracts.Plugin{{Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend, Models: []contracts.ModelSpec{
-		{ID: "a-thinks", Label: "thinks", Arg: "at", Efforts: []string{"low", "high"}, Route: contracts.RouteNative},
-		{ID: "a-plain", Label: "plain", Arg: "ap", Route: contracts.RouteNative},
-	}}}}
+	return []contracts.Plugin{servingPlugin(
+		"alpha",
+		contracts.ModelSpec{ID: "a-thinks", Label: "thinks", Arg: "at", Efforts: []string{"low", "high"}, Route: contracts.RouteNative},
+		contracts.ModelSpec{ID: "a-plain", Label: "plain", Arg: "ap", Route: contracts.RouteNative},
+	)}
 }
 
 func TestEffortMustBeOneTheModelOffers(t *testing.T) {
 	plugins := effortPlugins()
-	if err := validateEffortWith(plugins, contracts.PolicyAll, Sources{}, "alpha", "a-thinks", "high"); err != nil {
+	if err := validateEffortWith(plugins, contracts.PolicyAll, servedSources(t, effortPlugins()), "alpha", "a-thinks", "high"); err != nil {
 		t.Fatalf("an offered effort must pass: %v", err)
 	}
-	err := validateEffortWith(plugins, contracts.PolicyAll, Sources{}, "alpha", "a-thinks", "max")
+	err := validateEffortWith(plugins, contracts.PolicyAll, servedSources(t, effortPlugins()), "alpha", "a-thinks", "max")
 	var unsupported *unsupportedEffortError
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("an effort the model does not offer must be refused, got %v", err)
@@ -32,7 +33,7 @@ func TestEffortMustBeOneTheModelOffers(t *testing.T) {
 }
 
 func TestEffortRefusedOnAModelWithNoEffortLevel(t *testing.T) {
-	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, Sources{}, "alpha", "a-plain", "low")
+	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, servedSources(t, effortPlugins()), "alpha", "a-plain", "low")
 	var unsupported *unsupportedEffortError
 	if !errors.As(err, &unsupported) || len(unsupported.Offered) != 0 {
 		t.Fatalf("a model with no efforts must refuse --effort, got %v", err)
@@ -40,7 +41,7 @@ func TestEffortRefusedOnAModelWithNoEffortLevel(t *testing.T) {
 }
 
 func TestEffortNeedsAModelToBeChecked(t *testing.T) {
-	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, Sources{}, "", "", "high")
+	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, servedSources(t, effortPlugins()), "", "", "high")
 	var needs *effortNeedsModelError
 	if !errors.As(err, &needs) {
 		t.Fatalf("an effort with no model must be refused, got %v", err)
@@ -48,7 +49,7 @@ func TestEffortNeedsAModelToBeChecked(t *testing.T) {
 }
 
 func TestEffortRefusedWhenTheCommandAlreadySetsOne(t *testing.T) {
-	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, Sources{}, "tool --effort low", "a-thinks", "high")
+	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, servedSources(t, effortPlugins()), "tool --effort low", "a-thinks", "high")
 	var set *effortAlreadySetError
 	if !errors.As(err, &set) {
 		t.Fatalf("an effort on a command that already sets one must be refused, got %v", err)

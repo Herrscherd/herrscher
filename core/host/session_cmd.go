@@ -49,7 +49,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 	}
 	{
 		var verbs cli.Declared
-		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
+		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
 		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
@@ -60,10 +60,6 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		verbs.Add(sessionUnfollowVerb(store, sessions))
 		verbs.Add(sessionInterruptVerb(cliMessages, lang, sessions))
 		verbs.Add(sessionCompactVerb(cliMessages, lang, store, sessions))
-		verbs.Add(sessionSetCompactVerb(sessions.messages, store))
-		verbs.Add(sessionSetAccountVerb(sessions.messages, cliMessages, lang, store))
-		verbs.Add(sessionLangVerb(cliMessages, store, lang))
-		verbs.Add(sessionTitleVerb(cliMessages, store, lang))
 		if err := verbs.AddTo(reg); err != nil {
 			return nil, err
 		}
@@ -89,7 +85,7 @@ func localUsageLedger(partDir string, store *state.State, messages *hostMessages
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
-func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) (contracts.Cmd, error) {
+func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbSeed).Bound(seedLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeed).
@@ -100,11 +96,11 @@ func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, 
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 			defer cancel()
-			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, ledger))
+			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger))
 		})
 }
 
-func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, ledger usageLedger) (string, error) {
+func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (string, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
@@ -117,6 +113,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	runtime := oneShotSeedRuntimeFrom(ctx, messages, cliMessages, newOneShot)
 	runtime.timeout = timeout
 	if runtime.localRun {
+		runtime.models = models
 		runtime.warnings = ledger.warnings
 		runtime.recordUsage = ledger.oneShotRecorder(runtime)
 	}
@@ -320,23 +317,20 @@ func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name
 	return replyText(cliMessages, lang).Text(key, clitext.Params{clitext.ParamName: name})
 }
 
-func sessionSetCompactVerb(messages *hostMessages, store *state.State) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "set-compact").
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionSetCompact).
+func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessages, store *state.State) contracts.LeafNode {
+	return contracts.Leaf(name("set-compact"), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		target := input.Get(paramName)
+		ok, err := applyCompactPercent(messages, store, target, input.Get("percent"))
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		if !ok {
+			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: target}
+		}
+		return contracts.Result{}, nil
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Param("percent", clitext.CmdParamSessionSetCompactPercent, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			name := input.Get(paramName)
-			ok, err := applyCompactPercent(messages, store, name, input.Get("percent"))
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
-			}
-			return contracts.Result{}, nil
-		})
+		Param("percent", clitext.CmdParamSessionSetCompactPercent, false)
 }
 
 func applyCompactPercent(messages *hostMessages, store *state.State, name, raw string) (bool, error) {
@@ -353,15 +347,12 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 	return store.SetCompactPercent(name, &percent)
 }
 
-func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "lang").
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionLang).
+func sessionLangLeaf(name func(string) contracts.Name, cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
+	return contracts.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(setSessionLang(cliMessages, store, operator(), input.Get(paramName), input.Get(paramLang)))
+	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Param(paramLang, clitext.CmdParamSessionLangLang, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setSessionLang(cliMessages, store, operator(), input.Get(paramName), input.Get(paramLang)))
-		})
+		Param(paramLang, clitext.CmdParamSessionLangLang, true)
 }
 
 func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {

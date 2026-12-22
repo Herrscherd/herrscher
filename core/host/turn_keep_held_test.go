@@ -229,6 +229,10 @@ func TestParkingAfterStartArmsDayRelief(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitParked(t, d)
+	deadline := time.Now().Add(10 * time.Second)
+	for armed.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
 	if got := armed.Load(); got != 1 {
 		t.Fatalf("day relief armed %d times by a parked turn, want 1", got)
 	}

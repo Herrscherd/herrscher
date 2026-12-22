@@ -1409,7 +1409,8 @@
   {
     "id": "cli.session.archive_kept",
     "description": "Note ajoutée à la confirmation d'archivage quand des tours sont gardés, Count est leur nombre",
-    "other": "{{.Count}} tour(s) gardé(s) seront renvoyés au désarchivage, si le plafond le permet."
+    "one": "1 tour gardé sera renvoyé au désarchivage, si le plafond le permet.",
+    "other": "{{.Count}} tours gardés seront renvoyés au désarchivage, si le plafond le permet."
   },
   {
     "id": "cli.session.renamed",

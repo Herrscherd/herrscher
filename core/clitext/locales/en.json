@@ -1409,7 +1409,8 @@
   {
     "id": "cli.session.archive_kept",
     "description": "Note added to the archive confirmation when turns are kept, Count is their number",
-    "other": "{{.Count}} kept turn(s) will be resent when the session is unarchived, if the ceiling allows it."
+    "one": "1 kept turn will be resent when the session is unarchived, if the ceiling allows it.",
+    "other": "{{.Count}} kept turns will be resent when the session is unarchived, if the ceiling allows it."
   },
   {
     "id": "cli.session.renamed",

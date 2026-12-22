@@ -4235,11 +4235,7 @@
     "description": "Error of a host command given to an agent: a handoff on another machine",
     "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
-  {
-    "id": "cli.host.fault.handoff_no_create",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no create)",
-    "other": "session create is not registered, so session handoff has nothing to create the new session with"
-  },
+
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",
@@ -9484,6 +9480,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
+  },
+  {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "only the operator runs this operation, never a session, not even with the operator's approval"
   },
   {
     "id": "cli.host.fault.unknown_effect",

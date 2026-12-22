@@ -452,8 +452,8 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tnot_session_arg=%t\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
-		key, seedLocal, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg, notASessionArgs()[key],
+	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, seedLocal, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
 }
 

@@ -358,10 +358,8 @@ func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 	if !ok {
 		return nil, contracts.Input{}, false
 	}
-	input, err := r.parse(cmd, rest)
-	if err != nil {
-		return cmd.Path, contracts.Input{}, true
-	}
+	input, parseErr := r.parse(cmd, rest)
+	_ = parseErr
 	return cmd.Path, input, true
 }
 
@@ -496,7 +494,16 @@ func flagParam(cmd contracts.Cmd, typed string) (string, contracts.Param, bool) 
 }
 
 func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
+	input, err := r.parseTokens(cmd, rest)
+	if err != nil {
+		return input, err
+	}
+	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+}
+
+func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
 	input := contracts.Input{Args: make(map[string]string)}
+	var first error
 	for index := 0; index < len(rest); index++ {
 		tok := rest[index]
 		switch {
@@ -507,12 +514,32 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 		default:
 			consumed, err := r.parseFlag(cmd, rest, index, input)
 			if err != nil {
-				return input, err
+				if first == nil {
+					first = err
+				}
+				index += valueOfRejectedFlag(rest, index)
+				continue
 			}
 			index += consumed
 		}
 	}
-	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+	return input, first
+}
+
+func (r *Registry) rejects(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
+	}
+	_, err := r.parseTokens(cmd, rest)
+	return err != nil
+}
+
+func valueOfRejectedFlag(rest []string, index int) int {
+	if strings.Contains(rest[index], "=") || index+1 >= len(rest) || strings.HasPrefix(rest[index+1], "--") {
+		return 0
+	}
+	return 1
 }
 
 func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input contracts.Input) (int, error) {

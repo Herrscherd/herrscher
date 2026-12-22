@@ -41,8 +41,9 @@ func (config sessionMCPConfig) into(env map[string]string) map[string]string {
 	return withPath
 }
 
-func seedKind(models *ModelDiscovery, sess state.Session) (string, error) {
+func seedKind(ctx context.Context, models *ModelDiscovery, sess state.Session) (string, error) {
 	plugins := contracts.Default.Backends()
+	models.ensureListedFor(ctx, plugins, sess.ModelID)
 	desired, _, err := chooseVendor(sess.Vendor, sess.Cmd, sess.ModelID, plugins, models)
 	if err != nil || desired != "" {
 		return desired, err

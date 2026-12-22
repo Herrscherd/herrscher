@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -88,15 +87,6 @@ func UpstreamOf(kind string) (contracts.UpstreamDeclaration, bool) {
 		return contracts.UpstreamDeclaration{}, false
 	}
 	return decl.Upstream, true
-}
-
-// ContextWindow returns the context window the backend of the given kind declares, whatever the case of kind.
-func ContextWindow(kind string) (int, bool) {
-	decl, ok := Of(strings.ToLower(kind))
-	if !ok || decl.ContextWindow == 0 {
-		return 0, false
-	}
-	return decl.ContextWindow, true
 }
 
 // ApprovalAliases returns the names the backends declare for a tool in the approval rules, deduplicated.

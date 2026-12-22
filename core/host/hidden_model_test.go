@@ -12,14 +12,10 @@ import (
 )
 
 func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	for _, plugin := range pluginsWithRetiredModel() {
-		contracts.Default.Register(plugin)
-	}
+	registerPlugins(t, pluginsWithRetiredModel())
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	statePath := filepath.Join(t.TempDir(), "state.json")
+	listedModelsAt(t, statePath, pluginsWithRetiredModel())
 	list := modelsVerb(t, "list")
 
 	plain, err := cli.Plain(list.Run(context.Background(), contracts.Input{JSON: true, Args: map[string]string{"state": statePath}}))
@@ -42,7 +38,7 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 func TestHiddenModelFromEnvResolvesWithWarningAndNeverSwitches(t *testing.T) {
 	logs := captureDefaultLog(t)
 	t.Setenv(envModelsHidden, "a-visible")
-	models := ModelDiscoveryFor(NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := listedModels(t, pluginsWithRetiredModel())
 
 	vendor, entry, err := chooseVendor("", "", "a-visible", pluginsWithRetiredModel(), models)
 	if err != nil {

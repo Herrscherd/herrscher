@@ -10,15 +10,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionTitleVerb(cliMessages *clitext.Messages, store *state.State, operator languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "set-title").
-		Access(nsSession, contracts.LevelWrite).
-		Help(clitext.CmdHelpSessionSetTitle).
+func sessionTitleLeaf(name func(string) contracts.Name, cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
+	return contracts.Leaf(name("set-title"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		return cli.Data(setSessionTitle(cliMessages, store, operator(), input.Get(paramName), input.Get(paramTitle)))
+	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
-		Param(paramTitle, clitext.CmdParamSessionSetTitleTitle, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(setSessionTitle(cliMessages, store, operator(), input.Get(paramName), input.Get(paramTitle)))
-		})
+		Param(paramTitle, clitext.CmdParamSessionSetTitleTitle, true)
 }
 
 func setSessionTitle(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {

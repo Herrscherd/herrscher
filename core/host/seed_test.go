@@ -25,7 +25,11 @@ import (
 )
 
 func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, nil, newLimitsCache(), "", sessionMCPConfig{}, nil)
+	return newSeedBackendOn(ctx, messages, sess, keys, nil)
+}
+
+func newSeedBackendOn(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery) (contracts.Backend, error) {
+	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{}, nil)
 }
 
 func vendorPrecedencePlugins() []contracts.Plugin {
@@ -264,12 +268,12 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "")
 
 	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}
-	_, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil)
+	_, err := newSeedBackendOn(context.Background(), newHostMessages(), sess, nil, listedModels(t, contracts.Default.Backends()))
 	if err == nil {
 		t.Fatal("newSeedBackend succeeded with a gateway-route model and no gateway credentials; want fail-closed error")
 	}
 	if !strings.Contains(err.Error(), "gateway") {
-		t.Fatalf("error does not indicate the gateway credential path was reached: %v", err)
+		t.Fatalf("error does not name the gateway model that cannot be reached: %v", err)
 	}
 
 	cmdOnly := state.Session{Vendor: backendfixture.Kind}
@@ -463,7 +467,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 		settings = cfg.Settings
 		return seedBackend{}, nil
 	})
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys); err != nil {
+	if _, err := newSeedBackendOn(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys, listedModels(t, contracts.Default.Backends())); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	for name, value := range contracts.ParseEnvSetting(settings["env"]) {

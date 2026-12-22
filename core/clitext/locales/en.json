@@ -3365,9 +3365,9 @@
     "other": "never runs {{.Verbs}}"
   },
   {
-    "id": "cli.host.models.discovery_static",
-    "description": "Reply of a host command, models discovery static",
-    "other": "discovery failed, static catalog only"
+    "id": "cli.host.models.discovery_failed",
+    "description": "Reply of a host command, models discovery failed",
+    "other": "discovery failed, no model known yet"
   },
   {
     "id": "cli.host.memory.forgotten",
@@ -4546,7 +4546,7 @@
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
   },
   {
-    "id": "cli.help.cmd.session.set-title",
+    "id": "cli.help.cmd.session.set_title",
     "description": "Aide d'une commande de session (session set-title)",
     "other": "set the persistent title of a session, shown beside its name; an empty title clears it"
   },

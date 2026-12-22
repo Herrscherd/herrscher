@@ -49,15 +49,16 @@ const (
 )
 
 type coordinator struct {
-	messages *hostMessages
-	creator  sessionCreator
-	agents   agentLookup
-	wt       cleanBrancher
-	sessions sessionLister
-	closer   sessionCloser
-	seed     func(session, task string, sender handoffSender) bool
-	refuse   func(session, task string, sender handoffSender)
-	posture  func(ctx context.Context, session, mode string) error
+	messages   *hostMessages
+	creator    sessionCreator
+	agents     agentLookup
+	wt         cleanBrancher
+	sessions   sessionLister
+	closer     sessionCloser
+	seed       func(session, task string, sender handoffSender) bool
+	refuse     func(session, task string, sender handoffSender)
+	posture    func(ctx context.Context, session, mode string) error
+	daemonMode func() string
 
 	mu       sync.Mutex
 	reported map[string]map[string]bool
@@ -316,6 +317,10 @@ func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateReques
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
+	}
+	approvals, err = c.delegatePosture(from, approvals)
+	if err != nil {
+		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
 	}
 	if role != "" {
 		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, approvals)

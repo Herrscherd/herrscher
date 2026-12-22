@@ -4236,6 +4236,11 @@
     "other": "le démon s'arrête et ne démarre plus de session"
   },
   {
+    "id": "cli.host.fault.delegate_posture_escalation",
+    "description": "Le mode d'approbation demandé pour un délégué est plus permissif que le mode de la session qui délègue",
+    "other": "un délégué ne peut pas tourner sous un mode d'approbation plus permissif que la session qui le délègue"
+  },
+  {
     "id": "cli.host.fault.seed_timed_out",
     "description": "Le semis d'une session coordonnée n'a pas abouti à temps et la session a été retirée",
     "other": "le semis de la session a expiré"

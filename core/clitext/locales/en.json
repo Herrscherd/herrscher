@@ -4236,6 +4236,11 @@
     "other": "the daemon is shutting down and starts no session"
   },
   {
+    "id": "cli.host.fault.delegate_posture_escalation",
+    "description": "The approval mode asked for a worker is more permissive than the mode of the delegating session",
+    "other": "a worker cannot run under a more permissive approval mode than the session that delegates to it"
+  },
+  {
     "id": "cli.host.fault.seed_timed_out",
     "description": "The seed of a coordinated session did not take in time and the session was rolled back",
     "other": "the session seeding timed out"

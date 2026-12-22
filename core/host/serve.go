@@ -270,6 +270,7 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, store, hubCore, sessions.SeedAttempt)
 	coord.refuse = sessions.RefuseSeed
 	coord.posture = postureSetter(store, deps.handler.HookApprovals)
+	coord.daemonMode = func() string { return store.ExecutionDefaults().Mode }
 	hubCore.coordinator = coord
 	deps.seedCoord.coord = coord
 	return coord

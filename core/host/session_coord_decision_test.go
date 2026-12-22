@@ -36,7 +36,7 @@ func coordHubLinked(t *testing.T, person, role string, verbs ...[]string) *hub {
 	return withPersonFamily(t, authzHub(t, st, verbs...))
 }
 
-func judgedByTheTree(t *testing.T, ctx context.Context, h *hub, args []string) (admission, error) {
+func judgedByTheTree(ctx context.Context, t *testing.T, h *hub, args []string) (admission, error) {
 	t.Helper()
 	if _, _, ok := h.reg.Index().Resolve(args); !ok {
 		t.Fatalf("%v does not resolve in the mounted tree, the decision would be vacuous", args)
@@ -44,9 +44,9 @@ func judgedByTheTree(t *testing.T, ctx context.Context, h *hub, args []string) (
 	return h.authorize(ctx, args)
 }
 
-func admittedWithoutAQuestion(t *testing.T, ctx context.Context, h *hub, args []string) error {
+func admittedWithoutAQuestion(ctx context.Context, t *testing.T, h *hub, args []string) error {
 	t.Helper()
-	adm, err := judgedByTheTree(t, ctx, h, args)
+	adm, err := judgedByTheTree(ctx, t, h, args)
 	if err != nil {
 		return err
 	}
@@ -56,9 +56,9 @@ func admittedWithoutAQuestion(t *testing.T, ctx context.Context, h *hub, args []
 	return nil
 }
 
-func refusedOrAsked(t *testing.T, ctx context.Context, h *hub, args []string) {
+func refusedOrAsked(ctx context.Context, t *testing.T, h *hub, args []string) {
 	t.Helper()
-	adm, err := judgedByTheTree(t, ctx, h, args)
+	adm, err := judgedByTheTree(ctx, t, h, args)
 	if err == nil && adm.how != admittedAsked {
 		t.Fatalf("%v was admitted without a question, want a refusal or a question", args)
 	}
@@ -76,13 +76,13 @@ func TestAViewerIdentityIsRefusedASessionWriteWithoutAQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:2")
-	refusedOrAsked(t, ctx, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"})
+	refusedOrAsked(ctx, t, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"})
 }
 
 func TestAMemberIdentityOfSamWritesIntoSamsSession(t *testing.T) {
 	h := coordHubLinked(t, "sam", "member", []string{"session", "send"})
 	ctx := contracts.WithPrincipal(context.Background(), coordIdentity)
-	if err := admittedWithoutAQuestion(t, ctx, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"}); err != nil {
+	if err := admittedWithoutAQuestion(ctx, t, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"}); err != nil {
 		t.Fatalf("a member identity of sam was refused a write into sam's session: %v", err)
 	}
 }
@@ -90,13 +90,13 @@ func TestAMemberIdentityOfSamWritesIntoSamsSession(t *testing.T) {
 func TestAMemberIdentityCannotFollowASession(t *testing.T) {
 	h := coordHubLinked(t, "sam", "member", []string{"session", "follow"})
 	ctx := contracts.WithPrincipal(context.Background(), coordIdentity)
-	refusedOrAsked(t, ctx, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
+	refusedOrAsked(ctx, t, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
 }
 
 func TestAnOperatorIdentityOfSamFollowsSamsSession(t *testing.T) {
 	h := coordHubLinked(t, "sam", "operator", []string{"session", "follow"})
 	ctx := contracts.WithPrincipal(context.Background(), coordIdentity)
-	if err := admittedWithoutAQuestion(t, ctx, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind}); err != nil {
+	if err := admittedWithoutAQuestion(ctx, t, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind}); err != nil {
 		t.Fatalf("an operator identity of sam was refused following sam's session: %v", err)
 	}
 }
@@ -104,13 +104,13 @@ func TestAnOperatorIdentityOfSamFollowsSamsSession(t *testing.T) {
 func TestAnOperatorIdentityLinkedToAlexCannotFollowSamsSession(t *testing.T) {
 	h := coordHubLinked(t, "alex", "operator", []string{"session", "follow"})
 	ctx := contracts.WithPrincipal(context.Background(), coordIdentity)
-	refusedOrAsked(t, ctx, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
+	refusedOrAsked(ctx, t, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
 }
 
 func TestAnOwnerLinkedToAlexFollowsSamsSession(t *testing.T) {
 	h := coordHubLinked(t, "alex", "owner", []string{"session", "follow"})
 	ctx := contracts.WithPrincipal(context.Background(), coordIdentity)
-	if err := admittedWithoutAQuestion(t, ctx, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind}); err != nil {
+	if err := admittedWithoutAQuestion(ctx, t, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind}); err != nil {
 		t.Fatalf("an owner linked to alex was refused following sam's session: %v", err)
 	}
 }
@@ -118,7 +118,7 @@ func TestAnOwnerLinkedToAlexFollowsSamsSession(t *testing.T) {
 func TestAnAgentOfSamsSessionWritesIntoItself(t *testing.T) {
 	h := coordHubLinked(t, "sam", "operator", []string{"session", "send"})
 	ctx := withSessionPrincipal(context.Background(), "revue")
-	if err := admittedWithoutAQuestion(t, ctx, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"}); err != nil {
+	if err := admittedWithoutAQuestion(ctx, t, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"}); err != nil {
 		t.Fatalf("an agent was refused a write into its own session: %v", err)
 	}
 }
@@ -126,5 +126,5 @@ func TestAnAgentOfSamsSessionWritesIntoItself(t *testing.T) {
 func TestAnAgentOfSamsSessionCannotFollowASession(t *testing.T) {
 	h := coordHubLinked(t, "sam", "operator", []string{"session", "follow"})
 	ctx := withSessionPrincipal(context.Background(), "revue")
-	refusedOrAsked(t, ctx, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
+	refusedOrAsked(ctx, t, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
 }

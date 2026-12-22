@@ -55,7 +55,7 @@ func mountedSessionSend(t *testing.T) *Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(send, contracts.EffectSend, noopHandler).Help(clitext.CmdHelpSessionSend).
+	leaf := contracts.Leaf(send, contracts.EffectSend, noopHandler).
 		Param("name", clitext.CmdParamSessionName, true).Param("text", clitext.CmdParamSessionSendText, true)
 	if err := reg.tree.Insert(contracts.Native(), contracts.Family(session, contracts.RoleMember, leaf)); err != nil {
 		t.Fatalf("insert: %v", err)

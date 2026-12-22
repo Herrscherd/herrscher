@@ -29,27 +29,20 @@ const (
 	CmdHelpSessionContext                 = "cli.help.cmd.session.context"
 	CmdHelpSessionCreate                  = "cli.help.cmd.session.create"
 	CmdHelpSessionGetMode                 = "cli.help.cmd.session.get_mode"
-	CmdHelpSessionHandoff                 = "cli.help.cmd.session.handoff"
 	CmdHelpSessionInfo                    = "cli.help.cmd.session.info"
 	CmdHelpSessionInterrupt               = "cli.help.cmd.session.interrupt"
 	CmdHelpSessionList                    = "cli.help.cmd.session.list"
 	CmdHelpSessionLog                     = "cli.help.cmd.session.log"
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
-	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionRename                  = "cli.help.cmd.session.rename"
 	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
 	CmdHelpSessionWatch                   = "cli.help.cmd.session.watch"
 	CmdHelpAttach                         = "cli.help.cmd.attach"
-	CmdHelpSessionFollow                  = "cli.help.cmd.session.follow"
-	CmdHelpSessionUnfollow                = "cli.help.cmd.session.unfollow"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
 	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
-	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"
-	CmdHelpSessionSeen                    = "cli.help.cmd.session.seen"
-	CmdHelpSessionSend                    = "cli.help.cmd.session.send"
 	CmdHelpSessionSetAccount              = "cli.help.cmd.session.set_account"
 	CmdHelpSessionSetBudget               = "cli.help.cmd.session.set_budget"
 	CmdHelpSessionSetCompact              = "cli.help.cmd.session.set_compact"
@@ -219,27 +212,20 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionContext:                          nil,
 		CmdHelpSessionCreate:                           nil,
 		CmdHelpSessionGetMode:                          nil,
-		CmdHelpSessionHandoff:                          nil,
 		CmdHelpSessionInfo:                             nil,
 		CmdHelpSessionInterrupt:                        nil,
 		CmdHelpSessionList:                             nil,
 		CmdHelpSessionLog:                              nil,
 		CmdHelpSessionOverview:                         nil,
-		CmdHelpSessionPick:                             nil,
 		CmdHelpSessionRename:                           nil,
 		CmdHelpSessionResume:                           nil,
 		CmdHelpSessionScrollback:                       nil,
 		CmdHelpSessionWatch:                            nil,
 		CmdHelpAttach:                                  nil,
-		CmdHelpSessionFollow:                           nil,
-		CmdHelpSessionUnfollow:                         nil,
 		CmdParamSessionFollowGateway:                   nil,
 		CmdParamSessionFollowMode:                      nil,
 		CmdParamSessionFollowLevel:                     nil,
 		CmdHelpSessionHistory:                          nil,
-		CmdHelpSessionSeed:                             nil,
-		CmdHelpSessionSeen:                             nil,
-		CmdHelpSessionSend:                             nil,
 		CmdHelpSessionSetAccount:                       nil,
 		CmdHelpSessionSetBudget:                        nil,
 		CmdHelpSessionSetCompact:                       nil,

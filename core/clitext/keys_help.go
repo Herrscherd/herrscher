@@ -22,19 +22,9 @@ const (
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
 	CmdParamPersonID                      = "cli.help.param.person.id"
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
-	CmdHelpSessionAccounts                = "cli.help.cmd.session.accounts"
-	CmdHelpSessionContext                 = "cli.help.cmd.session.context"
-	CmdHelpSessionGetMode                 = "cli.help.cmd.session.get_mode"
-	CmdHelpSessionInfo                    = "cli.help.cmd.session.info"
-	CmdHelpSessionList                    = "cli.help.cmd.session.list"
-	CmdHelpSessionLog                     = "cli.help.cmd.session.log"
-	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
-	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
-	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
-	CmdHelpSessionWho                     = "cli.help.cmd.session.who"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
 	CmdParamAgentCreateCmd                = "cli.help.param.agent.create.cmd"
 	CmdParamAgentCreateHost               = "cli.help.param.agent.create.host"
@@ -189,24 +179,14 @@ func helpKeys() map[Key][]string {
 		CmdParamSettingsValue:                                nil,
 		CmdParamPersonID:                                     nil,
 		CmdParamPersonIdentity:                               nil,
-		CmdHelpSessionAccounts:                               nil,
-		CmdHelpSessionContext:                                nil,
-		CmdHelpSessionGetMode:                                nil,
-		CmdHelpSessionInfo:                                   nil,
-		CmdHelpSessionList:                                   nil,
-		CmdHelpSessionLog:                                    nil,
-		CmdHelpSessionOverview:                               nil,
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
-		CmdHelpSessionScrollback:                             nil,
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,
 		CmdParamSessionFollowLevel:                           nil,
-		CmdHelpSessionHistory:                                nil,
 		CommandHelpKey([]string{sessionWord, "set-account"}): nil,
 		CommandHelpKey([]string{sessionWord, "set-budget"}):  nil,
 		CommandHelpKey([]string{sessionWord, "set-compact"}): nil,
 		CommandHelpKey([]string{sessionWord, "set-mode"}):    {ParamModes},
-		CmdHelpSessionWho:                                    nil,
 		CommandHelpKey([]string{sessionWord, "lang"}):        {ParamChoices},
 		CommandHelpKey([]string{sessionWord, "set-title"}):   nil,
 		CmdParamAgentCreateBackend:                           nil,

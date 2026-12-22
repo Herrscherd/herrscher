@@ -18,10 +18,6 @@ func daemonOnly() map[string]bool {
 	return map[string]bool{nsMCP + " " + verbWeight: true}
 }
 
-func stateLockedLocally() map[string]bool {
-	return map[string]bool{nsSession + " gateways": true}
-}
-
 func daemonOwned() [][]string {
 	return [][]string{{nsSession}, {nsHost}, {nsApprove}, {nsRole}, {nsMCP}, {paramProject}}
 }
@@ -48,9 +44,8 @@ func commandRouteOf(index cli.CommandIndex, path []string, readOnly bool) comman
 func nativeRoute(path []string, readOnly bool) commandRoute {
 	verb := strings.Join(path, " ")
 	return commandRoute{
-		daemon:      nativeDaemon(path, verb),
-		stateLocked: stateLockedLocally()[verb],
-		writes:      authz.Writes(authz.Request{Path: path, ReadOnly: readOnly}),
+		daemon: nativeDaemon(path, verb),
+		writes: authz.Writes(authz.Request{Path: path, ReadOnly: readOnly}),
 	}
 }
 

@@ -119,6 +119,23 @@ const (
 	HostFaultOAuthNeedsSignIn               = "cli.host.fault.oauth_needs_sign_in"
 	HostFaultOAuthTokensBusy                = "cli.host.fault.oauth_tokens_busy"
 	HostFaultRemoveAgain                    = "cli.host.fault.remove_again"
+	HostFaultOperatorOnly                   = "cli.host.fault.operator_only"
+	HostFaultConnectorNoDefaultHost         = "cli.host.fault.connector_no_default_host"
+	HostFaultConnectorOutsideFolders        = "cli.host.fault.connector_outside_folders"
+	HostFaultConnectorOperatorJournal       = "cli.host.fault.connector_operator_journal"
+	HostFaultConnectorLocalProtected        = "cli.host.fault.connector_local_protected"
+	HostFaultConnectorLocalShortName        = "cli.host.fault.connector_local_short_name"
+	HostFaultConnectorLocalSymlink          = "cli.host.fault.connector_local_symlink"
+	HostFaultConnectorNotOAuthKind          = "cli.host.fault.connector_not_oauth_kind"
+	HostFaultConnectorGrantTokens           = "cli.host.fault.connector_grant_tokens"
+	HostFaultConnectorRepositoryRefused     = "cli.host.fault.connector_repository_refused"
+	HostFaultConnectorRepositoryMalformed   = "cli.host.fault.connector_repository_malformed"
+	HostFaultConnectorNoWorktree            = "cli.host.fault.connector_no_worktree"
+	HostFaultConnectorLocalOutside          = "cli.host.fault.connector_local_outside"
+	HostFaultConnectorNoDirectory           = "cli.host.fault.connector_no_directory"
+	HostFaultConnectorNotRegularFile        = "cli.host.fault.connector_not_regular_file"
+	HostFaultConnectorPathRequired          = "cli.host.fault.connector_path_required"
+	HostFaultConnectorUndeclaredSecret      = "cli.host.fault.connector_undeclared_secret"
 	HostFaultUnknownEffect                  = "cli.host.fault.unknown_effect"
 	HostFaultLedgerWithoutToken             = "cli.host.fault.ledger_without_token"
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
@@ -264,6 +281,23 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthNeedsSignIn:               nil,
 		HostFaultOAuthTokensBusy:                nil,
 		HostFaultRemoveAgain:                    nil,
+		HostFaultOperatorOnly:                   nil,
+		HostFaultConnectorNoDefaultHost:         nil,
+		HostFaultConnectorOutsideFolders:        nil,
+		HostFaultConnectorOperatorJournal:       nil,
+		HostFaultConnectorLocalProtected:        nil,
+		HostFaultConnectorLocalShortName:        nil,
+		HostFaultConnectorLocalSymlink:          nil,
+		HostFaultConnectorNotOAuthKind:          nil,
+		HostFaultConnectorGrantTokens:           nil,
+		HostFaultConnectorRepositoryRefused:     nil,
+		HostFaultConnectorRepositoryMalformed:   nil,
+		HostFaultConnectorNoWorktree:            nil,
+		HostFaultConnectorLocalOutside:          nil,
+		HostFaultConnectorNoDirectory:           nil,
+		HostFaultConnectorNotRegularFile:        nil,
+		HostFaultConnectorPathRequired:          nil,
+		HostFaultConnectorUndeclaredSecret:      nil,
 		HostFaultUnknownEffect:                  nil,
 		HostFaultLedgerWithoutToken:             nil,
 		HostFaultLinkUnrecorded:                 nil,

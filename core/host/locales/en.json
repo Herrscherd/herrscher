@@ -328,6 +328,11 @@
     "other": "unknown model \"{{.Model}}\" (not offered under route policy \"{{.Policy}}\")"
   },
   {
+    "id": "model.unknown_signed_out",
+    "description": "A model the catalog does not offer while some vendors wait for a login, Model is the model, Policy the route policy, Logins the vendors with their login command",
+    "other": "unknown model \"{{.Model}}\" (not offered under route policy \"{{.Policy}}\"). Not signed in, so their models are unknown: {{.Logins}}. Run the login command, then try again"
+  },
+  {
     "id": "model.effort_unsupported",
     "description": "An effort the model does not offer, Model is the model, Effort the effort asked, Offered the efforts it offers",
     "other": "effort \"{{.Effort}}\" is not offered by model \"{{.Model}}\" (offered: {{.Offered}})"

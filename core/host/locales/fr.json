@@ -328,6 +328,11 @@
     "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"
   },
   {
+    "id": "model.unknown_signed_out",
+    "description": "A model the catalog does not offer while some vendors wait for a login, Model is the model, Policy the route policy, Logins the vendors with their login command",
+    "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »). Non connectés, donc modèles inconnus : {{.Logins}}. Lancez la commande de connexion, puis réessayez"
+  },
+  {
     "id": "model.effort_unsupported",
     "description": "Un effort que le modèle ne propose pas, Model est le modèle, Effort l'effort demandé, Offered les efforts qu'il propose",
     "other": "effort « {{.Effort}} » non proposé par le modèle « {{.Model}} » (proposés : {{.Offered}})"

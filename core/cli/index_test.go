@@ -44,6 +44,43 @@ func mountedSessionList(t *testing.T) *Registry {
 	return reg
 }
 
+func mountedSessionSend(t *testing.T) *Registry {
+	t.Helper()
+	reg := NewRegistry(clitext.NewMessages())
+	session, err := contracts.ParseName("session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send, err := contracts.ParseName("send")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := contracts.Leaf(send, contracts.EffectSend, noopHandler).
+		Param("name", clitext.CmdParamSessionName, true).Param("text", clitext.CmdParamSessionSendText, true)
+	if err := reg.tree.Insert(contracts.Native(), contracts.Family(session, contracts.RoleMember, leaf)); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	return reg
+}
+
+func TestIndexKeepsTheNamedSessionWhenARequiredParamIsMissing(t *testing.T) {
+	reg := mountedSessionSend(t)
+	path, input, ok := reg.Index().Resolve([]string{"session", "send", "--name", "revue"})
+	if !ok || !slices.Equal(path, []string{"session", "send"}) {
+		t.Fatalf("Resolve = %v, %v, want session send", path, ok)
+	}
+	if input.Args["name"] != "revue" {
+		t.Fatalf("Resolve input.Args = %v, want the flag name revue kept", input.Args)
+	}
+	path, input, ok = reg.Index().Resolve([]string{"session", "send", "revue"})
+	if !ok || !slices.Equal(path, []string{"session", "send"}) {
+		t.Fatalf("Resolve = %v, %v, want session send", path, ok)
+	}
+	if !slices.Equal(input.Rest, []string{"revue"}) {
+		t.Fatalf("Resolve input.Rest = %v, want the positional revue kept", input.Rest)
+	}
+}
+
 func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
 	reg := mountedSessionList(t)
 	err := reg.Index().Check([][]string{{"session", "list"}}, loadHostTexts(t))
@@ -212,6 +249,25 @@ func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
 	}
 }
 
+func TestCheckRefusesAMountedLeafWhoseRefusalKeyIsNotDeclared(t *testing.T) {
+	mcp, err := contracts.ParseName("mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := contracts.ParseName("list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := NewRegistry(clitext.NewMessages())
+	leaf := contracts.Leaf(list, contracts.EffectRead, noopHandler).SessionRefusal("cli.host.fault.probe")
+	if err := reg.Mount(contracts.Native(), contracts.Family(mcp, contracts.RoleOperator, leaf)); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
+	}
+}
+
 func TestVerbsKeepANativeCommandThatPrefixesAnother(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
 	for _, cmd := range []contracts.Cmd{mustCmd(contracts.New("probe").Do(noopHandler)), mustCmd(contracts.New("probe", "read").Do(noopHandler))} {
@@ -256,5 +312,28 @@ func TestVerbsReadAccessAndContributedOfAMountedLeaf(t *testing.T) {
 	}
 	if !leaf.Contributed {
 		t.Fatal("Verb.Contributed = false for a leaf under the plugin root, want true")
+	}
+}
+
+func TestIndexKeepsTheNamedSessionWhateverTheFlagOrder(t *testing.T) {
+	reg := mountedSessionSend(t)
+	orders := map[string][]string{
+		"unknown flag first": {"session", "send", "--inconnu", "x", "--name", "sam"},
+		"unknown flag last":  {"session", "send", "--name", "sam", "--inconnu", "x"},
+		"text without value": {"session", "send", "--text", "--name", "sam"},
+		"text then name":     {"session", "send", "--text", "--name", "sam", "--text", "y"},
+		"unknown flag glued": {"session", "send", "--inconnu=x", "--name", "sam"},
+	}
+	for label, args := range orders {
+		_, input, ok := reg.Index().Resolve(args)
+		if !ok {
+			t.Fatalf("%s: Resolve refused the path", label)
+		}
+		if input.Args["name"] != "sam" {
+			t.Fatalf("%s: input.Args = %v, want the named session sam kept", label, input.Args)
+		}
+		if slices.Contains(input.Rest, "x") {
+			t.Fatalf("%s: input.Rest = %v, the value of an unknown flag became a positional", label, input.Rest)
+		}
 	}
 }

@@ -20,7 +20,6 @@ const (
 	mentionPunctuation = ",:."
 	textFlag           = "--text"
 	nameFlag           = "--" + paramName
-	sendVerb           = "send"
 	sessionsKey        = "Sessions"
 )
 
@@ -31,7 +30,7 @@ type mentionRoute struct {
 
 func (h *hub) mentionRouteOf(ctx context.Context, args []string) (mentionRoute, bool, error) {
 	path, input, ok := h.reg.Index().Resolve(args)
-	if !ok || !slices.Equal(path, []string{nsSession, sendVerb}) {
+	if !ok || !slices.Equal(path, []string{nsSession, verbSend}) {
 		return mentionRoute{}, false, nil
 	}
 	child, rest, routed, err := h.routeMention(ctx, input.Get(paramName), input.Get("text"), input.Get("attachments") != "")
@@ -147,7 +146,7 @@ func (d *sessionDriver) mentionStatus(err error) contracts.Event {
 }
 
 func sendArgs(session, text string) []string {
-	return []string{nsSession, sendVerb, nameFlag, session, textFlag, text}
+	return []string{nsSession, verbSend, nameFlag, session, textFlag, text}
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {

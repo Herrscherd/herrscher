@@ -34,10 +34,10 @@ var ErrRemoveAgain = localized.NewSentinel(clitext.HostFaultRemoveAgain, "the to
 var ErrClientIDMissing = localized.NewSentinel(clitext.HostFaultOAuthClientID, "the client ID of this instance is missing: fill in its client_id setting")
 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
-var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
+var ErrNotOAuthKind = localized.NewSentinel(clitext.HostFaultConnectorNotOAuthKind, "the kind of this instance does not run a browser sign in")
 
 // ErrGrantTokens is returned when a sign in grants tokens that do not fit the kind of the instance.
-var ErrGrantTokens = errors.New("the sign in granted tokens that do not match the kind of this instance")
+var ErrGrantTokens = localized.NewSentinel(clitext.HostFaultConnectorGrantTokens, "the sign in granted tokens that do not match the kind of this instance")
 
 type oauthTokens struct {
 	store      oauthflow.Store

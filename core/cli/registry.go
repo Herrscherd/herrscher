@@ -86,18 +86,6 @@ func (r *Registry) MarkSecret(path []string, names ...string) {
 	r.secrets = markParams(r.secrets, path, names)
 }
 
-// MarkCredentialURL declares the params of the command at path whose URL values a rendering shows without their
-// user and password, the rest of the URL staying as it is.
-func (r *Registry) MarkCredentialURL(path []string, names ...string) {
-	r.credentials = markParams(r.credentials, path, names)
-}
-
-// MarkCommand declares the params of the command at path whose value is a command line: a rendering shows it with its
-// secret forms masked, as RedactCommand masks them.
-func (r *Registry) MarkCommand(path []string, names ...string) {
-	r.commands = markParams(r.commands, path, names)
-}
-
 // MarkTool declares the command at path a self tool of its own, given to a
 // session beside the everyday verbs.
 func (r *Registry) MarkTool(path []string) {
@@ -128,8 +116,8 @@ func (r *Registry) Secretive(path []string) bool {
 }
 
 // Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
-// wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared with
-// MarkCredentialURL keeps its URL but loses the user and password in it.
+// wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared as a
+// credential URL keeps its URL but loses the user and password in it.
 func (r *Registry) Redacted(path []string, input contracts.Input) []string {
 	return r.argv(path, input, true)
 }
@@ -367,10 +355,8 @@ func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 	if !ok {
 		return nil, contracts.Input{}, false
 	}
-	input, err := r.parse(cmd, rest)
-	if err != nil {
-		return cmd.Path, contracts.Input{}, true
-	}
+	input, parseErr := r.parse(cmd, rest)
+	_ = parseErr
 	return cmd.Path, input, true
 }
 
@@ -505,7 +491,16 @@ func flagParam(cmd contracts.Cmd, typed string) (string, contracts.Param, bool) 
 }
 
 func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
+	input, err := r.parseTokens(cmd, rest)
+	if err != nil {
+		return input, err
+	}
+	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+}
+
+func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
 	input := contracts.Input{Args: make(map[string]string)}
+	var first error
 	for index := 0; index < len(rest); index++ {
 		tok := rest[index]
 		switch {
@@ -516,12 +511,32 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 		default:
 			consumed, err := r.parseFlag(cmd, rest, index, input)
 			if err != nil {
-				return input, err
+				if first == nil {
+					first = err
+				}
+				index += valueOfRejectedFlag(rest, index)
+				continue
 			}
 			index += consumed
 		}
 	}
-	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+	return input, first
+}
+
+func (r *Registry) rejects(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
+	}
+	_, err := r.parseTokens(cmd, rest)
+	return err != nil
+}
+
+func valueOfRejectedFlag(rest []string, index int) int {
+	if strings.Contains(rest[index], "=") || index+1 >= len(rest) || strings.HasPrefix(rest[index+1], "--") {
+		return 0
+	}
+	return 1
 }
 
 func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input contracts.Input) (int, error) {

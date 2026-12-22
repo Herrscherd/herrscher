@@ -230,14 +230,24 @@ func (e *modelNotRedirectableError) Error() string {
 type unknownModelError struct {
 	Model  string
 	Policy string
+	Logins []pendingLogin
 }
 
 func (e *unknownModelError) Error() string {
-	return fmt.Sprintf("unknown model %q (not offered under route policy %q)", e.Model, e.Policy)
+	text := fmt.Sprintf("unknown model %q (not offered under route policy %q)", e.Model, e.Policy)
+	if len(e.Logins) == 0 {
+		return text
+	}
+	return text + "; not signed in: " + joinLogins(e.Logins)
 }
 
 func (e *unknownModelError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgModelUnknown, map[string]any{modelParam: e.Model, "Policy": e.Policy})
+	params := map[string]any{modelParam: e.Model, "Policy": e.Policy}
+	if len(e.Logins) == 0 {
+		return messages.text(lang, msgModelUnknown, params)
+	}
+	params["Logins"] = joinLogins(e.Logins)
+	return messages.text(lang, msgModelUnknownSignedOut, params)
 }
 
 type noTurnInFlightError struct {

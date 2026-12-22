@@ -16,7 +16,7 @@ func TestEveryDaemonVerbIsATool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(commandSpecsJSON(specs))
+	raw, err := json.Marshal(specs)
 	if err != nil {
 		t.Fatal(err)
 	}

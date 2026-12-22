@@ -351,7 +351,7 @@ const (
 	RefusalOtherPerson
 	// RefusalNeverForSession is a verb never run for a session, even with the operator's approval.
 	RefusalNeverForSession
-	// RefusalSessionCreate is a session refused a leaf whose declared key words the refusal, such as a session asking to open a session.
+	// RefusalSessionCreate is a session refused a leaf that declares its own refusal text, such as session create.
 	RefusalSessionCreate
 	// RefusalSessionAlone is a verb a session may not run alone.
 	RefusalSessionAlone

@@ -10,8 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
-// SessionLifecycleCommands returns the session leaves that open, close, pause and switch sessions, to be mounted in the
-// session family of the command tree.
+// SessionLifecycleCommands returns the session leaves the manager runs to open, close, archive, resume and switch a session.
 func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }

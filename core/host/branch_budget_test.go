@@ -9,7 +9,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -68,8 +67,7 @@ func TestSessionsGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 
 func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		reg := cli.NewRegistry(clitext.NewMessages())
-		overview := mustCmd(sessionOverviewVerb(overviewSource{
+		reg := mountSessionReads(t, sessionReadSource{overview: overviewSource{
 			st:        hangingWorktreeSessions(t, 4),
 			branches:  hangingBranches{},
 			partDir:   t.TempDir(),
@@ -77,10 +75,7 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 			approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Now()),
-		}))
-		if err := reg.Add(overview); err != nil {
-			t.Fatal(err)
-		}
+		}})
 		start := time.Now()
 		if _, err := reg.Dispatch(t.Context(), []string{nsSession, "overview"}); err != nil {
 			t.Fatalf("session overview: %v", err)
@@ -93,18 +88,13 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 
 func TestSessionInfoGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		reg := cli.NewRegistry(clitext.NewMessages())
-		info := mustCmd(sessionInfoVerb(
-			hangingWorktreeSessions(t, 4),
-			t.TempDir(),
-			newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-			nil,
-			transcripts.NewCache(discardLogger()),
-			hangingBranches{},
-		))
-		if err := reg.Add(info); err != nil {
-			t.Fatal(err)
-		}
+		reg := mountSessionReads(t, sessionReadSource{
+			store:    hangingWorktreeSessions(t, 4),
+			partDir:  t.TempDir(),
+			sessions: newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+			folds:    transcripts.NewCache(discardLogger()),
+			branches: hangingBranches{},
+		})
 		start := time.Now()
 		if _, err := reg.Dispatch(t.Context(), []string{nsSession, "info"}); err != nil {
 			t.Fatalf("session info: %v", err)

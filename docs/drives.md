@@ -239,8 +239,8 @@ opens them through an `os.Root` of the worktree:
 - `..`, an absolute path and a path through a symbolic link are refused;
 - a control, invisible or format character is refused in `--to` and `--from`
   as in a drive path, for you too, so the question never shows a disguised
-  file name; a segment holding `~` and a digit, the shape of a Windows short
-  name such as `GIT~1`, is refused for a session;
+  file name; a segment holding `~` followed by a digit, the shape of a Windows
+  short name such as `GIT~1`, is refused for a session;
 - a path under `.git`, at any depth, or under a file herrscher materializes for
   the agent (`.claude`, `.codex`, `.cursor`, `.grok`, `.herrscher`, `.mcp.json`,
   `AGENTS.md`) is refused, letter case aside, so a read cannot replace the

@@ -55,7 +55,26 @@ func (d *sessionDriver) flushUndelivered(ctx context.Context) {
 	d.held.mu.Unlock()
 	reports := make([]report, 0, len(pending))
 	for index, loss := range pending {
-		reports = append(reports, report{index: index, gateway: loss.gateway, event: undeliveredEvent(loss.count)})
+		reports = append(reports, report{index: index, gateway: loss.gateway, event: undeliveredEvent(loss.count), count: loss.count})
 	}
-	d.emitReports(ctx, reports)
+	d.restoreRefused(d.emitReports(ctx, reports))
+}
+
+func (d *sessionDriver) restoreRefused(refused []report) {
+	if len(refused) == 0 {
+		return
+	}
+	d.held.mu.Lock()
+	if d.held.closed {
+		d.held.mu.Unlock()
+		d.logRefused(refused)
+		return
+	}
+	if d.held.undelivered == nil {
+		d.held.undelivered = make(map[int]*heldLoss)
+	}
+	for index := range refused {
+		addCount(d.held.undelivered, refused[index].index, refused[index].gateway, refused[index].count)
+	}
+	d.held.mu.Unlock()
 }

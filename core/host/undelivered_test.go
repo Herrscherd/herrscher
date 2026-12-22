@@ -24,9 +24,13 @@ func fillNoticeQueue(driver *sessionDriver) {
 }
 
 func undeliveredCountsOf(gateway *emittingNoticeGateway) []int {
+	return undeliveredCountsIn(gateway.events)
+}
+
+func undeliveredCountsIn(events []contracts.Event) []int {
 	var counts []int
-	for index := range gateway.events {
-		notice := gateway.events[index].Notice
+	for index := range events {
+		notice := events[index].Notice
 		if notice == nil || notice.Code != contracts.CodeNoticesUndelivered {
 			continue
 		}
@@ -182,8 +186,8 @@ func TestAStopBoundsAnUndeliveredReportToAGatewayThatDoesNotTakeIt(t *testing.T)
 	}()
 	select {
 	case <-returned:
-	case <-time.After(5 * time.Second):
-		t.Fatal("stop did not return within 5s with a gateway that never takes the report")
+	case <-time.After(flightGuard):
+		t.Fatal("stop did not return within 2.5s with a gateway that never takes the report")
 	}
 }
 
@@ -201,8 +205,8 @@ func TestAFlushDoesNotBlockOnAGatewayThatDoesNotTakeTheReport(t *testing.T) {
 	}()
 	select {
 	case <-returned:
-	case <-time.After(5 * time.Second):
-		t.Fatal("flush did not return within 5s with a gateway that never takes the report")
+	case <-time.After(flightGuard):
+		t.Fatal("flush did not return within 2.5s with a gateway that never takes the report")
 	}
 }
 
@@ -234,8 +238,8 @@ func TestAStalledStopLogsTheTimeoutAndAfterwardsEmitsNothingMore(t *testing.T) {
 	}()
 	select {
 	case <-returned:
-	case <-time.After(5 * time.Second):
-		t.Fatal("stop did not return within 5s with a gateway that never takes the report")
+	case <-time.After(flightGuard):
+		t.Fatal("stop did not return within 2.5s with a gateway that never takes the report")
 	}
 	if !strings.Contains(logs.String(), "not taken by the gateway in time") {
 		t.Fatalf("logs = %q, want the stalled report to be logged", logs.String())

@@ -489,7 +489,7 @@ func TestAStopBoundsAGatewayThatDoesNotTakeTheReport(t *testing.T) {
 	}()
 	select {
 	case <-returned:
-	case <-time.After(5 * time.Second):
+	case <-time.After(flightGuard):
 		t.Fatal("a gateway that never takes the report held up the session stop")
 	}
 }

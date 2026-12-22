@@ -4546,7 +4546,7 @@
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
   },
   {
-    "id": "cli.help.cmd.session.set-title",
+    "id": "cli.help.cmd.session.set_title",
     "description": "Aide d'une commande de session (session set-title)",
     "other": "set the persistent title of a session, shown beside its name; an empty title clears it"
   },

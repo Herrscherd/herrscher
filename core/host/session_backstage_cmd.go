@@ -75,11 +75,11 @@ func backstageFor(ctx context.Context, store *state.State, partDir string, sessi
 			continue
 		}
 		entries := state.ReadTranscript(store.Log(), state.TranscriptPath(partDir, owner), 0)
-		for i := range entries {
-			if entries[i].From == "" {
+		for index := range entries {
+			if entries[index].From == "" {
 				continue
 			}
-			lines = append(lines, backstageLine{Date: entries[i].Ts, From: entries[i].From, To: owner, Kind: entries[i].Genre, Text: entries[i].Text})
+			lines = append(lines, backstageLine{Date: entries[index].Ts, From: entries[index].From, To: owner, Kind: entries[index].Genre, Text: entries[index].Text})
 		}
 	}
 	sort.SliceStable(lines, func(i, j int) bool { return lines[i].Date < lines[j].Date })
@@ -100,9 +100,9 @@ func backstageOwners(store *state.State, parent string) []string {
 		}
 	}
 	sessions := store.SnapshotSessions()
-	for i := range sessions {
-		if sessions[i].Parent == parent {
-			add(sessions[i].Name)
+	for index := range sessions {
+		if sessions[index].Parent == parent {
+			add(sessions[index].Name)
 		}
 	}
 	if sess, ok := store.FindSession(parent); ok {

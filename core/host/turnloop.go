@@ -119,8 +119,8 @@ type sessionDriver struct {
 	levels      map[string]string
 	salons      map[string]string
 	released    map[string]bool
-	startPoll   func(contracts.ChannelReader) context.CancelFunc
-	pollers     map[contracts.ChannelReader]context.CancelFunc
+	startPoll   func(pollKey, string) context.CancelFunc
+	pollers     map[pollKey]context.CancelFunc
 
 	participants string
 	persists     *persistWrites

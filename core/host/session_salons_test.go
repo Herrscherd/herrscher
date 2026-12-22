@@ -183,11 +183,13 @@ type stubChannelReader struct {
 	contracts.ChannelReader
 }
 
+func (*stubChannelReader) DefaultChannel() string { return "HOME" }
+
 func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
 	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
 	cancelled := 0
 	driver.bindMu.Lock()
-	driver.startPoll = func(contracts.ChannelReader) context.CancelFunc {
+	driver.startPoll = func(pollKey, string) context.CancelFunc {
 		return func() { cancelled++ }
 	}
 	driver.bindMu.Unlock()

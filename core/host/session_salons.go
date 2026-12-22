@@ -42,3 +42,10 @@ func gatewayKinds(gateways []contracts.GatewaySet) []string {
 	}
 	return kinds
 }
+
+func gatewayKind(gateway contracts.GatewaySet) string {
+	if gateway.Gateway == nil {
+		return ""
+	}
+	return gateway.Gateway.Manifest().Kind
+}

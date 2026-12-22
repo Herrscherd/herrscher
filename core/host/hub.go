@@ -209,6 +209,23 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
+	route, routed, err := h.mentionRouteOf(ctx, args)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if !routed {
+		return h.dispatchArgs(ctx, args)
+	}
+	if _, err := h.authorize(ctx, args); err != nil {
+		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
+	}
+	if _, err := h.dispatchArgs(ctx, route.args); err != nil {
+		return contracts.Result{}, err
+	}
+	return h.mentionAck(route.child)
+}
+
+func (h *hub) dispatchArgs(ctx context.Context, args []string) (contracts.Result, error) {
 	admitted, err := h.authorize(ctx, args)
 	if err != nil {
 		return contracts.Result{}, h.refusedDispatch(ctx, args, err)

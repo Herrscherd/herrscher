@@ -773,6 +773,16 @@
     "other": "session \"{{.Name}}\" was created but the brief did not reach it"
   },
   {
+    "id": "mention.ambiguous",
+    "description": "An @name in a message to a session matches several of its child sessions, Name is the name written and Sessions lists the matching names, nothing is sent",
+    "other": "the name \"{{.Name}}\" matches several child sessions: {{.Sessions}}; nothing was sent, write the exact name of the one you mean"
+  },
+  {
+    "id": "mention.routed",
+    "description": "A message addressed with @name reached that child session, Name names the child session",
+    "other": "message sent to \"{{.Name}}\""
+  },
+  {
     "id": "turn.budget_refused",
     "description": "A turn refused because the budget ceiling is reached, Reason gives the reason",
     "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"

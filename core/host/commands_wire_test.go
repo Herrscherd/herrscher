@@ -124,7 +124,7 @@ func TestEveryPublishedParamSaysHowItsValueIsRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[bool]bool{}
+	seen := make(map[bool]bool)
 	for _, spec := range specs {
 		for _, param := range spec.Params {
 			masked, _ := goldenProbeShape(reg, spec.Path, param.Name)

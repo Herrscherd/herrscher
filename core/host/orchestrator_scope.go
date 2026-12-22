@@ -1,11 +1,14 @@
 package host
 
 import (
+	"os"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+const learnedSkillsKey = "learned-skills"
 
 // ProjectGoverned reports whether project, read from the state file at statePath, has members.
 func ProjectGoverned(statePath, project string) (bool, error) {
@@ -29,6 +32,42 @@ func SessionMayPin(statePath, session, project string) (bool, error) {
 		return false, err
 	}
 	return store.SessionMayPinProject(session, project), nil
+}
+
+// LearnedSkillsDefault returns the daemon-wide learned-skills value stored at statePath, or "" when none is set.
+func LearnedSkillsDefault(statePath string) (string, error) {
+	if statePath == "" {
+		return "", nil
+	}
+	store, err := state.ReadState(statePath)
+	if err != nil {
+		return "", err
+	}
+	return store.ExecutionDefaults().LearnedSkills, nil
+}
+
+func learnedSkillsEnvironment() (string, string) {
+	orchestrators := contracts.Default.Orchestrators()
+	for index := range orchestrators {
+		config := orchestrators[index].Manifest.Config
+		for position := range config {
+			if setting := &config[position]; setting.Key == learnedSkillsKey {
+				return setting.Env, os.Getenv(setting.Env)
+			}
+		}
+	}
+	return "", ""
+}
+
+// ApplyLearnedSkillsDefault fills an unset learned-skills setting from the daemon default, never overriding an explicit value.
+func ApplyLearnedSkillsDefault(cfg *contracts.PluginConfig, daemonDefault string) {
+	if daemonDefault == "" || cfg.Get(learnedSkillsKey) != "" {
+		return
+	}
+	if cfg.Settings == nil {
+		cfg.Settings = make(map[string]string)
+	}
+	cfg.Settings[learnedSkillsKey] = strconv.FormatBool(daemonDefault == state.SwitchOn)
 }
 
 // ApplyOrchestratorScope threads a session's runtime scope into an orchestrator

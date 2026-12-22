@@ -27,6 +27,7 @@ const (
 	SessionPRUnresolved        = "cli.session.pr.unresolved"
 	SessionPRCommentsEmpty     = "cli.session.pr.comments_empty"
 	SessionPRNone              = "cli.session.pr.none"
+	SessionPRFileOutside       = "cli.session.pr.file_outside"
 	SessionPRRecorded          = "cli.session.pr.recorded"
 	SessionPRRemote            = "cli.session.pr.remote"
 	SessionPRNoDir             = "cli.session.pr.no_dir"
@@ -123,6 +124,9 @@ func sessionPRKeys() map[Key][]string {
 		CommandHelpKey([]string{sessionWord, prWord, "show"}):         nil,
 		CommandHelpKey([]string{sessionWord, prWord, "checks"}):       nil,
 		CommandHelpKey([]string{sessionWord, prWord, "comments"}):     nil,
+		CommandHelpKey([]string{sessionWord, prWord, "inbox"}):        nil,
+		CommandHelpKey([]string{sessionWord, prWord, "file"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "commits"}):      nil,
 		CmdParamSessionPRTitle:                                        nil,
 		CmdParamSessionPRBody:                                         nil,
 		CmdParamSessionPRBase:                                         nil,
@@ -151,6 +155,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRUnresolved:        nil,
 		SessionPRCommentsEmpty:     {ParamNumber},
 		SessionPRNone:              {ParamName},
+		SessionPRFileOutside:       {ParamPath},
 		SessionPRRecorded:          {ParamName, ParamNumber},
 		SessionPRRemote:            {ParamName},
 		SessionPRNoDir:             {ParamName},

@@ -113,6 +113,7 @@ type prCommentView struct {
 	Author    string    `json:"author"`
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
+	Reviewer  bool      `json:"reviewer"`
 }
 
 func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
@@ -348,9 +349,10 @@ func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contra
 	}
 	slices.SortStableFunc(threads, compareThreads)
 	if input.JSON {
+		trust := reviewTrust()
 		views := make([]prThreadView, 0, len(threads))
 		for _, thread := range threads {
-			views = append(views, threadView(thread))
+			views = append(views, threadView(thread, trust))
 		}
 		return cli.Data(marshalJSON(views))
 	}
@@ -494,10 +496,10 @@ func instantOrNil(instant time.Time) *time.Time {
 	return &instant
 }
 
-func threadView(thread contracts.ReviewThread) prThreadView {
+func threadView(thread contracts.ReviewThread, trust reviewloop.Trust) prThreadView {
 	view := prThreadView{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]prCommentView, 0, len(thread.Comments))}
 	for _, comment := range thread.Comments {
-		view.Comments = append(view.Comments, prCommentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt})
+		view.Comments = append(view.Comments, prCommentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment)})
 	}
 	return view
 }

@@ -6689,6 +6689,21 @@
     "other": "lister les contrôles de la pull request d'une session, toutes les pages"
   },
   {
+    "id": "cli.help.cmd.session.pr.inbox",
+    "description": "Help of the command session pr inbox",
+    "other": "lister les pull requests ouvertes des sessions visibles, celles qui attendent ton avis en premier"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.file",
+    "description": "Help of the command session pr file",
+    "other": "résoudre un fichier du worktree d'une session en chemin absolu et ligne, pour l'éditeur"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.commits",
+    "description": "Help of the command session pr commits",
+    "other": "lister les commits de la branche d'une session au-dessus de sa base"
+  },
+  {
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
@@ -6757,6 +6772,11 @@
     "id": "cli.session.pr.comments_empty",
     "description": "Message: a pull request has no review comments",
     "other": "la pull request #{{.Number}} n'a aucun commentaire de revue"
+  },
+  {
+    "id": "cli.session.pr.file_outside",
+    "description": "Error: the path asked by session pr file is not a file inside the session worktree",
+    "other": "« {{.Path}} » n'est pas un fichier du worktree de la session"
   },
   {
     "id": "cli.session.pr.none",

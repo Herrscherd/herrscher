@@ -502,8 +502,13 @@ func (conversationFormat) MessageID(line []byte) string {
 	return conversationFields(line)["uuid"]
 }
 
+var ErrInvalidTranscriptLine = errors.New("transcript line is not a JSON object")
+
 func (conversationFormat) Rename(line []byte, token string) ([]byte, error) {
 	fields := conversationFields(line)
+	if fields == nil {
+		return nil, ErrInvalidTranscriptLine
+	}
 	if fields["sessionId"] == "" {
 		return line, nil
 	}

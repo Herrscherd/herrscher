@@ -2,14 +2,17 @@ package conversation
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func writeLines(t *testing.T, home, dir, token string, lines ...string) {
@@ -274,5 +277,52 @@ func TestDiscardRemovesTheCarriedTranscriptAndToleratesItsAbsence(t *testing.T) 
 	}
 	if err := to.Discard("/src", "new"); err != nil {
 		t.Fatalf("discarding a missing transcript = %v, want nil", err)
+	}
+}
+
+func TestCarryOfAnInvalidLineFailsFastWithoutAPartialCopy(t *testing.T) {
+	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `not a message`, `{"uuid":"c","sessionId":"old"}`)
+
+	failed := make(chan error, 1)
+	go func() {
+		_, err := from.Carry("/src", "old", "c", to, "/src", "new")
+		failed <- err
+	}()
+	var err error
+	select {
+	case err = <-failed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("a carry with an invalid line must not hang")
+	}
+	if !errors.Is(err, backendfixture.ErrInvalidTranscriptLine) {
+		t.Fatalf("err = %v, want the invalid line surfaced", err)
+	}
+	if _, err := to.Position("/src", "new"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("a carry that fails must leave no partial copy, err = %v", err)
+	}
+}
+
+func TestCarryDiscardsTheCopyWhenTheWriteFailsAfterTheRename(t *testing.T) {
+	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
+	writeIn(t, from, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`)
+	failure := errors.New("directory sync refused")
+	saved := writeTranscript
+	t.Cleanup(func() { writeTranscript = saved })
+	writeTranscript = func(path string, src io.Reader, perm os.FileMode) error {
+		if err := atomicfile.WriteStream(path, src, perm); err != nil {
+			return err
+		}
+		return failure
+	}
+
+	_, err := from.Carry("/src", "old", "b", to, "/src", "new")
+	if !errors.Is(err, failure) {
+		t.Fatalf("err = %v, want the sync failure", err)
+	}
+	if _, err := to.Position("/src", "new"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("a renamed copy whose write failed must be discarded, err = %v", err)
 	}
 }

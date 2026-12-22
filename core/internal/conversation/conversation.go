@@ -191,7 +191,7 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 		return "", err
 	}
 	if err := kept.writeRenamedPrefix(source, token, cut, newToken, target); err != nil {
-		return "", err
+		return "", errors.Join(err, dst.Discard(dstDir, newToken))
 	}
 	return newToken, nil
 }
@@ -204,6 +204,8 @@ func (t transcripts) writeRenamedPrefix(source, token string, cut int, newToken,
 	return errors.Join(t.streamRenamedPrefix(file, cut, newToken, target), file.Close())
 }
 
+var writeTranscript = atomicfile.WriteStream
+
 func (t transcripts) streamRenamedPrefix(file io.Reader, cut int, newToken, target string) error {
 	reader, writer := io.Pipe()
 	renamed := make(chan error, 1)
@@ -211,9 +213,8 @@ func (t transcripts) streamRenamedPrefix(file io.Reader, cut int, newToken, targ
 		renameErr := t.renamedPrefix(writer, file, cut, newToken)
 		renamed <- errors.Join(renameErr, writer.CloseWithError(renameErr))
 	}()
-	writeErr := atomicfile.WriteStream(target, reader, fileMode)
-	readErr := reader.CloseWithError(writeErr)
-	return errors.Join(writeErr, <-renamed, readErr)
+	writeErr := writeTranscript(target, reader, fileMode)
+	return errors.Join(writeErr, reader.CloseWithError(writeErr), <-renamed)
 }
 
 func (t transcripts) renamedPrefix(out io.Writer, src io.Reader, cut int, newToken string) error {

@@ -180,7 +180,7 @@ func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(
 		if specsErr != nil {
 			slog.Warn("self tools: command help texts not fully rendered", "err", specsErr)
 		}
-		raw, encodeErr := json.Marshal(commandSpecsJSON(specs))
+		raw, encodeErr := json.Marshal(specs)
 		if encodeErr != nil {
 			return facts
 		}

@@ -295,3 +295,26 @@ func TestVerbsReadAccessAndContributedOfAMountedLeaf(t *testing.T) {
 		t.Fatal("Verb.Contributed = false for a leaf under the plugin root, want true")
 	}
 }
+
+func TestIndexKeepsTheNamedSessionWhateverTheFlagOrder(t *testing.T) {
+	reg := mountedSessionSend(t)
+	orders := map[string][]string{
+		"unknown flag first": {"session", "send", "--inconnu", "x", "--name", "sam"},
+		"unknown flag last":  {"session", "send", "--name", "sam", "--inconnu", "x"},
+		"text without value": {"session", "send", "--text", "--name", "sam"},
+		"text then name":     {"session", "send", "--text", "--name", "sam", "--text", "y"},
+		"unknown flag glued": {"session", "send", "--inconnu=x", "--name", "sam"},
+	}
+	for label, args := range orders {
+		_, input, ok := reg.Index().Resolve(args)
+		if !ok {
+			t.Fatalf("%s: Resolve refused the path", label)
+		}
+		if input.Args["name"] != "sam" {
+			t.Fatalf("%s: input.Args = %v, want the named session sam kept", label, input.Args)
+		}
+		if slices.Contains(input.Rest, "x") {
+			t.Fatalf("%s: input.Rest = %v, the value of an unknown flag became a positional", label, input.Rest)
+		}
+	}
+}

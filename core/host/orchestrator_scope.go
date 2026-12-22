@@ -1,6 +1,7 @@
 package host
 
 import (
+	"os"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -45,6 +46,17 @@ func LearnedSkillsDefault(statePath string) (string, error) {
 	return store.ExecutionDefaults().LearnedSkills, nil
 }
 
+func learnedSkillsEnvironment() (string, string) {
+	for _, plugin := range contracts.Default.Orchestrators() {
+		for _, setting := range plugin.Manifest.Config {
+			if setting.Key == learnedSkillsKey {
+				return setting.Env, os.Getenv(setting.Env)
+			}
+		}
+	}
+	return "", ""
+}
+
 // ApplyLearnedSkillsDefault fills an unset learned-skills setting from the daemon default, never overriding an explicit value.
 func ApplyLearnedSkillsDefault(cfg *contracts.PluginConfig, daemonDefault string) {
 	if daemonDefault == "" || cfg.Get(learnedSkillsKey) != "" {
@@ -53,7 +65,7 @@ func ApplyLearnedSkillsDefault(cfg *contracts.PluginConfig, daemonDefault string
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	cfg.Settings[learnedSkillsKey] = strconv.FormatBool(daemonDefault == state.LearnedSkillsOn)
+	cfg.Settings[learnedSkillsKey] = strconv.FormatBool(daemonDefault == state.SwitchOn)
 }
 
 // ApplyOrchestratorScope threads a session's runtime scope into an orchestrator

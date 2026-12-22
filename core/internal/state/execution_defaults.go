@@ -11,10 +11,10 @@ const (
 	MinApprovalWait = time.Minute
 	// MaxSessionCost is the largest default session cost cap the daemon accepts.
 	MaxSessionCost = 1000.0
-	// LearnedSkillsOn is the daemon-wide learned-skills value that lets the agent write its skills.
-	LearnedSkillsOn = "on"
-	// LearnedSkillsOff is the daemon-wide learned-skills value that keeps the agent from writing skills.
-	LearnedSkillsOff = "off"
+	// SwitchOn is the word that turns a daemon-wide switch on.
+	SwitchOn = "on"
+	// SwitchOff is the word that turns a daemon-wide switch off.
+	SwitchOff = "off"
 	// MaxDayCost is the largest daemon-wide spend cap over a rolling day the daemon accepts.
 	MaxDayCost = 10000.0
 )
@@ -172,7 +172,7 @@ func (s *State) revalidateDayCost() {
 
 func (s *State) revalidateLearnedSkills() {
 	switch s.LearnedSkills {
-	case "", LearnedSkillsOn, LearnedSkillsOff:
+	case "", SwitchOn, SwitchOff:
 		return
 	}
 	s.logger().Warn("stored learned-skills default is unknown, falling back to the plugin default", "value", s.LearnedSkills)

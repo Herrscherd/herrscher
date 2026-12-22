@@ -170,7 +170,7 @@ func TestALearnedSkillsDefaultSurvivesAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
-		current.LearnedSkills = LearnedSkillsOff
+		current.LearnedSkills = SwitchOff
 		return current, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -179,8 +179,8 @@ func TestALearnedSkillsDefaultSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reloaded.ExecutionDefaults().LearnedSkills; got != LearnedSkillsOff {
-		t.Fatalf("after a reload learned skills = %q, want %q", got, LearnedSkillsOff)
+	if got := reloaded.ExecutionDefaults().LearnedSkills; got != SwitchOff {
+		t.Fatalf("after a reload learned skills = %q, want %q", got, SwitchOff)
 	}
 }
 

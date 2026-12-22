@@ -55,3 +55,42 @@ func TestSeedOrchestratorRecallLeavesOutAnEmptyPrivateSkill(t *testing.T) {
 		t.Fatalf("seed recall = %+v, want the shared skill alone", sg.Nodes)
 	}
 }
+
+func TestBuildLocalOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	var received contracts.PluginConfig
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{
+			Kind:     "fake",
+			Category: contracts.CategoryOrchestrator,
+			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
+		},
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, _ contracts.Memory) (contracts.Orchestrator, error) {
+			received = cfg
+			return seedRecallingOrchestrator{}, nil
+		},
+	})
+	for _, tc := range []struct {
+		name   string
+		env    string
+		daemon string
+		want   string
+	}{
+		{name: "daemon on", daemon: state.SwitchOn, want: "true"},
+		{name: "daemon off", daemon: state.SwitchOff, want: "false"},
+		{name: "no daemon default", want: ""},
+		{name: "environment beats the daemon", env: "false", daemon: state.SwitchOn, want: "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
+			if _, _, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), state.Session{}, seedSharedTwinMemory{}, "p", "alpha", false, tc.daemon); err != nil {
+				t.Fatal(err)
+			}
+			if got := received.Get("learned-skills"); got != tc.want {
+				t.Fatalf("learned-skills = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

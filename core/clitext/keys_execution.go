@@ -15,11 +15,14 @@ const (
 	HostFaultExecutionDay          = "cli.host.fault.execution_day"
 	HostFaultExecutionSwitch       = "cli.host.fault.execution_switch"
 	HostFaultExecutionSession      = "cli.host.fault.execution_session"
+	HostFaultExecutionLearned      = "cli.host.fault.execution_learned"
+	HostExecutionLearnedEnv        = "cli.host.execution.learned_env"
 	HostExecutionSmartNoBackend    = "cli.host.execution.smart_no_backend"
 	ParamMin                       = "Min"
 	ParamSubagents                 = "Subagents"
 	ParamSubscriptions             = "Subscriptions"
 	ParamLearnedSkills             = "LearnedSkills"
+	ParamEnv                       = "Env"
 )
 
 func executionKeys() map[Key][]string {
@@ -37,6 +40,8 @@ func executionKeys() map[Key][]string {
 		HostFaultExecutionDay:          {ParamValue, ParamMax},
 		HostFaultExecutionSwitch:       {ParamValue},
 		HostFaultExecutionSession:      nil,
+		HostFaultExecutionLearned:      {ParamValue},
+		HostExecutionLearnedEnv:        {ParamEnv, ParamValue},
 		HostExecutionSmartNoBackend:    nil,
 	}
 }

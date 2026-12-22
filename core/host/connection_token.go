@@ -228,7 +228,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 		return nil
 	}
 	profile := contracts.ProfileName(tokenVaultName(decl.VaultPrefix, req.Connection))
-	target := limitTarget(plugin, profile, false, closedEnvGetter(tokenEnv(decl, token)))
+	target := limitTarget(plugin, profile, false, closedEnvGetter(tokenEnv(decl, token)), req.Models)
 	target.Credential = tokenFingerprint(token)
 	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
 	if entry.Refused() {

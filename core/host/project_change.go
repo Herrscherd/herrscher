@@ -13,12 +13,11 @@ type projectChanges struct {
 }
 
 func (c projectChanges) ProjectChanged(session, project string, notice contracts.Notice) {
-	event := contracts.Event{T: eventwire.EventProject, Project: project, Notice: &notice}
-	c.notices.emit(session, event)
+	c.notices.emit(session, contracts.Event{T: eventwire.EventProject, Project: project, Notice: &notice})
 	if c.tell != nil {
 		c.tell(session, notice)
 	}
 	if c.relay != nil {
-		c.relay(session, event)
+		c.relay(session, contracts.Event{T: eventwire.EventProject, Project: project})
 	}
 }

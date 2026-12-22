@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -26,6 +26,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
 		t.Fatalf("addVerbs: %v", err)
 	}
+	mountSessionSettingsForTest(t, reg, st, handler)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
@@ -59,7 +60,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 	}
 }
 
-func approvalModeHelpText(t *testing.T, specs []cli.Spec, path []string, param string) string {
+func approvalModeHelpText(t *testing.T, specs []contracts.Spec, path []string, param string) string {
 	t.Helper()
 	for _, spec := range specs {
 		if !slices.Equal(spec.Path, path) {

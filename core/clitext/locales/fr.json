@@ -2038,6 +2038,16 @@
     "other": "inclure les fragments bruts de transcription par tour (niveau d'archive G7)"
   },
   {
+    "id": "cli.help.param.memory.list.limit",
+    "description": "Help of the --limit param of the command memory list",
+    "other": "nombre maximal de souvenirs (défaut 50)"
+  },
+  {
+    "id": "cli.help.cmd.memory.list",
+    "description": "Help of the command memory list",
+    "other": "lister les souvenirs d'agent et de projet du dépôt de mémoire, en JSON : souvenirs (identifiant, portée, titre ou extrait, dernière consultation), total, et troncature quand --limit coupe la liste"
+  },
+  {
     "id": "cli.help.param.memory.search.limit",
     "description": "Help of the --limit param of the command memory search",
     "other": "nombre maximal de résultats (défaut 10)"
@@ -3365,9 +3375,9 @@
     "other": "ne lance jamais {{.Verbs}}"
   },
   {
-    "id": "cli.host.models.discovery_static",
-    "description": "Reply of a host command, models discovery static",
-    "other": "découverte échouée, catalogue statique seul"
+    "id": "cli.host.models.discovery_failed",
+    "description": "Reply of a host command, models discovery failed",
+    "other": "découverte échouée, aucun modèle connu pour le moment"
   },
   {
     "id": "cli.host.memory.forgotten",
@@ -3729,6 +3739,36 @@
     "id": "cli.host.fault.conversation_account",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation account)",
     "other": "la session a une conversation sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
+  },
+  {
+    "id": "cli.host.fault.conversation_remote",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation remote)",
+    "other": "la session tourne sur une autre machine, sa conversation ne peut pas la suivre sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
+  },
+  {
+    "id": "cli.host.fault.session_turn",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "other": "la session est en plein tour : attendez qu'il se termine, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.backend_cli_missing",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (backend cli missing)",
+    "other": "la commande du backend de la session n'est pas installée sur cette machine : installez-la, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.account_saved_restart",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "other": "le compte est déjà enregistré, mais le bridge n'a pas redémarré : relancez la même commande pour réessayer le redémarrage"
+  },
+  {
+    "id": "cli.host.fault.switch_same_runtime",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "other": "la session tourne déjà sur ce fournisseur avec cette commande : nommez un autre fournisseur ou une autre commande pour la changer"
+  },
+  {
+    "id": "cli.host.fault.vendor_not_installed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "other": "le fournisseur n'est pas installé sur cet hôte : installez d'abord son backend"
   },
   {
     "id": "cli.host.fault.conversation_fork",
@@ -4546,7 +4586,7 @@
     "other": "la session {{.Name}} suit la langue de l'opérateur ({{.Lang}})"
   },
   {
-    "id": "cli.help.cmd.session.set-title",
+    "id": "cli.help.cmd.session.set_title",
     "description": "Aide d'une commande de session (session set-title)",
     "other": "définir le titre persistant d'une session, affiché à côté de son nom ; un titre vide l'efface"
   },
@@ -8193,6 +8233,26 @@
     "other": "ce que fait une session quand l'hôte est plein : refuse (défaut) ou wait"
   },
   {
+    "id": "cli.help.param.host.add.ephemeral",
+    "description": "Aide du paramètre --ephemeral de la commande host add",
+    "other": "hôte éphémère ou non : true ou false"
+  },
+  {
+    "id": "cli.help.param.host.add.hourly_price",
+    "description": "Aide du paramètre --hourly-price de la commande host add",
+    "other": "coût horaire de l’hôte, décimal simple comme 0.0104, vide pour effacer"
+  },
+  {
+    "id": "cli.help.param.host.add.currency",
+    "description": "Aide du paramètre --currency de la commande host add",
+    "other": "trois lettres majuscules de la devise du prix horaire, comme EUR"
+  },
+  {
+    "id": "cli.help.param.host.add.start_at",
+    "description": "Aide du paramètre --start-at de la commande host add",
+    "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
+  },
+  {
     "id": "cli.help.param.host.trust.host_key",
     "description": "Help of the --host-key param of the command host trust",
     "other": "l'empreinte affichée par host trust, pour l'épingler (SHA256:...)"
@@ -8218,6 +8278,26 @@
     "other": "ce que fait une session quand l'hôte est plein : refuse ou wait"
   },
   {
+    "id": "cli.help.param.host.set.ephemeral",
+    "description": "Aide du paramètre --ephemeral de la commande host set",
+    "other": "hôte éphémère ou non : true ou false"
+  },
+  {
+    "id": "cli.help.param.host.set.hourly_price",
+    "description": "Aide du paramètre --hourly-price de la commande host set",
+    "other": "coût horaire de l’hôte, décimal simple comme 0.0104, vide pour effacer"
+  },
+  {
+    "id": "cli.help.param.host.set.currency",
+    "description": "Aide du paramètre --currency de la commande host set",
+    "other": "trois lettres majuscules de la devise du prix horaire, comme EUR"
+  },
+  {
+    "id": "cli.help.param.host.set.start_at",
+    "description": "Aide du paramètre --start-at de la commande host set",
+    "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "l'hôte ne répond pas en ssh"
@@ -8231,6 +8311,41 @@
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project et --allow-all-projects ne peuvent pas être donnés ensemble"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_needed",
+    "description": "Réponse de host add ou host set, champs éphémères donnés à un hôte qui ne l’est pas",
+    "other": "--hourly-price et --start-at demandent un hôte éphémère : passer --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.ephemeral_invalid",
+    "description": "Réponse de host add ou host set, la valeur de --ephemeral n’est ni true ni false",
+    "other": "--ephemeral doit valoir true ou false"
+  },
+  {
+    "id": "cli.host.fault.currency_without_price",
+    "description": "Réponse de host add ou host set, --currency donné sans prix horaire à nommer",
+    "other": "--currency demande un prix horaire : passer --hourly-price avec"
+  },
+  {
+    "id": "cli.host.fault.price_amount",
+    "description": "Réponse de host add ou host set, prix horaire qui n’est pas un décimal simple",
+    "other": "--hourly-price doit être un décimal simple comme 0.0104, sans signe, exposant ni virgule"
+  },
+  {
+    "id": "cli.host.fault.price_currency",
+    "description": "Réponse de host add ou host set, devise qui n’est pas trois lettres majuscules",
+    "other": "--currency doit être trois lettres majuscules, comme EUR"
+  },
+  {
+    "id": "cli.host.fault.start_at_invalid",
+    "description": "Réponse de host add ou host set, la valeur de --start-at n’est pas une heure RFC 3339",
+    "other": "--start-at doit être une heure RFC 3339, comme 2026-12-22T09:00:00Z"
+  },
+  {
+    "id": "cli.host.fault.ssh_target_dash",
+    "description": "Réponse de host add, la cible ssh commence par un tiret",
+    "other": "la cible ssh ne doit pas commencer par un tiret, sinon ssh la lirait comme une option"
   },
   {
     "id": "cli.host.fault.key_format",
@@ -12308,8 +12423,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs",
-    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}"
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs, LearnedSkills l'écriture de skills par l'agent",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}, skills appris {{.LearnedSkills}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -12337,6 +12452,11 @@
     "other": "on ou off : si les sessions peuvent lancer des sous-agents"
   },
   {
+    "id": "cli.help.param.approve.defaults.learned_skills",
+    "description": "Aide du paramètre approve defaults --learned-skills",
+    "other": "on, off ou default : autorise ou non l'agent à écrire ses propres skills dans les nouvelles sessions ; default laisse le choix au plugin d'orchestration, qui le garde désactivé. Prend effet au prochain démarrage de session ; la variable d'environnement du réglage du plugin d'orchestration, si elle est fixée dans l'environnement du démon, l'emporte sur cette valeur pour les bridges locaux"
+  },
+  {
     "id": "cli.help.param.approve.defaults.subscriptions",
     "description": "Aide du paramètre approve defaults --subscriptions",
     "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, et dans les plafonds de jetons par session et par cohorte, valorisé au prix de l'API"
@@ -12350,6 +12470,16 @@
     "id": "cli.host.fault.execution_switch",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
     "other": "interrupteur « {{.Value}} » invalide : il doit valoir on ou off"
+  },
+  {
+    "id": "cli.host.fault.execution_learned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, valeur de skills appris autre que on, off ou default), Value est la valeur donnée",
+    "other": "valeur de skills appris « {{.Value}} » invalide : elle doit valoir on, off ou default"
+  },
+  {
+    "id": "cli.host.execution.learned_env",
+    "description": "Avertissement d'approve defaults quand la variable d'environnement du démon fixe le réglage des skills appris, Env est son nom, Value sa valeur",
+    "other": "{{.Env}} vaut « {{.Value}} » dans l'environnement du démon : il l'emporte sur le défaut des skills appris pour les bridges locaux, qui héritent de cet environnement ; les bridges distants ne le reçoivent pas. La valeur effective est « {{.Value}} »"
   },
   {
     "id": "cli.host.fault.coordination_no_caller",

@@ -45,7 +45,7 @@ func boundSeedBackend(messages *hostMessages, store *state.State, catalog connec
 		if err != nil {
 			return nil, err
 		}
-		kind, err := seedKind(models, bound)
+		kind, err := seedKind(seedCtx, models, bound)
 		if err != nil {
 			return nil, err
 		}

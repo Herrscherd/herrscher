@@ -137,7 +137,11 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 	withCompactionConfig(&opts, cfg)
 
-	models.StartBackground(ctx, contracts.Default.Backends())
+	if listErr := models.EnsureListed(ctx, contracts.Default.Backends()); listErr != nil {
+		slog.Warn("no model listed yet", "err", listErr)
+	}
+	stopModels := models.Start(ctx, contracts.Default.Backends())
+	defer stopModels()
 	restoreLog, err := captureDaemonLog(*parsed.state)
 	if err != nil {
 		return err

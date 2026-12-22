@@ -23,6 +23,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 	if err := registerVerbs(reg, mustCmds(handler.Commands())...); err != nil {
 		t.Fatal(err)
 	}
+	mountSessionSettingsForTest(t, reg, st, handler)
 	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 

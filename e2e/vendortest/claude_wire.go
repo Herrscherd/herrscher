@@ -121,6 +121,30 @@ func sessionInit(id string) sessionEvent {
 	return sessionEvent{Type: "system", Subtype: "init", SessionID: id}
 }
 
+type servedModel struct {
+	Value       string `json:"value"`
+	DisplayName string `json:"displayName"`
+}
+
+type controlEvent struct {
+	Type     string `json:"type"`
+	Response struct {
+		Subtype   string `json:"subtype"`
+		RequestID string `json:"request_id"`
+		Response  struct {
+			Models []servedModel `json:"models"`
+		} `json:"response"`
+	} `json:"response"`
+}
+
+func servedModels(requestID string) controlEvent {
+	event := controlEvent{Type: "control_response"}
+	event.Response.Subtype = valueSuccess
+	event.Response.RequestID = requestID
+	event.Response.Response.Models = []servedModel{{Value: Model, DisplayName: Model}}
+	return event
+}
+
 const charsPerToken = 4
 
 func (r *replay) fields(subtype string, isError bool, prompt, text string, reported int) resultFields {

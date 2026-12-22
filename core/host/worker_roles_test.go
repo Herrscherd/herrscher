@@ -232,8 +232,8 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	registerPlugins(t, fakePlugins())
 	models := listedModels(t, fakePlugins())
 	created := 0
-	h := hubRunning(t, []string{nsSession, "create"}, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-		if err := validateModelChoice(t.Context(), models, in.Args["vendor"], in.Args["model"]); err != nil {
+	h := hubRunning(t, []string{nsSession, "create"}, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		if err := validateModelChoice(ctx, models, in.Args["vendor"], in.Args["model"]); err != nil {
 			return contracts.Result{}, err
 		}
 		created++

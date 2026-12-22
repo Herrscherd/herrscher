@@ -126,8 +126,8 @@ func (p sessionPRs) file(_ context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, p.fileFailure(language, raw, err)
 	}
-	if err = p.checkFileLine(language, raw, absolute, line); err != nil {
-		return contracts.Result{}, err
+	if lineErr := p.checkFileLine(language, raw, absolute, line); lineErr != nil {
+		return contracts.Result{}, lineErr
 	}
 	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Absolute: absolute, Line: line})
 	return contracts.DataResult(string(b)), err

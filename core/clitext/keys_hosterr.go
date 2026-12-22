@@ -83,6 +83,8 @@ const (
 	HostFaultUsageEmptyValue              = "cli.host.fault.usage_empty_value"
 	HostFaultMemoryLocateUnsupported      = "cli.host.fault.memory_locate_unsupported"
 	HostFaultMemoryForgetUnsupported      = "cli.host.fault.memory_forget_unsupported"
+	HostFaultMemoryRecallsUnreadable      = "cli.host.fault.memory_recalls_unreadable"
+	HostFaultMemoryRecallsNotCleared      = "cli.host.fault.memory_recalls_not_cleared"
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
 	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
 	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
@@ -276,6 +278,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultUsageEmptyValue:              nil,
 		HostFaultMemoryLocateUnsupported:      nil,
 		HostFaultMemoryForgetUnsupported:      nil,
+		HostFaultMemoryRecallsUnreadable:      {ParamPath},
+		HostFaultMemoryRecallsNotCleared:      nil,
 		HostFaultCommandSocketEmpty:           nil,
 		HostFaultCommandSocketAbsent:          nil,
 		HostFaultApprovalNotOwned:             nil,

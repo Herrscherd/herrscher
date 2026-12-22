@@ -134,7 +134,7 @@ type ModelDiscovery struct {
 	dir      string
 	prices   *usage.PriceSource
 	notices  *onceNotices
-	listing  sync.Mutex
+	listing  chan struct{}
 	retryAt  time.Time
 }
 
@@ -237,8 +237,7 @@ func (d *ModelDiscovery) refreshPrices(ctx context.Context) {
 // EnsureListed does nothing when the cache already names a model. Otherwise it asks
 // the backends and waits until all have answered or the discovery deadline passes.
 func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.Plugin) error {
-	cache, err := loadDiscoveryCache(d.messages, d.cachePath())
-	if err == nil && cache.listsAny() {
+	if d.listsAny() {
 		return nil
 	}
 	outcomes, err := d.refresh(ctx, plugins, false)
@@ -255,12 +254,21 @@ func (d *ModelDiscovery) EnsureListed(ctx context.Context, plugins []contracts.P
 	return errors.Join(failures...)
 }
 
+func (d *ModelDiscovery) listsAny() bool {
+	cache, err := loadDiscoveryCache(d.messages, d.cachePath())
+	return err == nil && cache.listsAny()
+}
+
 func (d *ModelDiscovery) ensureListedFor(ctx context.Context, plugins []contracts.Plugin, modelID string) {
-	if d == nil || modelID == "" {
+	if d == nil || modelID == "" || d.listsAny() {
 		return
 	}
-	d.listing.Lock()
-	defer d.listing.Unlock()
+	select {
+	case d.listing <- struct{}{}:
+	case <-ctx.Done():
+		return
+	}
+	defer func() { <-d.listing }()
 	if time.Now().Before(d.retryAt) {
 		return
 	}
@@ -389,6 +397,7 @@ func newModelDiscovery(messages *hostMessages, statePath string) *ModelDiscovery
 		dir:      dir,
 		prices:   &usage.PriceSource{Path: filepath.Join(usageDir(dir), pricesFile), URL: usage.PricesURL, Now: time.Now},
 		notices:  newOnceNotices(),
+		listing:  make(chan struct{}, 1),
 	}
 }
 

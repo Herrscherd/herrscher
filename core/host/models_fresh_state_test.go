@@ -104,3 +104,29 @@ func TestACanceledListingDoesNotDelayTheNextOne(t *testing.T) {
 		t.Fatalf("models after a canceled listing = %v, want a-1", got)
 	}
 }
+
+func TestACanceledCallerDoesNotWaitForTheListing(t *testing.T) {
+	t.Setenv(envModelsDiscover, "")
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	synctest.Test(t, func(t *testing.T) {
+		answer := make(chan struct{})
+		plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+			<-answer
+			return []contracts.ModelSpec{nativeModel("a-1")}, nil
+		})
+		models := newModelDiscovery(newHostMessages(), statePath)
+		var callers sync.WaitGroup
+		callers.Go(func() { models.ensureListedFor(t.Context(), plugins, "a-1") })
+		synctest.Wait()
+		canceled, cancel := context.WithCancel(t.Context())
+		cancel()
+		asked := time.Now()
+		models.ensureListedFor(canceled, plugins, "a-1")
+		waited := time.Since(asked)
+		close(answer)
+		callers.Wait()
+		if waited != 0 {
+			t.Fatalf("canceled caller waited %s for the listing", waited)
+		}
+	})
+}

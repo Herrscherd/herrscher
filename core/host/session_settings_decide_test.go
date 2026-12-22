@@ -69,9 +69,12 @@ func TestSessionSettingsVerbsAreDecidedByTheirMountedLeaves(t *testing.T) {
 			{"a steward on another session", "session:lead", "revue", true},
 		} {
 			args := append([]string{nsSession, verb.name, "--name", tc.subject}, verb.extra...)
-			_, err := h.authorize(sessionSettingsContext(tc.who), args)
+			admitted, err := h.authorize(sessionSettingsContext(tc.who), args)
 			if refused := err != nil; refused != tc.refused {
 				t.Errorf("session %s, %s: refused = %v (%v), want %v", verb.name, tc.name, refused, err, tc.refused)
+			}
+			if caller, isSession := strings.CutPrefix(tc.who, "session:"); isSession && !tc.refused && admitted.session != caller {
+				t.Errorf("session %s, %s: announced to %q, want %q", verb.name, tc.name, admitted.session, caller)
 			}
 		}
 	}

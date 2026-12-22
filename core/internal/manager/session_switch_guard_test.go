@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func switchGuardHandler(t *testing.T, installed func(string) bool, busy func(string) bool) (*Handler, *fakeSup, *state.State) {
+func switchGuardHandler(t *testing.T, installed, busy func(string) bool) (*Handler, *fakeSup, *state.State) {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "42", Type: "text", Vendor: "banyan", Cmd: "banyan"}, nil); err != nil {

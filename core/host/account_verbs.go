@@ -157,7 +157,7 @@ func carryAccount(messages *hostMessages, store *state.State, sess state.Session
 	if err != nil {
 		return err
 	}
-	to, err := conversationStoreOf(messages, sess.Vendor, profile)
+	target, err := conversationStoreOf(messages, sess.Vendor, profile)
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func carryAccount(messages *hostMessages, store *state.State, sess state.Session
 	if err != nil {
 		return fmt.Errorf("%s: %w", sess.Name, errConversationAccount)
 	}
-	carried, err := carryConversation(from, to, dir, sess.ResumeToken, position)
+	carried, err := carryConversation(from, target, dir, sess.ResumeToken, position)
 	if err != nil {
 		return fmt.Errorf("%s: %w: %w", sess.Name, errConversationAccount, err)
 	}
@@ -175,12 +175,12 @@ func carryAccount(messages *hostMessages, store *state.State, sess state.Session
 		err = &NotFoundError{Kind: kindSession, Name: sess.Name}
 	}
 	if err != nil && carried != "" {
-		return errors.Join(err, to.Discard(dir, carried))
+		return errors.Join(err, target.Discard(dir, carried))
 	}
 	return err
 }
 
-func carryConversation(from, to conversation.Store, dir, token, position string) (string, error) {
+func carryConversation(from, target conversation.Store, dir, token, position string) (string, error) {
 	if position == conversation.Start {
 		return "", nil
 	}
@@ -188,7 +188,7 @@ func carryConversation(from, to conversation.Store, dir, token, position string)
 	if err != nil {
 		return "", err
 	}
-	return from.Carry(dir, token, position, to, dir, carried)
+	return from.Carry(dir, token, position, target, dir, carried)
 }
 
 func conversationStoreOf(messages *hostMessages, vendor, account string) (conversation.Store, error) {

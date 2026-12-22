@@ -58,6 +58,7 @@ func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.Ope
 func deskOperations(remote *memoryRemote) *contracts.Connector {
 	account := contracts.OperationParam{Name: "account", Help: "desk.param.account", Role: contracts.ParamTarget, Required: true}
 	agendaPath := contracts.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: contracts.ParamScopedPath, Required: true}
+	author := contracts.OperationParam{Name: "author", Help: "desk.param.author", Role: contracts.ParamValue, OperatorOnly: true}
 	field := func(name string) contracts.OperationParam {
 		return contracts.OperationParam{Name: name, Help: "desk.param." + name, Role: contracts.ParamValue}
 	}
@@ -76,7 +77,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params:      []contracts.OperationParam{account, agendaPath, field("title"), field("from"), field("to"), field("zone")},
+			Params:      []contracts.OperationParam{account, agendaPath, field("title"), field("from"), field("to"), field("zone"), author},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			if deskSlotTaken(call) {
@@ -185,6 +186,25 @@ func TestAProposalWritesNothingAndAsksTheOperatorNothing(t *testing.T) {
 	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
 	if err != nil || !strings.Contains(listed, id) || !strings.Contains(listed, "title=Revue") || !strings.Contains(listed, "put") {
 		t.Fatalf("desk proposals = %q, %v, want the waiting put proposal %s", listed, err, id)
+	}
+}
+
+func TestOnlyTheOperatorGivesAParameterKeptForThem(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	signed := append(revueWindow(), "--author", "someone-else")
+	refused := rig.refusalWithoutAQuestion(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, signed)...)
+	if refused == nil || !strings.Contains(refused.Error(), connectors.ErrOperatorOnlyParam.Error()) {
+		t.Fatalf("propose-put signed by a session: %v, want ErrOperatorOnlyParam", refused)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || proposalIDPattern.MatchString(listed) {
+		t.Fatalf("desk proposals = %q, %v, want none kept", listed, err)
+	}
+	if _, err := operatorDispatch(t, rig, slices.Concat([]string{deskFamily, "put", "work"}, signed)...); err != nil {
+		t.Fatalf("the operator signing a put: %v", err)
+	}
+	if put, _ := remote.snapshot(); !slices.Equal(put, []string{"Revue"}) {
+		t.Fatalf("put = %v, want the one of the operator", put)
 	}
 }
 

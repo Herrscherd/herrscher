@@ -12,15 +12,16 @@ import (
 )
 
 type gatewayVerb struct {
-	path  []string
-	level contracts.Level
-	argv  []string
+	family string
+	leaf   string
+	effect contracts.Effect
+	argv   []string
 }
 
 func gatewayVerbs() []gatewayVerb {
 	return []gatewayVerb{
-		{path: []string{"user", "dm"}, level: contracts.LevelSend, argv: []string{"user", "dm", "--user", "u1", "--text", "hello"}},
-		{path: []string{"turn", "quiet"}, level: contracts.LevelWrite, argv: []string{"turn", "quiet"}},
+		{family: "user", leaf: "dm", effect: contracts.EffectWrite, argv: []string{"user", "dm", "--user", "u1", "--text", "hello"}},
+		{family: "turn", leaf: "quiet", effect: contracts.EffectWrite, argv: []string{"turn", "quiet"}},
 	}
 }
 
@@ -29,18 +30,24 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	for _, verb := range gatewayVerbs() {
-		builder := contracts.New(verb.path...).Access(contracts.ResourceConnection, verb.level).Help("gateway verb")
-		if len(verb.path) == 2 && verb.path[0] == "user" {
-			builder = builder.Param("user", "user id", true).Param("text", "text", true)
-		}
-		cmd := mustCmd(builder.Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			*seen = contracts.PrincipalFrom(ctx)
-			return contracts.DataResult("ran"), nil
-		}))
-		if err := reg.Add(cmd); err != nil {
+		family, err := contracts.ParseName(verb.family)
+		if err != nil {
 			t.Fatal(err)
 		}
-		reg.MarkContributed(verb.path)
+		leafName, err := contracts.ParseName(verb.leaf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaf := contracts.Leaf(leafName, verb.effect, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			*seen = contracts.PrincipalFrom(ctx)
+			return contracts.DataResult("ran"), nil
+		}).Access(contracts.ResourceConnection).Help(string(clitext.CmdHelpSessionList))
+		if verb.leaf == "dm" {
+			leaf = leaf.Param("user", string(clitext.CmdHelpSessionList), true).Param("text", string(clitext.CmdHelpSessionList), true)
+		}
+		if err := reg.Mount(contracts.PluginRoot(), contracts.Family(family, contracts.RoleOperator, leaf)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }

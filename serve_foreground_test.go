@@ -23,7 +23,7 @@ func (c *closingTalker) Close(context.Context) error {
 func TestBindingKeepsTheRawGatewayAsItsCloser(t *testing.T) {
 	gateway := &closingTalker{}
 
-	gws, closers, _, err := bindGateways(testMessages(), []host.Deps{{Gateway: gateway}}, i18n.English)
+	gws, closers, _, err := bindGateways([]host.Deps{{Gateway: gateway}}, i18n.English)
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}

@@ -626,7 +626,7 @@ func (r *Registry) helpText(translator *clitext.Translator, path []string, helpK
 }
 
 func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts.Cmd) (string, error) {
-	if _, mounted := r.Index().Mounted(cmd.Path); mounted {
+	if _, mounted := r.Index().Mounted(cmd.Path); mounted && cmd.Help == "" && !r.Contributed(cmd.Path) {
 		key := clitext.CommandHelpKey(cmd.Path)
 		return translator.Render(key, r.helpParams[key])
 	}

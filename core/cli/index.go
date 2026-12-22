@@ -112,6 +112,9 @@ func (x CommandIndex) Check(legacy [][]string, texts clitext.HostTexts) error {
 
 func (x CommandIndex) checkLegacy(legacy [][]string) error {
 	for _, spec := range x.reg.tree.Specs() {
+		if x.reg.Contributed(spec.Path) {
+			continue
+		}
 		for _, listed := range legacy {
 			if slices.Equal(listed, spec.Path) || strictPrefix(listed, spec.Path) {
 				return fmt.Errorf("%w %q", errDuplicateCommand, strings.Join(spec.Path, " "))
@@ -123,6 +126,9 @@ func (x CommandIndex) checkLegacy(legacy [][]string) error {
 
 func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 	for _, spec := range x.reg.tree.Specs() {
+		if x.reg.Contributed(spec.Path) {
+			continue
+		}
 		name := strings.Join(spec.Path, " ")
 		if err := checkUntexted(texts, clitext.CommandHelpKey(spec.Path)); err != nil {
 			return fmt.Errorf("%q %w", name, err)

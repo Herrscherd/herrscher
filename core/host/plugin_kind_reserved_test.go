@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -16,45 +15,45 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func buildRegistryWithPluginCommands(t *testing.T, warnings io.Writer, extra ...contracts.Cmd) (*cli.Registry, error) {
+func pluginKindFamily(t *testing.T, kind string) ContributedFamily {
+	t.Helper()
+	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ok"), nil
+	})
+	return ContributedFamily{Kind: kind, Node: contracts.Family(mustName(t, kind), contracts.RoleOperator, read)}
+}
+
+func buildRegistryWithPluginFamilies(t *testing.T, warnings io.Writer, families ...ContributedFamily) (*cli.Registry, error) {
 	t.Helper()
 	ctx := t.Context()
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings}
-	reg, _, err := buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, store, sup, families, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	return reg, err
 }
 
 func TestPluginKindReusingACoreFamilyIsSetAsideWithANotice(t *testing.T) {
-	plugin := mustCmd(contracts.New("session", "channel", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, nil
-	}))
 	var warnings bytes.Buffer
-	reg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
+	reg, err := buildRegistryWithPluginFamilies(t, &warnings, pluginKindFamily(t, "session"))
 	if err != nil {
 		t.Fatalf("a plugin Kind reusing the core family session stopped the host: %v", err)
 	}
 	if warnings.Len() == 0 {
 		t.Fatal("no notice for the plugin Kind reusing the core family session")
 	}
-	path, _, _ := reg.Index().Resolve(plugin.Path)
-	if reg.Contributed(path) {
-		t.Fatalf("the refused plugin verb is registered: path %v", path)
+	if reg.Contributed([]string{"session", "read"}) {
+		t.Fatal("the refused plugin verb is registered under the core family session")
 	}
 }
 
 func TestPluginKindWithAFreshFamilyIsAccepted(t *testing.T) {
-	plugin := mustCmd(contracts.New("acmeplug", "channel", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, nil
-	}))
-	reg, err := buildRegistryWithPluginCommands(t, io.Discard, plugin)
+	reg, err := buildRegistryWithPluginFamilies(t, io.Discard, pluginKindFamily(t, "acmeplug"))
 	if err != nil {
 		t.Fatalf("a plugin Kind with its own family was refused: %v", err)
 	}
-	path, _, taken := reg.Index().Resolve(plugin.Path)
-	if !taken || !slices.Equal(path, plugin.Path) || !reg.Contributed(path) {
-		t.Fatalf("the plugin verb of its own family is not registered: path %v, taken %v", path, taken)
+	if !reg.Contributed([]string{"acmeplug", "read"}) {
+		t.Fatal("the plugin verb of its own family is not registered")
 	}
 }

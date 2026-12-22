@@ -130,8 +130,9 @@ func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
 	if err != nil {
 		return err
 	}
-	if err := mountSessionFamily(reg, forge...); err != nil {
+	end, err := prs.endCommand(reg)
+	if err != nil {
 		return err
 	}
-	return prs.addTo(reg)
+	return mountSessionFamily(reg, append(forge, end)...)
 }

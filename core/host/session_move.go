@@ -174,8 +174,8 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) (contracts.Cmd, error) {
-	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, runs, moveServices{
+func sessionMoveCmd(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.LeafNode {
+	return sessionMoveVerb(name, newMoveDeps(cliMessages, lang, store, runs, moveServices{
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
 		sides:    placer.moveSidesFor,
@@ -195,14 +195,8 @@ type supervisorRestarter interface {
 	RestartWithin(sess state.Session, grace time.Duration) error
 }
 
-func sessionMoveVerb(deps moveDeps) (contracts.Cmd, error) {
-	return contracts.New(nsSession, verbMove).Bound(moveWaitLimit+moveRunLimit).
-		Access(nsSession, contracts.LevelAdmin).
-		Help(clitext.CmdHelpSessionMove).
-		Param(paramName, clitext.CmdParamSessionMoveName, true).
-		Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).
-		Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).
-		Do(cli.Handler(deps.run))
+func sessionMoveVerb(name func(string) contracts.Name, deps moveDeps) contracts.LeafNode {
+	return contracts.Leaf(name(verbMove), contracts.EffectAdmin, cli.Handler(deps.run)).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
 }
 
 func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {

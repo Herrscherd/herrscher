@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -52,10 +53,20 @@ func TestASecretValueIsNeverReturnedOnlyItsPresence(t *testing.T) {
 }
 
 func TestAPlainValueIsReturnedWhenSet(t *testing.T) {
+	screen := &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{{Key: "zone", Env: "TZ", Label: "fixture.user"}}}}}
+	plugin := fixturePlugin(catMemory, kindLedger, 0, true, nil, screen)
+	report := screenOf(clitext.NewMessages(), &plugin, fixtureEnv(map[string]string{"TZ": "Europe/Paris"}))
+	zone := report.Modes[0].Fields[0]
+	if zone.Secret || !zone.Set || zone.Value != "Europe/Paris" {
+		t.Fatalf("zone field = %+v, want the plain value Europe/Paris", zone)
+	}
+}
+
+func TestAnUnclassifiedValueIsMaskedEvenWhenNotSecret(t *testing.T) {
 	report := fixtureScreen(t, 5, map[string]string{envLagoonUser: "alice"})
 	user := report.Modes[0].Fields[1]
-	if user.Secret || !user.Set || user.Value != "alice" {
-		t.Fatalf("user field = %+v, want the plain value alice", user)
+	if !user.Set || user.Value != "" {
+		t.Fatalf("user field = %+v, want it set with its value masked", user)
 	}
 }
 

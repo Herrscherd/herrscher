@@ -144,6 +144,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	fromBridge := make(chan contracts.Event, bridgeEventBuffer)
 	driver := newSessionDriver(runtime.messages, runtime.cliMessages, sess.Name, nil, toBridge, fromBridge, runtime.warnings)
 	driver.renewLease = runtime.sessions.renewLease
+	driver.recalls = runtime.sessions.recallLedger()
 	runtime.sessions.observe(sess.Name, driver)
 	defer runtime.sessions.forget(sess.Name, driver)
 	oneShot := runtime.persists

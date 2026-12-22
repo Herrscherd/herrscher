@@ -89,3 +89,12 @@ func TestAnUnknownPluginIsNotFound(t *testing.T) {
 		t.Fatal("an unknown plugin name was found")
 	}
 }
+
+func TestThePluginsValidateDecidesWhetherTheScreenIsConfigured(t *testing.T) {
+	if fixtureScreen(t, 5, map[string]string{envLagoonToken: screenSecretValue, envLagoonUser: "alice"}).Configured {
+		t.Fatal("a configuration that the plugin refuses must not be configured")
+	}
+	if !fixtureScreen(t, 5, map[string]string{envLagoonToken: screenSecretValue, envLagoonUser: "42"}).Configured {
+		t.Fatal("a configuration the plugin accepts must be configured")
+	}
+}

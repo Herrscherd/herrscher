@@ -43,6 +43,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.renewLease = sessions.renewLease
 	driver.sessions = sessions
 	driver.persists = sessions.persists
+	driver.recalls = sessions.recalls
 	driver.incarnation = identity.incarnation
 	driver.agent = identity.agent
 	driver.channel = channel
@@ -71,13 +72,11 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	sessions.register(name, driver)
 	driverCtx, stopDriver := context.WithCancel(ctx)
 	driverDone := make(chan struct{})
-	defer func() { <-driverDone }()
-	defer sessions.unregister(name, driver)
-	defer stopDriver()
 	go func() {
 		defer close(driverDone)
 		driver.run(driverCtx)
 	}()
+	defer sessions.retire(name, driver, stopDriver, driverDone)
 
 	for {
 		select {

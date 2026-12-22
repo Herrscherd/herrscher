@@ -17,19 +17,38 @@ import (
 )
 
 func switchingPlugins() []contracts.Plugin {
-	return []contracts.Plugin{{Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend, Models: []contracts.ModelSpec{
-		{ID: "big", Label: "big", Arg: "big", Route: contracts.RouteNative, ContextWindow: 1_050_000, InputPrice: 5, OutputPrice: 25},
-		{ID: "small", Label: "small", Arg: "small", Route: contracts.RouteNative, ContextWindow: 200_000, InputPrice: 1, OutputPrice: 5},
-	}}}}
+	return []contracts.Plugin{servingPlugin(
+		"alpha",
+		contracts.ModelSpec{ID: "big", Label: "big", Arg: "big", Route: contracts.RouteNative, Default: true},
+		contracts.ModelSpec{ID: "small", Label: "small", Arg: "small", Route: contracts.RouteNative},
+	)}
+}
+
+const switchingPrices = `{
+	"big": {"input_cost_per_token": 0.000005, "output_cost_per_token": 0.000025, "max_input_tokens": 1050000},
+	"small": {"input_cost_per_token": 0.000001, "output_cost_per_token": 0.000005, "max_input_tokens": 200000}
+}`
+
+func switchingModels(t *testing.T) *ModelDiscovery {
+	t.Helper()
+	models := listedModels(t, switchingPlugins())
+	writePrices(t, models, switchingPrices)
+	return models
+}
+
+func TestSessionWithoutAModelTakesTheWindowOfTheDefaultOne(t *testing.T) {
+	registerPlugins(t, switchingPlugins())
+	terms := modelTermsFor(switchingModels(t))
+	if got := terms(state.Session{Vendor: "alpha"}).window; got != 1_050_000 {
+		t.Fatalf("window = %d, want the 1050000 of the default model", got)
+	}
+	if got := terms(state.Session{Vendor: "beta"}).window; got != 0 {
+		t.Fatalf("window of a backend with no known model = %d, want 0", got)
+	}
 }
 
 func TestLiveTermsFollowAModelSwitch(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	for _, plugin := range switchingPlugins() {
-		contracts.Default.Register(plugin)
-	}
+	registerPlugins(t, switchingPlugins())
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
@@ -40,7 +59,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	policy := compactPolicy(50)
 	policy.limits = contextwindow.NewLimits("", nil)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
-	d.terms = liveModelTerms(st, nil, "s1")
+	d.terms = liveModelTerms(st, switchingModels(t), "s1")
 	d.compaction = policy
 
 	if got := d.contextLimit(); got != 1_050_000 {
@@ -70,12 +89,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 }
 
 func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	for _, plugin := range switchingPlugins() {
-		contracts.Default.Register(plugin)
-	}
+	registerPlugins(t, switchingPlugins())
 	logs := captureDefaultLog(t)
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
@@ -88,7 +102,7 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
-	d.terms = liveModelTerms(st, nil, "s1")
+	d.terms = liveModelTerms(st, switchingModels(t), "s1")
 	for range 5 {
 		d.contextLimit()
 		d.modelNow()

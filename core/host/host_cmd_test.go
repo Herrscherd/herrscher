@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"path/filepath"
 	"strings"
@@ -131,5 +132,32 @@ func TestHostRmIgnoresLocalSessions(t *testing.T) {
 	}
 	if _, err := runHostVerb(t, reg, "rm", map[string]string{"name": "build1"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHostAddRefusesADuplicateNameBeforeAnyRemoteCall(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	input := contracts.Input{Args: map[string]string{"name": "build1", "ssh": "me@second", "workspace": "/srv/work"}}
+	_, err := addHost(ctx, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, input)
+	var exists *hostExistsError
+	if !errors.As(err, &exists) {
+		t.Fatalf("a taken name must be refused before the host is probed, got %v", err)
+	}
+}
+
+func TestCheckNewHostRefusesAnSSHTargetStartingWithADash(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	err := checkNewHost(st, state.Host{Name: "build1", SSH: "-oProxyCommand=x", Workspace: "/srv/work"})
+	var refusal fieldRefusalError
+	if !errors.As(err, &refusal) || !errors.Is(err, errSSHTargetDash) {
+		t.Fatalf("a dash target must be refused as a field value, got %v", err)
+	}
+	if code := refusal.Notice().Code; code != contracts.CodeInvalidValue {
+		t.Fatalf("a dash target must be invalid-value, got %v", code)
 	}
 }

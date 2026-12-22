@@ -543,7 +543,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
-	if got := policy.limits.Limit("otherkind"); got != 400_000 {
+	if got := policy.limits.LimitFor("otherkind", 0); got != 400_000 {
 		t.Fatalf("Limit(cedar) = %d, want the table's 400000", got)
 	}
 	t.Setenv(contextwindow.EnvVar(), "12345")
@@ -551,7 +551,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
-	if got := policy.limits.Limit("otherkind"); got != 12345 {
+	if got := policy.limits.LimitFor("otherkind", 0); got != 12345 {
 		t.Fatalf("Limit(cedar) = %d, want the env's 12345", got)
 	}
 }

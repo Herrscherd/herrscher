@@ -24,6 +24,7 @@ var (
 	errApproveRuleUsesRules        = localized.NewSentinel(clitext.HostFaultApproveRuleUsesRules, "approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
 	errMemoryLocateUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryLocateUnsupported, "memory backend does not support locate")
 	errMemoryForgetUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryForgetUnsupported, "memory backend does not support forget")
+	errMemoryRecallsNotCleared     = localized.NewSentinel(clitext.HostFaultMemoryRecallsNotCleared, "the memory is forgotten but its recall count could not be cleared: see the log")
 	errCommandSocketEmpty          = localized.NewSentinel(clitext.HostFaultCommandSocketEmpty, "command socket: empty response")
 	errCommandSocketAbsent         = localized.NewSentinel(clitext.HostFaultCommandSocketAbsent, "no daemon listens on the command socket")
 	errApprovalNotOwned            = localized.NewSentinel(clitext.HostFaultApprovalNotOwned, "approval belongs to another session")
@@ -224,16 +225,6 @@ type modelNotRedirectableError struct {
 
 func (e *modelNotRedirectableError) Error() string {
 	return fmt.Sprintf("model %q is routed through the gateway but backend %q cannot be redirected", e.Model, e.Backend)
-}
-
-type duplicateModelError struct {
-	ID     string
-	First  string
-	Second string
-}
-
-func (e *duplicateModelError) Error() string {
-	return fmt.Sprintf("model ID %q is declared by both %q and %q", e.ID, e.First, e.Second)
 }
 
 type unknownModelError struct {

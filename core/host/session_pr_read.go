@@ -51,7 +51,9 @@ func awaitsUser(record state.PullRequestRecord) bool {
 func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	caller := principalOf(ctx).Session
 	views := []prInboxView{}
-	for _, sess := range p.store.SnapshotSessions() {
+	sessions := p.store.SnapshotSessions()
+	for i := range sessions {
+		sess := &sessions[i]
 		record := sess.PullRequestRecord()
 		if record.Number == 0 || record.State != contracts.PullRequestOpen {
 			continue

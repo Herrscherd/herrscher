@@ -42,6 +42,7 @@ const (
 	HostConnectorLogSuppressed              = "cli.host.connector.log_suppressed"
 	HostConnectorReasonRefused              = "cli.host.connector.reason.refused"
 	HostConnectorReasonOperatorOnly         = "cli.host.connector.reason.operator_only"
+	HostConnectorReasonOperatorOnlyParam    = "cli.host.connector.reason.operator_only_param"
 	HostConnectorReasonJournalFull          = "cli.host.connector.reason.journal_full"
 	HostConnectorReasonFailed               = "cli.host.connector.reason.failed"
 	HostConnectorReasonCopyNotPlaced        = "cli.host.connector.reason.copy_not_placed"
@@ -120,6 +121,7 @@ const (
 	HostFaultOAuthTokensBusy                = "cli.host.fault.oauth_tokens_busy"
 	HostFaultRemoveAgain                    = "cli.host.fault.remove_again"
 	HostFaultOperatorOnly                   = "cli.host.fault.operator_only"
+	HostFaultOperatorOnlyParam              = "cli.host.fault.operator_only_param"
 	HostFaultConnectorNoDefaultHost         = "cli.host.fault.connector_no_default_host"
 	HostFaultConnectorOutsideFolders        = "cli.host.fault.connector_outside_folders"
 	HostFaultConnectorOperatorJournal       = "cli.host.fault.connector_operator_journal"
@@ -205,6 +207,7 @@ func connectorKeys() map[Key][]string {
 		HostConnectorLogSuppressed:              {ParamCount},
 		HostConnectorReasonRefused:              nil,
 		HostConnectorReasonOperatorOnly:         nil,
+		HostConnectorReasonOperatorOnlyParam:    nil,
 		HostConnectorReasonJournalFull:          nil,
 		HostConnectorReasonFailed:               nil,
 		HostConnectorReasonCopyNotPlaced:        nil,
@@ -282,6 +285,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthTokensBusy:                nil,
 		HostFaultRemoveAgain:                    nil,
 		HostFaultOperatorOnly:                   nil,
+		HostFaultOperatorOnlyParam:              nil,
 		HostFaultConnectorNoDefaultHost:         nil,
 		HostFaultConnectorOutsideFolders:        nil,
 		HostFaultConnectorOperatorJournal:       nil,

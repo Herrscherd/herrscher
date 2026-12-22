@@ -3684,7 +3684,7 @@ connector-subject	alpha read	ok=true	alpha read golden-value golden-value --to g
 connector-subject	alpha write	ok=true	alpha write golden-value golden-value --from golden-value
 connector-subject	alpha move	ok=true	alpha move golden-value golden-value golden-value
 connector-subject	alpha count	ok=true	alpha count golden-value
-connector-subject	alpha send	ok=true	alpha send golden-value
+connector-subject	alpha send	ok=true	alpha send golden-value --author golden-value
 connector-subject	alpha purge	ok=true	alpha purge golden-value golden-value
 displayed	verb-unshown	…
 displayed	verb-shown	golden shown

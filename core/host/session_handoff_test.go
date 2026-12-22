@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -429,7 +429,7 @@ func TestOperatorIsNotBoundedByTheAgentLimits(t *testing.T) {
 }
 
 func TestAgentReceivesTheHandoffCapability(t *testing.T) {
-	sessionSpecs := []cli.Spec{
+	sessionSpecs := []contracts.Spec{
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
 	}

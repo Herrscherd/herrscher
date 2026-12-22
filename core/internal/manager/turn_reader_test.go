@@ -94,7 +94,7 @@ func TestSessionListAndWhoCarryTheStartOfARunningTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows []sessionJSON
-	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+	if err = json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("list not JSON: %v (%q)", err, out)
 	}
 	if len(rows) != 1 || rows[0].TurnStartedAt == nil || !rows[0].TurnStartedAt.Equal(at) {

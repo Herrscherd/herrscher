@@ -38,7 +38,6 @@ var (
 	errHandoffTargets      = localized.NewSentinel(clitext.HostFaultHandoffTargets, "--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one")
 	errHandoffAgentTargets = localized.NewSentinel(clitext.HostFaultHandoffAgentTargets, "an agent hands off only under its own session: --under and --channel-id are the operator's to choose")
 	errHandoffAgentHost    = localized.NewSentinel(clitext.HostFaultHandoffAgentHost, "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator")
-	errHandoffNoCreate     = localized.NewSentinel(clitext.HostFaultHandoffNoCreate, "session create is not registered, so session handoff has nothing to create the new session with")
 	errHandoffNoSource     = localized.NewSentinel(clitext.HostFaultHandoffNoSource, "name the session to hand off with --name")
 	errHandoffBusy         = localized.NewSentinel(clitext.HostFaultHandoffBusy, "a handoff from this session is already running: wait for it to finish")
 	errHandoffQuota        = localized.NewSentinel(clitext.HostFaultHandoffQuota, "this session has reached its handoff limit for the last hour: the operator can still run the handoff")
@@ -114,11 +113,7 @@ func sessionBrief(store *state.State, sessions *sessionTable, lang languageSourc
 	}
 }
 
-func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, managerCmds []contracts.Cmd, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) (contracts.LeafNode, error) {
-	create, ok := findCommand(managerCmds, nsSession, "create")
-	if !ok {
-		return contracts.LeafNode{}, errHandoffNoCreate
-	}
+func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
 	return sessionHandoffLeaf(name, handoffDeps{
 		messages:    sessions.messages,
 		cliMessages: cliMessages,
@@ -140,7 +135,7 @@ func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Me
 		},
 		brief: brief,
 		create: func(ctx context.Context, in contracts.Input) (string, error) {
-			res, err := create.Run(ctx, in)
+			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, in)
 			return cli.Render(sessions.cliMessages, res, err, i18n.English)
 		},
 		send: func(ctx context.Context, target, author, text string) error {
@@ -149,7 +144,7 @@ func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Me
 		keepConnection: keepSourceConnection(store),
 		limit:          newHandoffLimiter(time.Now),
 		checkAccount:   checkAccount,
-	}), nil
+	})
 }
 
 func keepSourceConnection(store *state.State) func(source, target string) error {
@@ -177,15 +172,6 @@ func knownHost(store *state.State) func(host string) error {
 		}
 		return nil
 	}
-}
-
-func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
-	for index := range cmds {
-		if slices.Equal(cmds[index].Path, path) {
-			return cmds[index], true
-		}
-	}
-	return contracts.Cmd{}, false
 }
 
 func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) contracts.LeafNode {

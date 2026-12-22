@@ -7,6 +7,12 @@ import (
 // Host failure keys name the catalog texts of the sentinels the host returns.
 const (
 	HostFaultConversationAccount          = "cli.host.fault.conversation_account"
+	HostFaultConversationRemote           = "cli.host.fault.conversation_remote"
+	HostFaultSessionTurn                  = "cli.host.fault.session_turn"
+	HostFaultBackendCLIMissing            = "cli.host.fault.backend_cli_missing"
+	HostFaultAccountSavedRestart          = "cli.host.fault.account_saved_restart"
+	HostFaultSwitchSameRuntime            = "cli.host.fault.switch_same_runtime"
+	HostFaultVendorNotInstalled           = "cli.host.fault.vendor_not_installed"
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
 	HostFaultConversationRestore          = "cli.host.fault.conversation_restore"
 	HostFaultScopeConflict                = "cli.host.fault.scope_conflict"
@@ -77,6 +83,8 @@ const (
 	HostFaultUsageEmptyValue              = "cli.host.fault.usage_empty_value"
 	HostFaultMemoryLocateUnsupported      = "cli.host.fault.memory_locate_unsupported"
 	HostFaultMemoryForgetUnsupported      = "cli.host.fault.memory_forget_unsupported"
+	HostFaultMemoryRecallsUnreadable      = "cli.host.fault.memory_recalls_unreadable"
+	HostFaultMemoryRecallsNotCleared      = "cli.host.fault.memory_recalls_not_cleared"
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
 	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
 	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
@@ -153,7 +161,6 @@ const (
 	HostFaultHandoffTargets               = "cli.host.fault.handoff_targets"
 	HostFaultHandoffAgentTargets          = "cli.host.fault.handoff_agent_targets"
 	HostFaultHandoffAgentHost             = "cli.host.fault.handoff_agent_host"
-	HostFaultHandoffNoCreate              = "cli.host.fault.handoff_no_create"
 	HostFaultHandoffNoSource              = "cli.host.fault.handoff_no_source"
 	HostFaultHandoffBusy                  = "cli.host.fault.handoff_busy"
 	HostFaultHandoffQuota                 = "cli.host.fault.handoff_quota"
@@ -189,6 +196,12 @@ func HostErrorParams() map[Key][]string {
 func hostErrKeys() map[Key][]string {
 	return map[Key][]string{
 		HostFaultConversationAccount:          nil,
+		HostFaultConversationRemote:           nil,
+		HostFaultSessionTurn:                  nil,
+		HostFaultBackendCLIMissing:            nil,
+		HostFaultAccountSavedRestart:          nil,
+		HostFaultSwitchSameRuntime:            nil,
+		HostFaultVendorNotInstalled:           nil,
 		HostFaultConversationFork:             nil,
 		HostFaultConversationRestore:          nil,
 		HostFaultScopeConflict:                nil,
@@ -263,6 +276,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultUsageEmptyValue:              nil,
 		HostFaultMemoryLocateUnsupported:      nil,
 		HostFaultMemoryForgetUnsupported:      nil,
+		HostFaultMemoryRecallsUnreadable:      {ParamPath},
+		HostFaultMemoryRecallsNotCleared:      nil,
 		HostFaultCommandSocketEmpty:           nil,
 		HostFaultCommandSocketAbsent:          nil,
 		HostFaultApprovalNotOwned:             nil,
@@ -339,7 +354,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultHandoffTargets:               nil,
 		HostFaultHandoffAgentTargets:          nil,
 		HostFaultHandoffAgentHost:             nil,
-		HostFaultHandoffNoCreate:              nil,
 		HostFaultHandoffNoSource:              nil,
 		HostFaultHandoffBusy:                  nil,
 		HostFaultHandoffQuota:                 nil,

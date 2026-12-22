@@ -664,10 +664,11 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 		return cli.Data("created", nil)
 	}))
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
-	leaf, err := sessionHandoffCmd(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), []contracts.Cmd{create}, store, sessions, brief, func(contracts.Input) error { return nil })
-	if err != nil {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := reg.Add(create); err != nil {
 		t.Fatal(err)
 	}
+	leaf := sessionHandoffCmd(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
 	cmd := sessionLeafFor(verbHandoff, leaf)
 	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
 	if _, err := cli.Plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {

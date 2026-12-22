@@ -73,28 +73,12 @@ func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error)
 func sessionArgs() map[string]string {
 	return map[string]string{
 		"session scrollback": paramName,
-		"session interrupt":  paramName,
-		"session compact":    paramName,
 		"session who":        paramName,
 		"session log":        paramName,
 		"session history":    paramName,
 		"session context":    paramName,
-		"session close":      paramName,
-		"session archive":    paramName,
-		"session resume":     paramName,
-		"session switch":     paramName,
 		"session accounts":   paramName,
 		"session get-mode":   paramName,
-		"session shell":      paramName,
-		"session move":       paramName,
-
-		"session end": paramName,
-	}
-}
-
-func notASessionArgs() map[string]bool {
-	return map[string]bool{
-		"session create name": true,
 	}
 }
 

@@ -86,18 +86,6 @@ func (r *Registry) MarkSecret(path []string, names ...string) {
 	r.secrets = markParams(r.secrets, path, names)
 }
 
-// MarkCredentialURL declares the params of the command at path whose URL values a rendering shows without their
-// user and password, the rest of the URL staying as it is.
-func (r *Registry) MarkCredentialURL(path []string, names ...string) {
-	r.credentials = markParams(r.credentials, path, names)
-}
-
-// MarkCommand declares the params of the command at path whose value is a command line: a rendering shows it with its
-// secret forms masked, as RedactCommand masks them.
-func (r *Registry) MarkCommand(path []string, names ...string) {
-	r.commands = markParams(r.commands, path, names)
-}
-
 // MarkTool declares the command at path a self tool of its own, given to a
 // session beside the everyday verbs.
 func (r *Registry) MarkTool(path []string) {
@@ -128,8 +116,8 @@ func (r *Registry) Secretive(path []string) bool {
 }
 
 // Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
-// wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared with
-// MarkCredentialURL keeps its URL but loses the user and password in it.
+// wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared as a
+// credential URL keeps its URL but loses the user and password in it.
 func (r *Registry) Redacted(path []string, input contracts.Input) []string {
 	return r.argv(path, input, true)
 }

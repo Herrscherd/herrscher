@@ -796,10 +796,10 @@ func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
 }
 
 func TestALevelAloneGrantsNothing(t *testing.T) {
-	ok, why := decideDeclared(Human(RoleViewer), []string{"session", "send"}, declaredAt("session", contracts.LevelRead))
-	want := Refusal{Kind: RefusalNeedsRole, Verb: "session send", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleOperator}
+	ok, why := decideDeclared(Human(RoleViewer), []string{"memory", "restore"}, declaredAt("memory", contracts.LevelRead))
+	want := Refusal{Kind: RefusalNeedsRole, Verb: "memory restore", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleMember}
 	if ok || why != want {
-		t.Fatalf("a viewer sent into a session on a read level: ok=%v %+v, want %+v", ok, why, want)
+		t.Fatalf("a viewer restored memory on a read level: ok=%v %+v, want %+v", ok, why, want)
 	}
 }
 

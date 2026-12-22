@@ -99,7 +99,7 @@ func screenOf(messages *clitext.Messages, plugin *contracts.Plugin, getenv func(
 		return report
 	}
 	report.Selected = max(slices.IndexFunc(screen.Modes, func(mode contracts.SetupMode) bool { return modeSaved(&mode, settings) }), 0)
-	report.Configured = !screenLacksRequired(report.Modes[report.Selected]) && screenAccepted(mod, getenv)
+	report.Configured = mod.refusalOf(getenv) == nil && modeConfigured(&screen.Modes[report.Selected], screenValues(getenv))
 	return report
 }
 
@@ -114,10 +114,7 @@ func screenSettings(mod *setupModule, getenv func(string) string) map[string]str
 }
 
 func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *contracts.SetupMode, settings map[string]string) screenMode {
-	label, hint := clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
-	if mode.Form == contracts.LoginKey && label == "" {
-		label, hint = clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
-	}
+	label, hint := modeTexts(mode)
 	out := screenMode{
 		Form:   mode.Form,
 		Label:  screenText(messages, label),
@@ -130,16 +127,16 @@ func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *contracts.
 		out.Login = mod.loginCommand()
 	}
 	for index := range mode.Fields {
-		out.Fields = append(out.Fields, screenFieldOf(messages, &mode.Fields[index], settings))
+		out.Fields = append(out.Fields, screenFieldOf(messages, mode, &mode.Fields[index], settings))
 	}
 	return out
 }
 
-func screenFieldOf(messages *clitext.Messages, field *contracts.SetupField, settings map[string]string) screenField {
+func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field *contracts.SetupField, settings map[string]string) screenField {
 	out := screenField{
 		Key:         field.Key,
 		Env:         field.Env,
-		Label:       screenText(messages, clitext.ExternalKey(field.Label)),
+		Label:       screenText(messages, fieldLabel(mode, field)),
 		Hint:        screenText(messages, clitext.ExternalKey(field.Hint)),
 		Placeholder: field.Placeholder,
 		Secret:      field.Secret,
@@ -148,30 +145,10 @@ func screenFieldOf(messages *clitext.Messages, field *contracts.SetupField, sett
 		Summary:     field.Summary,
 		Set:         field.Env != "" && settings[field.Env] != "",
 	}
-	if !field.Secret && out.Set {
-		out.Value = settings[field.Env]
+	if out.Set {
+		out.Value = exposedValue(field.Env, field.Secret, settings[field.Env])
 	}
 	return out
-}
-
-func screenLacksRequired(mode screenMode) bool {
-	return slices.ContainsFunc(mode.Fields, func(field screenField) bool { return field.Required && !field.Set })
-}
-
-func screenAccepted(mod *setupModule, getenv func(string) string) bool {
-	validate := mod.screen().Validate
-	if validate == nil {
-		return true
-	}
-	config := contracts.PluginConfig{Settings: make(map[string]string)}
-	for index := range mod.plugin.Manifest.Config {
-		setting := &mod.plugin.Manifest.Config[index]
-		config.Settings[setting.Key] = setting.Default
-		if value := getenv(setting.Env); setting.Env != "" && value != "" {
-			config.Settings[setting.Key] = value
-		}
-	}
-	return validate(config) == nil
 }
 
 func screenText(messages *clitext.Messages, key clitext.Key) string {

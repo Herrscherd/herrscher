@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -100,15 +101,23 @@ func (verb selfExec) child(ctx context.Context, binary string, input contracts.I
 		return nil, err
 	}
 	command := exec.CommandContext(ctx, binary, args...)
-	command.Env = withoutSessionSocket(os.Environ())
+	command.Env = callerLanguageEnv(ctx, withoutVariable(os.Environ(), SessionCommandSocketVar))
 	command.Stdin = bytes.NewReader(nil)
 	return command, nil
 }
 
-func withoutSessionSocket(environ []string) []string {
+func callerLanguageEnv(ctx context.Context, environ []string) []string {
+	lang, sent := clitext.CallerLanguageSet(ctx)
+	if !sent {
+		return environ
+	}
+	return append(withoutVariable(environ, language.EnvVar), language.EnvVar+"="+lang.String())
+}
+
+func withoutVariable(environ []string, name string) []string {
 	kept := make([]string, 0, len(environ))
 	for _, pair := range environ {
-		if !strings.HasPrefix(pair, SessionCommandSocketVar+"=") {
+		if !strings.HasPrefix(pair, name+"=") {
 			kept = append(kept, pair)
 		}
 	}

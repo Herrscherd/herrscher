@@ -231,11 +231,7 @@ func (model *setupModel) headingRows(mod *setupModule) []setupRow {
 }
 
 func (model *setupModel) modeRow(mod *setupModule, index int) setupRow {
-	mode := &mod.screen().Modes[index]
-	label, hint := clitext.ExternalKey(mode.Label), clitext.ExternalKey(mode.Hint)
-	if mode.Form == contracts.LoginKey && label == "" {
-		label, hint = clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
-	}
+	label, hint := modeTexts(&mod.screen().Modes[index])
 	return choice(model.modes[mod.Path] == index, model.text(label, nil), model.optionalText(string(hint)), func(target *setupModel) tea.Cmd { return target.setMode(mod, index) })
 }
 
@@ -247,11 +243,7 @@ func (model *setupModel) optionalText(key string) string {
 }
 
 func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode, field *contracts.SetupField) setupRow {
-	label := clitext.ExternalKey(field.Label)
-	if mode.Form == contracts.LoginKey && label == "" {
-		label = clitext.SetupAPIKey
-	}
-	return fieldRow(mod.fieldID(field), model.text(label, nil), model.optionalText(field.Hint))
+	return fieldRow(mod.fieldID(field), model.text(fieldLabel(mode, field), nil), model.optionalText(field.Hint))
 }
 
 func (model *setupModel) checkLabel(mode *contracts.SetupMode) string {
@@ -594,34 +586,19 @@ func (model *setupModel) moduleState(mod *setupModule) sectionState {
 }
 
 func (model *setupModel) refusal(mod *setupModule) *contracts.SetupMessage {
-	validate := mod.screen().Validate
-	if validate == nil {
-		return nil
-	}
-	config := contracts.PluginConfig{Settings: make(map[string]string)}
-	for index := range mod.plugin.Manifest.Config {
-		setting := &mod.plugin.Manifest.Config[index]
-		config.Settings[setting.Key] = setting.Default
-		if value := model.draft.applied(setting.Env); value != "" {
-			config.Settings[setting.Key] = value
-		}
-	}
-	return validate(config)
+	return mod.refusalOf(model.draft.value)
+}
+
+func (model *setupModel) valueOf(mod *setupModule) fieldValue {
+	return func(field *contracts.SetupField) string { return model.draft.value(mod.fieldID(field)) }
 }
 
 func (model *setupModel) summary(mod *setupModule) string {
-	for _, field := range model.mode(mod).Fields {
-		if field.Summary {
-			return cmp.Or(model.draft.value(field.Env), field.Placeholder)
-		}
-	}
-	return ""
+	return summaryOf(model.mode(mod), model.valueOf(mod))
 }
 
 func (model *setupModel) lacksRequired(mod *setupModule) bool {
-	return slices.ContainsFunc(model.mode(mod).Fields, func(field contracts.SetupField) bool {
-		return field.Required && model.draft.value(mod.fieldID(&field)) == ""
-	})
+	return missingRequired(model.mode(mod), model.valueOf(mod))
 }
 
 func (model *setupModel) resultState(result probeResult) sectionState {

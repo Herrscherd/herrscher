@@ -26,6 +26,11 @@ func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool) {
 	return x.reg.resolve(args)
 }
 
+// Rejects reports whether args address a command and carry a flag that command does not accept.
+func (x CommandIndex) Rejects(args []string) bool {
+	return x.reg.rejects(args)
+}
+
 // Verbs lists every command the host knows, once each: the mounted leaves, the natives and the paths authz still lists.
 func (x CommandIndex) Verbs() []authz.Verb {
 	var verbs []authz.Verb

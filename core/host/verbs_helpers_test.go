@@ -65,6 +65,7 @@ func sessionAuthzLeaf(verb string) (contracts.Command, bool) {
 func productionSessionLeaves() map[string]contracts.Command {
 	names := testSessionLeafNames()
 	return map[string]contracts.Command{
+		verbSeed:    seedLeaf(names, nil, nil, RuntimeLayout{}, "", nil, nil, usageLedger{}),
 		verbSend:    sessionSendLeaf(names, nil),
 		verbPick:    sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, nil),
 		verbSeen:    sessionSeenLeaf(names, newSeenTable(time.Now())),

@@ -297,6 +297,9 @@ func (h *hub) callSubject(path []string, input contracts.Input, args []string) s
 	if canonical, ok := h.connectors.subject(path, input); ok {
 		return canonical
 	}
+	if h.reg != nil && h.reg.Index().Rejects(args) {
+		return verbSubject(h.reg.Redacted(path, input))
+	}
 	return verbSubject(args)
 }
 

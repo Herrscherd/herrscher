@@ -503,6 +503,14 @@ func flagParam(cmd contracts.Cmd, typed string) (string, contracts.Param, bool) 
 }
 
 func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
+	input, err := r.parseTokens(cmd, rest)
+	if err != nil {
+		return input, err
+	}
+	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+}
+
+func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
 	input := contracts.Input{Args: make(map[string]string)}
 	var first error
 	for index := 0; index < len(rest); index++ {
@@ -524,10 +532,16 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 			index += consumed
 		}
 	}
-	if first != nil {
-		return input, first
+	return input, first
+}
+
+func (r *Registry) rejects(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
 	}
-	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+	_, err := r.parseTokens(cmd, rest)
+	return err != nil
 }
 
 func valueOfRejectedFlag(rest []string, index int) int {

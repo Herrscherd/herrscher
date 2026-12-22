@@ -51,6 +51,8 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 			Param("kind", clitext.CmdParamMemoryRecordKind, true).
 			Param("title", clitext.CmdParamMemoryRecordTitle, false).
 			Param("body", clitext.CmdParamMemoryRecordBody, false),
+		contracts.Leaf(name("list"), contracts.EffectRead, memoryListRun(messages, store)).Role(contracts.RoleViewer).
+			Param("limit", clitext.CmdParamMemoryListLimit, false),
 		contracts.Leaf(name("unlink"), contracts.EffectWrite, memoryUnlinkRun(messages, cliMessages, lang, store)).Access(memoryResource).
 			Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
 			Param("to", clitext.CmdParamMemoryUnlinkTo, true),
@@ -161,6 +163,14 @@ func memoryRecordRun(messages *hostMessages, cliMessages *clitext.Messages, lang
 }
 
 func requireSessionMemoryWriter(store *state.State, principal authz.Principal) error {
+	return requireSessionMemoryRole(store, principal, state.ProjectRoleWrite)
+}
+
+func requireSessionMemoryReader(store *state.State, principal authz.Principal) error {
+	return requireSessionMemoryRole(store, principal, state.ProjectRoleRead)
+}
+
+func requireSessionMemoryRole(store *state.State, principal authz.Principal, required state.ProjectRole) error {
 	if store == nil {
 		return nil
 	}
@@ -171,7 +181,7 @@ func requireSessionMemoryWriter(store *state.State, principal authz.Principal) e
 	if principal.Session == "" {
 		return actor.RequireLinked()
 	}
-	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, state.ProjectRoleWrite))
+	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, required))
 }
 
 func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
@@ -525,4 +535,80 @@ func limitOf(raw string, fallback int) int {
 		return v
 	}
 	return fallback
+}
+
+const (
+	memoryParamListLimit = "limit"
+	memoryExcerptRunes   = 120
+	memoryAgentsPrefix   = "agents/"
+	memoryProjectsPrefix = "projects/"
+)
+
+type memoryRow struct {
+	ID    string `json:"id"`
+	Scope string `json:"scope"`
+	Title string `json:"title"`
+	Date  string `json:"date,omitempty"`
+}
+
+func memoryListRun(messages *hostMessages, store *state.State) cli.Runner {
+	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
+			return contracts.Result{}, err
+		}
+		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
+			return listMemoryJSON(cmdCtx, mem, input)
+		})
+	}
+}
+
+func listMemoryJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+	hits, err := mem.Search(ctx, contracts.Query{
+		Kinds: memoryKinds,
+		Limit: limitOf(input.Get(memoryParamListLimit), defaultListLimit),
+	})
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	rows := make([]memoryRow, 0, len(hits))
+	for _, hit := range hits {
+		if row, ok := memoryRowOf(hit); ok {
+			rows = append(rows, row)
+		}
+	}
+	return jsonDataResult(rows)
+}
+
+func memoryRowOf(n contracts.Node) (memoryRow, bool) {
+	scope, ok := memoryScopeOf(n.Key)
+	if !ok || !memoryKindAllowed(n.Kind) {
+		return memoryRow{}, false
+	}
+	return memoryRow{
+		ID:    n.Key,
+		Scope: scope,
+		Title: memoryTitleOf(n),
+		Date:  n.Meta[contracts.MetaLastSeen],
+	}, true
+}
+
+func memoryScopeOf(key string) (string, bool) {
+	switch {
+	case strings.HasPrefix(key, memoryAgentsPrefix):
+		return skillScopeAgent, true
+	case strings.HasPrefix(key, memoryProjectsPrefix):
+		return skillScopeProject, true
+	}
+	return "", false
+}
+
+func memoryTitleOf(n contracts.Node) string {
+	if n.Title != "" {
+		return n.Title
+	}
+	runes := []rune(strings.Join(strings.Fields(n.Body), " "))
+	if len(runes) > memoryExcerptRunes {
+		return string(runes[:memoryExcerptRunes])
+	}
+	return string(runes)
 }

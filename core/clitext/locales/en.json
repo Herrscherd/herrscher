@@ -1973,6 +1973,16 @@
     "other": "list the skills agents wrote for themselves, with their state, approval and last use"
   },
   {
+    "id": "cli.help.param.memory.list.limit",
+    "description": "Help of the --limit param of the command memory list",
+    "other": "max memories (default 50)"
+  },
+  {
+    "id": "cli.help.cmd.memory.list",
+    "description": "Help of the command memory list",
+    "other": "list the agent and project memories you can read, as JSON: id, scope, title or excerpt, last seen"
+  },
+  {
     "id": "cli.help.cmd.memory.search",
     "description": "Help of the command memory search",
     "other": "full-text search the memory vault; --raw also searches the raw per-turn transcript tier (G7)"

@@ -13,8 +13,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -89,8 +91,9 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind, Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	setBudget := mustCommand(t, mustCmds(hdl.Commands()), "session", "set-budget")
-	result, err := setBudget.Run(t.Context(), contracts.Input{Args: map[string]string{"name": "budget-fr", "cost-cap": "5"}})
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountSessionSettingsForTest(t, reg, st, hdl)
+	result, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, "set-budget"}, contracts.Input{Args: map[string]string{"name": "budget-fr", "cost-cap": "5"}})
 	if err != nil {
 		t.Fatalf("set-budget: %v", err)
 	}

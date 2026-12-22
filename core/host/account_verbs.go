@@ -38,6 +38,15 @@ var (
 
 type turnClaim func(name string) (release func(), ok bool)
 
+func sessionAccountsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.Cmd, error) {
+	return contracts.New(nsSession, "accounts").Reads().
+		Help(clitext.CmdHelpSessionAccounts).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(listSessionAccounts(messages, cliMessages, lang(), store, input.Get(paramName)))
+		})
+}
+
 func sessionSetAccountLeaf(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("set-account"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(setSessionAccount(ctx, messages, cliMessages, lang(), store, sessions.claimTurnSlot, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))

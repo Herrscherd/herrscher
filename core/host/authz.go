@@ -70,18 +70,6 @@ func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error)
 	return cli.Render(a.messages, res, err, a.lang())
 }
 
-func sessionArgs() map[string]string {
-	return map[string]string{
-		"session seed":     paramName,
-		"session send":     paramName,
-		"session pick":     paramName,
-		"session seen":     paramName,
-		"session follow":   paramName,
-		"session unfollow": paramName,
-		"session handoff":  paramName,
-	}
-}
-
 type admission struct {
 	session  string
 	subject  string
@@ -278,6 +266,9 @@ func (h *hub) callSubject(path []string, input contracts.Input, args []string) s
 	if canonical, ok := h.connectors.subject(path, input); ok {
 		return canonical
 	}
+	if h.reg != nil && h.reg.Index().Rejects(args) {
+		return verbSubject(h.reg.Redacted(path, input))
+	}
 	return verbSubject(args)
 }
 
@@ -293,10 +284,11 @@ func verbSubject(args []string) string {
 }
 
 func sessionParamOf(index cli.CommandIndex, path []string) string {
-	if facts, mounted := index.Mounted(path); mounted {
-		return facts.SessionParam
+	facts, mounted := index.Mounted(path)
+	if !mounted {
+		return ""
 	}
-	return sessionArgs()[strings.Join(path, " ")]
+	return facts.SessionParam
 }
 
 func namedSession(index cli.CommandIndex, path []string, input contracts.Input) string {

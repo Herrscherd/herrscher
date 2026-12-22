@@ -53,7 +53,7 @@ func TestSecretValuesAreNeverDisplayed(t *testing.T) {
 		{name: "env set with --value X", args: []string{"env", "set", "--value", "hunter2", "--key", "API_HOST"}, want: "env set --key API_HOST --value …"},
 		{name: "env set with --value= last", args: []string{"env", "set", "--key", "API_HOST", "--value=hunter2"}, want: "env set --key API_HOST --value …"},
 		{name: "env set with a stray positional", args: []string{"env", "set", "--key", "API_HOST", "--value", "hunter2", "hunter2"}, want: "env set --key API_HOST --value … …"},
-		{name: "env set with a positional value", args: []string{"env", "set", "--key", "API_HOST", "hunter2"}, want: "env set"},
+		{name: "env set with a positional value", args: []string{"env", "set", "--key", "API_HOST", "hunter2"}, want: "env set --key API_HOST …"},
 		{name: "config set with --value=", args: []string{"config", "set", "--value=hunter2", "--key", "mail.password"}, want: "config set --key mail.password --value …"},
 		{name: "config set with --value X", args: []string{"config", "set", "--key", "mail.password", "--value", "hunter2"}, want: "config set --key mail.password --value …"},
 		{name: "agent create with an MCP command line", args: []string{"agent", "create", "--name", "a1", "--mcp", "npx srv --token hunter2"}, want: "agent create --mcp … --name a1"},

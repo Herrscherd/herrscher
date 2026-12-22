@@ -37,23 +37,45 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 			t.Fatal(err)
 		}
 	}
+	var sessionLeaves []contracts.Command
 	for _, path := range verbs {
-		cmd := contracts.New(path...).Help("test verb")
-		if path[0] == "session" {
-			cmd = cmd.ValueParam("name", "session name", false)
+		if leaf, ok := sessionLeafOfPath(path); ok {
+			sessionLeaves = append(sessionLeaves, leaf)
+			continue
 		}
-		if slices.Equal(path, []string{"session", "pick"}) {
-			cmd = cmd.ValueParam("value", "picked value", false)
-		}
-		if err := reg.Add(mustCmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		if err := reg.Add(mustCmd(testVerbCmd(path).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran"), nil
 		}))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(sessionLeaves) > 0 {
+		if err := mountSessionFamily(reg, sessionLeaves...); err != nil {
 			t.Fatal(err)
 		}
 	}
 	h := authzHubOver(t, st, reg)
 	h.approvals = approvals
 	return h
+}
+
+func sessionLeafOfPath(path []string) (contracts.Command, bool) {
+	if path[0] != nsSession {
+		var none contracts.Command
+		return none, false
+	}
+	return sessionAuthzLeaf(path[1])
+}
+
+func testVerbCmd(path []string) *contracts.Builder {
+	cmd := contracts.New(path...).Help("test verb")
+	if path[0] == "session" {
+		cmd = cmd.ValueParam("name", "session name", false)
+	}
+	if slices.Equal(path, []string{"session", "pick"}) {
+		cmd = cmd.ValueParam("value", "picked value", false)
+	}
+	return cmd
 }
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
@@ -449,11 +471,10 @@ func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 }
 
 func classifiedArg(index cli.CommandIndex, hosted *connectorHost, path []string, param string) bool {
-	verb := strings.Join(path, " ")
 	if _, mounted := index.Mounted(path); mounted || (param != "name" && param != "session") {
 		return true
 	}
-	return sessionArgs()[verb] == param || hosted.notASessionArg(path, param)
+	return hosted.notASessionArg(path, param)
 }
 
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {

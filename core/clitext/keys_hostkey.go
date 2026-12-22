@@ -57,6 +57,7 @@ const (
 	HostFaultPriceAmount          = "cli.host.fault.price_amount"
 	HostFaultPriceCurrency        = "cli.host.fault.price_currency"
 	HostFaultStartAtInvalid       = "cli.host.fault.start_at_invalid"
+	HostFaultSSHTargetDash        = "cli.host.fault.ssh_target_dash"
 	HostFaultSetNothing           = "cli.host.fault.set_nothing"
 	HostFaultKeyFormat            = "cli.host.fault.key_format"
 	HostFaultProjectsEmpty        = "cli.host.fault.projects_empty"
@@ -158,6 +159,7 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultPriceAmount:          nil,
 		HostFaultPriceCurrency:        nil,
 		HostFaultStartAtInvalid:       nil,
+		HostFaultSSHTargetDash:        nil,
 		HostFaultSetNothing:           nil,
 		HostFaultKeyFormat:            nil,
 		HostFaultProjectsEmpty:        nil,

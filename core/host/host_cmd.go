@@ -61,7 +61,7 @@ func newAddOutcome(host state.Host) addOutcome {
 	return addOutcome{Host: host.Name, SSH: host.SSH, Steps: steps}
 }
 
-func (o addOutcome) passed(name addStepName) {
+func (o *addOutcome) passed(name addStepName) {
 	for idx := range o.Steps {
 		if o.Steps[idx].Step == name {
 			o.Steps[idx].Done = true
@@ -69,12 +69,12 @@ func (o addOutcome) passed(name addStepName) {
 	}
 }
 
-func (o addOutcome) json() (string, error) {
+func (o *addOutcome) json() (string, error) {
 	body, err := json.Marshal(o)
 	return string(body), err
 }
 
-func (o addOutcome) render(cliMessages *clitext.Messages, lang i18n.Language) string {
+func (o *addOutcome) render(cliMessages *clitext.Messages, lang i18n.Language) string {
 	if !o.Registered {
 		return presentedKey(cliMessages, lang, o.Host, o.key)
 	}
@@ -164,6 +164,9 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 	}
 	if host.SSH == "" {
 		return &hostNeedsSSHError{Name: host.Name}
+	}
+	if strings.HasPrefix(host.SSH, "-") {
+		return fieldRefusalError{field: paramSSH, value: host.SSH, cause: errSSHTargetDash}
 	}
 	if !strings.HasPrefix(host.Workspace, "/") {
 		return &hostWorkspaceError{Name: host.Name, Workspace: host.Workspace}

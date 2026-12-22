@@ -232,7 +232,7 @@ func parseStartAt(raw string) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, fieldRefusalError{field: paramStartAt, value: raw, cause: errStartAtInvalid}
 	}
-	return startAt, nil
+	return startAt.UTC(), nil
 }
 
 var projectNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)

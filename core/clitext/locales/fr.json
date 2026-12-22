@@ -8185,12 +8185,12 @@
   {
     "id": "cli.help.param.host.add.currency",
     "description": "Aide du paramètre --currency de la commande host add",
-    "other": "devise ISO 4217 du prix horaire, comme EUR"
+    "other": "trois lettres majuscules de la devise du prix horaire, comme EUR"
   },
   {
     "id": "cli.help.param.host.add.start_at",
     "description": "Aide du paramètre --start-at de la commande host add",
-    "other": "heure de démarrage de l’hôte éphémère, en RFC 3339, vide pour effacer"
+    "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
   },
   {
     "id": "cli.help.param.host.trust.host_key",
@@ -8230,12 +8230,12 @@
   {
     "id": "cli.help.param.host.set.currency",
     "description": "Aide du paramètre --currency de la commande host set",
-    "other": "devise ISO 4217 du prix horaire, comme EUR"
+    "other": "trois lettres majuscules de la devise du prix horaire, comme EUR"
   },
   {
     "id": "cli.help.param.host.set.start_at",
     "description": "Aide du paramètre --start-at de la commande host set",
-    "other": "heure de démarrage de l’hôte éphémère, en RFC 3339, vide pour effacer"
+    "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
   },
   {
     "id": "cli.host.fault.unreachable",
@@ -8274,13 +8274,18 @@
   },
   {
     "id": "cli.host.fault.price_currency",
-    "description": "Réponse de host add ou host set, devise qui n’est pas un code ISO 4217",
-    "other": "--currency doit être un code ISO 4217 comme EUR"
+    "description": "Réponse de host add ou host set, devise qui n’est pas trois lettres majuscules",
+    "other": "--currency doit être trois lettres majuscules, comme EUR"
   },
   {
     "id": "cli.host.fault.start_at_invalid",
     "description": "Réponse de host add ou host set, la valeur de --start-at n’est pas une heure RFC 3339",
     "other": "--start-at doit être une heure RFC 3339, comme 2026-12-22T09:00:00Z"
+  },
+  {
+    "id": "cli.host.fault.ssh_target_dash",
+    "description": "Réponse de host add, la cible ssh commence par un tiret",
+    "other": "la cible ssh ne doit pas commencer par un tiret, sinon ssh la lirait comme une option"
   },
   {
     "id": "cli.host.fault.key_format",

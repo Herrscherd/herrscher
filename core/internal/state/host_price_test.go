@@ -24,7 +24,7 @@ func TestNewPriceRefusesWhatIsNotAPlainDecimal(t *testing.T) {
 }
 
 func TestNewPriceRefusesABadCurrency(t *testing.T) {
-	for _, currency := range []string{"", "eur", "EURO", "E1R"} {
+	for _, currency := range []string{"", "eur", "EU", "EURO", "E1R"} {
 		if _, err := NewPrice("1", currency); !errors.Is(err, ErrPriceCurrency) {
 			t.Fatalf("currency %q must be refused, got %v", currency, err)
 		}

@@ -150,3 +150,13 @@ func TestApplySettingsEmptyStartAtClearsIt(t *testing.T) {
 		t.Fatalf("an empty start time must clear it, got %v", host.StartAt)
 	}
 }
+
+func TestParseStartAtKeepsAPastTimeAndStoresItInUTC(t *testing.T) {
+	got, err := parseStartAt("2001-01-01T10:00:00+02:00")
+	if err != nil {
+		t.Fatalf("a past start time must be accepted, got %v", err)
+	}
+	if got.Location() != time.UTC || !got.Equal(time.Date(2001, 1, 1, 8, 0, 0, 0, time.UTC)) {
+		t.Fatalf("the start time must be the same instant in UTC, got %v", got)
+	}
+}

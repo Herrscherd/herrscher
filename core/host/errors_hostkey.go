@@ -73,4 +73,5 @@ var (
 	errEphemeralInvalid     = localized.NewSentinel(clitext.HostFaultEphemeralInvalid, "--ephemeral must be true or false")
 	errCurrencyWithoutPrice = localized.NewSentinel(clitext.HostFaultCurrencyWithoutPrice, "--currency needs an hourly price: pass --hourly-price with it")
 	errStartAtInvalid       = localized.NewSentinel(clitext.HostFaultStartAtInvalid, "--start-at must be an RFC 3339 time, such as 2026-12-22T09:00:00Z")
+	errSSHTargetDash        = localized.NewSentinel(clitext.HostFaultSSHTargetDash, "the ssh target must not start with a dash, or ssh would read it as an option")
 )

@@ -8,8 +8,8 @@ import (
 var (
 	// ErrPriceAmount names an hourly price that is not a plain decimal.
 	ErrPriceAmount = errors.New("hourly price must be a plain decimal such as 0.0104")
-	// ErrPriceCurrency names a currency that is not an ISO 4217 code.
-	ErrPriceCurrency = errors.New("currency must be an ISO 4217 code such as EUR")
+	// ErrPriceCurrency names a currency that is not three uppercase letters.
+	ErrPriceCurrency = errors.New("currency must be three uppercase letters such as EUR")
 )
 
 var (

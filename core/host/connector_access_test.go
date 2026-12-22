@@ -69,6 +69,7 @@ func mountedConnectorRegistry(t *testing.T, connector *contracts.Connector) *cli
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
+	addListHelp(reg)
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatal(err)
 	}

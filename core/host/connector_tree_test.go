@@ -15,8 +15,7 @@ import (
 )
 
 func TestAMountedConnectorLeafIsToolExactlyWhenItReadsOrProposes(t *testing.T) {
-	reg := mountedConnectorRegistry(t, deskOperations(&memoryRemote{}))
-	specs, _ := reg.Specs(i18n.English)
+	specs := mountedDeskSpecs(t)
 	want := map[string]bool{
 		verbList: true, verbLog: true, "events": true,
 		verbAdd: false, verbRemove: false, verbGrant: false, verbUsage: false, verbPrune: false,
@@ -155,25 +154,37 @@ func TestAMountedVerbWithoutFrenchTextIsRefused(t *testing.T) {
 }
 
 func TestTheTitleOfAPutIsRequiredOnTheDirectAndTheProposedLeaf(t *testing.T) {
-	reg := mountedConnectorRegistry(t, deskOperations(&memoryRemote{}))
-	specs, _ := reg.Specs(i18n.English)
+	specs := mountedDeskSpecs(t)
 	for _, leaf := range []string{"put", proposeVerbPrefix + "put"} {
-		found := false
-		for _, spec := range specs {
-			if len(spec.Path) != 2 || spec.Path[0] != deskFamily || spec.Path[1] != leaf {
-				continue
-			}
-			for _, param := range spec.Params {
-				if param.Name == "title" {
-					found = true
-					if !param.Required {
-						t.Errorf("%s title is not required", leaf)
-					}
-				}
-			}
-		}
+		found, required := deskTitleParam(specs, leaf)
 		if !found {
 			t.Errorf("%s has no title param", leaf)
 		}
+		if found && !required {
+			t.Errorf("%s title is not required", leaf)
+		}
 	}
+}
+
+func mountedDeskSpecs(t *testing.T) []contracts.Spec {
+	t.Helper()
+	specs, err := mountedConnectorRegistry(t, deskOperations(&memoryRemote{})).Specs(i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return specs
+}
+
+func deskTitleParam(specs []contracts.Spec, leaf string) (found, required bool) {
+	for _, spec := range specs {
+		if len(spec.Path) != 2 || spec.Path[0] != deskFamily || spec.Path[1] != leaf {
+			continue
+		}
+		for _, param := range spec.Params {
+			if param.Name == "title" {
+				return true, param.Required
+			}
+		}
+	}
+	return false, false
 }

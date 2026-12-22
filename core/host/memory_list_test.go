@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func listMemoryAs(t *testing.T, st *state.State, principal authz.Principal, args map[string]string) []memoryRow {
+func listMemoryAs(t *testing.T, st *state.State, principal authz.Principal, args map[string]string) memoryListReply {
 	t.Helper()
 	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
 	res, err := memoryListRun(newHostMessages(), st)(ctx, contracts.Input{Args: args, JSON: true})
@@ -23,11 +23,19 @@ func listMemoryAs(t *testing.T, st *state.State, principal authz.Principal, args
 	if !ok {
 		t.Fatalf("memory list returned %T, want the JSON text", res.Data())
 	}
-	var rows []memoryRow
-	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
+	var reply memoryListReply
+	if err := json.Unmarshal([]byte(raw), &reply); err != nil {
 		t.Fatalf("memory list JSON: %v in %s", err, raw)
 	}
-	return rows
+	return reply
+}
+
+func idsOf(rows []memoryRow) string {
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	return strings.Join(ids, ",")
 }
 
 func TestAReadMemberSessionListsItsGovernedMemory(t *testing.T) {
@@ -35,9 +43,9 @@ func TestAReadMemberSessionListsItsGovernedMemory(t *testing.T) {
 		"projects/shop/decisions/api": {Key: "projects/shop/decisions/api", Kind: contracts.KindDecision, Title: "API versioning"},
 	}})
 	st := governedMemoryState(t)
-	rows := listMemoryAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}, nil)
-	if len(rows) != 1 || rows[0].ID != "projects/shop/decisions/api" {
-		t.Fatalf("a read member's session listed %+v, want the governed project node", rows)
+	reply := listMemoryAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}, nil)
+	if idsOf(reply.Memories) != "projects/shop/decisions/api" {
+		t.Fatalf("a read member's session listed %+v, want the governed project node", reply.Memories)
 	}
 }
 
@@ -76,14 +84,45 @@ func TestMemoryListKeepsAgentAndProjectMemoriesOfMemoryKinds(t *testing.T) {
 		"projects/shop/raw":       {Key: "projects/shop/raw", Kind: contracts.KindTranscript, Title: "raw"},
 	}})
 	st := governedMemoryState(t)
-	rows := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, nil)
+	reply := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, nil)
 	var got []string
-	for _, row := range rows {
+	for _, row := range reply.Memories {
 		got = append(got, row.ID+"="+row.Scope)
 	}
 	want := "agents/bob/notes/tone=agent,projects/shop/api=project"
 	if strings.Join(got, ",") != want {
 		t.Fatalf("memory list = %v, want %s", got, want)
+	}
+	if reply.Total != 2 || reply.Truncated {
+		t.Fatalf("total = %d, truncated = %t, want 2 and false", reply.Total, reply.Truncated)
+	}
+}
+
+func TestMemoryListFindsTheProjectMemoryBehindOutOfScopeNodes(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
+		"orgs/acme":         {Key: "orgs/acme", Kind: contracts.KindOrganization, Title: "acme"},
+		"projects/shop/api": {Key: "projects/shop/api", Kind: contracts.KindProject, Title: "api"},
+	}})
+	st := governedMemoryState(t)
+	reply := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, map[string]string{"limit": "1"})
+	if idsOf(reply.Memories) != "projects/shop/api" || reply.Total != 1 || reply.Truncated {
+		t.Fatalf("memory list --limit 1 = %+v, want the project memory, total 1, not truncated", reply)
+	}
+}
+
+func TestMemoryListSaysWhenTheLimitCutsTheListInIDOrder(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
+		"projects/shop/c": {Key: "projects/shop/c", Kind: contracts.KindProject, Title: "c"},
+		"projects/shop/a": {Key: "projects/shop/a", Kind: contracts.KindProject, Title: "a"},
+		"projects/shop/b": {Key: "projects/shop/b", Kind: contracts.KindProject, Title: "b"},
+	}})
+	st := governedMemoryState(t)
+	reply := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, map[string]string{"limit": "2"})
+	if idsOf(reply.Memories) != "projects/shop/a,projects/shop/b" {
+		t.Fatalf("memories = %s, want the first two by id", idsOf(reply.Memories))
+	}
+	if reply.Total != 3 || !reply.Truncated {
+		t.Fatalf("total = %d, truncated = %t, want 3 and true", reply.Total, reply.Truncated)
 	}
 }
 
@@ -97,24 +136,32 @@ func TestMemoryListTitleFallsBackToAnExcerptAndCarriesTheLastSeenDate(t *testing
 		},
 	}})
 	st := governedMemoryState(t)
-	rows := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, nil)
-	if len(rows) != 1 {
-		t.Fatalf("memory list returned %d rows, want 1", len(rows))
+	reply := listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, nil)
+	if len(reply.Memories) != 1 {
+		t.Fatalf("memory list returned %d rows, want 1", len(reply.Memories))
 	}
-	if runes := []rune(rows[0].Title); len(runes) != memoryExcerptRunes || !strings.HasPrefix(rows[0].Title, "premier second mot") {
-		t.Fatalf("title = %q, want the first %d runes of the normalized body", rows[0].Title, memoryExcerptRunes)
+	title := reply.Memories[0].Title
+	if runes := []rune(title); len(runes) != memoryExcerptRunes || !strings.HasPrefix(title, "premier second mot") {
+		t.Fatalf("title = %q, want the first %d runes of the normalized body", title, memoryExcerptRunes)
 	}
-	if rows[0].Date != "2026-12-20" {
-		t.Fatalf("date = %q, want the last seen date", rows[0].Date)
+	if reply.Memories[0].Date != "2026-12-20" {
+		t.Fatalf("date = %q, want the last seen date", reply.Memories[0].Date)
 	}
 }
 
-func TestMemoryListHonoursTheLimitAndAsksOnlyForMemoryKinds(t *testing.T) {
+func TestMemoryListTitleDoesNotCutARune(t *testing.T) {
+	title := memoryTitleOf(contracts.Node{Body: strings.Repeat("é", memoryExcerptRunes+10)})
+	if title != strings.Repeat("é", memoryExcerptRunes) {
+		t.Fatalf("title = %q, want %d whole runes", title, memoryExcerptRunes)
+	}
+}
+
+func TestMemoryListAsksOnlyForMemoryKindsAndNoLimitOfItsOwn(t *testing.T) {
 	fake := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := governedMemoryState(t)
 	listMemoryAs(t, st, authz.Principal{ID: "chat:1"}, map[string]string{"limit": "2"})
-	if fake.lastQuery.Limit != 2 {
-		t.Fatalf("query limit = %d, want 2", fake.lastQuery.Limit)
+	if fake.lastQuery.Limit != 0 {
+		t.Fatalf("query limit = %d, want 0: the host truncates after filtering", fake.lastQuery.Limit)
 	}
 	if len(fake.lastQuery.Kinds) != len(memoryKinds()) {
 		t.Fatalf("query kinds = %v, want the memory kinds", fake.lastQuery.Kinds)

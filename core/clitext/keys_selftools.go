@@ -89,6 +89,7 @@ func selfToolsKeys() map[Key][]string {
 		HostConfigBackup:                           {ParamPath},
 		ManageFlagSetupProbe:                       nil,
 		CommandHelpKey([]string{"setup", "check"}): {ParamChoices},
+		CommandHelpKey([]string{"setup", "screen"}): nil,
 		ManageFlagJSON:                             nil,
 		HostFaultHostVerbBinary:                    nil,
 		HostFaultPluginModuleFlag:                  nil,

@@ -27,6 +27,7 @@ const (
 	nsConnect         = "connect"
 	nsPlugin          = "plugin"
 	verbCheck         = "check"
+	verbScreen        = "screen"
 	verbStatus        = "status"
 	verbRm            = "rm"
 	flagYes           = "--yes"
@@ -164,6 +165,12 @@ func setupCheckVerb() selfExec {
 	}}
 }
 
+func setupScreenVerb() selfExec {
+	return selfExec{path: []string{nsSetup, verbScreen}, wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
+		return append([]string{nsSetup, verbScreen}, input.Rest...), nil
+	}}
+}
+
 func pluginListVerb() selfExec {
 	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
 		return []string{nsPlugin, verbList}, nil
@@ -184,10 +191,11 @@ func pluginRemoveVerb() selfExec {
 
 func setupFamilyNode() (contracts.FamilyNode, error) {
 	var failures []error
-	check := setupCheckVerb()
+	check, screen := setupCheckVerb(), setupScreenVerb()
 	node := contracts.Family(
 		cli.TreeName(nsSetup, &failures), contracts.RoleViewer,
 		check.leaf(contracts.EffectRead, &failures).Param(paramProbe, clitext.ManageFlagSetupProbe, false),
+		screen.leaf(contracts.EffectRead, &failures),
 	).Sessions(contracts.SessionAll)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

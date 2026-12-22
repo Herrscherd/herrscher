@@ -13,8 +13,9 @@ func TestModelsListJSONShape(t *testing.T) {
 		Vendor: "banyan",
 		ModelSpec: contracts.ModelSpec{
 			ID: "banyan-opal-5", Label: "Opal 5", Arg: "banyan-opal-5",
-			Efforts: []string{"low", "high"}, Route: contracts.RouteNative, InputPrice: 5,
+			Efforts: []string{"low", "high"}, Route: contracts.RouteNative,
 		},
+		rates: modelRates{input: 5},
 	}}
 	out, err := modelsListJSON(entries)
 	if err != nil {
@@ -69,8 +70,8 @@ func TestModelsListJSONEmptyIsAnArrayNotNull(t *testing.T) {
 func TestModelsListJSONCarriesPricesWindowAndHidden(t *testing.T) {
 	out, err := modelsListJSON([]CatalogEntry{{Vendor: "banyan", ModelSpec: contracts.ModelSpec{
 		ID: "banyan-long", Label: "Long", Arg: "banyan-long", Route: contracts.RouteNative,
-		InputPrice: 5, OutputPrice: 25, CacheReadPrice: 0.5, CacheWritePrice: 6.25, ContextWindow: 1_000_000, Hidden: true,
-	}}})
+		ContextWindow: 1_000_000, Hidden: true,
+	}, rates: modelRates{input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25}}})
 	if err != nil {
 		t.Fatalf("modelsListJSON: %v", err)
 	}

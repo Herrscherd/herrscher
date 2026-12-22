@@ -142,6 +142,24 @@ func TestClaudeReplaysEachStep(t *testing.T) {
 	}
 }
 
+func TestClaudeListsItsModelWithoutConsumingATurn(t *testing.T) {
+	files := scriptFiles(t, "text first\n")
+	var out, errOut bytes.Buffer
+	request := `{"type":"control_request","request_id":"r1","request":{"subtype":"initialize"}}` + "\n"
+	code := Claude(streamArgs(), Streams{In: strings.NewReader(request + promptLine(t, "go")), Out: &out, Err: &errOut}, files)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	answer, turn, _ := strings.Cut(out.String(), "\n")
+	want := `{"type":"control_response","response":{"subtype":"success","request_id":"r1","response":{"models":[{"value":"` + Model + `","displayName":"` + Model + `"}]}}}`
+	if answer != want {
+		t.Fatalf("answer = %s, want %s", answer, want)
+	}
+	if !strings.Contains(turn, `"text":"first"`) {
+		t.Fatalf("turn after the listing = %s, want the first scripted one", turn)
+	}
+}
+
 func TestClaudeAnnouncesTheSessionIDOnInitAndResult(t *testing.T) {
 	files := scriptFiles(t, "session tok-1\ntext hi\n")
 	_, events := run(t, files, promptLine(t, "go"))

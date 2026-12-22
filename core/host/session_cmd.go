@@ -41,7 +41,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 	branches := worktree.NewWorktreer(cliMessages, instID)
 	{
 		var verbs cli.Declared
-		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
+		verbs.Add(seedVerb(sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)))
 		addSessionCoordinationVerbs(&verbs, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})
 		verbs.Add(sessionSendVerb(sessions))
 		verbs.Add(sessionPickVerb(cliMessages, lang, store, approvals, sessions))
@@ -79,7 +79,7 @@ func localUsageLedger(partDir string, store *state.State, messages *hostMessages
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
-func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) (contracts.Cmd, error) {
+func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) (contracts.Cmd, error) {
 	return contracts.New(nsSession, verbSeed).Bound(seedLimit).
 		Access(nsSession, contracts.LevelSend).
 		Help(clitext.CmdHelpSessionSeed).
@@ -90,11 +90,11 @@ func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, 
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 			defer cancel()
-			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, ledger))
+			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger))
 		})
 }
 
-func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, ledger usageLedger) (string, error) {
+func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (string, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
@@ -107,6 +107,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	runtime := oneShotSeedRuntimeFrom(ctx, messages, cliMessages, newOneShot)
 	runtime.timeout = timeout
 	if runtime.localRun {
+		runtime.models = models
 		runtime.warnings = ledger.warnings
 		runtime.recordUsage = ledger.oneShotRecorder(runtime)
 	}

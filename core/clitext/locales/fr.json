@@ -3365,9 +3365,9 @@
     "other": "ne lance jamais {{.Verbs}}"
   },
   {
-    "id": "cli.host.models.discovery_static",
-    "description": "Reply of a host command, models discovery static",
-    "other": "découverte échouée, catalogue statique seul"
+    "id": "cli.host.models.discovery_failed",
+    "description": "Reply of a host command, models discovery failed",
+    "other": "découverte échouée, aucun modèle connu pour le moment"
   },
   {
     "id": "cli.host.memory.forgotten",

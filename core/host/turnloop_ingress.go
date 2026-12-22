@@ -58,6 +58,7 @@ func (d *sessionDriver) Interrupt() {
 		d.interrupts.Add(1)
 	}
 	d.cancelSuspension()
+	d.discardParkedForInterrupt()
 	go func() {
 		select {
 		case d.toBridge <- contracts.Event{T: eventwire.EventInterrupt}:
@@ -94,32 +95,42 @@ func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, b
 	return d.SeedAndWaitWithTurnID(ctx, task, newTurnID())
 }
 
+type awaitedReply struct {
+	turnID string
+	reply  chan string
+}
+
 func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string) (string, bool) {
-	reply := make(chan string, 1)
+	awaited := &awaitedReply{turnID: turnID, reply: make(chan string, 1)}
 	d.seenMu.Lock()
-	d.pendingReply = reply
+	d.pendingReply = awaited
 	d.seenMu.Unlock()
 	item := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}
+	d.inputs.Add(1)
 	if err := d.queue.push(ctx.Done(), item, nil); err != nil {
 		d.abandonItem(ctx, item)
-		d.seenMu.Lock()
-		d.pendingReply = nil
-		d.seenMu.Unlock()
+		d.clearAwaitedReply(awaited)
 		return "", false
 	}
 	select {
-	case r := <-reply:
+	case r := <-awaited.reply:
 		return r, true
 	case <-ctx.Done():
-		d.seenMu.Lock()
-		d.pendingReply = nil
-		d.seenMu.Unlock()
+		d.clearAwaitedReply(awaited)
 		select {
-		case r := <-reply:
+		case r := <-awaited.reply:
 			return r, true
 		default:
 			return "", false
 		}
+	}
+}
+
+func (d *sessionDriver) clearAwaitedReply(awaited *awaitedReply) {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	if d.pendingReply == awaited {
+		d.pendingReply = nil
 	}
 }
 

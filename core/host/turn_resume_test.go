@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,60 +36,160 @@ func inputItem(text string) queued {
 	return queued{ev: contracts.Event{T: eventwire.EventInput, Text: text}}
 }
 
+func seedItem(task, turnID string) queued {
+	return queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}}
+}
+
+func expectDrop(t *testing.T, d *sessionDriver, key messageKey) parkedDrop {
+	t.Helper()
+	select {
+	case drop := <-d.drops:
+		if drop.key != key {
+			t.Fatalf("drop key = %q, want %q", drop.key, key)
+		}
+		return drop
+	case <-time.After(5 * time.Second):
+		t.Fatalf("no drop notice %q", key)
+	}
+	return parkedDrop{}
+}
+
+func (d *sessionDriver) hasParked() bool {
+	return d.hasParkedTurns()
+}
+
 func TestParkedTurnWaitsWhileTheCapStillTrips(t *testing.T) {
 	gate := &switchGate{reason: state.PausedCost}
 	d, _, _ := newParkingDriver(gate)
 	d.park(inputItem("hello"))
-	if _, ok := d.takeParked(); ok {
+	d.resumeParked()
+	if _, ok := d.queue.take(); ok {
 		t.Fatal("parked turn resumed while the cap still trips")
 	}
 	gate.reason = 0
-	item, ok := d.takeParked()
-	if !ok {
-		t.Fatal("parked turn not resumed once the cap is lifted")
-	}
-	if !item.resumed || item.ev.Text != "hello" {
-		t.Fatalf("resumed item = %+v, want the parked hello marked resumed", item)
+	d.resumeParked()
+	item, ok := d.queue.take()
+	if !ok || !item.resumed || item.ev.Text != "hello" {
+		t.Fatalf("resumed item = %+v, %v; want the parked hello marked resumed", item, ok)
 	}
 }
 
 func TestParkedTurnResumesOnlyOnce(t *testing.T) {
 	d, _, _ := newParkingDriver(&switchGate{})
 	d.park(inputItem("hello"))
-	if _, ok := d.takeParked(); !ok {
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			d.resumeParked()
+		}()
+	}
+	wg.Wait()
+	if _, ok := d.queue.take(); !ok {
 		t.Fatal("parked turn not resumed")
 	}
-	if _, ok := d.takeParked(); ok {
-		t.Fatal("parked turn resumed twice")
+	if _, ok := d.queue.take(); ok {
+		t.Fatal("parked turn resumed twice by two simultaneous raises")
 	}
+}
+
+func TestParkedTurnsResumeInArrivalOrder(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{})
+	d.park(inputItem("one"))
+	d.park(inputItem("two"))
+	d.park(inputItem("three"))
+	d.resumeParked()
+	for _, want := range []string{"one", "two", "three"} {
+		item, ok := d.queue.take()
+		if !ok || item.ev.Text != want {
+			t.Fatalf("relaunched %q, %v; want %q next", item.ev.Text, ok, want)
+		}
+	}
+}
+
+func TestParkingIsBoundedAndRefusesTheOverflow(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{})
+	for range maxParkedTurns {
+		if !d.park(inputItem("kept")) {
+			t.Fatal("turn refused below the bound")
+		}
+	}
+	if d.park(inputItem("overflow")) {
+		t.Fatal("turn parked beyond the bound")
+	}
+	if len(d.parked) != maxParkedTurns {
+		t.Fatalf("parked %d turns, want the bound %d", len(d.parked), maxParkedTurns)
+	}
+}
+
+func TestLostRelaunchNoticesTheTurn(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{})
+	d.queue = newInputQueue(1)
+	if err := d.queue.push(nil, inputItem("filler"), nil); err != nil {
+		t.Fatal(err)
+	}
+	d.park(inputItem("kept"))
+	d.resumeParked()
+	expectDrop(t, d, msgTurnParkLost)
 }
 
 func TestNewInputSupersedesTheParkedTurn(t *testing.T) {
 	d, _, _ := newParkingDriver(&switchGate{})
 	d.park(inputItem("old"))
-	if err := d.enqueueAttempt(inputItem("new")); err != nil {
-		t.Fatal(err)
+	d.supersedeParkedFor(inputItem("new"))
+	if d.hasParked() {
+		t.Fatal("parked turn kept after a newer message arrived")
 	}
-	if _, ok := d.takeParked(); ok {
-		t.Fatal("parked turn replayed after a newer message arrived")
+	expectDrop(t, d, msgTurnParkSuperseded)
+}
+
+func TestAcceptedSeedSupersedesTheParkedTurn(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{})
+	d.park(inputItem("old"))
+	d.supersedeParkedFor(seedItem("task", "t1"))
+	if d.hasParked() {
+		t.Fatal("parked human turn kept after an accepted seed")
+	}
+}
+
+func TestAcceptedSeedSupersedesAResumedTurn(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{})
+	d.park(inputItem("old"))
+	d.resumeParked()
+	item, _ := d.queue.take()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	d.SeedAndWaitWithTurnID(ctx, "task", "t1")
+	if !d.supersededResume(item) {
+		t.Fatal("resumed turn kept after an accepted seed")
 	}
 }
 
 func TestNonInputDoesNotSupersedeTheParkedTurn(t *testing.T) {
 	d, _, _ := newParkingDriver(&switchGate{})
 	d.park(inputItem("hello"))
-	if err := d.enqueueAttempt(queued{ev: contracts.Event{T: eventwire.EventCompactNow}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := d.takeParked(); !ok {
+	d.supersedeParkedFor(queued{ev: contracts.Event{T: eventwire.EventCompactNow}})
+	if !d.hasParked() {
 		t.Fatal("a compaction request cancelled the parked turn")
 	}
+}
+
+func TestInterruptDiscardsTheParkedTurnWithANotice(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{})
+	d.park(inputItem("hello"))
+	d.discardParkedForInterrupt()
+	if d.hasParked() {
+		t.Fatal("parked turn kept after an interrupt")
+	}
+	expectDrop(t, d, msgTurnParkInterrupted)
 }
 
 func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
 	d, _, _ := newParkingDriver(&switchGate{})
 	d.park(inputItem("old"))
-	item, _ := d.takeParked()
+	d.resumeParked()
+	item, _ := d.queue.take()
 	if d.supersededResume(item) {
 		t.Fatal("fresh resumed turn reported as superseded")
 	}
@@ -99,7 +200,8 @@ func TestResumedTurnSupersededByNewerInputOrInterrupt(t *testing.T) {
 
 	d2, _, _ := newParkingDriver(&switchGate{})
 	d2.park(inputItem("old"))
-	item2, _ := d2.takeParked()
+	d2.resumeParked()
+	item2, _ := d2.queue.take()
 	d2.inputs.Add(1)
 	if !d2.supersededResume(item2) {
 		t.Fatal("resumed turn kept after a newer input")
@@ -203,12 +305,6 @@ func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
 	}
 }
 
-func (d *sessionDriver) hasParked() bool {
-	d.stateMu.Lock()
-	defer d.stateMu.Unlock()
-	return d.parked != nil
-}
-
 func TestRefusedTurnIsParkedUntilTheCapLifts(t *testing.T) {
 	gate := &switchGate{reason: state.PausedCost}
 	d, _, _ := newParkingDriver(gate)
@@ -226,9 +322,26 @@ func TestRefusedTurnIsParkedUntilTheCapLifts(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	gate.reason = 0
-	item, ok := d.takeParked()
+	d.resumeParked()
+	item, ok := d.queue.take()
 	if !ok || item.ev.Text != "hello" {
-		t.Fatalf("takeParked = %+v, %v; want the refused hello once the cap lifts", item, ok)
+		t.Fatalf("relaunched %+v, %v; want the refused hello once the cap lifts", item, ok)
+	}
+}
+
+func TestRefusedSeedIsNotParked(t *testing.T) {
+	d, _, _ := newParkingDriver(&switchGate{reason: state.PausedCost})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan bool, 1)
+	go func() { done <- d.handleQueued(ctx, seedItem("task", "t1")) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("refused seed blocked")
+	}
+	if d.hasParked() {
+		t.Fatal("refused orchestrated seed parked, its caller already received the refusal")
 	}
 }
 
@@ -251,5 +364,116 @@ func TestSupersededResumeIsDroppedBeforeItRuns(t *testing.T) {
 	case <-toBridge:
 		t.Fatal("superseded resume reached the bridge")
 	default:
+	}
+	expectDrop(t, d, msgTurnParkSuperseded)
+}
+
+func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
+	gate := &switchGate{reason: state.PausedCost}
+	d, toBridge, fromBridge := newParkingDriver(gate)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	startDriver(ctx, t, d)
+	if err := d.enqueue(inputItem("human")); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for !d.hasParked() {
+		if time.Now().After(deadline) {
+			t.Fatal("refused human turn not parked")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	gate.reason = 0
+	d.resumeParked()
+	select {
+	case in := <-toBridge:
+		if in.T != eventwire.EventInput || in.Text != "human" {
+			t.Fatalf("bridge got %+v, want the relaunched human turn first", in)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("relaunched turn never reached the bridge")
+	}
+
+	got := make(chan string, 1)
+	go func() {
+		r, _ := d.SeedAndWait(context.Background(), "task2")
+		got <- r
+	}()
+	waitForPendingReply(t, d, deadline.Add(10*time.Second))
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-human", Done: true}
+	select {
+	case in := <-toBridge:
+		if in.Text != "task2" {
+			t.Fatalf("bridge got %+v, want task2 next", in)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("task2 never reached the bridge")
+	}
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-task2", Done: true}
+	select {
+	case r := <-got:
+		if r != "answer-to-task2" {
+			t.Fatalf("caller of task2 received %q, want its own answer (MISROUTE if the relaunched turn's answer)", r)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("caller of task2 never returned")
+	}
+}
+
+func TestHumanTurnIsNotDeliveredToAWaitingSeed(t *testing.T) {
+	d, toBridge, fromBridge := newParkingDriver(&switchGate{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	startDriver(ctx, t, d)
+	if err := d.enqueue(inputItem("hello")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-toBridge:
+	case <-time.After(10 * time.Second):
+		t.Fatal("human turn never reached the bridge")
+	}
+
+	got := make(chan string, 1)
+	go func() {
+		r, _ := d.SeedAndWait(context.Background(), "seed")
+		got <- r
+	}()
+	waitForPendingReply(t, d, time.Now().Add(10*time.Second))
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "human-answer", Done: true}
+	select {
+	case in := <-toBridge:
+		if in.Text != "seed" {
+			t.Fatalf("bridge got %+v, want the seed next", in)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("seed never reached the bridge")
+	}
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "seed-answer", Done: true}
+	select {
+	case r := <-got:
+		if r != "seed-answer" {
+			t.Fatalf("seed received %q, want its own answer", r)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("seed caller never returned")
+	}
+}
+
+func waitForPendingReply(t *testing.T, d *sessionDriver, deadline time.Time) {
+	t.Helper()
+	for {
+		d.seenMu.Lock()
+		waiting := d.pendingReply != nil
+		d.seenMu.Unlock()
+		if waiting {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("caller never started waiting for its reply")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

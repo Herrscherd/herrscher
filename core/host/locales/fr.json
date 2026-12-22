@@ -808,6 +808,26 @@
     "other": "le plafond de coût du jour"
   },
   {
+    "id": "turn.budget_refused_parked",
+    "description": "Un tour refusé parce que le plafond de budget est atteint, conservé pour être renvoyé dès que le plafond est relevé, Reason donne la raison",
+    "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; le message est conservé et sera renvoyé dès que le plafond sera relevé pendant que le démon tourne"
+  },
+  {
+    "id": "turn.parked_superseded",
+    "description": "Un message conservé après un refus de budget et abandonné parce qu'un message plus récent est arrivé, Author est son auteur, Excerpt en est le début",
+    "other": "message de {{.Author}} non renvoyé, un message plus récent est arrivé d'abord : {{.Excerpt}}"
+  },
+  {
+    "id": "turn.parked_interrupted",
+    "description": "Un message conservé après un refus de budget et abandonné parce que le tour a été interrompu, Author est son auteur, Excerpt en est le début",
+    "other": "message de {{.Author}} non renvoyé, le tour a été interrompu : {{.Excerpt}}"
+  },
+  {
+    "id": "turn.parked_lost",
+    "description": "Un message conservé après un refus de budget qui n'a pas pu être remis en file parce qu'elle est pleine, Author est son auteur, Excerpt en est le début",
+    "other": "message de {{.Author}} non renvoyé, la file est pleine : {{.Excerpt}} ; renvoyez-le"
+  },
+  {
     "id": "turn.member_left",
     "description": "un tour refusé parce que la connexion de la session appartient à une organisation que sa personne a quittée, Name est la session",
     "other": "session {{.Name}} arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session"

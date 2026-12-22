@@ -76,7 +76,7 @@ type sessionDriver struct {
 	pickTurnID    string
 	stateMu       sync.Mutex
 	turnStart     time.Time
-	parked        *parkedTurn
+	parked        []queued
 	turn          chan struct{}
 	running       atomic.Bool
 	inputs        atomic.Uint64
@@ -126,7 +126,8 @@ type sessionDriver struct {
 	persists     *persistWrites
 	seenMu       sync.Mutex
 	seen         map[string]bool
-	pendingReply chan string
+	pendingReply *awaitedReply
+	drops        chan parkedDrop
 
 	metrics *metrics.Registry
 
@@ -210,6 +211,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		held:         heldTexts{done: make(chan struct{})},
 		notices:      make(chan noticeDelivery, noticeQueueCapacity),
 		relays:       make(chan relayedEvent, noticeQueueCapacity),
+		drops:        make(chan parkedDrop, maxParkedTurns*2),
 		noticeLog:    obs.Stderr(false),
 		gate:         noBudgetGate{},
 		persists:     newPersistWrites(),

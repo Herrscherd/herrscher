@@ -17,7 +17,7 @@ func TestTerminalReplyIsPublishedBeforeSeedRelease(t *testing.T) {
 	d.agent = "orchestrator"
 	d.activeTurnID = "turn-user"
 	replyCh := make(chan string, 1)
-	d.pendingReply = replyCh
+	d.pendingReply = &awaitedReply{turnID: "turn-user", reply: replyCh}
 	releasedBeforeTerminal := false
 	terminalPublished := false
 	d.emitTap = func(e contracts.Event) {

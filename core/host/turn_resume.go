@@ -2,18 +2,44 @@ package host
 
 import (
 	"log/slog"
+	"strings"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-type parkedTurn struct {
+const (
+	maxParkedTurns     = 8
+	parkedExcerptRunes = 60
+)
+
+const (
+	discardSuperseded  = "superseded"
+	discardInterrupted = "interrupted"
+	discardLost        = "lost"
+	discardStopped     = "stopped"
+	discardOverflow    = "overflow"
+)
+
+type parkedDrop struct {
 	item queued
-	seq  uint64
+	key  messageKey
 }
 
-func (d *sessionDriver) park(item queued) {
+func (d *sessionDriver) park(item queued) bool {
 	d.stateMu.Lock()
 	defer d.stateMu.Unlock()
-	d.parked = &parkedTurn{item: item, seq: d.inputs.Load()}
+	if len(d.parked) >= maxParkedTurns {
+		logDiscard(d.name, item, discardOverflow)
+		return false
+	}
+	d.parked = append(d.parked, item)
+	return true
+}
+
+func (d *sessionDriver) parkRefused(item queued) bool {
+	return !isOrchestratedTurn(item.ev) && d.park(item)
 }
 
 func (d *sessionDriver) openTurn(started time.Time) {
@@ -37,35 +63,102 @@ func (d *sessionDriver) TurnStartedAt() (time.Time, bool) {
 	return d.turnStart, true
 }
 
-func (d *sessionDriver) takeParked() (queued, bool) {
+func (d *sessionDriver) hasParkedTurns() bool {
 	d.stateMu.Lock()
 	defer d.stateMu.Unlock()
-	parked := d.parked
-	if parked == nil {
-		return queued{}, false
-	}
-	if parked.seq != d.inputs.Load() {
-		d.parked = nil
-		return queued{}, false
-	}
-	if d.gate.Check(d.name).Reason != 0 {
-		return queued{}, false
-	}
+	return len(d.parked) > 0
+}
+
+func (d *sessionDriver) clearParked() []queued {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	items := d.parked
 	d.parked = nil
-	item := parked.item
-	item.resumed = true
-	item.resumeSeq = parked.seq
-	return item, true
+	return items
+}
+
+func (d *sessionDriver) takeParked() []queued {
+	items := d.clearParked()
+	for i := range items {
+		items[i].resumed = true
+		items[i].resumeSeq = d.inputs.Load()
+	}
+	return items
 }
 
 func (d *sessionDriver) resumeParked() {
-	item, ok := d.takeParked()
-	if !ok {
+	if !d.hasParkedTurns() || d.gate.Check(d.name).Reason != 0 {
 		return
 	}
-	if err := d.queue.push(nil, item, time.After(d.enqueueTimeout)); err != nil {
-		slog.Warn("the parked turn cannot be resumed", "session", d.name, "err", err)
+	for _, item := range d.takeParked() {
+		if err := d.queue.push(nil, item, expiredWait()); err != nil {
+			d.discard(item, msgTurnParkLost, discardLost)
+		}
 	}
+}
+
+func expiredWait() <-chan time.Time {
+	expired := make(chan time.Time, 1)
+	expired <- time.Now()
+	return expired
+}
+
+func (d *sessionDriver) supersedeParkedFor(item queued) {
+	if item.ev.T != eventwire.EventInput || item.resumed {
+		return
+	}
+	for _, parked := range d.clearParked() {
+		d.discard(parked, msgTurnParkSuperseded, discardSuperseded)
+	}
+}
+
+func (d *sessionDriver) discardParkedForInterrupt() {
+	for _, parked := range d.clearParked() {
+		d.discard(parked, msgTurnParkInterrupted, discardInterrupted)
+	}
+}
+
+func (d *sessionDriver) discardSupersededResume(item queued) {
+	if item.interrupts != d.interrupts.Load() {
+		d.discard(item, msgTurnParkInterrupted, discardInterrupted)
+		return
+	}
+	d.discard(item, msgTurnParkSuperseded, discardSuperseded)
+}
+
+func (d *sessionDriver) logStoppedParked() {
+	for _, item := range d.clearParked() {
+		logDiscard(d.name, item, discardStopped)
+	}
+}
+
+func (d *sessionDriver) discard(item queued, key messageKey, reason string) {
+	logDiscard(d.name, item, reason)
+	select {
+	case d.drops <- parkedDrop{item: item, key: key}:
+	default:
+		slog.Warn("the notice of a discarded turn cannot be queued", "session", d.name, "reason", reason)
+	}
+}
+
+func (d *sessionDriver) discardNotice(drop parkedDrop) contracts.Event {
+	text := d.hostText(drop.key, map[string]any{
+		authorParam:  drop.item.ev.Who,
+		excerptParam: excerpt(drop.item.ev.Text),
+	})
+	return contracts.Event{T: eventwire.EventStatus, Text: text}
+}
+
+func logDiscard(session string, item queued, reason string) {
+	slog.Warn("a parked turn will not be relaunched", "session", session, "reason", reason, "author", item.ev.Who)
+}
+
+func excerpt(text string) string {
+	runes := []rune(strings.Join(strings.Fields(text), " "))
+	if len(runes) <= parkedExcerptRunes {
+		return string(runes)
+	}
+	return string(runes[:parkedExcerptRunes]) + "..."
 }
 
 func (d *sessionDriver) supersededResume(item queued) bool {

@@ -83,6 +83,19 @@ func TestSetBudgetAsksForTheParkedTurnResume(t *testing.T) {
 	}
 }
 
+func TestSetBudgetAsksForTheParkedTurnResumeOnTokenCap(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.Sessions = []state.Session{{Name: "game", TokenCap: 1000, PausedReason: state.PausedTokens}}
+	turns := &fakeTurns{}
+	h.SetTurnReader(turns)
+	if _, err := h.sessionSetBudgetRun(context.Background(), args("name", "game", "token-cap", "5000")); err != nil {
+		t.Fatal(err)
+	}
+	if len(turns.resumed) != 1 || turns.resumed[0] != "game" {
+		t.Fatalf("resumed = %v, want [game] once the token cap is raised", turns.resumed)
+	}
+}
+
 func TestSessionListAndWhoCarryTheStartOfARunningTurn(t *testing.T) {
 	at := time.Date(2026, 12, 21, 9, 30, 0, 0, time.UTC)
 	h, _, _, _, _, st := newTestHandler(t, "category")

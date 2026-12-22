@@ -808,6 +808,26 @@
     "other": "the daily cost cap"
   },
   {
+    "id": "turn.budget_refused_parked",
+    "description": "A turn refused because the budget ceiling is reached and kept to be resent once the ceiling is raised, Reason gives the reason",
+    "other": "turn refused, budget ceiling reached ({{.Reason}}); the message is kept and will be resent once the ceiling is raised while the daemon runs"
+  },
+  {
+    "id": "turn.parked_superseded",
+    "description": "A message kept after a budget refusal and dropped because a newer message arrived, Author is who sent it, Excerpt is the start of it",
+    "other": "message from {{.Author}} not resent, a newer message arrived first: {{.Excerpt}}"
+  },
+  {
+    "id": "turn.parked_interrupted",
+    "description": "A message kept after a budget refusal and dropped because the turn was interrupted, Author is who sent it, Excerpt is the start of it",
+    "other": "message from {{.Author}} not resent, the turn was interrupted: {{.Excerpt}}"
+  },
+  {
+    "id": "turn.parked_lost",
+    "description": "A message kept after a budget refusal that could not be queued again because the queue is full, Author is who sent it, Excerpt is the start of it",
+    "other": "message from {{.Author}} not resent, the queue is full: {{.Excerpt}}; send it again"
+  },
+  {
     "id": "turn.member_left",
     "description": "A turn refused because the session's connection belongs to an organisation its person has left, Name is the session",
     "other": "session {{.Name}} stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"

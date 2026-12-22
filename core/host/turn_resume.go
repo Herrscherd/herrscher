@@ -132,8 +132,9 @@ func (d *sessionDriver) discardSupersededResume(item queued) {
 }
 
 func (d *sessionDriver) logStoppedParked() {
-	for _, item := range d.clearParked() {
-		logDiscard(d.name, item, discardStopped)
+	items := d.clearParked()
+	for idx := range items {
+		logDiscard(d.name, items[idx], discardStopped)
 	}
 }
 

@@ -124,11 +124,11 @@ func (x CommandIndex) checkLegacy(legacy [][]string) error {
 func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 	for _, spec := range x.reg.tree.Specs() {
 		name := strings.Join(spec.Path, " ")
-		if err := checkUntexted(texts, mountedHelpKey(spec.Path, spec.Help)); err != nil {
+		if err := x.reg.checkHelpText(texts, spec.Path, mountedHelpKey(spec.Path, spec.Help)); err != nil {
 			return fmt.Errorf("%q %w", name, err)
 		}
 		for _, param := range spec.Params {
-			if err := checkKeyText(texts, param.Help); err != nil {
+			if err := x.reg.checkParamText(texts, spec.Path, param.Help); err != nil {
 				return fmt.Errorf("%q %q %w", name, param.Name, err)
 			}
 		}
@@ -141,17 +141,6 @@ func mountedHelpKey(path []string, declared string) clitext.Key {
 		return clitext.CommandHelpKey(path)
 	}
 	return clitext.Key(declared)
-}
-
-func checkKeyText(texts clitext.HostTexts, raw string) error {
-	if raw == "" {
-		return errMissingKey
-	}
-	key, err := clitext.DeclaredKey(raw)
-	if err != nil {
-		return err
-	}
-	return checkUntexted(texts, key)
 }
 
 func checkUntexted(texts clitext.HostTexts, key clitext.Key) error {

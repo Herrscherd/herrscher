@@ -3,8 +3,10 @@ package host
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"slices"
 	"sync"
+	"testing/fstest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -93,3 +95,40 @@ func deskSlotTaken(call contracts.OperationCall) bool {
 	}
 	return false
 }
+
+func deskCatalog() fs.FS {
+	return fstest.MapFS{
+		"en.json": {Data: []byte(deskEnglish)},
+		"fr.json": {Data: []byte(deskFrench)},
+	}
+}
+
+const deskEnglish = `[
+ {"id": "desk.kind.memory", "description": "Help of the desk memory kind", "other": "a desk kept in memory"},
+ {"id": "desk.op.events", "description": "Help of the desk events operation", "other": "lists the events of an agenda"},
+ {"id": "desk.op.put", "description": "Help of the desk put operation", "other": "adds an event to an agenda"},
+ {"id": "desk.op.invite", "description": "Help of the desk invite operation", "other": "invites guests to an event"},
+ {"id": "desk.param.account", "description": "Help of the desk account param", "other": "the account of the desk"},
+ {"id": "desk.param.agenda", "description": "Help of the desk agenda param", "other": "the agenda of the desk"},
+ {"id": "desk.param.title", "description": "Help of the desk title param", "other": "the title of the event"},
+ {"id": "desk.param.from", "description": "Help of the desk from param", "other": "the start of the event"},
+ {"id": "desk.param.to", "description": "Help of the desk to param", "other": "the end of the event"},
+ {"id": "desk.param.zone", "description": "Help of the desk zone param", "other": "the time zone of the event"},
+ {"id": "desk.param.event", "description": "Help of the desk event param", "other": "the event to invite to"},
+ {"id": "desk.param.emails", "description": "Help of the desk emails param", "other": "the guest addresses"}
+]`
+
+const deskFrench = `[
+ {"id": "desk.kind.memory", "description": "Aide du genre desk memory", "other": "un bureau gardé en mémoire"},
+ {"id": "desk.op.events", "description": "Aide de l'opération desk events", "other": "liste les évènements d'un agenda"},
+ {"id": "desk.op.put", "description": "Aide de l'opération desk put", "other": "ajoute un évènement à un agenda"},
+ {"id": "desk.op.invite", "description": "Aide de l'opération desk invite", "other": "invite des invités à un évènement"},
+ {"id": "desk.param.account", "description": "Aide du paramètre desk account", "other": "le compte du bureau"},
+ {"id": "desk.param.agenda", "description": "Aide du paramètre desk agenda", "other": "l'agenda du bureau"},
+ {"id": "desk.param.title", "description": "Aide du paramètre desk title", "other": "le titre de l'évènement"},
+ {"id": "desk.param.from", "description": "Aide du paramètre desk from", "other": "le début de l'évènement"},
+ {"id": "desk.param.to", "description": "Aide du paramètre desk to", "other": "la fin de l'évènement"},
+ {"id": "desk.param.zone", "description": "Aide du paramètre desk zone", "other": "le fuseau horaire de l'évènement"},
+ {"id": "desk.param.event", "description": "Aide du paramètre desk event", "other": "l'évènement auquel inviter"},
+ {"id": "desk.param.emails", "description": "Aide du paramètre desk emails", "other": "les adresses des invités"}
+]`

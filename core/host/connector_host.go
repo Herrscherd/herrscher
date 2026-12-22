@@ -51,7 +51,11 @@ func (c *connectorHost) registerFamily(reg *cli.Registry, verbs *connectorVerbs)
 	if err != nil {
 		return err
 	}
-	return reg.Mount(contracts.Native(), node)
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		return err
+	}
+	reg.MarkCatalogFamily(verbs.family)
+	return nil
 }
 
 func (c *connectorHost) of(path []string) (*connectorVerbs, bool) {

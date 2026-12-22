@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -379,6 +380,25 @@ func NewMessages() *Messages {
 	if err != nil {
 		return &Messages{catalogue: localized.Broken(err)}
 	}
+	return newMessages(cat)
+}
+
+// MessagesWithCatalogs reads the catalog of the command line from the locales and from
+// the given plugin catalogs, keyed by plugin kind, instead of contracts.Default.
+func MessagesWithCatalogs(catalogs map[string]fs.FS) (*Messages, error) {
+	plugins := make([]namedCatalog, 0, len(catalogs))
+	for kind, fsys := range catalogs {
+		plugins = append(plugins, namedCatalog{kind: kind, fsys: fsys})
+	}
+	slices.SortFunc(plugins, func(a, b namedCatalog) int { return strings.Compare(a.kind, b.kind) })
+	cat, err := catalogWith(plugins)
+	if err != nil {
+		return nil, err
+	}
+	return newMessages(cat), nil
+}
+
+func newMessages(cat *i18n.Catalog) *Messages {
 	declared := declaredKeys()
 	return &Messages{catalogue: localized.NewCatalogue(cat, func(key Key) ([]string, bool) {
 		fields, found := declared[key]

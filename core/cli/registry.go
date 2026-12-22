@@ -43,6 +43,7 @@ type Registry struct {
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
 	contributed map[string]bool
+	catalogs    map[string]bool
 }
 
 // MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
@@ -606,19 +607,58 @@ func (r *Registry) AccessOf(path []string) *contracts.Access {
 	return accessPointer(cmd.Access)
 }
 
+// MarkCatalogFamily records that the commands of family take their help keys from the catalog of the connector
+// that owns it, so their keys are rendered from that catalog and not checked against the keys herrscher declares.
+func (r *Registry) MarkCatalogFamily(family string) {
+	if r.catalogs == nil {
+		r.catalogs = make(map[string]bool)
+	}
+	r.catalogs[family] = true
+}
+
+func (r *Registry) catalogOwned(path []string) bool {
+	return len(path) > 0 && (r.Contributed(path) || r.catalogs[path[0]])
+}
+
+func (r *Registry) helpKey(path []string, raw string) (clitext.Key, error) {
+	if r.catalogOwned(path) {
+		return clitext.ExternalKey(raw), nil
+	}
+	return clitext.DeclaredKey(raw)
+}
+
 func (r *Registry) helpText(translator *clitext.Translator, path []string, helpKey string) (string, error) {
 	if helpKey == "" {
 		return "", nil
 	}
-	key := clitext.ExternalKey(helpKey)
-	if !r.Contributed(path) {
-		declared, err := clitext.DeclaredKey(helpKey)
-		if err != nil {
-			return "", err
-		}
-		key = declared
+	key, err := r.helpKey(path, helpKey)
+	if err != nil {
+		return "", err
 	}
 	return translator.Render(key, r.helpParams[key])
+}
+
+func (r *Registry) checkParamText(texts clitext.HostTexts, path []string, raw string) error {
+	if raw == "" {
+		return errMissingKey
+	}
+	key, err := r.helpKey(path, raw)
+	if err != nil {
+		return err
+	}
+	return r.checkHelpText(texts, path, key)
+}
+
+func (r *Registry) checkHelpText(texts clitext.HostTexts, path []string, key clitext.Key) error {
+	if !r.catalogOwned(path) {
+		return checkUntexted(texts, key)
+	}
+	for lang := range texts {
+		if _, err := r.messages.For(lang).Render(key, r.helpParams[key]); err != nil {
+			return fmt.Errorf("%w %q %w", errUntextKey, key, err)
+		}
+	}
+	return nil
 }
 
 func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts.Cmd) (string, error) {

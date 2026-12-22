@@ -1,6 +1,7 @@
 package host
 
 import (
+	"io/fs"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -68,10 +69,15 @@ func mountedConnectorRegistry(t *testing.T, connector *contracts.Connector) *cli
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := cli.NewRegistry(clitext.NewMessages())
+	messages, err := clitext.MessagesWithCatalogs(map[string]fs.FS{deskFamily: deskCatalog()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatal(err)
 	}
+	reg.MarkCatalogFamily(verbs.family)
 	return reg
 }

@@ -55,7 +55,8 @@ func refusalMessage(refusal authz.Refusal) (clitext.Key, clitext.Params, bool) {
 	case authz.RefusalNeverForSession:
 		return clitext.HostFaultRefusalNeverForSession, clitext.Params{clitext.ParamVerb: refusal.Verb}, true
 	case authz.RefusalSessionCreate:
-		return clitext.ExternalKey(refusal.Key), clitext.Params{clitext.ParamVerb: refusal.Verb}, true
+		key, err := clitext.DeclaredKey(refusal.Key)
+		return key, clitext.Params{clitext.ParamVerb: refusal.Verb}, err == nil
 	case authz.RefusalSessionAlone:
 		return clitext.HostFaultRefusalSessionAlone, clitext.Params{clitext.ParamVerb: refusal.Verb}, true
 	case authz.RefusalSessionUnnamed:

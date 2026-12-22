@@ -500,19 +500,38 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(holder, verb) {
+	if !PersonVisible(holder, verb, req.Person, req.Subject.Person) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
 }
 
+// PersonVisible reports whether a session of owner may be acted on or listed by
+// caller. An owner-held human role overrides the rule only for follow and listing verbs.
+func PersonVisible(holder Holder, verb, caller, owner string) bool {
+	if caller == "" || owner == "" || owner == caller {
+		return true
+	}
+	return ownerOverridesPerson(holder, verb)
+}
+
 func ownerOverridesPerson(holder Holder, verb string) bool {
-	return holder == Human(RoleOwner) && isFollowVerb(verb)
+	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
 }
 
 func isFollowVerb(verb string) bool {
 	return verb == "session follow" || verb == "session unfollow"
 }
+
+func isOwnerListingVerb(verb string) bool {
+	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
+}
+
+// ListPRInboxVerb and ListApprovalsVerb are the listing verbs the owner sees across persons.
+const (
+	ListPRInboxVerb   = "session pr inbox"
+	ListApprovalsVerb = "approve list"
+)
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	if req.Principal.ID == "" && (!req.ReadOnly || req.Rule.Identified) {

@@ -6780,6 +6780,16 @@
     "other": "list the checks of a session's pull request, every page"
   },
   {
+    "id": "cli.help.cmd.session.pr.inbox",
+    "description": "Help of the command session pr inbox",
+    "other": "list the pull requests of the sessions you can see that are open, those awaiting you first"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.file",
+    "description": "Help of the command session pr file",
+    "other": "resolve a file of a session's worktree to its absolute path and line, for the editor"
+  },
+  {
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "list the review threads of a session's pull request, unresolved first"
@@ -6848,6 +6858,31 @@
     "id": "cli.session.pr.comments_empty",
     "description": "Message: a pull request has no review comments",
     "other": "pull request #{{.Number}} has no review comments"
+  },
+  {
+    "id": "cli.session.pr.file_outside",
+    "description": "Error: the path asked by session pr file is not a file inside the session worktree",
+    "other": "\"{{.Path}}\" is not a file of the session worktree"
+  },
+  {
+    "id": "cli.session.pr.file_missing",
+    "description": "Error: the file asked by session pr file does not exist in the session worktree",
+    "other": "\"{{.Path}}\" does not exist in the session worktree"
+  },
+  {
+    "id": "cli.session.pr.file_directory",
+    "description": "Error: the path asked by session pr file is a directory, not a file",
+    "other": "\"{{.Path}}\" is a directory, not a file"
+  },
+  {
+    "id": "cli.session.pr.file_not_regular",
+    "description": "Error: the path asked by session pr file is not a regular file (a device, a pipe or a socket)",
+    "other": "\"{{.Path}}\" is not a regular file"
+  },
+  {
+    "id": "cli.session.pr.file_line_past_end",
+    "description": "Error: the line asked by session pr file is past the end of the file",
+    "other": "line {{.Line}} is past the end of \"{{.Path}}\""
   },
   {
     "id": "cli.session.pr.none",

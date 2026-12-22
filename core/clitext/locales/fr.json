@@ -6765,6 +6765,16 @@
     "other": "lister les contrôles de la pull request d'une session, toutes les pages"
   },
   {
+    "id": "cli.help.cmd.session.pr.inbox",
+    "description": "Help of the command session pr inbox",
+    "other": "lister les pull requests ouvertes des sessions visibles, celles qui attendent ton avis en premier"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.file",
+    "description": "Help of the command session pr file",
+    "other": "résoudre un fichier du worktree d'une session en chemin absolu et ligne, pour l'éditeur"
+  },
+  {
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
@@ -6833,6 +6843,31 @@
     "id": "cli.session.pr.comments_empty",
     "description": "Message: a pull request has no review comments",
     "other": "la pull request #{{.Number}} n'a aucun commentaire de revue"
+  },
+  {
+    "id": "cli.session.pr.file_outside",
+    "description": "Error: the path asked by session pr file is not a file inside the session worktree",
+    "other": "« {{.Path}} » n'est pas un fichier du worktree de la session"
+  },
+  {
+    "id": "cli.session.pr.file_missing",
+    "description": "Erreur : le fichier demandé à session pr file n'existe pas dans le worktree de la session",
+    "other": "« {{.Path}} » n'existe pas dans le worktree de la session"
+  },
+  {
+    "id": "cli.session.pr.file_directory",
+    "description": "Erreur : le chemin demandé à session pr file est un dossier, pas un fichier",
+    "other": "« {{.Path}} » est un dossier, pas un fichier"
+  },
+  {
+    "id": "cli.session.pr.file_not_regular",
+    "description": "Erreur : le chemin demandé à session pr file n'est pas un fichier ordinaire (périphérique, tube ou socket)",
+    "other": "« {{.Path}} » n'est pas un fichier ordinaire"
+  },
+  {
+    "id": "cli.session.pr.file_line_past_end",
+    "description": "Erreur : la ligne demandée à session pr file dépasse la fin du fichier",
+    "other": "la ligne {{.Line}} dépasse la fin de « {{.Path}} »"
   },
   {
     "id": "cli.session.pr.none",

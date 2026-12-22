@@ -1,5 +1,7 @@
 package selftools
 
+import contracts "github.com/Herrscherd/herrscher-contracts"
+
 const (
 	typeObject  = "object"
 	typeString  = "string"
@@ -78,7 +80,7 @@ func runToolDef() Tool {
 	}
 }
 
-func verbTool(declared spec) Tool {
+func verbTool(declared contracts.Spec) Tool {
 	properties := map[string]property{jsonArg: jsonProperty(), restArg: restProperty()}
 	var required []string
 	for _, declaredParam := range declared.Params {
@@ -89,10 +91,10 @@ func verbTool(declared spec) Tool {
 	}
 	description := declared.Help
 	if description == "" {
-		description = "herrscher " + declared.verb()
+		description = "herrscher " + verbOf(declared)
 	}
 	return Tool{
-		Name:        declared.toolName(),
+		Name:        toolNameOf(declared),
 		Description: description,
 		InputSchema: inputSchema{Type: typeObject, Properties: properties, Required: required, AdditionalProperties: false},
 	}

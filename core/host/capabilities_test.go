@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func TestCapabilitySummaryGroupsByFamily(t *testing.T) {
-	got := CapabilitySummary([]cli.Spec{
+	got := CapabilitySummary([]contracts.Spec{
 		{Path: []string{"session", "list"}},
 		{Path: []string{"gateway", "channel", "read"}},
 		{Path: []string{"session", "close"}},
@@ -24,7 +23,7 @@ func TestCapabilitySummaryGroupsByFamily(t *testing.T) {
 }
 
 func TestCapabilitySummaryHasNoDanglingSeparator(t *testing.T) {
-	got := CapabilitySummary([]cli.Spec{
+	got := CapabilitySummary([]contracts.Spec{
 		{Path: []string{"update"}},
 		{Path: []string{"plugin"}},
 		{Path: []string{"plugin", "list"}},
@@ -36,7 +35,7 @@ func TestCapabilitySummaryHasNoDanglingSeparator(t *testing.T) {
 }
 
 func TestCapabilitySummaryIsStable(t *testing.T) {
-	specs := []cli.Spec{
+	specs := []contracts.Spec{
 		{Path: []string{"memory", "search"}},
 		{Path: []string{"agent", "list"}},
 		{Path: []string{"memory", "record"}},
@@ -53,16 +52,15 @@ func TestCapabilityEnvPairEmptyWithoutCommands(t *testing.T) {
 	if got := CapabilityEnvPair(nil, nil, nil); got != "" {
 		t.Fatalf("no commands must produce no env pair, got %q", got)
 	}
-	index := mountSessionReads(t, sessionReadSource{store: authzState(t, nil, nil)}).Index()
-	specs := []cli.Spec{{Path: []string{"session", "context"}}}
-	pair := CapabilityEnvPair(specs, index.Verb, nil)
-	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "session: context") {
+	specs := []contracts.Spec{{Path: []string{"session", "list"}}}
+	pair := CapabilityEnvPair(specs, specVerbs(specs, nil), nil)
+	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "session: list") {
 		t.Fatalf("env pair: %q", pair)
 	}
 }
 
 func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
-	specs := []cli.Spec{
+	specs := []contracts.Spec{
 		{Path: []string{"session", "send"}},
 		{Path: []string{"session", "close"}},
 		{Path: []string{"approve", "rule"}},
@@ -97,7 +95,7 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 }
 
 func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
-	specs := []cli.Spec{
+	specs := []contracts.Spec{
 		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
 		{Path: []string{"chat", "channel", "post"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelSend)},
 	}
@@ -114,7 +112,7 @@ func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 }
 
 func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
-	specs := []cli.Spec{
+	specs := []contracts.Spec{
 		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
 		{Path: []string{"chat", "channel", "pin"}},
 	}
@@ -125,7 +123,7 @@ func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
 	}
 }
 
-func specVerbs(specs []cli.Spec, class connectorClassOf) func(path []string) authz.Verb {
+func specVerbs(specs []contracts.Spec, class connectorClassOf) func(path []string) authz.Verb {
 	return func(path []string) authz.Verb {
 		verb := authz.Verb{Path: path}
 		for _, spec := range specs {

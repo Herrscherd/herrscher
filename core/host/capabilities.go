@@ -4,7 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/cli"
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -19,7 +20,7 @@ const EnvCapabilities = "HERRSCHER_CAPABILITIES"
 // CapabilityEnvPair renders the KEY=VALUE entry for a registry's summary, or ""
 // when there is nothing to say. verbOf gives the facts of a verb at a path, the
 // same facts the hub authorizes it with.
-func CapabilityEnvPair(specs []cli.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) string {
+func CapabilityEnvPair(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) string {
 	summary := CapabilitySummary(agentVerbs(specs, verbOf, contributed))
 	if summary == "" {
 		return ""
@@ -27,8 +28,8 @@ func CapabilityEnvPair(specs []cli.Spec, verbOf func(path []string) authz.Verb, 
 	return EnvCapabilities + "=" + summary
 }
 
-func agentVerbs(specs []cli.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) []cli.Spec {
-	out := make([]cli.Spec, 0, len(specs))
+func agentVerbs(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) []contracts.Spec {
+	out := make([]contracts.Spec, 0, len(specs))
 	for _, spec := range specs {
 		if len(spec.Path) == 0 {
 			continue
@@ -55,7 +56,7 @@ func agentVerbs(specs []cli.Spec, verbOf func(path []string) authz.Verb, contrib
 // and `herrscher commands` (named in the block's intro) prints the parameters
 // on demand. Sorted, so two daemons with the same build produce the same text
 // and the prompt cache is not invalidated by map order.
-func CapabilitySummary(specs []cli.Spec) string {
+func CapabilitySummary(specs []contracts.Spec) string {
 	families := make(map[string][]string)
 	var order []string
 	for _, spec := range specs {

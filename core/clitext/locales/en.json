@@ -2173,7 +2173,7 @@
     "other": "mirror (default) keeps the other gateways, transfer releases them"
   },
   {
-    "id": "cli.help.cmd.session.adopt-salon",
+    "id": "cli.help.cmd.session.adopt_salon",
     "description": "Help of the command session adopt-salon",
     "other": "bind a gateway to a session in an existing channel it did not open; releasing the gateway leaves that channel open"
   },

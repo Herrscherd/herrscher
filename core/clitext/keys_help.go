@@ -45,7 +45,7 @@ const (
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
-	CmdHelpSessionAdoptSalon              = "cli.help.cmd.session.adopt-salon"
+	CmdHelpSessionAdoptSalon              = "cli.help.cmd.session.adopt_salon"
 	CmdParamSessionAdoptSalon             = "cli.help.param.session.adopt-salon.salon"
 	CmdHelpSessionHistory                 = "cli.help.cmd.session.history"
 	CmdHelpSessionSeed                    = "cli.help.cmd.session.seed"

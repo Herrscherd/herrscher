@@ -63,41 +63,11 @@ func sessionFollowVerb(store *state.State, sessions *sessionTable, lang language
 		ValueParam(paramFollowMode, clitext.CmdParamSessionFollowMode, false).
 		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			mode := valueOr(input.Get(paramFollowMode), followMirror)
-			if mode != followMirror && mode != followTransfer {
-				return contracts.Result{}, errFollowMode
-			}
-			level := valueOr(input.Get(paramFollowLvl), followLevelAll)
-			if level != followLevelAll && level != followAgreement {
-				return contracts.Result{}, errFollowLevel
-			}
-			kind, err := knownGateway(input.Get(paramGateway))
+			req, err := followRequestOf(store, input)
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			name := SessionSlug(input.Get(paramName))
-			if linkErr := requireLinkedSession(store, name); linkErr != nil {
-				return contracts.Result{}, linkErr
-			}
-			unlock := sessions.lockFollow(name)
-			defer unlock()
-			transfer := mode == followTransfer
-			released := droppedSalons(store, name, kind, transfer)
-			salon, err := sessions.openFollowSalon(ctx, store, name, kind)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			bound, err := store.FollowSessionGateway(name, kind, level, salon, transfer)
-			if err != nil || !bound {
-				sessions.discardFollowSalon(ctx, kind, salon)
-				if err != nil {
-					return contracts.Result{}, err
-				}
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
-			}
-			warning := sessions.archiveSalons(ctx, released, lang())
-			live := sessions.Rebind(store, name)
-			return followReply(store, name, followResult{Session: name, Gateway: kind, Mode: mode, Level: level, Warning: warning}, live)
+			return sessions.follow(ctx, store, req, lang)
 		})
 }
 
@@ -153,7 +123,7 @@ func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, 
 
 func (t *sessionTable) lockFollow(name string) func() {
 	lock, _ := t.followLocks.LoadOrStore(name, &sync.Mutex{})
-	mu := lock.(*sync.Mutex)
+	mu, _ := lock.(*sync.Mutex)
 	mu.Lock()
 	return mu.Unlock
 }
@@ -264,4 +234,53 @@ func valueOr(raw, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+type followRequest struct {
+	name  string
+	kind  string
+	mode  string
+	level string
+}
+
+func followRequestOf(store *state.State, input contracts.Input) (followRequest, error) {
+	mode := valueOr(input.Get(paramFollowMode), followMirror)
+	if mode != followMirror && mode != followTransfer {
+		return followRequest{}, errFollowMode
+	}
+	level := valueOr(input.Get(paramFollowLvl), followLevelAll)
+	if level != followLevelAll && level != followAgreement {
+		return followRequest{}, errFollowLevel
+	}
+	kind, err := knownGateway(input.Get(paramGateway))
+	if err != nil {
+		return followRequest{}, err
+	}
+	name := SessionSlug(input.Get(paramName))
+	if linkErr := requireLinkedSession(store, name); linkErr != nil {
+		return followRequest{}, linkErr
+	}
+	return followRequest{name: name, kind: kind, mode: mode, level: level}, nil
+}
+
+func (t *sessionTable) follow(ctx context.Context, store *state.State, req followRequest, lang languageSource) (contracts.Result, error) {
+	unlock := t.lockFollow(req.name)
+	defer unlock()
+	transfer := req.mode == followTransfer
+	released := droppedSalons(store, req.name, req.kind, transfer)
+	salon, err := t.openFollowSalon(ctx, store, req.name, req.kind)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	bound, err := store.FollowSessionGateway(req.name, req.kind, req.level, salon, transfer)
+	if err != nil || !bound {
+		t.discardFollowSalon(ctx, req.kind, salon)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: req.name}
+	}
+	warning := t.archiveSalons(ctx, released, lang())
+	live := t.Rebind(store, req.name)
+	return followReply(store, req.name, followResult{Session: req.name, Gateway: req.kind, Mode: req.mode, Level: req.level, Warning: warning}, live)
 }

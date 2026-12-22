@@ -25,10 +25,9 @@ type fakeSalons struct {
 	beforeOpen func()
 }
 
-var (
-	followLanguage languageSource = func() i18n.Language { return i18n.English }
-	errSaveRefused                = errors.New("save refused")
-)
+func followLanguage() i18n.Language { return i18n.English }
+
+var errSaveRefused = errors.New("save refused")
 
 func (f *fakeSalons) CheckGatewaySalon(_ context.Context, _, channelID string) error {
 	f.checked = append(f.checked, channelID)

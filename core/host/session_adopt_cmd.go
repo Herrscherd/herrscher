@@ -28,46 +28,65 @@ func sessionAdoptSalonVerb(name func(string) contracts.Name, store *state.State,
 		ValueParam(paramFollowLvl, clitext.CmdParamSessionFollowLevel, false)
 }
 
+type adoptRequest struct {
+	session string
+	kind    string
+	level   string
+	salon   string
+}
+
 func adoptSalonRun(store *state.State, sessions *sessionTable) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		level := valueOr(input.Get(paramFollowLvl), followLevelAll)
-		if level != followLevelAll && level != followAgreement {
-			return contracts.Result{}, errFollowLevel
-		}
-		kind, err := knownGateway(input.Get(paramGateway))
+		req, err := adoptRequestOf(store, input)
 		if err != nil {
 			return contracts.Result{}, err
-		}
-		session := SessionSlug(input.Get(paramName))
-		if linkErr := requireLinkedSession(store, session); linkErr != nil {
-			return contracts.Result{}, linkErr
-		}
-		salon := strings.TrimSpace(input.Get(paramSalon))
-		if salon == "" {
-			return contracts.Result{}, errAdoptSalon
 		}
 		if sessions.salons == nil {
 			return contracts.Result{}, errFollowSalon
 		}
-		unlock := sessions.lockFollow(session)
+		unlock := sessions.lockFollow(req.session)
 		defer unlock()
-		if sess, _ := store.FindSession(session); slices.Contains(sess.Gateways, kind) {
-			return contracts.Result{}, errAdoptBound
-		}
-		if store.SalonInUse(salon, session) {
-			return contracts.Result{}, errAdoptSalonInUse
-		}
-		if err := sessions.salons.CheckGatewaySalon(ctx, kind, salon); err != nil {
-			return contracts.Result{}, err
-		}
-		bound, err := store.AdoptSessionGateway(session, kind, level, salon)
-		if err != nil {
-			return contracts.Result{}, err
-		}
-		if !bound {
-			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: session}
-		}
-		live := sessions.Rebind(store, session)
-		return followReply(store, session, followResult{Session: session, Gateway: kind, Level: level}, live)
+		return adoptSalon(ctx, store, sessions, req)
 	}
+}
+
+func adoptRequestOf(store *state.State, input contracts.Input) (adoptRequest, error) {
+	level := valueOr(input.Get(paramFollowLvl), followLevelAll)
+	if level != followLevelAll && level != followAgreement {
+		return adoptRequest{}, errFollowLevel
+	}
+	kind, err := knownGateway(input.Get(paramGateway))
+	if err != nil {
+		return adoptRequest{}, err
+	}
+	session := SessionSlug(input.Get(paramName))
+	if linkErr := requireLinkedSession(store, session); linkErr != nil {
+		return adoptRequest{}, linkErr
+	}
+	salon := strings.TrimSpace(input.Get(paramSalon))
+	if salon == "" {
+		return adoptRequest{}, errAdoptSalon
+	}
+	return adoptRequest{session: session, kind: kind, level: level, salon: salon}, nil
+}
+
+func adoptSalon(ctx context.Context, store *state.State, sessions *sessionTable, req adoptRequest) (contracts.Result, error) {
+	if sess, _ := store.FindSession(req.session); slices.Contains(sess.Gateways, req.kind) {
+		return contracts.Result{}, errAdoptBound
+	}
+	if store.SalonInUse(req.salon, req.session) {
+		return contracts.Result{}, errAdoptSalonInUse
+	}
+	if checkErr := sessions.salons.CheckGatewaySalon(ctx, req.kind, req.salon); checkErr != nil {
+		return contracts.Result{}, checkErr
+	}
+	bound, err := store.AdoptSessionGateway(req.session, req.kind, req.level, req.salon)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if !bound {
+		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: req.session}
+	}
+	live := sessions.Rebind(store, req.session)
+	return followReply(store, req.session, followResult{Session: req.session, Gateway: req.kind, Level: req.level}, live)
 }

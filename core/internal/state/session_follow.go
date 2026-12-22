@@ -102,10 +102,12 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 	})
 }
 
+// SalonInUse reports whether a session other than except already holds salon.
 func (s *State) SalonInUse(salon, except string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, sess := range s.Sessions {
+	for i := range s.Sessions {
+		sess := &s.Sessions[i]
 		if sess.Name == except {
 			continue
 		}

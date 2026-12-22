@@ -200,14 +200,14 @@ func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
 }
 
 func (h *Handler) tidyGatewaySalons(ctx context.Context, sess state.Session) string {
-	var note string
+	var note strings.Builder
 	opened := sess.OpenedSalons()
 	for _, kind := range slices.Sorted(maps.Keys(opened)) {
 		if err := h.DiscardGatewaySalon(ctx, kind, opened[kind]); err != nil {
-			note += "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err)
+			note.WriteString("\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err))
 		}
 	}
-	return note
+	return note.String()
 }
 
 func (h *Handler) tidyHomeChannel(ctx context.Context, sess state.Session) string {

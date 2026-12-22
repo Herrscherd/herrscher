@@ -2173,7 +2173,7 @@
     "other": "mirror (par défaut) garde les autres passerelles, transfer les délie"
   },
   {
-    "id": "cli.help.cmd.session.adopt-salon",
+    "id": "cli.help.cmd.session.adopt_salon",
     "description": "Aide de la commande session adopt-salon",
     "other": "lier une passerelle à une session dans un salon existant qu'elle n'a pas ouvert ; libérer la passerelle laisse ce salon ouvert"
   },

@@ -9471,6 +9471,11 @@
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
   },
   {
+    "id": "cli.host.fault.operator_only",
+    "description": "A refused operation that only the operator runs",
+    "other": "only the operator runs this operation, never a session, not even with the operator's approval"
+  },
+  {
     "id": "cli.host.fault.unknown_effect",
     "description": "Text shown to the operator",
     "other": "the connector declares an effect the host does not know, so no grant reaches it"

@@ -603,7 +603,7 @@ belong to that vendor. The daemon asks a signed out vendor again at every ten mi
 whatever the age of its list. A command or a session that names an unknown model asks the
 signed out vendors again before it fails, at most once every 10 seconds, so its error can
 come as late as `HERRSCHER_MODELS_TIMEOUT` plus 2 seconds when a vendor stays silent.
-`herrscher account add` and a login made from `herrscher setup` ask that vendor again as
+`herrscher account add` and a login made from `herrscher setup run` ask that vendor again as
 soon as the login succeeds. After a login made directly with the vendor's CLI,
 `herrscher models refresh` lists the models without waiting for the daemon.
 

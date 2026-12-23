@@ -60,6 +60,7 @@ func governedReads() []string {
 		"plugin list",
 		"project list",
 		"project show",
+		"proxy events",
 		"queue list",
 		"role list",
 		"role map list",

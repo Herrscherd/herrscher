@@ -32,6 +32,9 @@ const (
 	paramNoBuildFlag  = "no-build"
 	nsSetup           = "setup"
 	nsConnect         = "connect"
+	nsProxy           = "proxy"
+	verbCommand       = "command"
+	verbEvents        = "events"
 	nsPlugin          = "plugin"
 	verbCheck         = "check"
 	verbScreen        = "screen"
@@ -242,11 +245,12 @@ func withPluginParams(leaf contracts.LeafNode) contracts.LeafNode {
 		Param(paramNoBuild, clitext.CmdParamPluginNoBuild, false)
 }
 
-func connectFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
+func connectFamilyNode(options Options) (contracts.FamilyNode, error) {
+	runs := terminalRunsOf(options)
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsConnect, &failures), contracts.RoleOperator,
-		terminalLeaf(runs, []string{nsConnect, verbStatus}, contracts.EffectRead, &failures).Role(contracts.RoleViewer),
+		connectStatusLeaf(options, &failures),
 		terminalLeaf(runs, []string{nsConnect, verbLogin}, contracts.EffectWrite, &failures).Bound(terminalInteractiveBound).
 			ValueParam(ConnectHostParam, clitext.CmdParamConnectHost, false).
 			ValueParam(ConnectFoldersParam, clitext.CmdParamConnectFolders, false),
@@ -257,4 +261,21 @@ func connectFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
+}
+
+func connectStatusLeaf(options Options, failures *[]error) contracts.LeafNode {
+	path := []string{nsConnect, verbStatus}
+	var leaf contracts.LeafNode
+	if options.Terminal == nil {
+		leaf = connectStatusVerb().leaf(contracts.EffectRead, failures)
+	} else {
+		leaf = terminalLeaf(options.Terminal, path, contracts.EffectRead, failures)
+	}
+	return leaf.Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Stewards(contracts.SessionReads)
+}
+
+func connectStatusVerb() selfExec {
+	return selfExec{path: []string{nsConnect, verbStatus}, wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
+		return append([]string{nsConnect, verbStatus}, jsonIf(input)...), nil
+	}}
 }

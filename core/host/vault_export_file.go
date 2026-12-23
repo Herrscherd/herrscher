@@ -30,7 +30,7 @@ func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i1
 		return "", true, parseErr
 	}
 	if out == "" {
-		return "", true, fmt.Errorf("%w: empty path", vault.ErrExportWrite)
+		return "", true, vault.ErrExportWrite
 	}
 	path, absErr := filepath.Abs(out)
 	if absErr != nil {

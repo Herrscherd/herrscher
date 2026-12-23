@@ -76,12 +76,14 @@ type worktreeDeclaration struct {
 	flags  []string
 }
 
-var worktreeDeclarations = map[string]worktreeDeclaration{
-	worktreeSubCreate:      {values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}},
-	worktreeSubPreExisting: {values: []string{worktreeParamRepo, paramName, worktreeParamInstance}},
-	worktreeSubRemove:      {values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}},
-	worktreeSubMove:        {values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest}},
-	worktreeSubMaterialize: {values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}},
+func worktreeDeclarations() map[string]worktreeDeclaration {
+	return map[string]worktreeDeclaration{
+		worktreeSubCreate:      {values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}},
+		worktreeSubPreExisting: {values: []string{worktreeParamRepo, paramName, worktreeParamInstance}},
+		worktreeSubRemove:      {values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}},
+		worktreeSubMove:        {values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest}},
+		worktreeSubMaterialize: {values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}},
+	}
 }
 
 func namespacedWorktreeSub(sub string) bool {
@@ -104,7 +106,7 @@ func worktreeLeaf(sub string, declaration worktreeDeclaration) (contracts.LeafNo
 }
 
 func parseWorktree(messages *clitext.Messages, sub string, args []string) (contracts.Input, error) {
-	declaration, ok := worktreeDeclarations[sub]
+	declaration, ok := worktreeDeclarations()[sub]
 	if !ok {
 		return contracts.Input{}, &unknownWorktreeSubcommandError{Sub: sub}
 	}

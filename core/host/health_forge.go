@@ -15,6 +15,7 @@ import (
 const (
 	forgeRefreshEvery = 5 * time.Minute
 	repoRetryEvery    = time.Minute
+	// HealthParamOrigin is the --repo param of health.
 	HealthParamOrigin = "repo"
 )
 

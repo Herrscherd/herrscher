@@ -573,16 +573,20 @@ func mountTerminalFamilies(reg *cli.Registry, options Options) error {
 	if err != nil {
 		return err
 	}
-	connectNode, err := connectFamilyNode(runs)
+	connectNode, err := connectFamilyNode(options)
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, account, connectNode)
+	proxyNode, err := proxyFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, account, connectNode, proxyNode)
 }
 
 // RootTerminalFamilies names the terminal families the root registry runs locally.
 func RootTerminalFamilies() []string {
-	return []string{nsAccount, nsConnect}
+	return []string{nsAccount, nsConnect, nsProxy}
 }
 
 func loadOperatorState(options Options) (*state.State, error) {

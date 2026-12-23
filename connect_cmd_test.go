@@ -56,11 +56,17 @@ func usableUntil() time.Time {
 	return time.Now().Add(time.Hour)
 }
 
-var (
-	connectLoginPath  = []string{connectVerb, connectSubLogin}
-	connectLogoutPath = []string{connectVerb, connectSubLogout}
-	connectStatusPath = []string{connectVerb, connectSubStatus}
-)
+func connectLoginPath() []string {
+	return []string{connectVerb, connectSubLogin}
+}
+
+func connectLogoutPath() []string {
+	return []string{connectVerb, connectSubLogout}
+}
+
+func connectStatusPath() []string {
+	return []string{connectVerb, connectSubStatus}
+}
 
 func runConnectCommand(t *testing.T, sign host.SignInConnections, path []string, input contracts.Input) (string, error) {
 	t.Helper()
@@ -79,7 +85,7 @@ func logoutInput() contracts.Input {
 
 func connectForTest(t *testing.T, sign host.SignInConnections) {
 	t.Helper()
-	if _, err := runConnectCommand(t, sign, connectLoginPath, loginInput(connectTestFolders)); err != nil {
+	if _, err := runConnectCommand(t, sign, connectLoginPath(), loginInput(connectTestFolders)); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 }
@@ -90,7 +96,7 @@ func translatedText(key clitext.Key, params clitext.Params) string {
 
 func TestConnectStoresOneConnectionNamedAfterItsFamily(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
-	out, err := runConnectCommand(t, sign, connectLoginPath, loginInput(connectTestFolders))
+	out, err := runConnectCommand(t, sign, connectLoginPath(), loginInput(connectTestFolders))
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
@@ -109,7 +115,7 @@ func TestConnectStoresOneConnectionNamedAfterItsFamily(t *testing.T) {
 func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectStatusPath, contracts.Input{})
+	out, err := runConnectCommand(t, sign, connectStatusPath(), contracts.Input{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -128,7 +134,7 @@ func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 
 func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
-	out, err := runConnectCommand(t, sign, connectStatusPath, contracts.Input{})
+	out, err := runConnectCommand(t, sign, connectStatusPath(), contracts.Input{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -140,7 +146,7 @@ func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectLogoutPath, logoutInput())
+	out, err := runConnectCommand(t, sign, connectLogoutPath(), logoutInput())
 	if err != nil {
 		t.Fatalf("logout: %v", err)
 	}
@@ -154,7 +160,7 @@ func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 	if len(connections) != 0 {
 		t.Fatalf("connections after logout = %+v, want none", connections)
 	}
-	again, err := runConnectCommand(t, sign, connectLogoutPath, logoutInput())
+	again, err := runConnectCommand(t, sign, connectLogoutPath(), logoutInput())
 	if err != nil {
 		t.Fatalf("second logout: %v", err)
 	}
@@ -166,7 +172,7 @@ func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 func TestLogoutSaysTheTokenIsNotRevokedAndNamesTheAppPage(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectLogoutPath, logoutInput())
+	out, err := runConnectCommand(t, sign, connectLogoutPath(), logoutInput())
 	if err != nil {
 		t.Fatalf("logout: %v", err)
 	}

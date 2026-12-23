@@ -25,7 +25,7 @@ func startNames() []string {
 }
 
 func verbNames() []string {
-	return []string{"worktree", "attach", "session", "agent", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "mcp", "proxy"}
+	return []string{"worktree", "attach", "session", "agent", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "mcp"}
 }
 
 func worktreeFacades() []string {

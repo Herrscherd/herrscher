@@ -63,6 +63,19 @@ func terminalLeaf(runs TerminalRunner, path []string, effect contracts.Effect, f
 	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, runs(path)).Help(string(clitext.CommandHelpKey(path)))
 }
 
+func proxyFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
+	var failures []error
+	node := contracts.Family(
+		cli.TreeName(nsProxy, &failures), contracts.RoleOperator,
+		terminalLeaf(runs, []string{nsProxy, verbCommand}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
+		terminalLeaf(runs, []string{nsProxy, verbEvents}, contracts.EffectRead, &failures).Bound(terminalInteractiveBound),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}
+
 func accountFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(

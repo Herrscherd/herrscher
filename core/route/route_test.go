@@ -23,7 +23,6 @@ func TestResolve(t *testing.T) {
 		{"worktree", nil, TargetVerb},
 		{"attach", nil, TargetVerb},
 		{"session", nil, TargetVerb},
-		{"proxy", nil, TargetVerb},
 		{"family-one", nil, TargetTerminal},
 		{"unknown-verb", nil, TargetForwarded},
 		{"", nil, TargetForwarded},

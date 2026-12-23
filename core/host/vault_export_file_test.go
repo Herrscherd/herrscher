@@ -266,7 +266,7 @@ func TestExportVaultFileRefusesEmptyOutWithoutForwardingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var forwarded [][]string
-	forward := func(ctx context.Context, argv []string) (string, bool, error) {
+	forward := func(_ context.Context, argv []string) (string, bool, error) {
 		forwarded = append(forwarded, argv)
 		return "", true, nil
 	}
@@ -286,7 +286,7 @@ func TestExportVaultFileNeverForwardsOut(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "backup.age")
 	var forwarded []string
-	forward := func(ctx context.Context, argv []string) (string, bool, error) {
+	forward := func(_ context.Context, argv []string) (string, bool, error) {
 		forwarded = argv
 		return "armored", true, nil
 	}
@@ -307,8 +307,8 @@ func TestDaemonRefusesExportOutWithoutWritingFile(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "backup.age")
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); err != nil {
-		t.Fatal(err)
+	if mountErr := mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); mountErr != nil {
+		t.Fatal(mountErr)
 	}
 	_, err = reg.Run(t.Context(), []string{nsVault, VaultVerbExport}, contracts.Input{Args: map[string]string{VaultParamTo: identity.Recipient().String(), VaultParamOut: out}})
 	if !errors.Is(err, errVaultExportOut) {

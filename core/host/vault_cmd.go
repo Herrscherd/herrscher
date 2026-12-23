@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	nsVault          = "vault"
-	paramVaultType   = "type"
+	nsVault        = "vault"
+	paramVaultType = "type"
+	// VaultParamTo is the --to param of vault export, the recipient of the file.
 	VaultParamTo     = "to"
 	VaultParamOut    = "out"
 	defaultVaultType = "secret"

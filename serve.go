@@ -299,7 +299,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Source:     cfg.Source,
 		OwnsState:  ownsState,
 		Language:   lang,
-		Terminal:   rootTerminals(messages, hostMessages),
+		Terminal:   rootTerminals(layout, messages, hostMessages),
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)

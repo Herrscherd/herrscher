@@ -23,7 +23,7 @@ const accountArgCount = 2
 
 var errAccountUsage = errors.New("account usage")
 
-func rootTerminals(messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRunner {
+func rootTerminals(layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRunner {
 	return func(path []string) host.TerminalRun {
 		switch strings.Join(path, " ") {
 		case "account list":
@@ -60,6 +60,9 @@ func rootTerminals(messages *clitext.Messages, hostMessages *host.Messages) host
 			}
 		}
 		if run, ok := connectTerminal(messages, path); ok {
+			return run
+		}
+		if run, ok := proxyTerminal(layout, messages, hostMessages, path); ok {
 			return run
 		}
 		return host.RefuseTerminal(path)

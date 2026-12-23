@@ -1,5 +1,7 @@
 package clitext
 
+const connectCommand = "connect"
+
 // Message keys of the connect command.
 const (
 	ConnectUsage           = "cli.connect.usage"
@@ -40,10 +42,10 @@ func connectKeys() map[Key][]string {
 		ConnectLogoutDone:    {ParamHost},
 		ConnectLogoutNothing: {ParamHost},
 		ConnectLogoutRevoke:  {ParamURL},
-		CommandHelpKey([]string{"connect", "status"}): nil,
-		CommandHelpKey([]string{"connect", "login"}):  nil,
-		CommandHelpKey([]string{"connect", "logout"}): nil,
-		CmdParamConnectHost:                           nil,
-		CmdParamConnectFolders:                        nil,
+		CommandHelpKey([]string{connectCommand, "status"}): nil,
+		CommandHelpKey([]string{connectCommand, "login"}):  nil,
+		CommandHelpKey([]string{connectCommand, "logout"}): nil,
+		CmdParamConnectHost:    nil,
+		CmdParamConnectFolders: nil,
 	}
 }

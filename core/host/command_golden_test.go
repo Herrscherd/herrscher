@@ -37,7 +37,6 @@ const (
 func goldenExtraPaths() []string {
 	return []string{
 		"setup", "setup check", "setup screen", "update", "install", "condense",
-		"proxy",
 		"plugin list", "plugin add", "plugin rm",
 	}
 }

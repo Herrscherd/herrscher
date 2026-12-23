@@ -4702,6 +4702,11 @@
     "other": "Keep the forge facts for five minutes between checks, so a watch spends the forge rate limit once"
   },
   {
+    "id": "cli.help.cmd.health.quiet",
+    "description": "Help of the --quiet flag of health",
+    "other": "Print nothing and only set the exit code"
+  },
+  {
     "id": "cli.health.summary.down",
     "description": "Health summary segment, the count of the checks in the state",
     "one": "{{.Count}} down",

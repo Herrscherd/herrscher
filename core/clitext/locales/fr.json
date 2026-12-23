@@ -4702,6 +4702,11 @@
     "other": "Garder les faits de la forge cinq minutes entre deux relevés, pour qu'une surveillance ne consomme la limite de la forge qu'une fois"
   },
   {
+    "id": "cli.help.cmd.health.quiet",
+    "description": "Help of the --quiet flag of health",
+    "other": "N'afficher rien, seulement le code de sortie"
+  },
+  {
     "id": "cli.health.summary.down",
     "description": "Health summary segment, the count of the checks in the state",
     "one": "{{.Count}} panne",

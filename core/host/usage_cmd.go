@@ -26,6 +26,7 @@ const (
 	transcriptScanEvery = time.Minute
 )
 
+// Parameter names of the usage command, shared by its declaration, the client parser and the client daemon call.
 const (
 	usageName         = "usage"
 	UsageParamRange   = "range"

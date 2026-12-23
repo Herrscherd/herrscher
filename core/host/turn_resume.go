@@ -53,7 +53,7 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 	if parkID == "" {
 		parkID = newRecordToken()
 	}
-	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, Refusal: reason}
+	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, MessageID: item.read.messageID(), Refusal: reason}
 	kept, err := d.recordParked(&turn)
 	if err != nil {
 		slog.Error("a refused turn cannot be kept", "session", d.name, "err", err)

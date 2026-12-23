@@ -7,9 +7,10 @@ import (
 
 // ReadCursor is the last message a session has read from one channel of a gateway it follows.
 type ReadCursor struct {
-	Gateway string `json:"gateway"`
-	Channel string `json:"channel"`
-	Message string `json:"message"`
+	Gateway string   `json:"gateway"`
+	Channel string   `json:"channel"`
+	Message string   `json:"message"`
+	Settled []string `json:"settled,omitempty"`
 }
 
 // ReadCursor returns the message a session last read from channel of gateway, and false when none is kept.
@@ -27,8 +28,23 @@ func (s *State) ReadCursor(session, gateway, channel string) (string, bool) {
 	return "", false
 }
 
-// SetReadCursor records message as read from channel of gateway, and reports false without writing when no bound gateway of the session reads that channel.
-func (s *State) SetReadCursor(session, gateway, channel, message string) (bool, error) {
+// SettledReads returns the messages settled past the cursor of channel of gateway, in arrival order.
+func (s *State) SettledReads(session, gateway, channel string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(session)
+	if !ok {
+		return nil
+	}
+	cursor := ReadCursor{Gateway: gateway, Channel: channel}
+	if at := slices.IndexFunc(s.Sessions[idx].ReadCursors, cursor.sameChannel); at >= 0 {
+		return slices.Clone(s.Sessions[idx].ReadCursors[at].Settled)
+	}
+	return nil
+}
+
+// SetReadCursor records message as read from channel of gateway, with the settled messages past it written in the same save, and reports false without writing when no bound gateway of the session reads that channel.
+func (s *State) SetReadCursor(session, gateway, channel, message string, settled ...string) (bool, error) {
 	var recorded bool
 	var missing error
 	err := s.commit(func() (func(), bool) {
@@ -43,8 +59,8 @@ func (s *State) SetReadCursor(session, gateway, channel, message string) (bool, 
 		}
 		recorded = true
 		previous := slices.Clone(sess.ReadCursors)
-		next := ReadCursor{Gateway: gateway, Channel: channel, Message: message}
-		if slices.Contains(previous, next) {
+		next := ReadCursor{Gateway: gateway, Channel: channel, Message: message, Settled: slices.Clone(settled)}
+		if slices.ContainsFunc(previous, next.equal) {
 			return nil, false
 		}
 		sess.ReadCursors = withReadCursor(previous, next)
@@ -96,4 +112,8 @@ func withReadCursor(cursors []ReadCursor, next ReadCursor) []ReadCursor {
 
 func (c ReadCursor) sameChannel(other ReadCursor) bool {
 	return c.Gateway == other.Gateway && c.Channel == other.Channel
+}
+
+func (c ReadCursor) equal(other ReadCursor) bool {
+	return c.sameChannel(other) && c.Message == other.Message && slices.Equal(c.Settled, other.Settled)
 }

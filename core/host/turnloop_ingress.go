@@ -235,6 +235,7 @@ func (d *sessionDriver) poll(ctx context.Context, key pollKey, kind string, ledg
 		last = cursor
 		emptyRestore = restored && cursor == ""
 	}
+	ledger.begin(last)
 	d.pollLoop(ctx, key, kind, last, ledger, emptyRestore, log)
 }
 
@@ -246,7 +247,7 @@ func (d *sessionDriver) resumePollCursor(ctx context.Context, key pollKey, kind 
 	if !ok {
 		return "", false, false
 	}
-	d.keepReadCursor(kind, key.channel, cursor)
+	d.keepReadCursor(kind, key.channel, cursor, nil)
 	return cursor, false, true
 }
 
@@ -257,13 +258,34 @@ func (d *sessionDriver) savedReadCursor(kind, channel string) (string, bool) {
 	return d.cursorStore.ReadCursor(d.name, kind, channel)
 }
 
-func (d *sessionDriver) keepReadCursor(kind, channel, message string) {
+func (d *sessionDriver) savedSettledReads(kind, channel string) []string {
+	if d.cursorStore == nil {
+		return nil
+	}
+	return d.cursorStore.SettledReads(d.name, kind, channel)
+}
+
+func (d *sessionDriver) parkedMessages(kind, channel string) []string {
+	if d.parkStore == nil {
+		return nil
+	}
+	var messages []string
+	turns := d.parkStore.ParkedTurns(d.name)
+	for index := range turns {
+		if turns[index].MessageID != "" && turns[index].OriginGateway == kind && turns[index].OriginID == channel {
+			messages = append(messages, turns[index].MessageID)
+		}
+	}
+	return messages
+}
+
+func (d *sessionDriver) keepReadCursor(kind, channel, message string, settled []string) {
 	if d.cursorStore == nil {
 		return
 	}
 	end := d.persists.begin()
 	defer end()
-	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, message); err != nil {
+	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, message, settled...); err != nil {
 		warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnSessionReadCursor, map[string]any{nameParam: d.name, detailParam: err})
 	}
 }
@@ -339,9 +361,12 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 			return last, false
 		}
 		last = msg.ID
-		read := ledger.read(msg.ID)
 		if msg.AuthorBot {
-			read.settle()
+			ledger.settleBot(msg.ID)
+			continue
+		}
+		read := ledger.read(msg.ID)
+		if read.alreadySettled() {
 			continue
 		}
 		inbound := contracts.Inbound{
@@ -359,6 +384,9 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 		if err := d.submitRead(ctx, inbound, exchange{}, read); err != nil {
 			return last, false
 		}
+	}
+	if len(msgs) < pollBatchSize {
+		ledger.caughtUp()
 	}
 	return last, true
 }

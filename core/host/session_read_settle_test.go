@@ -23,16 +23,21 @@ func botMessage(id string) contracts.Message {
 }
 
 func pollBatches(driver *sessionDriver, batches ...[]contracts.Message) *cursorReader {
+	return pollKind(driver, cursorKindA, batches...)
+}
+
+func pollKind(driver *sessionDriver, kind string, batches ...[]contracts.Message) *cursorReader {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	reader := newCursorReader(len(batches)+1, cancel, batches...)
 	key := pollKey{reader: reader, channel: readChannel, pinned: true}
-	driver.poll(ctx, key, cursorKindA, driver.newReadLedger(cursorKindA, key))
+	driver.poll(ctx, key, kind, driver.newReadLedger(kind, key))
 	return reader
 }
 
 type readCursorStore interface {
 	ReadCursor(session, gateway, channel string) (string, bool)
+	SettledReads(session, gateway, channel string) []string
 }
 
 func savedCursor(t *testing.T, st readCursorStore) string {
@@ -135,7 +140,7 @@ func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, toBridge, nil, nil)
 	driver.gate = &lockedGate{}
 	var persisted []string
-	ledger := &readLedger{persist: func(message string) { persisted = append(persisted, message) }}
+	ledger := &readLedger{persist: func(message string, _ []string) { persisted = append(persisted, message) }}
 	item := queued{ev: contracts.Event{T: eventwire.EventInput, Text: "m6"}, read: ledger.read("m6")}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -191,7 +196,7 @@ func TestAnEmptyRestoredCursorWithAFullFirstBatchWarns(t *testing.T) {
 
 func TestAClosedFollowNoLongerWritesItsSettledMessages(t *testing.T) {
 	var persisted []string
-	ledger := &readLedger{persist: func(message string) { persisted = append(persisted, message) }}
+	ledger := &readLedger{persist: func(message string, _ []string) { persisted = append(persisted, message) }}
 	entry := ledger.read("m1")
 	pollStopper(ledger, func() {})()
 	entry.settle()
@@ -203,7 +208,7 @@ func TestAClosedFollowNoLongerWritesItsSettledMessages(t *testing.T) {
 func TestAMessageHandedToAChildSettlesItsCursor(t *testing.T) {
 	fx := newRelayFixture(t)
 	var persisted []string
-	ledger := &readLedger{persist: func(message string) { persisted = append(persisted, message) }}
+	ledger := &readLedger{persist: func(message string, _ []string) { persisted = append(persisted, message) }}
 	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}, read: ledger.read("m6")}); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +248,7 @@ func TestAMessageStoppedByTheLoopIsLeftUnsettledUnlessTheStoreIsClosing(t *testi
 }
 
 type cursorWriter interface {
-	SetReadCursor(session, gateway, channel, message string) (bool, error)
+	SetReadCursor(session, gateway, channel, message string, settled ...string) (bool, error)
 }
 
 func seedCursor(t *testing.T, st cursorWriter, message string) {

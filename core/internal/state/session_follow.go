@@ -98,7 +98,7 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 	previousCursors := slices.Clone(s.Sessions[idx].ReadCursors)
 	change(&s.Sessions[idx])
 	s.Sessions[idx].ReadCursors = liveReadCursors(&s.Sessions[idx])
-	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) && maps.Equal(previousSalons, s.Sessions[idx].Salons) && slices.Equal(previousAdopted, s.Sessions[idx].AdoptedSalons) && slices.Equal(previousCursors, s.Sessions[idx].ReadCursors) {
+	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) && maps.Equal(previousSalons, s.Sessions[idx].Salons) && slices.Equal(previousAdopted, s.Sessions[idx].AdoptedSalons) && slices.EqualFunc(previousCursors, s.Sessions[idx].ReadCursors, ReadCursor.equal) {
 		return nil
 	}
 	return s.saveOrRevertLocked(func() {

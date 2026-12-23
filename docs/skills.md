@@ -225,6 +225,30 @@ The cut is a fallback, not a filter: the engine never removes a skill from the a
 because of the budget, and the full text is always reachable by reading the file.
 The menu and the expansions are part of each turn's context. The switch that turns them off, and the other switches that touch the context, are in [Context tokens](context.md#other-switches-that-touch-the-context).
 
+## Shared skill library: what is stored and where
+
+The skill library is kept in `skill-library/` beside `state.json`, one directory per skill:
+
+```
+skill-library/
+  <name>/
+    skill.json        the record: owner, source and the history of versions
+    versions/
+      <n>/            the content of version n, read-only once written
+        SKILL.md
+        ...
+```
+
+`skill.json` is the only authority on which versions exist. A `versions/<n>/` directory that
+no record lists is an interrupted write: it is ignored and replaced by the next write of that
+version. A record that cannot be read is reported and never overwritten.
+
+Directories are created `0700` and files `0600`. Content is bounded to 200 files, 256 KiB per
+file and 4 MiB in total; symbolic links and non-regular files are refused, and `SKILL.md` must
+sit at the root of the content. Each version carries its author, its creation time, the digest
+of its content, an optional note, and, for a revert, the version it restores (`origin`).
+Versions are never changed: a revert adds a new version.
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

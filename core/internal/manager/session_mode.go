@@ -11,14 +11,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type planUnsupportedError struct {
+type modeUnsupportedError struct {
 	Session string
+	Mode    string
 	Vendor  string
 	Why     string
 }
 
-func (e *planUnsupportedError) Error() string {
-	return fmt.Sprintf("session %s cannot run in plan mode: %s cannot enforce it (%s), so its writes would run; choose another mode", e.Session, vendorLabel(e.Vendor), e.Why)
+func (e *modeUnsupportedError) Error() string {
+	return fmt.Sprintf("session %s cannot run in %s mode: %s cannot enforce it (%s), so the mode would not hold; choose another mode", e.Session, e.Mode, vendorLabel(e.Vendor), e.Why)
+}
+
+func (e *modeUnsupportedError) MessageKey() clitext.Key {
+	return clitext.SessionModeUnsupported
+}
+
+func (e *modeUnsupportedError) MessageParams() clitext.Params {
+	return clitext.Params{clitext.ParamName: e.Session, clitext.ParamMode: e.Mode, clitext.ParamVendor: vendorLabel(e.Vendor), clitext.ParamWhy: e.Why}
 }
 
 func (h *Handler) sessionSetModeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -51,10 +60,30 @@ func CheckSessionMode(store *state.State, resolve GateResolver, name, mode strin
 	}
 	if parsed == approval.ModePlan {
 		if gate := gateOf(resolve, sess.Vendor); !gate.enforced {
-			return state.Session{}, &planUnsupportedError{Session: name, Vendor: sess.Vendor, Why: gate.why}
+			return state.Session{}, &modeUnsupportedError{Session: name, Mode: mode, Vendor: sess.Vendor, Why: gate.why}
 		}
 	}
 	return sess, nil
+}
+
+// CheckWorkerMode returns the refusal when a worker on vendor could not hold mode: a mode that gates tool calls needs a backend whose hook enforces it, while bypass gates nothing and always holds.
+func CheckWorkerMode(resolve GateResolver, name, vendor, mode string) error {
+	parsed, ok := approval.ParseMode(mode)
+	if !ok {
+		return &UnknownApprovalModeError{Mode: mode}
+	}
+	if parsed == approval.ModeBypass {
+		return nil
+	}
+	if gate := gateOf(resolve, vendor); !gate.enforced {
+		return &modeUnsupportedError{Session: name, Mode: mode, Vendor: vendor, Why: gate.why}
+	}
+	return nil
+}
+
+// VendorEnforces reports whether the approval hook of vendor can enforce a gated mode.
+func VendorEnforces(resolve GateResolver, vendor string) bool {
+	return gateOf(resolve, vendor).enforced
 }
 
 // HookApprovals writes the approval hook of the session named name once its approval mode changed, and returns the warning to append to the reply when the session stays ungated.

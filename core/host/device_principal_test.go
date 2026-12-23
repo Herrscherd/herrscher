@@ -9,7 +9,7 @@ import (
 )
 
 func TestAUnlinkedDeviceReachesTheContractLayerWithItsOwnIdentity(t *testing.T) {
-	ctx := withDevicePrincipal(context.Background(), authz.DevicePrincipal("phone"))
+	ctx := withIdentityPrincipal(context.Background(), authz.DevicePrincipal("phone"))
 	if got := contracts.PrincipalFrom(ctx); got != authz.DevicePrefix+"phone" {
 		t.Fatalf("the device reaches the manager as %q, want %q", got, authz.DevicePrefix+"phone")
 	}
@@ -24,7 +24,7 @@ func TestAUnlinkedDeviceReachesTheSessionVerbAsItself(t *testing.T) {
 	if _, err := h.st.SetRole(authz.DevicePrefix+"phone", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Create(withDevicePrincipal(context.Background(), authz.DevicePrincipal("phone")), contracts.CreateSession{Name: "lead"}); err != nil {
+	if _, err := h.Create(withIdentityPrincipal(context.Background(), authz.DevicePrincipal("phone")), contracts.CreateSession{Name: "lead"}); err != nil {
 		t.Fatal(err)
 	}
 	if seen != authz.DevicePrefix+"phone" {

@@ -179,7 +179,7 @@ func approvePrincipalContext(who string) context.Context {
 		return WithLocalOperator(context.Background())
 	}
 	if device, isDevice := strings.CutPrefix(who, "device:"); isDevice {
-		return withDevicePrincipal(context.Background(), authz.DevicePrincipal(device))
+		return withIdentityPrincipal(context.Background(), authz.DevicePrincipal(device))
 	}
 	return contracts.WithPrincipal(context.Background(), who)
 }

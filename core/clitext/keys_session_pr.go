@@ -12,7 +12,6 @@ const (
 	CmdParamSessionPRLineBody = "cli.help.param.session.pr.line_body"
 	CmdParamSessionPRPage     = "cli.help.param.session.pr.page"
 	CmdParamSessionPRLimit    = "cli.help.param.session.pr.limit"
-	CmdHelpSessionEnd         = "cli.help.cmd.session.end"
 
 	SessionPROpened             = "cli.session.pr.opened"
 	SessionPROpenedUnrecorded   = "cli.session.pr.opened_unrecorded"
@@ -135,27 +134,24 @@ const (
 
 func sessionPRKeys() map[Key][]string {
 	return map[Key][]string{
-		CommandHelpKey([]string{sessionWord, prWord, "open"}):      nil,
-		CommandHelpKey([]string{sessionWord, prWord, "status"}):    nil,
-		CommandHelpKey([]string{sessionWord, prWord, "show"}):      nil,
-		CommandHelpKey([]string{sessionWord, prWord, "checks"}):    nil,
-		CommandHelpKey([]string{sessionWord, prWord, "comments"}):  nil,
-		CommandHelpKey([]string{sessionWord, prWord, "reviewers"}): nil,
-		CommandHelpKey([]string{sessionWord, prWord, "commits"}):   nil,
-		CmdParamSessionPRTitle: nil,
-		CmdParamSessionPRBody:  nil,
-		CmdParamSessionPRBase:  nil,
-		CmdParamSessionPRDraft: nil,
+		CommandHelpKey([]string{sessionWord, prWord, "open"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "status"}):       nil,
+		CommandHelpKey([]string{sessionWord, prWord, "show"}):         nil,
+		CommandHelpKey([]string{sessionWord, prWord, "checks"}):       nil,
+		CommandHelpKey([]string{sessionWord, prWord, "comments"}):     nil,
+		CmdParamSessionPRTitle:                                        nil,
+		CmdParamSessionPRBody:                                         nil,
+		CmdParamSessionPRBase:                                         nil,
+		CmdParamSessionPRDraft:                                        nil,
 		CommandHelpKey([]string{sessionWord, prWord, "ready"}):        nil,
 		CommandHelpKey([]string{sessionWord, prWord, "resolve"}):      nil,
 		CommandHelpKey([]string{sessionWord, prWord, "comment-line"}): nil,
-		CmdParamSessionPRPath:     nil,
-		CmdParamSessionPRLine:     nil,
-		CmdParamSessionPRSide:     nil,
-		CmdParamSessionPRLineBody: nil,
-		CmdParamSessionPRPage:     nil,
-		CmdParamSessionPRLimit:    nil,
-		CmdHelpSessionEnd:         nil,
+		CmdParamSessionPRPath:                                         nil,
+		CmdParamSessionPRLine:                                         nil,
+		CmdParamSessionPRSide:                                         nil,
+		CmdParamSessionPRLineBody:                                     nil,
+		CmdParamSessionPRPage:                                         nil,
+		CmdParamSessionPRLimit:                                        nil,
 
 		SessionPROpened:             {ParamName, ParamNumber, ParamURL},
 		SessionPROpenedUnrecorded:   {ParamName, ParamNumber, ParamURL},

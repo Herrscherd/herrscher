@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"os"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -27,14 +26,11 @@ type connectOptions struct {
 	folders []string
 }
 
-func connectTerminal(messages *clitext.Messages, path []string) (host.TerminalRun, bool) {
-	switch strings.Join(path, " ") {
-	case connectVerb + " " + connectSubStatus, connectVerb + " " + connectSubLogin, connectVerb + " " + connectSubLogout:
-		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(), path, input, os.Stdout)
-		}, true
+func connectTerminalRun(messages *clitext.Messages, verb, sub string) host.TerminalRun {
+	path := []string{verb, sub}
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(), path, input, os.Stdout)
 	}
-	return nil, false
 }
 
 func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, path []string, input contracts.Input, output io.Writer) error {

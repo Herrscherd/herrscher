@@ -3,6 +3,9 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,8 +25,47 @@ const (
 // TerminalRun is the client-side run of a command that only a terminal can execute.
 type TerminalRun = func(context.Context, contracts.Input) (contracts.Result, error)
 
-// TerminalRunner gives the terminal run of the command at path.
-type TerminalRunner func(path []string) TerminalRun
+// TerminalRuns gives the client run of each terminal command, keyed by TerminalKey of its path.
+type TerminalRuns map[string]TerminalRun
+
+// TerminalKey is the key of the terminal command at path.
+func TerminalKey(path ...string) string {
+	return strings.Join(path, " ")
+}
+
+// TerminalPaths lists every command that only a terminal can run.
+func TerminalPaths() [][]string {
+	return [][]string{
+		{nsAccount, verbList},
+		{nsAccount, verbAdd},
+		{nsAccount, verbRemove},
+		{nsAccount, verbDefault},
+		{nsConnect, verbStatus},
+		{nsConnect, verbLogin},
+		{nsConnect, verbLogout},
+		{nsProxy, verbCommand},
+		{nsProxy, verbEvents},
+	}
+}
+
+// ValidateTerminalRuns reports each terminal command without a run and each run without a terminal command.
+func ValidateTerminalRuns(runs TerminalRuns) error {
+	declared := make(map[string]bool)
+	var failures []error
+	for _, path := range TerminalPaths() {
+		key := TerminalKey(path...)
+		declared[key] = true
+		if runs[key] == nil {
+			failures = append(failures, fmt.Errorf("terminal command without run: %s", key))
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(runs)) {
+		if !declared[key] {
+			failures = append(failures, fmt.Errorf("run without terminal command: %s", key))
+		}
+	}
+	return errors.Join(failures...)
+}
 
 type terminalOnlyError struct {
 	path []string
@@ -44,6 +86,15 @@ func RefuseTerminal(path []string) TerminalRun {
 	}
 }
 
+// RefusedTerminals refuses every terminal command, for a process that is not a terminal.
+func RefusedTerminals() TerminalRuns {
+	runs := make(TerminalRuns)
+	for _, path := range TerminalPaths() {
+		runs[TerminalKey(path...)] = RefuseTerminal(path)
+	}
+	return runs
+}
+
 func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	refusal, found := errors.AsType[*terminalOnlyError](err)
 	if !found {
@@ -52,18 +103,23 @@ func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err err
 	return renderText(cliMessages, lang, clitext.HostFaultTerminalOnly, refusal.params()), true
 }
 
-func terminalRunsOf(options Options) TerminalRunner {
+func terminalRunsOf(options Options) TerminalRuns {
 	if options.Terminal != nil {
 		return options.Terminal
 	}
-	return RefuseTerminal
+	return RefusedTerminals()
 }
 
-func terminalLeaf(runs TerminalRunner, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
-	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, runs(path)).Help(string(clitext.CommandHelpKey(path)))
+func terminalLeaf(runs TerminalRuns, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
+	run, ok := runs[TerminalKey(path...)]
+	if !ok || run == nil {
+		*failures = append(*failures, fmt.Errorf("terminal command without run: %s", TerminalKey(path...)))
+		run = RefuseTerminal(path)
+	}
+	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, run).Help(string(clitext.CommandHelpKey(path)))
 }
 
-func proxyFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
+func proxyFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsProxy, &failures), contracts.RoleOperator,
@@ -76,7 +132,7 @@ func proxyFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
 	return node, nil
 }
 
-func accountFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
+func accountFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsAccount, &failures), contracts.RoleOperator,

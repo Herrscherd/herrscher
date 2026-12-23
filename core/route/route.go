@@ -33,7 +33,7 @@ func verbNames() []string {
 	return []string{"worktree", "attach", "session", "agent", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "mcp"}
 }
 
-// Noms des actions worktree servies par la façade, hors registre.
+// Worktree subcommands served by the facade rather than the registry.
 const (
 	WorktreeSubCreate      = "create"
 	WorktreeSubPreExisting = "pre-existing"

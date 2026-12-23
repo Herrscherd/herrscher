@@ -569,6 +569,9 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 
 func mountTerminalFamilies(reg *cli.Registry, options Options) error {
 	runs := terminalRunsOf(options)
+	if err := ValidateTerminalRuns(runs); err != nil {
+		return err
+	}
 	account, err := accountFamilyNode(runs)
 	if err != nil {
 		return err

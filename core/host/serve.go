@@ -98,7 +98,7 @@ type Options struct {
 
 	OwnsState bool
 
-	Terminal TerminalRunner
+	Terminal TerminalRuns
 
 	// Declarative config.json defaults. Owner is the per-daemon instance-id
 	// Home, Workspace and Source seed state in-memory only if unset, so a live

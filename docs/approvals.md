@@ -107,7 +107,11 @@ cannot reach a daemon, it denies the tool call and says why
 `approve rule --session <name>` binds a rule to one session alone, beside the
 daemon's rules, and a session asking for a rule always gets one of that kind.
 
-`approve list`, `approve granted` (the number of approvals granted today), `approve allow <id> [--session | --always]`,
+`approve list` shows a pending approval or access question when the caller can see
+its session (the person rule of `session pr inbox`) or can decide it with the same
+control as the answer: the right of `approve allow` for a tool approval, and the
+connection's manage right for an access question. A session agent decides nothing
+and sees only its own subtree. `approve granted` (the number of approvals granted today), `approve allow <id> [--session | --always]`,
 `approve deny <id> [--reason '…']`, `approve rule`, `approve rules` (which
 lists the rules: the session's own, the one named with `--session`, or the
 global ones for the operator), `approve ask` and `approve mode` (`ask`,

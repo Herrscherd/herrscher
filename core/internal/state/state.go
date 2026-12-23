@@ -129,6 +129,7 @@ type Session struct {
 	PullRequestMerge        contracts.MergeState       `json:"pullRequestMerge,omitempty"`
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
+	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`

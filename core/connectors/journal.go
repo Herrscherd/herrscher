@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
@@ -66,7 +68,7 @@ func (e *OperationCapError) Error() string {
 }
 
 // ErrOperatorJournal reports a prune asked for the operator's files, which are never removed.
-var ErrOperatorJournal = errors.New("the operator's journal is never pruned")
+var ErrOperatorJournal = localized.NewSentinel(clitext.HostFaultConnectorOperatorJournal, "the operator's journal is never pruned")
 
 // ErrJournalFull reports a journal past JournalMaxBytes even after the files
 // of the sessions gone from the daemon were pruned: every session operation is
@@ -118,6 +120,8 @@ const (
 	ReasonRefused Reason = "refused"
 	// ReasonOperatorOnly is an operation only the operator runs.
 	ReasonOperatorOnly Reason = "operator_only"
+	// ReasonOperatorOnlyParam is an operation a session called with a parameter only the operator gives.
+	ReasonOperatorOnlyParam Reason = "operator_only_param"
 	// ReasonJournalFull is an operation the full journal could not record.
 	ReasonJournalFull Reason = "journal_full"
 	// ReasonFailed is an operation the connector could not carry out, for a cause the code does not name.

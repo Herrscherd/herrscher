@@ -37,6 +37,25 @@ func TestASessionNeverRunsAnAdminOperationEvenWithSendGrant(t *testing.T) {
 	}
 }
 
+func TestASessionNeverGivesAParameterKeptForTheOperatorInACall(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	fake, service := fakeService(t,
+		Instance{Name: "sender", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessSend}},
+	)
+	for _, author := range []string{"someone-else", ""} {
+		request := Request{Operation: "send", Target: "sender", Values: map[string]string{"author": author}}
+		if err := service.Admit(t.Context(), caller, request); !errors.Is(err, ErrOperatorOnlyParam) {
+			t.Fatalf("a session signing %q: Admit = %v, want ErrOperatorOnlyParam", author, err)
+		}
+		if _, err := service.Run(t.Context(), caller, request); !errors.Is(err, ErrOperatorOnlyParam) {
+			t.Fatalf("a session signing %q: Run = %v, want ErrOperatorOnlyParam", author, err)
+		}
+	}
+	if ran := fake.Ran(); len(ran) != 0 {
+		t.Fatalf("the connector ran %v, want nothing", ran)
+	}
+}
+
 func TestAWriteGrantNeverRunsAnAdminOperation(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	_, service := fakeService(t,

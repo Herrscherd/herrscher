@@ -361,7 +361,7 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 	if _, err := rig.store.SetRole(device, "member", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withDevicePrincipal(t.Context(), authz.Principal{ID: device})
+	ctx := withIdentityPrincipal(t.Context(), authz.Principal{ID: device})
 	path := []string{"alpha", "read"}
 	verbs, isConnector := rig.hub.connectors.of(path)
 	if !isConnector {
@@ -810,6 +810,7 @@ func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
 	phrases := map[connectors.Reason]clitext.Key{
 		connectors.ReasonRefused:            clitext.HostConnectorReasonRefused,
 		connectors.ReasonOperatorOnly:       clitext.HostConnectorReasonOperatorOnly,
+		connectors.ReasonOperatorOnlyParam:  clitext.HostConnectorReasonOperatorOnlyParam,
 		connectors.ReasonJournalFull:        clitext.HostConnectorReasonJournalFull,
 		connectors.ReasonFailed:             clitext.HostConnectorReasonFailed,
 		connectors.ReasonCopyNotPlaced:      clitext.HostConnectorReasonCopyNotPlaced,

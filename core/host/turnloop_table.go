@@ -45,6 +45,7 @@ type sessionTable struct {
 	recalls      *memoryRecalls
 	keeper       *mcpregistry.Keeper
 	relay        relayHub
+	routes       mentionResolver
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

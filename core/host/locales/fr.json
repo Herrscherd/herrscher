@@ -328,6 +328,11 @@
     "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"
   },
   {
+    "id": "model.unknown_signed_out",
+    "description": "A model the catalog does not offer while some vendors wait for a login, Model is the model, Policy the route policy, Logins the vendors with their login command",
+    "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »). Non connectés, donc modèles inconnus : {{.Logins}}. Lancez la commande de connexion, puis réessayez"
+  },
+  {
     "id": "model.effort_unsupported",
     "description": "Un effort que le modèle ne propose pas, Model est le modèle, Effort l'effort demandé, Offered les efforts qu'il propose",
     "other": "effort « {{.Effort}} » non proposé par le modèle « {{.Model}} » (proposés : {{.Offered}})"
@@ -771,6 +776,21 @@
     "id": "handoff.not_delivered",
     "description": "A session is created but the brief does not reach it, Name names the session and Detail carries the cause",
     "other": "la session \"{{.Name}}\" a été créée mais le brief ne l'a pas atteinte"
+  },
+  {
+    "id": "mention.ambiguous",
+    "description": "An @name in a message to a session matches several of its child sessions, Name is the name written and Sessions lists the matching names, nothing is sent",
+    "other": "le nom \"{{.Name}}\" désigne plusieurs sessions enfants : {{.Sessions}} ; rien n'a été envoyé, écrivez le nom exact de celle que vous visez"
+  },
+  {
+    "id": "mention.empty",
+    "description": "An @name written alone, with no text and no attachment, is refused and nothing is sent, Name is the name written",
+    "other": "écrivez un message après \"@{{.Name}}\", ou joignez un fichier, pour l'envoyer à \"{{.Name}}\""
+  },
+  {
+    "id": "mention.routed",
+    "description": "A message addressed with @name reached that child session, Name names the child session",
+    "other": "message envoyé à \"{{.Name}}\""
   },
   {
     "id": "turn.budget_refused",

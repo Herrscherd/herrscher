@@ -30,6 +30,7 @@ var proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
 type memoryRemote struct {
 	mu      sync.Mutex
 	put     []string
+	authors []string
 	invites int
 	seen    []contracts.Occupation
 	capped  bool
@@ -39,6 +40,12 @@ func (r *memoryRemote) snapshot() ([]string, int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.put), r.invites
+}
+
+func (r *memoryRemote) signedBy() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.authors)
 }
 
 func (r *memoryRemote) occupations() ([]contracts.Occupation, bool) {
@@ -58,6 +65,7 @@ func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.Ope
 func deskOperations(remote *memoryRemote) *contracts.Connector {
 	account := contracts.OperationParam{Name: "account", Help: "desk.param.account", Role: contracts.ParamTarget, Required: true}
 	agendaPath := contracts.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: contracts.ParamScopedPath, Required: true}
+	author := contracts.OperationParam{Name: "author", Help: "desk.param.author", Role: contracts.ParamValue, OperatorOnly: true}
 	field := func(name string) contracts.OperationParam {
 		return contracts.OperationParam{Name: name, Help: "desk.param." + name, Role: contracts.ParamValue}
 	}
@@ -76,7 +84,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params:      []contracts.OperationParam{account, agendaPath, field("title"), field("from"), field("to"), field("zone")},
+			Params:      []contracts.OperationParam{account, agendaPath, field("title"), field("from"), field("to"), field("zone"), author},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			if deskSlotTaken(call) {
@@ -86,6 +94,9 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.put = append(r.put, title)
+			if author, signed := call.Value("author"); signed {
+				r.authors = append(r.authors, author)
+			}
 			return contracts.OperationOutput{}, nil
 		}),
 		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("agenda"), field("event"), field("emails")}},
@@ -185,6 +196,28 @@ func TestAProposalWritesNothingAndAsksTheOperatorNothing(t *testing.T) {
 	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
 	if err != nil || !strings.Contains(listed, id) || !strings.Contains(listed, "title=Revue") || !strings.Contains(listed, "put") {
 		t.Fatalf("desk proposals = %q, %v, want the waiting put proposal %s", listed, err, id)
+	}
+}
+
+func TestOnlyTheOperatorGivesAParameterKeptForThem(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	signed := append(revueWindow(), "--author", "someone-else")
+	refused := rig.refusalWithoutAQuestion(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, signed)...)
+	if refused == nil || !strings.Contains(refused.Error(), connectors.ErrOperatorOnlyParam.Error()) {
+		t.Fatalf("propose-put signed by a session: %v, want ErrOperatorOnlyParam", refused)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || proposalIDPattern.MatchString(listed) {
+		t.Fatalf("desk proposals = %q, %v, want none kept", listed, err)
+	}
+	if _, err := operatorDispatch(t, rig, slices.Concat([]string{deskFamily, "put", "work"}, signed)...); err != nil {
+		t.Fatalf("the operator signing a put: %v", err)
+	}
+	if put, _ := remote.snapshot(); !slices.Equal(put, []string{"Revue"}) {
+		t.Fatalf("put = %v, want the one of the operator", put)
+	}
+	if authors := remote.signedBy(); !slices.Equal(authors, []string{"someone-else"}) {
+		t.Fatalf("authors = %q, want the one the operator gave", authors)
 	}
 }
 
@@ -308,7 +341,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 	if _, err := rig.store.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withDevicePrincipal(t.Context(), authz.DevicePrincipal("laptop"))
+	ctx := withIdentityPrincipal(t.Context(), authz.DevicePrincipal("laptop"))
 	if _, err := rig.hub.Dispatch(ctx, []string{deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err == nil {
 		t.Fatal("a read-only device read the agenda with no connection granting it to it, want a refusal")
 	}

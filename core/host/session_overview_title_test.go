@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -23,7 +22,7 @@ func TestSessionOverviewJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	overview := mustCmd(sessionOverviewVerb(overviewSource{
+	reg := mountSessionReads(t, sessionReadSource{overview: overviewSource{
 		st:        st,
 		branches:  &fakeWTC{},
 		partDir:   t.TempDir(),
@@ -31,8 +30,8 @@ func TestSessionOverviewJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 		approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
 		folds:     transcripts.NewCache(discardLogger()),
 		seen:      newSeenTable(time.Now()),
-	}))
-	res, err := overview.Run(t.Context(), contracts.Input{})
+	}})
+	res, err := reg.Dispatch(t.Context(), []string{nsSession, "overview"})
 	if err != nil {
 		t.Fatalf("session overview: %v", err)
 	}

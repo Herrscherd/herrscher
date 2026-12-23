@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -174,30 +173,17 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 			reply := sink.events[len(sink.events)-1]
 			memoryItems := 3
 			want := []contracts.InjectedPart{
-				{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems},
+				{Part: contracts.ContextMemory, Tokens: (len(recall) + 3) / 4, Items: &memoryItems, Keys: []string{"first", "second", "third"}},
 				{Part: contracts.ContextSkills, Tokens: (skillsBytes + 3) / 4},
 				{Part: contracts.ContextDelegation, Tokens: (tc.delegation + 3) / 4},
 				{Part: contracts.ContextCapabilities, Tokens: (capabilitiesBytes + 3) / 4},
 				{Part: contracts.ContextIdentity, Tokens: (identityBytes + 3) / 4},
 			}
-			if !reply.Done || !sameInjected(reply.Injected, want) {
+			if !reply.Done || !sameJSON(t, reply.Injected, want) {
 				t.Fatalf("reply injected = %s (done %v), want %s", describeInjected(reply.Injected), reply.Done, describeInjected(want))
 			}
 		})
 	}
-}
-
-func sameInjected(got, want []contracts.InjectedPart) bool {
-	return slices.EqualFunc(got, want, func(a, b contracts.InjectedPart) bool {
-		return a.Part == b.Part && a.Tokens == b.Tokens && sameItems(a.Items, b.Items)
-	})
-}
-
-func sameItems(got, want *int) bool {
-	if got == nil || want == nil {
-		return got == want
-	}
-	return *got == *want
 }
 
 func describeInjected(parts []contracts.InjectedPart) string {
@@ -207,7 +193,7 @@ func describeInjected(parts []contracts.InjectedPart) string {
 		if part.Items != nil {
 			items = strconv.Itoa(*part.Items)
 		}
-		described = append(described, fmt.Sprintf("%s tokens=%d items=%s", part.Part, part.Tokens, items))
+		described = append(described, fmt.Sprintf("%s tokens=%d items=%s keys=%v", part.Part, part.Tokens, items, part.Keys))
 	}
 	return "[" + strings.Join(described, "; ") + "]"
 }

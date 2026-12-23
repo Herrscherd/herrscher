@@ -175,11 +175,11 @@ func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *test
 
 func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
 	verbs := []authz.Verb{
-		{Path: []string{"notes", "read"}, Connector: authz.ConnectorRead, Access: &contracts.Access{Level: contracts.LevelRead}},
-		{Path: []string{"notes", "write"}, Connector: authz.ConnectorPropose, Access: &contracts.Access{Level: contracts.LevelWrite}},
-		{Path: []string{"notes", "send"}, Connector: authz.ConnectorSend, Access: &contracts.Access{Level: contracts.LevelSend}},
-		{Path: []string{"notes", "change"}, Connector: authz.ConnectorAsk, Access: &contracts.Access{Level: contracts.LevelWrite}},
-		{Path: []string{"notes", "grant"}, Connector: authz.ConnectorOperatorOnly, Access: &contracts.Access{Level: contracts.LevelAdmin}},
+		{Path: []string{"notes", "read"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleViewer, Sessions: contracts.SessionReads, Stewards: contracts.SessionAll, Level: contracts.LevelRead}, Access: &contracts.Access{Level: contracts.LevelRead}},
+		{Path: []string{"notes", "write"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll, Level: contracts.LevelWrite}, Access: &contracts.Access{Level: contracts.LevelWrite}},
+		{Path: []string{"notes", "send"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll, Level: contracts.LevelSend}, Access: &contracts.Access{Level: contracts.LevelSend}},
+		{Path: []string{"notes", "change"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}, Access: &contracts.Access{Level: contracts.LevelWrite}},
+		{Path: []string{"notes", "grant"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever, Level: contracts.LevelAdmin}, Access: &contracts.Access{Level: contracts.LevelAdmin}},
 		{Path: []string{"session", "list"}, Access: &contracts.Access{Level: contracts.LevelAdmin}},
 	}
 	everything := []string{"notes change", "notes grant", "notes read", "notes send", "notes write", "session list"}

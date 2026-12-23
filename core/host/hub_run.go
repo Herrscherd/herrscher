@@ -284,7 +284,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	measured := selfTools()
-	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), deps.classOf, path) }
+	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), deps.asks, path) }
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
@@ -322,7 +322,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.selfToolsAnswer = askSelfToolsServer
 	inputs.interfaces = deps.uiRejected
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, deps.classOf, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, deps.asks, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()

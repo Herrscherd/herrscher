@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/health"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -69,14 +68,6 @@ func (c *connectorHost) of(path []string) (*connectorVerbs, bool) {
 	_, operation := verbs.operationOf(path)
 	_, hosted := verbs.hostVerb(path)
 	return verbs, operation || hosted
-}
-
-func (c *connectorHost) class(path []string) authz.ConnectorClass {
-	verbs, ok := c.of(path)
-	if !ok {
-		return authz.NotConnector
-	}
-	return verbs.class(path)
 }
 
 func (c *connectorHost) subject(path []string, input contracts.Input) (string, bool) {

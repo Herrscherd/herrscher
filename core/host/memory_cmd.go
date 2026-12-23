@@ -58,7 +58,7 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 		contracts.Leaf(name("unlink"), contracts.EffectWrite, memoryUnlinkRun(messages, cliMessages, lang, store)).Access(memoryResource).
 			Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
 			Param("to", clitext.CmdParamMemoryUnlinkTo, true),
-		contracts.Leaf(name("search"), contracts.EffectRead, memorySearchRun(messages, cliMessages, lang, store)).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
+		contracts.Leaf(name("search"), contracts.EffectRead, memorySearchRun(messages, cliMessages, lang, store)).Core(true).Role(contracts.RoleViewer).Reach(contracts.UIReachAll()).
 			Param("text", clitext.CmdParamMemorySearchText, true).
 			Param("raw", clitext.CmdParamMemorySearchRaw, false).
 			Param("limit", clitext.CmdParamMemorySearchLimit, false),
@@ -262,7 +262,7 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return skillListingResult(cmdCtx, cliMessages, lang(), mem, input)
 			})
-		}).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
+		}).Core(true).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
 			Param(skillParamLimit, clitext.CmdParamSkillListLimit, false),
 	).Plugins(true), nil
 }

@@ -271,7 +271,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		sessions,
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = isolatedRuntimeDir(t)
 	h.lang = i18n.French

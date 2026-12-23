@@ -44,7 +44,7 @@ func hangingWorktreeSessions(t *testing.T, count int) *state.State {
 func TestSessionsGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := testHub(t, &hub{
-			classOf:     noConnectorVerbs,
+			asks:        noPluginWrites,
 			messages:    newHostMessages(),
 			cliMessages: clitext.NewMessages(),
 			warnings:    io.Discard,

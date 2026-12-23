@@ -542,7 +542,7 @@ func (r *reentrantSealCoord) Seal(ctx context.Context, req contracts.SealRequest
 }
 
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
 	if err := mountSessionFamily(h.reg, sessionCoordinationLeaves(testSessionLeafNames(), h.messages, h.cliMessages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}}, &ctxMutex{})...); err != nil {
 		t.Fatal(err)
 	}

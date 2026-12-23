@@ -120,7 +120,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if principal.Session == "" {
 		path = choiceAnsweredAsMessage(path, input)
 	}
-	verb := verbFacts(h.reg.Index(), h.classOf, path)
+	verb := verbFacts(h.reg.Index(), h.asks, path)
 	verb.Contributed = verb.Contributed || h.isContributedCommand(args)
 	req := authz.RequestOf(verb)
 	req.Principal = principal
@@ -137,10 +137,8 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	return h.verdict(ctx, args, holder, path, input, req)
 }
 
-func verbFacts(index cli.CommandIndex, classOf connectorClassOf, path []string) authz.Verb {
-	verb := index.Verb(path)
-	verb.Connector = classOf(path)
-	return verb
+func verbFacts(index cli.CommandIndex, asks askPluginWrites, path []string) authz.Verb {
+	return withPluginWrites(index.Verb(path), asks)
 }
 
 func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, args []string) error {
@@ -251,6 +249,10 @@ func namesNoRule(path []string, input contracts.Input) bool {
 	return noRuleNamed(ruleArgs(input))
 }
 
+func declaresParam(facts contracts.Facts, name string) bool {
+	return slices.ContainsFunc(facts.Params, func(param contracts.Param) bool { return param.Name == name })
+}
+
 func noRuleNamed(removal, raw string) bool {
 	return removal == "" && raw == ""
 }
@@ -297,11 +299,7 @@ func namedSession(index cli.CommandIndex, path []string, input contracts.Input) 
 	if arg == "" {
 		return ""
 	}
-	name := strings.TrimSpace(input.Get(arg))
-	if name == "" && len(input.Rest) > 0 {
-		name = strings.TrimSpace(input.Rest[0])
-	}
-	return name
+	return strings.TrimSpace(input.Get(arg))
 }
 
 func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
@@ -445,17 +443,18 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 }
 
 func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
+	facts, answers := h.answeringLeaf(path)
 	switch {
-	case h.answersApproval(path) && path[1] == verbAllow:
-		approvalID, scope, err := allowOperands(input)
-		return approvalID, scope, err == nil, err
-	case h.answersApproval(path) && path[1] == verbDeny:
-		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
-	case path[0] == nsSession && path[1] == verbPick:
+	case !answers:
+		return "", 0, false, nil
+	case declaresParam(facts, "value"):
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
 		return approvalID, answer.scope, ok, nil
+	case declaresParam(facts, "always"):
+		approvalID, scope, err := allowOperands(input)
+		return approvalID, scope, err == nil, err
 	}
-	return "", 0, false, nil
+	return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
 }
 
 func (h *hub) localized(err error) error {
@@ -476,7 +475,7 @@ func callerHolder(ctx context.Context) authz.Holder {
 	return holder
 }
 
-func listedForCaller(ctx context.Context, store *state.State, verb, session string) bool {
+func listedForCaller(ctx context.Context, store *state.State, session string) bool {
 	principal := principalOf(ctx)
 	if principal.Session != "" && !inSubtreeOf(store, principal.Session, session) {
 		return false
@@ -485,7 +484,7 @@ func listedForCaller(ctx context.Context, store *state.State, verb, session stri
 	if store != nil {
 		owner = store.PersonOfSession(session)
 	}
-	return authz.PersonVisible(callerHolder(ctx), verb, personOf(store, principal), owner)
+	return authz.PersonVisibleInList(callerHolder(ctx), personOf(store, principal), owner)
 }
 
 func withIdentityPrincipal(ctx context.Context, principal authz.Principal) context.Context {
@@ -521,7 +520,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	req := authz.RequestOf(verbFacts(h.reg.Index(), h.classOf, []string{nsSession, "watch"}))
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.asks, []string{nsSession, "watch"}))
 	req.Principal = principal
 	allowed, _ := authz.Decide(req, holder)
 	return allowed
@@ -544,7 +543,7 @@ func (h *hub) admitTranscriptRead(ctx context.Context, name string) error {
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
-	guest, err := h.admitSpeaker(ctx, "create", name)
+	guest, err := h.admitSpeaker(ctx, verbCreate, name)
 	return guest, h.accessRefused(ctx, name, err)
 }
 

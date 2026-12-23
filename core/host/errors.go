@@ -334,23 +334,6 @@ func (e *pluginKindClaimedError) render(messages *hostMessages, lang i18n.Langua
 	return messages.text(lang, msgPluginKindClaimedByConnector, map[string]any{nameParam: e.Kind})
 }
 
-type pluginPathOverlapError struct {
-	messages *hostMessages
-	Path     string
-	Existing string
-}
-
-func (e *pluginPathOverlapError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.render(e.messages, i18n.English)
-}
-
-func (e *pluginPathOverlapError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginPathOverlap, map[string]any{pathParam: e.Path, "Existing": e.Existing})
-}
-
 type pluginMemoryFamilyError struct {
 	messages *hostMessages
 	Path     string

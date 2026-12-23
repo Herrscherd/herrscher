@@ -643,12 +643,11 @@ func warnPluginRefusal(out io.Writer, messages *hostMessages, cliMessages *clite
 }
 
 func isPluginRefusal(err error) bool {
-	_, isOverlap := errors.AsType[*pluginPathOverlapError](err)
 	_, isReserved := errors.AsType[*pluginKindReservedError](err)
 	_, isClaimed := errors.AsType[*pluginKindClaimedError](err)
 	_, isMemoryFamily := errors.AsType[*pluginMemoryFamilyError](err)
 	_, isRefused := errors.AsType[*pluginRefusedError](err)
-	return isOverlap || isReserved || isClaimed || isMemoryFamily || isRefused
+	return isReserved || isClaimed || isMemoryFamily || isRefused
 }
 
 func splitPluginRefusals(err error) ([]error, error) {

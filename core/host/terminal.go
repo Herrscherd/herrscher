@@ -59,18 +59,18 @@ func terminalRunsOf(options Options) TerminalRunner {
 	return RefuseTerminal
 }
 
-func terminalLeaf(runs TerminalRunner, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
-	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, runs(path)).Help(string(clitext.CommandHelpKey(path)))
+func terminalLeaf(runs TerminalRunner, path []string, failures *[]error) contracts.LeafNode {
+	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), contracts.EffectAdmin, runs(path)).Help(string(clitext.CommandHelpKey(path)))
 }
 
 func accountFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsAccount, &failures), contracts.RoleOperator,
-		terminalLeaf(runs, []string{nsAccount, verbList}, contracts.EffectAdmin, &failures),
-		terminalLeaf(runs, []string{nsAccount, verbAdd}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
-		terminalLeaf(runs, []string{nsAccount, verbRemove}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
-		terminalLeaf(runs, []string{nsAccount, verbDefault}, contracts.EffectAdmin, &failures),
+		terminalLeaf(runs, []string{nsAccount, verbList}, &failures),
+		terminalLeaf(runs, []string{nsAccount, verbAdd}, &failures).Bound(terminalInteractiveBound),
+		terminalLeaf(runs, []string{nsAccount, verbRemove}, &failures).Bound(terminalInteractiveBound),
+		terminalLeaf(runs, []string{nsAccount, verbDefault}, &failures),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

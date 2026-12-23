@@ -2,9 +2,8 @@ package clitext
 
 // Keys of the account command: its usage, its listing, and the prompts and
 // refusals of add, remove and default.
-const accountNamespace = "account"
-
 const (
+	accountNamespace         = "account"
 	AccountUsage             = "cli.account.usage"
 	AccountResolveHome       = "cli.account.resolve_home"
 	AccountDefault           = "cli.account.default"

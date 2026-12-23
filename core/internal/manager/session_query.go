@@ -177,35 +177,48 @@ func sessionJSONRow(store *state.State, session state.Session) sessionJSON {
 	return row
 }
 
-func (h *Handler) sessionListRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
-	return cli.Rendered(cli.Rows(h.sessionRows(ctx, sessions)), staticText(h.sessionListText(sessions))), nil
+	rows := h.sessionBaseRows(sessions)
+	if input.JSON {
+		h.enrichSessionRows(ctx, sessions, rows)
+	}
+	return cli.Rendered(cli.Rows(rows), staticText(h.sessionListText(sessions))), nil
 }
 
-func (h *Handler) sessionRows(ctx context.Context, sessions []state.Session) []sessionJSON {
+func (h *Handler) sessionBaseRows(sessions []state.Session) []sessionJSON {
+	rows := make([]sessionJSON, 0, len(sessions))
+	for i := range sessions {
+		rows = append(rows, sessionJSONRow(h.st, sessions[i]))
+	}
+	return rows
+}
+
+func (h *Handler) enrichSessionRows(ctx context.Context, sessions []state.Session, rows []sessionJSON) {
 	branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 	defer cancel()
 	usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 	defer cancelUsage()
-	rows := make([]sessionJSON, 0, len(sessions))
-	for i := range sessions {
+	for i := range rows {
 		session := sessions[i]
-		row := sessionJSONRow(h.st, session)
-		h.attachUsage(usageCtx, &row)
-		h.stampBudget(&row, session)
-		h.stampBranch(branchCtx, &row, session)
-		h.stampTurn(&row, session.Name)
-		if h.coord != nil {
-			if view, ok := h.coord.CoordinationView(session.Name); ok {
-				row.Coordination = &coordinationJSON{
-					Role: view.Role, Lead: view.Lead, Reported: view.Reported,
-					Expected: view.Expected, Complete: view.Complete,
-				}
-			}
-		}
-		rows = append(rows, row)
+		h.attachUsage(usageCtx, &rows[i])
+		h.stampBudget(&rows[i], session)
+		h.stampBranch(branchCtx, &rows[i], session)
+		h.stampTurn(&rows[i], session.Name)
+		h.stampCoordination(&rows[i], session.Name)
 	}
-	return rows
+}
+
+func (h *Handler) stampCoordination(row *sessionJSON, name string) {
+	if h.coord == nil {
+		return
+	}
+	if view, ok := h.coord.CoordinationView(name); ok {
+		row.Coordination = &coordinationJSON{
+			Role: view.Role, Lead: view.Lead, Reported: view.Reported,
+			Expected: view.Expected, Complete: view.Complete,
+		}
+	}
 }
 
 func (h *Handler) sessionListText(sessions []state.Session) string {
@@ -253,10 +266,14 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
-	ids := state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
 	row := sessionJSONRow(h.st, sess)
-	h.attachUsage(ctx, &row)
-	h.stampTurn(&row, sess.Name)
+	var ids []string
+	if input.JSON {
+		h.attachUsage(ctx, &row)
+		h.stampTurn(&row, sess.Name)
+	} else {
+		ids = state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
+	}
 	return cli.Rendered(row, staticText(h.sessionWhoText(name, ids))), nil
 }
 

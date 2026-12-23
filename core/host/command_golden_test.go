@@ -597,7 +597,7 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 		}
 	}
 	for _, argv := range goldenExportArgvs() {
-		request, ok := parseExportFileArgs(argv)
+		request, ok := goldenExportFile(argv)
 		lines = append(lines, fmt.Sprintf("export-file\t%s\t%+v\tok=%t", strings.Join(argv, " "), request, ok))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
@@ -615,6 +615,26 @@ func goldenWorktreeArgvs() [][]string {
 		{"--bogus"},
 		{"--name"},
 	}
+}
+
+type goldenExportRequest struct {
+	recipient string
+	out       string
+}
+
+func goldenExportFile(argv []string) (goldenExportRequest, bool) {
+	if len(argv) == 0 || argv[0] != VaultVerbExport {
+		return goldenExportRequest{}, false
+	}
+	input, err := ParseVaultExport(clitext.NewMessages(), argv[1:])
+	if err != nil || len(input.Rest) > 0 {
+		return goldenExportRequest{}, false
+	}
+	out, given := input.Lookup(VaultParamOut)
+	if !given || out == "" || input.Get(VaultParamTo) == "" {
+		return goldenExportRequest{}, false
+	}
+	return goldenExportRequest{recipient: input.Get(VaultParamTo), out: out}, true
 }
 
 func goldenExportArgvs() [][]string {

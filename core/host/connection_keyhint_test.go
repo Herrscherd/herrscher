@@ -1,7 +1,9 @@
 package host
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -160,6 +162,29 @@ func TestConnectionListAnswersWhenTheVaultCannotBeRead(t *testing.T) {
 	}
 	if strings.Contains(out, "keyHint") || strings.Contains(out, keyHintSecret) {
 		t.Fatalf("connection list --json carries a hint or the key after a vault failure: %s", out)
+	}
+}
+
+func TestConnectionListTextDoesNotOpenTheVault(t *testing.T) {
+	fx := keyHintFixture(t, state.LocalPersonID)
+	if err := os.WriteFile(vault.FilePath(fx.tokens.dir), []byte("not a vault"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	if _, err := listConnectionsRendered(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, false); err != nil {
+		t.Fatal(err)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("connection list in text read the vault: %s", logs.String())
+	}
+	if _, err := listConnectionsRendered(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, true); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "vault cannot be read") {
+		t.Fatalf("connection list --json did not read the vault: %q", logs.String())
 	}
 }
 

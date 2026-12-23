@@ -1,26 +1,32 @@
 package host
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestGrantedTextCountsTodaysApprovals(t *testing.T) {
+func grantedAt(t *testing.T, now time.Time, approvals int) (contracts.Result, error) {
+	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)
-	for range 2 {
+	for range approvals {
 		if err := st.RecordApproval(now); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := cli.Render(clitext.NewMessages(), contracts.DataResult(grantedToday{Granted: st.ApprovalsOn(now)}), nil, false, i18n.English)
+	return approveGrantedRun(st)(context.Background(), contracts.Input{})
+}
+
+func TestGrantedTextCountsTodaysApprovals(t *testing.T) {
+	res, err := grantedAt(t, time.Now(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := renderResult(res, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,12 +36,11 @@ func TestGrantedTextCountsTodaysApprovals(t *testing.T) {
 }
 
 func TestGrantedJSONCarriesTheCount(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)
-	if err := st.RecordApproval(now); err != nil {
+	res, err := grantedAt(t, time.Now(), 1)
+	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := cli.Render(clitext.NewMessages(), contracts.DataResult(grantedToday{Granted: st.ApprovalsOn(now)}), nil, true, i18n.English)
+	got, err := renderResult(res, true)
 	if err != nil {
 		t.Fatal(err)
 	}

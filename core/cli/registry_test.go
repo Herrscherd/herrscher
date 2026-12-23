@@ -543,3 +543,23 @@ func TestUnderscoreFlagSpellingParsesAsItsHyphenatedParam(t *testing.T) {
 		}
 	}
 }
+
+func TestWantsJSONReadsTheFlagTheParserReads(t *testing.T) {
+	r := build(t, mustCmd(contracts.New("show").Param("text", "", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ok"), nil
+	})))
+	if !r.WantsJSON([]string{"show", "--json"}) {
+		t.Fatal("a bare --json must ask for JSON")
+	}
+	if r.WantsJSON([]string{"show", "--text", "--json"}) {
+		t.Fatal("a --json taken as the value of a parameter must not ask for JSON")
+	}
+}
+
+func TestTypedDataWithoutTextIsRefusedAsText(t *testing.T) {
+	type bare struct{ N int }
+	_, err := cli.Render(clitext.NewMessages(), contracts.DataResult(bare{N: 1}), nil, false, i18n.English)
+	if err == nil || !strings.HasPrefix(err.Error(), "cli.data-not-textual") {
+		t.Fatalf("typed data without text in text mode = %v, want the not-textual refusal", err)
+	}
+}

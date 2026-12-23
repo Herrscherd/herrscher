@@ -2,23 +2,25 @@ package clitext
 
 // Message keys of the connect command.
 const (
-	ConnectUsage         = "cli.connect.usage"
-	ConnectHostInvalid   = "cli.connect.host_invalid"
-	ConnectDone          = "cli.connect.done"
-	ConnectFailed        = "cli.connect.failed"
-	ConnectStatusLine    = "cli.connect.status.line"
-	ConnectNone          = "cli.connect.status.none"
-	ConnectSourceNone    = "cli.connect.status.source_none"
-	ConnectAccessValid   = "cli.connect.status.access_valid"
-	ConnectAccessMissing = "cli.connect.status.access_missing"
-	ConnectLoginUnknown  = "cli.connect.status.login_unknown"
-	ConnectInstallLine   = "cli.connect.status.install"
-	ConnectRevokeLine    = "cli.connect.status.revoke"
-	ConnectLogoutDone    = "cli.connect.logout_done"
-	ConnectLogoutNothing = "cli.connect.logout_nothing"
-	ConnectLogoutRevoke  = "cli.connect.logout_revoke"
-	ParamLogin           = "Login"
-	ParamAccess          = "Access"
+	ConnectUsage           = "cli.connect.usage"
+	ConnectHostInvalid     = "cli.connect.host_invalid"
+	ConnectDone            = "cli.connect.done"
+	ConnectFailed          = "cli.connect.failed"
+	ConnectStatusLine      = "cli.connect.status.line"
+	ConnectNone            = "cli.connect.status.none"
+	ConnectSourceNone      = "cli.connect.status.source_none"
+	ConnectAccessValid     = "cli.connect.status.access_valid"
+	ConnectAccessMissing   = "cli.connect.status.access_missing"
+	ConnectLoginUnknown    = "cli.connect.status.login_unknown"
+	ConnectInstallLine     = "cli.connect.status.install"
+	ConnectRevokeLine      = "cli.connect.status.revoke"
+	ConnectLogoutDone      = "cli.connect.logout_done"
+	ConnectLogoutNothing   = "cli.connect.logout_nothing"
+	ConnectLogoutRevoke    = "cli.connect.logout_revoke"
+	CmdParamConnectHost    = "cli.help.param.connect.host"
+	CmdParamConnectFolders = "cli.help.param.connect.folders"
+	ParamLogin             = "Login"
+	ParamAccess            = "Access"
 )
 
 func connectKeys() map[Key][]string {
@@ -38,5 +40,10 @@ func connectKeys() map[Key][]string {
 		ConnectLogoutDone:    {ParamHost},
 		ConnectLogoutNothing: {ParamHost},
 		ConnectLogoutRevoke:  {ParamURL},
+		CommandHelpKey([]string{"connect", "status"}): nil,
+		CommandHelpKey([]string{"connect", "login"}):  nil,
+		CommandHelpKey([]string{"connect", "logout"}): nil,
+		CmdParamConnectHost:                           nil,
+		CmdParamConnectFolders:                        nil,
 	}
 }

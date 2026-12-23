@@ -17,6 +17,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
+// ConnectHostParam is the name of the --host flag of connect login and connect logout.
+const ConnectHostParam = "host"
+
+// ConnectFoldersParam is the name of the --folders flag of connect login.
+const ConnectFoldersParam = "folders"
+
 const (
 	hostVerbReadWait  = 2 * time.Minute
 	hostVerbBuildWait = 15 * time.Minute
@@ -30,6 +36,8 @@ const (
 	verbCheck         = "check"
 	verbScreen        = "screen"
 	verbStatus        = "status"
+	verbLogin         = "login"
+	verbLogout        = "logout"
 	verbRm            = "rm"
 	flagYes           = "--yes"
 	flagNoBuild       = "--no-build"
@@ -234,18 +242,16 @@ func withPluginParams(leaf contracts.LeafNode) contracts.LeafNode {
 		Param(paramNoBuild, clitext.CmdParamPluginNoBuild, false)
 }
 
-func connectStatusVerb() selfExec {
-	return selfExec{path: []string{nsConnect, verbStatus}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
-		return []string{nsConnect, verbStatus}, nil
-	}}
-}
-
-func connectFamilyNode() (contracts.FamilyNode, error) {
+func connectFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
 	var failures []error
-	status := connectStatusVerb()
 	node := contracts.Family(
 		cli.TreeName(nsConnect, &failures), contracts.RoleOperator,
-		status.leaf(contracts.EffectRead, &failures).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
+		terminalLeaf(runs, []string{nsConnect, verbStatus}, contracts.EffectRead, &failures).Role(contracts.RoleViewer),
+		terminalLeaf(runs, []string{nsConnect, verbLogin}, contracts.EffectWrite, &failures).Bound(terminalInteractiveBound).
+			ValueParam(ConnectHostParam, clitext.CmdParamConnectHost, false).
+			ValueParam(ConnectFoldersParam, clitext.CmdParamConnectFolders, false),
+		terminalLeaf(runs, []string{nsConnect, verbLogout}, contracts.EffectWrite, &failures).
+			ValueParam(ConnectHostParam, clitext.CmdParamConnectHost, false),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

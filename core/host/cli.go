@@ -123,11 +123,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	connectNode, err := connectFamilyNode()
-	if err != nil {
-		return err
-	}
-	return mountNative(reg, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf, setupNode, pluginNode, connectNode)
+	return mountNative(reg, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf, setupNode, pluginNode)
 }
 
 func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
@@ -577,12 +573,16 @@ func mountTerminalFamilies(reg *cli.Registry, options Options) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, account)
+	connectNode, err := connectFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, account, connectNode)
 }
 
 // RootTerminalFamilies names the terminal families the root registry runs locally.
 func RootTerminalFamilies() []string {
-	return []string{nsAccount}
+	return []string{nsAccount, nsConnect}
 }
 
 func loadOperatorState(options Options) (*state.State, error) {

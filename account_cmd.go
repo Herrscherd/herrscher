@@ -59,6 +59,9 @@ func rootTerminals(messages *clitext.Messages, hostMessages *host.Messages) host
 				})
 			}
 		}
+		if run, ok := connectTerminal(messages, path); ok {
+			return run
+		}
 		return host.RefuseTerminal(path)
 	}
 }

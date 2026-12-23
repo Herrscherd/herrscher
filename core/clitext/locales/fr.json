@@ -112,7 +112,7 @@
   {
     "id": "cli.usage.connect.verbs",
     "description": "Ligne d'aide : les verbes de connect",
-    "other": "connecte un fournisseur, ou affiche les connexions forge de l'hôte"
+    "other": "connecte ou déconnecte un fournisseur, ou affiche les connexions forge de l'hôte"
   },
   {
     "id": "cli.usage.update",
@@ -3542,7 +3542,7 @@
   {
     "id": "cli.host.err.forge_not_connected",
     "description": "Reply of a host command, err forge not connected",
-    "other": "aucune connexion {{.Forge}} sur cet hôte : lancez `herrscher connect {{.Forge}}`"
+    "other": "aucune connexion {{.Forge}} sur cet hôte : lancez `herrscher connect login {{.Forge}}`"
   },
   {
     "id": "cli.host.err.clone_failed",
@@ -6246,7 +6246,7 @@
   {
     "id": "cli.connect.usage",
     "description": "Ligne d'usage de herrscher connect",
-    "other": "usage : herrscher connect {{.Forge}} [--host <hôte>] | status | logout [--host <hôte>]"
+    "other": "usage : herrscher connect login {{.Forge}} [--host <hôte>] [--folders <liste>] | logout {{.Forge}} [--host <hôte>] | status"
   },
   {
     "id": "cli.connect.host_invalid",
@@ -7002,12 +7002,12 @@
   {
     "id": "cli.session.pr.not_connected",
     "description": "Error: no forge credential is stored",
-    "other": "aucun identifiant {{.Forge}} : lancer herrscher connect {{.Forge}}"
+    "other": "aucun identifiant {{.Forge}} : lancer herrscher connect login {{.Forge}}"
   },
   {
     "id": "cli.session.pr.unauthorized",
     "description": "Error: the forge refused the stored credential",
-    "other": "{{.Forge}} a refusé l'identifiant : lancer herrscher connect {{.Forge}}"
+    "other": "{{.Forge}} a refusé l'identifiant : lancer herrscher connect login {{.Forge}}"
   },
   {
     "id": "cli.session.pr.rate_limited",
@@ -7638,6 +7638,26 @@
     "id": "cli.help.cmd.setup.screen",
     "description": "Aide de la commande setup screen",
     "other": "décrire en JSON l'écran de configuration d'un plugin : ses modes, ses champs, la commande de connexion et s'il est configuré, jamais une valeur secrète"
+  },
+  {
+    "id": "cli.help.cmd.connect.login",
+    "description": "Aide de la commande connect login",
+    "other": "se connecter à une forge de l'hôte, avec --host et --folders"
+  },
+  {
+    "id": "cli.help.cmd.connect.logout",
+    "description": "Aide de la commande connect logout",
+    "other": "retirer la connexion forge de l'hôte et révoquer son jeton quand la forge le permet"
+  },
+  {
+    "id": "cli.help.param.connect.host",
+    "description": "Aide du drapeau --host de connect login et connect logout",
+    "other": "l'hôte de forge à utiliser à la place de celui par défaut"
+  },
+  {
+    "id": "cli.help.param.connect.folders",
+    "description": "Aide du drapeau --folders de connect login",
+    "other": "les dossiers à accorder à la connexion forge, en liste séparée par des virgules"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -11850,7 +11870,7 @@
   {
     "id": "cli.connect.status.none",
     "description": "État : aucune connexion à un hôte de forge",
-    "other": "aucun hôte de forge n'est connecté. Lancez herrscher connect {{.Name}} pour en connecter un."
+    "other": "aucun hôte de forge n'est connecté. Lancez herrscher connect login {{.Name}} pour en connecter un."
   },
   {
     "id": "cli.connect.status.access_valid",

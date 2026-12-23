@@ -280,9 +280,6 @@ func verbHandlers() map[string]verbHandler {
 		"whoami": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
 			return runWhoami(ctx, messages, args)
 		},
-		connectVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
-			return runConnect(ctx, messages, args)
-		},
 		mcpVerb:        runMCP,
 		host.ProxyVerb: runProxy,
 	}

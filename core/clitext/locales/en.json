@@ -112,7 +112,7 @@
   {
     "id": "cli.usage.connect.verbs",
     "description": "Usage line: the connect verbs",
-    "other": "sign in to a provider, or show the forge connections of the host"
+    "other": "sign in to or out of a provider, or show the forge connections of the host"
   },
   {
     "id": "cli.usage.update",
@@ -3542,7 +3542,7 @@
   {
     "id": "cli.host.err.forge_not_connected",
     "description": "Reply of a host command, err forge not connected",
-    "other": "no {{.Forge}} connection on this host: run `herrscher connect {{.Forge}}`"
+    "other": "no {{.Forge}} connection on this host: run `herrscher connect login {{.Forge}}`"
   },
   {
     "id": "cli.host.err.clone_failed",
@@ -6246,7 +6246,7 @@
   {
     "id": "cli.connect.usage",
     "description": "Usage line of herrscher connect",
-    "other": "usage: herrscher connect {{.Forge}} [--host <host>] | status | logout [--host <host>]"
+    "other": "usage: herrscher connect login {{.Forge}} [--host <host>] [--folders <list>] | logout {{.Forge}} [--host <host>] | status"
   },
   {
     "id": "cli.connect.host_invalid",
@@ -6271,7 +6271,7 @@
   {
     "id": "cli.connect.status.none",
     "description": "Status: no connection to a forge host",
-    "other": "no forge host is connected. Run herrscher connect {{.Name}} to connect one."
+    "other": "no forge host is connected. Run herrscher connect login {{.Name}} to connect one."
   },
   {
     "id": "cli.connect.status.access_valid",
@@ -7017,12 +7017,12 @@
   {
     "id": "cli.session.pr.not_connected",
     "description": "Error: no forge credential is stored",
-    "other": "no {{.Forge}} credential: run herrscher connect {{.Forge}}"
+    "other": "no {{.Forge}} credential: run herrscher connect login {{.Forge}}"
   },
   {
     "id": "cli.session.pr.unauthorized",
     "description": "Error: the forge refused the stored credential",
-    "other": "{{.Forge}} refused the credential: run herrscher connect {{.Forge}}"
+    "other": "{{.Forge}} refused the credential: run herrscher connect login {{.Forge}}"
   },
   {
     "id": "cli.session.pr.rate_limited",
@@ -7653,6 +7653,26 @@
     "id": "cli.help.cmd.setup.screen",
     "description": "Help of the command setup screen",
     "other": "describe the setup screen of a plugin as JSON: its modes, fields, login command and whether it is configured, never a secret value"
+  },
+  {
+    "id": "cli.help.cmd.connect.login",
+    "description": "Help of the command connect login",
+    "other": "sign in to a forge of the host, with --host and --folders"
+  },
+  {
+    "id": "cli.help.cmd.connect.logout",
+    "description": "Help of the command connect logout",
+    "other": "remove the forge connection of the host and revoke its token when the forge allows it"
+  },
+  {
+    "id": "cli.help.param.connect.host",
+    "description": "Help of the --host flag of connect login and connect logout",
+    "other": "the forge host to use instead of the default one"
+  },
+  {
+    "id": "cli.help.param.connect.folders",
+    "description": "Help of the --folders flag of connect login",
+    "other": "the folders to grant the forge connection, as a comma-separated list"
   },
   {
     "id": "cli.help.cmd.connect.status",

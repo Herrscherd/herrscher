@@ -131,7 +131,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 		group(
 			clitext.UsageGroupSetup,
 			row("setup   check [--probe]", clitext.UsageSetupVerbs),
-			row("connect <provider|status>", clitext.UsageConnectVerbs),
+			row("connect <login|logout|status>", clitext.UsageConnectVerbs),
 			row("plugin  <list|add|remove|rm|pin|unpin>", clitext.UsagePluginVerbs),
 			row("update", clitext.UsageUpdate),
 			row("install", clitext.UsageInstall),

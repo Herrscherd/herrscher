@@ -29,7 +29,6 @@ const (
 	ServeGatewayUnavailable = "cli.serve.gateway_unavailable"
 	ServeGatewayNone        = "cli.serve.gateway_none"
 	ServeGatewayRefused     = "cli.serve.gateway_refused"
-	ServeGatewayCommands    = "cli.serve.gateway_commands"
 	ServeSessionStarted     = "cli.serve.session_started"
 	ServeSessionFailed      = "cli.serve.session_failed"
 )
@@ -54,7 +53,6 @@ func serveKeys() map[Key][]string {
 		ServeGatewayUnavailable: nil,
 		ServeGatewayNone:        {ParamCommand},
 		ServeGatewayRefused:     {ParamKind},
-		ServeGatewayCommands:    nil,
 		ServeSessionStarted:     {ParamName},
 		ServeSessionFailed:      {ParamName},
 		BareDaemonRunning:       {ParamCommand},

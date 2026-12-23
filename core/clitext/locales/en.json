@@ -420,11 +420,6 @@
     "other": "herrscher: gateway refused, the kind {{.Kind}} is already declared by an earlier plugin"
   },
   {
-    "id": "cli.serve.gateway_commands",
-    "description": "Error when the commands of the gateways cannot be bound",
-    "other": "gateway commands"
-  },
-  {
     "id": "cli.serve.session_started",
     "description": "Stderr line naming the session a prompt opened",
     "other": "session: {{.Name}}"

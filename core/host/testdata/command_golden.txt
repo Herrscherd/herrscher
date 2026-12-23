@@ -3774,31 +3774,31 @@ missing	worktree prune-merged	en=worktree prune-merged: missing required --proje
 novalue	worktree prune-merged	project	en=worktree prune-merged: flag --project needs a value	fr=worktree prune-merged : l'option --project attend une valeur
 novalue	worktree prune-merged	confirm	en=worktree prune-merged: flag --confirm needs a value	fr=worktree prune-merged : l'option --confirm attend une valeur
 worktree-flags	create		{sub:create repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	create	--repo=/golden/repo --name=golden --force	{sub:create repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	create	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:create repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
-worktree-flags	create	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
-worktree-flags	create	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	create	--repo=/golden/repo --name=golden --force	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	create	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	create	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	create	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
 worktree-flags	pre-existing		{sub:pre-existing repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	pre-existing	--repo=/golden/repo --name=golden --force	{sub:pre-existing repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	pre-existing	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:pre-existing repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
-worktree-flags	pre-existing	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
-worktree-flags	pre-existing	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	pre-existing	--repo=/golden/repo --name=golden --force	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	pre-existing	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	pre-existing	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	pre-existing	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
 worktree-flags	remove		{sub:remove repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
 worktree-flags	remove	--repo=/golden/repo --name=golden --force	{sub:remove repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	remove	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:remove repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
-worktree-flags	remove	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
-worktree-flags	remove	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	remove	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	remove	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	remove	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
 worktree-flags	move		{sub:move repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	move	--repo=/golden/repo --name=golden --force	{sub:move repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	move	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:move repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
-worktree-flags	move	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
-worktree-flags	move	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
+worktree-flags	move	--repo=/golden/repo --name=golden --force	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	move	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	move	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	move	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
 worktree-flags	materialize		{sub:materialize repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	materialize	--repo=/golden/repo --name=golden --force	{sub:materialize repo:/golden/repo name:golden instance: base: force:true worktreePath: op: backend: token: manifest: mcp:false}	err=-
-worktree-flags	materialize	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub:materialize repo: name: instance: base: force:false worktreePath:/golden/wt op:apply backend:golden token:golden manifest:{} mcp:true}	err=-
-worktree-flags	materialize	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
-worktree-flags	materialize	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=*errors.errorString
-export-file	export --to=golden --out=/golden/out	{recipient: out:}	ok=false
+worktree-flags	materialize	--repo=/golden/repo --name=golden --force	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	materialize	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	materialize	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+worktree-flags	materialize	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
+export-file	export --to=golden --out=/golden/out	{recipient:golden out:/golden/out}	ok=true
 export-file	export --to=golden	{recipient: out:}	ok=false
 export-file	export --out=/golden/out	{recipient: out:}	ok=false
 export-file	export --to golden --out /golden/out extra	{recipient: out:}	ok=false

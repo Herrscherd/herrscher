@@ -452,7 +452,7 @@ func localOf(spec contracts.OperationSpec, request connectors.Request, role cont
 	return ""
 }
 
-func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	caller, err := v.caller(ctx)
 	if err != nil {
 		return contracts.Result{}, err

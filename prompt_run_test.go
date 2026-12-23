@@ -18,7 +18,7 @@ type recordingDispatcher struct {
 	fail  map[string]error
 }
 
-func (r *recordingDispatcher) WantsJSON(argv []string) bool {
+func (r *recordingDispatcher) WantsJSON([]string) bool {
 	return false
 }
 

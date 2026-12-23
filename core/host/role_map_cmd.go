@@ -43,7 +43,7 @@ func (f roleFamily) mapRemoveRun(_ context.Context, in contracts.Input) (contrac
 	return cli.Data(removeRoleMapping(f.cliMessages, f.lang(), f.store, in))
 }
 
-func (f roleFamily) mapListRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+func (f roleFamily) mapListRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult(roleMappingTable(f.store.RoleMappingTable())), nil
 }
 

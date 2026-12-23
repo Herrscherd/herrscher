@@ -179,3 +179,34 @@ func TestAFailedCursorWriteOnANewChannelLeavesNoCursor(t *testing.T) {
 		t.Fatalf("cursors = %+v after a refused write, want none for relay", got)
 	}
 }
+
+func TestArchivingClearsTheReadCursorsSoAResumeReadsNothingOfThePeriod(t *testing.T) {
+	s, _ := readCursorFixture(t)
+	mustSetCursor(t, s, "chat", "C1", "m5")
+	must(t, s.SetArchived("alpha", true))
+	if got, ok := s.ReadCursor("alpha", "chat", "C1"); ok {
+		t.Fatalf("archived session kept cursor %q", got)
+	}
+	if ok, err := s.SetReadCursor("alpha", "chat", "C1", "m9"); err != nil || ok {
+		t.Fatalf("SetReadCursor on an archived session = %v, %v, want refused without a write", ok, err)
+	}
+	must(t, s.SetArchived("alpha", false))
+	if got, ok := s.ReadCursor("alpha", "chat", "C1"); ok {
+		t.Fatalf("resumed session kept the cursor %q of the archived period", got)
+	}
+}
+
+func TestAFailedArchiveKeepsTheReadCursors(t *testing.T) {
+	s, _ := readCursorFixture(t)
+	mustSetCursor(t, s, "chat", "C1", "m5")
+	s.write = func(string, []byte, os.FileMode) error { return errInjectedSave }
+	if err := s.SetArchived("alpha", true); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetArchived = %v, want the save failure", err)
+	}
+	if got, _ := s.ReadCursor("alpha", "chat", "C1"); got != "m5" {
+		t.Fatalf("cursor = %q after a refused archive, want m5 restored", got)
+	}
+	if archived := s.SnapshotSessions()[0].Archived; archived {
+		t.Fatal("the session is archived in memory after a refused archive")
+	}
+}

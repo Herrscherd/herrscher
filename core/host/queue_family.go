@@ -171,6 +171,7 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 		return err
 	}
 	driver.queue.announceMoved(messageID)
+	moved.read.settle()
 	driver.ackMention(ctx, child)
 	return nil
 }

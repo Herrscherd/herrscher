@@ -107,7 +107,7 @@ func TestARestartResumesEachChannelFromItsOwnCursor(t *testing.T) {
 	} {
 		ctx, cancel := context.WithCancel(context.Background())
 		reader := newCursorReader(1, cancel)
-		restarted.poll(ctx, pollKey{reader: reader, channel: tc.channel, pinned: true}, tc.kind)
+		restarted.poll(ctx, pollKey{reader: reader, channel: tc.channel, pinned: true}, tc.kind, restarted.newReadLedger(tc.kind, pollKey{reader: reader, channel: tc.channel, pinned: true}))
 		cancel()
 		got := reader.readCalls()
 		if len(got) != 1 || got[0] != (readCall{channel: tc.channel, after: tc.want}) {
@@ -122,7 +122,7 @@ func TestAFirstFollowStartsAtTheLatestMessageAndKeepsIt(t *testing.T) {
 	defer cancel()
 	reader := newCursorReader(2, cancel, []contracts.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
 	driver := cursorDriver(st, &bytes.Buffer{})
-	driver.poll(ctx, pollKey{reader: reader, channel: "S1", pinned: true}, cursorKindA)
+	driver.poll(ctx, pollKey{reader: reader, channel: "S1", pinned: true}, cursorKindA, driver.newReadLedger(cursorKindA, pollKey{reader: reader, channel: "S1", pinned: true}))
 	got := reader.readCalls()
 	if len(got) != 2 || got[0] != (readCall{channel: "S1", after: ""}) || got[1] != (readCall{channel: "S1", after: "m7"}) {
 		t.Fatalf("a first follow read %v, want the latest message found then reads after m7", got)
@@ -132,7 +132,7 @@ func TestAFirstFollowStartsAtTheLatestMessageAndKeepsIt(t *testing.T) {
 	}
 }
 
-func TestTheCursorAdvancesWithEachForwardedBatch(t *testing.T) {
+func TestTheCursorDoesNotMoveWhileAForwardedMessageIsQueued(t *testing.T) {
 	st := cursorState(t, nil)
 	if ok, err := st.SetReadCursor("alpha", cursorKindA, "S1", "m5"); err != nil || !ok {
 		t.Fatalf("seeding S1: %v, %v", ok, err)
@@ -141,9 +141,9 @@ func TestTheCursorAdvancesWithEachForwardedBatch(t *testing.T) {
 	defer cancel()
 	reader := newCursorReader(2, cancel, []contracts.Message{{ID: "m6", AuthorName: "Shan", AuthorID: "u1", Content: "oui"}})
 	driver := cursorDriver(st, &bytes.Buffer{})
-	driver.poll(ctx, pollKey{reader: reader, channel: "S1", pinned: true}, cursorKindA)
-	if saved, _ := st.ReadCursor("alpha", cursorKindA, "S1"); saved != "m6" {
-		t.Fatalf("saved cursor = %q after a forwarded message, want m6", saved)
+	driver.poll(ctx, pollKey{reader: reader, channel: "S1", pinned: true}, cursorKindA, driver.newReadLedger(cursorKindA, pollKey{reader: reader, channel: "S1", pinned: true}))
+	if saved, _ := st.ReadCursor("alpha", cursorKindA, "S1"); saved != "m5" {
+		t.Fatalf("saved cursor = %q while the forwarded message is queued, want m5 until it settles", saved)
 	}
 	if driver.queue.pending() != 1 {
 		t.Fatalf("queued %d messages, want the one read from the salon", driver.queue.pending())
@@ -164,7 +164,7 @@ func TestARefusedCursorWriteWarnsAndKeepsReading(t *testing.T) {
 	var warnings bytes.Buffer
 	reader := newCursorReader(2, cancel, []contracts.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
 	driver := cursorDriver(st, &warnings)
-	driver.poll(ctx, pollKey{reader: reader, channel: "S1", pinned: true}, cursorKindA)
+	driver.poll(ctx, pollKey{reader: reader, channel: "S1", pinned: true}, cursorKindA, driver.newReadLedger(cursorKindA, pollKey{reader: reader, channel: "S1", pinned: true}))
 	if got := reader.readCalls(); len(got) != 2 || got[1].after != "m7" {
 		t.Fatalf("a refused write stopped the poller: reads %v, want the reading to go on after m7", got)
 	}

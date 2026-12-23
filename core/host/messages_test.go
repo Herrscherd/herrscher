@@ -235,6 +235,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgWarnSessionCheckpoint):           {"Name"},
 		string(msgWarnSelfToolsHandEdited):         {"Name", "Path"},
 		string(msgWarnSessionReadCursor):           {"Name"},
+		string(msgWarnSessionReadEmpty):            {"Name", "Channel"},
 		string(msgWarnSessionResumeToken):          {"Name"},
 		string(msgWarnSessionTurnMarkSet):          {"Name"},
 		string(msgWarnSessionTurnMarkClear):        {"Name"},

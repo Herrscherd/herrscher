@@ -196,11 +196,14 @@ func (q *inputQueue) snapshot() []pendingInput {
 
 func (q *inputQueue) drop(messageID string) error {
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	if _, _, err := q.withdrawLocked(messageID); err != nil {
+	entry, _, err := q.withdrawLocked(messageID)
+	if err != nil {
+		q.mu.Unlock()
 		return err
 	}
 	q.announce(contracts.QueueDropped, messageID)
+	q.mu.Unlock()
+	entry.item.read.settle()
 	return nil
 }
 

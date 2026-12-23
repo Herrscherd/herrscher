@@ -103,6 +103,7 @@ type sessionDriver struct {
 	verdicts      map[approval.Request]approval.Risk
 
 	hangup         chan struct{}
+	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
 	probeWait      time.Duration
 	compactionWait time.Duration
@@ -169,6 +170,7 @@ type queued struct {
 	exchange   exchange
 	interrupts uint64
 	guaranteed bool
+	read       *readEntry
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {

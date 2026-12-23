@@ -15,9 +15,7 @@ import (
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
-	defer func() {
-		d.abandonDrained(ctx, d.queue.drain())
-	}()
+	defer d.releaseQueue(ctx)
 	if !d.startReader(ctx) {
 		return
 	}
@@ -34,10 +32,16 @@ func (d *sessionDriver) pump(ctx context.Context) {
 		case <-d.queue.wakeup():
 			item, ok := d.queue.take()
 			if ok && !d.handleQueued(ctx, item) {
-				d.abandonItem(ctx, item)
+				d.retireItem(ctx, item)
 				return
 			}
 		}
+	}
+}
+
+func (d *sessionDriver) releaseQueue(ctx context.Context) {
+	for _, entry := range d.queue.drain() {
+		d.retireItem(ctx, entry.item)
 	}
 }
 
@@ -68,6 +72,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		d.releaseTurn()
 		return true
 	}
+	item.read.settle()
 	d.turnReading = 0
 	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)

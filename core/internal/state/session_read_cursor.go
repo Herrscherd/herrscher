@@ -29,31 +29,51 @@ func (s *State) ReadCursor(session, gateway, channel string) (string, bool) {
 
 // SetReadCursor records message as read from channel of gateway, and reports false without writing when no bound gateway of the session reads that channel.
 func (s *State) SetReadCursor(session, gateway, channel, message string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	idx, ok := s.sessionIndexLocked(session)
-	if !ok {
-		return false, fmt.Errorf("%w: %q", errNoSession, session)
-	}
-	sess := &s.Sessions[idx]
-	if !sess.readsChannel(gateway, channel) {
-		return false, nil
-	}
-	previous := slices.Clone(sess.ReadCursors)
-	next := ReadCursor{Gateway: gateway, Channel: channel, Message: message}
-	if slices.Contains(previous, next) {
-		return true, nil
-	}
-	sess.ReadCursors = withReadCursor(previous, next)
-	return true, s.saveOrRevertLocked(func() {
-		if idx, ok := s.sessionIndexLocked(session); ok {
-			s.Sessions[idx].ReadCursors = previous
+	var recorded bool
+	var missing error
+	err := s.commit(func() (func(), bool) {
+		idx, ok := s.sessionIndexLocked(session)
+		if !ok {
+			missing = fmt.Errorf("%w: %q", errNoSession, session)
+			return nil, false
 		}
+		sess := &s.Sessions[idx]
+		if !sess.readsChannel(gateway, channel) {
+			return nil, false
+		}
+		recorded = true
+		previous := slices.Clone(sess.ReadCursors)
+		next := ReadCursor{Gateway: gateway, Channel: channel, Message: message}
+		if slices.Contains(previous, next) {
+			return nil, false
+		}
+		sess.ReadCursors = withReadCursor(previous, next)
+		return func() {
+			if idx, ok := s.sessionIndexLocked(session); ok {
+				s.Sessions[idx].ReadCursors = previous
+			}
+		}, true
+	})
+	if missing != nil {
+		return false, missing
+	}
+	return recorded, err
+}
+
+func (s *State) setArchivedLocked(sess *Session, archived bool) error {
+	previousArchived, previousCursors := sess.Archived, sess.ReadCursors
+	sess.Archived = archived
+	if archived {
+		sess.ReadCursors = nil
+	}
+	return s.saveOrRevertLocked(func() {
+		sess.Archived = previousArchived
+		sess.ReadCursors = previousCursors
 	})
 }
 
 func (s Session) readsChannel(gateway, channel string) bool {
-	return channel != "" && slices.Contains(s.Gateways, gateway) && channel == s.pinnedChannel(gateway)
+	return !s.Archived && channel != "" && slices.Contains(s.Gateways, gateway) && channel == s.pinnedChannel(gateway)
 }
 
 func (s Session) pinnedChannel(gateway string) string {

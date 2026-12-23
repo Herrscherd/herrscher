@@ -25,7 +25,14 @@ func abandonedEvent(item queued) contracts.Event {
 	return contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text, TurnID: item.ev.TurnID}
 }
 
+func (d *sessionDriver) retireItem(ctx context.Context, item queued) {
+	if item.read == nil || d.closingForGood.Load() {
+		d.abandonItem(ctx, item)
+	}
+}
+
 func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
+	defer item.read.settle()
 	if item.ev.T != eventwire.EventInput {
 		return
 	}

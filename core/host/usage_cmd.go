@@ -324,12 +324,31 @@ func (s *usageSource) foot() contracts.Foot {
 }
 
 func (s *usageSource) daySpend(countSubscriptions bool) (float64, error) {
+	records, err := s.dayRecords()
+	return usage.CountedSpend(usage.ChargesOf(records), countSubscriptions).Cost, err
+}
+
+func (s *usageSource) dayRecords() ([]usage.Record, error) {
 	records, err := s.ledger.Records(usage.Range24h)
 	if s.prices != nil {
 		book := s.prices.Book()
 		book.Price(records)
 	}
-	return usage.CountedSpend(usage.ChargesOf(records), countSubscriptions).Cost, err
+	return records, err
+}
+
+func (s *usageSource) oldestDaySpend() (time.Time, bool) {
+	records, err := s.dayRecords()
+	if err != nil || len(records) == 0 {
+		return time.Time{}, false
+	}
+	oldest := records[0].Time
+	for index := 1; index < len(records); index++ {
+		if records[index].Time.Before(oldest) {
+			oldest = records[index].Time
+		}
+	}
+	return oldest, true
 }
 
 func (s *usageSource) priceCompactions(records []usage.Record) {

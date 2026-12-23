@@ -16,15 +16,19 @@ import (
 
 func (d *sessionDriver) pump(ctx context.Context) {
 	defer func() {
+		d.retryRemovals()
 		d.abandonDrained(ctx, d.queue.drain())
 	}()
 	if !d.startReader(ctx) {
 		return
 	}
+	d.flushDrops(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-d.drops.wakeup():
+			d.flushDrops(ctx)
 		case relay := <-d.relays:
 			if ctx.Err() != nil {
 				d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
@@ -32,12 +36,20 @@ func (d *sessionDriver) pump(ctx context.Context) {
 			}
 			d.relayEvent(ctx, relay)
 		case <-d.queue.wakeup():
-			item, ok := d.queue.take()
+			item, ok := d.nextQueued()
 			if ok && !d.handleQueued(ctx, item) {
-				d.abandonItem(ctx, item)
+				d.abandonUnstarted(ctx, item)
 				return
 			}
 		}
+	}
+}
+
+func (d *sessionDriver) flushDrops(ctx context.Context) {
+	drops := d.drops.take()
+	for index := range drops {
+		d.fanOut(ctx, d.discardNotice(drops[index]))
+		d.abandonItem(ctx, drops[index].item)
 	}
 }
 
@@ -58,8 +70,13 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		d.releaseTurn()
 		return true
 	}
+	if d.supersededResume(item) {
+		d.discard(item, msgTurnParkInterrupted, discardInterrupted)
+		d.releaseTurn()
+		return true
+	}
 	if d.abandonedByInterrupt(item) {
-		d.abandonItem(ctx, item)
+		d.abandonUnstarted(ctx, item)
 		d.releaseTurn()
 		return true
 	}
@@ -73,6 +90,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 	d.runTurn(ctx, event, guard)
 	d.activeTurnID = ""
 	d.pickTurnID = ""
+	d.closeTurn()
 	d.maybeAutoCompact(ctx)
 	d.releaseTurn()
 	return true
@@ -133,18 +151,20 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	}
 	if !d.accessKept() {
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgTurnMemberLeft, map[string]any{nameParam: d.name})})
-		d.abandonItem(ctx, item)
+		d.abandonUnstarted(ctx, item)
 		return event, tokenGuard{}, false
 	}
 	verdict := d.gate.Check(d.name)
 	if verdict.Reason != 0 {
-		d.emitPaused(ctx, verdict.Reason)
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgTurnBudgetRefused, map[string]any{reasonParam: d.hostText(pauseReasonLabel(verdict.Reason), nil)})})
-		d.abandonItem(ctx, item)
+		d.refuseTurn(ctx, item, verdict.Reason)
 		return event, tokenGuard{}, false
 	}
 	if outcome := d.awaitSignIns(ctx); outcome != signInReady {
-		d.abandonItem(ctx, item)
+		d.abandonUnstarted(ctx, item)
+		return event, tokenGuard{}, false
+	}
+	if !d.settleParked(item) {
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgTurnParkStoreFailed, nil)})
 		return event, tokenGuard{}, false
 	}
 	if event.TurnID == "" {
@@ -153,6 +173,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	event.SessionIncarnation = d.incarnation
 	event.Agent = d.agent
 	d.activeTurnID = event.TurnID
+	d.openTurn(time.Now().UTC())
 	if d.sink.TurnOpened != nil {
 		d.sink.TurnOpened(event.TurnID)
 	}

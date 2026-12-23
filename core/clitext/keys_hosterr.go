@@ -145,6 +145,8 @@ const (
 	HostFaultWorktreeSessionsRead         = "cli.host.fault.worktree_sessions_read"
 	HostFaultSeedTimeout                  = "cli.host.fault.seed_timeout"
 	HostFaultSeedArchivedSession          = "cli.host.fault.seed_archived_session"
+	HostFaultSeedRefusedBudget            = "cli.host.fault.seed_refused_budget"
+	HostFaultSeedAbandoned                = "cli.host.fault.seed_abandoned"
 	HostFaultNoBackendPlugin              = "cli.host.fault.no_backend_plugin"
 	HostFaultDefaultBackendUnset          = "cli.host.fault.default_backend_unset"
 	HostFaultHostNoneRegistered           = "cli.host.fault.host_none_registered"
@@ -341,6 +343,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultWorktreeSessionsRead:         nil,
 		HostFaultSeedTimeout:                  nil,
 		HostFaultSeedArchivedSession:          nil,
+		HostFaultSeedRefusedBudget:            nil,
+		HostFaultSeedAbandoned:                nil,
 		HostFaultNoBackendPlugin:              nil,
 		HostFaultDefaultBackendUnset:          nil,
 		HostFaultHostNoneRegistered:           nil,

@@ -48,7 +48,7 @@ func memoryRegistry(t *testing.T) *cli.Registry {
 
 func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.T) {
 	reg := memoryRegistry(t)
-	acme := contracts.Family(mustName(t, "acme"), contracts.RoleOperator, contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, noopRun))
+	acme := contracts.Family(mustName(t, "acme"), contracts.RoleOperator, contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
 	err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{memoryPluginOf(acme)})
 	if _, typed := errors.AsType[*pluginMemoryFamilyError](err); !typed {
 		t.Fatalf("err = %v, want a pluginMemoryFamilyError", err)
@@ -60,7 +60,7 @@ func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.
 
 func TestAPluginLeafInAnOpenFamilyIsAdmittedAndMounted(t *testing.T) {
 	reg := memoryRegistry(t)
-	probe := contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun))
+	probe := contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
 	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{memoryPluginOf(probe)}); err != nil {
 		t.Fatalf("a leaf in the open memory family was refused: %v", err)
 	}
@@ -71,11 +71,11 @@ func TestAPluginLeafInAnOpenFamilyIsAdmittedAndMounted(t *testing.T) {
 
 func TestAPluginFamilyClaimingAClosedNativeFamilyIsRefusedWithATypedError(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closed := contracts.Family(mustName(t, "closed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun))
+	closed := contracts.Family(mustName(t, "closed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
 	if err := reg.Mount(contracts.Native(), closed); err != nil {
 		t.Fatalf("mount native: %v", err)
 	}
-	plugin := contracts.Family(mustName(t, "closed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "extra"), contracts.EffectRead, noopRun))
+	plugin := contracts.Family(mustName(t, "closed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "extra"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
 	err := mountContributedFamilies(newHostMessages(), reg, []ContributedFamily{{Kind: "closed", Node: plugin}})
 	if _, typed := errors.AsType[*pluginKindReservedError](err); !typed {
 		t.Fatalf("err = %v, want a pluginKindReservedError", err)
@@ -90,7 +90,7 @@ func TestAPluginWhoseFactoryFailsIsDroppedAloneWithARefusal(t *testing.T) {
 	broken := memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) {
 		return nil, errors.New("factory failed")
 	})
-	healthy := memoryPluginOf(contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun)))
+	healthy := memoryPluginOf(contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection)))
 	err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{broken, healthy})
 	if _, typed := errors.AsType[*pluginRefusedError](err); !typed {
 		t.Fatalf("err = %v, want a pluginRefusedError", err)
@@ -106,7 +106,7 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 		if lend == nil {
 			return nil, errors.New("the factory received no lender")
 		}
-		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun))}, nil
+		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))}, nil
 	})
 	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{plugin}); err != nil {
 		t.Fatalf("the factory did not mount its family: %v", err)
@@ -175,11 +175,12 @@ func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
 	}
 }
 
-func TestAMemoryLeafWithoutAccessIsRefusedToASession(t *testing.T) {
+func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	h := memoryKindHub(t, st, pluginReadLeaf(t, "probe"))
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
-		t.Fatal("a memory leaf without an Access ran for a session")
+	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
+	h := memoryKindHub(t, st, sync)
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "sync"}); err == nil {
+		t.Fatal("a memory admin leaf ran for a session")
 	}
 }
 
@@ -209,7 +210,7 @@ func (g failingCommandsGateway) Commands() ([]contracts.Command, error) {
 
 func pluginReadLeaf(t *testing.T, name string) contracts.Command {
 	t.Helper()
-	return contracts.Leaf(mustName(t, name), contracts.EffectRead, keyedRun)
+	return contracts.Leaf(mustName(t, name), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
 }
 
 func TestAGatewayWhoseCommandsFailIsRefusedAloneAndTheOthersStillCollect(t *testing.T) {
@@ -248,7 +249,7 @@ func TestAGatewayCommandsMountAsOneFamilyNamedByItsKindUnderThePluginRoot(t *tes
 
 func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
 	channel := mustName(t, "channel")
-	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, keyedRun)
+	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
 	post := contracts.Leaf(mustName(t, "post"), contracts.EffectRead, keyedRun).Access(contracts.ResourceFolder)
 	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Command{contracts.Group(channel, read, post)}}
 	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
@@ -268,11 +269,21 @@ func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
 			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)
 		}
 	}
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"alpha", "channel", "read"}); err == nil {
-		t.Fatal("a steward ran a gateway verb that declares no access")
+}
+
+func TestAGatewayVerbWithoutAccessCannotBeMounted(t *testing.T) {
+	channel := mustName(t, "channel")
+	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, keyedRun)
+	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Command{contracts.Group(channel, read)}}
+	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
+	if err != nil {
+		t.Fatalf("collect: %v", err)
 	}
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "agent"), []string{"alpha", "channel", "read"}); err == nil {
-		t.Fatal("an agent ran a gateway verb that declares no access")
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, family := range families {
+		if err := reg.Mount(contracts.PluginRoot(), family.Node); !errors.Is(err, contracts.ErrPluginAccess) {
+			t.Fatalf("mount = %v, want ErrPluginAccess", err)
+		}
 	}
 }
 

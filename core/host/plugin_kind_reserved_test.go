@@ -19,7 +19,7 @@ func pluginKindFamily(t *testing.T, kind string) ContributedFamily {
 	t.Helper()
 	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("ok"), nil
-	})
+	}).Access(contracts.ResourceConnection)
 	return ContributedFamily{Kind: kind, Node: contracts.Family(mustName(t, kind), contracts.RoleOperator, read)}
 }
 

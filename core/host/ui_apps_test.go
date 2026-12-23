@@ -500,7 +500,7 @@ func TestUIAppsBindOnlyToVerbsOpenToEveryInterfaceInTheRegistry(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), sessionList); err != nil {
 		t.Fatal(err)
 	}
-	albumCount := contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop))
+	albumCount := contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop).Access(contracts.ResourceConnection))
 	if err := reg.Mount(contracts.PluginRoot(), albumCount); err != nil {
 		t.Fatal(err)
 	}

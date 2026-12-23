@@ -10,7 +10,7 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.8.0
 	github.com/Herrscherd/herrscher-claude-backend v0.28.0
 	github.com/Herrscherd/herrscher-codex-backend v0.16.0
-	github.com/Herrscherd/herrscher-contracts v0.127.1-0.20261223205746-997d100d1e08
+	github.com/Herrscherd/herrscher-contracts v0.127.1-0.20261223221738-54a6ce62a03b
 	github.com/Herrscherd/herrscher-cursor-backend v0.12.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.53.0
 	github.com/Herrscherd/herrscher-github-forge v0.18.0

@@ -9,7 +9,7 @@ import (
 )
 
 func TestEveryApprovalRiskIsAWordTheProtocolCarries(t *testing.T) {
-	risks := []approval.Risk{approval.RiskLow, approval.RiskMedium, approval.RiskHigh}
+	risks := approval.Risks()
 	if len(risks) != len(protocol.ApprovalRisks()) {
 		t.Fatalf("the daemon has %d risks, the protocol names %v", len(risks), protocol.ApprovalRisks())
 	}

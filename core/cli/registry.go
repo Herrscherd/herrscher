@@ -150,9 +150,10 @@ func redactShown(declared contracts.Shown, value string) string {
 		return redactCredentials(value)
 	case contracts.ShownCommand:
 		return RedactCommand(value)
-	default:
+	case contracts.ShownPlain:
 		return value
 	}
+	return value
 }
 
 func redactPositional(shown map[string]contracts.Shown, token string, redact bool) string {

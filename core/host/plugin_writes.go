@@ -66,11 +66,13 @@ func asksPluginWrites(policy pluginWrites, contributed func(family string) bool,
 	}
 }
 
-var pluginWriteRule = authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
+func pluginWriteRule() authz.Rule {
+	return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
+}
 
 func withPluginWrites(verb authz.Verb, asks askPluginWrites) authz.Verb {
 	if !verb.Rule.Mounted && asks(verb.Path) {
-		verb.Rule = pluginWriteRule
+		verb.Rule = pluginWriteRule()
 	}
 	return verb
 }

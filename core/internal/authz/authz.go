@@ -481,6 +481,7 @@ func ownerOverridesPerson(holder Holder, verb string) bool {
 	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
 }
 
+// PersonVisibleInList tells whether a person may see the entry of another person in a list.
 func PersonVisibleInList(holder Holder, caller, owner string) bool {
 	if caller == "" || owner == "" || owner == caller {
 		return true
@@ -496,6 +497,7 @@ func isOwnerListingVerb(verb string) bool {
 	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
 }
 
+// ListPRInboxVerb and ListApprovalsVerb are the list verbs whose owner view stays open to the owner.
 const (
 	ListPRInboxVerb   = "session pr inbox"
 	ListApprovalsVerb = "approve list"

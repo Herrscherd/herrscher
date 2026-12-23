@@ -18,6 +18,10 @@ type recordingDispatcher struct {
 	fail  map[string]error
 }
 
+func (r *recordingDispatcher) WantsJSON([]string) bool {
+	return false
+}
+
 func (r *recordingDispatcher) Dispatch(_ context.Context, argv []string) (contracts.Result, error) {
 	r.seen = append(r.seen, append([]string(nil), argv...))
 	key := strings.Join(argv[:2], " ")

@@ -23,7 +23,7 @@ func vaultLeaves() []vaultLeafCall {
 		{path: []string{nsVault, "rm"}, args: []string{nsVault, "rm", "--name", "arbor-main"}, writes: true},
 		{path: []string{nsVault, "rotate"}, args: []string{nsVault, "rotate"}, writes: true},
 		{path: []string{nsVault, "list"}, args: []string{nsVault, "list"}},
-		{path: []string{nsVault, verbExport}, args: []string{nsVault, verbExport, "--to", classicRecipient}, writes: true},
+		{path: []string{nsVault, VaultVerbExport}, args: []string{nsVault, VaultVerbExport, "--to", classicRecipient}, writes: true},
 	}
 }
 

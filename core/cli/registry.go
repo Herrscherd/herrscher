@@ -6,6 +6,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -34,15 +36,12 @@ var (
 
 // Registry holds the commands a process can run, keyed by their verb path.
 type Registry struct {
-	cmds        []contracts.Cmd
-	tree        contracts.Tree
-	runners     map[string]Runner
-	helpParams  map[clitext.Key]clitext.Params
-	messages    *clitext.Messages
-	secrets     map[string]map[string]bool
-	credentials map[string]map[string]bool
-	commands    map[string]map[string]bool
-	catalogs    map[string]bool
+	cmds       []contracts.Cmd
+	tree       contracts.Tree
+	runners    map[string]Runner
+	helpParams map[clitext.Key]clitext.Params
+	messages   *clitext.Messages
+	catalogs   map[string]bool
 }
 
 // Contributed reports whether the command at path is a leaf mounted from a plugin.
@@ -62,29 +61,9 @@ func strictPrefix(prefix, path []string) bool {
 // RedactedValue stands in for a value that a rendering must not show.
 const RedactedValue = "…"
 
-// MarkSecret declares the params of the command at path whose values a rendering must never show.
-func (r *Registry) MarkSecret(path []string, names ...string) {
-	r.secrets = markParams(r.secrets, path, names)
-}
-
-func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
-	if table == nil {
-		table = make(map[string]map[string]bool)
-	}
-	marked := table[key(path)]
-	if marked == nil {
-		marked = make(map[string]bool)
-		table[key(path)] = marked
-	}
-	for _, name := range names {
-		marked[name] = true
-	}
-	return table
-}
-
 // Secretive reports whether the command at path declares a secret or a URL param whose credentials are hidden.
 func (r *Registry) Secretive(path []string) bool {
-	return len(r.secrets[key(path)]) > 0 || len(r.credentials[key(path)]) > 0
+	return secretiveShown(r.shownParams(path))
 }
 
 // Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
@@ -100,10 +79,33 @@ func (r *Registry) Masks(path []string, input contracts.Input) bool {
 	return !slices.Equal(r.argv(path, input, false), r.argv(path, input, true))
 }
 
+func (r *Registry) shownParams(path []string) map[string]contracts.Shown {
+	leaf, rest, ok := r.tree.Lookup(path)
+	if !ok || len(rest) > 0 {
+		return nil
+	}
+	shown := make(map[string]contracts.Shown)
+	for _, param := range leaf.Facts().Params {
+		shown[param.Name] = param.Shown
+	}
+	return shown
+}
+
+func secretiveShown(shown map[string]contracts.Shown) bool {
+	return hasShown(shown, contracts.ShownSecret) || hasShown(shown, contracts.ShownCredentialURL)
+}
+
+func hasShown(shown map[string]contracts.Shown, kind contracts.Shown) bool {
+	for _, declared := range shown {
+		if declared == kind {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Registry) argv(path []string, input contracts.Input, redact bool) []string {
-	marked := r.secrets[key(path)]
-	credentials := r.credentials[key(path)]
-	commands := r.commands[key(path)]
+	shown := r.shownParams(path)
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
 	for name := range input.Args {
@@ -112,30 +114,38 @@ func (r *Registry) argv(path []string, input contracts.Input, redact bool) []str
 	sort.Strings(names)
 	for _, name := range names {
 		value := input.Args[name]
-		switch {
-		case !redact:
-		case marked[name]:
-			value = RedactedValue
-		case credentials[name]:
-			value = redactCredentials(value)
-		case commands[name]:
-			value = RedactCommand(value)
+		if redact {
+			value = redactShown(shown[name], value)
 		}
 		tokens = append(tokens, "--"+name, value)
 	}
 	for _, token := range input.Rest {
-		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token, redact))
+		tokens = append(tokens, redactPositional(shown, token, redact))
 	}
 	return tokens
 }
 
-func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string, redact bool) string {
+func redactShown(declared contracts.Shown, value string) string {
+	switch declared {
+	case contracts.ShownSecret:
+		return RedactedValue
+	case contracts.ShownCredentialURL:
+		return redactCredentials(value)
+	case contracts.ShownCommand:
+		return RedactCommand(value)
+	case contracts.ShownPlain:
+		return value
+	}
+	return value
+}
+
+func redactPositional(shown map[string]contracts.Shown, token string, redact bool) string {
 	switch {
 	case !redact:
 		return token
-	case hasCredentialURL && isURL(token):
+	case hasShown(shown, contracts.ShownCredentialURL) && isURL(token):
 		return redactCredentials(token)
-	case r.Secretive(path):
+	case secretiveShown(shown):
 		return RedactedValue
 	default:
 		return redactKnownTokens(redactCredentials(token))
@@ -145,6 +155,23 @@ func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token 
 // NewRegistry returns an empty Registry whose usage errors and help texts render through messages.
 func NewRegistry(messages *clitext.Messages) *Registry {
 	return &Registry{messages: messages}
+}
+
+// ParseNode resolves args against the family or leaf node, as a registry would, and parses the arguments that follow the
+// longest declared path. It mounts nothing in any registry and touches no state. It returns the resolved path, or the
+// usage error a registry would report for an unknown command.
+func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []string) ([]string, contracts.Input, error) {
+	var tree contracts.Tree
+	if err := tree.Insert(contracts.Native(), node); err != nil {
+		return nil, contracts.Input{}, err
+	}
+	leaf, rest, ok := tree.Lookup(args)
+	if !ok {
+		return nil, contracts.Input{}, usageFailure(messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
+	}
+	facts := leaf.Facts()
+	input, err := NewRegistry(messages).parse(contracts.Cmd{Path: facts.Path, Params: facts.Params}, rest)
+	return facts.Path, input, err
 }
 
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
@@ -178,24 +205,7 @@ func (r *Registry) MountAll(root contracts.Root, nodes []contracts.TreeNode, adm
 		}
 	}
 	r.tree = candidate
-	r.markShown(candidate.Specs())
 	return nil
-}
-
-func (r *Registry) markShown(specs []contracts.Spec) {
-	for _, spec := range specs {
-		for _, param := range spec.Params {
-			switch param.Shown {
-			case contracts.ShownSecret:
-				r.secrets = markParams(r.secrets, spec.Path, []string{param.Name})
-			case contracts.ShownCredentialURL:
-				r.credentials = markParams(r.credentials, spec.Path, []string{param.Name})
-			case contracts.ShownCommand:
-				r.commands = markParams(r.commands, spec.Path, []string{param.Name})
-			case contracts.ShownPlain:
-			}
-		}
-	}
 }
 
 func (r *Registry) registeredOverlap(path []string) ([]string, bool) {
@@ -309,30 +319,57 @@ func (r *Registry) runnerAt(path []string) Runner {
 	}
 }
 
-// Text renders result in lang: its notice when it has one, otherwise its data.
-func Text(result contracts.Result, lang i18n.Language) (string, error) {
-	lang = orEnglish(lang)
-	notice, ok := result.Notice()
-	if ok {
-		return contracts.NewRenderer().Render(lang, notice)
-	}
-	data := result.Data()
-	if data == nil {
-		return "", nil
-	}
-	if text, isText := data.(string); isText {
-		return text, nil
-	}
-	return fmt.Sprint(data), nil
+// TextRenderer is a data value that knows its text form. It receives the messages and the language it needs to translate its own labels.
+type TextRenderer interface {
+	RenderText(messages *clitext.Messages, lang i18n.Language) (string, error)
 }
 
-// Render returns the text of a command outcome in lang: the error rendered in lang when it failed,
-// otherwise the result rendered by Text.
-func Render(messages *clitext.Messages, res contracts.Result, err error, lang i18n.Language) (string, error) {
+var errNotTextual = errors.New("cli.data-not-textual")
+
+const flagJSON = "--json"
+
+// WantsJSON reports whether an argv asks for the JSON form of its result, as the parser reads it: a --json token that
+// a flag takes as its value does not count.
+func (r *Registry) WantsJSON(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
+	}
+	input, err := r.parse(cmd, rest)
+	return err == nil && input.JSON
+}
+
+// Render is the single point that chooses the format of a command outcome.
+func Render(messages *clitext.Messages, res contracts.Result, err error, asJSON bool, lang i18n.Language) (string, error) {
 	if err != nil {
 		return "", Localize(messages, err, lang)
 	}
-	return Text(res, lang)
+	if text, ok := res.Rendered(); ok {
+		return text, nil
+	}
+	lang = orEnglish(lang)
+	if notice, ok := res.Notice(); ok {
+		return contracts.NewRenderer().Render(lang, notice)
+	}
+	return renderData(messages, res.Data(), asJSON, lang)
+}
+
+func renderData(messages *clitext.Messages, data any, asJSON bool, lang i18n.Language) (string, error) {
+	switch value := data.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return value, nil
+	}
+	if asJSON {
+		encoded, err := json.Marshal(data)
+		return string(encoded), err
+	}
+	renderer, ok := data.(TextRenderer)
+	if !ok {
+		return "", fmt.Errorf("%w: %T", errNotTextual, data)
+	}
+	return renderer.RenderText(messages, lang)
 }
 
 func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
@@ -457,6 +494,18 @@ func FlagArg(name, value string) []string {
 	return []string{"--" + name, value}
 }
 
+// BareSwitches writes every bare --name of names as --name=true, so that the token that follows a switch stays a
+// positional instead of becoming its value.
+func BareSwitches(args []string, names ...string) []string {
+	explicit := slices.Clone(args)
+	for index, token := range explicit {
+		if name, ok := strings.CutPrefix(token, "--"); ok && slices.Contains(names, name) {
+			explicit[index] = token + "=true"
+		}
+	}
+	return explicit
+}
+
 func isParam(c contracts.Cmd, name string) (contracts.Param, bool) {
 	for _, param := range c.Params {
 		if param.Name == name {
@@ -480,7 +529,20 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 	if err != nil {
 		return input, err
 	}
+	r.bindSessionOperand(cmd.Path, &input)
 	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+}
+
+func (r *Registry) bindSessionOperand(path []string, input *contracts.Input) {
+	leaf, rest, ok := r.tree.Lookup(path)
+	if !ok || len(rest) > 0 || len(input.Rest) == 0 {
+		return
+	}
+	name := leaf.Facts().SessionParam
+	if name == "" || input.Args[name] != "" {
+		return
+	}
+	input.Args[name] = input.Rest[0]
 }
 
 func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
@@ -489,7 +551,7 @@ func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Inpu
 	for index := 0; index < len(rest); index++ {
 		tok := rest[index]
 		switch {
-		case tok == "--json":
+		case tok == flagJSON:
 			input.JSON = true
 		case !strings.HasPrefix(tok, "--"):
 			input.Rest = append(input.Rest, tok)
@@ -588,7 +650,12 @@ func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 func (r *Registry) treeTools() map[string]bool {
 	tools := make(map[string]bool)
 	for _, spec := range r.tree.Specs() {
-		if spec.Tool {
+		leaf, rest, ok := r.tree.Lookup(spec.Path)
+		if !ok || len(rest) > 0 {
+			continue
+		}
+		facts := leaf.Facts()
+		if facts.Tool || facts.Core {
 			tools[key(spec.Path)] = true
 		}
 	}
@@ -696,19 +763,6 @@ func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts
 	return r.helpText(translator, cmd.Path, cmd.Help)
 }
 
-func (r *Registry) shown(path []string, name string) contracts.Shown {
-	switch command := key(path); {
-	case r.secrets[command][name]:
-		return contracts.ShownSecret
-	case r.credentials[command][name]:
-		return contracts.ShownCredentialURL
-	case r.commands[command][name]:
-		return contracts.ShownCommand
-	default:
-		return contracts.ShownPlain
-	}
-}
-
 func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.SpecParam, error) {
 	if len(cmd.Params) == 0 {
 		return nil, nil
@@ -720,7 +774,7 @@ func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts
 		if err != nil {
 			failures = append(failures, fmt.Errorf("param %q: %w", param.Name, err))
 		}
-		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: r.shown(cmd.Path, param.Name)})
+		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: param.Shown})
 	}
 	return out, errors.Join(failures...)
 }
@@ -846,18 +900,7 @@ func renderNoticeText(messages *clitext.Messages, notice contracts.Notice, keptB
 	return text + "\n" + kept, nil
 }
 
-// Handler adapts a text handler to the Result form a command runs.
-func Handler(handle func(context.Context, contracts.Input) (string, error)) func(context.Context, contracts.Input) (contracts.Result, error) {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return Data(handle(ctx, input))
-	}
-}
-
 // Plain renders res or err as the English text a text-only caller expects.
 func Plain(res contracts.Result, err error) (string, error) {
-	messages := clitext.NewMessages()
-	if err != nil {
-		return "", Localize(messages, err, i18n.English)
-	}
-	return Text(res, i18n.English)
+	return Render(clitext.NewMessages(), res, err, false, i18n.English)
 }

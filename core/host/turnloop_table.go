@@ -31,6 +31,8 @@ type sessionTable struct {
 	onRegister    func(name string)
 	m             map[string]*sessionDriver
 	watchers      map[string]*sessionDriver
+	claimed       map[string]bool
+	starting      map[string]bool
 	messages      *hostMessages
 	cliMessages   *clitext.Messages
 	checkpoints   checkpoint.Store
@@ -143,6 +145,10 @@ func (t *sessionTable) lookup(name string) *sessionDriver {
 	return t.m[name]
 }
 
+func (t *sessionTable) runLoopHeld(name string) bool {
+	return t.lookup(name) != nil
+}
+
 func (t *sessionTable) observe(name string, driver *sessionDriver) {
 	if t == nil {
 		return
@@ -209,14 +215,56 @@ func (t *sessionTable) pick(session, value string) bool {
 }
 
 func (t *sessionTable) claimTurnSlot(session string) (func(), bool) {
-	driver := t.lookup(session)
-	if driver == nil {
-		return func() {}, true
-	}
-	if !driver.claimTurn() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.claimed[session] || t.starting[session] {
 		return nil, false
 	}
-	return driver.releaseClaim, true
+	driver := t.m[session]
+	if driver != nil && !driver.claimTurn() {
+		return nil, false
+	}
+	t.claimed = setFlag(t.claimed, session, true)
+	return func() {
+		if driver != nil {
+			driver.releaseClaim()
+		}
+		t.clearClaim(session)
+	}, true
+}
+
+func (t *sessionTable) beginStart(session string) (func(), bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.claimed[session] || t.starting[session] {
+		return nil, false
+	}
+	t.starting = setFlag(t.starting, session, true)
+	return func() { t.clearStart(session) }, true
+}
+
+func (t *sessionTable) clearClaim(session string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.claimed = setFlag(t.claimed, session, false)
+}
+
+func (t *sessionTable) clearStart(session string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.starting = setFlag(t.starting, session, false)
+}
+
+func setFlag(flags map[string]bool, session string, held bool) map[string]bool {
+	if !held {
+		delete(flags, session)
+		return flags
+	}
+	if flags == nil {
+		flags = make(map[string]bool)
+	}
+	flags[session] = true
+	return flags
 }
 
 func (t *sessionTable) Interrupt(session string) bool {

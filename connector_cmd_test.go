@@ -18,19 +18,31 @@ import (
 func TestAConnectorAddReadsTheDefaultFlag(t *testing.T) {
 	fake := connectorstest.New(t, "drive")
 	args := []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--default"}
-	request, err := parseConnectorAdd(testMessages(), i18n.English, fake.Connector(), args)
+	request, err := connectorAddFromArgs(testMessages(), i18n.English, fake.Connector(), args)
 	if err != nil {
-		t.Fatalf("parseConnectorAdd: %v", err)
+		t.Fatalf("connectorAddFromArgs: %v", err)
 	}
 	if !request.makeDefault {
 		t.Fatal("an add with --default must ask for the default connection")
 	}
-	plain, err := parseConnectorAdd(testMessages(), i18n.English, fake.Connector(), args[:len(args)-1])
+	plain, err := connectorAddFromArgs(testMessages(), i18n.English, fake.Connector(), args[:len(args)-1])
 	if err != nil {
-		t.Fatalf("parseConnectorAdd without --default: %v", err)
+		t.Fatalf("connectorAddFromArgs without --default: %v", err)
 	}
 	if plain.makeDefault {
 		t.Fatal("an add without --default must not ask for the default connection")
+	}
+}
+
+func TestAConnectorAddKeepsTheNameThatFollowsTheDefaultFlag(t *testing.T) {
+	fake := connectorstest.New(t, "drive")
+	args := []string{"--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--default", "pd"}
+	request, err := connectorAddFromArgs(testMessages(), i18n.English, fake.Connector(), args)
+	if err != nil {
+		t.Fatalf("connectorAddFromArgs: %v", err)
+	}
+	if !request.makeDefault || request.name.String() != "pd" {
+		t.Fatalf("request = %+v, want pd as the default connection", request)
 	}
 }
 

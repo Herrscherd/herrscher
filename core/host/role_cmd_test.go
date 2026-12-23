@@ -21,7 +21,7 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st, reg: reg, classOf: noConnectorVerbs}); err != nil {
+	if err := mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st, reg: reg, asks: noPluginWrites}); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
@@ -29,14 +29,14 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 
 func TestTheFirstGrantWarnsThatEveryoneElseBecomesAViewer(t *testing.T) {
 	reg, _ := roleRegistry(t)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}))
+	out, err := dispatchText(context.Background(), reg, []string{"role", "grant", "--principal", "chat:1", "--role", "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "viewer") {
 		t.Fatalf("the first grant said %q, which does not warn about the cliff", out)
 	}
-	out, err = cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"}))
+	out, err = dispatchText(context.Background(), reg, []string{"role", "grant", "--principal", "chat:2", "--role", "operator"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestGrantStoresTheLabelAndListShowsIt(t *testing.T) {
 	if got := st.RoleAssignments()["chat:1"].Label; got != "ada" {
 		t.Fatalf("label = %q, want ada", got)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "list"}))
+	out, err := dispatchText(context.Background(), reg, []string{"role", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestGrantStoresTheLabelAndListShowsIt(t *testing.T) {
 
 func TestListSaysWhenNothingIsAssigned(t *testing.T) {
 	reg, _ := roleRegistry(t)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "list"}))
+	out, err := dispatchText(context.Background(), reg, []string{"role", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,13 +187,13 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 			t.Fatal(err)
 		}
 		reg := cli.NewRegistry(clitext.NewMessages())
-		if err = mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(tc.lang), store: st, reg: reg, classOf: noConnectorVerbs}); err != nil {
+		if err = mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(tc.lang), store: st, reg: reg, asks: noPluginWrites}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}); err != nil {
 			t.Fatal(err)
 		}
-		out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"}))
+		out, err := dispatchText(context.Background(), reg, []string{"role", "grant", "--principal", "chat:2", "--role", "operator"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -212,7 +212,7 @@ func TestShowRunsThroughTheLocalRegistry(t *testing.T) {
 	if _, err = reg.Dispatch(t.Context(), []string{"role", "grant", "--principal", "chat:1", "--role", "viewer"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"role", "show", "--principal", "chat:1"}))
+	out, err := dispatchText(t.Context(), reg, []string{"role", "show", "--principal", "chat:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

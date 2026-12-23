@@ -37,7 +37,7 @@ func runSessionPush(t *testing.T, st *state.State) (sessionPushView, error) {
 	if err != nil {
 		return sessionPushView{}, err
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, true)
 	if err != nil {
 		t.Fatal(err)
 	}

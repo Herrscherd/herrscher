@@ -57,15 +57,21 @@ func control(session, kind, value string) host.DaemonEvent {
 }
 
 func TestParseWatchArgs(t *testing.T) {
-	opts, unknown := parseWatchArgs([]string{"--name", "a", "--since=12", "--json"})
-	if unknown != "" || opts.name != "a" || opts.since == nil || *opts.since != "12" || !opts.asJSON {
-		t.Fatalf("opts = %+v, unknown %q", opts, unknown)
+	opts, input := parseWatch(t, "--name", "a", "--since=12", "--json")
+	if len(input.Rest) != 0 || opts.name != "a" || opts.since == nil || *opts.since != "12" || !opts.asJSON {
+		t.Fatalf("opts = %+v, rest %q", opts, input.Rest)
 	}
-	if opts, unknown := parseWatchArgs([]string{"a"}); unknown != "" || opts.name != "a" {
-		t.Fatalf("a bare name = %+v, unknown %q", opts, unknown)
+	if opts, input := parseWatch(t, "a"); len(input.Rest) != 0 || opts.name != "a" {
+		t.Fatalf("a bare name = %+v, rest %q", opts, input.Rest)
 	}
-	for _, args := range [][]string{{"--name"}, {"--deep"}, {"a", "b"}} {
-		if _, unknown := parseWatchArgs(args); unknown == "" {
+	for _, args := range [][]string{{"--json", "a"}, {"--history", "3", "a"}, {"--since=12", "a", "--json"}} {
+		if opts, input := parseWatch(t, args...); len(input.Rest) != 0 || opts.name != "a" {
+			t.Fatalf("%q = %+v, rest %q, want the name a wherever it is written", args, opts, input.Rest)
+		}
+	}
+	for _, args := range [][]string{{"--name"}, {"--deep"}, {"a", "b"}, {"--json", "a", "b"}, {"a", "--since"}} {
+		input, err := host.ParseSessionFollow(clitext.NewMessages(), args)
+		if err == nil && len(input.Rest) == 0 {
 			t.Fatalf("%v must be refused", args)
 		}
 	}

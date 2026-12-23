@@ -24,7 +24,7 @@ func runEnvVerb(t *testing.T, path, verb string, args map[string]string) (string
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		t.Fatalf("env %s replied %T, want a string", verb, result.Data())
 	}

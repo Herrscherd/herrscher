@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	argHistory         = "--history"
-	argSinceTurn       = "--since-turn"
 	sessionHistoryVerb = "history"
 	watchLineHistory   = "history"
 )
@@ -135,7 +133,7 @@ func fetchTurns(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return nil, err
 	}
 	res, dispatchErr := reg.Dispatch(host.WithLocalOperator(ctx), []string{verbSession, sessionHistoryVerb, argName, name, argJSON})
-	payload, err := cli.Render(messages, res, dispatchErr, langs.Client)
+	payload, err := cli.Render(messages, res, dispatchErr, true, langs.Client)
 	if err != nil {
 		return nil, err
 	}

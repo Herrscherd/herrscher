@@ -98,7 +98,7 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 		t.Fatalf("memory search returned %q, want the key %q", found, key)
 	}
 
-	located, err := locateMemoryNode(ctx, first, contracts.Input{Args: map[string]string{"key": gotKey}})
+	located, err := renderedText(locateMemoryNode(ctx, first, contracts.Input{Args: map[string]string{"key": gotKey}}))
 	if err != nil {
 		t.Fatal(err)
 	}

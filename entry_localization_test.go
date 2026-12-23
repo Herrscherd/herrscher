@@ -74,7 +74,7 @@ func TestARegistryVerbAnswersInTheClientLanguage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			text, err := cli.Text(answer, lang)
+			text, err := cli.Render(clitext.NewMessages(), answer, nil, false, lang)
 			if err != nil || !strings.Contains(text, fragment) {
 				t.Fatalf("models list = %q (%v), want %q", text, err, fragment)
 			}

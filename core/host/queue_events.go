@@ -21,7 +21,7 @@ func (d *sessionDriver) abandonDrained(ctx context.Context, drained []*pendingIn
 			d.unclaimParked(entry.item.parkID)
 			continue
 		}
-		d.abandonItem(ctx, entry.item)
+		d.retireItem(ctx, entry.item)
 	}
 }
 
@@ -29,7 +29,21 @@ func abandonedEvent(item queued) contracts.Event {
 	return contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text, TurnID: item.ev.TurnID}
 }
 
+func (d *sessionDriver) retireItem(ctx context.Context, item queued) {
+	if item.read == nil || d.closingForGood.Load() {
+		d.abandonItem(ctx, item)
+	}
+}
+
+func (d *sessionDriver) retireUnstarted(ctx context.Context, item queued) {
+	if item.read != nil && !d.closingForGood.Load() {
+		return
+	}
+	d.abandonUnstarted(ctx, item)
+}
+
 func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
+	defer item.read.settle()
 	if item.ev.T != eventwire.EventInput {
 		return
 	}

@@ -1,13 +1,18 @@
 package host
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -50,7 +55,7 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 }
 
 func listKeyHintJSON(ctx context.Context, fx tokenFixture) (string, error) {
-	return listConnections(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, true)
+	return listConnectionsRendered(ctx, newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, true)
 }
 
 func TestConnectionListJSONCarriesAKeyHintNotTheKey(t *testing.T) {
@@ -160,6 +165,34 @@ func TestConnectionListAnswersWhenTheVaultCannotBeRead(t *testing.T) {
 	}
 	if strings.Contains(out, "keyHint") || strings.Contains(out, keyHintSecret) {
 		t.Fatalf("connection list --json carries a hint or the key after a vault failure: %s", out)
+	}
+}
+
+func TestConnectionListTextDoesNotOpenTheVault(t *testing.T) {
+	fx := keyHintFixture(t, state.LocalPersonID)
+	if err := os.WriteFile(vault.FilePath(fx.tokens.dir), []byte("not a vault"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	family := connectionFamily{messages: newHostMessages(), store: fx.store, catalog: fx.catalog}
+	text, err := family.listRun(WithLocalOperator(t.Context()), contracts.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Render(clitext.NewMessages(), text, nil, false, i18n.English); err != nil {
+		t.Fatal(err)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("connection list in text read the vault: %s", logs.String())
+	}
+	if _, err := family.listRun(WithLocalOperator(t.Context()), contracts.Input{JSON: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "vault cannot be read") {
+		t.Fatalf("connection list --json did not read the vault: %q", logs.String())
 	}
 }
 

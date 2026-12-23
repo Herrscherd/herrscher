@@ -7,10 +7,13 @@ import (
 // Host failure keys name the catalog texts of the sentinels the host returns.
 const (
 	HostFaultConversationAccount          = "cli.host.fault.conversation_account"
-	HostFaultConversationRemote           = "cli.host.fault.conversation_remote"
+	HostFaultRemoteProfileAbsent          = "cli.host.fault.remote_profile_absent"
+	HostFaultRemoteAccount                = "cli.host.fault.remote_account"
 	HostFaultSessionTurn                  = "cli.host.fault.session_turn"
 	HostFaultBackendCLIMissing            = "cli.host.fault.backend_cli_missing"
 	HostFaultAccountSavedRestart          = "cli.host.fault.account_saved_restart"
+	HostFaultAccountChanged               = "cli.host.fault.account_changed"
+	HostFaultAccountBadValue              = "cli.host.fault.account_bad_value"
 	HostFaultSwitchSameRuntime            = "cli.host.fault.switch_same_runtime"
 	HostFaultVendorNotInstalled           = "cli.host.fault.vendor_not_installed"
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
@@ -52,6 +55,7 @@ const (
 	HostFaultVaultExportTooLarge          = "cli.host.fault.vault_export_too_large"
 	HostFaultVaultExportWrite             = "cli.host.fault.vault_export_write"
 	HostFaultVaultExportExists            = "cli.host.fault.vault_export_exists"
+	HostFaultVaultExportOut               = "cli.host.fault.vault_export_out"
 	HostFaultCheckpointNumber             = "cli.host.fault.checkpoint_number"
 	HostFaultNotCheckpointable            = "cli.host.fault.not_checkpointable"
 	HostFaultForkNoWorktree               = "cli.host.fault.fork_no_worktree"
@@ -200,10 +204,13 @@ func HostErrorParams() map[Key][]string {
 func hostErrKeys() map[Key][]string {
 	return map[Key][]string{
 		HostFaultConversationAccount:          nil,
-		HostFaultConversationRemote:           nil,
+		HostFaultRemoteProfileAbsent:          nil,
+		HostFaultRemoteAccount:                nil,
 		HostFaultSessionTurn:                  nil,
 		HostFaultBackendCLIMissing:            nil,
 		HostFaultAccountSavedRestart:          nil,
+		HostFaultAccountChanged:               nil,
+		HostFaultAccountBadValue:              nil,
 		HostFaultSwitchSameRuntime:            nil,
 		HostFaultVendorNotInstalled:           nil,
 		HostFaultConversationFork:             nil,
@@ -245,6 +252,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultVaultExportTooLarge:          nil,
 		HostFaultVaultExportWrite:             nil,
 		HostFaultVaultExportExists:            nil,
+		HostFaultVaultExportOut:               nil,
 		HostFaultCheckpointNumber:             nil,
 		HostFaultNotCheckpointable:            nil,
 		HostFaultForkNoWorktree:               nil,

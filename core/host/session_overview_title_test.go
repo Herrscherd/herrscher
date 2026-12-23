@@ -35,7 +35,7 @@ func TestSessionOverviewJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session overview: %v", err)
 	}
-	raw, ok := res.Data().(string)
+	raw, ok := renderedOK(res, true)
 	if !ok {
 		t.Fatalf("session overview data = %T, want the JSON text", res.Data())
 	}

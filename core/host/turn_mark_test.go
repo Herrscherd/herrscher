@@ -19,7 +19,7 @@ func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, live: make(map[string]liveSession)}), st
+	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, live: make(map[string]liveSession)}), st
 }
 
 func TestAnnounceInterruptedTurnAppendsNoticeAndClearsMark(t *testing.T) {
@@ -66,7 +66,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withWarnings(io.Discard))
+	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites, withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 
@@ -103,7 +103,7 @@ func stateFailingAfter(t *testing.T, sess state.Session) *state.State {
 
 func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *lockedBuffer) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withWarnings(warnings))
+	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites, withWarnings(warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	return h
@@ -231,5 +231,28 @@ func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {
 		t.Fatalf("mark = %q after announce, want cleared", got.InterruptedTurn)
+	}
+}
+
+func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
+	st := verdictSession(t, verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
+	if err := os.Remove(st.Path()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(st.Path(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	warnings := &lockedBuffer{}
+	h := hubWarningInto(t, st, t.TempDir(), warnings)
+	reviewer, _ := st.FindSession(reviewerSession)
+	h.markTurnFinishedOf(reviewer, "turn-1", "")
+	awaitSinkQuiet(t, h.sink)
+	want, err := h.messages.Text(h.sessionLanguageSource(reviewerSession)(), catalogKey(msgWarnSessionReviewFailed), map[string]any{nameParam: reviewerSession})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(warnings.String(), want) {
+		t.Fatalf("warnings = %q, want the review warning %q", warnings.String(), want)
 	}
 }

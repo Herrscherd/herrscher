@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -51,7 +52,7 @@ func TestHostListShowsTheCPUAndRAMOfAHost(t *testing.T) {
 	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, false)
+	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestHostListSaysWhenTheCPUAndRAMWereNeverMeasured(t *testing.T) {
 	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, false)
+	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,8 @@ func TestHostListJSONCarriesTheCPUAndRAMOfAHost(t *testing.T) {
 	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, true)
+	listedJSON, err := json.Marshal(snapshotHostListing(st))
+	listed := string(listedJSON)
 	if err != nil {
 		t.Fatal(err)
 	}

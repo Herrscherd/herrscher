@@ -420,11 +420,6 @@
     "other": "herrscher : passerelle refusée, le type {{.Kind}} est déjà déclaré par un plugin précédent"
   },
   {
-    "id": "cli.serve.gateway_commands",
-    "description": "Erreur quand les commandes des passerelles ne peuvent pas être rattachées",
-    "other": "commandes de passerelle"
-  },
-  {
     "id": "cli.serve.session_started",
     "description": "Ligne d'erreur qui nomme la session ouverte par un prompt",
     "other": "session : {{.Name}}"
@@ -1405,6 +1400,12 @@
     "id": "cli.session.archived",
     "description": "Confirmation de l'archivage d'une session, avant une éventuelle note sur le salon",
     "other": "📦 Session **{{.Name}}** archivée. Reprenez-la depuis /resume."
+  },
+  {
+    "id": "cli.session.archive_kept",
+    "description": "Note ajoutée à la confirmation d'archivage quand des tours sont gardés, Count est leur nombre",
+    "one": "1 tour gardé sera renvoyé au désarchivage, si le plafond le permet.",
+    "other": "{{.Count}} tours gardés seront renvoyés au désarchivage, si le plafond le permet."
   },
   {
     "id": "cli.session.renamed",
@@ -4184,6 +4185,16 @@
     "id": "cli.host.fault.seed_timeout",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (seed timeout)",
     "other": "délai dépassé pour le seed"
+  },
+  {
+    "id": "cli.host.fault.seed_refused_budget",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed refused: the budget ceiling is reached)",
+    "other": "seed refusé : le plafond de budget est atteint, le seed n'a pas été lancé"
+  },
+  {
+    "id": "cli.host.fault.seed_abandoned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed abandoned: the session stopped before the seed ran)",
+    "other": "seed abandonné : la session s'est arrêtée avant le lancement du seed"
   },
   {
     "id": "cli.host.fault.no_backend_plugin",
@@ -13128,6 +13139,11 @@
     "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"
   },
   {
+    "id": "cli.host.fault.queue_kept_not_saved",
+    "description": "Erreur d'une commande de file, le tour gardé n'a pas pu être écrit dans le stockage, la commande n'a rien modifié",
+    "other": "le tour gardé n'a pas pu être écrit dans le stockage, rien n'a été modifié"
+  },
+  {
     "id": "cli.queue.list.empty",
     "description": "Réponse de la commande queue list, aucun message n'attend, Name nomme la session",
     "other": "aucun message n'attend dans la file de {{.Name}}"
@@ -13135,7 +13151,17 @@
   {
     "id": "cli.queue.list.row",
     "description": "Une ligne de la commande queue list, ID, Author, Origin, When, Preview et Attachments",
-    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+    "other": "{{.ID}}  {{.State}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.state.waiting",
+    "description": "État d'un message qui attend dans la file, affiché par la commande queue list",
+    "other": "en attente"
+  },
+  {
+    "id": "cli.queue.state.kept",
+    "description": "État d'un tour gardé pour être relancé plus tard, affiché par la commande queue list",
+    "other": "gardé, sera renvoyé"
   },
   {
     "id": "cli.queue.dropped",

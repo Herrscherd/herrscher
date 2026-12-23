@@ -16,10 +16,11 @@ import (
 )
 
 func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing.T) {
-	keyed := neutralMemoryVerbAt([]string{"alpha", "keyed", "--key"}, neutralKeyedReadAccess())
 	healthy := connectorstest.New(t, "alpha").Connector()
+	keyed := contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
+	plugin := memoryPluginOf(contracts.Family(mustName(t, "alpha"), contracts.RoleOperator, keyed))
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, []contracts.MemoryVerb{keyed}, nil)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, []contracts.Plugin{plugin}, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -32,16 +33,16 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	if strings.Contains(warnings.String(), "was left out") {
 		t.Fatalf("the healthy connector was reported as refused: %q", warnings.String())
 	}
-	if !strings.Contains(warnings.String(), "only admits the families memory, skill") {
+	if !strings.Contains(warnings.String(), "plugin kind memory-plugin reuses a core command family, so it is refused") {
 		t.Fatalf("the refused memory verb has no notice: %q", warnings.String())
 	}
 }
 
 func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	gateway := mustCmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
+	families := gatewayFamiliesOf(t, "alpha", contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection))
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, []contracts.Cmd{gateway})
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, families)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -58,10 +59,12 @@ func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t
 
 func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	keyed := mustCmd(contracts.New("alpha", "keyed").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
-	other := mustCmd(contracts.New("alpha", "other").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil))
+	families := gatewayFamiliesOf(t, "alpha",
+		contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection),
+		contracts.Leaf(mustName(t, "other"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection),
+	)
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, []contracts.Cmd{keyed, other})
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, families)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -78,6 +81,15 @@ func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	if strings.Contains(warnings.String(), "reuses a core command family") {
 		t.Fatalf("the connector family is reported as a core command family: %q", warnings.String())
 	}
+}
+
+func gatewayFamiliesOf(t *testing.T, kind string, leaves ...contracts.Command) []ContributedFamily {
+	t.Helper()
+	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: declaredVerbsGateway{kind: kind, cmds: leaves}}})
+	if err != nil {
+		t.Fatalf("CollectCommands: %v", err)
+	}
+	return families
 }
 
 func TestEachKnownConnectorRefusalIsNoticedWithItsOwnTextInBothLanguages(t *testing.T) {
@@ -104,6 +116,14 @@ func TestEachKnownConnectorRefusalIsNoticedWithItsOwnTextInBothLanguages(t *test
 	}
 }
 
+func TestAnUnlistedConnectorRefusalGetsTheGenericNotice(t *testing.T) {
+	cause := errors.New("the declaration has no operation")
+	if got := refusedConnectorKey(cause); got != clitext.HostWarnConnectorDeclared {
+		t.Fatalf("an unlisted cause is noticed with key %q, want the generic %q", got, clitext.HostWarnConnectorDeclared)
+	}
+	assertNoticeIsKeyText(t, cause, clitext.HostWarnConnectorDeclared, i18n.French)
+}
+
 func assertNoticeIsKeyText(t *testing.T, cause error, key clitext.Key, lang i18n.Language) {
 	t.Helper()
 	var out bytes.Buffer
@@ -119,14 +139,6 @@ func assertNoticeIsKeyText(t *testing.T, cause error, key clitext.Key, lang i18n
 	if lang == i18n.French && strings.Contains(out.String(), cause.Error()) {
 		t.Fatalf("the French notice for %q carries the English reason: %q", cause, out.String())
 	}
-}
-
-func TestAnUnlistedConnectorRefusalGetsTheGenericNotice(t *testing.T) {
-	cause := errors.New("the declaration has no operation")
-	if got := refusedConnectorKey(cause); got != clitext.HostWarnConnectorDeclared {
-		t.Fatalf("an unlisted cause is noticed with key %q, want the generic %q", got, clitext.HostWarnConnectorDeclared)
-	}
-	assertNoticeIsKeyText(t, cause, clitext.HostWarnConnectorDeclared, i18n.French)
 }
 
 func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages(t *testing.T) {
@@ -155,7 +167,7 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 func TestTheLocalRegistryClassesEveryVerbOfAHostedConnector(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, nil)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

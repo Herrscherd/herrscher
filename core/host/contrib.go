@@ -1,37 +1,27 @@
 package host
 
 import (
-	"strings"
+	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// CollectCommands collects the verbs the loaded gateways contribute, each
-// namespaced under the contributing plugin's own Kind:
+// ContributedFamily is the command tree one plugin contributes, mounted under the PluginRoot of the registry and named by
+// the plugin's own Kind, which the host imposes and the plugin never chooses.
+type ContributedFamily struct {
+	Kind string
+	Node contracts.FamilyNode
+}
+
+// CollectCommands reads the commands the loaded gateways contribute, one ContributedFamily per gateway that implements
+// CommandSource. A gateway whose Commands fails, or whose Kind is not a valid name, contributes nothing and is named in
+// the returned error, the other gateways still contribute.
 //
-//	<kindA> channel read
-//	<kindB> channel read
-//
-// The prefix is imposed by the host and never chosen by the plugin. That is what
-// makes a cross-plugin collision impossible rather than merely unlikely: two
-// plugins have two distinct Kinds, and if they did not, plugin loading would
-// have failed long before their commands did. It also keeps this file agnostic, since
-// the Kind is a string read out of a manifest, never one written here.
-//
-// A duplicate path within a single plugin is still possible, and it is refused
-// by name: a verb that quietly went missing would send the operator debugging
-// the command instead of the build.
-//
-// Scope: only gateway sets are scanned. A plugin of any other category that
-// implements CommandSource contributes nothing, and does so silently: the
-// daemon owns gateways as live objects and has no equivalent handle on the
-// rest. Widening that is a deliberate change, not an oversight to fix in place.
-//
-// It must be called on gateways the composition root has not yet wrapped: a
-// decorator's method set is fixed and drops Commands, so a wrapped gateway
-// never satisfies CommandSource and every verb it offers is lost in silence.
-func CollectCommands(gws []contracts.GatewaySet) ([]contracts.Cmd, error) {
-	var out []contracts.Cmd
+// It must be called on gateways the composition root has not yet wrapped: a decorator's method set is fixed and drops
+// Commands, so a wrapped gateway never satisfies CommandSource.
+func CollectCommands(gws []contracts.GatewaySet) ([]ContributedFamily, error) {
+	var families []ContributedFamily
+	var refused []error
 	for _, gateway := range gws {
 		if gateway.Gateway == nil {
 			continue
@@ -41,28 +31,32 @@ func CollectCommands(gws []contracts.GatewaySet) ([]contracts.Cmd, error) {
 			continue
 		}
 		kind := gateway.Gateway.Manifest().Kind
-		seen := make(map[string]bool)
-		commands := src.Commands()
-		for index := range commands {
-			command := &commands[index]
-			path := strings.Join(command.Path, " ")
-			if seen[path] {
-				return nil, &contributionClashError{Kind: kind, Path: path}
-			}
-			seen[path] = true
-			command.Path = append([]string{kind}, command.Path...)
-			out = append(out, *command)
+		family, err := contributedFamilyOf(kind, src)
+		if err != nil {
+			refused = append(refused, &pluginRefusedError{Kind: kind, Reason: err})
+			continue
 		}
+		families = append(families, family)
 	}
-	return out, nil
+	return families, errors.Join(refused...)
 }
 
-func contributedKinds(cmds []contracts.Cmd) map[string]bool {
-	kinds := make(map[string]bool)
-	for index := range cmds {
-		if len(cmds[index].Path) > 0 {
-			kinds[cmds[index].Path[0]] = true
-		}
+func contributedFamilyOf(kind string, src contracts.CommandSource) (ContributedFamily, error) {
+	commands, err := src.Commands()
+	if err != nil {
+		return ContributedFamily{}, err
+	}
+	name, err := contracts.ParseName(kind)
+	if err != nil {
+		return ContributedFamily{}, err
+	}
+	return ContributedFamily{Kind: kind, Node: contracts.Family(name, contracts.RoleOperator, commands...)}, nil
+}
+
+func contributedKinds(families []ContributedFamily) map[string]bool {
+	kinds := make(map[string]bool, len(families))
+	for index := range families {
+		kinds[families[index].Kind] = true
 	}
 	return kinds
 }

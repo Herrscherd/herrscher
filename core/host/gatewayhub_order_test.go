@@ -7,7 +7,30 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
+
+type declaredVerbsGateway struct {
+	fakeGateway
+
+	kind string
+	cmds []contracts.Command
+}
+
+func (g declaredVerbsGateway) Manifest() contracts.Manifest {
+	return contracts.Manifest{Kind: g.kind, Category: contracts.CategoryGateway}
+}
+
+func (g declaredVerbsGateway) Commands() ([]contracts.Command, error) {
+	return g.cmds, nil
+}
+
+func keyedRun(context.Context, contracts.Input) (contracts.Result, error) {
+	return contracts.DataResult("ran"), nil
+}
 
 func ownedGateway(kind, owner string, failures int) contracts.Plugin {
 	calls := 0
@@ -18,8 +41,12 @@ func ownedGateway(kind, owner string, failures int) contracts.Plugin {
 			if calls <= failures {
 				return contracts.GatewaySet{}, errors.New("temporary failure in name resolution")
 			}
-			verb := contracts.Cmd{Path: []string{"keyed"}, Params: []contracts.Param{{Name: owner}}}
-			return contracts.GatewaySet{Gateway: declaredVerbsGateway{kind: kind, cmds: []contracts.Cmd{verb}}}, nil
+			keyed, err := contracts.ParseName("keyed")
+			if err != nil {
+				return contracts.GatewaySet{}, err
+			}
+			verb := contracts.Leaf(keyed, contracts.EffectRead, keyedRun).Help(string(clitext.CmdHelpHealthDeep)).Access(contracts.ResourceConnection).Param(owner, "", true)
+			return contracts.GatewaySet{Gateway: declaredVerbsGateway{kind: kind, cmds: []contracts.Command{verb}}}, nil
 		},
 	}
 }
@@ -31,14 +58,28 @@ func contributedOwner(t *testing.T, hub *GatewayHub) string {
 		set, _ := hub.Get(kind)
 		sets = append(sets, set)
 	}
-	cmds, err := CollectCommands(sets)
+	families, err := CollectCommands(sets)
 	if err != nil {
 		t.Fatalf("CollectCommands: %v", err)
 	}
-	if len(cmds) != 1 || len(cmds[0].Params) != 1 {
-		t.Fatalf("contributed commands = %v, want exactly one keyed verb", cmds)
+	if len(families) != 1 {
+		t.Fatalf("contributed families = %d, want exactly one", len(families))
 	}
-	return cmds[0].Params[0].Name
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if mountErr := reg.Mount(contracts.PluginRoot(), families[0].Node); mountErr != nil {
+		t.Fatalf("Mount: %v", mountErr)
+	}
+	specs, err := reg.Specs(i18n.English)
+	if err != nil {
+		t.Fatalf("Specs: %v", err)
+	}
+	for _, spec := range specs {
+		if len(spec.Path) == 2 && spec.Path[0] == families[0].Kind && spec.Path[1] == "keyed" && len(spec.Params) == 1 {
+			return spec.Params[0].Name
+		}
+	}
+	t.Fatalf("no keyed verb with one param under %q in %v", families[0].Kind, specs)
+	return ""
 }
 
 func TestTwoGatewaysDeclaringOneKindOwnTheVerbsOfTheFirstDeclaredWhicheverMountsFirst(t *testing.T) {

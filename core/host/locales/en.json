@@ -688,6 +688,11 @@
     "other": "scheduler tick"
   },
   {
+    "id": "plugin.refused",
+    "description": "A plugin whose commands cannot be read or mounted is set aside whole at startup, Name carries the plugin Kind and Reason the cause",
+    "other": "plugin {{.Name}} is set aside, its commands are not mounted: {{.Reason}}"
+  },
+  {
     "id": "plugin.kind_reserved",
     "description": "A plugin Kind equal to a core command family is refused at registry construction, Name carries the Kind",
     "other": "plugin kind {{.Name}} reuses a core command family, so it is refused"
@@ -706,11 +711,6 @@
     "id": "plugin.memory_family_closed",
     "description": "A plugin memory verb outside the families open to plugins is set aside at registration, Path carries the plugin verb and Families the open families",
     "other": "plugin memory verb {{.Path}} is set aside: the memory channel only admits the families {{.Families}}"
-  },
-  {
-    "id": "registry.clash",
-    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
-    "other": "host command {{.Path}} overlaps the contributed command {{.Existing}}, so the host cannot build its command registry"
   },
   {
     "id": "serve.registry",
@@ -826,6 +826,26 @@
     "id": "pause.reason.day_cost",
     "description": "Label of a session stopped by the daily cost cap, placed in turn.budget_refused",
     "other": "the daily cost cap"
+  },
+  {
+    "id": "turn.budget_refused_parked",
+    "description": "A turn refused because the budget ceiling is reached and kept to be resent once the ceiling is raised, Reason gives the reason",
+    "other": "turn refused, budget ceiling reached ({{.Reason}}); the message is kept and will be resent as soon as the ceiling is raised with the session set-budget or approve defaults command, including after a daemon restart"
+  },
+  {
+    "id": "turn.budget_refused_parked_day",
+    "description": "A turn refused because the daily cost cap is reached and kept to be resent once the spend of the last 24 hours falls back under the cap or the cap is raised",
+    "other": "turn refused, the daily cost cap is reached; the message is kept and will be resent once the spend of the last 24 hours falls back under the cap, or the cap is raised, including after a daemon restart"
+  },
+  {
+    "id": "turn.parked_interrupted",
+    "description": "A message kept after a budget refusal and dropped because the turn was interrupted, Author is who sent it, Excerpt is the start of it",
+    "other": "message from {{.Author}} not resent, the turn was interrupted: {{.Excerpt}}"
+  },
+  {
+    "id": "turn.park_store_failed",
+    "description": "A turn not run because its kept entry could not be removed from the store, it stays kept",
+    "other": "turn not run: its kept entry could not be removed from the store, it stays kept and is retried once on the next explicit ceiling or defaults change"
   },
   {
     "id": "turn.member_left",

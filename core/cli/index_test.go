@@ -89,6 +89,25 @@ func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
 	}
 }
 
+func TestCheckAllowsAPluginPathListedForAuthz(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	memory, err := contracts.ParseName("memory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	restore, err := contracts.ParseName("restore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	family := contracts.Family(memory, contracts.RoleOperator, contracts.Leaf(restore, contracts.EffectWrite, noopHandler).Help(clitext.CmdHelpHealthDeep).Access(contracts.ResourceFolder))
+	if err := reg.tree.Insert(contracts.PluginRoot(), family); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if err := reg.Index().Check([][]string{{"memory", "restore"}}, loadHostTexts(t)); err != nil {
+		t.Fatalf("Check refused a plugin path listed for authz: %v", err)
+	}
+}
+
 func TestCheckRefusesAPathUnderAListedFamily(t *testing.T) {
 	reg := mountedSessionList(t)
 	err := reg.Index().Check([][]string{{"session"}}, loadHostTexts(t))

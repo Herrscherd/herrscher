@@ -117,12 +117,8 @@ type Options struct {
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
 
-	// ContributedCommands are the plugin verbs to graft onto the daemon's
-	// registry, already namespaced by CollectCommands. The caller collects them
-	// because only the composition root still holds the unwrapped gateways; by
-	// the time a set reaches here it has been decorated and no longer answers to
-	// CommandSource.
-	ContributedCommands []contracts.Cmd
+	ContributedFamilies []ContributedFamily
+	ContributedRefusals error
 
 	// Connectors are the connectors the daemon hosts. Nil hosts every connector
 	// the build registers that passes its declaration check.

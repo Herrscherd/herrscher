@@ -45,11 +45,11 @@ func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "second", Done: true, Tokens: 20}
 	}()
 
-	if reply, ok := d.SeedAndWaitWithTurnID(ctx, "first task", "turn-1"); !ok || reply != "first" {
-		t.Fatalf("first turn = %q, %v, want first, true", reply, ok)
+	if reply, err := d.SeedAndWaitWithTurnID(ctx, "first task", "turn-1"); err != nil || reply != "first" {
+		t.Fatalf("first turn = %q, %v, want first, nil", reply, err)
 	}
-	if reply, ok := d.SeedAndWaitWithTurnID(ctx, "second task", "turn-2"); !ok || reply != "second" {
-		t.Fatalf("second turn = %q, %v, want second, true", reply, ok)
+	if reply, err := d.SeedAndWaitWithTurnID(ctx, "second task", "turn-2"); err != nil || reply != "second" {
+		t.Fatalf("second turn = %q, %v, want second, nil", reply, err)
 	}
 	if len(replies) != 2 {
 		t.Fatalf("assistant entries = %d, want 2", len(replies))

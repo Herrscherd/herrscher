@@ -420,11 +420,6 @@
     "other": "herrscher: gateway refused, the kind {{.Kind}} is already declared by an earlier plugin"
   },
   {
-    "id": "cli.serve.gateway_commands",
-    "description": "Error when the commands of the gateways cannot be bound",
-    "other": "gateway commands"
-  },
-  {
     "id": "cli.serve.session_started",
     "description": "Stderr line naming the session a prompt opened",
     "other": "session: {{.Name}}"
@@ -1405,6 +1400,12 @@
     "id": "cli.session.archived",
     "description": "Confirmation of session archive, before any note about the channel",
     "other": "📦 Session **{{.Name}}** archived. Resume it from /resume."
+  },
+  {
+    "id": "cli.session.archive_kept",
+    "description": "Note added to the archive confirmation when turns are kept, Count is their number",
+    "one": "1 kept turn will be resent when the session is unarchived, if the ceiling allows it.",
+    "other": "{{.Count}} kept turns will be resent when the session is unarchived, if the ceiling allows it."
   },
   {
     "id": "cli.session.renamed",
@@ -4184,6 +4185,16 @@
     "id": "cli.host.fault.seed_timeout",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (seed timeout)",
     "other": "seed timeout"
+  },
+  {
+    "id": "cli.host.fault.seed_refused_budget",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed refused: the budget ceiling is reached)",
+    "other": "seed refused: the budget ceiling is reached, the seed did not run"
+  },
+  {
+    "id": "cli.host.fault.seed_abandoned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed abandoned: the session stopped before the seed ran)",
+    "other": "seed abandoned: the session stopped before the seed ran"
   },
   {
     "id": "cli.host.fault.no_backend_plugin",
@@ -13128,6 +13139,11 @@
     "other": "a message that must reach its turn cannot be dropped, edit it instead"
   },
   {
+    "id": "cli.host.fault.queue_kept_not_saved",
+    "description": "Error of a queue command, the kept turn could not be written to the store so the command changed nothing",
+    "other": "the kept turn could not be written to the store, nothing was changed"
+  },
+  {
     "id": "cli.queue.list.empty",
     "description": "Reply of the command queue list, no message waits, Name names the session",
     "other": "no message waits in the queue of {{.Name}}"
@@ -13135,7 +13151,17 @@
   {
     "id": "cli.queue.list.row",
     "description": "One row of the command queue list, ID, Author, Origin, When, Preview and Attachments",
-    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  attachments: {{.Attachments}}"
+    "other": "{{.ID}}  {{.State}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  attachments: {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.state.waiting",
+    "description": "State of a message waiting in the queue, shown in the command queue list",
+    "other": "waiting"
+  },
+  {
+    "id": "cli.queue.state.kept",
+    "description": "State of a turn kept for a later relaunch, shown in the command queue list",
+    "other": "kept, will be resent"
   },
   {
     "id": "cli.queue.dropped",

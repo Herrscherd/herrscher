@@ -28,7 +28,7 @@ var (
 const hostModule = "github.com/Herrscherd/herrscher"
 
 func categories() []string {
-	return host.SetupCategories
+	return host.SetupCategoryNames()
 }
 
 type stackOptions struct {

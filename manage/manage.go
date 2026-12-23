@@ -80,8 +80,16 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 	case verbAdd, verbRemove:
 		return pluginAddRemove(ctx, messages, env, sub, pluginPositionals(input))
 	default:
-		return pluginPin(ctx, messages, env, sub, input.Rest)
+		return pluginPin(ctx, messages, env, sub, pinPositionals(input))
 	}
+}
+
+func pinPositionals(input contracts.Input) []string {
+	module := strings.TrimSpace(input.Get(host.ModuleParam))
+	if module == "" {
+		return input.Rest
+	}
+	return append([]string{module}, input.Rest...)
 }
 
 func pluginPositionals(input contracts.Input) []string {

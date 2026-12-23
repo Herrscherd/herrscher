@@ -50,11 +50,11 @@ go build -o herrscher .    # the only binary; plugins are compiled in
 Then:
 
 ```bash
-herrscher setup run            # pick modules, sign in, configure everything
-herrscher                  # serves, with the terminal UI in the foreground
+herrscher setup run          # pick modules, sign in, configure everything
+herrscher                    # serves, with the terminal UI in the foreground
 ```
 
-`setup` opens an interactive screen: you check the modules you want (gateways, backends, memory, skills), then each one is configured in turn. The terminal path needs no Discord token; only the Discord gateway asks for one.
+`setup run` opens an interactive screen: you check the modules you want (gateways, backends, memory, skills), then each one is configured in turn. The terminal path needs no Discord token; only the Discord gateway asks for one.
 
 A first task needs no daemon to start: `herrscher "read the thread and propose a split"` opens a session on that task and shows its turn in the terminal UI.
 

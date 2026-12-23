@@ -62,6 +62,7 @@ func externalSentinels() []externalSentinel {
 		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
 		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
 		{errVaultExportOut, clitext.HostFaultVaultExportOut},
+		{errHostFlagOnDaemon, clitext.HostFaultHostFlagDaemon},
 		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
 		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},
 		{vault.ErrKeyAbsent, clitext.HostFaultVaultKeyAbsent},

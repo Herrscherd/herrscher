@@ -2,18 +2,18 @@ package manage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 const setupCheckVerb = "check"
@@ -47,12 +47,6 @@ func (r SetupReport) Text() string {
 		fmt.Fprintf(&out, "%s\t%s\t%s\n", section.Tone, section.Section, section.State)
 	}
 	return strings.TrimRight(out.String(), "\n")
-}
-
-// JSON renders the report as JSON.
-func (r SetupReport) JSON() (string, error) {
-	raw, err := json.Marshal(r)
-	return string(raw), err
 }
 
 // CheckSetup reads the settings the way `herrscher setup` does and reports each section,
@@ -134,22 +128,13 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 	return model.modules.has(mod) && mode.Check.Run != nil && mode.Check.Background && !model.lacksRequired(mod)
 }
 
-func SetupCheck(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) int {
-	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
+func SetupCheck(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) (contracts.Result, int) {
 	report := CheckSetup(ctx, messages, hostMessages, input.Bool(host.ProbeParam))
-	text := report.Text()
-	if input.JSON {
-		encoded, err := report.JSON()
-		if err != nil {
-			errOut.Println(err)
-			return 1
-		}
-		text = encoded
-	}
-	out.Println(text)
 	code := 0
 	if report.Broken() {
 		code = 1
 	}
-	return errwriter.Finish(code, out, errOut)
+	return cli.Rendered(report, func(*clitext.Messages, i18n.Language) (string, error) {
+		return report.Text(), nil
+	}), code
 }

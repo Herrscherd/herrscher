@@ -10609,6 +10609,11 @@
     "other": "the export file is written by the client; the daemon does not write files for vault export --out"
   },
   {
+    "id": "cli.host.fault.host_flag_daemon",
+    "description": "Host error: --host refused by the daemon",
+    "other": "--host names a host module on the machine that runs the command; the daemon does not read it"
+  },
+  {
     "id": "cli.host.fault.vault_export_exists",
     "description": "Vault error: export file exists",
     "other": "export file already exists, choose another name"

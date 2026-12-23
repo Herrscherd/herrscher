@@ -10594,6 +10594,11 @@
     "other": "l'export est écrit par le client ; le démon n'écrit pas de fichier pour vault export --out"
   },
   {
+    "id": "cli.host.fault.host_flag_daemon",
+    "description": "Erreur d'hôte : --host refusé par le démon",
+    "other": "--host désigne un module hôte sur la machine qui lance la commande ; le démon ne le lit pas"
+  },
+  {
     "id": "cli.host.fault.vault_export_exists",
     "description": "Erreur du coffre : fichier d'export existant",
     "other": "le fichier d'export existe déjà, en choisir un autre"

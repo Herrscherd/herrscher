@@ -1,10 +1,12 @@
 package manage
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/host"
 	"slices"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestSetPlugins(t *testing.T) {

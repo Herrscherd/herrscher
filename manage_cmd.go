@@ -17,9 +17,10 @@ func manageTerminal(messages *clitext.Messages, hostMessages *host.Messages, pat
 			return manage.SetupRun(ctx, messages, hostMessages, input)
 		}), true
 	case "setup check":
-		return exitRun(func(ctx context.Context, input contracts.Input) int {
-			return manage.SetupCheck(ctx, messages, hostMessages, input)
-		}), true
+		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			res, code := manage.SetupCheck(ctx, messages, hostMessages, input)
+			return res, exitCodeError(code)
+		}, true
 	case "setup screen":
 		return exitRun(func(ctx context.Context, input contracts.Input) int {
 			return manage.SetupScreen(ctx, messages, input.Rest)

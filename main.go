@@ -294,7 +294,7 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		if connector, ok := terminalConnector(cmd); ok {
 			return runConnector(ctx, layout, messages, hostMessages, connector, args)
 		}
-		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, args); handled {
+		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, append([]string{cmd}, args...)); handled {
 			return err
 		}
 	case route.TargetStart, route.TargetVerb:
@@ -302,6 +302,17 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	case route.TargetForwarded:
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
+}
+
+func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, error) {
+	if len(args) != 1 {
+		return false, nil
+	}
+	text, found, err := reg.FamilyUsage(lang, args[0])
+	if err != nil || !found {
+		return err != nil, err
+	}
+	return true, writeCLIText(os.Stdout, text)
 }
 
 func isTerminalFamily(family string) bool {
@@ -319,7 +330,7 @@ func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return true, err
 	}
 	if _, _, found := reg.Index().Resolve(args); !found {
-		return false, nil
+		return familyUsage(langs.Client, reg, args)
 	}
 	return true, dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, args, langs.Client)
 }

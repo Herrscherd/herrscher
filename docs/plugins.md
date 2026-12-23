@@ -578,12 +578,12 @@ When `setup --yes` runs without `--host` and finds **no source checkout** (the c
 #### Examples
 
 ```bash
-herrscher setup run                                     # interactive setup on a terminal
-herrscher setup run --yes                               # the default stack, no prompts, then build
-herrscher setup run --list                              # print the module catalog and exit
-herrscher setup run --memory none --orchestrator none   # drop a category ("none"), no prompts
+herrscher setup run                                                        # interactive setup on a terminal
+herrscher setup run --yes                                                  # the default stack, no prompts, then build
+herrscher setup run --list                                                 # print the module catalog and exit
+herrscher setup run --memory none --orchestrator none                      # drop a category ("none"), no prompts
 herrscher setup run --backend claude --with github.com/acme/extra-plugin   # pin an extra module
-herrscher setup run --yes --no-build                    # rewrite plugins.go + seed .env only
+herrscher setup run --yes --no-build                                       # rewrite plugins.go + seed .env only
 ```
 
 #### Flags

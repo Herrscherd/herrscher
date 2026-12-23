@@ -482,6 +482,7 @@ func usageNode(source *usageSource) (contracts.LeafNode, error) {
 		ValueParam(usageParamVendor, clitext.CmdHelpUsageVendor, false), nil
 }
 
+// ParseUsage analyses the usage arguments against the declaration of the usage command, without any daemon state.
 func ParseUsage(messages *clitext.Messages, args []string) (contracts.Input, error) {
 	node, err := usageNode(nil)
 	if err != nil {

@@ -35,7 +35,7 @@ func ParseSessionFollow(messages *clitext.Messages, verb string, args []string) 
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	node := watchLeaf(name, parseOnlyRun)
+	node := watchLeaf(name, parseOnlyRun).Role(contracts.RoleViewer)
 	tokens := args
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		tokens = append(cli.FlagArg(paramName, args[0]), args[1:]...)

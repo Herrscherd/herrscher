@@ -123,7 +123,7 @@ func (v vaultFamily) listRun(ctx context.Context, _ contracts.Input) (contracts.
 }
 
 func vaultExportLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(path, contracts.EffectAdmin, run).HumanDecides(alwaysHuman).Access(vaultResource).
+	return contracts.Leaf(path, contracts.EffectAdmin, run).Role(contracts.RoleOwner).HumanDecides(alwaysHuman).Access(vaultResource).
 		Param(VaultParamTo, clitext.CmdParamVaultTo, true).
 		ValueParam(VaultParamOut, clitext.CmdParamVaultOut, false)
 }

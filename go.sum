@@ -22,8 +22,8 @@ github.com/Herrscherd/herrscher-cursor-backend v0.12.0 h1:XobPu7no210FmOVzlV891B
 github.com/Herrscherd/herrscher-cursor-backend v0.12.0/go.mod h1:iT+33ZzzvLh2pEYStYHmTStnKDHB1+q+v+UnlPD71cw=
 github.com/Herrscherd/herrscher-discord-gateway v0.52.1 h1:0qVtXWvGpW7E6OsXQgH/1HaWSh8QrAW2/gIG/jXnr7w=
 github.com/Herrscherd/herrscher-discord-gateway v0.52.1/go.mod h1:JL9q96TTAhLgljSD83XvST4xeuAAbC5wpdXMc6/2nBE=
-github.com/Herrscherd/herrscher-github-forge v0.16.0 h1:z0O9Ol+QmbeEgtA984H3N6PgD+yE/9i8Kwsh33/yz9s=
-github.com/Herrscherd/herrscher-github-forge v0.16.0/go.mod h1:ZrF1TIiHtD9M6w9RCVQo31nk+Tsrr9EbQoYsHF51bRQ=
+github.com/Herrscherd/herrscher-github-forge v0.17.1 h1:DeRJvF5LFY7G5Yb+cvBRRylaeamHMw/UyYlAWzGwz5k=
+github.com/Herrscherd/herrscher-github-forge v0.17.1/go.mod h1:Nf2u/pRo66FNoufIhILzQitfGR1UJx7Qo4gMDr/7Q3o=
 github.com/Herrscherd/herrscher-grok-backend v0.5.0 h1:wJM4KyIEnglbuzYpBh7LhuQBfZgamodaEPfqAYU+Zms=
 github.com/Herrscherd/herrscher-grok-backend v0.5.0/go.mod h1:lKwO3KbyUlFqIDw2Z4XgfWVheOzhlVsii2NNOmX0920=
 github.com/Herrscherd/herrscher-imagebank v0.1.0 h1:UbEtS9JRanHDogx/tAMXjKOKgTiFjpQVjS92Y4P4TXk=

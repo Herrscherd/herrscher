@@ -299,10 +299,6 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 		return h.dispatchBounded(ctx, args)
 	}
 
-	if h.connectors.isAdd(args) {
-		return h.reg.Dispatch(ctx, args)
-	}
-
 	return h.reconciling(ctx, h.reg.DeclaredBound(args), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Dispatch(runCtx, args)
 	})

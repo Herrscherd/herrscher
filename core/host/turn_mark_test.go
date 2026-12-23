@@ -233,3 +233,25 @@ func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *
 		t.Fatalf("mark = %q after announce, want cleared", got.InterruptedTurn)
 	}
 }
+
+func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
+	st := verdictSession(t, verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
+	if err := os.Remove(st.Path()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(st.Path(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	warnings := &lockedBuffer{}
+	h := hubWarningInto(t, st, t.TempDir(), warnings)
+	h.markTurnFinished(reviewerSession, "turn-1", "")
+	awaitSinkQuiet(t, h.sink)
+	want, err := h.messages.Text(h.sessionLanguageSource(reviewerSession)(), catalogKey(msgWarnSessionReviewFailed), map[string]any{nameParam: reviewerSession})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(warnings.String(), want) {
+		t.Fatalf("warnings = %q, want the review warning %q", warnings.String(), want)
+	}
+}

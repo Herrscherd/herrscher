@@ -108,7 +108,7 @@ func TestSettleAgentReviewFailsARunningReviewWhoseReviewerIsGone(t *testing.T) {
 	if got := s.SettleAgentReview(review); got.State != AgentReviewRunning {
 		t.Fatalf("settled state with a live reviewer = %v, want running", got.State)
 	}
-	must(t, s.RemoveSession("rev"))
+	mustRemoveSession(t, s, "rev")
 	if got := s.SettleAgentReview(review); got.State != AgentReviewFailed {
 		t.Fatalf("settled state after the reviewer is removed = %v, want failed", got.State)
 	}
@@ -120,7 +120,7 @@ func TestSettleAgentReviewFailsARunningReviewWhoseReviewerIsGone(t *testing.T) {
 func TestSettleAgentReviewFailsWhenTheReviewerWasReplacedWithTheSameName(t *testing.T) {
 	s, _ := reviewSetup(t)
 	review := runningReview(s)
-	must(t, s.RemoveSession("rev"))
+	mustRemoveSession(t, s, "rev")
 	must(t, s.AddSessionInSlot(Session{Name: "rev"}, nil))
 
 	if got := s.SettleAgentReview(review); got.State != AgentReviewFailed {
@@ -132,7 +132,7 @@ func TestSettleAgentReviewKeepsAFinishedReviewWhoseReviewerIsGone(t *testing.T) 
 	s, _ := reviewSetup(t)
 	approved := runningReview(s)
 	approved.State = AgentReviewApproved
-	must(t, s.RemoveSession("rev"))
+	mustRemoveSession(t, s, "rev")
 
 	if got := s.SettleAgentReview(approved); got.State != AgentReviewApproved {
 		t.Fatalf("settled state of an approved review = %v, want approved", got.State)
@@ -265,5 +265,12 @@ func TestPullRequestRecordDropsAReviewOfAnotherPullRequest(t *testing.T) {
 	sess, _ := s.FindSession("main")
 	if got := sess.PullRequestRecord().Review; got != nil {
 		t.Fatalf("record of pull request 7 shows the review of pull request 8: %+v", got)
+	}
+}
+
+func mustRemoveSession(t *testing.T, s *State, name string) {
+	t.Helper()
+	if _, err := s.RemoveSession(name); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -362,6 +362,7 @@ func (w *prWatcher) save(group *prGroup) func(context.Context, contracts.PullReq
 	return func(ctx context.Context, pull contracts.PullRequest) error {
 		names, first := w.saveMembers(ctx, group, pull)
 		w.observeReviews(ctx, group, names, pull.Ref)
+		w.observeReviewers(ctx, group, names, pull)
 		w.observeCI(ctx, group, pull)
 		return first
 	}

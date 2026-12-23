@@ -100,6 +100,8 @@ func sessionReads() []string {
 		"session pr status",
 		"session pr show",
 		"session pr checks",
+		"session pr reviewers",
+		"session pr commits",
 		"session pr comments",
 		"session pr inbox",
 		"session pr file",

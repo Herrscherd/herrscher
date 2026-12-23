@@ -43,7 +43,7 @@ func (h *hub) markTurnFinished(session, turnID, token string) {
 		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkSet, map[string]any{nameParam: session, detailParam: err})
 	}
 	if _, err := h.st.FailAgentReviewBy(session); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkSet, map[string]any{nameParam: session, detailParam: err})
+		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionReviewFailed, map[string]any{nameParam: session, detailParam: err})
 	}
 }
 

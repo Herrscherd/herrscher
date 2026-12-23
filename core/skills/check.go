@@ -2,6 +2,7 @@ package skills
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
@@ -120,7 +123,7 @@ const (
 	maxCheckedFiles        = 256
 	maxCheckedFileBytes    = 1 << 20
 	maxCheckedTotalBytes   = 4 << 20
-	binarySniffBytes       = 8000
+	utf16UnitBytes         = 2
 	minSecretLen           = 16
 	secretPunctuation      = "_-+/=~"
 	substitutionTrimCutset = "\"'`,;.)"
@@ -129,7 +132,9 @@ const (
 var (
 	nameShape         = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 	linkShape         = regexp.MustCompile(`(?i)https?://(?:[^\s/@<>"'\x60)\]]*@)?([^\s/:<>"'\x60)\]?#@]+)`)
-	substitutionShape = regexp.MustCompile(`^(?:\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\}|<[^<>]*>)$`)
+	substitutionShape = regexp.MustCompile(`^(?:\$[A-Z_][A-Z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\}|<[^<>]*>)$`)
+	templateShape     = regexp.MustCompile("\\{\\{[^{}\"'`]*(?:\\}\\})?")
+	wordsShape        = regexp.MustCompile(`^[-_/+=~]*[A-Za-z]+[0-9]{0,3}(?:[-_/+=~]+[A-Za-z]+[0-9]{0,3})*[-_/+=~]*$`)
 )
 
 // Check reads the skill held at the root of fsys and reports what would stop it from being written, or what a reader should look at.
@@ -206,13 +211,15 @@ func (c *checker) checkFile(name string) {
 		c.checkSkill(content)
 		return
 	}
-	c.checkLines(name, content, isBinary(content))
+	text, opaque := readableText(content)
+	c.checkLines(name, text, opaque)
 }
 
 func (c *checker) checkSkill(content []byte) {
 	if containsNUL(content) {
 		c.add(SkillBinary, skillFile, 1)
-		c.checkLines(skillFile, content, true)
+		text, opaque := readableText(content)
+		c.checkLines(skillFile, text, opaque)
 		return
 	}
 	c.checkFrontmatter(content)
@@ -232,12 +239,40 @@ func containsNUL(content []byte) bool {
 	return bytes.IndexByte(content, 0) >= 0
 }
 
-func isBinary(content []byte) bool {
-	sniff := content
-	if len(sniff) > binarySniffBytes {
-		sniff = sniff[:binarySniffBytes]
+func readableText(content []byte) ([]byte, bool) {
+	if !containsNUL(content) {
+		return content, false
 	}
-	return containsNUL(sniff)
+	if order := utf16Order(content); order != nil {
+		return decodeUTF16(content, order), false
+	}
+	text := bytes.ReplaceAll(content, []byte{0}, nil)
+	if bytes.ContainsFunc(text, isBinaryControl) {
+		return content, true
+	}
+	return text, false
+}
+
+func utf16Order(content []byte) binary.ByteOrder {
+	switch {
+	case bytes.HasPrefix(content, []byte{0xff, 0xfe}):
+		return binary.LittleEndian
+	case bytes.HasPrefix(content, []byte{0xfe, 0xff}):
+		return binary.BigEndian
+	}
+	return nil
+}
+
+func decodeUTF16(content []byte, order binary.ByteOrder) []byte {
+	units := make([]uint16, len(content)/utf16UnitBytes)
+	for idx := range units {
+		units[idx] = order.Uint16(content[idx*utf16UnitBytes:])
+	}
+	return []byte(string(utf16.Decode(units)))
+}
+
+func isBinaryControl(char rune) bool {
+	return char < ' ' && !strings.ContainsRune("\t\n\v\f\r\x1b", char)
 }
 
 func (c *checker) checkFrontmatter(content []byte) {
@@ -273,13 +308,13 @@ func (c *checker) checkDescription(front frontmatter) {
 	}
 }
 
-func (c *checker) checkLines(name string, content []byte, binary bool) {
+func (c *checker) checkLines(name string, content []byte, opaque bool) {
 	for idx, line := range bytes.Split(content, []byte{'\n'}) {
 		number := idx + 1
-		if kind, found := lineSecretKind(line, binary); found {
+		if kind, found := lineSecretKind(line, opaque); found {
 			c.add(kind, name, number)
 		}
-		if !binary {
+		if !opaque {
 			c.checkLinks(name, number, line)
 		}
 	}
@@ -291,14 +326,14 @@ func (c *checker) checkLinks(name string, number int, line []byte) {
 	}
 }
 
-func lineSecretKind(line []byte, binary bool) (Kind, bool) {
+func lineSecretKind(line []byte, opaque bool) (Kind, bool) {
 	var kind Kind
 	found := false
 	for _, credential := range redact.Credentials(line) {
-		if binary && credential.Class != redact.ShapedToken {
-			continue
-		}
 		credentialKind, ok := kindOfCredential(credential)
+		if ok && opaque && credential.Class != redact.ShapedToken {
+			ok, credentialKind = credentialKind == Secret, PossibleSecret
+		}
 		if !ok {
 			continue
 		}
@@ -318,8 +353,10 @@ func kindOfCredential(credential redact.Credential) (Kind, bool) {
 	}
 	fields := strings.Fields(value)
 	switch {
-	case len(fields) == 0 || isSubstitution(fields[0]):
+	case len(fields) == 0 || substitutionShape.MatchString(fields[0]):
 		return 0, false
+	case opensSubstitution(value):
+		return Secret, slices.ContainsFunc(literalsAround(value), looksLikeSecret)
 	case credential.Class != redact.KeyedValue:
 		return Secret, true
 	case slices.ContainsFunc(fields, looksLikeSecret):
@@ -328,12 +365,18 @@ func kindOfCredential(credential redact.Credential) (Kind, bool) {
 	return PossibleSecret, true
 }
 
-func isSubstitution(word string) bool {
-	return strings.HasPrefix(word, "$(") || strings.HasPrefix(word, "{{") || substitutionShape.MatchString(word)
+func opensSubstitution(value string) bool {
+	return strings.HasPrefix(value, "$(") || strings.HasPrefix(value, "{{")
+}
+
+func literalsAround(value string) []string {
+	return strings.FieldsFunc(templateShape.ReplaceAllString(value, " "), func(char rune) bool {
+		return unicode.IsSpace(char) || strings.ContainsRune("\"'`(){};|<>", char)
+	})
 }
 
 func looksLikeSecret(value string) bool {
-	if len(value) < minSecretLen {
+	if len(value) < minSecretLen || wordsShape.MatchString(value) {
 		return false
 	}
 	letters, digits := false, false

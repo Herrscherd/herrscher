@@ -321,6 +321,8 @@ func TestOutputMasksQuotedValuesAndKeepsTheRestReadable(t *testing.T) {
 		`export DB_PASSWORD='S3cr3t' ; next`:       `export DB_PASSWORD=REDACTED ; next`,
 		`token="S3cr3t value" failed here`:         `token=REDACTED failed here`,
 		`x-api-key: HDR123 refused`:                `x-api-key: REDACTED refused`,
+		`token=$(printf S3cr3t) failed`:            `token=REDACTED failed`,
+		`token={{ .Token }} failed`:                `token=REDACTED failed`,
 	}
 	for in, want := range cases {
 		if got := Output([]byte(in)); got != want {

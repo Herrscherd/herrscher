@@ -49,7 +49,7 @@ type rule struct {
 	class Class
 }
 
-const keyedValue = `=(?:"[^"\n]*"?|'[^'\n]*'?|[^\s&"']+)`
+const keyedValue = `=(?:"[^"\n]*"?|'[^'\n]*'?|(?:\$\([^)\n]*\)?|\{\{[^}\n]*(?:\}\})?|[^\s&"'])+)`
 
 var rules = []rule{
 	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`, URLUserinfo},

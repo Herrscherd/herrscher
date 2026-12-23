@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"unicode/utf16"
 )
 
 const validSkillMD = "---\nname: pdf-fill\ndescription: fill PDFs\n---\nstep one\n"
@@ -147,8 +149,8 @@ func TestCheckScansBinaryFilesForTokensOnly(t *testing.T) {
 
 func TestCheckRefusesNULInSkillFile(t *testing.T) {
 	tests := map[string]string{
-		"without frontmatter":   "\x00 step one\n",
-		"past the sniff window": validSkillMD + strings.Repeat("a", binarySniffBytes+1) + "\x00\n",
+		"without frontmatter": "\x00 step one\n",
+		"far into the text":   validSkillMD + strings.Repeat("a", 9000) + "\x00\n",
 	}
 	for name, content := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -165,6 +167,38 @@ func TestCheckRefusesTokenAfterNULInBinaryFile(t *testing.T) {
 	report := checkPdfFill(skillFiles(map[string]string{"blob.dat": "\x00" + strings.Repeat("z", 9000) + token}))
 	if !slices.Contains(report.Findings(), Finding{Kind: Secret, File: "blob.dat", Line: 1}) {
 		t.Fatalf("a token behind a NUL must still block, got %+v", report.Findings())
+	}
+}
+
+func TestCheckReadsKeyedValuesInTextHoldingNUL(t *testing.T) {
+	const line = "# don\u2019t share\nexport DB_PASSWORD=\"S3cr3tPassw0rdValue1\"\n"
+	tests := map[string][]byte{
+		"NUL prefix":           []byte("\x00" + line),
+		"UTF-16 little endian": encodeUTF16(line, binary.LittleEndian),
+		"UTF-16 big endian":    encodeUTF16(line, binary.BigEndian),
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			report := checkPdfFill(skillFiles(map[string]string{"deploy.ps1": string(content)}))
+			if want := []Finding{{Kind: Secret, File: "deploy.ps1", Line: 2}}; !slices.Equal(report.Findings(), want) {
+				t.Fatalf("findings = %+v, want %+v", report.Findings(), want)
+			}
+		})
+	}
+}
+
+func encodeUTF16(text string, order binary.AppendByteOrder) []byte {
+	var content []byte
+	for _, unit := range utf16.Encode([]rune("\ufeff" + text)) {
+		content = order.AppendUint16(content, unit)
+	}
+	return content
+}
+
+func TestCheckReportsKeyedSecretInBinaryFileWithoutBlocking(t *testing.T) {
+	report := checkPdfFill(skillFiles(map[string]string{"tool.bin": "\x00\x01 password=S3cr3tPassw0rdValue1\n"}))
+	if want := []Finding{{Kind: PossibleSecret, File: "tool.bin", Line: 1}}; !slices.Equal(report.Findings(), want) || report.Blocks() {
+		t.Fatalf("findings = %+v, want %+v without blocking", report.Findings(), want)
 	}
 }
 
@@ -185,10 +219,16 @@ func TestCheckRefusesOversizedTextFile(t *testing.T) {
 func TestCheckRefusesQuotedCredentials(t *testing.T) {
 	const secret = "S3cr3tPassw0rdValue1"
 	tests := map[string]string{
-		"double quotes": `export DB_PASSWORD="` + secret + `" && run`,
-		"single quotes": `export DB_PASSWORD='` + secret + `'`,
-		"url userinfo":  "git clone https://deploy:" + secret + "@forge.test/x.git",
-		"quoted spaces": `token="` + secret + ` tail"`,
+		"double quotes":               `export DB_PASSWORD="` + secret + `" && run`,
+		"single quotes":               `export DB_PASSWORD='` + secret + `'`,
+		"url userinfo":                "git clone https://deploy:" + secret + "@forge.test/x.git",
+		"quoted spaces":               `token="` + secret + ` tail"`,
+		"literal in a quoted command": `export DB_PASSWORD="$(printf '` + secret + `')"`,
+		"literal in a command":        `DB_PASSWORD=$(printf ` + secret + `)`,
+		"literal in a nested command": `DB_PASSWORD="$(echo $(printf ` + secret + `))"`,
+		"literal after a template":    `password={{x}}` + secret,
+		"literal after a url command": "https://deploy:$(x)" + secret + "@forge.test/x",
+		"hexadecimal token":           "token=9f86d081884c7d659a2feaa0c55ad015",
 	}
 	for name, line := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -221,12 +261,14 @@ func TestCheckKeepsCodeAndPlaceholdersAdvisory(t *testing.T) {
 		"password=changeme",
 		"password=abc123def",
 		"password=ProjectAlphaBetaGammaDeltaEpsilon",
+		"sorted(rows, key=user_record_lookup_v2)",
+		"sorted(rows, key=userRecordLookupKey2)",
 	}, "\n")
 	report := checkPdfFill(skillFiles(map[string]string{"code.md": body}))
 	if report.Blocks() || report.Err() != nil {
 		t.Fatalf("ordinary code and placeholders must not block, got %+v", report.Findings())
 	}
-	if got := kindsOf(report); !slices.Equal(got, []Kind{PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret}) {
+	if got := kindsOf(report); !slices.Equal(got, []Kind{PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret}) {
 		t.Fatalf("findings = %v, want one possible-secret per line", got)
 	}
 }
@@ -238,6 +280,9 @@ func TestCheckAcceptsQuotedSubstitutionMarkers(t *testing.T) {
 		`password="${DB_PASS}"`,
 		`password="{{ .Pass }}"`,
 		`TOKEN="$(cat /run/token)"`,
+		`TOKEN=$(cat /run/secrets/deploy_token2)`,
+		`password={{ .Values.database.password }}`,
+		`password=${db_pass}`,
 	}, "\n")
 	report := checkPdfFill(skillFiles(map[string]string{"guide.md": body}))
 	if len(report.Findings()) != 0 {

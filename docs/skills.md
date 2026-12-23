@@ -243,21 +243,25 @@ Refusals, each by a closed genre with its file and line:
   the token forms `redact` masks everywhere, the credentials of a URL (`user:password@`), and
   the value of a `password`, `token`, `key` or `api_key` assignment or of an `Authorization`
   or `x-api-key` header when the value looks like a secret: at least 16 characters, letters
-  and digits mixed, and no code syntax. In a binary file only the token forms are looked for.
-  The value is never reported: only the genre, the file and the line.
+  and digits mixed, no code syntax, and not a run of plain words such as
+  `user_record_lookup_v2` or `/run/secrets/token2`. UTF-16 text and text holding a stray NUL
+  byte are read as text. In a binary file only the token forms block. The value is never
+  reported: only the genre, the file and the line.
 - A file that is not a regular file (a symbolic link is never followed), a file over 1 MiB,
   more than 256 files, more than 4 MiB of content, or a file that cannot be read. These bounds
   apply to text and binary files alike.
 
 A value that is a substitution marker gives no finding at all: `$NAME`, `${NAME}`, `{{ ... }}`,
 `$(...)` and `<placeholder>`, quoted or not, so a skill can show `TOKEN=<your-token>`,
-`password="$DB_PASS"` or `Authorization: Bearer $KEY`.
+`password="$DB_PASS"` or `Authorization: Bearer $KEY`. A `$(...)` or `{{ ... }}` marker does not
+hide a literal: `password=$(printf <secret>)` is refused like the secret alone.
 
 Advisory, never blocking:
 
 - A `password`, `token`, `key` or `api_key` assignment whose value is not a marker and does
   not look like a secret, such as `key=len` in a Python call or `password=changeme`. The
-  finding reads `possible-secret` with its file and line.
+  finding reads `possible-secret` with its file and line. A keyed value that looks like a
+  secret in a binary file gets the same finding.
 - Every `http://` or `https://` link in a text file, with its file, line and host.
 
 ## Related

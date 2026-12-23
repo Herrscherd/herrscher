@@ -903,6 +903,11 @@
     "other": "herrscher serve: session \"{{.Name}}\": interrupted turn mark not cleared, the next start will announce it again"
   },
   {
+    "id": "warn.session_review_failed",
+    "description": "The agent review of a session could not be marked failed when its reviewer's turn ended; it may keep showing as running",
+    "other": "herrscher serve: session \"{{.Name}}\": agent review not marked failed at the end of its reviewer's turn, it may keep showing as running"
+  },
+  {
     "id": "warn.session_project_pin",
     "description": "The pinned memory project of a session could not be saved",
     "other": "herrscher serve: session \"{{.Name}}\": memory project not persisted, the next start will guess again"

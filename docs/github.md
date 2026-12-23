@@ -205,12 +205,14 @@ the same token and only for github.com:
   read for the revision the record holds; no reviewer has requested changes; and no
   approval is left only on an older commit. An approval on an older commit is stale:
   after a push, `awaitsUser` stays false until a reviewer approves the new head, while
-  a pull request that nobody has approved keeps `awaitsUser` true, as before. A reviewer whose latest state is `changes_requested` hands
-  the pull request back to the agent, whatever the other reviewers say, and keeps
+  a pull request that nobody has approved keeps `awaitsUser` true, as before. A reviewer
+  whose latest state is `changes_requested` hands the pull request back to the agent, whatever the other reviewers say, and keeps
   doing so when it is requested again, until it approves or its review is dismissed.
   Reviewers not read for the current revision, or a forge that does not list them,
   make `awaitsUser` false, so the inbox never tells you to merge a pull request whose
-  reviews it did not see. The
+  reviews it did not see. An agent review running on the head, or whose verdict on the
+  head asks for changes, also keeps `awaitsUser` false; a review of an older head does
+  not change it (see `session pr review`). The
   owner sees every session; any other caller
   sees the sessions of its own person and lineage, as the other session verbs do.
   The `host` column says where the worktree lives: `file` runs on the session's
@@ -238,6 +240,30 @@ the same token and only for github.com:
   refused, and so are a directory, a file that is not regular (a pipe or a device),
   a missing file and a line past the end of the file. The line defaults to 1. It
   needs the member role on the session and runs on the session's host.
+- `herrscher session pr review --name <session> --agent <agent>` asks an agent to
+  review the pull request of a session on eight axes: CI compliance, architecture
+  and SOLID, performance, code quality, security, bugs, useless comments and doc
+  drift. The daemon delegates to a child of the session, which receives a brief with
+  the pull request URL, its base and the exact head commit; the title and the body
+  of the pull request are not in the brief. The reviewer must not modify code. The
+  command prints the name of the reviewer session and records a running review on
+  that commit. It refuses a session without a pull request, a closed or merged pull
+  request, an unknown agent, and a second review of the same commit while one runs.
+  It needs the operator role and reads the forge at the `read` level.
+- `herrscher session pr verdict --name <session> --verdict approve|changes --head <sha>
+  --summary <text>` is the verdict the reviewer gives. The reviewer runs it on its
+  own session: `--name` is the reviewer's own session name, which the brief gives as
+  `$HERRSCHER_SESSION`, and the access decision refuses any other session, the
+  author included, with `attach-other`. The daemon then records the verdict on the
+  review that this reviewer session runs. A reviewer with no running review is
+  refused, and so is a `--head` that differs from the commit under review. The
+  summary is required and bounded to 2000 characters. One verdict is accepted per
+  review. The verdict stays in the daemon: it publishes nothing to the forge and
+  merges nothing. A review whose reviewer session ends, is closed, is replaced or is
+  interrupted before a verdict reads as `failed`, also after a restart of the daemon
+  during its turn. A failure never overwrites a verdict already recorded. The last
+  review is shown by `session pr status`, `show` and `inbox`, with a `stale` flag
+  when the reviewed commit is not the current head.
 
 Each command accepts `--json` for the raw structure, whose state and check words
 stay in English. A state that no forge reports is written `unknown`.
@@ -261,7 +287,8 @@ part: `ACME/Widget` is judged as `acme/widget`, while `acme/widget/` and
 `acme/../widget` are refused. A connection covers a repository through its folders,
 written as `owner/name`. The levels are:
 
-- `read`: `session pr status`, `show`, `checks`, `comments`, `reviewers`, `commits` and `inbox`;
+- `read`: `session pr status`, `show`, `checks`, `comments`, `reviewers`, `commits`,
+  `inbox` and `review`;
 - `write`: `session pr reply`, `session pr ready`, `session pr resolve`,
   `session pr comment-line` and `session end`;
 - `send`: `session pr open`, `session pr approve` and `session pr request-changes`;

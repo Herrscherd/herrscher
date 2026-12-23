@@ -51,13 +51,12 @@ func issueTriggerFilters(trigger config.IssueTriggerConfig) ([]issuetrigger.Filt
 }
 
 func issueTriggerTask(messages *hostMessages, lang languageSource) func(contracts.ForgeRepoRef, contracts.Issue) string {
-	brackets := strings.NewReplacer("<", "&lt;", ">", "&gt;")
 	return func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
 		return messages.text(lang(), msgServeIssueTask, map[string]any{
 			"Number": issue.Ref.Number(),
-			"Title":  brackets.Replace(escapeLine(issue.Title)),
-			"URL":    brackets.Replace(escapeLine(issue.URL)),
-			"Body":   brackets.Replace(escapeLines(issue.Body)),
+			"Title":  neutralizeTags(escapeLine(issue.Title)),
+			"URL":    neutralizeTags(escapeLine(issue.URL)),
+			"Body":   neutralizeTags(escapeLines(issue.Body)),
 		})
 	}
 }

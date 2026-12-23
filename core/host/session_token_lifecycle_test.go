@@ -43,12 +43,10 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	keptSeedToken := sessionTab.seedToken(seedCtx, "kept", liveSessionAllowed(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	command := mustCmd(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	command := contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, remove(st)
-	}))
-	if err := reg.Add(command); err != nil {
-		t.Fatal(err)
-	}
+	}).Help(clitext.CmdHelpHealthDeep)
+	mountTestFamily(t, reg, "session", command)
 	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, noPluginWrites)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }

@@ -145,7 +145,8 @@ func TestMountedFactsCarryTheDaemonStateLockAndEffect(t *testing.T) {
 
 func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(contracts.New("chat", "post").Do(noopHandler))); err != nil {
+	chat := contracts.Family(mustName("chat"), contracts.RoleMember, contracts.Leaf(mustName("post"), contracts.EffectWrite, noopHandler))
+	if err := reg.Mount(contracts.Native(), chat); err != nil {
 		t.Fatal(err)
 	}
 	args := []string{"chat", "post", "hello"}
@@ -249,22 +250,6 @@ func TestCheckRefusesAMountedLeafWhoseRefusalKeyIsNotDeclared(t *testing.T) {
 	}
 	if err := reg.Index().Check(loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
-	}
-}
-
-func TestVerbsKeepANativeCommandThatPrefixesAnother(t *testing.T) {
-	reg := NewRegistry(clitext.NewMessages())
-	for _, cmd := range []contracts.Cmd{mustCmd(contracts.New("probe").Do(noopHandler)), mustCmd(contracts.New("probe", "read").Do(noopHandler))} {
-		if err := reg.Add(cmd); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var listed []string
-	for _, verb := range reg.Index().Verbs() {
-		listed = append(listed, strings.Join(verb.Path, " "))
-	}
-	if !slices.Contains(listed, "probe") || !slices.Contains(listed, "probe read") {
-		t.Fatalf("Verbs = %v, want both probe and probe read", listed)
 	}
 }
 

@@ -200,13 +200,43 @@ func (d *sessionDriver) poll(ctx context.Context, key pollKey, kind string) {
 	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", key.channel)
 	var last string
 	if key.pinned {
-		cursor, ok := initPollCursor(ctx, key.reader, key.channel, log)
+		cursor, ok := d.resumePollCursor(ctx, key, kind, log)
 		if !ok {
 			return
 		}
 		last = cursor
 	}
-	d.pollLoop(ctx, key.reader, key.channel, kind, last, log)
+	d.pollLoop(ctx, key, kind, last, log)
+}
+
+func (d *sessionDriver) resumePollCursor(ctx context.Context, key pollKey, kind string, log *slog.Logger) (string, bool) {
+	if saved, ok := d.savedReadCursor(kind, key.channel); ok {
+		return saved, true
+	}
+	cursor, ok := initPollCursor(ctx, key.reader, key.channel, log)
+	if !ok {
+		return "", false
+	}
+	d.keepReadCursor(kind, key.channel, cursor)
+	return cursor, true
+}
+
+func (d *sessionDriver) savedReadCursor(kind, channel string) (string, bool) {
+	if d.cursorStore == nil {
+		return "", false
+	}
+	return d.cursorStore.ReadCursor(d.name, kind, channel)
+}
+
+func (d *sessionDriver) keepReadCursor(kind, channel, message string) {
+	if d.cursorStore == nil {
+		return
+	}
+	end := d.persists.begin()
+	defer end()
+	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, message); err != nil {
+		warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnSessionReadCursor, map[string]any{nameParam: d.name, detailParam: err})
+	}
 }
 
 func initPollCursor(ctx context.Context, reader contracts.ChannelReader, channel string, log *slog.Logger) (string, bool) {
@@ -238,18 +268,23 @@ func sleepOrDone(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func (d *sessionDriver) pollLoop(ctx context.Context, reader contracts.ChannelReader, channel, kind, last string, log *slog.Logger) {
-	origin := contracts.Conversation{Gateway: kind, ID: channel}
+func (d *sessionDriver) pollLoop(ctx context.Context, key pollKey, kind, last string, log *slog.Logger) {
+	origin := contracts.Conversation{Gateway: kind, ID: key.channel}
 	delay := pollInterval
 	for ctx.Err() == nil {
-		msgs, err := reader.Read(ctx, channel, pollBatchSize, last)
+		msgs, err := key.reader.Read(ctx, key.channel, pollBatchSize, last)
 		if err != nil {
 			delay = min(backoffFactor*delay, maxPollBackoff)
 			log.Warn("poll read failed", "err", err, "retry_in", delay)
 		} else {
 			delay = pollInterval
+			before := last
 			var ok bool
-			if last, ok = d.forwardPolled(ctx, msgs, last, origin); !ok {
+			last, ok = d.forwardPolled(ctx, msgs, last, origin)
+			if key.pinned && last != before {
+				d.keepReadCursor(kind, key.channel, last)
+			}
+			if !ok {
 				return
 			}
 		}

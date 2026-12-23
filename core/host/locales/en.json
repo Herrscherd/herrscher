@@ -868,6 +868,11 @@
     "other": "herrscher serve: session \"{{.Name}}\": checkpoint not taken, /rewind cannot return to this message"
   },
   {
+    "id": "warn.session_read_cursor",
+    "description": "The read position of a followed channel could not be saved; a restart may replay or skip its messages",
+    "other": "herrscher serve: session \"{{.Name}}\": read position of a followed channel not persisted, a restart may replay or skip its messages"
+  },
+  {
     "id": "warn.session_resume_token",
     "description": "The resume token of a session could not be saved; a restart loses its conversation",
     "other": "herrscher serve: session \"{{.Name}}\": resume token not persisted, a restart will lose the conversation"

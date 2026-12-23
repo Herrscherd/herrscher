@@ -95,8 +95,10 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 	previousLevels := maps.Clone(s.Sessions[idx].NotifyLevels)
 	previousSalons := maps.Clone(s.Sessions[idx].Salons)
 	previousAdopted := slices.Clone(s.Sessions[idx].AdoptedSalons)
+	previousCursors := slices.Clone(s.Sessions[idx].ReadCursors)
 	change(&s.Sessions[idx])
-	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) && maps.Equal(previousSalons, s.Sessions[idx].Salons) && slices.Equal(previousAdopted, s.Sessions[idx].AdoptedSalons) {
+	s.Sessions[idx].ReadCursors = liveReadCursors(&s.Sessions[idx])
+	if slices.Equal(previousGateways, s.Sessions[idx].Gateways) && maps.Equal(previousLevels, s.Sessions[idx].NotifyLevels) && maps.Equal(previousSalons, s.Sessions[idx].Salons) && slices.Equal(previousAdopted, s.Sessions[idx].AdoptedSalons) && slices.Equal(previousCursors, s.Sessions[idx].ReadCursors) {
 		return nil
 	}
 	return s.saveOrRevertLocked(func() {
@@ -105,6 +107,7 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 			s.Sessions[idx].NotifyLevels = previousLevels
 			s.Sessions[idx].Salons = previousSalons
 			s.Sessions[idx].AdoptedSalons = previousAdopted
+			s.Sessions[idx].ReadCursors = previousCursors
 		}
 	})
 }

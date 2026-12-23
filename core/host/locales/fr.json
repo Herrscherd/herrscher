@@ -868,6 +868,11 @@
     "other": "herrscher serve : session \"{{.Name}}\" : point de contrôle non pris, /rewind ne pourra pas revenir à ce message"
   },
   {
+    "id": "warn.session_read_cursor",
+    "description": "The read position of a followed channel could not be saved; a restart may replay or skip its messages",
+    "other": "herrscher serve : session \"{{.Name}}\" : position de lecture d'un canal suivi non enregistrée, un redémarrage peut relire ou sauter ses messages"
+  },
+  {
     "id": "warn.session_resume_token",
     "description": "The resume token of a session could not be saved; a restart loses its conversation",
     "other": "herrscher serve : session \"{{.Name}}\" : jeton de reprise non enregistré, un redémarrage perdra la conversation"

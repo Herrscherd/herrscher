@@ -109,6 +109,7 @@ type sessionDriver struct {
 
 	signIns      *signInWaits
 	signInStore  *state.State
+	cursorStore  *state.State
 	signInKeeper *mcpregistry.Keeper
 	notice       signInNotice
 	signInWait   time.Duration

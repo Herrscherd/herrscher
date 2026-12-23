@@ -42,8 +42,8 @@ type Registry struct {
 	secrets     map[string]map[string]bool
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
-	tools       map[string]bool
 	contributed map[string]bool
+	catalogs    map[string]bool
 }
 
 // MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
@@ -84,15 +84,6 @@ const RedactedValue = "…"
 // MarkSecret declares the params of the command at path whose values a rendering must never show.
 func (r *Registry) MarkSecret(path []string, names ...string) {
 	r.secrets = markParams(r.secrets, path, names)
-}
-
-// MarkTool declares the command at path a self tool of its own, given to a
-// session beside the everyday verbs.
-func (r *Registry) MarkTool(path []string) {
-	if r.tools == nil {
-		r.tools = make(map[string]bool)
-	}
-	r.tools[key(path)] = true
 }
 
 func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
@@ -592,6 +583,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 	}
 	var failures []error
 	commands := r.Commands()
+	treeTools := r.treeTools()
 	effects := r.effectsByKey()
 	out := make([]contracts.Spec, 0, len(commands))
 	for index := range commands {
@@ -604,10 +596,20 @@ func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, contracts.Spec{Path: cmd.Path, Help: help, Params: params, Effect: effects[key(cmd.Path)], Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
+		out = append(out, contracts.Spec{Path: cmd.Path, Help: help, Params: params, Effect: effects[key(cmd.Path)], Tool: treeTools[key(cmd.Path)], Access: accessPointer(cmd.Access), Bound: cmd.BoundOrDefault()})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)
+}
+
+func (r *Registry) treeTools() map[string]bool {
+	tools := make(map[string]bool)
+	for _, spec := range r.tree.Specs() {
+		if spec.Tool {
+			tools[key(spec.Path)] = true
+		}
+	}
+	return tools
 }
 
 func (r *Registry) effectsByKey() map[string]contracts.Effect {
@@ -631,24 +633,81 @@ func (r *Registry) AccessOf(path []string) *contracts.Access {
 	return accessPointer(cmd.Access)
 }
 
+// MarkCatalogFamily records that the commands of family take their help keys from the catalog of the connector
+// that owns it, so their keys are rendered from that catalog and not checked against the keys herrscher declares.
+func (r *Registry) MarkCatalogFamily(family string) {
+	if r.catalogs == nil {
+		r.catalogs = make(map[string]bool)
+	}
+	r.catalogs[family] = true
+}
+
+func (r *Registry) catalogOwned(path []string) bool {
+	return len(path) > 0 && (r.Contributed(path) || r.catalogs[path[0]])
+}
+
+func (r *Registry) helpKey(path []string, raw string) (clitext.Key, error) {
+	key, err := clitext.DeclaredKey(raw)
+	if err == nil || !r.catalogOwned(path) {
+		return key, err
+	}
+	return clitext.ExternalKey(raw), nil
+}
+
 func (r *Registry) helpText(translator *clitext.Translator, path []string, helpKey string) (string, error) {
 	if helpKey == "" {
 		return "", nil
 	}
-	key := clitext.ExternalKey(helpKey)
-	if !r.Contributed(path) {
-		declared, err := clitext.DeclaredKey(helpKey)
-		if err != nil {
-			return "", err
-		}
-		key = declared
+	key, err := r.helpKey(path, helpKey)
+	if err != nil {
+		return "", err
 	}
 	return translator.Render(key, r.helpParams[key])
 }
 
+func (r *Registry) checkParamText(texts clitext.HostTexts, path []string, raw string) error {
+	if raw == "" {
+		return errMissingKey
+	}
+	key, err := r.helpKey(path, raw)
+	if err != nil {
+		return err
+	}
+	return r.checkHelpText(texts, path, key)
+}
+
+func (r *Registry) checkHelpText(texts clitext.HostTexts, path []string, key clitext.Key) error {
+	if _, err := clitext.DeclaredKey(string(key)); err == nil || !r.catalogOwned(path) {
+		return checkUntexted(texts, key)
+	}
+	missing, err := r.messages.Untexted(key)
+	if err != nil {
+		return fmt.Errorf("%w %q %w", errUntextKey, key, err)
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%w %q %v", errUntextKey, key, missing)
+	}
+	for lang := range texts {
+		if _, err := r.messages.For(lang).Render(key, r.helpParams[key]); err != nil {
+			return fmt.Errorf("%w %q %w", errUntextKey, key, err)
+		}
+	}
+	return nil
+}
+
+func (r *Registry) mountedHelpKey(path []string, declared string) (clitext.Key, error) {
+	if declared == "" {
+		return clitext.CommandHelpKey(path), nil
+	}
+	return r.helpKey(path, declared)
+}
+
 func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts.Cmd) (string, error) {
 	if _, mounted := r.Index().Mounted(cmd.Path); mounted {
-		key := clitext.CommandHelpKey(cmd.Path)
+		key, err := r.mountedHelpKey(cmd.Path, cmd.Help)
+		if err != nil {
+			return "", err
+		}
 		return translator.Render(key, r.helpParams[key])
 	}
 	return r.helpText(translator, cmd.Path, cmd.Help)

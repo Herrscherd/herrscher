@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -48,9 +47,6 @@ func (x CommandIndex) Verbs() []authz.Verb {
 	}
 	for i := range x.reg.cmds {
 		add(x.reg.cmds[i].Path)
-	}
-	for _, path := range authz.LegacyPaths() {
-		add(path)
 	}
 	return verbs
 }
@@ -108,25 +104,8 @@ func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, boo
 
 // Check refuses, at startup, a mounted command that a listed authz path claims, and a mounted command whose
 // help, parameter or refusal key has no text in a language of texts.
-func (x CommandIndex) Check(legacy [][]string, texts clitext.HostTexts) error {
-	if err := x.checkLegacy(legacy); err != nil {
-		return err
-	}
+func (x CommandIndex) Check(texts clitext.HostTexts) error {
 	return x.checkKeys(texts)
-}
-
-func (x CommandIndex) checkLegacy(legacy [][]string) error {
-	for _, spec := range x.reg.tree.Specs() {
-		if x.reg.Contributed(spec.Path) {
-			continue
-		}
-		for _, listed := range legacy {
-			if slices.Equal(listed, spec.Path) || strictPrefix(listed, spec.Path) {
-				return fmt.Errorf("%w %q", errDuplicateCommand, strings.Join(spec.Path, " "))
-			}
-		}
-	}
-	return nil
 }
 
 func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {

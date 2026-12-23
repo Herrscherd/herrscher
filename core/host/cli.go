@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
@@ -557,7 +556,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if err != nil {
 		return nil, err
 	}
-	if err := reg.Index().Check(authz.LegacyPaths(), texts); err != nil {
+	if err := reg.Index().Check(texts); err != nil {
 		return nil, err
 	}
 	if err := checkRoleRefusals(reg); err != nil {

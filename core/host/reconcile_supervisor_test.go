@@ -32,7 +32,7 @@ func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 		t.Fatal("a persisted session must keep its bridge")
 	}
 
-	if err := st.RemoveSession("orphan"); err != nil {
+	if _, err := st.RemoveSession("orphan"); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())

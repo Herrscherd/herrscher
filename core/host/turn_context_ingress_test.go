@@ -27,7 +27,7 @@ func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
 			Context:      turn,
-		}); err != nil {
+		}, exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {
@@ -54,7 +54,7 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 			Author:       "jane",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
-		}); err != nil {
+		}, exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {

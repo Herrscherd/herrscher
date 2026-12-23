@@ -34,7 +34,7 @@ func TestWhileSessionPresentHoldsTheLockAgainstARemoval(t *testing.T) {
 		t.Fatal("the critical section never started")
 	}
 	removed := make(chan error, 1)
-	go func() { removed <- store.RemoveSession("s1") }()
+	go func() { _, err := store.RemoveSession("s1"); removed <- err }()
 	select {
 	case err := <-removed:
 		t.Fatalf("RemoveSession returned while the critical section still held the session: %v", err)

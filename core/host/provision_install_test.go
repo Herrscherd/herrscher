@@ -43,8 +43,8 @@ func (r *installFake) Describe() string { return "install" }
 
 const (
 	stagedBinaryPath = "/local/staged/herrscher"
-	installBinDir = "/home/me/.herrscher/bin"
-	installBin    = "/home/me/.herrscher/bin/herrscher"
+	installBinDir    = "/home/me/.herrscher/bin"
+	installBin       = "/home/me/.herrscher/bin/herrscher"
 )
 
 func TestInstallStagedCopiesVerifiesTheIncomingFileThenMovesItIntoPlace(t *testing.T) {

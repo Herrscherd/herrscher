@@ -23,11 +23,11 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 	nodes := []contracts.TreeNode{
 		contracts.Family(mustName(t, "session"), contracts.RoleOperator,
 			contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, local("close")).Param("name", "session name", true).Param("force", "kill it", false),
-			contracts.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true),
-		),
-		contracts.Family(mustName(t, "host"), contracts.RoleOperator, contracts.Leaf(mustName(t, "add"), contracts.EffectWrite, local("host add")).Param("name", "host name", true)),
-		contracts.Family(mustName(t, "approve"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, local("approve list"))),
-		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "record"), contracts.EffectWrite, local("record")).Param("key", "node key", true)),
+			contracts.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true).Daemon(contracts.DaemonNone),
+		).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "host"), contracts.RoleOperator, contracts.Leaf(mustName(t, "add"), contracts.EffectWrite, local("host add")).Param("name", "host name", true)).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "approve"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, local("approve list"))).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "record"), contracts.EffectWrite, local("record")).Param("key", "node key", true)).Daemon(contracts.DaemonNone),
 	}
 	for _, node := range nodes {
 		if err := reg.Mount(contracts.Native(), node); err != nil {
@@ -171,7 +171,7 @@ func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
 	create := contracts.Leaf(mustName(t, "create"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).
 		Param("name", "session name", true).
 		ValueParam("model", "model id", false)
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "session"), contracts.RoleOperator, create)); err != nil {
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "session"), contracts.RoleOperator, create).Daemon(contracts.DaemonIfRunning)); err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {

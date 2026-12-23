@@ -20,7 +20,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	keyed := contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
 	plugin := memoryPluginOf(contracts.Family(mustName(t, "alpha"), contracts.RoleOperator, keyed))
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, []contracts.Plugin{plugin}, nil)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, []contracts.Plugin{plugin}, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t
 	healthy := connectorstest.New(t, "alpha").Connector()
 	families := gatewayFamiliesOf(t, "alpha", contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection))
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, families)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, families)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 		contracts.Leaf(mustName(t, "other"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection),
 	)
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, families)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, families)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 func TestTheLocalRegistryClassesEveryVerbOfAHostedConnector(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, nil)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

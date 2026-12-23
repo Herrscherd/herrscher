@@ -345,7 +345,7 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 	}
 }
 
-func buildRegistryWithConnectors(t *testing.T, lang i18n.Language, warnings io.Writer, connectors []*contracts.Connector, plugins []contracts.Plugin, extra []ContributedFamily) (*cli.Registry, hostDeps, error) {
+func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []*contracts.Connector, plugins []contracts.Plugin, extra []ContributedFamily) (*cli.Registry, hostDeps, error) {
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
@@ -357,6 +357,6 @@ func buildRegistryWithConnectors(t *testing.T, lang i18n.Language, warnings io.W
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: lang, Warnings: warnings, Connectors: connectors}
+	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors}
 	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 }

@@ -21,8 +21,8 @@ func TestContributedCommandDispatches(t *testing.T) {
 		t.Fatalf("collect: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountContributedFamilies(newHostMessages(), reg, families); err != nil {
-		t.Fatalf("mount: %v", err)
+	if mountErr := mountContributedFamilies(newHostMessages(), reg, families); mountErr != nil {
+		t.Fatalf("mount: %v", mountErr)
 	}
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"alpha", "channel", "read"}))
 	if err != nil {

@@ -3,8 +3,8 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -37,18 +37,22 @@ func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.In
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	family, err := contracts.ParseName(nsSession)
-	if err != nil {
-		return contracts.Input{}, err
-	}
-	node := contracts.Family(family, sessionWatchLeaf(name, parseOnlyRun))
-	argv := append([]string{nsSession, sessionWatchVerb}, args...)
-	_, input, err := cli.ParseNode(messages, node, argv)
+	leaf := sessionWatchLeaf(name, parseOnlyRun)
+	input, err := parseFamilyLeaf(messages, nsSession, sessionWatchVerb, leaf, args)
 	if _, named := input.Lookup(paramName); named || len(input.Rest) == 0 {
 		return input, err
 	}
-	_, input, err = cli.ParseNode(messages, node, append(argv, cli.FlagArg(paramName, input.Rest[0])...))
+	input, err = parseFamilyLeaf(messages, nsSession, sessionWatchVerb, leaf, slices.Concat(args, cli.FlagArg(paramName, input.Rest[0])))
 	input.Rest = input.Rest[1:]
+	return input, err
+}
+
+func parseFamilyLeaf(messages *clitext.Messages, family, verb string, leaf contracts.LeafNode, args []string) (contracts.Input, error) {
+	name, err := contracts.ParseName(family)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	_, input, err := cli.ParseNode(messages, contracts.Family(name, contracts.RoleViewer, leaf), slices.Concat([]string{family, verb}, args))
 	return input, err
 }
 

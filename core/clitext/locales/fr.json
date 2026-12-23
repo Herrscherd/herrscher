@@ -2629,6 +2629,16 @@
     "other": "lister les participants observés dans une session"
   },
   {
+    "id": "cli.help.cmd.session.backstage",
+    "description": "Help of the command session backstage",
+    "other": "échanges d'une session avec ses sous-agents (consignes, comptes rendus, fusions), par ordre chronologique ; --json"
+  },
+  {
+    "id": "cli.help.param.session.backstage.limit",
+    "description": "Help of the --limit param of the command session backstage",
+    "other": "nombre maximal d'échanges à renvoyer (défaut 200, les plus récents gardés)"
+  },
+  {
     "id": "cli.help.cmd.session.log",
     "description": "Help of the command session log",
     "other": "afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app"
@@ -4310,6 +4320,11 @@
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "le démon s'arrête et ne démarre plus de session"
+  },
+  {
+    "id": "cli.host.fault.backstage_limit",
+    "description": "The --limit of session backstage is not a non-negative integer",
+    "other": "--limit de session backstage doit être un entier positif ou nul, 0 pour toutes les entrées"
   },
   {
     "id": "cli.host.fault.delegate_posture_escalation",
@@ -6805,6 +6820,16 @@
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
   },
   {
+    "id": "cli.help.cmd.session.pr.reviewers",
+    "description": "Help of the command session pr reviewers",
+    "other": "lister les relecteurs de la pull request d'une session et leur état d'approbation, lus auprès de la forge maintenant"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.commits",
+    "description": "Help of the command session pr commits",
+    "other": "lister une page des commits de la pull request d'une session, les plus anciens d'abord"
+  },
+  {
     "id": "cli.help.param.session.pr.title",
     "description": "Help of the --title param of the command session pr open",
     "other": "titre de la pull request"
@@ -6843,6 +6868,46 @@
     "id": "cli.session.pr.checks_empty",
     "description": "Message: a pull request has no checks yet",
     "other": "la pull request #{{.Number}} n'a encore aucun contrôle"
+  },
+  {
+    "id": "cli.session.pr.reviewer",
+    "description": "One reviewer of a pull request: its account and approval state",
+    "other": "{{.Account}} {{.State}}"
+  },
+  {
+    "id": "cli.session.pr.reviewer_stale",
+    "description": "Un relecteur de pull request dont l'approbation porte sur un commit antérieur à la tête",
+    "other": "{{.Account}} {{.State}} sur un commit antérieur, pas la tête"
+  },
+  {
+    "id": "cli.session.pr.reviewers_empty",
+    "description": "Message: a pull request has no reviewer yet",
+    "other": "la pull request #{{.Number}} n'a encore aucun relecteur"
+  },
+  {
+    "id": "cli.session.pr.reviewers_unknown",
+    "description": "Message: the reviewers of a pull request cannot be read from the forge",
+    "other": "les relecteurs de la pull request #{{.Number}} sont inconnus, la forge ne les liste pas"
+  },
+  {
+    "id": "cli.session.pr.commit",
+    "description": "One commit of a pull request: its SHA, date, author and title",
+    "other": "{{.SHA}} {{.Date}} {{.Author}} {{.Title}}"
+  },
+  {
+    "id": "cli.session.pr.commits_empty",
+    "description": "Message: a pull request has no commit to list",
+    "other": "la pull request #{{.Number}} n'a aucun commit à lister"
+  },
+  {
+    "id": "cli.session.pr.commits_next",
+    "description": "Message: more commits follow, with the page token that reads the next page",
+    "other": "d'autres commits suivent, les lire avec --page {{.Page}}"
+  },
+  {
+    "id": "cli.session.pr.commits_unsupported",
+    "description": "Error: the forge of the session cannot list the commits of a pull request",
+    "other": "la forge ne sait pas lister les commits d'une pull request"
   },
   {
     "id": "cli.session.pr.thread",
@@ -7678,6 +7743,16 @@
     "id": "cli.help.param.session.pr.line",
     "description": "Help of the parameter line of session pr comment-line",
     "other": "le numéro de la ligne dans le fichier, à partir de 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.page",
+    "description": "Help of the parameter page of session pr commits",
+    "other": "le curseur de la page à lire, tel qu'affiché après la page précédente"
+  },
+  {
+    "id": "cli.help.param.session.pr.limit",
+    "description": "Help of the parameter limit of session pr commits",
+    "other": "le nombre de commits à lire dans cette page"
   },
   {
     "id": "cli.help.param.session.pr.side",

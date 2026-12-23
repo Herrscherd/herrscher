@@ -57,7 +57,7 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 			Author:       "you",
 			Text:         "reprends ici",
 			Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-		}); err != nil {
+		}, exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {
@@ -92,7 +92,7 @@ func TestTurnSaidInABoundChannelIsPostedThere(t *testing.T) {
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "rec", ID: "c"},
-		}); err != nil {
+		}, exchange{}); err != nil {
 			t.Fatalf("submit: %v", err)
 		}
 		<-toBridge
@@ -154,7 +154,7 @@ func TestTurnWithNoOriginIsPostedToTheBoundChannels(t *testing.T) {
 		_, stop := tapping(d)
 		defer stop()
 
-		if err := d.submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}); err != nil {
+		if err := d.submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}, exchange{}); err != nil {
 			t.Fatalf("submit: %v", err)
 		}
 		<-toBridge

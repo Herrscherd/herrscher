@@ -500,7 +500,7 @@ func TestEditOfAKeptTurnWhoseStoreRefusesChangesNothing(t *testing.T) {
 	}
 }
 
-func TestDiscardsBeyondTheOldCapacityAllArrive(t *testing.T) {
+func TestEveryDiscardWaitingForTheLoopArrives(t *testing.T) {
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
 	d, sink := recordedParkingDriver(st, &switchGate{})
 	const rounds = 3
@@ -510,11 +510,22 @@ func TestDiscardsBeyondTheOldCapacityAllArrive(t *testing.T) {
 		}
 		d.Interrupt()
 	}
-	if want := rounds * maxParkedTurns; want <= parkedDropCapacity {
-		t.Fatalf("the test discards %d turns, it must exceed the old capacity %d", want, parkedDropCapacity)
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
 	awaitAbandoned(t, sink, rounds*maxParkedTurns)
+}
+
+func TestDropOfAKeptTurnBeingRelaunchedIsRefused(t *testing.T) {
+	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
+	d, sink := recordedParkingDriver(st, &switchGate{})
+	d.park(inputItem("kept"), state.PausedCost)
+	listed := d.unclaimedParked()
+	d.claimParked()
+	if err := d.dropStoredUnclaimed(context.Background(), listed[0]); !errors.Is(err, errQueueNotWaiting) {
+		t.Fatalf("drop of a turn being relaunched = %v, want errQueueNotWaiting", err)
+	}
+	if len(st.ParkedTurns("s1")) != 1 || countAbandoned(sink) != 0 {
+		t.Fatal("the relaunched turn was dropped")
+	}
 }

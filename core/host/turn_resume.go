@@ -14,7 +14,6 @@ import (
 
 const (
 	maxParkedTurns     = 8
-	parkedDropCapacity = maxParkedTurns * 2
 	parkedExcerptRunes = 60
 )
 
@@ -402,12 +401,29 @@ func (d *sessionDriver) dropUnclaimedKept(ctx context.Context, messageID string)
 }
 
 func (d *sessionDriver) dropStoredUnclaimed(ctx context.Context, item queued) error {
+	if !d.claimUnclaimed(item.parkID) {
+		return errQueueNotWaiting
+	}
 	if err := d.forgetParked(item.parkID); err != nil {
 		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
+		d.unclaimParked(item.parkID)
 		return errQueueKeptNotSaved
 	}
 	d.abandonItem(ctx, item)
 	return nil
+}
+
+func (d *sessionDriver) claimUnclaimed(parkID string) bool {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	if d.parkedClaims[parkID] || d.removedParked[parkID] {
+		return false
+	}
+	if d.parkedClaims == nil {
+		d.parkedClaims = make(map[string]bool)
+	}
+	d.parkedClaims[parkID] = true
+	return true
 }
 
 func (d *sessionDriver) editQueued(messageID, text string) error {

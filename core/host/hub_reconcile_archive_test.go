@@ -17,7 +17,7 @@ func TestSessionArchivedDuringReconcileStaysDown(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 	h.runtime = isolatedRuntimeDir(t)
 	var first, second string
 	h.startBridge = func(sess state.Session, _ time.Duration) error {

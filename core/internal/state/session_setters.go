@@ -297,7 +297,7 @@ func (s *State) SetArchived(name string, archived bool) error {
 			if s.Sessions[idx].Archived == archived {
 				return nil
 			}
-			return setAndSaveLocked(s, &s.Sessions[idx].Archived, archived)
+			return s.setArchivedLocked(&s.Sessions[idx], archived)
 		}
 	}
 	return nil

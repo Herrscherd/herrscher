@@ -888,6 +888,16 @@
     "other": "herrscher serve: session \"{{.Name}}\": checkpoint not taken, /rewind cannot return to this message"
   },
   {
+    "id": "warn.session_read_cursor",
+    "description": "The read position of a followed channel could not be saved; a restart may replay or skip its messages",
+    "other": "herrscher serve: session \"{{.Name}}\": read position of a followed channel not persisted, a restart may replay or skip its messages"
+  },
+  {
+    "id": "warn.session_read_empty",
+    "description": "The first batch of a channel restarted without a saved read position is full; older messages may not have been read",
+    "other": "herrscher serve: session \"{{.Name}}\": channel \"{{.Channel}}\" restarted without a saved read position and its first batch is full; older messages of that channel may not have been read"
+  },
+  {
     "id": "warn.session_resume_token",
     "description": "The resume token of a session could not be saved; a restart loses its conversation",
     "other": "herrscher serve: session \"{{.Name}}\": resume token not persisted, a restart will lose the conversation"

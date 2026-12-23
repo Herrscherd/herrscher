@@ -154,7 +154,7 @@ func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 			plugins, policy, sources := contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources()
 			entries, logins := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources), sources.pendingLogins(plugins, policy)
 			return contracts.DataResult(modelsListing{entries: entries, logins: logins}), nil
-		}).Sessions(contracts.SessionReads).
+		}).Core(true).Sessions(contracts.SessionReads).
 			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
 			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),
 		contracts.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

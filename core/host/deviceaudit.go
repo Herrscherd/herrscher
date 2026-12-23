@@ -47,30 +47,33 @@ func (h *hub) instant() time.Time {
 }
 
 func (h *hub) beginDeviceCall(who deviceIdentity, args []string) (deviceCall, error) {
-	verb, subverb := h.commandVerb(args)
+	path := h.resolvedPath(args)
 	role, err := heldBy(who.principal, h.st)
-	return deviceCall{
+	call := deviceCall{
 		who:     who,
 		name:    h.deviceName(who.id),
 		role:    role,
-		verb:    verb,
-		subverb: subverb,
+		verb:    unknownVerb,
 		started: h.instant(),
-	}, err
+	}
+	if len(path) > 0 {
+		call.verb = path[0]
+	}
+	if len(path) > 1 {
+		call.subverb = path[1]
+	}
+	return call, err
 }
 
-func (h *hub) commandVerb(args []string) (string, string) {
+func (h *hub) resolvedPath(args []string) []string {
 	if h.reg == nil {
-		return unknownVerb, ""
+		return nil
 	}
 	path, _, ok := h.reg.Index().Resolve(args)
-	switch {
-	case !ok:
-		return unknownVerb, ""
-	case len(path) == 1:
-		return path[0], ""
+	if !ok {
+		return nil
 	}
-	return path[0], path[1]
+	return path
 }
 
 func (h *hub) deviceName(deviceID devices.DeviceID) string {

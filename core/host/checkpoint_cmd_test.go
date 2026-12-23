@@ -421,3 +421,26 @@ func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang 
 	}
 	return mountSessionFamily(reg, repo...)
 }
+
+func TestHubDispatchForkReceivesTheForker(t *testing.T) {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	var failures []error
+	hadForker := false
+	fork := contracts.Leaf(sessionLeafNames(&failures)(verbFork), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		_, hadForker = forkerFrom(ctx)
+		return contracts.DataResult("forked"), nil
+	}).Bound(sessionSpawnLimit).Reconciled(false)
+	if err := mountNative(reg, contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, fork)); err != nil {
+		t.Fatal(err)
+	}
+	if len(failures) > 0 {
+		t.Fatal(failures)
+	}
+	if _, err := h.Dispatch(WithLocalOperator(context.Background()), []string{"session", "fork"}); err != nil {
+		t.Fatal(err)
+	}
+	if !hadForker {
+		t.Fatal("session fork ran without the forker the hub hands it")
+	}
+}

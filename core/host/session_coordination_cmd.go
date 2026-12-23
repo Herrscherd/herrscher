@@ -32,24 +32,12 @@ const (
 	paramApprovals = "approvals"
 )
 
-func isCoordinationVerb(verb string) bool {
-	switch verb {
-	case verbDelegate, verbFanout, verbRoute, verbSeal, verbMerge, verbDone, verbRelay:
-		return true
-	}
-	return false
-}
-
 var (
 	errCoordinationNoCaller      = localized.NewSentinel(clitext.HostFaultCoordinationNoCaller, "this command runs from an agent session: the session that calls it is the lead or the worker it speaks for")
 	errCoordinationExpectNumber  = localized.NewSentinel(clitext.HostFaultCoordinationExpect, "--expected must be a whole number of workers")
 	errCoordinationNoCoordinator = localized.NewSentinel(clitext.HostFaultCoordinationNoCoordinator, "no coordinator is wired on this host")
 	errCoordinationNoPosture     = localized.NewSentinel(clitext.HostFaultCoordinationNoPosture, "this host cannot set the approval mode of a worker, so --approvals is refused")
 )
-
-func isSessionCoordinationCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && isCoordinationVerb(args[1])
-}
 
 type coordinationVerbDeps struct {
 	messages    *hostMessages
@@ -201,7 +189,7 @@ func sessionDelegateLeaf(name func(string) contracts.Name, deps coordinationVerb
 			}))
 			return deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: target}), nil
 		}))
-	}).Bound(sessionSpawnLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
@@ -225,7 +213,7 @@ func sessionFanoutLeaf(name func(string) contracts.Name, deps coordinationVerbDe
 			}
 			return deps.report(from, deps.text(from, msgCoordinationLaunched, map[string]any{"Count": len(spawned), "Workers": strings.Join(spawned, ", ")})), nil
 		}))
-	}).Bound(sessionSpawnLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false)
 }
@@ -242,7 +230,7 @@ func sessionRouteLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 			}
 			return deps.report(from, deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session})), nil
 		}))
-	}).Bound(sessionSpawnLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false)
 }
@@ -260,7 +248,7 @@ func sessionSealLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 			}
 			return deps.report(from, deps.text(from, msgCoordinationSealed, map[string]any{"Node": expected})), nil
 		}))
-	}).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramExpect, clitext.CmdParamSessionCoordExpected, true)
 }
 
@@ -280,7 +268,7 @@ func sessionMergeLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 			}
 			return deps.report(from, deps.text(from, msgCoordinationMerged, map[string]any{"Lead": lead})), nil
 		}))
-	}).Bound(sessionMergeLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramWorker, clitext.CmdParamSessionCoordWorker, true)
 }
 
@@ -302,7 +290,7 @@ func sessionDoneLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 			}))
 			return delivered, nil
 		}))
-	}).Bound(sessionMergeLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramSummary, clitext.CmdParamSessionCoordSummary, true)
 }
 
@@ -319,7 +307,7 @@ func sessionRelayLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 			}
 			return deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session}), nil
 		}))
-	}).Bound(sessionSpawnLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true)
 }

@@ -36,15 +36,12 @@ var (
 
 // Registry holds the commands a process can run, keyed by their verb path.
 type Registry struct {
-	cmds        []contracts.Cmd
-	tree        contracts.Tree
-	runners     map[string]Runner
-	helpParams  map[clitext.Key]clitext.Params
-	messages    *clitext.Messages
-	secrets     map[string]map[string]bool
-	credentials map[string]map[string]bool
-	commands    map[string]map[string]bool
-	catalogs    map[string]bool
+	cmds       []contracts.Cmd
+	tree       contracts.Tree
+	runners    map[string]Runner
+	helpParams map[clitext.Key]clitext.Params
+	messages   *clitext.Messages
+	catalogs   map[string]bool
 }
 
 // Contributed reports whether the command at path is a leaf mounted from a plugin.
@@ -64,29 +61,9 @@ func strictPrefix(prefix, path []string) bool {
 // RedactedValue stands in for a value that a rendering must not show.
 const RedactedValue = "…"
 
-// MarkSecret declares the params of the command at path whose values a rendering must never show.
-func (r *Registry) MarkSecret(path []string, names ...string) {
-	r.secrets = markParams(r.secrets, path, names)
-}
-
-func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
-	if table == nil {
-		table = make(map[string]map[string]bool)
-	}
-	marked := table[key(path)]
-	if marked == nil {
-		marked = make(map[string]bool)
-		table[key(path)] = marked
-	}
-	for _, name := range names {
-		marked[name] = true
-	}
-	return table
-}
-
 // Secretive reports whether the command at path declares a secret or a URL param whose credentials are hidden.
 func (r *Registry) Secretive(path []string) bool {
-	return len(r.secrets[key(path)]) > 0 || len(r.credentials[key(path)]) > 0
+	return secretiveShown(r.shownParams(path))
 }
 
 // Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
@@ -102,10 +79,33 @@ func (r *Registry) Masks(path []string, input contracts.Input) bool {
 	return !slices.Equal(r.argv(path, input, false), r.argv(path, input, true))
 }
 
+func (r *Registry) shownParams(path []string) map[string]contracts.Shown {
+	leaf, rest, ok := r.tree.Lookup(path)
+	if !ok || len(rest) > 0 {
+		return nil
+	}
+	shown := make(map[string]contracts.Shown)
+	for _, param := range leaf.Facts().Params {
+		shown[param.Name] = param.Shown
+	}
+	return shown
+}
+
+func secretiveShown(shown map[string]contracts.Shown) bool {
+	return hasShown(shown, contracts.ShownSecret) || hasShown(shown, contracts.ShownCredentialURL)
+}
+
+func hasShown(shown map[string]contracts.Shown, kind contracts.Shown) bool {
+	for _, declared := range shown {
+		if declared == kind {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Registry) argv(path []string, input contracts.Input, redact bool) []string {
-	marked := r.secrets[key(path)]
-	credentials := r.credentials[key(path)]
-	commands := r.commands[key(path)]
+	shown := r.shownParams(path)
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
 	for name := range input.Args {
@@ -114,30 +114,38 @@ func (r *Registry) argv(path []string, input contracts.Input, redact bool) []str
 	sort.Strings(names)
 	for _, name := range names {
 		value := input.Args[name]
-		switch {
-		case !redact:
-		case marked[name]:
-			value = RedactedValue
-		case credentials[name]:
-			value = redactCredentials(value)
-		case commands[name]:
-			value = RedactCommand(value)
+		if redact {
+			value = redactShown(shown[name], value)
 		}
 		tokens = append(tokens, "--"+name, value)
 	}
 	for _, token := range input.Rest {
-		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token, redact))
+		tokens = append(tokens, redactPositional(shown, token, redact))
 	}
 	return tokens
 }
 
-func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string, redact bool) string {
+func redactShown(declared contracts.Shown, value string) string {
+	switch declared {
+	case contracts.ShownSecret:
+		return RedactedValue
+	case contracts.ShownCredentialURL:
+		return redactCredentials(value)
+	case contracts.ShownCommand:
+		return RedactCommand(value)
+	case contracts.ShownPlain:
+		return value
+	}
+	return value
+}
+
+func redactPositional(shown map[string]contracts.Shown, token string, redact bool) string {
 	switch {
 	case !redact:
 		return token
-	case hasCredentialURL && isURL(token):
+	case hasShown(shown, contracts.ShownCredentialURL) && isURL(token):
 		return redactCredentials(token)
-	case r.Secretive(path):
+	case secretiveShown(shown):
 		return RedactedValue
 	default:
 		return redactKnownTokens(redactCredentials(token))
@@ -197,24 +205,7 @@ func (r *Registry) MountAll(root contracts.Root, nodes []contracts.TreeNode, adm
 		}
 	}
 	r.tree = candidate
-	r.markShown(candidate.Specs())
 	return nil
-}
-
-func (r *Registry) markShown(specs []contracts.Spec) {
-	for _, spec := range specs {
-		for _, param := range spec.Params {
-			switch param.Shown {
-			case contracts.ShownSecret:
-				r.secrets = markParams(r.secrets, spec.Path, []string{param.Name})
-			case contracts.ShownCredentialURL:
-				r.credentials = markParams(r.credentials, spec.Path, []string{param.Name})
-			case contracts.ShownCommand:
-				r.commands = markParams(r.commands, spec.Path, []string{param.Name})
-			case contracts.ShownPlain:
-			}
-		}
-	}
 }
 
 func (r *Registry) registeredOverlap(path []string) ([]string, bool) {
@@ -549,7 +540,20 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 	if err != nil {
 		return input, err
 	}
+	r.bindSessionOperand(cmd.Path, &input)
 	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+}
+
+func (r *Registry) bindSessionOperand(path []string, input *contracts.Input) {
+	leaf, rest, ok := r.tree.Lookup(path)
+	if !ok || len(rest) > 0 || len(input.Rest) == 0 {
+		return
+	}
+	name := leaf.Facts().SessionParam
+	if name == "" || input.Args[name] != "" {
+		return
+	}
+	input.Args[name] = input.Rest[0]
 }
 
 func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
@@ -657,7 +661,12 @@ func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 func (r *Registry) treeTools() map[string]bool {
 	tools := make(map[string]bool)
 	for _, spec := range r.tree.Specs() {
-		if spec.Tool {
+		leaf, rest, ok := r.tree.Lookup(spec.Path)
+		if !ok || len(rest) > 0 {
+			continue
+		}
+		facts := leaf.Facts()
+		if facts.Tool || facts.Core {
 			tools[key(spec.Path)] = true
 		}
 	}
@@ -765,19 +774,6 @@ func (r *Registry) commandHelpText(translator *clitext.Translator, cmd contracts
 	return r.helpText(translator, cmd.Path, cmd.Help)
 }
 
-func (r *Registry) shown(path []string, name string) contracts.Shown {
-	switch command := key(path); {
-	case r.secrets[command][name]:
-		return contracts.ShownSecret
-	case r.credentials[command][name]:
-		return contracts.ShownCredentialURL
-	case r.commands[command][name]:
-		return contracts.ShownCommand
-	default:
-		return contracts.ShownPlain
-	}
-}
-
 func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts.Cmd) ([]contracts.SpecParam, error) {
 	if len(cmd.Params) == 0 {
 		return nil, nil
@@ -789,7 +785,7 @@ func (r *Registry) localizedParams(translator *clitext.Translator, cmd contracts
 		if err != nil {
 			failures = append(failures, fmt.Errorf("param %q: %w", param.Name, err))
 		}
-		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: r.shown(cmd.Path, param.Name)})
+		out = append(out, contracts.SpecParam{Name: param.Name, Help: help, Required: param.Required, Value: param.ValueRequired, Shown: param.Shown})
 	}
 	return out, errors.Join(failures...)
 }

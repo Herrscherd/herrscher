@@ -37,7 +37,7 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
-	classOf    connectorClassOf
+	asks       askPluginWrites
 	connectors *connectorHost
 	moves      *moveRuns
 	uiRejected func() []uiRejection
@@ -57,18 +57,18 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []ContributedFamily) (*connectorHost, connectorClassOf, error) {
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []ContributedFamily) (*connectorHost, askPluginWrites, error) {
 	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
 	if err != nil {
 		return nil, nil, err
 	}
-	classOf := connectorClasses(hosted, options, extra, reg)
-	return hosted, classOf, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, classOf: classOf})
+	asks := pluginWritesAsked(options, extra, reg)
+	return hosted, asks, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, asks: asks})
 }
 
-func connectorClasses(hosted *connectorHost, options Options, extra []ContributedFamily, reg *cli.Registry) connectorClassOf {
+func pluginWritesAsked(options Options, extra []ContributedFamily, reg *cli.Registry) askPluginWrites {
 	kinds := contributedKinds(extra)
-	return verbClasses(hosted, options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
+	return asksPluginWrites(options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
@@ -245,7 +245,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	hosted, classOf, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
+	hosted, asks, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -268,7 +268,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, asks: asks, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command) error {

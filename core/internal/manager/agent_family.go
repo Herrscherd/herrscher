@@ -28,7 +28,7 @@ func (h *Handler) AgentFamily() (contracts.FamilyNode, error) {
 			Param("cmd", clitext.CmdParamAgentCreateCmd, false).CommandLine().
 			Param("host", clitext.CmdParamAgentCreateHost, false).
 			Param("tags", clitext.CmdParamAgentCreateTags, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, h.agentListRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(name("list"), contracts.EffectRead, h.agentListRun).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(name("show"), contracts.EffectRead, h.agentShowRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			Param("name", clitext.CmdParamAgentShowName, true),
 		contracts.Leaf(name("set-soul"), contracts.EffectWrite, h.agentSetSoulRun).Access(agentResource).

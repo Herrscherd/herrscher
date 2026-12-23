@@ -232,34 +232,6 @@ type Subject struct {
 	Person    string
 }
 
-// ConnectorClass is how a verb of a connector family is gated, derived by the
-// caller from what the connector declares: the [Effect] of an operation, or
-// the host's own verbs of the family. Its zero value is a verb no connector
-// owns, gated by the role's lists alone.
-//
-// [Effect]: https://pkg.go.dev/github.com/Herrscherd/herrscher-contracts#Effect
-type ConnectorClass int
-
-const (
-	// NotConnector is a verb no connector owns.
-	NotConnector ConnectorClass = iota
-	// ConnectorRead is a read: every role that reads runs it, a session
-	// within the access its agent holds.
-	ConnectorRead
-	// ConnectorAsk changes the service or the catalogue: only the owner and an
-	// operator run it, and a session's call, a steward's included, is put to
-	// the operator.
-	ConnectorAsk
-	// ConnectorSend runs at once under the send grant, without per-call approval.
-	ConnectorSend
-	// ConnectorOperatorOnly is the operator's alone: an admin operation, an
-	// access grant, the journal's usage and its prune. It is never put to the
-	// operator on a session's behalf.
-	ConnectorOperatorOnly
-	// ConnectorPropose keeps a proposal in the family's ledger and writes nothing remote.
-	ConnectorPropose
-)
-
 // Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
 	Principal    Principal
@@ -267,7 +239,6 @@ type Request struct {
 	Contributed  bool
 	ReadOnly     bool
 	Access       *contracts.Access
-	Connector    ConnectorClass
 	Rule         Rule
 	Subject      Subject
 	Person       string
@@ -322,16 +293,8 @@ func (rule Rule) sessionAccess(holder Holder) contracts.SessionAccess {
 	return rule.Sessions
 }
 
-func (req Request) class() ConnectorClass {
-	if req.Connector == NotConnector && req.Contributed && req.Access != nil && req.Access.Level == contracts.LevelAdmin {
-		return ConnectorOperatorOnly
-	}
-	return req.Connector
-}
-
-func (req Request) classed() Request {
-	req.Connector = req.class()
-	return req
+func (req Request) operatorOnlyPlugin() bool {
+	return req.Contributed && req.Access != nil && req.Access.Level == contracts.LevelAdmin
 }
 
 // Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
@@ -428,14 +391,14 @@ func (req Request) level() (contracts.Level, bool) {
 	if req.Rule.Mounted {
 		return req.Rule.Level, !req.Rule.Self
 	}
-	if req.Access == nil || req.Contributed || req.Connector != NotConnector {
+	if req.Access == nil || req.Contributed {
 		return 0, false
 	}
 	return req.Access.Level, true
 }
 
 func isNeverForSessions(req Request, holder Holder) bool {
-	if req.Connector == ConnectorOperatorOnly {
+	if req.operatorOnlyPlugin() {
 		return true
 	}
 	if req.Rule.Mounted {
@@ -461,8 +424,7 @@ func Escalable(req Request, holder Holder) bool {
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return req.Rule.Lifecycle && !req.Contributed && !otherPerson(req)
 	}
-	classed := req.classed()
-	return !permits(holder, classed) && !isNeverForSessions(classed, holder)
+	return !permits(holder, req) && !isNeverForSessions(req, holder)
 }
 
 func otherPerson(req Request) bool {
@@ -487,7 +449,7 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Rule.Unnamed && req.Subject.Session == "" {
 		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
-	if !permits(holder, req.classed()) {
+	if !permits(holder, req) {
 		return false, refusal(req, holder, verb)
 	}
 	if levelRefused(req, holder) {
@@ -519,6 +481,14 @@ func ownerOverridesPerson(holder Holder, verb string) bool {
 	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
 }
 
+// PersonVisibleInList tells whether a person may see the entry of another person in a list.
+func PersonVisibleInList(holder Holder, caller, owner string) bool {
+	if caller == "" || owner == "" || owner == caller {
+		return true
+	}
+	return holder == Human(RoleOwner)
+}
+
 func isFollowVerb(verb string) bool {
 	return verb == "session follow" || verb == "session unfollow"
 }
@@ -541,8 +511,8 @@ func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 }
 
 func permits(holder Holder, req Request) bool {
-	if req.Connector != NotConnector {
-		return connectorPermits(holder, req.Connector)
+	if req.operatorOnlyPlugin() {
+		return holder == Human(RoleOwner) || holder == Human(RoleOperator)
 	}
 	if req.Rule.Mounted {
 		return req.Rule.reaches(holder)
@@ -566,24 +536,12 @@ func permits(holder Holder, req Request) bool {
 	return false
 }
 
-func connectorPermits(holder Holder, class ConnectorClass) bool {
-	switch holder {
-	case Human(RoleOwner), Human(RoleOperator):
-		return true
-	case Agent(), Steward():
-		return class == ConnectorRead || class == ConnectorPropose || class == ConnectorSend
-	case Human(RoleViewer), Human(RoleMember):
-		return class == ConnectorRead
-	}
-	return false
-}
-
 func refusal(req Request, holder Holder, verb string) Refusal {
 	if holder.isSession() {
-		return sessionRefusal(req.classed(), holder)
+		return sessionRefusal(req, holder)
 	}
 	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
-		if permits(Human(candidate), req.classed()) {
+		if permits(Human(candidate), req) {
 			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: holder, Needed: candidate}
 		}
 	}
@@ -801,14 +759,13 @@ type Verb struct {
 	Contributed bool
 	ReadOnly    bool
 	Access      *contracts.Access
-	Connector   ConnectorClass
 	Rule        Rule
 }
 
 // RequestOf is the one construction of the Request a verb is judged by. authorize adds the caller's principal, subject and
 // person to it; Describe judges the bare verb.
 func RequestOf(verb Verb) Request {
-	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Connector: verb.Connector, Rule: verb.Rule}
+	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Rule: verb.Rule}
 }
 
 // Describe returns what a holder runs among verbs, for `role show`. A verb is in Allow when Decide allows RequestOf(verb) for
@@ -843,7 +800,6 @@ func readWords() []string {
 // declares it is not announced.
 // A verb that declared itself read only is a read. Among the daemon's own verbs, so is what a viewer runs and a verb whose
 // last word names a read; a plugin's verb is a read only when it declared it.
-// A connector verb is declared read only exactly when its class is a read.
 func Writes(req Request) bool {
 	if req.ReadOnly || len(req.Path) == 0 {
 		return false
@@ -855,7 +811,6 @@ func Writes(req Request) bool {
 	if slices.Contains(readWords(), last) {
 		return false
 	}
-	req.Connector = NotConnector
 	return !permits(Human(RoleViewer), req)
 }
 

@@ -203,6 +203,10 @@ not declare read only follows `approvals.pluginWrites` in `config.json`, or
   for that exact call and a rule written by hand, such as
   `allow Herrscher(discord channel post *)`, lets a family through.
 
+A plugin verb declared at the administer level is never put to you for a
+session, whatever the setting: a session's agent and steward are refused it
+outright, and only you or the owner run it.
+
 `config set approvals.pluginWrites` refuses any other value. A typo written by
 hand never stops the daemon: any other value, in `config.json` or in
 `HERRSCHER_PLUGIN_WRITES`, is read as `ask`, the safe side, and the daemon says

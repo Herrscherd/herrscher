@@ -6,6 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -70,7 +72,7 @@ func (h *Handler) projectElementReply(project state.Project, element projectElem
 	if element.Repos == nil {
 		element.Repos = []string{}
 	}
-	return jsonAndTextResult(element, text)
+	return cli.Rendered(element, staticText(text)), nil
 }
 
 func (h *Handler) projectElementKindInput(input contracts.Input) (state.ElementKind, error) {

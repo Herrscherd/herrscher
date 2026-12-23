@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -582,15 +583,15 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg *config.Confi
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(jsonRows[skillRow](rows)), nil
+	return contracts.DataResult(cli.Rows(rows)), nil
 }
 
 func listSkillsJSONFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	rows, err := skillRowsFromDisk(ctx, mem, input)
+	rows, err := skillRowsOf(ctx, mem, loadSkillConfig(), input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(jsonRows[skillRow](rows)), nil
+	return contracts.DataResult(cli.Rows(rows)), nil
 }
 
 func renderJSONResult(res contracts.Result) (string, error) {

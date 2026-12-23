@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
@@ -31,7 +32,9 @@ func whoamiLocal(ctx context.Context, messages *clitext.Messages, lang i18n.Lang
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
-	return jsonAndTextResult(who, whoamiReport(messages, lang, who))
+	return cli.Rendered(who, func(*clitext.Messages, i18n.Language) (string, error) {
+		return whoamiReport(messages, lang, who), nil
+	})
 }
 
 const whoamiSetCommand = `git config --global user.name "Your Name" && git config --global user.email you@example.com`
@@ -86,19 +89,25 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 	}
 	person, name := whoamiPersonOf(store, principal)
 	orgs := whoamiOrgsOf(store, person)
+	view := whoamiDaemonView{Identity: who, Person: person, PersonName: name, Role: holder.String(), Organisations: orgs}
+	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
+		return whoamiDaemonText(messages, lang, who, person, name, holder.String(), orgs), nil
+	}), nil
+}
+
+func whoamiDaemonText(messages *clitext.Messages, lang i18n.Language, who identity.Identity, person, name, role string, orgs []string) string {
 	var builder strings.Builder
 	builder.WriteString(whoamiReport(messages, lang, who))
 	if person != "" {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiPerson, clitext.Params{clitext.ParamID: person, clitext.ParamName: name})))
 	}
-	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiRole, clitext.Params{clitext.ParamRole: holder.String()})))
+	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiRole, clitext.Params{clitext.ParamRole: role})))
 	if len(orgs) == 0 {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgs, nil)))
 	} else {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgList, clitext.Params{clitext.ParamNames: clitext.Enumeration(orgs)})))
 	}
-	view := whoamiDaemonView{Identity: who, Person: person, PersonName: name, Role: holder.String(), Organisations: orgs}
-	return jsonAndTextResult(view, builder.String()), nil
+	return builder.String()
 }
 
 func whoamiOrgsOf(store *state.State, person string) []string {

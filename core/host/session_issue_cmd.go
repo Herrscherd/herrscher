@@ -150,11 +150,9 @@ func (p sessionPRs) listIssues(ctx context.Context, input contracts.Input) (cont
 		view.Body = ""
 		views = append(views, view)
 	}
-	text, err := p.issueListText(target, views, truncated, limit)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(jsonAndText[issueListing]{value: issueListing{Issues: views, Truncated: truncated}, text: text}), nil
+	return cli.Rendered(issueListing{Issues: views, Truncated: truncated}, func(*clitext.Messages, i18n.Language) (string, error) {
+		return p.issueListText(target, views, truncated, limit)
+	}), nil
 }
 
 func (p sessionPRs) issueListText(target issueTarget, views []issueView, truncated bool, limit int) (string, error) {
@@ -210,11 +208,13 @@ func (p sessionPRs) showIssue(ctx context.Context, input contracts.Input) (contr
 		return contracts.Result{}, p.failure(target.language, err)
 	}
 	view := viewOfIssue(issue)
-	head := "#" + strconv.Itoa(view.Number) + " " + escapeLine(view.Title) + "\n" + view.State + "\t" + view.URL
-	if len(view.Labels) > 0 {
-		head += "\n" + strings.Join(view.Labels, ", ")
-	}
-	return contracts.DataResult(jsonAndText[issueView]{value: view, text: head + "\n\n" + view.Body}), nil
+	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
+		head := "#" + strconv.Itoa(view.Number) + " " + escapeLine(view.Title) + "\n" + view.State + "\t" + view.URL
+		if len(view.Labels) > 0 {
+			head += "\n" + strings.Join(view.Labels, ", ")
+		}
+		return head + "\n\n" + view.Body, nil
+	}), nil
 }
 
 func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -242,11 +242,9 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 	if !linked {
 		key = clitext.SessionIssueOpenedUnlinked
 	}
-	text, err := p.messages.Text(target.language, key, params)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(jsonAndText[openedIssueView]{value: openedIssueView{issueView: viewOfIssue(opened), Linked: linked}, text: text}), nil
+	return cli.Rendered(openedIssueView{issueView: viewOfIssue(opened), Linked: linked}, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return messages.Text(target.language, key, params)
+	}), nil
 }
 
 func (p sessionPRs) commentIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {

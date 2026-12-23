@@ -8,6 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -86,7 +88,9 @@ func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return contracts.Result{}, err
 	}
 	report := orgUsageOf(name, records, orgConnectionIDs(store, name), member, admin)
-	return jsonAndTextResult(report, orgUsageText(report, cliMessages, lang)), nil
+	return cli.Rendered(report, func(*clitext.Messages, i18n.Language) (string, error) {
+		return orgUsageText(report, cliMessages, lang), nil
+	}), nil
 }
 
 func orgConnectionIDs(store *state.State, org string) map[string]bool {

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -49,7 +50,7 @@ func (h *Handler) sessionOpenProjectRun(ctx context.Context, input contracts.Inp
 	}
 	h.redeliverConversation(ctx, req.name)
 	h.announceProject(req.name, req.project)
-	return jsonAndTextResult(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo}, h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project}))
+	return cli.Rendered(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo}, staticText(h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project}))), nil
 }
 
 func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (openProjectRequest, error) {

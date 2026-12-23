@@ -8,6 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -115,11 +117,13 @@ func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *cl
 		return contracts.Result{}, orgStoreError(messages, err, name, person)
 	}
 	org, _ := store.FindOrg(name)
-	rows := make([]string, 0, len(org.Members))
-	for _, member := range org.Members {
-		rows = append(rows, replyText(cliMessages, lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
-	}
-	return jsonAndTextResult(org.Members, strings.Join(rows, "\n")), nil
+	return cli.Rendered(org.Members, func(*clitext.Messages, i18n.Language) (string, error) {
+		rows := make([]string, 0, len(org.Members))
+		for _, member := range org.Members {
+			rows = append(rows, replyText(cliMessages, lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
+		}
+		return strings.Join(rows, "\n"), nil
+	}), nil
 }
 
 func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {

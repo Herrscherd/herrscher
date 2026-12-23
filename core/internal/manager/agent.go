@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -49,7 +51,7 @@ func (h *Handler) agentListRun(_ context.Context, _ contracts.Input) (contracts.
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return lazyJSONResult(func() []agentListRow { return h.agentListRows(agents) }, h.agentListText(agents))
+	return cli.Rendered(cli.Rows(h.agentListRows(agents)), staticText(h.agentListText(agents))), nil
 }
 
 func (h *Handler) agentListText(agents []agent.Agent) string {
@@ -107,7 +109,7 @@ func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contra
 	}
 	defaultName := h.defaultAgent()
 	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name), memory: memory, skills: skills, isDefault: defaultName == candidate.Name}
-	return jsonAndTextResult[any](h.agentShowRecord(view), h.agentShowText(view))
+	return cli.Rendered(h.agentShowRecord(view), staticText(h.agentShowText(view))), nil
 }
 
 func (h *Handler) agentShowRecord(view agentView) any {

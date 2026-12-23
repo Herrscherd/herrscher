@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -108,8 +109,7 @@ type mcpListEntry struct {
 	DefaultUse bool `json:"default_use"`
 }
 
-func (r mcpRegistry) listEntries() []mcpListEntry {
-	listing := r.store.MCPListingSnapshot()
+func mcpListEntries(listing state.MCPListing) []mcpListEntry {
 	var entries []mcpListEntry
 	for idx := range listing.Servers {
 		entries = append(entries, mcpListEntry{MCPServer: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, listing.Servers[idx].Name)})
@@ -315,22 +315,7 @@ func (r mcpRegistry) transportFailure(err error) error {
 	return err
 }
 
-type mcpListing struct {
-	entries []mcpListEntry
-	text    string
-}
-
-func (l mcpListing) MarshalJSON() ([]byte, error) {
-	return jsonRows[mcpListEntry](l.entries).MarshalJSON()
-}
-
-func (l mcpListing) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
-	return l.text, nil
-}
-
-func (r mcpRegistry) list() string {
-	text := r.text()
-	listing := r.store.MCPListingSnapshot()
+func (r mcpRegistry) list(text *clitext.Translator, listing state.MCPListing) string {
 	servers := listing.Servers
 	if len(servers) == 0 {
 		return text.Text(clitext.MCPListNone, nil)

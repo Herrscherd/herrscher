@@ -9,6 +9,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -177,7 +179,7 @@ func sessionJSONRow(store *state.State, session state.Session) sessionJSON {
 
 func (h *Handler) sessionListRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
-	return lazyJSONResult(func() []sessionJSON { return h.sessionRows(ctx, sessions) }, h.sessionListText(sessions))
+	return cli.Rendered(cli.Rows(h.sessionRows(ctx, sessions)), staticText(h.sessionListText(sessions))), nil
 }
 
 func (h *Handler) sessionRows(ctx context.Context, sessions []state.Session) []sessionJSON {
@@ -252,12 +254,10 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	ids := state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
-	return lazyJSONResult(func() sessionJSON {
-		row := sessionJSONRow(h.st, sess)
-		h.attachUsage(ctx, &row)
-		h.stampTurn(&row, sess.Name)
-		return row
-	}, h.sessionWhoText(name, ids))
+	row := sessionJSONRow(h.st, sess)
+	h.attachUsage(ctx, &row)
+	h.stampTurn(&row, sess.Name)
+	return cli.Rendered(row, staticText(h.sessionWhoText(name, ids))), nil
 }
 
 func (h *Handler) sessionWhoText(name string, ids []string) string {
@@ -279,7 +279,7 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return lazyJSONResult(func() []state.TranscriptEntry { return []state.TranscriptEntry{} }, h.text(clitext.SessionLogEmpty, nil))
+		return cli.Rendered([]state.TranscriptEntry{}, staticText(h.text(clitext.SessionLogEmpty, nil))), nil
 	}
 	entries := transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
 	if entries == nil {
@@ -289,7 +289,7 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 	if rendered == "" {
 		rendered = h.text(clitext.SessionLogEmpty, nil)
 	}
-	return jsonAndTextResult(entries, rendered)
+	return cli.Rendered(entries, staticText(rendered)), nil
 }
 
 func sessionLogLimit(input contracts.Input) int {

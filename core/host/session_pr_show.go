@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -48,19 +49,15 @@ func (p sessionPRs) readShow(ctx context.Context, input contracts.Input) (contra
 	if admitErr := p.admitSession(ctx, language, name, sess, contracts.EffectRead); admitErr != nil {
 		return contracts.Result{}, admitErr
 	}
-	text, err := p.showRecordedText(language, record)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(jsonAndText[prRecordedView]{value: recordedView(record), text: text}), nil
+	return cli.Rendered(recordedView(record), func(*clitext.Messages, i18n.Language) (string, error) {
+		return p.showRecordedText(language, record)
+	}), nil
 }
 
 func (p sessionPRs) showUnrecorded(language i18n.Language, name string) (contracts.Result, error) {
-	text, err := p.messages.Text(language, clitext.SessionPRNoneRecorded, clitext.Params{clitext.ParamName: escapeLine(name)})
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(jsonAndText[prUnrecordedView]{value: prUnrecordedView{Recorded: false}, text: text}), nil
+	return cli.Rendered(prUnrecordedView{Recorded: false}, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return messages.Text(language, clitext.SessionPRNoneRecorded, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}), nil
 }
 
 func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRequestRecord) (string, error) {

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -183,21 +184,11 @@ func scheduleListRun(messages *hostMessages, store *state.State) func(context.Co
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.DataResult(scheduleListing{rows: store.SnapshotSchedules(), now: now}), nil
+		rows := store.SnapshotSchedules()
+		return cli.Rendered(cli.Rows(rows), func(messages *clitext.Messages, lang i18n.Language) (string, error) {
+			return listSchedules(messages, lang, rows, now), nil
+		}), nil
 	}
-}
-
-type scheduleListing struct {
-	rows []schedule.Schedule
-	now  time.Time
-}
-
-func (l scheduleListing) MarshalJSON() ([]byte, error) {
-	return jsonRows[schedule.Schedule](l.rows).MarshalJSON()
-}
-
-func (l scheduleListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return listSchedules(cliMessages, lang, l.rows, l.now), nil
 }
 
 func listSchedules(cliMessages *clitext.Messages, lang i18n.Language, rows []schedule.Schedule, now time.Time) string {

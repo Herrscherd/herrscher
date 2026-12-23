@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -107,7 +109,7 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	if changed {
 		h.announceProject(name, project)
 	}
-	return jsonAndTextResult(sessionProjectView{Session: name, Project: project, Repo: repo}, h.text(clitext.SessionProjectSet, clitext.Params{clitext.ParamName: name, clitext.ParamProject: project}))
+	return cli.Rendered(sessionProjectView{Session: name, Project: project, Repo: repo}, staticText(h.text(clitext.SessionProjectSet, clitext.Params{clitext.ParamName: name, clitext.ParamProject: project}))), nil
 }
 
 func (h *Handler) announceProject(session, project string) {
@@ -120,7 +122,7 @@ func (h *Handler) announceProject(session, project string) {
 
 func (h *Handler) projectListRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	projects := h.visibleProjects(ctx)
-	return lazyJSONResult(func() []contracts.ProjectInfo { return h.projectInfos(ctx, projects) }, h.projectListText(ctx, projects))
+	return cli.Rendered(cli.Rows(h.projectInfos(ctx, projects)), staticText(h.projectListText(ctx, projects))), nil
 }
 
 func (h *Handler) projectInfos(ctx context.Context, projects []state.Project) []contracts.ProjectInfo {
@@ -256,7 +258,7 @@ type sessionProjectView struct {
 }
 
 func (h *Handler) projectReply(project state.Project, text string) (contracts.Result, error) {
-	return jsonAndTextResult(projectInfo(project), text)
+	return cli.Rendered(projectInfo(project), staticText(text)), nil
 }
 
 func projectInfo(project state.Project) contracts.ProjectInfo {

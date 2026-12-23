@@ -6,6 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -59,7 +61,7 @@ func (h *Handler) projectInviteReply(project state.Project, role state.ProjectRo
 	if repos == nil {
 		repos = []string{}
 	}
-	return jsonAndTextResult(projectInviteView{Name: project.Name, Repos: repos, Role: string(role), Expires: expires.Format(time.RFC3339), Token: token}, text)
+	return cli.Rendered(projectInviteView{Name: project.Name, Repos: repos, Role: string(role), Expires: expires.Format(time.RFC3339), Token: token}, staticText(text)), nil
 }
 
 func (h *Handler) projectInviteRevokeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

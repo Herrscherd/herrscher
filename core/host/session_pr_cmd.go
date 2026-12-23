@@ -304,11 +304,9 @@ func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contract
 	for index := range checks {
 		views = append(views, checkView(checks[index]))
 	}
-	text, err := p.checksText(target, checks)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(jsonAndText[[]prCheckView]{value: views, text: text}), nil
+	return cli.Rendered(views, func(*clitext.Messages, i18n.Language) (string, error) {
+		return p.checksText(target, checks)
+	}), nil
 }
 
 func (p sessionPRs) checksText(target prTarget, checks []contracts.Check) (string, error) {
@@ -353,11 +351,9 @@ func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contra
 	for _, thread := range threads {
 		views = append(views, threadView(thread, trust))
 	}
-	text, err := p.threadsText(target.language, target.ref.Number(), threads)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(jsonAndText[[]prThreadView]{value: views, text: text}), nil
+	return cli.Rendered(views, func(*clitext.Messages, i18n.Language) (string, error) {
+		return p.threadsText(target.language, target.ref.Number(), threads)
+	}), nil
 }
 
 func (p sessionPRs) threadsText(language i18n.Language, number int, threads []contracts.ReviewThread) (string, error) {

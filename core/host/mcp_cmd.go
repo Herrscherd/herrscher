@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -56,8 +57,9 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	}
 	results := mcpWeigh(ctx, measurer, servers, req.deep)
 	results = append(results, withheldResults(declared, selection.Servers)...)
-	text := renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection)
-	return jsonAndTextResult(results, text), nil
+	return cli.Rendered(results, func(*clitext.Messages, i18n.Language) (string, error) {
+		return renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection), nil
+	}), nil
 }
 
 func weightServers(found agent.Agent, declared []agent.MCPServer, role string) ([]agent.MCPServer, agent.MCPSelection, error) {

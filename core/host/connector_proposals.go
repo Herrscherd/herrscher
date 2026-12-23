@@ -15,6 +15,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -303,12 +306,15 @@ func (v *connectorVerbs) listProposals(ctx context.Context, _ contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return jsonAndTextResult(items, v.proposalsText(ctx, items)), nil
+	lang := v.language(ctx)
+	return cli.Rendered(items, func(*clitext.Messages, i18n.Language) (string, error) {
+		return v.proposalsText(lang, items), nil
+	}), nil
 }
 
-func (v *connectorVerbs) proposalsText(ctx context.Context, items []proposal) string {
+func (v *connectorVerbs) proposalsText(lang i18n.Language, items []proposal) string {
 	if len(items) == 0 {
-		return v.text(ctx, clitext.HostConnectorNoProposals, clitext.Params{clitext.ParamFamily: v.family})
+		return v.textIn(lang, clitext.HostConnectorNoProposals, clitext.Params{clitext.ParamFamily: v.family})
 	}
 	lines := make([]string, 0, len(items))
 	for _, item := range items {

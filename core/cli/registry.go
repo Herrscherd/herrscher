@@ -17,6 +17,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -801,24 +802,6 @@ func Data(text string, err error) (contracts.Result, error) {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(text), nil
-}
-
-// Rendered is a result whose JSON form is value and whose text form is computed by text at render time.
-func Rendered(value any, text func(*clitext.Messages, i18n.Language) (string, error)) contracts.Result {
-	return contracts.DataResult(rendered{value: value, text: text})
-}
-
-type rendered struct {
-	value any
-	text  func(*clitext.Messages, i18n.Language) (string, error)
-}
-
-func (r rendered) MarshalJSON() ([]byte, error) {
-	return json.Marshal(r.value)
-}
-
-func (r rendered) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
-	return r.text(messages, lang)
 }
 
 func orEnglish(lang i18n.Language) i18n.Language {

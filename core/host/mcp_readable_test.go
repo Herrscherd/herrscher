@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
@@ -89,7 +90,7 @@ func TestMCPListEntriesExposeTheDefaultUseOfEachServer(t *testing.T) {
 	if err := store.SetMCPDefaultUse("shared", true); err != nil {
 		t.Fatal(err)
 	}
-	entries := mcpRegistry{store: store}.listEntries()
+	entries := mcpListEntries(store.MCPListingSnapshot())
 	got := make(map[string]bool, len(entries))
 	for _, entry := range entries {
 		got[entry.Name] = entry.DefaultUse

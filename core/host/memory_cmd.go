@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -281,29 +282,16 @@ type skillRow struct {
 	projectable bool
 }
 
-type skillListing struct {
-	rows []skillRow
-	text string
-}
-
-func (l skillListing) MarshalJSON() ([]byte, error) {
-	return jsonRows[skillRow](l.rows).MarshalJSON()
-}
-
-func (l skillListing) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
-	return l.text, nil
-}
-
 func skillListingResult(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	rows, err := skillRowsFromDisk(ctx, mem, input)
+	cfg := loadSkillConfig()
+	hits, err := mem.Search(ctx, skillsQuery(noLimit))
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	text, err := listSkills(ctx, cliMessages, lang, mem, input)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(skillListing{rows: rows, text: text}), nil
+	limit := limitOf(input.Get(skillParamLimit), defaultListLimit)
+	return cli.Rendered(cli.Rows(skillRowsFrom(hits, cfg, limit)), func(*clitext.Messages, i18n.Language) (string, error) {
+		return skillsText(cliMessages, lang, hits, limit), nil
+	}), nil
 }
 
 func skillRowsOf(ctx context.Context, mem contracts.Memory, cfg *config.Config, input contracts.Input) ([]skillRow, error) {
@@ -311,6 +299,10 @@ func skillRowsOf(ctx context.Context, mem contracts.Memory, cfg *config.Config, 
 	if err != nil {
 		return nil, err
 	}
+	return skillRowsFrom(hits, cfg, limitOf(input.Get(skillParamLimit), defaultListLimit)), nil
+}
+
+func skillRowsFrom(hits []contracts.Node, cfg *config.Config, limit int) []skillRow {
 	learned := make([]skillRow, 0, len(hits))
 	for _, hit := range hits {
 		learned = append(learned, learnedRow(hit))
@@ -343,10 +335,18 @@ func skillRowsOf(ctx context.Context, mem contracts.Memory, cfg *config.Config, 
 		}
 	}
 	markOffered(learned, others, cfg != nil && cfg.SkillsOn())
-	if limit := limitOf(input.Get(skillParamLimit), defaultListLimit); len(learned) > limit {
+	if len(learned) > limit {
 		learned = learned[:limit]
 	}
-	return append(learned, others...), nil
+	return append(learned, others...)
+}
+func loadSkillConfig() *config.Config {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		slog.Default().Warn("skill config unreadable; no skill is offered and no configured root is listed", "err", err)
+		return nil
+	}
+	return &cfg
 }
 
 func learnedRow(hit contracts.Node) skillRow {
@@ -368,15 +368,6 @@ func learnedRow(hit contracts.Node) skillRow {
 		MenuTokens:  skills.MenuTokens(label, description),
 		projectable: bridge.IsProjectedSkill(hit),
 	}
-}
-
-func skillRowsFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) ([]skillRow, error) {
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		slog.Default().Warn("skill config unreadable; no skill is offered and no configured root is listed", "err", err)
-		return skillRowsOf(ctx, mem, nil, input)
-	}
-	return skillRowsOf(ctx, mem, &cfg, input)
 }
 
 func engineRankOf(origin string) int {
@@ -486,19 +477,18 @@ const (
 	defaultSearchLimit = 10
 )
 
-func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
-	hits, err := mem.Search(ctx, skillsQuery(limitOf(input.Get(skillParamLimit), defaultListLimit)))
-	if err != nil {
-		return "", err
+func skillsText(cliMessages *clitext.Messages, lang i18n.Language, hits []contracts.Node, limit int) string {
+	if len(hits) > limit {
+		hits = hits[:limit]
 	}
 	if len(hits) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostMemorySkillsNone, nil), nil
+		return replyText(cliMessages, lang).Text(clitext.HostMemorySkillsNone, nil)
 	}
 	var body strings.Builder
 	for _, n := range hits {
 		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(n.Meta[contracts.MetaApproved] != ""), replyText(cliMessages, lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
 	}
-	return strings.TrimRight(body.String(), "\n"), nil
+	return strings.TrimRight(body.String(), "\n")
 }
 
 func skillStateOf(n contracts.Node) string {

@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -87,7 +89,11 @@ func (r mcpRegistry) connectRun(ctx context.Context, input contracts.Input) (con
 }
 
 func (r mcpRegistry) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-	return contracts.DataResult(mcpListing{entries: r.listEntries(), text: r.list()}), nil
+	listing := r.store.MCPListingSnapshot()
+	text := r.text()
+	return cli.Rendered(cli.Rows(mcpListEntries(listing)), func(*clitext.Messages, i18n.Language) (string, error) {
+		return r.list(text, listing), nil
+	}), nil
 }
 
 func (r mcpRegistry) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

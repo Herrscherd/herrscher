@@ -61,16 +61,16 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 	return operands[0], scope, nil
 }
 
-func approveRulesRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
+func approveRulesRun(store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := firstOf(input.Get(paramSession), input.Rest)
 		if session == "" {
 			session = principalOf(ctx).Session
 		}
 		if session == "" {
-			return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
+			return listApprovalRules(store)
 		}
-		return cli.Data(listSessionRules(cliMessages, lang(), store, session, input.JSON))
+		return listSessionRules(store, session)
 	}
 }
 
@@ -131,16 +131,16 @@ func removeSessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, asJSON bool) (string, error) {
+func listSessionRules(store *state.State, session string) (contracts.Result, error) {
 	rules, err := rulesOfSession(store, session)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
-	views := make([]ruleView, 0, len(rules))
+	views := make(ruleList, 0, len(rules))
 	for _, rule := range rules {
 		views = append(views, ruleView{Rule: rule, Origin: state.OriginSession})
 	}
-	return renderRules(cliMessages, lang, views, asJSON)
+	return contracts.DataResult(views), nil
 }
 
 func rulesOfSession(store *state.State, session string) ([]string, error) {
@@ -210,7 +210,7 @@ func parseLockedRules(raw []string) ([]approval.Rule, []lockedRuleIssue) {
 	return rules, issues
 }
 
-func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, hostState *state.State, asJSON bool) (string, error) {
+func listApprovalRules(hostState *state.State) (contracts.Result, error) {
 	views := lockedRuleViews()
 	for _, entry := range hostState.ApprovalRuleEntries() {
 		if hasRule(views, entry.Rule) {
@@ -218,12 +218,12 @@ func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, hostSt
 		}
 		views = append(views, ruleView{Rule: entry.Rule, Origin: entry.Origin, Date: dateText(entry.Added)})
 	}
-	return renderRules(cliMessages, lang, views, asJSON)
+	return contracts.DataResult(views), nil
 }
 
-func lockedRuleViews() []ruleView {
+func lockedRuleViews() ruleList {
 	locked, _ := parseLockedRules(configuredLockedRules())
-	views := make([]ruleView, 0, len(locked))
+	views := make(ruleList, 0, len(locked))
 	for _, rule := range locked {
 		views = append(views, ruleView{Rule: rule.String(), Origin: state.OriginLocked})
 	}
@@ -252,14 +252,9 @@ type ruleView struct {
 	Date   string `json:"date"`
 }
 
-func renderRules(cliMessages *clitext.Messages, lang i18n.Language, views []ruleView, asJSON bool) (string, error) {
-	if asJSON {
-		if views == nil {
-			views = []ruleView{}
-		}
-		encoded, err := json.Marshal(views)
-		return string(encoded), err
-	}
+type ruleList []ruleView
+
+func (views ruleList) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(views) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
 	}

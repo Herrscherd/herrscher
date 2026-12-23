@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -16,11 +17,15 @@ const (
 
 func sessionWatchNode(messages *hostMessages, store *state.State, journal *eventJournal) (contracts.LeafNode, error) {
 	var failures []error
-	leaf := watchLeaf(cli.TreeName(verbWatch, &failures), sessionWatchRun(messages, store, journal)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
+	leaf := sessionWatchLeaf(cli.TreeName(verbWatch, &failures), sessionWatchRun(messages, store, journal))
 	if len(failures) > 0 {
 		return contracts.LeafNode{}, errors.Join(failures...)
 	}
 	return leaf, nil
+}
+
+func sessionWatchLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+	return watchLeaf(path, run).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
 }
 
 func attachNode(messages *hostMessages, store *state.State, journal *eventJournal) (contracts.LeafNode, error) {

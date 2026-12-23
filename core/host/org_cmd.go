@@ -2,13 +2,14 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -103,28 +104,26 @@ func joinOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	return replyText(cliMessages, lang).Text(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
 }
 
-func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (contracts.Result, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	person, err := actingPerson(ctx, messages, store)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	if err := store.RequireOrgRole(name, person, state.OrgRoleMember); err != nil {
-		return "", orgStoreError(messages, err, name, person)
+		return contracts.Result{}, orgStoreError(messages, err, name, person)
 	}
 	org, _ := store.FindOrg(name)
-	if input.JSON {
-		body, marshalErr := json.Marshal(org.Members)
-		return string(body), marshalErr
-	}
-	rows := make([]string, 0, len(org.Members))
-	for _, member := range org.Members {
-		rows = append(rows, replyText(cliMessages, lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
-	}
-	return strings.Join(rows, "\n"), nil
+	return cli.Rendered(org.Members, func(*clitext.Messages, i18n.Language) (string, error) {
+		rows := make([]string, 0, len(org.Members))
+		for _, member := range org.Members {
+			rows = append(rows, replyText(cliMessages, lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
+		}
+		return strings.Join(rows, "\n"), nil
+	}), nil
 }
 
 func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {

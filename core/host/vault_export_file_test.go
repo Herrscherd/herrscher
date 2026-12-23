@@ -61,7 +61,7 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		return "", errors.New("vault export replied with no armored text")
 	}
@@ -307,8 +307,8 @@ func TestDaemonRefusesExportOutWithoutWritingFile(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "backup.age")
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if mountErr := mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); mountErr != nil {
-		t.Fatal(mountErr)
+	if err = mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); err != nil {
+		t.Fatal(err)
 	}
 	_, err = reg.Run(t.Context(), []string{nsVault, VaultVerbExport}, contracts.Input{Args: map[string]string{VaultParamTo: identity.Recipient().String(), VaultParamOut: out}})
 	if !errors.Is(err, errVaultExportOut) {

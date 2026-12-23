@@ -4,7 +4,6 @@ package manager
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,6 +14,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -45,16 +46,17 @@ func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (cont
 	return contracts.DataResult(h.text(clitext.HostAgentCreated, clitext.Params{clitext.ParamName: created.Name, clitext.ParamHome: created.Home})), nil
 }
 
-func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) agentListRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 	agents, err := h.agents.List()
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return h.agentListJSON(agents)
-	}
+	return cli.Rendered(cli.Rows(h.agentListRows(agents)), staticText(h.agentListText(agents))), nil
+}
+
+func (h *Handler) agentListText(agents []agent.Agent) string {
 	if len(agents) == 0 {
-		return contracts.DataResult(h.text(clitext.HostAgentListEmpty, nil)), nil
+		return h.text(clitext.HostAgentListEmpty, nil)
 	}
 	var out strings.Builder
 	out.WriteString(h.text(clitext.HostAgentListHeader, nil) + "\n")
@@ -62,7 +64,7 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 		a := &agents[i]
 		fmt.Fprintf(&out, "• %s (%#q)\n", a.Name, a.Home)
 	}
-	return contracts.DataResult(out.String()), nil
+	return out.String()
 }
 
 type agentView struct {
@@ -107,13 +109,10 @@ func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contra
 	}
 	defaultName := h.defaultAgent()
 	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name), memory: memory, skills: skills, isDefault: defaultName == candidate.Name}
-	if input.JSON {
-		return h.agentShowJSON(view)
-	}
-	return contracts.DataResult(h.agentShowText(view)), nil
+	return cli.Rendered(h.agentShowRecord(view), staticText(h.agentShowText(view))), nil
 }
 
-func (h *Handler) agentShowJSON(view agentView) (contracts.Result, error) {
+func (h *Handler) agentShowRecord(view agentView) any {
 	tags := view.agent.Tags
 	if tags == nil {
 		tags = []string{}
@@ -122,7 +121,7 @@ func (h *Handler) agentShowJSON(view agentView) (contracts.Result, error) {
 	for _, channel := range view.channels {
 		channelRefs = append(channelRefs, channel.String())
 	}
-	buf, err := json.Marshal(struct {
+	return struct {
 		agentProfileJSON
 
 		Name         string           `json:"name"`
@@ -149,11 +148,7 @@ func (h *Handler) agentShowJSON(view agentView) (contracts.Result, error) {
 		MemoryBudget:     memoryBudgetJSON{RecallTokens: view.memory.RecallTokens},
 		SkillsBudget:     skillsBudgetJSON{MenuTokens: view.skills.MenuTokens, ExpansionTokens: view.skills.ExpansionTokens},
 		agentProfileJSON: profileJSON(&view.agent, view.isDefault),
-	})
-	if err != nil {
-		return contracts.Result{}, err
 	}
-	return contracts.DataResult(string(buf)), nil
 }
 
 func (h *Handler) agentShowText(view agentView) string {
@@ -347,19 +342,20 @@ func profileJSON(current *agent.Agent, isDefault bool) agentProfileJSON {
 	}
 }
 
-func (h *Handler) agentListJSON(agents []agent.Agent) (contracts.Result, error) {
-	type row struct {
-		agentProfileJSON
+type agentListRow struct {
+	agentProfileJSON
 
-		Name      string   `json:"name"`
-		Home      string   `json:"home"`
-		Tags      []string `json:"tags"`
-		Backend   string   `json:"backend"`
-		Soul      string   `json:"soul"`
-		SoulError string   `json:"soul_error,omitempty"`
-	}
+	Name      string   `json:"name"`
+	Home      string   `json:"home"`
+	Tags      []string `json:"tags"`
+	Backend   string   `json:"backend"`
+	Soul      string   `json:"soul"`
+	SoulError string   `json:"soul_error,omitempty"`
+}
+
+func (h *Handler) agentListRows(agents []agent.Agent) []agentListRow {
 	defaultName := h.defaultAgent()
-	rows := make([]row, 0, len(agents))
+	rows := make([]agentListRow, 0, len(agents))
 	for i := range agents {
 		listed := &agents[i]
 		tags := listed.Tags
@@ -367,15 +363,11 @@ func (h *Handler) agentListJSON(agents []agent.Agent) (contracts.Result, error) 
 			tags = []string{}
 		}
 		soul, soulErr := h.agents.Soul(listed.Name)
-		item := row{agentProfileJSON: profileJSON(listed, listed.Name == defaultName), Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul}
+		item := agentListRow{agentProfileJSON: profileJSON(listed, listed.Name == defaultName), Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul}
 		if soulErr != nil {
 			item.SoulError = soulErr.Error()
 		}
 		rows = append(rows, item)
 	}
-	buf, err := json.Marshal(rows)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(string(buf)), nil
+	return rows
 }

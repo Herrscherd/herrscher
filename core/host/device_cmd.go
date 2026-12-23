@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -124,8 +123,12 @@ func (v deviceFamily) denyRun(_ context.Context, input contracts.Input) (contrac
 	return cli.Data(v.deny(v.lang(), input))
 }
 
-func (v deviceFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(v.list(v.lang(), input.JSON))
+func (v deviceFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	listing, err := v.list()
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
 }
 
 func (v deviceFamily) revokeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -286,21 +289,21 @@ func (v deviceFamily) deny(lang i18n.Language, input contracts.Input) (string, e
 	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceDenied, nil), nil
 }
 
-func (v deviceFamily) list(lang i18n.Language, asJSON bool) (string, error) {
+func (v deviceFamily) list() (deviceListing, error) {
 	now := v.clock()
 	assignments, err := assignmentsOf(v.store)
 	if err != nil {
-		return "", err
+		return deviceListing{}, err
 	}
 	var listing deviceListing
 	v.store.ViewDevices(func(registry *devices.Registry) {
 		listing = listingOf(registry, assignments, now)
 	})
-	if asJSON {
-		body, err := json.Marshal(listing)
-		return string(body), err
-	}
-	return renderDeviceListing(v.cliMessages, lang, listing), nil
+	return listing, nil
+}
+
+func (l deviceListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	return renderDeviceListing(cliMessages, lang, l), nil
 }
 
 func listingOf(registry *devices.Registry, assignments map[string]authz.Holder, now time.Time) deviceListing {

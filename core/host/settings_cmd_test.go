@@ -39,7 +39,7 @@ func runSettingsVerb(ctx context.Context, t *testing.T, path, verb string, plugi
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		t.Fatalf("settings %s replied %T, want a string", verb, result.Data())
 	}

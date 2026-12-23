@@ -24,7 +24,7 @@ func TestContributedCommandDispatches(t *testing.T) {
 	if mountErr := mountContributedFamilies(newHostMessages(), reg, families); mountErr != nil {
 		t.Fatalf("mount: %v", mountErr)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"alpha", "channel", "read"}))
+	out, err := dispatchText(context.Background(), reg, []string{"alpha", "channel", "read"})
 	if err != nil {
 		t.Fatalf("a contributed command must dispatch: %v", err)
 	}

@@ -112,7 +112,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	routesLeaf, err := routesNode(sessions.cliMessages, options.live.Get, options.announced)
+	routesLeaf, err := routesNode(options.announced)
 	if err != nil {
 		return err
 	}

@@ -44,7 +44,7 @@ func runSessionCommit(t *testing.T, st *state.State, args ...string) (sessionCom
 	if err != nil {
 		return sessionCommitView{}, err
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, true)
 	if err != nil {
 		t.Fatal(err)
 	}

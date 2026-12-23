@@ -155,7 +155,7 @@ func ParseConnectorAdd(messages *clitext.Messages, connector *contracts.Connecto
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, node, append([]string{verbAdd}, args...))
+	_, input, err := cli.ParseNode(messages, node, append([]string{verbAdd}, cli.BareSwitches(args, connDefaultParam)...))
 	return input, err
 }
 

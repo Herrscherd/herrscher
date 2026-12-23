@@ -44,6 +44,6 @@ func ParseHealth(messages *clitext.Messages, args []string) (contracts.Input, er
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, node, append([]string{healthName}, args...))
+	_, input, err := cli.ParseNode(messages, node, append([]string{healthName}, cli.BareSwitches(args, HealthParamDeep, HealthParamWatch, HealthParamQuiet)...))
 	return input, err
 }

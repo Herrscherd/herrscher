@@ -10,7 +10,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -45,7 +44,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 		refreshed <- deps.handler.RefreshMCP(ctx, "s1")
 	}()
 	id := awaitPendingLive(t, approvalTab, 1)[0].ID
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"approve", "allow", id})); err != nil {
+	if _, err = dispatchText(ctx, reg, []string{"approve", "allow", id}); err != nil {
 		t.Fatalf("allow: %v", err)
 	}
 	if err = <-refreshed; err != nil {

@@ -47,7 +47,7 @@ func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 	}
 	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, input)
 	if !handled {
-		return runForwarded(ctx, layout, messages, hostMessages, "vault", append([]string{host.VaultVerbExport}, cli.FlagArg(host.VaultParamTo, input.Get(host.VaultParamTo))...))
+		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
 	}
 	if err != nil {
 		return hostMessages.Localize(messages, lang, err)

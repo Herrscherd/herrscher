@@ -23,13 +23,18 @@ func (h *Handler) ServiceFamily() (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		name(serviceFamily), contracts.RoleOperator,
 		contracts.Leaf(name("restart"), contracts.EffectAdmin, h.serviceRestartRun).Restarts(true),
-		contracts.Leaf(name("update"), contracts.EffectAdmin, h.serviceUpdateRun).Restarts(true).Bound(ServiceBuildTimeout).
-			Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false),
+		ServiceUpdateLeaf(h.serviceUpdateRun, &failures),
 	).Access(serviceFamily)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
+}
+
+// ServiceUpdateLeaf declares service update, the one declaration of its flags for the daemon and for the local CLI.
+func ServiceUpdateLeaf(run func(context.Context, contracts.Input) (contracts.Result, error), failures *[]error) contracts.LeafNode {
+	return contracts.Leaf(cli.TreeName("update", failures), contracts.EffectAdmin, run).Restarts(true).Bound(ServiceBuildTimeout).
+		Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false)
 }
 
 func (h *Handler) serviceRestartRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {

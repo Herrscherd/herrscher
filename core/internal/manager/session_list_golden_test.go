@@ -44,31 +44,31 @@ func goldenHandler(t *testing.T) *Handler {
 	h.turns = goldenTurns{}
 	st.Sessions = []state.Session{
 		{
-			Name: "alpha", Incarnation: "inc-alpha", Title: "release notes", Type: "terminal", Agent: "claude",
+			Name: "alpha", Incarnation: "inc-alpha", Title: "release notes", Type: "terminal", Agent: "agent-a",
 			Account: "main", Project: "herrscher", Repo: "herrscher", Worktree: "/work/alpha", ResumeToken: "tok-alpha",
 			Approvals: "ask", CostCap: 5, TokenCap: 1000, CohortCostCap: 9, CohortTokenCap: 2000, PausedReason: state.PausedCost,
-			Gateways:    []string{"terminal", "discord"},
+			Gateways:    []string{"terminal", "chat"},
 			PullRequest: 42, PullRequestState: contracts.PullRequestOpen, PullRequestDraft: true,
 			PullRequestURL: "https://forge.example.test/acme/widget/pull/42", PullRequestChecks: contracts.ChecksPassed,
 			ClosedAgents: []state.ClosedAgent{{Name: "sub", Status: state.AgentReplied, EndedAt: "2026-12-04T09:00:00Z", BusyMs: 1200, Cost: 0.5}},
 		},
 		{
-			Name: "beta", Incarnation: "inc-beta", Type: "terminal", Agent: "claude", Host: "remote-box", Account: "main",
+			Name: "beta", Incarnation: "inc-beta", Type: "terminal", Agent: "agent-a", Host: "remote-box", Account: "main",
 			Project: "herrscher", Repo: "herrscher", Worktree: "/srv/beta", Parent: "alpha", Approvals: "plan", Archived: true,
 			PullRequest: 7, PullRequestState: contracts.PullRequestMerged,
 		},
 		{
-			Name: "gamma", Incarnation: "inc-gamma", Type: "terminal", Agent: "codex", Account: "work", Project: "tools",
+			Name: "gamma", Incarnation: "inc-gamma", Type: "terminal", Agent: "agent-b", Account: "work", Project: "tools",
 			Repo: "tools", Worktree: "/work/gamma", Parent: "alpha", Approvals: "strict", PausedReason: state.PausedWorkdirGone,
 			PullRequest: 9,
 		},
 		{
-			Name: "delta", Incarnation: "inc-delta", Type: "terminal", Agent: "claude", Account: "main", Project: "herrscher",
+			Name: "delta", Incarnation: "inc-delta", Type: "terminal", Agent: "agent-a", Account: "main", Project: "herrscher",
 			Repo: "herrscher", Worktree: "/work/delta", ResumeToken: "tok-delta", PullRequest: 5, PullRequestState: contracts.PullRequestClosed,
 			PullRequestChecks: contracts.ChecksFailed,
 			ClosedAgents:      []state.ClosedAgent{{Name: "ghost", Status: state.AgentInterrupted, EndedAt: "2026-12-04T08:00:00Z"}},
 		},
-		{Name: "epsilon", Incarnation: "inc-epsilon", Type: "terminal", Agent: "claude", Account: "main", Project: "herrscher", Repo: "herrscher", Worktree: "/work/epsilon"},
+		{Name: "epsilon", Incarnation: "inc-epsilon", Type: "terminal", Agent: "agent-a", Account: "main", Project: "herrscher", Repo: "herrscher", Worktree: "/work/epsilon"},
 	}
 	st.IssueTriggers = []state.IssueTriggerState{{
 		Repo: "Herrscherd/herrscher",

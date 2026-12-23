@@ -16,16 +16,17 @@ type prUnrecordedView struct {
 }
 
 type prRecordedView struct {
-	Recorded     bool   `json:"recorded"`
-	Number       int    `json:"number"`
-	URL          string `json:"url"`
-	State        string `json:"state"`
-	Draft        bool   `json:"draft"`
-	Merge        string `json:"merge"`
-	Checks       string `json:"checks"`
-	HeadSHA      string `json:"headSha"`
-	Revision     string `json:"revision"`
-	LatestReview string `json:"latestReview"`
+	Recorded     bool          `json:"recorded"`
+	Number       int           `json:"number"`
+	URL          string        `json:"url"`
+	State        string        `json:"state"`
+	Draft        bool          `json:"draft"`
+	Merge        string        `json:"merge"`
+	Checks       string        `json:"checks"`
+	HeadSHA      string        `json:"headSha"`
+	Revision     string        `json:"revision"`
+	LatestReview string        `json:"latestReview"`
+	Review       *prReviewView `json:"review,omitempty"`
 }
 
 func (p sessionPRs) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -42,7 +43,7 @@ func (p sessionPRs) readShow(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, err
 	}
 	language := namedSessionLanguage(p.store, name, p.lang())
-	record := sess.PullRequestRecord()
+	record := p.recordOf(sess)
 	if record.Number == 0 {
 		return p.showUnrecorded(language, name)
 	}
@@ -75,7 +76,17 @@ func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRe
 		clitext.ParamMerge:  mergeText,
 		clitext.ParamURL:    escapeLine(record.URL),
 	})
-	return text, err
+	if err != nil {
+		return "", err
+	}
+	review, err := p.reviewText(language, record.Review, record.HeadSHA)
+	if err != nil {
+		return "", err
+	}
+	if review != "" {
+		text += "\n" + review
+	}
+	return text, nil
 }
 
 func recordedView(record state.PullRequestRecord) prRecordedView {
@@ -90,5 +101,6 @@ func recordedView(record state.PullRequestRecord) prRecordedView {
 		HeadSHA:      record.HeadSHA,
 		Revision:     string(record.Revision),
 		LatestReview: string(record.LatestReview),
+		Review:       reviewViewOf(record.Review, record.HeadSHA),
 	}
 }

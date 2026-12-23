@@ -66,6 +66,11 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	sess, err := p.session(target.name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	review := p.store.SettleAgentReview(sess.AgentReview)
 	status := prStatusView{
 		Number:     target.ref.Number(),
 		Title:      pullRequest.Title,
@@ -78,13 +83,14 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 		Base:       pullRequest.Base,
 		HeadSHA:    pullRequest.HeadSHA.String(),
 		Unrecorded: unrecorded,
+		Review:     reviewViewOf(review, pullRequest.HeadSHA.String()),
 	}
 	return cli.Rendered(status, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
-		return p.statusText(messages, target, pullRequest, unrecorded)
+		return p.statusText(messages, target, pullRequest, review, unrecorded)
 	}), nil
 }
 
-func (p sessionPRs) statusText(messages *clitext.Messages, target prTarget, pullRequest contracts.PullRequest, unrecorded bool) (string, error) {
+func (p sessionPRs) statusText(messages *clitext.Messages, target prTarget, pullRequest contracts.PullRequest, review *state.AgentReview, unrecorded bool) (string, error) {
 	stateText, err := p.stateWord(target.language, pullRequest.State)
 	if err != nil {
 		return "", err
@@ -104,6 +110,13 @@ func (p sessionPRs) statusText(messages *clitext.Messages, target prTarget, pull
 	})
 	if err != nil {
 		return "", err
+	}
+	reviewText, err := p.reviewText(target.language, review, pullRequest.HeadSHA.String())
+	if err != nil {
+		return "", err
+	}
+	if reviewText != "" {
+		text += "\n" + reviewText
 	}
 	if unrecorded {
 		notice, err := p.unrecordedNotice(messages, target)

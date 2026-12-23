@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -31,12 +32,22 @@ func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 
 func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
+	if len(args) == 0 || args[0] != host.VaultVerbExport {
+		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+	}
+	input, err := host.ParseVaultExport(messages, args[1:])
+	if err != nil {
+		return cli.Localize(messages, err, lang)
+	}
+	if _, given := input.Lookup(host.VaultParamOut); !given {
+		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+	}
 	forward := func(ctx context.Context, argv []string) (string, bool, error) {
 		return forwardUnknownVerb(ctx, layout, hostMessages, argv)
 	}
-	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, args)
+	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, input)
 	if !handled {
-		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+		return runForwarded(ctx, layout, messages, hostMessages, "vault", append([]string{host.VaultVerbExport}, cli.FlagArg(host.VaultParamTo, input.Get(host.VaultParamTo))...))
 	}
 	if err != nil {
 		return hostMessages.Localize(messages, lang, err)
@@ -46,7 +57,7 @@ func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 
 func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	if len(args) > 0 && args[0] == watchVerb {
-		return runSessionWatch(ctx, layout, messages, hostMessages, args[1:])
+		return runSessionWatch(ctx, layout, messages, hostMessages, watchVerb, args[1:])
 	}
 	return runRegistryVerb(ctx, layout, messages, hostMessages, verbSession, args)
 }

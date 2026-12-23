@@ -245,14 +245,23 @@ func TestTurnSelectorRefusesABadHistoryCount(t *testing.T) {
 	}
 }
 
-func TestParseWatchArgsReadsTheHistoryFlags(t *testing.T) {
-	opts, unknown := parseWatchArgs([]string{"--name", "a", "--history", "3"})
-	if unknown != "" || opts.history == nil || *opts.history != "3" || opts.name != "a" {
-		t.Fatalf("--history = %+v, unknown %q", opts, unknown)
+func parseWatch(t *testing.T, args ...string) (watchOptions, contracts.Input) {
+	t.Helper()
+	input, err := host.ParseSessionFollow(clitext.NewMessages(), watchVerb, args)
+	if err != nil {
+		t.Fatalf("ParseSessionFollow(%q): %v", args, err)
 	}
-	opts, unknown = parseWatchArgs([]string{"a", "--since-turn=t9"})
-	if unknown != "" || opts.sinceTurn == nil || *opts.sinceTurn != "t9" || opts.name != "a" {
-		t.Fatalf("--since-turn = %+v, unknown %q", opts, unknown)
+	return watchOptionsFrom(input), input
+}
+
+func TestParseWatchArgsReadsTheHistoryFlags(t *testing.T) {
+	opts, input := parseWatch(t, "--name", "a", "--history", "3")
+	if len(input.Rest) != 0 || opts.history == nil || *opts.history != "3" || opts.name != "a" {
+		t.Fatalf("--history = %+v, rest %q", opts, input.Rest)
+	}
+	opts, input = parseWatch(t, "a", "--since-turn=t9")
+	if len(input.Rest) != 0 || opts.sinceTurn == nil || *opts.sinceTurn != "t9" || opts.name != "a" {
+		t.Fatalf("--since-turn = %+v, rest %q", opts, input.Rest)
 	}
 }
 
@@ -273,7 +282,7 @@ func TestWatchOptionsRefuseCombinedCursors(t *testing.T) {
 }
 
 func TestEmptyFlagValuesAreNotIgnored(t *testing.T) {
-	opts, _ := parseWatchArgs([]string{"a", "--history", "", "--since", "3"})
+	opts, _ := parseWatch(t, "a", "--history", "", "--since", "3")
 	if !opts.conflicts() {
 		t.Fatal("--history with an empty value must still count as a cursor")
 	}
@@ -283,13 +292,13 @@ func TestEmptyFlagValuesAreNotIgnored(t *testing.T) {
 		{"a", "--since-turn", ""},
 		{"a", "--since", ""},
 	} {
-		refused, _ := parseWatchArgs(args)
-		if refused.blankFlag() == "" {
+		_, input := parseWatch(t, args...)
+		if blankWatchFlag(input) == "" {
 			t.Fatalf("%q must be refused as an empty value", args)
 		}
 	}
-	opts, _ = parseWatchArgs([]string{"a", "--history", "2"})
-	if opts.blankFlag() != "" {
+	_, input := parseWatch(t, "a", "--history", "2")
+	if blankWatchFlag(input) != "" {
 		t.Fatal("a filled flag must not be refused as empty")
 	}
 }

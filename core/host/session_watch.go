@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -18,6 +20,33 @@ const (
 	paramHistory   = "history"
 	paramSinceTurn = "since-turn"
 )
+
+// Parameter names of the session watch and attach commands, read by their client parser.
+const (
+	SessionWatchParamName      = paramName
+	SessionWatchParamSince     = paramSince
+	SessionWatchParamHistory   = paramHistory
+	SessionWatchParamSinceTurn = paramSinceTurn
+)
+
+// ParseSessionFollow analyses the arguments of the session watch or attach command against its declaration. A first positional token is the session name, read as --name.
+func ParseSessionFollow(messages *clitext.Messages, verb string, args []string) (contracts.Input, error) {
+	name, err := contracts.ParseName(verb)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	node := watchLeaf(name, parseOnlyRun)
+	tokens := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		tokens = append(cli.FlagArg(paramName, args[0]), args[1:]...)
+	}
+	_, input, err := cli.ParseNode(messages, node, append([]string{verb}, tokens...))
+	return input, err
+}
+
+func parseOnlyRun(context.Context, contracts.Input) (contracts.Result, error) {
+	return contracts.Result{}, nil
+}
 
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 

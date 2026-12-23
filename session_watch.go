@@ -12,7 +12,9 @@ import (
 	"strconv"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -21,7 +23,6 @@ import (
 
 const (
 	watchVerb      = "watch"
-	argSince       = "--since"
 	watchMoneyDigs = 4
 )
 
@@ -41,16 +42,24 @@ type watchOptions struct {
 
 type eventSubscriber func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error)
 
-func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+	return runSessionWatch(ctx, layout, messages, hostMessages, attachVerbName, args)
+}
+
+func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
 	lang := clitext.ClientLanguage()
-	opts, unknown := parseWatchArgs(args)
-	if unknown != "" {
-		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: verbSession + " " + watchVerb, clitext.ParamName: strconv.Quote(unknown)})
+	input, err := host.ParseSessionFollow(messages, verb, args)
+	if err != nil {
+		return cli.Localize(messages, err, lang)
 	}
+	if len(input.Rest) > 0 {
+		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: verbSession + " " + verb, clitext.ParamName: strconv.Quote(input.Rest[0])})
+	}
+	opts := watchOptionsFrom(input)
 	if opts.name == "" {
 		return renderError(messages, lang, errWatchMissingName, clitext.HostErrMissingName, nil)
 	}
-	if flag := opts.blankFlag(); flag != "" {
+	if flag := blankWatchFlag(input); flag != "" {
 		return renderError(messages, lang, errWatchEmptyValue, clitext.SessionWatchEmptyValue, clitext.Params{clitext.ParamArg: flag})
 	}
 	if opts.conflicts() {
@@ -81,65 +90,31 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	return follow.run(ctx, subscribe)
 }
 
-func parseWatchArgs(args []string) (watchOptions, string) {
-	var opts watchOptions
-	for len(args) > 0 {
-		arg := args[0]
-		args = args[1:]
-		key, value, inline := strings.Cut(arg, "=")
-		if arg == argJSON {
-			opts.asJSON = true
-			continue
-		}
-		if !isWatchFlag(key) {
-			if opts.name != "" || strings.HasPrefix(arg, "--") {
-				return opts, arg
-			}
-			opts.name = arg
-			continue
-		}
-		if !inline {
-			if len(args) == 0 {
-				return opts, arg
-			}
-			value, args = args[0], args[1:]
-		}
-		opts.set(key, value)
-	}
-	return opts, ""
-}
-
-func isWatchFlag(key string) bool {
-	return key == argName || key == argSince || key == argHistory || key == argSinceTurn
-}
-
-func (o *watchOptions) set(key, value string) {
-	switch key {
-	case argName:
-		o.name = value
-	case argHistory:
-		o.history = &value
-	case argSinceTurn:
-		o.sinceTurn = &value
-	default:
-		o.since = &value
+func watchOptionsFrom(input contracts.Input) watchOptions {
+	return watchOptions{
+		name:      input.Get(host.SessionWatchParamName),
+		since:     optionalValue(input, host.SessionWatchParamSince),
+		history:   optionalValue(input, host.SessionWatchParamHistory),
+		sinceTurn: optionalValue(input, host.SessionWatchParamSinceTurn),
+		asJSON:    input.JSON,
 	}
 }
 
-func (o *watchOptions) blankFlag() string {
-	switch {
-	case isBlank(o.since):
-		return argSince
-	case isBlank(o.history):
-		return argHistory
-	case isBlank(o.sinceTurn):
-		return argSinceTurn
+func optionalValue(input contracts.Input, name string) *string {
+	value, given := input.Lookup(name)
+	if !given {
+		return nil
+	}
+	return &value
+}
+
+func blankWatchFlag(input contracts.Input) string {
+	for _, name := range []string{host.SessionWatchParamSince, host.SessionWatchParamHistory, host.SessionWatchParamSinceTurn} {
+		if value, given := input.Lookup(name); given && value == "" {
+			return "--" + name
+		}
 	}
 	return ""
-}
-
-func isBlank(value *string) bool {
-	return value != nil && *value == ""
 }
 
 func (o *watchOptions) cursor() (host.EventCursor, error) {

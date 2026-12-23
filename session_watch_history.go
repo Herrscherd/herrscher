@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	argHistory         = "--history"
-	argSinceTurn       = "--since-turn"
 	sessionHistoryVerb = "history"
 	watchLineHistory   = "history"
 )

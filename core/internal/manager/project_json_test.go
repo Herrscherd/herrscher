@@ -18,11 +18,7 @@ func jsonArgs(kv ...string) contracts.Input {
 
 func jsonBody(t *testing.T, res contracts.Result) string {
 	t.Helper()
-	body, ok := res.Data().(string)
-	if !ok {
-		t.Fatalf("data = %#v, want the JSON as a string", res.Data())
-	}
-	return body
+	return mustJSON(t, res)
 }
 
 func TestProjectVerbsAnswerTheWireFormWithJSON(t *testing.T) {

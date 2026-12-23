@@ -46,15 +46,7 @@ func newQueueFixtureFor(t *testing.T, driver *sessionDriver) *queueFixture {
 
 func (f *queueFixture) run(args ...string) (string, error) {
 	f.t.Helper()
-	res, err := f.reg.Dispatch(WithLocalOperator(f.t.Context()), args)
-	if err != nil {
-		return "", err
-	}
-	text, isText := res.Data().(string)
-	if !isText {
-		f.t.Fatalf("the command answered %T, want text", res.Data())
-	}
-	return text, nil
+	return dispatchText(WithLocalOperator(f.t.Context()), f.reg, args)
 }
 
 func TestQueueListShowsEachWaitingMessageWithItsIdentifier(t *testing.T) {

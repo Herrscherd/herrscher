@@ -109,7 +109,8 @@ type handoffBrief func(ctx context.Context, source string) (string, error)
 func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) handoffBrief {
 	return func(ctx context.Context, source string) (string, error) {
 		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefWait.String()}}
-		return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
+		outcome, err := runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
+		return outcome.text, err
 	}
 }
 
@@ -134,9 +135,9 @@ func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Me
 			return session.Account
 		},
 		brief: brief,
-		create: func(ctx context.Context, in contracts.Input) (string, error) {
-			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, in)
-			return cli.Render(sessions.cliMessages, res, err, i18n.English)
+		create: func(ctx context.Context, input contracts.Input) (string, error) {
+			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, input)
+			return cli.Render(sessions.cliMessages, res, err, input.JSON, i18n.English)
 		},
 		send: func(ctx context.Context, target, author, text string) error {
 			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})

@@ -42,7 +42,7 @@ func followArgs(overrides map[string]string) contracts.Input {
 
 func followReplyOf(t *testing.T, result contracts.Result) followResult {
 	t.Helper()
-	raw, ok := result.Data().(string)
+	raw, ok := renderedOK(result, true)
 	if !ok {
 		t.Fatalf("follow replied %v, want a JSON document", result.Data())
 	}

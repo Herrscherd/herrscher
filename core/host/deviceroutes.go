@@ -3,7 +3,6 @@ package host
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 )
@@ -84,21 +82,17 @@ func announceRoutes(listeners []*deviceListener) servedRoutes {
 
 const routesName = "routes"
 
-func routesNode(cliMessages *clitext.Messages, lang languageSource, announced servedRoutes) (contracts.LeafNode, error) {
+func routesNode(announced servedRoutes) (contracts.LeafNode, error) {
 	name, err := contracts.ParseName(routesName)
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}
-	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(announced.render(cliMessages, lang(), input.JSON))
+	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult(announced), nil
 	}).Role(contracts.RoleViewer), nil
 }
 
-func (r servedRoutes) render(cliMessages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
-	if asJSON {
-		body, err := json.Marshal(r)
-		return string(body), err
-	}
+func (r servedRoutes) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	text := replyText(cliMessages, lang)
 	if len(r.Routes) == 0 {
 		return text.Text(clitext.HostRouteNone, nil), nil

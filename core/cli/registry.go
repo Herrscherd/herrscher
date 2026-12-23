@@ -6,6 +6,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -309,30 +311,57 @@ func (r *Registry) runnerAt(path []string) Runner {
 	}
 }
 
-// Text renders result in lang: its notice when it has one, otherwise its data.
-func Text(result contracts.Result, lang i18n.Language) (string, error) {
-	lang = orEnglish(lang)
-	notice, ok := result.Notice()
-	if ok {
-		return contracts.NewRenderer().Render(lang, notice)
-	}
-	data := result.Data()
-	if data == nil {
-		return "", nil
-	}
-	if text, isText := data.(string); isText {
-		return text, nil
-	}
-	return fmt.Sprint(data), nil
+// TextRenderer is a data value that knows its text form. It receives the messages and the language it needs to translate its own labels.
+type TextRenderer interface {
+	RenderText(messages *clitext.Messages, lang i18n.Language) (string, error)
 }
 
-// Render returns the text of a command outcome in lang: the error rendered in lang when it failed,
-// otherwise the result rendered by Text.
-func Render(messages *clitext.Messages, res contracts.Result, err error, lang i18n.Language) (string, error) {
+var errNotTextual = errors.New("cli.data-not-textual")
+
+const flagJSON = "--json"
+
+// WantsJSON reports whether an argv asks for the JSON form of its result, as the parser reads it: a --json token that
+// a flag takes as its value does not count.
+func (r *Registry) WantsJSON(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
+	}
+	input, err := r.parse(cmd, rest)
+	return err == nil && input.JSON
+}
+
+// Render is the single point that chooses the format of a command outcome.
+func Render(messages *clitext.Messages, res contracts.Result, err error, asJSON bool, lang i18n.Language) (string, error) {
 	if err != nil {
 		return "", Localize(messages, err, lang)
 	}
-	return Text(res, lang)
+	if text, ok := res.Rendered(); ok {
+		return text, nil
+	}
+	lang = orEnglish(lang)
+	if notice, ok := res.Notice(); ok {
+		return contracts.NewRenderer().Render(lang, notice)
+	}
+	return renderData(messages, res.Data(), asJSON, lang)
+}
+
+func renderData(messages *clitext.Messages, data any, asJSON bool, lang i18n.Language) (string, error) {
+	switch value := data.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return value, nil
+	}
+	if asJSON {
+		encoded, err := json.Marshal(data)
+		return string(encoded), err
+	}
+	renderer, ok := data.(TextRenderer)
+	if !ok {
+		return "", fmt.Errorf("%w: %T", errNotTextual, data)
+	}
+	return renderer.RenderText(messages, lang)
 }
 
 func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
@@ -489,7 +518,7 @@ func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Inpu
 	for index := 0; index < len(rest); index++ {
 		tok := rest[index]
 		switch {
-		case tok == "--json":
+		case tok == flagJSON:
 			input.JSON = true
 		case !strings.HasPrefix(tok, "--"):
 			input.Rest = append(input.Rest, tok)
@@ -846,18 +875,7 @@ func renderNoticeText(messages *clitext.Messages, notice contracts.Notice, keptB
 	return text + "\n" + kept, nil
 }
 
-// Handler adapts a text handler to the Result form a command runs.
-func Handler(handle func(context.Context, contracts.Input) (string, error)) func(context.Context, contracts.Input) (contracts.Result, error) {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return Data(handle(ctx, input))
-	}
-}
-
 // Plain renders res or err as the English text a text-only caller expects.
 func Plain(res contracts.Result, err error) (string, error) {
-	messages := clitext.NewMessages()
-	if err != nil {
-		return "", Localize(messages, err, i18n.English)
-	}
-	return Text(res, i18n.English)
+	return Render(clitext.NewMessages(), res, err, false, i18n.English)
 }

@@ -45,7 +45,7 @@ func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (str
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
 	}
@@ -116,7 +116,7 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	h, events := vaultHub(t, verbSentinel)
 	var outputs []string
 	run := func(args ...string) {
-		reply, err := cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), args))
+		reply, err := dispatchText(WithLocalOperator(t.Context()), h, args)
 		if err != nil {
 			outputs = append(outputs, err.Error())
 		} else {

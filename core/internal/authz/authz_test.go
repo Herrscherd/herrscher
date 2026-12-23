@@ -45,7 +45,7 @@ func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 	p := SessionPrincipal("revue")
 	allowed := [][]string{
-		{"memory", "restore"},
+		{"memory", "record"},
 	}
 	for _, path := range allowed {
 		if ok, why := Decide(Request{Principal: p, Path: path, Rule: agentRule()}, Agent()); !ok {
@@ -77,15 +77,15 @@ func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
 
 func TestScopeBindsSessionsToTheirOwnSubtree(t *testing.T) {
 	p := SessionPrincipal("revue")
-	own := Request{Principal: p, Path: []string{"memory", "restore"}, Rule: agentRule(), Subject: Subject{Session: "revue", InSubtree: true}}
+	own := Request{Principal: p, Path: []string{"memory", "record"}, Rule: agentRule(), Subject: Subject{Session: "revue", InSubtree: true}}
 	if ok, why := Decide(own, Agent()); !ok {
 		t.Fatalf("a session must reach itself: %+v", why)
 	}
-	child := Request{Principal: p, Path: []string{"memory", "restore"}, Rule: agentRule(), Subject: Subject{Session: "revue-worker", InSubtree: true}}
+	child := Request{Principal: p, Path: []string{"memory", "record"}, Rule: agentRule(), Subject: Subject{Session: "revue-worker", InSubtree: true}}
 	if ok, why := Decide(child, Agent()); !ok {
 		t.Fatalf("a session must reach a session it delegated: %+v", why)
 	}
-	cousin := Request{Principal: p, Path: []string{"memory", "restore"}, Rule: agentRule(), Subject: Subject{Session: "release", InSubtree: false}}
+	cousin := Request{Principal: p, Path: []string{"memory", "record"}, Rule: agentRule(), Subject: Subject{Session: "release", InSubtree: false}}
 	ok, why := Decide(cousin, Agent())
 	if ok {
 		t.Fatal("a session must not drive a session outside its subtree")
@@ -639,10 +639,10 @@ func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
 }
 
 func TestALevelAloneGrantsNothing(t *testing.T) {
-	ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"memory", "restore"}, Rule: Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelRead, Sessions: contracts.SessionAll}}, Human(RoleViewer))
-	want := Refusal{Kind: RefusalNeedsRole, Verb: "memory restore", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleMember}
+	ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"memory", "record"}, Rule: Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelRead, Sessions: contracts.SessionAll}}, Human(RoleViewer))
+	want := Refusal{Kind: RefusalNeedsRole, Verb: "memory record", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleMember}
 	if ok || why != want {
-		t.Fatalf("a viewer restored memory on a read level: ok=%v %+v, want %+v", ok, why, want)
+		t.Fatalf("a viewer recorded memory on a read level: ok=%v %+v, want %+v", ok, why, want)
 	}
 }
 

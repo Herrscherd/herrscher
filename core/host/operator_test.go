@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -19,33 +20,86 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 			return contracts.DataResult("local " + name), nil
 		}
 	}
-	cmds := []contracts.Cmd{
-		mustCmd(contracts.New("session", "close").Param("name", "session name", true).
-			Param("force", "kill it", false).Do(local("close"))),
-		mustCmd(contracts.New("session", "seed").Param("name", "session name", true).
-			Param("task", "opening task", true).Do(local("seed"))),
-		mustCmd(contracts.New("host", "add").Param("name", "host name", true).Do(local("host add"))),
-		mustCmd(contracts.New("approve", "list").Do(local("approve list"))),
-		mustCmd(contracts.New("memory", "record").Param("key", "node key", true).Do(local("record"))),
+	nodes := []contracts.TreeNode{
+		contracts.Family(mustName(t, "session"), contracts.RoleOperator,
+			contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, local("close")).Param("name", "session name", true).Param("force", "kill it", false),
+			contracts.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true).Daemon(contracts.DaemonNone),
+		).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "host"), contracts.RoleOperator, contracts.Leaf(mustName(t, "add"), contracts.EffectWrite, local("host add")).Param("name", "host name", true)).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "approve"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, local("approve list"))).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "record"), contracts.EffectWrite, local("record")).Param("key", "node key", true)).Daemon(contracts.DaemonNone),
 	}
-	for index := range cmds {
-		if err := reg.Add(cmds[index]); err != nil {
-			t.Fatalf("Add: %v", err)
+	for _, node := range nodes {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
+			t.Fatalf("Mount: %v", err)
 		}
 	}
 	return reg
 }
 
+func TestASessionVerbIsDecidedByTheRunningDaemon(t *testing.T) {
+	var ran []string
+	var sent []string
+	reg := operatorReg(t, &ran)
+	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, path string, argv []string) (string, bool, error) {
+		sent = argv
+		if path == "" {
+			t.Error("the forward got no socket path")
+		}
+		return "daemon closed it", true, nil
+	}, false)
+
+	out, err := dispatchText(context.Background(), reg, []string{"session", "close", "--name", "main", "--force"})
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if out != "daemon closed it" {
+		t.Fatalf("out = %q, want the daemon's own reply", out)
+	}
+	if len(ran) != 0 {
+		t.Fatalf("ran locally: %v, want the daemon to decide", ran)
+	}
+	if got := strings.Join(sent, " "); got != "session close --name main --force" {
+		t.Fatalf("argv = %q, want the invocation rebuilt as typed", got)
+	}
+}
+
+func TestAHostVerbIsDecidedByTheRunningDaemon(t *testing.T) {
+	var ran []string
+	var sent []string
+	reg := operatorReg(t, &ran)
+	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
+		sent = argv
+		return "registered build1", true, nil
+	}, false)
+
+	out, err := dispatchText(context.Background(), reg, []string{"host", "add", "--name", "build1"})
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if out != "registered build1" || len(ran) != 0 {
+		t.Fatalf("out = %q ran = %v, want the daemon to decide", out, ran)
+	}
+	if got := strings.Join(sent, " "); got != "host add --name build1" {
+		t.Fatalf("argv = %q, want the invocation rebuilt as typed", got)
+	}
+}
+
 func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
 	var ran []string
 	reg := operatorReg(t, &ran)
+	var forwards int
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
+		forwards++
 		return "", false, nil
 	}, false)
 
 	out, err := dispatchText(context.Background(), reg, []string{"session", "close", "--name", "main"})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
+	}
+	if forwards != 1 {
+		t.Fatalf("forwards = %d, want the daemon asked once before the fallback", forwards)
 	}
 	if out != "local close" || len(ran) != 1 {
 		t.Fatalf("out = %q ran = %v, want the local fallback", out, ran)
@@ -71,12 +125,36 @@ func TestApproveAskWithNoDaemonFailsFastInsteadOfWaiting(t *testing.T) {
 func TestOtherApproveVerbsStillFallBackLocallyWithoutADaemon(t *testing.T) {
 	var ran []string
 	reg := operatorReg(t, &ran)
+	var forwards int
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
+		forwards++
 		return "", false, nil
 	}, false)
 
-	if out, err := dispatchText(context.Background(), reg, []string{"approve", "list"}); err != nil || out != "local approve list" {
-		t.Fatalf("out = %q err = %v, want the other approve verbs to still fall back", out, err)
+	out, err := dispatchText(context.Background(), reg, []string{"approve", "list"})
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if forwards != 1 {
+		t.Fatalf("forwards = %d, want the daemon asked once before the fallback", forwards)
+	}
+	if out != "local approve list" {
+		t.Fatalf("out = %q, want the other approve verbs to still fall back", out)
+	}
+}
+
+func TestADaemonFailureIsNotRetriedLocally(t *testing.T) {
+	var ran []string
+	reg := operatorReg(t, &ran)
+	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
+		return "", true, errors.New("no session \"gone\"")
+	}, false)
+
+	if _, err := reg.Dispatch(context.Background(), []string{"session", "close", "--name", "gone"}); err == nil {
+		t.Fatal("want the daemon's error")
+	}
+	if len(ran) != 0 {
+		t.Fatalf("ran locally: %v, want the daemon's refusal to stand", ran)
 	}
 }
 
@@ -101,3 +179,26 @@ func TestSeedAndOtherNamespacesAreLeftAlone(t *testing.T) {
 	}
 }
 
+func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
+	var sent []string
+	reg := cli.NewRegistry(clitext.NewMessages())
+	create := contracts.Leaf(mustName(t, "create"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).
+		Param("name", "session name", true).
+		ValueParam("model", "model id", false)
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "session"), contracts.RoleOperator, create).Daemon(contracts.DaemonIfRunning)); err != nil {
+		t.Fatalf("Mount: %v", err)
+	}
+	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
+		sent = argv
+		return "ok", true, nil
+	}, false)
+
+	if _, err := reg.Dispatch(context.Background(),
+		[]string{"session", "create", "--json", "--name", "x", "--model", "opal", "extra"}); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	got := strings.Join(sent, " ")
+	if !strings.Contains(got, "--model opal") || !strings.Contains(got, "extra") || !strings.HasSuffix(got, "--json") {
+		t.Fatalf("argv = %q, want the value, the remainder and --json all carried", got)
+	}
+}

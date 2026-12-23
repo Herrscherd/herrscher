@@ -102,13 +102,8 @@ func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, boo
 	return leaf.Facts(), rest, true
 }
 
-// Check refuses, at startup, a mounted command that a listed authz path claims, and a mounted command whose
-// help, parameter or refusal key has no text in a language of texts.
+// Check refuses, at startup, a mounted command whose help, parameter or refusal key has no text in a language of texts.
 func (x CommandIndex) Check(texts clitext.HostTexts) error {
-	return x.checkKeys(texts)
-}
-
-func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 	for _, spec := range x.reg.tree.Specs() {
 		if x.reg.Contributed(spec.Path) {
 			continue

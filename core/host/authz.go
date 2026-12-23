@@ -145,6 +145,10 @@ func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, a
 	if holder != authz.Human(authz.RoleNone) {
 		return nil
 	}
+	return h.refuseWithoutRoles(principal, args)
+}
+
+func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error {
 	if principal.ID == authz.LocalPrincipal {
 		return nil
 	}

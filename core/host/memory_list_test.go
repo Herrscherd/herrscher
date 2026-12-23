@@ -24,7 +24,7 @@ func listMemoryAs(t *testing.T, st *state.State, principal authz.Principal, args
 	if err != nil {
 		t.Fatalf("memory list as %+v: %v", principal, err)
 	}
-	raw, ok := res.Data().(string)
+	raw, ok := renderedOK(res, true)
 	if !ok {
 		t.Fatalf("memory list returned %T, want the JSON text", res.Data())
 	}
@@ -180,7 +180,7 @@ func TestMemoryListCarriesTheRecallsAndTheLastRecallDateOfEachMemory(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, ok := res.Data().(string)
+	encoded, ok := renderedOK(res, true)
 	if !ok || strings.Count(encoded, `"lastRecalledAt"`) != 1 || !strings.Contains(encoded, `"recalls":0`) {
 		t.Fatalf("memory list JSON = %s, want the date only on the recalled memory and recalls 0 on the other", encoded)
 	}
@@ -223,7 +223,7 @@ func TestMemoryListOmitsRecallsWhenTheOrchestratorDoesNotCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, ok := res.Data().(string)
+	encoded, ok := renderedOK(res, true)
 	if !ok || strings.Contains(encoded, `"recalls"`) || strings.Contains(encoded, `"lastRecalledAt"`) {
 		t.Fatalf("list without orchestrator counts = %s, want no recall counts", encoded)
 	}

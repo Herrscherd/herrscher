@@ -80,9 +80,9 @@ func listedAs(t *testing.T, instances ...connectors.Instance) string {
 	if err != nil {
 		t.Fatalf("alpha list --json: %v", err)
 	}
-	got, ok := res.Data().(string)
-	if !ok {
-		t.Fatalf("alpha list --json returned %T, want the JSON text", res.Data())
+	got, err := renderResult(res, true)
+	if err != nil {
+		t.Fatalf("alpha list --json render: %v", err)
 	}
 	return got
 }

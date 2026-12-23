@@ -49,7 +49,7 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	if recorded.KeyChanged == "" || recorded.KeyChanged == confirmed.Fingerprint {
 		t.Fatalf("host check must record the key the server now presents, got %q", recorded.KeyChanged)
 	}
-	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, false)
+	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
 	if err != nil {
 		t.Fatal(err)
 	}

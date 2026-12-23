@@ -53,7 +53,7 @@ func TestSessionListJSONCarriesThePullRequestWithStableStates(t *testing.T) {
 		{Name: "gamma"},
 		{Name: "delta", PullRequest: 5, PullRequestState: contracts.PullRequestClosed},
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}

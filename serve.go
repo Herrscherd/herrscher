@@ -318,12 +318,12 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
 	res, dispatchErr := reg.Dispatch(ctx, argv)
-	if partial := cli.PartialOutputOf(dispatchErr); partial != "" {
-		if err := writeCLIText(os.Stdout, partial); err != nil {
-			return err
+	out, err := cli.Render(messages, res, dispatchErr, reg.WantsJSON(argv), lang)
+	if partial := cli.PartialOutputOf(err); partial != "" {
+		if werr := writeCLIText(os.Stdout, partial); werr != nil {
+			return werr
 		}
 	}
-	out, err := cli.Render(messages, res, dispatchErr, lang)
 	if err != nil {
 		return err
 	}
@@ -337,6 +337,7 @@ const promptTimeout = 30 * time.Minute
 
 type verbDispatcher interface {
 	Dispatch(context.Context, []string) (contracts.Result, error)
+	WantsJSON([]string) bool
 }
 
 func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
@@ -379,16 +380,17 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 	argv := append([]string{verbSession, "seed", argName, name}, cli.FlagArg("task", prompt)...)
 	argv = append(argv, "--timeout", promptTimeout.String())
 	res, err := dispatcher.Dispatch(ctx, argv)
+	wantsJSON := dispatcher.WantsJSON(argv)
 	if err != nil {
-		if partial := cli.PartialOutputOf(err); partial != "" {
+		_, failure := cli.Render(messages, res, err, wantsJSON, lang)
+		if partial := cli.PartialOutputOf(failure); partial != "" {
 			if werr := writeCLIText(stdout, partial); werr != nil {
 				return werr
 			}
 		}
-		localized := cli.Localize(messages, err, lang)
-		return renderCaused(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
+		return renderCaused(messages, lang, failure, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
 	}
-	reply, err := cli.Text(res, lang)
+	reply, err := cli.Render(messages, res, nil, wantsJSON, lang)
 	if err != nil {
 		return err
 	}

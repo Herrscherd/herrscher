@@ -65,11 +65,7 @@ func runMCP(t *testing.T, cmds map[string]contracts.Cmd, verb string, args map[s
 	if err != nil {
 		return "", err
 	}
-	text, ok := res.Data().(string)
-	if !ok {
-		return "", errors.New("the command returned no text")
-	}
-	return text, nil
+	return renderResult(res, false)
 }
 
 func fakeProbe(stderr string, measured bool) mcpProbe {

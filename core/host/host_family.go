@@ -97,21 +97,22 @@ func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contract
 	outcome, err := addHost(ctx, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input)
 	err = interruptedAdd(f.messages, f.cliMessages, &outcome, err)
 	if err != nil {
-		return contracts.Result{}, outcome.stopped(err, f.cliMessages, f.lang(), input.JSON)
+		return contracts.Result{}, outcome.stop(err, f.cliMessages, f.lang())
 	}
-	if input.JSON {
-		return cli.Data(outcome.json())
-	}
-	return cli.Data(outcome.render(f.cliMessages, f.lang()), nil)
+	return outcome.result(), nil
 }
 
-func (f hostFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(listHosts(f.cliMessages, f.lang(), f.store, input.JSON))
+func (f hostFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	return contracts.DataResult(snapshotHostListing(f.store)), nil
 }
 
 func (f hostFamily) checkRun(plan checkPlan) cli.Runner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(checkRegisteredHost(ctx, plan, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input))
+		rep, err := checkRegisteredHost(ctx, plan, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(&rep), nil
 	}
 }
 
@@ -144,5 +145,5 @@ func (f hostFamily) discoverRun(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(discoverHosts(ctx, f.cliMessages, f.lang, port, input.JSON))
+	return contracts.DataResult(discoverHosts(ctx, port)), nil
 }

@@ -241,7 +241,7 @@ func TestTheRoutesTextNamesEachRouteAndTheAuthorityPin(t *testing.T) {
 			newServedRoute(routeSSH, nil),
 		},
 	}
-	out, err := announced.render(clitext.NewMessages(), i18n.English, false)
+	out, err := announced.RenderText(clitext.NewMessages(), i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}

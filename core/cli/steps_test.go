@@ -106,14 +106,6 @@ func TestStepsTextNamesTheStepWhereTheCommandStopped(t *testing.T) {
 	}
 }
 
-func TestStoppedKeepsItsPartialOutputThroughLocalize(t *testing.T) {
-	err := Stopped(errors.New("boom"), "partial report")
-	shown := Localize(clitext.NewMessages(), err, i18n.English)
-	if got := PartialOutputOf(shown); got != "partial report" {
-		t.Fatalf("PartialOutputOf after Localize = %q, want the partial report", got)
-	}
-}
-
 type keyedCauseError struct{}
 
 func (keyedCauseError) Error() string { return "english cause" }
@@ -121,13 +113,3 @@ func (keyedCauseError) Error() string { return "english cause" }
 func (keyedCauseError) MessageKey() localized.Key { return clitext.HostAddStepReach }
 
 func (keyedCauseError) MessageParams() localized.Params { return nil }
-
-func TestStoppedLocalizesItsKeyedCauseAndKeepsThePartialOutput(t *testing.T) {
-	err := Localize(clitext.NewMessages(), Stopped(keyedCauseError{}, "partial report"), i18n.French)
-	if !strings.Contains(err.Error(), "joindre l'hôte en ssh") {
-		t.Fatalf("the cause must be localized through the stop, got %q", err.Error())
-	}
-	if got := PartialOutputOf(err); got != "partial report" {
-		t.Fatalf("PartialOutputOf = %q, want the partial report", got)
-	}
-}

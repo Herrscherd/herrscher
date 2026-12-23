@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -36,7 +35,7 @@ func TestHostAddRefusesAShortRSAHostKeyAtTheKeyStep(t *testing.T) {
 	if err == nil {
 		t.Fatal("a short RSA host key must stop the add")
 	}
-	if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+	if _, ok := errors.AsType[cli.PartialError](renderedStop(&outcome, err)); !ok {
 		t.Fatal("a stopped add must render its step report")
 	}
 	assertStoppedAt(t, outcome, addStepKey, contracts.CodeHostKeyWeak)

@@ -10,7 +10,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -27,7 +30,7 @@ func TestScheduleListJSONCarriesEachDefinition(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"schedule", "list", "--json"}))
+	out, err := dispatchText(context.Background(), reg, []string{"schedule", "list", "--json"})
 	if err != nil {
 		t.Fatalf("schedule list --json: %v", err)
 	}
@@ -43,7 +46,7 @@ func TestScheduleListJSONCarriesEachDefinition(t *testing.T) {
 func TestScheduleListJSONIsAnEmptyArrayWhenThereIsNothing(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"schedule", "list", "--json"}))
+	out, err := dispatchText(context.Background(), reg, []string{"schedule", "list", "--json"})
 	if err != nil {
 		t.Fatalf("schedule list --json: %v", err)
 	}
@@ -61,9 +64,9 @@ func TestMCPListJSONCarriesEachServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mcp list --json: %v", err)
 	}
-	text, ok := res.Data().(string)
-	if !ok {
-		t.Fatal("mcp list --json returned no text")
+	text, err := renderResult(res, true)
+	if err != nil {
+		t.Fatalf("mcp list --json render: %v", err)
 	}
 	var got []state.MCPServer
 	if err := json.Unmarshal([]byte(text), &got); err != nil {
@@ -92,9 +95,9 @@ func TestSkillListJSONCarriesLearnedAndInstalledSkills(t *testing.T) {
 	if err != nil {
 		t.Fatalf("skill list --json: %v", err)
 	}
-	text, ok := res.Data().(string)
-	if !ok {
-		t.Fatal("skill list --json returned no text")
+	text, renderErr := renderJSONResult(res)
+	if renderErr != nil {
+		t.Fatal(renderErr)
 	}
 	var got []skillRow
 	if err := json.Unmarshal([]byte(text), &got); err != nil {
@@ -129,9 +132,9 @@ func skillRowsWithConfig(t *testing.T, cfg config.Config, nodes ...contracts.Nod
 	if err != nil {
 		t.Fatalf("skill list --json: %v", err)
 	}
-	text, ok := res.Data().(string)
-	if !ok {
-		t.Fatal("skill list --json returned no text")
+	text, renderErr := renderJSONResult(res)
+	if renderErr != nil {
+		t.Fatal(renderErr)
 	}
 	var rows []skillRow
 	if err := json.Unmarshal([]byte(text), &rows); err != nil {
@@ -421,9 +424,9 @@ func TestSkillListJSONListsWithoutOfferingWhenConfigIsUnreadable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("skill list --json with an unreadable config failed: %v", err)
 	}
-	text, ok := res.Data().(string)
-	if !ok {
-		t.Fatal("skill list --json returned no text")
+	text, renderErr := renderJSONResult(res)
+	if renderErr != nil {
+		t.Fatal(renderErr)
 	}
 	var rows []skillRow
 	if err := json.Unmarshal([]byte(text), &rows); err != nil {
@@ -573,4 +576,24 @@ func TestSkillListJSONKeepsASharedSkillBesideTheAgentPrivateOnesOfItsName(t *tes
 			t.Fatalf("offered[%q] = %v, want %v in %+v", key, offered[key], value, rows)
 		}
 	}
+}
+
+func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg *config.Config, input contracts.Input) (contracts.Result, error) {
+	rows, err := skillRowsOf(ctx, mem, cfg, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(cli.Rows(rows)), nil
+}
+
+func listSkillsJSONFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+	rows, err := skillRowsOf(ctx, mem, loadSkillConfig(), input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(cli.Rows(rows)), nil
+}
+
+func renderJSONResult(res contracts.Result) (string, error) {
+	return cli.Render(clitext.NewMessages(), res, nil, true, i18n.English)
 }

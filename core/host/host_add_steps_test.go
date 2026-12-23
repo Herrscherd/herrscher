@@ -156,7 +156,7 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 			if err == nil {
 				t.Fatal("the add must stop with a refusal")
 			}
-			if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+			if _, ok := errors.AsType[cli.PartialError](renderedStop(&outcome, err)); !ok {
 				t.Fatal("a stopped add must render its step report")
 			}
 			assertStoppedAt(t, outcome, tc.failed, tc.code)
@@ -225,6 +225,11 @@ func blockKnownHostsDir(t *testing.T, statePath string) {
 	}
 }
 
+func renderedStop(outcome *addOutcome, err error) error {
+	_, rendered := cli.Render(clitext.NewMessages(), contracts.Result{}, outcome.stop(err, clitext.NewMessages(), i18n.English), true, i18n.English)
+	return rendered
+}
+
 func TestHostAddRefusesAHostThatExists(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
@@ -234,7 +239,7 @@ func TestHostAddRefusesAHostThatExists(t *testing.T) {
 	if err == nil {
 		t.Fatal("adding a host that exists must stop with a refusal")
 	}
-	if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+	if _, ok := errors.AsType[cli.PartialError](renderedStop(&outcome, err)); !ok {
 		t.Fatalf("a refusal must stop the steps as a partial error, got %v", err)
 	}
 	assertStoppedAt(t, outcome, addStepValidate, contracts.CodeHostExists)
@@ -382,7 +387,7 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 	serveTestCommandSocket(ctx, t, layout, sock, dispatcherFunc(func(ctx context.Context, _ []string) (string, error) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 		outcome, err := addHost(ctx, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, layout, st, addArgs(target, ""))
-		return "", outcome.stopped(err, clitext.NewMessages(), i18n.English, true)
+		return "", renderedStop(&outcome, err)
 	}), defaultCommandReadTimeout)
 
 	_, handled, err := dispatchLiveCommand(ctx, newHostMessages(), layout, sock, []string{"host", "add"})
@@ -442,7 +447,7 @@ func TestHostAddLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 	if err == nil {
 		t.Fatal("a second add of a taken name must stop with a refusal")
 	}
-	if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+	if _, ok := errors.AsType[cli.PartialError](renderedStop(&outcome, err)); !ok {
 		t.Fatalf("a refusal must stop the steps as a partial error, got %v", err)
 	}
 	assertStoppedAt(t, outcome, addStepValidate, contracts.CodeHostExists)
@@ -483,7 +488,8 @@ func TestHostAddCancelledByItsCallerSaysSoAtTheStepItStoppedAt(t *testing.T) {
 	input := addArgs(unreachableTarget(t), "")
 	input.JSON = true
 	_, err := family.addRun(ctx, input)
-	code, text := addRefusal(t, err)
+	_, rendered := cli.Render(clitext.NewMessages(), contracts.Result{}, err, true, i18n.English)
+	code, text := addRefusal(t, rendered)
 	if code != contracts.CodeUnexpected.Key() {
 		t.Fatalf("a cancelled add must not answer %s, got %s", contracts.CodeHealthUnreachable.Key(), code)
 	}
@@ -499,7 +505,8 @@ func TestHostAddPastItsDeadlineNamesTheStepItExpiredAt(t *testing.T) {
 	input := addArgs(unreachableTarget(t), "")
 	input.JSON = true
 	_, err := family.addRun(ctx, input)
-	code, text := addRefusal(t, err)
+	_, rendered := cli.Render(clitext.NewMessages(), contracts.Result{}, err, true, i18n.English)
+	code, text := addRefusal(t, rendered)
 	if code != contracts.CodeHealthUnreachable.Key() {
 		t.Fatalf("a deadline while reaching the host must keep %s, got %s", contracts.CodeHealthUnreachable.Key(), code)
 	}
@@ -517,9 +524,10 @@ func TestHostAddRunAnswersAFailureAsTheStepReportWhenJSONIsAsked(t *testing.T) {
 	input := addArgs(unreachableTarget(t), "")
 	input.JSON = true
 	_, err := family.addRun(t.Context(), input)
-	partial, ok := errors.AsType[cli.PartialError](err)
+	_, rendered := cli.Render(clitext.NewMessages(), contracts.Result{}, err, true, i18n.English)
+	partial, ok := errors.AsType[cli.PartialError](rendered)
 	if !ok {
-		t.Fatalf("a refused add asked as JSON must carry the step report, got %v", err)
+		t.Fatalf("a refused add asked as JSON must carry the step report, got %v", rendered)
 	}
 	var decoded struct {
 		Steps []struct {

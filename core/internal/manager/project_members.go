@@ -140,7 +140,7 @@ func (h *Handler) projectHostFor(input contracts.Input, requested string) (strin
 	return host, nil
 }
 
-func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input, project state.Project, change projectChange, text string) (contracts.Result, error) {
+func (h *Handler) commitProjectChange(ctx context.Context, _ contracts.Input, project state.Project, change projectChange, text string) (contracts.Result, error) {
 	actor, err := h.actorOfCaller(ctx)
 	if err != nil {
 		return contracts.Result{}, h.projectFault(project.Name, err)
@@ -149,7 +149,7 @@ func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input
 	if saved != nil {
 		return contracts.Result{}, h.projectFault(project.Name, saved)
 	}
-	return h.projectReply(input, project, text)
+	return h.projectReply(project, text)
 }
 
 type projectFaultRow struct {

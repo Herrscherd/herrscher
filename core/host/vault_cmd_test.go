@@ -45,7 +45,7 @@ func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (str
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
 	}
@@ -116,7 +116,7 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	h, events := vaultHub(t, verbSentinel)
 	var outputs []string
 	run := func(args ...string) {
-		reply, err := cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), args))
+		reply, err := dispatchText(WithLocalOperator(t.Context()), h, args)
 		if err != nil {
 			outputs = append(outputs, err.Error())
 		} else {
@@ -161,7 +161,7 @@ func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Chdir(dir)
-	reply, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: postQuantumRecipient(t)})
+	reply, err := runVaultVerb(t, "", VaultVerbExport, map[string]string{VaultParamTo: postQuantumRecipient(t)})
 	if err != nil {
 		t.Fatalf("vault export: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	keyring.MockInit()
-	_, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: classicRecipient})
+	_, err := runVaultVerb(t, "", VaultVerbExport, map[string]string{VaultParamTo: classicRecipient})
 	if !errors.Is(err, vault.ErrNotPostQuantum) {
 		t.Fatalf("export to a classic recipient on an absent vault: %v, want ErrNotPostQuantum", err)
 	}

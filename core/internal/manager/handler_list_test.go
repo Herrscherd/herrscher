@@ -43,7 +43,7 @@ func TestSessionListJSON(t *testing.T) {
 		{Name: "alpha", Agent: "roblox", Parent: ""},
 		{Name: "beta", Agent: "roblox", Parent: "alpha"},
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestSessionListAggregatesUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestSessionListCarriesSubagentSummary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestSessionListWireKeysOfTheSubagentSummary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestSessionListEmitsCoordination(t *testing.T) {
 	h.SetCoordinationReader(fakeCoordReader{views: map[string]CoordView{
 		"lead1": {Role: "lead", Lead: "lead1", Reported: 2, Expected: 3, Complete: false},
 	}})
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestSessionListEmitsCoordination(t *testing.T) {
 func TestSessionListOmitsCoordinationWhenUnwired(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "s1", Agent: "roblox"}}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestSessionListOmitsCoordinationWhenUnwired(t *testing.T) {
 func TestSessionWhoJSON(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "alpha", Agent: "roblox", Parent: "lead"}}
-	out, err := cli.Plain(h.sessionWhoRun(context.Background(), contracts.Input{
+	out, err := plainJSON(h.sessionWhoRun(context.Background(), contracts.Input{
 		Args: map[string]string{"name": "alpha"}, JSON: true,
 	}))
 	if err != nil {

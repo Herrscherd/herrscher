@@ -38,11 +38,12 @@ func changesRegistry(t *testing.T, st *state.State) *cli.Registry {
 
 func runChanges(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, "changes"}, args...))
+	argv := append([]string{nsSession, "changes"}, args...)
+	res, err := reg.Dispatch(t.Context(), argv)
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, reg.WantsJSON(argv))
 }
 
 func sessionsSnapshot(t *testing.T, st *state.State) string {

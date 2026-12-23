@@ -5,6 +5,7 @@ const (
 	CmdHelpHealthDeep         = "cli.help.cmd.health.deep"
 	CmdHelpHealthRepo         = "cli.help.cmd.health.repo"
 	CmdHelpHealthWatch        = "cli.help.cmd.health.watch"
+	CmdHelpHealthQuiet        = "cli.help.cmd.health.quiet"
 	HealthSummaryDown         = "cli.health.summary.down"
 	HealthSummaryDegraded     = "cli.health.summary.degraded"
 	HealthSummaryOK           = "cli.health.summary.ok"
@@ -59,6 +60,7 @@ func healthKeys() map[Key][]string {
 		CmdHelpHealthDeep:                  nil,
 		CmdHelpHealthRepo:                  nil,
 		CmdHelpHealthWatch:                 nil,
+		CmdHelpHealthQuiet:                 nil,
 		HealthSummaryDown:                  {ParamCount},
 		HealthSummaryDegraded:              {ParamCount},
 		HealthSummaryOK:                    {ParamCount},

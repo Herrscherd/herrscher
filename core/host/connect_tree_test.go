@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -58,7 +59,7 @@ func TestConnectStatusRunsItsChildThroughTheRealRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect status through the registry: %v", err)
 	}
-	text, err := cli.Text(res, i18n.English)
+	text, err := cli.Render(clitext.NewMessages(), res, nil, false, i18n.English)
 	if err != nil {
 		t.Fatalf("connect status rendering: %v", err)
 	}

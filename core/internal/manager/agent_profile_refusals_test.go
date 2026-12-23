@@ -190,8 +190,8 @@ func TestAgentSetAccountRefusesAnUnknownAccount(t *testing.T) {
 }
 
 func textOf(res contracts.Result) string {
-	text, ok := res.Data().(string)
-	if !ok {
+	text, err := cli.Plain(res, nil)
+	if err != nil {
 		return ""
 	}
 	return text

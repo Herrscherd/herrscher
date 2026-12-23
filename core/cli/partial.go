@@ -1,6 +1,10 @@
 package cli
 
-import "errors"
+import (
+	"errors"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 // PartialError is a failure that still produced output. PartialOutput is the text
 // the command produced before it failed, empty when it produced none.
@@ -20,17 +24,26 @@ func PartialOutputOf(err error) string {
 }
 
 type stoppedError struct {
-	cause   error
-	partial string
+	cause  error
+	result contracts.Result
 }
 
-// Stopped wraps cause as a failure that still carries the partial text the command printed.
-func Stopped(cause error, partial string) error {
-	return stoppedError{cause: cause, partial: partial}
+// Stopped wraps cause as a failure that still carries the result the command produced before it stopped.
+func Stopped(cause error, result contracts.Result) error {
+	return stoppedError{cause: cause, result: result}
 }
 
 func (e stoppedError) Error() string { return e.cause.Error() }
 
 func (e stoppedError) Unwrap() error { return e.cause }
 
-func (e stoppedError) PartialOutput() string { return e.partial }
+type partialError struct {
+	err     error
+	partial string
+}
+
+func (e partialError) Error() string { return e.err.Error() }
+
+func (e partialError) Unwrap() error { return e.err }
+
+func (e partialError) PartialOutput() string { return e.partial }

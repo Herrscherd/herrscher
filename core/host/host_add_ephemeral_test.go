@@ -114,7 +114,7 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 	outcome.Pass(addStepValidate)
 	outcome.Pass(addStepReach)
 	outcome.Pass(addStepKey)
-	body, err := outcome.json()
+	body, err := json.Marshal(outcome)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 			State string `json:"state"`
 		} `json:"steps"`
 	}
-	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
+	if err := json.Unmarshal(body, &decoded); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"validate", "reach", "key", "known-hosts", "provision", "register"}

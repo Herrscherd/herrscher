@@ -36,7 +36,7 @@ func uiPrefsGet(ctx context.Context, t *testing.T, profiles *uiProfiles) uiPrefs
 		t.Fatalf("get --revision = %v", err)
 	}
 	var envelope uiPrefsEnvelope
-	text, isText := res.Data().(string)
+	text, isText := renderedOK(res, true)
 	if !isText {
 		t.Fatalf("get --revision carries %T, want text", res.Data())
 	}
@@ -56,7 +56,7 @@ func uiPrefsSet(ctx context.Context, profiles *uiProfiles, profile string, ifRev
 
 func uiPrefsRevisionOf(t *testing.T, res contracts.Result) string {
 	t.Helper()
-	revision, ok := res.Data().(string)
+	revision, ok := renderedOK(res, false)
 	if !ok {
 		t.Fatalf("set carries %T, want the revision as text", res.Data())
 	}
@@ -182,7 +182,7 @@ func TestUIPrefsAbsentProfileHasADocumentedRevision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get --revision = %v", err)
 	}
-	envelope, isText := res.Data().(string)
+	envelope, isText := renderedOK(res, false)
 	if !isText {
 		t.Fatalf("get --revision carries %T, want text", res.Data())
 	}
@@ -349,7 +349,7 @@ func TestUIPrefsGetWithRevisionMarksUnreadableBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get --revision on unreadable bytes = %v, want the envelope", err)
 	}
-	text, isText := res.Data().(string)
+	text, isText := renderedOK(res, false)
 	if !isText {
 		t.Fatalf("get --revision carries %T, want text", res.Data())
 	}
@@ -379,7 +379,7 @@ func TestUIPrefsGetWithRevisionOmitsUnreadableForAReadableProfile(t *testing.T) 
 	if err != nil {
 		t.Fatalf("get --revision = %v", err)
 	}
-	text, isText := res.Data().(string)
+	text, isText := renderedOK(res, false)
 	if !isText {
 		t.Fatalf("get --revision carries %T, want text", res.Data())
 	}

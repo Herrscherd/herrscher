@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -37,7 +36,7 @@ func approveQuietRun(cliMessages *clitext.Messages, lang languageSource, store *
 			return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultQuietSession, nil)}
 		}
 		if !wantsNotificationChange(input) {
-			return cli.Data(renderNotifications(cliMessages, operator, store.Notifications(), input.JSON))
+			return contracts.DataResult(notificationsView{settings: store.Notifications()}), nil
 		}
 		next, err := store.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
 			return notificationChange(cliMessages, operator, current, input)
@@ -45,7 +44,7 @@ func approveQuietRun(cliMessages *clitext.Messages, lang languageSource, store *
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(renderNotifications(cliMessages, operator, next, input.JSON))
+		return contracts.DataResult(notificationsView{settings: next}), nil
 	}
 }
 
@@ -113,23 +112,28 @@ func applyRemind(next *state.Notifications, cliMessages *clitext.Messages, lang 
 	return nil
 }
 
-func renderNotifications(cliMessages *clitext.Messages, lang i18n.Language, settings state.Notifications, asJSON bool) (string, error) {
-	remind := settings.Remind.String()
-	if asJSON {
-		var quietFrom, quietTo string
-		if settings.Quiet.Set {
-			quietFrom, quietTo = settings.Quiet.From.String(), settings.Quiet.To.String()
-		}
-		encoded, err := json.Marshal(notificationsJSON{
-			QuietFrom:      quietFrom,
-			QuietTo:        quietTo,
-			QuietActive:    settings.Quiet.Contains(time.Now()),
-			ApprovalRemind: remind,
-			RemindMin:      remindFloor.String(),
-			RemindMax:      approvalWaitCeiling().String(),
-		})
-		return string(encoded), err
+type notificationsView struct {
+	settings state.Notifications
+}
+
+func (n notificationsView) MarshalJSON() ([]byte, error) {
+	var quietFrom, quietTo string
+	if n.settings.Quiet.Set {
+		quietFrom, quietTo = n.settings.Quiet.From.String(), n.settings.Quiet.To.String()
 	}
+	return json.Marshal(notificationsJSON{
+		QuietFrom:      quietFrom,
+		QuietTo:        quietTo,
+		QuietActive:    n.settings.Quiet.Contains(time.Now()),
+		ApprovalRemind: n.settings.Remind.String(),
+		RemindMin:      remindFloor.String(),
+		RemindMax:      approvalWaitCeiling().String(),
+	})
+}
+
+func (n notificationsView) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	settings := n.settings
+	remind := settings.Remind.String()
 	start, end := offWord, offWord
 	if settings.Quiet.Set {
 		start, end = settings.Quiet.From.String(), settings.Quiet.To.String()

@@ -22,6 +22,8 @@ func (v stoppedVerb) Dispatch(context.Context, []string) (contracts.Result, erro
 	return contracts.Result{}, v.err
 }
 
+func (v stoppedVerb) WantsJSON([]string) bool { return false }
+
 func TestDispatchPrintsTheReportOfAStoppedCommandBeforeItsRefusal(t *testing.T) {
 	read, write, err := os.Pipe()
 	if err != nil {
@@ -31,7 +33,7 @@ func TestDispatchPrintsTheReportOfAStoppedCommandBeforeItsRefusal(t *testing.T) 
 	os.Stdout = write
 	t.Cleanup(func() { os.Stdout = previous })
 
-	refused := dispatchAndPrint(t.Context(), clitext.NewMessages(), stoppedVerb{err: cli.Stopped(errors.New("boom"), "- validation: done")}, []string{"host", "add"}, i18n.English)
+	refused := dispatchAndPrint(t.Context(), clitext.NewMessages(), stoppedVerb{err: cli.Stopped(errors.New("boom"), contracts.DataResult("- validation: done"))}, []string{"host", "add"}, i18n.English)
 	os.Stdout = previous
 	if closeErr := write.Close(); closeErr != nil {
 		t.Fatal(closeErr)

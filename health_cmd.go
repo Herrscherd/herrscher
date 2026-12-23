@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -18,10 +19,6 @@ import (
 const (
 	healthVerb          = "health"
 	healthWatchInterval = 15 * time.Second
-	healthParamDeep     = "--deep"
-	healthParamWatch    = "--watch"
-	healthParamQuiet    = "--quiet"
-	healthParamRepo     = "--repo"
 )
 
 type healthOptions struct {
@@ -36,9 +33,9 @@ type healthOptions struct {
 
 func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
-	opts, unknown := parseHealthArgs(args)
-	if unknown != "" {
-		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: healthVerb, clitext.ParamName: strconv.Quote(unknown)})
+	opts, err := healthOptionsFrom(messages, lang, args)
+	if err != nil {
+		return err
 	}
 	opts.pal = outputPalette(os.Stdout)
 	if cwd, cwdErr := os.Getwd(); cwdErr == nil {
@@ -170,13 +167,13 @@ func writeHealth(writer io.Writer, messages *clitext.Messages, snapshot health.S
 func fetchHealth(ctx context.Context, hostMessages *host.Messages, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
 	argv := []string{healthVerb}
 	if opts.deep {
-		argv = append(argv, healthParamDeep)
+		argv = append(argv, "--"+host.HealthParamDeep)
 	}
 	if opts.watch {
-		argv = append(argv, healthParamWatch)
+		argv = append(argv, "--"+host.HealthParamWatch)
 	}
 	if opts.repo != "" {
-		argv = append(argv, healthParamRepo, opts.repo)
+		argv = append(argv, cli.FlagArg(host.HealthParamOrigin, opts.repo)...)
 	}
 	out, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, argv)
 	if err != nil {
@@ -185,24 +182,29 @@ func fetchHealth(ctx context.Context, hostMessages *host.Messages, layout host.R
 	return health.Decode([]byte(out))
 }
 
-func parseHealthArgs(args []string) (healthOptions, string) {
-	var opts healthOptions
-	for _, arg := range args {
-		switch arg {
-		case healthParamDeep:
-			opts.deep = true
-		case healthParamWatch:
-			opts.watch = true
-		case argJSON:
-			opts.asJSON = true
-		case healthParamQuiet:
-			opts.quiet = true
-		default:
-			if opts.service != "" || len(arg) > 1 && arg[:2] == "--" {
-				return opts, arg
-			}
-			opts.service = arg
-		}
+func healthOptionsFrom(messages *clitext.Messages, lang i18n.Language, args []string) (healthOptions, error) {
+	input, err := host.ParseHealth(messages, args)
+	if err != nil {
+		return healthOptions{}, cli.Localize(messages, err, lang)
 	}
-	return opts, ""
+	if _, given := input.Lookup(host.HealthParamOrigin); given {
+		return healthOptions{}, unknownHealthArgument(messages, lang, "--"+host.HealthParamOrigin)
+	}
+	if len(input.Rest) > 1 {
+		return healthOptions{}, unknownHealthArgument(messages, lang, input.Rest[1])
+	}
+	opts := healthOptions{
+		deep:   input.Bool(host.HealthParamDeep),
+		watch:  input.Bool(host.HealthParamWatch),
+		quiet:  input.Bool(host.HealthParamQuiet),
+		asJSON: input.JSON,
+	}
+	if len(input.Rest) == 1 {
+		opts.service = input.Rest[0]
+	}
+	return opts, nil
+}
+
+func unknownHealthArgument(messages *clitext.Messages, lang i18n.Language, arg string) error {
+	return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: healthVerb, clitext.ParamName: strconv.Quote(arg)})
 }

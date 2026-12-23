@@ -113,7 +113,7 @@ func TestAgentShowJSONCarriesReplyChannelsAndTokenState(t *testing.T) {
 	if _, err := h.agentSetReplyRun(context.Background(), contracts.Input{Rest: []string{"rin", "channels", "chat:111"}}); err != nil {
 		t.Fatalf("set-reply: %v", err)
 	}
-	out, err := cli.Plain(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "rin"}, JSON: true}))
+	out, err := plainJSON(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "rin"}, JSON: true}))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}

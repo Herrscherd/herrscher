@@ -326,3 +326,15 @@ func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
 		}
 	})
 }
+
+func TestInputQueueRefusesAnInputCancelledBeforeItIsAdded(t *testing.T) {
+	queue := newInputQueue(4)
+	done := make(chan struct{})
+	close(done)
+	if err := queue.push(done, queued{}, nil); !errors.Is(err, errQueueCanceled) {
+		t.Fatalf("push with a cancelled context = %v, want errQueueCanceled", err)
+	}
+	if queue.pending() != 0 {
+		t.Fatalf("a cancelled input was queued: %d pending, want none", queue.pending())
+	}
+}

@@ -144,6 +144,7 @@ func (h *hub) bindSessionState() {
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, classOf connectorClassOf, opts ...hubOption) *hub {
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), classOf: classOf}
 	created.bindSessionState()
+	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -465,9 +466,14 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 		args["force"] = valueTrue
 	}
 	closePath := []string{nsSession, "close"}
-	return h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
+	notifyKept := h.sessions.keptTurnsAbandonment(name)
+	result, err := h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})
 	})
+	if err == nil {
+		notifyKept(ctx)
+	}
+	return result, err
 }
 
 func (h *hub) Sessions() []contracts.SessionInfo {

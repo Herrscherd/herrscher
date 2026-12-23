@@ -52,6 +52,12 @@ session log	steward	true	0
 session log	member	true	0
 session log	viewer	true	0
 session log	agent	true	0
+session backstage	owner	true	0
+session backstage	operator	true	0
+session backstage	steward	true	0
+session backstage	member	true	0
+session backstage	viewer	true	0
+session backstage	agent	true	0
 session history	owner	true	0
 session history	operator	true	0
 session history	steward	true	0
@@ -382,6 +388,18 @@ session pr request-changes	steward	false	5
 session pr request-changes	member	false	6
 session pr request-changes	viewer	false	6
 session pr request-changes	agent	false	5
+session pr review	owner	true	0
+session pr review	operator	true	0
+session pr review	steward	false	5
+session pr review	member	false	6
+session pr review	viewer	false	6
+session pr review	agent	false	5
+session pr verdict	owner	true	0
+session pr verdict	operator	true	0
+session pr verdict	steward	true	0
+session pr verdict	member	true	0
+session pr verdict	viewer	false	6
+session pr verdict	agent	false	11
 session pr merge	owner	true	0
 session pr merge	operator	true	0
 session pr merge	steward	false	5
@@ -436,3 +454,15 @@ session relay	steward	true	0
 session relay	member	true	0
 session relay	agent	true	0
 session relay	viewer	false	6
+session pr commits	owner	true	0
+session pr commits	operator	true	0
+session pr commits	steward	true	0
+session pr commits	member	true	0
+session pr commits	viewer	true	0
+session pr commits	agent	true	0
+session pr reviewers	owner	true	0
+session pr reviewers	operator	true	0
+session pr reviewers	steward	true	0
+session pr reviewers	member	true	0
+session pr reviewers	viewer	true	0
+session pr reviewers	agent	true	0

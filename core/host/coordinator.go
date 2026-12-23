@@ -182,12 +182,18 @@ func (c *coordinator) isOrphanLocked(session *state.Session) bool {
 }
 
 type spawnPlan struct {
-	parent    string
-	vendor    string
-	backend   string
-	cmd       string
-	model     string
-	approvals string
+	parent     string
+	vendor     string
+	backend    string
+	cmd        string
+	model      string
+	approvals  string
+	beforeSeed func(reviewer string) error
+}
+
+type delegation struct {
+	approvals  string
+	beforeSeed func(reviewer string) error
 }
 
 func (p spawnPlan) checkedVendor() string {
@@ -291,6 +297,11 @@ func (c *coordinator) checkSpawnMode(name string, plan spawnPlan) error {
 }
 
 func (c *coordinator) seedSpawn(ctx context.Context, from state.Session, name, task string, plan spawnPlan) error {
+	if plan.beforeSeed != nil {
+		if err := plan.beforeSeed(name); err != nil {
+			return c.abandonSpawn(ctx, name, err)
+		}
+	}
 	if capErr := c.recheckSpawnCap(from, plan.approvals); capErr != nil {
 		return c.abandonSpawn(ctx, name, capErr)
 	}
@@ -306,7 +317,10 @@ func (c *coordinator) seedSpawn(ctx context.Context, from state.Session, name, t
 }
 
 func spawnSender(plan spawnPlan) handoffSender {
-	return handoffSender{delegated: plan.parent != ""}
+	if plan.parent == "" {
+		return handoffSender{}
+	}
+	return handoffSender{delegated: true, exchange: exchange{from: plan.parent, genre: state.GenreConsigne}}
 }
 
 func (c *coordinator) abandonSpawn(ctx context.Context, name string, cause error) error {
@@ -348,14 +362,18 @@ func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest)
 }
 
 func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
-	return c.delegate(ctx, req, "")
+	return c.delegate(ctx, req, delegation{})
 }
 
 func (c *coordinator) DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
-	return c.delegate(ctx, req, approvals)
+	return c.delegate(ctx, req, delegation{approvals: approvals})
 }
 
-func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
+func (c *coordinator) DelegateRecording(ctx context.Context, req contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {
+	return c.delegate(ctx, req, delegation{beforeSeed: beforeSeed})
+}
+
+func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateRequest, how delegation) (string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
@@ -372,11 +390,12 @@ func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateReques
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
 	}
 	if role != "" {
-		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, approvals)
+		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, how)
 	}
 	plan := inheritedRuntimePlan(from, target)
 	plan.parent = req.FromSession
-	plan.approvals = approvals
+	plan.approvals = how.approvals
+	plan.beforeSeed = how.beforeSeed
 	return c.spawn(ctx, from, name, req.Task, plan)
 }
 
@@ -407,12 +426,13 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 	}
 }
 
-func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent, approvals string) (string, error) {
+func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent, how delegation) (string, error) {
 	plan, err := c.resolveRole(msgDelegateWrap, from, name, role, model, target)
 	if err != nil {
 		return "", err
 	}
-	plan.approvals = approvals
+	plan.approvals = how.approvals
+	plan.beforeSeed = how.beforeSeed
 	worker, err := c.spawn(ctx, from, name, task, plan)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgDelegateRole, plan.params(name, role))
@@ -494,7 +514,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	}
 
 	msg := reportMessage(req.FromSession, branch, req.Summary, done, total, isSealed)
-	if !c.seedWithRetry(ctx, from.Parent, msg, handoffSender{}) {
+	if !c.seedWithRetry(ctx, from.Parent, msg, handoffSender{exchange: exchange{from: req.FromSession, genre: state.GenreCompteRendu}}) {
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
@@ -587,7 +607,7 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	case worktree.MergeConflict:
 		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, conflictsParam: strings.Join(conflicts, ", ")})
 	}
-	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{}) {
+	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{exchange: exchange{from: req.Worker, genre: state.GenreFusion}}) {
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)
 	}
 	return req.FromSession, nil

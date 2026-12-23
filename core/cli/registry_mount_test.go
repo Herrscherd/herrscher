@@ -19,7 +19,7 @@ func sessionListFamily(t *testing.T) contracts.TreeNode {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler))
+	return contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection))
 }
 
 func TestMountRefusesAPathOverlappingARegisteredCommandAndLeavesTheTreeUnchanged(t *testing.T) {
@@ -34,6 +34,20 @@ func TestMountRefusesAPathOverlappingARegisteredCommandAndLeavesTheTreeUnchanged
 		if specs := reg.tree.Specs(); len(specs) != 0 {
 			t.Fatalf("a refused mount over %v left %v in the tree", registered, specs)
 		}
+	}
+}
+
+func TestAPluginLeafOverlappingARegisteredCommandIsRefusedWithATypedError(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	if err := reg.Add(mustCmd(contracts.New("session", "list").Do(nil))); err != nil {
+		t.Fatalf("Add(session list): %v", err)
+	}
+	err := reg.Mount(contracts.PluginRoot(), sessionListFamily(t))
+	if !errors.Is(err, errMountOverlap) {
+		t.Fatalf("plugin mount over a registered command = %v, want errMountOverlap", err)
+	}
+	if specs := reg.tree.Specs(); len(specs) != 0 {
+		t.Fatalf("a refused plugin mount left %v in the tree", specs)
 	}
 }
 

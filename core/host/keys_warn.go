@@ -26,6 +26,7 @@ const (
 	msgWarnSessionCompactionNotice   messageKey = "warn.session_compaction_notice"
 	msgWarnSessionProjectPin         messageKey = "warn.session_project_pin"
 	msgWarnSessionResumeToken        messageKey = "warn.session_resume_token"
+	msgWarnSessionReviewFailed       messageKey = "warn.session_review_failed"
 	msgWarnSessionSeedTranscript     messageKey = "warn.session_seed_transcript"
 	msgWarnSessionStart              messageKey = "warn.session_start"
 	msgWarnSessionStartRecovered     messageKey = "warn.session_start_recovered"

@@ -120,6 +120,9 @@ func (h *Handler) applyBudgetTo(target state.Session, patch budgetPatch) error {
 	}); err != nil {
 		return h.causedBy(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name}, err)
 	}
+	if h.turns != nil {
+		h.turns.ResumeParkedTurn(updated.Name)
+	}
 	return nil
 }
 

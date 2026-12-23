@@ -21,7 +21,8 @@ func TestArchivingThroughDispatchRevokesTheSessionsTokens(t *testing.T) {
 
 func TestClosingThroughDispatchRevokesTheSessionsTokens(t *testing.T) {
 	dispatchRevokesTheDoomedSession(t, "close", func(st *state.State) error {
-		return st.RemoveSession("doomed")
+		_, err := st.RemoveSession("doomed")
+		return err
 	})
 }
 

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -23,7 +22,7 @@ func (c *closingTalker) Close(context.Context) error {
 func TestBindingKeepsTheRawGatewayAsItsCloser(t *testing.T) {
 	gateway := &closingTalker{}
 
-	gws, closers, _, err := bindGateways(testMessages(), []host.Deps{{Gateway: gateway}}, i18n.English)
+	gws, closers, _, err := bindGateways([]host.Deps{{Gateway: gateway}})
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}

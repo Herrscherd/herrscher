@@ -88,9 +88,10 @@ type Session struct {
 	// ResumeToken is the backend's opaque resume id, folded in from each turn's
 	// reply so a restart can resume the conversation with --resume. Empty =
 	// start fresh.
-	ResumeToken     string `json:"resumeToken,omitempty"`
-	InterruptedTurn string `json:"interruptedTurn,omitempty"`
-	FinishedTurn    string `json:"finishedTurn,omitempty"`
+	ResumeToken     string       `json:"resumeToken,omitempty"`
+	InterruptedTurn string       `json:"interruptedTurn,omitempty"`
+	ParkedTurns     []ParkedTurn `json:"parkedTurns,omitempty"`
+	FinishedTurn    string       `json:"finishedTurn,omitempty"`
 
 	// Archived marks a session closed-but-kept (session archive): its row,
 	// transcript and ResumeToken are retained so /resume can revive it, but the
@@ -132,6 +133,8 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
+	AgentReview             *AgentReview               `json:"agentReview,omitempty"`
+	PullRequestReviewers    PullRequestReviewers       `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
@@ -196,6 +199,7 @@ type State struct {
 	hostTokens      map[string]uint64                                      `json:"-"`
 	hostTokenSeq    uint64                                                 `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
+	sessionLive     func(name string) bool                                 `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
 	Source          string                                                 `json:"source,omitempty"`
@@ -574,23 +578,24 @@ func (s *State) addSessionLocked(sess Session) error {
 	return nil
 }
 
-// RemoveSession drops name and persists it; observers hear of it only once saved.
-func (s *State) RemoveSession(name string) error {
+// RemoveSession drops name and persists it; observers hear of it only once saved. It returns the archived transcripts that only the dropped session named as closed sub-agents, once the save is written.
+func (s *State) RemoveSession(name string) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	kept := make([]Session, 0, len(s.Sessions))
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Name != name {
-			kept = append(kept, s.Sessions[idx])
+	previous := s.Sessions
+	kept := make([]Session, 0, len(previous))
+	for idx := range previous {
+		if previous[idx].Name != name {
+			kept = append(kept, previous[idx])
 		}
 	}
 	if err := setAndSaveLocked(s, &s.Sessions, kept); err != nil {
-		return err
+		return nil, err
 	}
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
-	return nil
+	return releasedTranscripts(previous, kept), nil
 }
 
 // OnSessionRemoved registers observe to run with the name of each session

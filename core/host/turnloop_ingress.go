@@ -54,7 +54,10 @@ func (d *sessionDriver) Interrupt() {
 	if d.compacting.Load() {
 		d.interrupts.Add(1)
 	}
+	d.parkEpoch.Add(1)
 	d.cancelSuspension()
+	d.discardParkedForInterrupt()
+	d.discardQueuedKept()
 	go func() {
 		select {
 		case d.toBridge <- contracts.Event{T: eventwire.EventInterrupt}:
@@ -69,6 +72,16 @@ func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason
 
 type handoffSender struct {
 	delegated bool
+	exchange  exchange
+}
+
+type exchange struct {
+	from  string
+	genre state.ExchangeGenre
+}
+
+func (e exchange) sentBySession() bool {
+	return e.from != ""
 }
 
 func (d *sessionDriver) Seed(task string) bool {
@@ -76,47 +89,70 @@ func (d *sessionDriver) Seed(task string) bool {
 }
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
-	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+	return d.enqueue(queued{ev: handoffEvent(task, sender), exchange: sender.exchange, guaranteed: true}) == nil
 }
 
 func (d *sessionDriver) SeedAttempt(task string, sender handoffSender) bool {
-	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), exchange: sender.exchange, guaranteed: true}) == nil
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
 	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Delegated: sender.delegated}
 }
 
-func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, bool) {
+func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, error) {
 	return d.SeedAndWaitWithTurnID(ctx, task, newTurnID())
 }
 
-func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string) (string, bool) {
-	reply := make(chan string, 1)
+type awaitedReply struct {
+	turnID  string
+	reply   chan string
+	failure chan error
+}
+
+func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string) (string, error) {
+	awaited := &awaitedReply{turnID: turnID, reply: make(chan string, 1), failure: make(chan error, 1)}
 	d.seenMu.Lock()
-	d.pendingReply = reply
+	d.pendingReply = awaited
 	d.seenMu.Unlock()
 	item := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}
 	if err := d.queue.push(ctx.Done(), item, nil); err != nil {
 		d.abandonItem(ctx, item)
-		d.seenMu.Lock()
-		d.pendingReply = nil
-		d.seenMu.Unlock()
-		return "", false
+		d.clearAwaitedReply(awaited)
+		return "", err
 	}
 	select {
-	case r := <-reply:
-		return r, true
+	case r := <-awaited.reply:
+		return r, nil
+	case err := <-awaited.failure:
+		return "", err
 	case <-ctx.Done():
-		d.seenMu.Lock()
-		d.pendingReply = nil
-		d.seenMu.Unlock()
+		d.clearAwaitedReply(awaited)
 		select {
-		case r := <-reply:
-			return r, true
+		case r := <-awaited.reply:
+			return r, nil
+		case err := <-awaited.failure:
+			return "", err
 		default:
-			return "", false
+			return "", errSeedTimeout
 		}
+	}
+}
+
+func (d *sessionDriver) failAwaitedReply(turnID string, err error) {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	if d.pendingReply != nil && d.pendingReply.turnID == turnID {
+		d.pendingReply.failure <- err
+		d.pendingReply = nil
+	}
+}
+
+func (d *sessionDriver) clearAwaitedReply(awaited *awaitedReply) {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	if d.pendingReply == awaited {
+		d.pendingReply = nil
 	}
 }
 
@@ -269,14 +305,14 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 		if d.relayMention(ctx, origin.Gateway, inbound) {
 			continue
 		}
-		if err := d.submit(ctx, inbound); err != nil {
+		if err := d.submit(ctx, inbound, exchange{}); err != nil {
 			return last, false
 		}
 	}
 	return last, true
 }
 
-func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) error {
+func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound, sent exchange) error {
 	d.journal(inbound.AuthorID)
 	atts := d.resolveAttachments(ctx, contracts.Message{
 		ID:          string(inbound.MessageID),
@@ -288,6 +324,7 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) e
 	item := queued{
 		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
 		origin:     inbound.Conversation,
+		exchange:   sent,
 		interrupts: d.interrupts.Load(),
 	}
 	err := d.queue.push(ctx.Done(), item, nil)

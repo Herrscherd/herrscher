@@ -22,6 +22,7 @@ func (h *hub) openTurnMark(session, turnID string) {
 
 func (h *hub) markTurnFinishedOf(origin state.Session, turnID, token string) {
 	h.markTurnFinished(origin.Name, turnID, h.tokenStillCurrent(origin, token))
+	h.failUnfinishedReview(origin)
 }
 
 func (h *hub) tokenStillCurrent(origin state.Session, token string) string {
@@ -41,6 +42,14 @@ func (h *hub) markTurnFinished(session, turnID, token string) {
 	defer end()
 	if err := h.st.SetFinishedTurnAndResumeToken(session, turnID, token); err != nil {
 		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkSet, map[string]any{nameParam: session, detailParam: err})
+	}
+}
+
+func (h *hub) failUnfinishedReview(reviewer state.Session) {
+	end := h.persists.begin()
+	defer end()
+	if _, err := h.st.FailAgentReviewBy(reviewer.Name, reviewer.Incarnation); err != nil {
+		warnLive(h.messages, h.warnings, h.sessionLanguageSource(reviewer.Name), msgWarnSessionReviewFailed, map[string]any{nameParam: reviewer.Name, detailParam: err})
 	}
 }
 
@@ -64,7 +73,7 @@ func (h *hub) interruptionAnnounced(name, turnID string) bool {
 
 func interruptedTurnEntry(turnID string) state.TranscriptEntry {
 	return state.TranscriptEntry{
-		Ts:     time.Now().UTC().Format(time.RFC3339),
+		Ts:     time.Now().UTC().Format(time.RFC3339Nano),
 		Role:   "notice",
 		Kind:   turnInterruptedKind,
 		TurnID: turnID,

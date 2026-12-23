@@ -404,6 +404,7 @@ func (s *State) sessionIndexLocked(name string) (int, bool) {
 
 func (s *State) writePullRequestLocked(idx int, record PullRequestRecord) error {
 	previous := s.Sessions[idx].PullRequestRecord()
+	record.Review = previous.Review
 	if previous == record {
 		return nil
 	}

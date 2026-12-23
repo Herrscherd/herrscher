@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -22,18 +23,20 @@ import (
 )
 
 const (
-	verbPR         = "pr"
-	verbPROpen     = "open"
-	verbPRStatus   = "status"
-	verbPRShow     = "show"
-	verbPRChecks   = "checks"
-	verbPRComments = "comments"
-	verbPRReply    = "reply"
-	paramThread    = "thread"
-	paramTitle     = "title"
-	paramBody      = "body"
-	paramBase      = "base"
-	paramDraft     = "draft"
+	verbPR          = "pr"
+	verbPROpen      = "open"
+	verbPRStatus    = "status"
+	verbPRShow      = "show"
+	verbPRChecks    = "checks"
+	verbPRComments  = "comments"
+	verbPRReviewers = "reviewers"
+	verbPRCommits   = "commits"
+	verbPRReply     = "reply"
+	paramThread     = "thread"
+	paramTitle      = "title"
+	paramBody       = "body"
+	paramBase       = "base"
+	paramDraft      = "draft"
 )
 
 const sessionPRForgeLimit = time.Minute
@@ -57,17 +60,19 @@ var (
 var errReplyLoginUnknown = sessionPRError{clitext.SessionPRReplyNotRecorded}
 
 type sessionPRs struct {
-	messages   *clitext.Messages
-	lang       languageSource
-	store      *state.State
-	gate       repositoryGate
-	opener     sessionOpener
-	refreshes  *refreshLocks
-	forgeLimit time.Duration
-	reviews    *reviewLoop
-	notices    *sessionNotices
-	git        gitRunner
-	sightings  *prSightings
+	messages     *clitext.Messages
+	lang         languageSource
+	store        *state.State
+	gate         repositoryGate
+	opener       sessionOpener
+	refreshes    *refreshLocks
+	forgeLimit   time.Duration
+	reviews      *reviewLoop
+	notices      *sessionNotices
+	git          gitRunner
+	sightings    *prSightings
+	coord        *coordinatorSlot
+	reviewStarts *sync.Mutex
 }
 
 type prTarget struct {
@@ -78,17 +83,18 @@ type prTarget struct {
 }
 
 type prStatusView struct {
-	Number     int    `json:"number"`
-	Title      string `json:"title"`
-	URL        string `json:"url"`
-	State      string `json:"state"`
-	Draft      bool   `json:"draft"`
-	Merge      string `json:"merge"`
-	Head       string `json:"head"`
-	Base       string `json:"base"`
-	HeadSHA    string `json:"headSha"`
-	Unrecorded bool   `json:"unrecorded,omitempty"`
-	Author     string `json:"author,omitempty"`
+	Number     int           `json:"number"`
+	Title      string        `json:"title"`
+	URL        string        `json:"url"`
+	State      string        `json:"state"`
+	Draft      bool          `json:"draft"`
+	Merge      string        `json:"merge"`
+	Head       string        `json:"head"`
+	Base       string        `json:"base"`
+	HeadSHA    string        `json:"headSha"`
+	Unrecorded bool          `json:"unrecorded,omitempty"`
+	Author     string        `json:"author,omitempty"`
+	Review     *prReviewView `json:"review,omitempty"`
 }
 
 type prCheckView struct {
@@ -117,7 +123,7 @@ type prCommentView struct {
 }
 
 func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
-	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings}
+	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings, reviewStarts: &sync.Mutex{}}
 }
 
 func (p sessionPRs) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {

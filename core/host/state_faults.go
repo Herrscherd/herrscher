@@ -67,6 +67,7 @@ func stateFaults() []stateFault {
 		{state.ErrPullRequestMismatch, clitext.StateFaultPullRequestMismatch},
 		{state.ErrInstanceIDRecorded, clitext.StateFaultInstanceIDRecorded},
 		{state.ErrScheduleExists, clitext.StateFaultScheduleExists},
+		{state.ErrAgentReviewState, clitext.StateFaultAgentReviewState},
 		{state.ErrMCPServerExists, clitext.StateFaultMCPServerExists},
 		{state.ErrUnknownMCPServer, clitext.StateFaultUnknownMCPServer},
 		{state.ErrInvalidMCPTool, clitext.StateFaultInvalidMCPTool},

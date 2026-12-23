@@ -82,7 +82,7 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 			if err := tc.spawn(context.Background(), c); err != nil {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
-			want := handoffSender{delegated: true}
+			want := handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}
 			if len(senders) != tc.wantSeeds {
 				t.Fatalf("%s seeded %d workers, want %d", tc.name, len(senders), tc.wantSeeds)
 			}
@@ -133,7 +133,11 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		{
 			name: "seed",
 			trigger: func(ctx context.Context, d *sessionDriver) {
-				go d.SeedAndWait(ctx, "task")
+				go func() {
+					if _, err := d.SeedAndWait(ctx, "task"); err != nil && ctx.Err() == nil {
+						panic(err)
+					}
+				}()
 			},
 			wantWho: authorSeed,
 		},
@@ -144,7 +148,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 					Author:       "alice",
 					Text:         "task",
 					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-				}); err != nil {
+				}, exchange{}); err != nil {
 					panic(err)
 				}
 			},

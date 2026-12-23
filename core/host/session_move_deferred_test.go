@@ -119,7 +119,7 @@ func TestDeferredMoveStopsWhenTheSessionIsGone(t *testing.T) {
 	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}
-	if err := f.st.RemoveSession("alpha"); err != nil {
+	if _, err := f.st.RemoveSession("alpha"); err != nil {
 		t.Fatal(err)
 	}
 

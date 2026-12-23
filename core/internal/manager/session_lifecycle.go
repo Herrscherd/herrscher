@@ -111,6 +111,9 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 	if err := h.persisted(func() error { return h.st.SetArchived(name, true) }); err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
+	if kept := len(h.st.ParkedTurns(name)); kept > 0 {
+		note += "\n" + h.text(clitext.SessionArchiveKept, clitext.Params{clitext.ParamCount: kept})
+	}
 	return contracts.DataResult(h.text(clitext.SessionArchived, clitext.Params{clitext.ParamName: name}) + note), nil
 }
 

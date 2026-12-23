@@ -72,7 +72,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
 		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, noConnectorVerbs)
 	h.runtime = isolatedRuntimeDir(t)
-	h.contributedKinds = contributedKinds([]contracts.Cmd{slow})
+	h.contributedKinds = contributedKinds([]ContributedFamily{{Kind: "plug"}})
 
 	defer close(release)
 	go func() {
@@ -281,7 +281,7 @@ func TestHubReconcileGoLiveGoDead(t *testing.T) {
 		t.Fatalf("reconcile not idempotent; live=%d", n)
 	}
 
-	if err := h.st.RemoveSession("live1"); err != nil {
+	if _, err := h.st.RemoveSession("live1"); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())

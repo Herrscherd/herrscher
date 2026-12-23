@@ -1,0 +1,207 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"slices"
+	"strconv"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func backstageRulesHub(t *testing.T) (*hub, string) {
+	t.Helper()
+	sessions := []state.Session{
+		{Name: "revue", Person: "person-user:sam", ChannelID: "c-revue"},
+		{Name: "release", Person: "person-user:sam", ChannelID: "c-release"},
+		{Name: "w1", Person: "person-user:alex", ChannelID: "c-w1", Parent: "revue"},
+	}
+	st := authzState(t, sessions, map[string]string{"user:sam": "member", "user:alex": "viewer"})
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountSessionFamily(reg, sessionLogTestLeaf(t)); err != nil {
+		t.Fatal(err)
+	}
+	h := authzHubOver(t, st, reg)
+	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions.readAdmission = h.admitTranscriptRead
+	partDir := t.TempDir()
+	for _, name := range []string{"revue", "release", "w1"} {
+		appendBackstage(t, st, partDir, name, state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: state.GenreConsigne})
+	}
+	return h, partDir
+}
+
+func sessionLogTestLeaf(t *testing.T) contracts.Command {
+	t.Helper()
+	var failures []error
+	name := cli.TreeName("log", &failures)
+	if len(failures) > 0 {
+		t.Fatal(errors.Join(failures...))
+	}
+	return contracts.Leaf(name, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ran"), nil
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+}
+
+func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
+	cases := []struct {
+		name    string
+		ctx     func(context.Context) context.Context
+		target  string
+		hidden  bool
+		entries []string
+	}{
+		{
+			name:    "member reads its own person's session",
+			ctx:     func(ctx context.Context) context.Context { return contracts.WithPrincipal(ctx, "user:sam") },
+			target:  "release",
+			entries: []string{"release entry"},
+		},
+		{
+			name:    "viewer of another person is refused the parent and the child of another person",
+			ctx:     func(ctx context.Context) context.Context { return contracts.WithPrincipal(ctx, "user:alex") },
+			target:  "revue",
+			hidden:  true,
+			entries: []string{"w1 entry"},
+		},
+		{
+			name:    "agent outside the subtree reads nothing of the parent",
+			ctx:     func(ctx context.Context) context.Context { return withSessionPrincipal(ctx, "release") },
+			target:  "revue",
+			hidden:  true,
+			entries: nil,
+		},
+		{
+			name:    "member reading a parent with a child of another person hides only that child",
+			ctx:     func(ctx context.Context) context.Context { return contracts.WithPrincipal(ctx, "user:sam") },
+			target:  "revue",
+			hidden:  true,
+			entries: []string{"revue entry"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, partDir := backstageRulesHub(t)
+			view, err := backstageFor(tc.ctx(context.Background()), h.st, partDir, h.sessions, tc.target, 10)
+			if err != nil {
+				t.Fatalf("backstageFor: %v", err)
+			}
+			if view.Hidden != tc.hidden {
+				t.Fatalf("hidden = %v, want %v (view %+v)", view.Hidden, tc.hidden, view)
+			}
+			if got := entryTexts(view.Entries); !slices.Equal(got, tc.entries) {
+				t.Fatalf("entries = %v, want %v", got, tc.entries)
+			}
+		})
+	}
+}
+
+func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
+	h, _ := backstageRulesHub(t)
+	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	fillPendingApprovals(approvals)
+	h.desk = newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals, h.sessions)
+
+	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
+	if !isAccessRefusal(err) {
+		t.Fatalf("admitTranscriptRead error = %v, want an access refusal", err)
+	}
+	var denied *accessDeniedError
+	if errors.As(err, &denied) && denied.Reason != "" {
+		t.Fatalf("the refusal carries an operator decision (%q), so the desk was asked", denied.Reason)
+	}
+	if len(approvals.m) != maxPendingApprovals {
+		t.Fatalf("pending approvals = %d, want the %d already waiting and no new one", len(approvals.m), maxPendingApprovals)
+	}
+}
+
+func fillPendingApprovals(approvals *approvalTable) {
+	approvals.mu.Lock()
+	defer approvals.mu.Unlock()
+	for idx := range maxPendingApprovals {
+		key := "pending-" + strconv.Itoa(idx)
+		approvals.m[key] = &pendingApproval{id: key, session: "autre"}
+	}
+}
+
+func entryTexts(entries []backstageLine) []string {
+	var texts []string
+	for idx := range entries {
+		texts = append(texts, entries[idx].Text)
+	}
+	return texts
+}
+
+func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
+	gateway := &backstageGateway{}
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("w1", d)
+	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
+
+	if err := sendToSession(withSessionPrincipal(context.Background(), "lead"), sessions, input); err != nil {
+		t.Fatalf("send from a session: %v", err)
+	}
+	item, ok := d.queue.take()
+	if !ok || item.exchange != (exchange{from: "lead", genre: state.GenreMessage}) {
+		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.exchange)
+	}
+	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
+	var tapped []contracts.Event
+	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	if _, _, ok := d.prepareTurn(context.Background(), item); !ok {
+		t.Fatal("prepareTurn refused the session message")
+	}
+	if hasHumanText(gateway.events, "corrige X") {
+		t.Fatalf("the session message reached a gateway: %+v", gateway.events)
+	}
+	if !hasHumanText(tapped, "corrige X") {
+		t.Fatalf("the tap did not receive the session message: %+v", tapped)
+	}
+}
+
+func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
+	gateway := &backstageGateway{}
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("w1", d)
+	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
+
+	if err := sendToSession(context.Background(), sessions, input); err != nil {
+		t.Fatalf("send from the operator: %v", err)
+	}
+	item, ok := d.queue.take()
+	if !ok || item.exchange != (exchange{}) || item.ev.Who != "you" {
+		t.Fatalf("queued item = %+v, want no exchange and author you", item)
+	}
+	if item.ev.T != eventwire.EventInput {
+		t.Fatalf("queued event type = %v, want input", item.ev.T)
+	}
+}
+
+func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
+	gateway := &backstageGateway{}
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	var tapped []contracts.Event
+	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	item := queued{
+		ev:       contracts.Event{T: eventwire.EventInput, Who: "lead", Text: "corrige X"},
+		exchange: exchange{from: "lead", genre: state.GenreMessage},
+	}
+
+	d.abandonItem(context.Background(), item)
+	if len(tapped) == 0 {
+		t.Fatal("the tap did not receive the abandoned session message")
+	}
+	if len(gateway.events) != 0 {
+		t.Fatalf("an abandoned session message reached a gateway: %+v", gateway.events)
+	}
+}

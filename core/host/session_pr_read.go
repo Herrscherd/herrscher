@@ -36,16 +36,17 @@ var (
 )
 
 type prInboxView struct {
-	Host         string `json:"host"`
-	Session      string `json:"session"`
-	Number       int    `json:"number"`
-	URL          string `json:"url"`
-	Draft        bool   `json:"draft"`
-	Merge        string `json:"merge"`
-	Checks       string `json:"checks"`
-	Author       string `json:"author"`
-	LatestReview string `json:"latestReview"`
-	AwaitsUser   bool   `json:"awaitsUser"`
+	Host         string        `json:"host"`
+	Session      string        `json:"session"`
+	Number       int           `json:"number"`
+	URL          string        `json:"url"`
+	Draft        bool          `json:"draft"`
+	Merge        string        `json:"merge"`
+	Checks       string        `json:"checks"`
+	Author       string        `json:"author"`
+	LatestReview string        `json:"latestReview"`
+	AwaitsUser   bool          `json:"awaitsUser"`
+	Review       *prReviewView `json:"review,omitempty"`
 }
 
 type prFileView struct {
@@ -55,8 +56,11 @@ type prFileView struct {
 	Line    int    `json:"line"`
 }
 
-func awaitsUser(record state.PullRequestRecord) bool {
-	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone)
+func awaitsUser(record state.PullRequestRecord, reviewers state.PullRequestReviewers) bool {
+	if reviewHoldsUser(record) {
+		return false
+	}
+	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone) && reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && !reviewers.StaleApprovalOnly()
 }
 
 func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -64,7 +68,7 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 	sessions := p.store.SnapshotSessions()
 	for i := range sessions {
 		sess := &sessions[i]
-		record := sess.PullRequestRecord()
+		record := p.recordOf(*sess)
 		if record.Number == 0 || record.State != contracts.PullRequestOpen {
 			continue
 		}
@@ -89,7 +93,8 @@ func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView
 		Checks:       record.Checks.String(),
 		Author:       record.Author,
 		LatestReview: string(record.LatestReview),
-		AwaitsUser:   awaitsUser(record),
+		AwaitsUser:   awaitsUser(record, sess.PullRequestReviewers),
+		Review:       reviewViewOf(record.Review, record.HeadSHA),
 	}
 }
 

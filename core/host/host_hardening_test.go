@@ -90,7 +90,7 @@ func TestWaitersAreAdmittedInArrivalOrder(t *testing.T) {
 		second <- outcome{slot, err}
 	}()
 	waitForQueue(t, p, "build1", 2)
-	if err := p.st.RemoveSession("run-a"); err != nil {
+	if _, err := p.st.RemoveSession("run-a"); err != nil {
 		t.Fatal(err)
 	}
 	got := <-first

@@ -230,7 +230,7 @@ func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Mes
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Answers(true).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true)
 }

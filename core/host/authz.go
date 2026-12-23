@@ -111,9 +111,6 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if !ok {
 		return admission{}, nil
 	}
-	if namesNoRule(path, input) {
-		return admission{}, errApproveRuleUsesRules
-	}
 	if guardErr := h.guardSession(ctx, principal, path, input, args); guardErr != nil {
 		return admission{}, guardErr
 	}
@@ -244,11 +241,8 @@ func withoutHostHead(text string) string {
 	return text
 }
 
-func namesNoRule(path []string, input contracts.Input) bool {
-	if strings.Join(path, " ") != "approve rule" {
-		return false
-	}
-	return noRuleNamed(ruleArgs(input))
+func declaresParam(facts contracts.Facts, name string) bool {
+	return slices.ContainsFunc(facts.Params, func(param contracts.Param) bool { return param.Name == name })
 }
 
 func noRuleNamed(removal, raw string) bool {
@@ -445,17 +439,18 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 }
 
 func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
+	facts, answers := h.answeringLeaf(path)
 	switch {
-	case h.answersApproval(path) && path[1] == verbAllow:
-		approvalID, scope, err := allowOperands(input)
-		return approvalID, scope, err == nil, err
-	case h.answersApproval(path) && path[1] == verbDeny:
-		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
-	case path[0] == nsSession && path[1] == verbPick:
+	case !answers:
+		return "", 0, false, nil
+	case declaresParam(facts, "value"):
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
 		return approvalID, answer.scope, ok, nil
+	case declaresParam(facts, "always"):
+		approvalID, scope, err := allowOperands(input)
+		return approvalID, scope, err == nil, err
 	}
-	return "", 0, false, nil
+	return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
 }
 
 func (h *hub) localized(err error) error {

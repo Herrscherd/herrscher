@@ -3803,12 +3803,11 @@ worktree-flags	materialize	--repo=/golden/repo --name=golden --force	{sub: repo:
 worktree-flags	materialize	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
 worktree-flags	materialize	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
 worktree-flags	materialize	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: mcp:false}	err=cli.usageError
-export-file	export --to=golden --out=/golden/out	{recipient:golden out:/golden/out}	ok=true
-export-file	export --to=golden	{recipient: out:}	ok=false
-export-file	export --out=/golden/out	{recipient: out:}	ok=false
-export-file	export --to golden --out /golden/out extra	{recipient: out:}	ok=false
-export-file	import --to=golden --out=/golden/out	{recipient: out:}	ok=false
-export-file		{recipient: out:}	ok=false
+export-file	--to=golden --out=/golden/out	to="golden" out="/golden/out" rest=[]	err=-
+export-file	--to=golden	to="golden" out="" rest=[]	err=-
+export-file	--out=/golden/out	to="" out="/golden/out" rest=[]	err=cli.usageError
+export-file	--to golden --out /golden/out extra	to="golden" out="/golden/out" rest=["extra"]	err=-
+export-file		to="" out="" rest=[]	err=cli.usageError
 plugin-kind	en	plugin kind golden-kind is the family of a connector, so its commands are set aside and the connector stays hosted
 plugin-kind	fr	le genre de plugin golden-kind est la famille d'un connecteur : ses commandes sont écartées et le connecteur reste hébergé
 connector-subject	alpha add	ok=false	

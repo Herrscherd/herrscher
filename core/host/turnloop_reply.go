@@ -36,7 +36,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	if d.recordTurnTrace(event, shown, turnStart, live) {
 		d.settleTurn()
 	}
-	d.deliverPendingReply(event.Text)
+	d.deliverPendingReply(d.currentTurnID(), event.Text)
 	d.metrics.TurnCompleted()
 	if verdict := d.gate.Check(d.name); verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
@@ -73,11 +73,11 @@ func exportOutcome(outcome contracts.TurnOutcome) otelexport.Outcome {
 	return otelexport.OutcomeCompleted
 }
 
-func (d *sessionDriver) deliverPendingReply(text string) {
+func (d *sessionDriver) deliverPendingReply(turnID, text string) {
 	d.seenMu.Lock()
 	defer d.seenMu.Unlock()
-	if d.pendingReply != nil {
-		d.pendingReply <- text
+	if d.pendingReply != nil && d.pendingReply.turnID == turnID {
+		d.pendingReply.reply <- text
 		d.pendingReply = nil
 	}
 }

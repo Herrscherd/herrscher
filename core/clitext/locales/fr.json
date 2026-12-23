@@ -1407,6 +1407,12 @@
     "other": "📦 Session **{{.Name}}** archivée. Reprenez-la depuis /resume."
   },
   {
+    "id": "cli.session.archive_kept",
+    "description": "Note ajoutée à la confirmation d'archivage quand des tours sont gardés, Count est leur nombre",
+    "one": "1 tour gardé sera renvoyé au désarchivage, si le plafond le permet.",
+    "other": "{{.Count}} tours gardés seront renvoyés au désarchivage, si le plafond le permet."
+  },
+  {
     "id": "cli.session.renamed",
     "description": "Confirmation du renommage d'une session, avant une éventuelle note sur les fichiers déplacés",
     "other": "✎ Session **{{.Name}}** renommée en **{{.To}}**."
@@ -4186,6 +4192,16 @@
     "other": "délai dépassé pour le seed"
   },
   {
+    "id": "cli.host.fault.seed_refused_budget",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed refused: the budget ceiling is reached)",
+    "other": "seed refusé : le plafond de budget est atteint, le seed n'a pas été lancé"
+  },
+  {
+    "id": "cli.host.fault.seed_abandoned",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed abandoned: the session stopped before the seed ran)",
+    "other": "seed abandonné : la session s'est arrêtée avant le lancement du seed"
+  },
+  {
     "id": "cli.host.fault.no_backend_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no backend plugin)",
     "other": "aucun plugin de backend enregistré"
@@ -6820,6 +6836,16 @@
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
   },
   {
+    "id": "cli.help.cmd.session.pr.reviewers",
+    "description": "Help of the command session pr reviewers",
+    "other": "lister les relecteurs de la pull request d'une session et leur état d'approbation, lus auprès de la forge maintenant"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.commits",
+    "description": "Help of the command session pr commits",
+    "other": "lister une page des commits de la pull request d'une session, les plus anciens d'abord"
+  },
+  {
     "id": "cli.help.param.session.pr.title",
     "description": "Help of the --title param of the command session pr open",
     "other": "titre de la pull request"
@@ -6858,6 +6884,46 @@
     "id": "cli.session.pr.checks_empty",
     "description": "Message: a pull request has no checks yet",
     "other": "la pull request #{{.Number}} n'a encore aucun contrôle"
+  },
+  {
+    "id": "cli.session.pr.reviewer",
+    "description": "One reviewer of a pull request: its account and approval state",
+    "other": "{{.Account}} {{.State}}"
+  },
+  {
+    "id": "cli.session.pr.reviewer_stale",
+    "description": "Un relecteur de pull request dont l'approbation porte sur un commit antérieur à la tête",
+    "other": "{{.Account}} {{.State}} sur un commit antérieur, pas la tête"
+  },
+  {
+    "id": "cli.session.pr.reviewers_empty",
+    "description": "Message: a pull request has no reviewer yet",
+    "other": "la pull request #{{.Number}} n'a encore aucun relecteur"
+  },
+  {
+    "id": "cli.session.pr.reviewers_unknown",
+    "description": "Message: the reviewers of a pull request cannot be read from the forge",
+    "other": "les relecteurs de la pull request #{{.Number}} sont inconnus, la forge ne les liste pas"
+  },
+  {
+    "id": "cli.session.pr.commit",
+    "description": "One commit of a pull request: its SHA, date, author and title",
+    "other": "{{.SHA}} {{.Date}} {{.Author}} {{.Title}}"
+  },
+  {
+    "id": "cli.session.pr.commits_empty",
+    "description": "Message: a pull request has no commit to list",
+    "other": "la pull request #{{.Number}} n'a aucun commit à lister"
+  },
+  {
+    "id": "cli.session.pr.commits_next",
+    "description": "Message: more commits follow, with the page token that reads the next page",
+    "other": "d'autres commits suivent, les lire avec --page {{.Page}}"
+  },
+  {
+    "id": "cli.session.pr.commits_unsupported",
+    "description": "Error: the forge of the session cannot list the commits of a pull request",
+    "other": "la forge ne sait pas lister les commits d'une pull request"
   },
   {
     "id": "cli.session.pr.thread",
@@ -7693,6 +7759,16 @@
     "id": "cli.help.param.session.pr.line",
     "description": "Help of the parameter line of session pr comment-line",
     "other": "le numéro de la ligne dans le fichier, à partir de 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.page",
+    "description": "Help of the parameter page of session pr commits",
+    "other": "le curseur de la page à lire, tel qu'affiché après la page précédente"
+  },
+  {
+    "id": "cli.help.param.session.pr.limit",
+    "description": "Help of the parameter limit of session pr commits",
+    "other": "le nombre de commits à lire dans cette page"
   },
   {
     "id": "cli.help.param.session.pr.side",
@@ -13003,6 +13079,11 @@
     "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"
   },
   {
+    "id": "cli.host.fault.queue_kept_not_saved",
+    "description": "Erreur d'une commande de file, le tour gardé n'a pas pu être écrit dans le stockage, la commande n'a rien modifié",
+    "other": "le tour gardé n'a pas pu être écrit dans le stockage, rien n'a été modifié"
+  },
+  {
     "id": "cli.queue.list.empty",
     "description": "Réponse de la commande queue list, aucun message n'attend, Name nomme la session",
     "other": "aucun message n'attend dans la file de {{.Name}}"
@@ -13010,7 +13091,17 @@
   {
     "id": "cli.queue.list.row",
     "description": "Une ligne de la commande queue list, ID, Author, Origin, When, Preview et Attachments",
-    "other": "{{.ID}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+    "other": "{{.ID}}  {{.State}}  {{.Author}}  {{.Origin}}  {{.When}}  {{.Preview}}  pièces jointes : {{.Attachments}}"
+  },
+  {
+    "id": "cli.queue.state.waiting",
+    "description": "État d'un message qui attend dans la file, affiché par la commande queue list",
+    "other": "en attente"
+  },
+  {
+    "id": "cli.queue.state.kept",
+    "description": "État d'un tour gardé pour être relancé plus tard, affiché par la commande queue list",
+    "other": "gardé, sera renvoyé"
   },
   {
     "id": "cli.queue.dropped",

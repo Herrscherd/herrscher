@@ -258,6 +258,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
+	sessions.relief.oldest = options.usage.oldestDaySpend
+	go sessions.runDayRelief(ctx)
 	sessions.quiet = noticeGate{store: store, now: time.Now}
 	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
 	sessions.recalls = newMemoryRecalls(memoryRecallsPath(options.StatePath), log)
@@ -354,6 +356,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	coord := wireCoordination(runningHub, deps, store, sessions)
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
+	deps.handler.SetTurnReader(sessions)
 
 	if startErr := intake.start(ctx, stopHub, webhook, messages, options, settings.issueTargets, store, runningHub, sessions, clock, tick, log, deps.connectors); startErr != nil {
 		return startErr

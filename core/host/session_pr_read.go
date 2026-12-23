@@ -55,8 +55,8 @@ type prFileView struct {
 	Line    int    `json:"line"`
 }
 
-func awaitsUser(record state.PullRequestRecord) bool {
-	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone)
+func awaitsUser(record state.PullRequestRecord, reviewers state.PullRequestReviewers) bool {
+	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone) && reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && !reviewers.StaleApprovalOnly()
 }
 
 func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -89,7 +89,7 @@ func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView
 		Checks:       record.Checks.String(),
 		Author:       record.Author,
 		LatestReview: string(record.LatestReview),
-		AwaitsUser:   awaitsUser(record),
+		AwaitsUser:   awaitsUser(record, sess.PullRequestReviewers),
 	}
 }
 

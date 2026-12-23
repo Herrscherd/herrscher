@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -41,6 +42,7 @@ type sessionJSON struct {
 	PreviousAgents  []previousAgentJSON `json:"previousAgents,omitempty"`
 	PullRequest     *pullRequestJSON    `json:"pullRequest,omitempty"`
 	Issue           *issueJSON          `json:"issue,omitempty"`
+	TurnStartedAt   *time.Time          `json:"turnStartedAt,omitempty"`
 }
 
 type previousAgentJSON struct {
@@ -190,6 +192,7 @@ func (h *Handler) sessionRows(ctx context.Context, sessions []state.Session) []s
 		h.attachUsage(usageCtx, &row)
 		h.stampBudget(&row, session)
 		h.stampBranch(branchCtx, &row, session)
+		h.stampTurn(&row, session.Name)
 		if h.coord != nil {
 			if view, ok := h.coord.CoordinationView(session.Name); ok {
 				row.Coordination = &coordinationJSON{
@@ -213,6 +216,15 @@ func (h *Handler) sessionListText(sessions []state.Session) string {
 		h.writeSessionLine(&out, sessions[i])
 	}
 	return out.String()
+}
+
+func (h *Handler) stampTurn(row *sessionJSON, name string) {
+	if h.turns == nil {
+		return
+	}
+	if at, ok := h.turns.TurnStartedAt(name); ok {
+		row.TurnStartedAt = &at
+	}
 }
 
 func (h *Handler) stampBranch(ctx context.Context, row *sessionJSON, session state.Session) {
@@ -243,6 +255,7 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	return lazyJSONResult(func() sessionJSON {
 		row := sessionJSONRow(h.st, sess)
 		h.attachUsage(ctx, &row)
+		h.stampTurn(&row, sess.Name)
 		return row
 	}, h.sessionWhoText(name, ids))
 }

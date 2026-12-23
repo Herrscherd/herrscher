@@ -41,7 +41,7 @@ func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, la
 		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(cliMessages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false),
-		contracts.Leaf(name("defaults"), contracts.EffectAdmin, approveDefaultsRun(cliMessages, lang, hostState)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
+		contracts.Leaf(name("defaults"), contracts.EffectAdmin, approveDefaultsRun(cliMessages, lang, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
 			ValueParam("wait", clitext.CmdParamApproveDefaultsWait, false).
 			ValueParam("mode", clitext.CmdParamApproveDefaultsMode, false).
 			ValueParam("session-cost", clitext.CmdParamApproveDefaultsCost, false).

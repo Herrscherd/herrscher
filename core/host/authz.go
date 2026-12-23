@@ -75,6 +75,7 @@ type admission struct {
 	subject  string
 	how      string
 	restarts bool
+	holder   authz.Holder
 }
 
 const (
@@ -181,20 +182,20 @@ func (h *hub) verdict(ctx context.Context, args []string, holder authz.Holder, p
 
 func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.Request) (admission, error) {
 	if session == "" {
-		return admission{}, nil
+		return admission{holder: holder}, nil
 	}
 	restarts, err := h.admitRestart(session, req.Path)
 	if err != nil {
 		return admission{}, err
 	}
 	if !authz.Writes(req) || !announcedRun(h.reg.Index(), req.Path) {
-		return admission{}, nil
+		return admission{holder: holder}, nil
 	}
 	how := admittedDirect
 	if authz.StewardAct(holder, req) {
 		how = admittedSteward
 	}
-	return admission{session: session, subject: subject, how: how, restarts: restarts}, nil
+	return admission{session: session, subject: subject, how: how, restarts: restarts, holder: holder}, nil
 }
 
 func (h *hub) admitRestart(session string, path []string) (bool, error) {
@@ -424,7 +425,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if err != nil || !answers {
 		return err
 	}
-	if (scope == scopeSession || scope == scopeAlways) && holder != authz.Human(authz.RoleOwner) && holder != authz.Human(authz.RoleOperator) {
+	if (scope == scopeSession || scope == scopeAlways) && !approvalAllowRoleOK(holder) {
 		return h.localized(errScopedAnswerRole)
 	}
 	if h.approvals == nil {
@@ -434,10 +435,10 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if !found {
 		return nil
 	}
-	if approval.RequiresHuman(request, h.reg.Index()) && holder != authz.Human(authz.RoleOwner) {
+	if !approvalAnswerRoleOK(holder, request, h.reg.Index()) {
 		return h.localized(errHumanAnswerRole)
 	}
-	if holder != authz.Human(authz.RoleOwner) && request.Person != "" && personOf(h.st, principal) != request.Person {
+	if !approvalAnswerPersonOK(holder, personOf(h.st, principal), request) {
 		return h.localized(&approvalPersonError{person: request.Person})
 	}
 	return nil
@@ -461,7 +462,33 @@ func (h *hub) localized(err error) error {
 	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
 }
 
-func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {
+type holderKey struct{}
+
+func withCallerHolder(ctx context.Context, holder authz.Holder) context.Context {
+	return context.WithValue(ctx, holderKey{}, holder)
+}
+
+func callerHolder(ctx context.Context) authz.Holder {
+	var holder authz.Holder
+	if stored, ok := ctx.Value(holderKey{}).(authz.Holder); ok {
+		holder = stored
+	}
+	return holder
+}
+
+func listedForCaller(ctx context.Context, store *state.State, verb, session string) bool {
+	principal := principalOf(ctx)
+	if principal.Session != "" && !inSubtreeOf(store, principal.Session, session) {
+		return false
+	}
+	owner := ""
+	if store != nil {
+		owner = store.PersonOfSession(session)
+	}
+	return authz.PersonVisible(callerHolder(ctx), verb, personOf(store, principal), owner)
+}
+
+func withIdentityPrincipal(ctx context.Context, principal authz.Principal) context.Context {
 	ctx = contracts.WithPrincipal(ctx, principal.ID)
 	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
@@ -479,7 +506,7 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result
 	call, err := a.hub.beginDeviceCall(a.who, args)
 	if err == nil {
-		res, err = a.hub.Dispatch(withDevicePrincipal(ctx, a.who.principal), args)
+		res, err = a.hub.Dispatch(withIdentityPrincipal(ctx, a.who.principal), args)
 	}
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.lang())
@@ -501,7 +528,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 }
 
 func (h *hub) admitChat(ctx context.Context, name string) error {
-	guest, err := h.admitSpeaker(ctx, "send", name)
+	guest, err := h.admitSpeaker(ctx, verbSend, name)
 	if err != nil {
 		return h.accessRefused(ctx, name, err)
 	}

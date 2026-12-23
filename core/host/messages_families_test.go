@@ -45,6 +45,11 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{msgHandoffNotDelivered, map[string]any{"Name": "beta", "Detail": "boom"}, `la session "beta" a été créée mais le brief ne l'a pas atteinte : boom`, `session "beta" was created but the brief did not reach it: boom`},
 			{msgHandoffBriefFrom, map[string]any{"Source": "alpha", "Detail": "boom"}, `le brief de "alpha" : boom`, `the brief from "alpha": boom`},
 		},
+		"mention": {
+			{msgMentionEmpty, map[string]any{"Name": "worker"}, `écrivez un message après "@worker", ou joignez un fichier, pour l'envoyer à "worker"`, `write a message after "@worker", or attach a file, to send it to "worker"`},
+			{msgMentionRouted, map[string]any{"Name": "worker"}, `message envoyé à "worker"`, `message sent to "worker"`},
+			{msgMentionAmbiguous, map[string]any{"Name": "reviewer", "Sessions": `"alpha", "reviewer"`}, `le nom "reviewer" désigne plusieurs sessions enfants : "alpha", "reviewer" ; rien n'a été envoyé, écrivez le nom exact de celle que vous visez`, `the name "reviewer" matches several child sessions: "alpha", "reviewer"; nothing was sent, write the exact name of the one you mean`},
+		},
 		"turn": {
 			{msgTurnBudgetRefused, map[string]any{"Reason": "daily"}, "tour refusé, plafond de budget atteint (daily) ; augmentez le plafond puis renvoyez le message", "turn refused, budget ceiling reached (daily); raise the ceiling, then resend the message"},
 			{msgTurnMemberLeft, map[string]any{"Name": "revue"}, "session revue arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session", "session revue stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"},

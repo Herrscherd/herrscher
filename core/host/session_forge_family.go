@@ -30,6 +30,8 @@ func (p sessionPRs) commands() ([]contracts.Command, error) {
 			p.approveLeaf(name),
 			p.requestChangesLeaf(name),
 			p.mergeLeaf(name),
+			p.inboxLeaf(name),
+			p.fileLeaf(name),
 		),
 		contracts.Group(
 			name(verbIssue),
@@ -123,6 +125,17 @@ func (p sessionPRs) mergeLeaf(name func(string) contracts.Name) contracts.LeafNo
 	return contracts.Leaf(name(verbPRMerge), contracts.EffectAdmin, p.merge).Bound(sessionPRForgeLimit).Role(contracts.RoleOperator).Stewards(contracts.SessionAsks).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true)
+}
+
+func (p sessionPRs) inboxLeaf(name func(string) contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name(verbPRInbox), contracts.EffectRead, p.inbox).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer)
+}
+
+func (p sessionPRs) fileLeaf(name func(string) contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name(verbPRFile), contracts.EffectRead, p.file).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAsks).Role(contracts.RoleMember).SessionParam(paramName).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		ValueParam(paramPath, clitext.CmdParamSessionPRPath, true).
+		ValueParam(paramLine, clitext.CmdParamSessionPRLine, false)
 }
 
 func (p sessionPRs) issueListLeaf(name func(string) contracts.Name) contracts.LeafNode {

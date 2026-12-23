@@ -121,6 +121,7 @@ type sessionDriver struct {
 	released    map[string]bool
 	startPoll   func(pollKey, string) context.CancelFunc
 	pollers     map[pollKey]context.CancelFunc
+	sessions    *sessionTable
 
 	participants string
 	persists     *persistWrites

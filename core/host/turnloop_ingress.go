@@ -258,14 +258,18 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 			return last, false
 		}
 		last = msg.ID
-		if err := d.submit(ctx, contracts.Inbound{
+		inbound := contracts.Inbound{
 			Author:       msg.AuthorName,
 			AuthorID:     msg.AuthorID,
 			Text:         msg.Content,
 			Attachments:  msg.Attachments,
 			MessageID:    contracts.MessageID(msg.ID),
 			Conversation: origin,
-		}); err != nil {
+		}
+		if d.relayMention(ctx, origin.Gateway, inbound) {
+			continue
+		}
+		if err := d.submit(ctx, inbound); err != nil {
 			return last, false
 		}
 	}

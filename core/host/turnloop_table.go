@@ -48,6 +48,7 @@ type sessionTable struct {
 	salons       gatewaySalons
 	followGate   sync.Mutex
 	followLocks  map[string]*sync.Mutex
+	routes       mentionResolver
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

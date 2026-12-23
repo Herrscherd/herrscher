@@ -115,7 +115,7 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}
 	outcome.Pass(addStepReach)
 	if strengthErr := runner.CheckHostKeyStrength(ctx, key); strengthErr != nil {
-		return hostStepFailure(contracts.CodeHostKeyRefused, host.Name, strengthErr)
+		return hostKeyStrengthFailure(host.Name, strengthErr)
 	}
 	outcome.Fingerprint, outcome.key = key.Fingerprint, key
 	given := strings.TrimSpace(input.Get(paramHostKey))
@@ -124,7 +124,7 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 		return nil
 	}
 	if keyErr := checkGivenKey(given, key); keyErr != nil {
-		return hostStepFailure(contracts.CodeHostKeyRefused, host.Name, keyErr)
+		return givenKeyFailure(host.Name, given, keyErr)
 	}
 	outcome.Pass(addStepKey)
 	final := hostState.KnownHostsFile(host.Name)

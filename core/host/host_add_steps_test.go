@@ -109,7 +109,16 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 				return startTestSSHD(t).target(t), "SHA256:not-the-host-key"
 			},
 			failed: addStepKey,
-			code:   contracts.CodeHostKeyRefused,
+			code:   contracts.CodeHostKeyMismatch,
+		},
+		{
+			name: "key-format",
+			setup: func(t *testing.T) (string, string) {
+				t.Helper()
+				return startTestSSHD(t).target(t), "not-a-fingerprint"
+			},
+			failed: addStepKey,
+			code:   contracts.CodeInvalidValue,
 		},
 		{
 			name: "known-hosts",

@@ -165,10 +165,3 @@ func paramNames(params []contracts.Param) []string {
 	return names
 }
 
-func TestNoConnectionVerbIsListedInAnAuthzList(t *testing.T) {
-	for _, path := range authz.LegacyPaths() {
-		if len(path) > 0 && path[0] == nsConnection {
-			t.Errorf("the authz list still names %q: its facts come from the tree", strings.Join(path, " "))
-		}
-	}
-}

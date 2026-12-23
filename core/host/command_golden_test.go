@@ -475,7 +475,7 @@ func goldenTerminalFamilies() []string {
 func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	routing := commandRouteOf(reg.Index(), path, false)
 	owned := "-"
-	for _, prefix := range daemonOwned() {
+	for _, prefix := range goldenDaemonOwned() {
 		if len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix) {
 			owned = strings.Join(prefix, " ")
 			break
@@ -488,6 +488,10 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	return fmt.Sprintf("daemon\t%s\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
 		key, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
+}
+
+func goldenDaemonOwned() [][]string {
+	return [][]string{{nsSession}, {nsHost}, {nsApprove}, {nsRole}, {nsMCP}, {paramProject}}
 }
 
 func goldenDaemonName(daemon contracts.Daemon) string {

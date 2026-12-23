@@ -2,20 +2,11 @@ package host
 
 import (
 	"context"
-	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
-
-func forwardedLocally() map[string]bool {
-	return map[string]bool{verbSeed: true}
-}
-
-func daemonOwned() [][]string {
-	return [][]string{{nsSession}, {nsHost}, {nsApprove}, {nsRole}, {nsMCP}, {paramProject}}
-}
 
 func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwarder {
 	return func(ctx context.Context, path string, argv []string) (string, bool, error) {
@@ -33,31 +24,7 @@ func commandRouteOf(index cli.CommandIndex, path []string, readOnly bool) comman
 	if facts, mounted := index.Mounted(path); mounted {
 		return commandRoute{daemon: facts.Daemon, stateLocked: facts.StateLocked, writes: facts.Effect != contracts.EffectRead}
 	}
-	return nativeRoute(path, readOnly)
-}
-
-func nativeRoute(path []string, readOnly bool) commandRoute {
-	return commandRoute{
-		daemon: nativeDaemon(path),
-		writes: authz.Writes(authz.Request{Path: path, ReadOnly: readOnly}),
-	}
-}
-
-func nativeDaemon(path []string) contracts.Daemon {
-	switch {
-	case !daemonOwnedPath(path), len(path) > 1 && forwardedLocally()[path[1]]:
-		return contracts.DaemonNone
-	}
-	return contracts.DaemonIfRunning
-}
-
-func daemonOwnedPath(path []string) bool {
-	for _, prefix := range daemonOwned() {
-		if len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix) {
-			return true
-		}
-	}
-	return false
+	return commandRoute{daemon: contracts.DaemonNone, writes: authz.Writes(authz.Request{Path: path, ReadOnly: readOnly})}
 }
 
 func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {

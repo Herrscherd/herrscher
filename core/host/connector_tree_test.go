@@ -135,7 +135,7 @@ func TestAMountedConnectorPassesTheProductionKeyCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Index().Check(nil, texts); err != nil {
+	if err := reg.Index().Check(texts); err != nil {
 		t.Errorf("Check refuses a mounted connector's host verbs: %v", err)
 	}
 }
@@ -151,7 +151,7 @@ func TestAMountedVerbWithoutFrenchTextIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(texts[i18n.French], string(clitext.CmdHelpConnectorList))
-	if err := reg.Index().Check(nil, texts); err == nil || !strings.Contains(err.Error(), string(clitext.CmdHelpConnectorList)) {
+	if err := reg.Index().Check(texts); err == nil || !strings.Contains(err.Error(), string(clitext.CmdHelpConnectorList)) {
 		t.Errorf("Check = %v, want a refusal naming %q", err, clitext.CmdHelpConnectorList)
 	}
 }

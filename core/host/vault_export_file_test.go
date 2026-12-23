@@ -43,7 +43,7 @@ func inProcessForward(t *testing.T) func(context.Context, []string) (string, boo
 	return func(ctx context.Context, argv []string) (string, bool, error) {
 		recipient := ""
 		for index := 0; index+1 < len(argv); index++ {
-			if argv[index] == "--"+paramVaultTo {
+			if argv[index] == "--"+VaultParamTo {
 				recipient = argv[index+1]
 			}
 		}
@@ -57,11 +57,11 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 	if err := mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); err != nil {
 		return "", err
 	}
-	result, err := reg.Run(ctx, []string{nsVault, verbExport}, contracts.Input{Args: map[string]string{paramVaultTo: recipient}})
+	result, err := reg.Run(ctx, []string{nsVault, VaultVerbExport}, contracts.Input{Args: map[string]string{VaultParamTo: recipient}})
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		return "", errors.New("vault export replied with no armored text")
 	}
@@ -70,7 +70,11 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 
 func exportOutFile(t *testing.T, forward func(context.Context, []string) (string, bool, error), recipient, out string) (string, bool, error) {
 	t.Helper()
-	return ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, forward, []string{verbExport, "--to", recipient, "--out", out})
+	input, err := ParseVaultExport(clitext.NewMessages(), []string{"--to", recipient, "--out", out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, forward, input)
 }
 
 func setExportEntries(t *testing.T) map[string]string {
@@ -241,20 +245,76 @@ func TestVaultExportWithoutADaemonWritesNothing(t *testing.T) {
 	}
 }
 
-func TestExportVaultFileLeavesArgsWithoutOutToTheDaemon(t *testing.T) {
+func TestExportVaultFileWithoutOutIsLeftToTheDaemon(t *testing.T) {
 	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{
-		{verbExport, "--to", identity.Recipient().String()},
-		{"list"},
-		{verbExport, "--to", identity.Recipient().String(), "--out", ""},
-		{verbExport, "--out", filepath.Join(t.TempDir(), "backup.age")},
-	} {
-		_, handled, err := ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, inProcessForward(t), args)
-		if handled || err != nil {
-			t.Fatalf("args %v: handled %v, %v; want not handled and no error", args, handled, err)
+	input, err := ParseVaultExport(clitext.NewMessages(), []string{"--to", identity.Recipient().String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, handled, err := ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, inProcessForward(t), input)
+	if handled || err != nil {
+		t.Fatalf("handled %v, %v; want not handled and no error", handled, err)
+	}
+}
+
+func TestExportVaultFileRefusesEmptyOutWithoutForwardingIt(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var forwarded [][]string
+	forward := func(_ context.Context, argv []string) (string, bool, error) {
+		forwarded = append(forwarded, argv)
+		return "", true, nil
+	}
+	_, _, err = exportOutFile(t, forward, identity.Recipient().String(), "")
+	if !errors.Is(err, vault.ErrExportWrite) {
+		t.Fatalf("empty --out: %v, want the write error", err)
+	}
+	if len(forwarded) != 0 {
+		t.Fatalf("empty --out reached the daemon: %v", forwarded)
+	}
+}
+
+func TestExportVaultFileNeverForwardsOut(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "backup.age")
+	var forwarded []string
+	forward := func(_ context.Context, argv []string) (string, bool, error) {
+		forwarded = argv
+		return "armored", true, nil
+	}
+	if _, _, err := exportOutFile(t, forward, identity.Recipient().String(), out); err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range forwarded {
+		if arg == "--"+VaultParamOut || arg == "--"+VaultParamOut+"="+out {
+			t.Fatalf("--out reached the daemon: %v", forwarded)
 		}
+	}
+}
+
+func TestDaemonRefusesExportOutWithoutWritingFile(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "backup.age")
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err = mountVaultFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, secretSource{in: strings.NewReader(""), prompt: io.Discard}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = reg.Run(t.Context(), []string{nsVault, VaultVerbExport}, contracts.Input{Args: map[string]string{VaultParamTo: identity.Recipient().String(), VaultParamOut: out}})
+	if !errors.Is(err, errVaultExportOut) {
+		t.Fatalf("daemon export with --out = %v, want errVaultExportOut", err)
+	}
+	if _, statErr := os.Lstat(out); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("daemon wrote %s: %v", out, statErr)
 	}
 }

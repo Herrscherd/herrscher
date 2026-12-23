@@ -15,6 +15,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -229,7 +232,7 @@ func (v *connectorVerbs) keep(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	result, err := v.execute(ctx, spec, request, caller, input)
+	result, err := v.execute(ctx, spec, request, caller)
 	if err != nil {
 		return result, err
 	}
@@ -298,22 +301,26 @@ func (v *connectorVerbs) proposalID(input contracts.Input) (string, error) {
 	return identifier, nil
 }
 
-func (v *connectorVerbs) listProposals(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) listProposals(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	items, err := v.pending.all()
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return connectorJSON(items)
-	}
+	lang := v.language(ctx)
+	return cli.Rendered(items, func(*clitext.Messages, i18n.Language) (string, error) {
+		return v.proposalsText(lang, items), nil
+	}), nil
+}
+
+func (v *connectorVerbs) proposalsText(lang i18n.Language, items []proposal) string {
 	if len(items) == 0 {
-		return contracts.DataResult(v.text(ctx, clitext.HostConnectorNoProposals, clitext.Params{clitext.ParamFamily: v.family})), nil
+		return v.textIn(lang, clitext.HostConnectorNoProposals, clitext.Params{clitext.ParamFamily: v.family})
 	}
 	lines := make([]string, 0, len(items))
 	for _, item := range items {
 		lines = append(lines, proposalLine(item))
 	}
-	return contracts.DataResult(strings.Join(lines, "\n")), nil
+	return strings.Join(lines, "\n")
 }
 
 func proposalLine(item proposal) string {

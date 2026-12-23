@@ -29,6 +29,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -256,7 +257,7 @@ func verbHandlers() map[string]verbHandler {
 			return runPluginHost(ctx, messages, hostMessages, args)
 		},
 		"session":      runSession,
-		attachVerbName: runSessionWatch,
+		attachVerbName: runAttach,
 		"agent":        runAgent,
 		"account": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runAccount(ctx, messages, hostMessages, args)
@@ -393,14 +394,15 @@ func channelFlag(messages *clitext.Messages, flags *flag.FlagSet) *string {
 }
 
 func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) error {
-	asJSON := false
-	for _, arg := range args {
-		if arg != argJSON {
-			return renderError(messages, clitext.ClientLanguage(), errUnknownArgument, clitext.WhoamiUnknownArgument, clitext.Params{clitext.ParamArg: strconv.Quote(arg)})
-		}
-		asJSON = true
+	lang := clitext.ClientLanguage()
+	input, err := host.ParseWhoami(messages, args)
+	if err != nil {
+		return cli.Localize(messages, err, lang)
 	}
-	out, err := host.WhoamiOut(ctx, messages, clitext.ClientLanguage(), asJSON)
+	if len(input.Rest) > 0 {
+		return renderError(messages, lang, errUnknownArgument, clitext.WhoamiUnknownArgument, clitext.Params{clitext.ParamArg: strconv.Quote(input.Rest[0])})
+	}
+	out, err := host.WhoamiOut(ctx, messages, lang, input.JSON)
 	if err != nil {
 		return err
 	}

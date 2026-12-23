@@ -21,11 +21,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
+// Parameter names of the vault command, shared by its declaration and the client parser.
 const (
 	nsVault          = "vault"
 	paramVaultType   = "type"
-	paramVaultTo     = "to"
-	paramVaultOut    = "out"
+	VaultParamTo     = "to"
+	VaultParamOut    = "out"
 	defaultVaultType = "secret"
 	maxSecretBytes   = 64 << 10
 	maxExportBytes   = 4 << 20
@@ -71,8 +72,7 @@ func (v vaultFamily) node() (contracts.FamilyNode, error) {
 			Param(paramName, clitext.CmdParamVaultName, true),
 		contracts.Leaf(name("rotate"), contracts.EffectAdmin, v.rotateRun).HumanDecides(alwaysHuman).Access(vaultResource),
 		contracts.Leaf(name("list"), contracts.EffectRead, v.listRun),
-		contracts.Leaf(name(verbExport), contracts.EffectAdmin, v.exportRun).HumanDecides(alwaysHuman).Access(vaultResource).
-			Param(paramVaultTo, clitext.CmdParamVaultTo, true),
+		vaultExportLeaf(name(VaultVerbExport), v.exportRun),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
@@ -123,8 +123,26 @@ func (v vaultFamily) listRun(ctx context.Context, _ contracts.Input) (contracts.
 	}))
 }
 
+func vaultExportLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+	return contracts.Leaf(path, contracts.EffectAdmin, run).Role(contracts.RoleOwner).HumanDecides(alwaysHuman).Access(vaultResource).
+		Param(VaultParamTo, clitext.CmdParamVaultTo, true).
+		ValueParam(VaultParamOut, clitext.CmdParamVaultOut, false)
+}
+
+// ParseVaultExport analyses the arguments of vault export, after the verb, against the declaration of the export leaf, without any daemon state.
+func ParseVaultExport(messages *clitext.Messages, args []string) (contracts.Input, error) {
+	name, err := contracts.ParseName(VaultVerbExport)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	return parseFamilyLeaf(messages, nsVault, VaultVerbExport, vaultExportLeaf(name, parseOnlyRun), args)
+}
+
 func (v vaultFamily) exportRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	recipient, err := vault.ParseExportRecipient(input.Get(paramVaultTo))
+	if _, given := input.Lookup(VaultParamOut); given {
+		return contracts.Result{}, errVaultExportOut
+	}
+	recipient, err := vault.ParseExportRecipient(input.Get(VaultParamTo))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -132,6 +150,8 @@ func (v vaultFamily) exportRun(ctx context.Context, input contracts.Input) (cont
 		return exportArmored(&opened.Vault, recipient, maxExportBytes)
 	}))
 }
+
+var errVaultExportOut = errors.New("vault export --out writes a file on the client, the daemon never writes it")
 
 type exportBuffer struct {
 	buf   bytes.Buffer

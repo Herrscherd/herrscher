@@ -3,43 +3,44 @@ package host
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-const verbExport = "export"
+// VaultVerbExport is the verb of the vault export command.
+const VaultVerbExport = "export"
 
-type exportFileRequest struct {
-	recipient string
-	out       string
-}
-
-// ExportVaultFile writes to the file named by --out on this machine the armored export the daemon answers for args, after refusing an existing path before the daemon is asked. handled is false when args name no --out file, or when no daemon answers, and the caller forwards them unchanged.
-func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), args []string) (string, bool, error) {
-	request, ok := parseExportFileArgs(args)
-	if !ok {
+// ExportVaultFile writes the armored export to the file named by --out on this machine. It refuses an existing path before the daemon is asked, and reports handled false when no daemon answers so that the caller can report it.
+func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
+	out, given := input.Lookup(VaultParamOut)
+	if !given {
 		return "", false, nil
 	}
-	if _, parseErr := vault.ParseExportRecipient(request.recipient); parseErr != nil {
+	recipient := input.Get(VaultParamTo)
+	if _, parseErr := vault.ParseExportRecipient(recipient); parseErr != nil {
 		return "", true, parseErr
 	}
-	path, absErr := filepath.Abs(request.out)
+	if out == "" {
+		return "", true, vault.ErrExportWrite
+	}
+	path, absErr := filepath.Abs(out)
 	if absErr != nil {
 		return "", true, fmt.Errorf("%w: %w", vault.ErrExportWrite, absErr)
 	}
 	if existErr := refuseExistingExport(path); existErr != nil {
 		return "", true, existErr
 	}
-	armored, answered, forwardErr := forward(ctx, []string{nsVault, verbExport, "--" + paramVaultTo, request.recipient})
+	argv := append([]string{nsVault, VaultVerbExport}, cli.FlagArg(VaultParamTo, recipient)...)
+	armored, answered, forwardErr := forward(ctx, argv)
 	if !answered {
 		return "", false, nil
 	}
@@ -51,27 +52,6 @@ func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	}
 	reply, textErr := cliMessages.Text(lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path})
 	return reply, true, textErr
-}
-
-func parseExportFileArgs(args []string) (exportFileRequest, bool) {
-	if len(args) == 0 || args[0] != verbExport {
-		return exportFileRequest{}, false
-	}
-	flags := flag.NewFlagSet(nsVault+" "+verbExport, flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	recipient := flags.String(paramVaultTo, "", "")
-	out := flags.String(paramVaultOut, "", "")
-	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 0 {
-		return exportFileRequest{}, false
-	}
-	outGiven := false
-	flags.Visit(func(set *flag.Flag) {
-		outGiven = outGiven || set.Name == paramVaultOut
-	})
-	if !outGiven || *out == "" || *recipient == "" {
-		return exportFileRequest{}, false
-	}
-	return exportFileRequest{recipient: *recipient, out: *out}, true
 }
 
 func refuseExistingExport(path string) error {

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -52,12 +51,12 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	}
 
 	const task = "Résume la note en une phrase."
-	reply, err := cli.Plain(h.Dispatch(WithLocalOperator(ctx), []string{
+	reply, err := dispatchText(WithLocalOperator(ctx), h, []string{
 		"session", "seed",
 		"--name", "orchestrator",
 		"--task", task,
 		"--turn-id", "turn-transcript",
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

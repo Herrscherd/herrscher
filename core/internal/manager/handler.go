@@ -462,9 +462,11 @@ func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runti
 	return h.checkAccountOnHost(ctx, hostName, runtime, account)
 }
 
+var accountCheckBound = AccountCheckTimeout
+
 func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
 	if h.hs == nil {
-		return nil
+		return h.failure(clitext.HostErrAccountCheckUnavailable, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrNoHostRegistered)
 	}
 	vendor, err := h.launchVendor(runtime)
 	if err != nil {
@@ -473,7 +475,7 @@ func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runti
 	if vendor == "" {
 		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, ErrAccountVendor)
 	}
-	checkCtx, cancel := context.WithTimeout(ctx, accountCheckTimeout)
+	checkCtx, cancel := context.WithTimeout(ctx, accountCheckBound)
 	defer cancel()
 	if err := h.hs.CheckAccount(checkCtx, hostName, vendor, account); err != nil {
 		return h.causedBy(clitext.HostErrAccountOnHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, err)

@@ -115,6 +115,7 @@ type fakeEnd struct {
 	carried   string
 	checked   []string
 	carries   []string
+	copies    []string
 	uncarried []string
 }
 
@@ -123,8 +124,9 @@ func (e *fakeEnd) check(_ context.Context, profile string) error {
 	return e.checkErr
 }
 
-func (e *fakeEnd) carry(_ context.Context, from, to, token string) (string, error) {
+func (e *fakeEnd) carry(_ context.Context, from, to, token, copyToken string) (string, error) {
 	e.carries = append(e.carries, from+">"+to+":"+token)
+	e.copies = append(e.copies, copyToken)
 	return e.carried, e.carryErr
 }
 
@@ -184,6 +186,9 @@ func TestSetAccountOnAnotherMachineRecordsTheTokenTheRemoteCopyReturned(t *testi
 	if want := []string{"perso>pro:tok"}; !slices.Equal(end.carries, want) {
 		t.Fatalf("carries = %v, want %v", end.carries, want)
 	}
+	if len(end.copies) != 1 || end.copies[0] == "" {
+		t.Fatalf("the copy must be named by a token the caller chose, got %v", end.copies)
+	}
 	if len(end.uncarried) != 0 {
 		t.Fatalf("a copy that was recorded must not be undone: %v", end.uncarried)
 	}
@@ -213,8 +218,8 @@ func TestSetAccountOnAnotherMachineLeavesTheSessionWhenTheHostFails(t *testing.T
 	if !errors.Is(err, errRemoteAccount) {
 		t.Fatalf("err = %v, want errRemoteAccount", err)
 	}
-	if len(end.uncarried) != 0 {
-		t.Fatalf("a copy that never came back must not be undone: %v", end.uncarried)
+	if want := []string{"pro:" + end.copies[0]}; !slices.Equal(end.uncarried, want) {
+		t.Fatalf("uncarried = %v, want %v: a lost reply must be undone under the token the caller sent", end.uncarried, want)
 	}
 	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
 		t.Fatalf("a failed remote copy must leave the session as it was: %+v", sess)
@@ -234,7 +239,7 @@ func TestSetAccountOnAnotherMachineUndoesTheCopyWhenTheSaveFails(t *testing.T) {
 	if _, err := f.runWith(end); err == nil {
 		t.Fatal("a session that cannot be saved must be reported")
 	}
-	if want := []string{"pro:remote-tok"}; !slices.Equal(end.uncarried, want) {
+	if want := []string{"pro:" + end.copies[0]}; !slices.Equal(end.uncarried, want) {
 		t.Fatalf("uncarried = %v, want %v: the remote copy must be undone when recording fails", end.uncarried, want)
 	}
 }

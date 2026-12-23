@@ -3801,6 +3801,21 @@
     "other": "la commande du backend de la session n'est pas installée sur cette machine : installez-la, puis réessayez"
   },
   {
+    "id": "cli.host.fault.account_changed",
+    "description": "Erreur d'un changement de compte refusé parce que la session a changé entre-temps",
+    "other": "la session a changé pendant le choix de son compte, rien n'a été enregistré : relancez la commande"
+  },
+  {
+    "id": "cli.host.fault.account_bad_value",
+    "description": "Erreur d'un changement de compte dont le nom n'est pas un nom simple",
+    "other": "le nom du compte n'est pas un nom simple : choisissez un autre compte"
+  },
+  {
+    "id": "cli.host.err.account_check_unavailable",
+    "description": "Réponse d'une commande hôte, err account check unavailable",
+    "other": "le compte \"{{.Account}}\" ne peut pas être vérifié sur l'hôte \"{{.Host}}\" car le registre des hôtes est indisponible"
+  },
+  {
     "id": "cli.host.fault.account_saved_restart",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
     "other": "le compte est déjà enregistré, mais le bridge n'a pas redémarré : relancez la même commande pour réessayer le redémarrage"

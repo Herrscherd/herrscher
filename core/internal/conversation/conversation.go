@@ -49,6 +49,8 @@ var (
 	ErrMessageNotFound = errors.New("message is not in the transcript")
 	// ErrInvalidToken is returned for a conversation token that is not a single file name.
 	ErrInvalidToken = localized.NewSentinel(clitext.HostFaultConversationIDRefused, "conversation token must be a single file name")
+	// ErrTokenTaken is returned when a conversation is carried under a token that already names a transcript.
+	ErrTokenTaken = errors.New("conversation token is already in use")
 )
 
 // Store is where the backend of the kind Backend keeps the conversations of the user whose home directory is Home.
@@ -91,7 +93,7 @@ func (s Store) writer() writeFunc {
 }
 
 func (t transcripts) file(dir, token string) (string, error) {
-	if err := checkToken(token); err != nil {
+	if err := CheckToken(token); err != nil {
 		return "", err
 	}
 	name := t.format.File(dir, token)
@@ -177,19 +179,14 @@ func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, e
 	return s.Carry(srcDir, token, position, s, dstDir, newToken)
 }
 
-// CarryCurrent copies the transcript of token in dir from store from into store to, up to its current position, under a fresh
-// token that it returns. It returns an empty token when the conversation has no message yet.
-func CarryCurrent(from, destination Store, dir, token string) (string, error) {
+// CarryCurrent copies the conversation of token up to its position under newToken, or copies nothing when it is empty.
+func CarryCurrent(from, destination Store, dir, token, newToken string) (string, error) {
 	position, err := from.Position(dir, token)
 	if err != nil {
 		return "", err
 	}
 	if position == Start {
 		return "", nil
-	}
-	newToken, err := NewToken()
-	if err != nil {
-		return "", err
 	}
 	return from.Carry(dir, token, position, destination, dir, newToken)
 }
@@ -207,9 +204,15 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 	if err != nil {
 		return "", err
 	}
+	if err := CheckToken(newToken); err != nil {
+		return "", err
+	}
 	target, err := dst.TranscriptPath(dstDir, newToken)
 	if err != nil {
 		return "", err
+	}
+	if _, err := os.Stat(target); err == nil {
+		return "", fmt.Errorf("%w: %s", ErrTokenTaken, newToken)
 	}
 	cut, err := kept.cutLine(source, token, position)
 	if err != nil {
@@ -298,7 +301,8 @@ func (s Store) TranscriptPath(dir, token string) (string, error) {
 	return filepath.Join(kept.dir, name), nil
 }
 
-func checkToken(token string) error {
+// CheckToken returns an error wrapping [ErrInvalidToken] when token is not a single file name.
+func CheckToken(token string) error {
 	if token == "" || token == "." || token == ".." || strings.ContainsAny(token, "/\\\x00") {
 		return fmt.Errorf("%w: %q", ErrInvalidToken, token)
 	}

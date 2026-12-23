@@ -265,14 +265,14 @@ func TestCarryOfAMissingMessageLeavesTheTargetUntouched(t *testing.T) {
 	}
 }
 
-func TestCarryCurrentCopiesUpToTheCurrentPositionUnderAFreshToken(t *testing.T) {
+func TestCarryCurrentCopiesUpToTheCurrentPositionUnderTheGivenToken(t *testing.T) {
 	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	writeIn(t, from, "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`)
 
-	carried, err := CarryCurrent(from, to, "/src", "old")
-	if err != nil || carried == "" || carried == "old" {
-		t.Fatalf("CarryCurrent = %q, %v; want a fresh token", carried, err)
+	carried, err := CarryCurrent(from, to, "/src", "old", "new")
+	if err != nil || carried != "new" {
+		t.Fatalf("CarryCurrent = %q, %v; want new", carried, err)
 	}
 	if position, err := to.Position("/src", carried); err != nil || position != "b" {
 		t.Fatalf("carried conversation ends at %q, %v; want b", position, err)
@@ -283,7 +283,7 @@ func TestCarryCurrentOfAFreshConversationCopiesNothing(t *testing.T) {
 	from := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 	to := Store{Backend: backendfixture.Kind, Profile: t.TempDir()}
 
-	carried, err := CarryCurrent(from, to, "/src", "")
+	carried, err := CarryCurrent(from, to, "/src", "", "new")
 	if err != nil || carried != "" {
 		t.Fatalf("CarryCurrent without messages = %q, %v; want no token", carried, err)
 	}

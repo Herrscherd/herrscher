@@ -449,15 +449,11 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	}
 	args = append(args, "--env-stdin")
 	transport.Forwards = s.forwardsFor(sess, dir)
-	workDir := sess.Dir
-	if workDir == "" {
-		workDir = sess.Worktree
-	}
 	stdin, err := holdStdin(ctx, s.remoteEnvBlock(sess, dir))
 	if err != nil {
 		return nil, err
 	}
-	cmd := transport.OwnConnection().Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
+	cmd := transport.OwnConnection().Command(ctx, sess.RemoteDir(), append([]string{placement.Bin}, args...)...)
 	cmd.Stdin = stdin
 	tieRemoteToDaemon(cmd)
 	return cmd, nil

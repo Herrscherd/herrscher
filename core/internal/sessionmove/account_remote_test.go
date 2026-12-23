@@ -32,7 +32,7 @@ func TestFlagArgsRefusesValuesThatCouldBeFlagsOrCarryControlCharacters(t *testin
 
 func TestRemoteCarryProfileRefusesAHostileTokenWithoutRunning(t *testing.T) {
 	bin, argsOut := fakeHerrscher(t, "")
-	_, err := localRemote(bin).CarryProfile(context.Background(), "perso", "pro", "--evil")
+	_, err := localRemote(bin).CarryProfile(context.Background(), "perso", "pro", "--evil", "copy-1")
 	if !errors.Is(err, ErrBadValue) {
 		t.Fatalf("CarryProfile err = %v, want ErrBadValue", err)
 	}
@@ -45,22 +45,37 @@ func TestRemoteCarryProfileSendsTheProfilesAndReadsTheCopyToken(t *testing.T) {
 	bin, argsOut := fakeHerrscher(t, `printf '{"token":"copy-tok"}\n'`)
 	remote := localRemote(bin)
 
-	token, err := remote.CarryProfile(context.Background(), "perso", "pro", "tok")
+	token, err := remote.CarryProfile(context.Background(), "perso", "pro", "tok", "copy-tok")
 	if err != nil {
 		t.Fatalf("CarryProfile: %v", err)
 	}
 	if token != "copy-tok" {
 		t.Fatalf("token = %q, want the one the remote side wrote", token)
 	}
-	want := []string{"worktree", "move", "--op", "carry", "--repo", "/repo", "--instance", "inst", "--worktree", hostileDir, "--backend=kind", "--profile=perso", "--target=pro", "--token=tok"}
+	want := []string{"worktree", "move", "--op", "carry", "--repo", "/repo", "--instance", "inst", "--worktree", hostileDir, "--backend=kind", "--profile=perso", "--target=pro", "--token=tok", "--copy=copy-tok"}
 	if got := recordedArgs(t, argsOut); !slices.Equal(got, want) {
 		t.Fatalf("argv =\n%q\nwant\n%q", got, want)
 	}
 }
 
+func TestRemoteCarryProfileRefusesAnAnswerThatIsNotTheRequestedToken(t *testing.T) {
+	bin, _ := fakeHerrscher(t, `printf '{"token":"other"}\n'`)
+	if _, err := localRemote(bin).CarryProfile(context.Background(), "perso", "pro", "tok", "copy-tok"); err == nil {
+		t.Fatal("an answer naming another token must be refused before the caller records it")
+	}
+}
+
+func TestRemoteCarryProfileAcceptsNoCopyWhenTheConversationHasNoMessage(t *testing.T) {
+	bin, _ := fakeHerrscher(t, `printf '{"token":""}\n'`)
+	token, err := localRemote(bin).CarryProfile(context.Background(), "perso", "pro", "tok", "copy-tok")
+	if err != nil || token != "" {
+		t.Fatalf("CarryProfile = %q, %v; want no copy and no error", token, err)
+	}
+}
+
 func TestRemoteCarryProfileRefusesAnUnreadableAnswer(t *testing.T) {
 	bin, _ := fakeHerrscher(t, "echo 'not json'")
-	if _, err := localRemote(bin).CarryProfile(context.Background(), "perso", "pro", "tok"); err == nil {
+	if _, err := localRemote(bin).CarryProfile(context.Background(), "perso", "pro", "tok", "copy-1"); err == nil {
 		t.Fatal("an answer that is not the copy's token must be reported")
 	}
 }

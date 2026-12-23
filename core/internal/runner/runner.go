@@ -83,7 +83,7 @@ func (s SSH) options(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
+	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"}
 	opts = append(opts, noAgentOrX11()...)
 	opts = append(opts, algorithms...)
 	opts = append(opts, s.hostKeyPolicy(ctx)...)

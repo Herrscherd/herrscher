@@ -301,11 +301,11 @@ func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
 	if sess.Host == "" {
 		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
 	}
-	remote, err := p.remoteWorktreeOn(sess.Host, sess.RepoName(), sess.Worktree, sess.Vendor)
+	remote, err := p.remoteWorktreeOn(sess.Host, sess.RepoName(), sess.RemoteDir(), sess.Vendor)
 	if err != nil {
 		return nil, err
 	}
-	return remoteAccounts{remote: remote}, nil
+	return remoteAccounts{remote: remote, bounds: defaultAccountBounds}, nil
 }
 
 func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (sessionmove.RemoteWorktree, error) {

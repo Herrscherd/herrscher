@@ -3801,6 +3801,21 @@
     "other": "the backend command of the session is not installed on this machine: install it, then retry"
   },
   {
+    "id": "cli.host.fault.account_changed",
+    "description": "Error of an account change refused because the session changed meanwhile",
+    "other": "the session changed while its account was being set, so nothing was recorded: rerun the command"
+  },
+  {
+    "id": "cli.host.fault.account_bad_value",
+    "description": "Error of an account change whose name is not a plain name",
+    "other": "the account name is not a plain name: choose another account"
+  },
+  {
+    "id": "cli.host.err.account_check_unavailable",
+    "description": "Reply of a host command, err account check unavailable",
+    "other": "account \"{{.Account}}\" cannot be checked on host \"{{.Host}}\" because the host registry is unavailable"
+  },
+  {
     "id": "cli.host.fault.account_saved_restart",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
     "other": "the account is already recorded, but the bridge did not restart: rerun the same command to retry the restart"

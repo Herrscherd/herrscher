@@ -19,6 +19,7 @@ type Request struct {
 	Home    string
 	Backend string
 	Token   string
+	Copy    string
 	Want    Manifest
 	Profile string
 	Target  string
@@ -89,7 +90,7 @@ func (r Request) carry(stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	carried, err := conversation.CarryCurrent(from, destination, r.Dir, r.Token)
+	carried, err := conversation.CarryCurrent(from, destination, r.Dir, r.Token, r.Copy)
 	if err != nil {
 		return err
 	}
@@ -133,6 +134,8 @@ func knownFaults() []knownFault {
 		{code: "transcript-too-large", err: ErrTranscriptTooLarge},
 		{code: "invalid-token", err: conversation.ErrInvalidToken},
 		{code: "profile-unavailable", err: ErrProfileUnavailable},
+		{code: "conversation-unsupported", err: conversation.ErrUnsupported},
+		{code: "token-taken", err: conversation.ErrTokenTaken},
 	}
 }
 

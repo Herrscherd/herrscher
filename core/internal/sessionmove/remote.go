@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os/exec"
 	"strings"
 	"unicode"
 
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
@@ -153,10 +155,9 @@ func (r RemoteWorktree) CheckProfile(ctx context.Context, profile string) error 
 	return r.run(ctx, OpAccount, args...)
 }
 
-// CarryProfile copies the conversation of token from profile on the remote machine into profile target there, and returns
-// the token of the copy, or an empty token when the conversation has no message yet.
-func (r RemoteWorktree) CarryProfile(ctx context.Context, from, target, token string) (string, error) {
-	args, err := flagArgs("backend", r.Backend, "profile", from, "target", target, "token", token)
+// CarryProfile copies the conversation under copyToken on the remote machine and returns the token it used.
+func (r RemoteWorktree) CarryProfile(ctx context.Context, from, target, token, copyToken string) (string, error) {
+	args, err := flagArgs("backend", r.Backend, "profile", from, "target", target, "token", token, "copy", copyToken)
 	if err != nil {
 		return "", err
 	}
@@ -171,6 +172,15 @@ func (r RemoteWorktree) CarryProfile(ctx context.Context, from, target, token st
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &answer); err != nil {
 		return "", fmt.Errorf("read the conversation copy made on %s: %w", r.Dir, err)
+	}
+	if answer.Token == "" {
+		return "", nil
+	}
+	if answer.Token != copyToken {
+		return "", fmt.Errorf("read the conversation copy made on %s: token %q is not the requested %q", r.Dir, answer.Token, copyToken)
+	}
+	if err := conversation.CheckToken(answer.Token); err != nil {
+		return "", err
 	}
 	return answer.Token, nil
 }
@@ -235,7 +245,7 @@ func remoteError(operation Op, stderr *bytes.Buffer, err error) error {
 		return &remoteFaultError{fault: fault, err: err}
 	}
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
-		return fmt.Errorf("remote %s: %s: %w", operation, msg, err)
+		slog.Warn("remote move step failed", "operation", string(operation), "stderr", msg, "error", err)
 	}
 	return fmt.Errorf("remote %s: %w", operation, err)
 }

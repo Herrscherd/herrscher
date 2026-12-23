@@ -19,7 +19,7 @@ type runtimeChoice struct {
 	model    string
 }
 
-const accountCheckTimeout = 30 * time.Second
+const AccountCheckTimeout = 30 * time.Second
 
 func (h *Handler) checkSessionAccount(ctx context.Context, input contracts.Input, runtime runtimeChoice) (string, string, error) {
 	explicitAccount, _ := input.Lookup("account")

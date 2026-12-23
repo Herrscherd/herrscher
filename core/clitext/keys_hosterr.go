@@ -12,6 +12,8 @@ const (
 	HostFaultSessionTurn                  = "cli.host.fault.session_turn"
 	HostFaultBackendCLIMissing            = "cli.host.fault.backend_cli_missing"
 	HostFaultAccountSavedRestart          = "cli.host.fault.account_saved_restart"
+	HostFaultAccountChanged               = "cli.host.fault.account_changed"
+	HostFaultAccountBadValue              = "cli.host.fault.account_bad_value"
 	HostFaultSwitchSameRuntime            = "cli.host.fault.switch_same_runtime"
 	HostFaultVendorNotInstalled           = "cli.host.fault.vendor_not_installed"
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
@@ -203,6 +205,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultSessionTurn:                  nil,
 		HostFaultBackendCLIMissing:            nil,
 		HostFaultAccountSavedRestart:          nil,
+		HostFaultAccountChanged:               nil,
+		HostFaultAccountBadValue:              nil,
 		HostFaultSwitchSameRuntime:            nil,
 		HostFaultVendorNotInstalled:           nil,
 		HostFaultConversationFork:             nil,

@@ -47,8 +47,8 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionSendLeaf(name, sessions),
 		sessionPickLeaf(name, cliMessages, lang, store, approvals, sessions),
 		sessionSeenLeaf(name, seen),
-		sessionFollowLeaf(name, store, sessions),
-		sessionUnfollowLeaf(name, store, sessions),
+		sessionFollowLeaf(name, store, sessions, lang),
+		sessionUnfollowLeaf(name, store, sessions, lang),
 	}
 	lot = append(lot, sessionCoordinationLeaves(name, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})...)
 	if err := errors.Join(failures...); err != nil {

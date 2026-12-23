@@ -44,7 +44,7 @@ func bindChoice(t *testing.T, catalog connectionCatalog, st *state.State, person
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RemoveSession(choiceSession); err != nil {
+	if _, err := st.RemoveSession(choiceSession); err != nil {
 		t.Fatal(err)
 	}
 	return bound.Connection

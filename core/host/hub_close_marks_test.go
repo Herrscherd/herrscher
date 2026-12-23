@@ -13,7 +13,8 @@ import (
 
 func unsavedRemoval(st *state.State) func(string) error {
 	return func(name string) error {
-		return fmt.Errorf("%w: %w", manager.ErrSessionCloseUnsaved, st.RemoveSession(name))
+		_, removeErr := st.RemoveSession(name)
+		return fmt.Errorf("%w: %w", manager.ErrSessionCloseUnsaved, removeErr)
 	}
 }
 

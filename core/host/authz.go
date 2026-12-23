@@ -291,11 +291,7 @@ func namedSession(index cli.CommandIndex, path []string, input contracts.Input) 
 	if arg == "" {
 		return ""
 	}
-	name := strings.TrimSpace(input.Get(arg))
-	if name == "" && len(input.Rest) > 0 {
-		name = strings.TrimSpace(input.Rest[0])
-	}
-	return name
+	return strings.TrimSpace(input.Get(arg))
 }
 
 func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {

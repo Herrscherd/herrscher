@@ -486,7 +486,20 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 	if err != nil {
 		return input, err
 	}
+	r.bindSessionOperand(cmd.Path, &input)
 	return input, r.missingRequired(cmd.Path, cmd.Params, input.Args)
+}
+
+func (r *Registry) bindSessionOperand(path []string, input *contracts.Input) {
+	leaf, rest, ok := r.tree.Lookup(path)
+	if !ok || len(rest) > 0 || len(input.Rest) == 0 {
+		return
+	}
+	name := leaf.Facts().SessionParam
+	if name == "" || input.Args[name] != "" {
+		return
+	}
+	input.Args[name] = input.Rest[0]
 }
 
 func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Input, error) {

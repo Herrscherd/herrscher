@@ -56,7 +56,7 @@ type prFileView struct {
 }
 
 func awaitsUser(record state.PullRequestRecord, reviewers state.PullRequestReviewers) bool {
-	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone) && reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && reviewers.CurrentApproval()
+	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone) && reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && !reviewers.StaleApprovalOnly()
 }
 
 func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Result, error) {

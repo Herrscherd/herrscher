@@ -202,10 +202,10 @@ the same token and only for github.com:
   number, URL, draft, merge, checks, author and latest review, and `awaitsUser`.
   `awaitsUser` is true only when all of these hold: the pull request is not a draft;
   its merge state is `clean`; its checks are `passed` or absent; the reviewers were
-  read for the revision the record holds; no reviewer has requested changes; and a
-  reviewer has approved the head of the pull request. An approval on an older commit
-  is stale and does not count: after a push, `awaitsUser` stays false until a reviewer
-  approves the new head. A reviewer whose latest state is `changes_requested` hands
+  read for the revision the record holds; no reviewer has requested changes; and no
+  approval is left only on an older commit. An approval on an older commit is stale:
+  after a push, `awaitsUser` stays false until a reviewer approves the new head, while
+  a pull request that nobody has approved keeps `awaitsUser` true, as before. A reviewer whose latest state is `changes_requested` hands
   the pull request back to the agent, whatever the other reviewers say, and keeps
   doing so when it is requested again, until it approves or its review is dismissed.
   Reviewers not read for the current revision, or a forge that does not list them,

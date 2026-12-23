@@ -26,11 +26,19 @@ func (r PullRequestReviewers) CurrentFor(revision contracts.Revision) bool {
 	return r.Known && r.Revision == revision
 }
 
-// CurrentApproval reports whether a reviewer approved the head of the pull request, an approval on an older commit not counting.
-func (r PullRequestReviewers) CurrentApproval() bool {
-	return slices.ContainsFunc(r.Reviewers, func(reviewer PullRequestReviewer) bool {
-		return reviewer.State == contracts.ReviewerApproved && !reviewer.Stale
-	})
+// StaleApprovalOnly reports whether reviewers approved, and every approval is on an older commit than the head.
+func (r PullRequestReviewers) StaleApprovalOnly() bool {
+	stale := false
+	for _, reviewer := range r.Reviewers {
+		if reviewer.State != contracts.ReviewerApproved {
+			continue
+		}
+		if !reviewer.Stale {
+			return false
+		}
+		stale = true
+	}
+	return stale
 }
 
 // ChangesRequested reports whether a reviewer asked for changes.

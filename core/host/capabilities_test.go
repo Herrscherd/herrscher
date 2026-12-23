@@ -70,18 +70,18 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		{Path: []string{"record", "write"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelWrite)},
 		{Path: []string{"record", "grant"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelAdmin)},
 	}
-	class := func(path []string) authz.ConnectorClass {
+	rule := func(path []string) authz.Rule {
 		switch strings.Join(path, " ") {
 		case "record read":
-			return authz.ConnectorRead
+			return authz.Rule{Mounted: true, Role: contracts.RoleViewer, Sessions: contracts.SessionReads, Stewards: contracts.SessionAll, Level: contracts.LevelRead}
 		case "record write":
-			return authz.ConnectorAsk
+			return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
 		case "record grant":
-			return authz.ConnectorOperatorOnly
+			return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever, Level: contracts.LevelAdmin}
 		}
-		return authz.NotConnector
+		return authz.Rule{}
 	}
-	pair := CapabilityEnvPair(specs, mountedSessionVerbOf(t, specVerbs(specs, class), verbSend), func(family string) bool { return family == "chat" })
+	pair := CapabilityEnvPair(specs, mountedSessionVerbOf(t, withRules(specVerbs(specs, nil), rule), verbSend), func(family string) bool { return family == "chat" })
 	for _, promised := range []string{"send", "chat: channel read", "record: read"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)
@@ -101,11 +101,11 @@ func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 	}
 	contributed := func(family string) bool { return family == "chat" }
 	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
-	asked := CapabilityEnvPair(specs, specVerbs(specs, verbClasses(nil, pluginWritesAsk, contributed, readOnly)), contributed)
+	asked := CapabilityEnvPair(specs, specVerbs(specs, asksPluginWrites(pluginWritesAsk, contributed, readOnly)), contributed)
 	if !strings.Contains(asked, "chat: channel read") || strings.Contains(asked, "post") {
 		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
 	}
-	allowed := CapabilityEnvPair(specs, specVerbs(specs, verbClasses(nil, pluginWritesAllow, contributed, readOnly)), contributed)
+	allowed := CapabilityEnvPair(specs, specVerbs(specs, asksPluginWrites(pluginWritesAllow, contributed, readOnly)), contributed)
 	if !strings.Contains(allowed, "chat: channel post") {
 		t.Fatalf("under allow the block = %q, want the post promised", allowed)
 	}
@@ -123,7 +123,7 @@ func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
 	}
 }
 
-func specVerbs(specs []contracts.Spec, class connectorClassOf) func(path []string) authz.Verb {
+func specVerbs(specs []contracts.Spec, asks askPluginWrites) func(path []string) authz.Verb {
 	return func(path []string) authz.Verb {
 		verb := authz.Verb{Path: path}
 		for _, spec := range specs {
@@ -131,9 +131,17 @@ func specVerbs(specs []contracts.Spec, class connectorClassOf) func(path []strin
 				verb.Access = spec.Access
 			}
 		}
-		if class != nil {
-			verb.Connector = class(path)
+		if asks != nil {
+			verb = withPluginWrites(verb, asks)
 		}
+		return verb
+	}
+}
+
+func withRules(verbOf func(path []string) authz.Verb, rule func(path []string) authz.Rule) func(path []string) authz.Verb {
+	return func(path []string) authz.Verb {
+		verb := verbOf(path)
+		verb.Rule = rule(path)
 		return verb
 	}
 }

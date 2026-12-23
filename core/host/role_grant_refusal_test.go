@@ -17,7 +17,7 @@ func roleRegistryIn(t *testing.T, lang i18n.Language) *cli.Registry {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(lang), store: st, reg: reg, classOf: noConnectorVerbs}); err != nil {
+	if err := mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(lang), store: st, reg: reg, asks: noPluginWrites}); err != nil {
 		t.Fatal(err)
 	}
 	return reg

@@ -78,10 +78,6 @@ func forkerFrom(ctx context.Context) (forkFunc, bool) {
 	return fork, ok && fork != nil
 }
 
-func isSessionForkCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && args[1] == verbFork
-}
-
 type checkpointFile struct {
 	Path    string `json:"path"`
 	Added   int    `json:"added"`
@@ -230,7 +226,7 @@ func forkVerb(name func(string) contracts.Name) contracts.LeafNode {
 		ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
 		defer cancel()
 		return fork(ctx, input)
-	}).Bound(sessionSpawnLimit).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionForkName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false)
+	}).Bound(sessionSpawnLimit).Reconciled(false).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionForkName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false)
 }
 
 type forkHost interface {

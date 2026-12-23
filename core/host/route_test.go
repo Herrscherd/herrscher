@@ -6,7 +6,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func TestNativeRouteComesFromTheListedVerbs(t *testing.T) {
+func TestTheRouteOfEachVerbComesFromItsLeaf(t *testing.T) {
+	reg := productionRegistry(t)
 	cases := []struct {
 		name   string
 		path   []string
@@ -21,7 +22,7 @@ func TestNativeRouteComesFromTheListedVerbs(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := nativeRoute(tc.path, false); got.daemon != tc.daemon {
+			if got := commandRouteOf(reg.Index(), tc.path, false); got.daemon != tc.daemon {
 				t.Fatalf("route = %+v, want daemon %v", got, tc.daemon)
 			}
 		})

@@ -3,7 +3,9 @@ package host
 import (
 	"io"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -34,21 +36,32 @@ func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
 	return contracts.Cmd{}
 }
 
-func TestOnlyMCPWeightSkipsTheReconciliationAmongTheMountedLeaves(t *testing.T) {
-	reg := productionRegistry(t)
-	weight := []string{nsMCP, verbWeight}
-	mounted := 0
-	for _, cmd := range reg.Commands() {
-		facts, ok := reg.Index().Mounted(cmd.Path)
-		if !ok {
-			continue
-		}
-		mounted++
-		if want := !slices.Equal(cmd.Path, weight) && cmd.Path[0] != nsApprove; facts.Reconciled != want {
-			t.Errorf("%v reconciles = %v, want %v: only mcp weight and the approve family skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
+func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot(t *testing.T) {
+	h := &hub{reg: productionRegistry(t)}
+	if h.reconciles([]string{nsMCP, verbWeight, "--agent", "scout"}) {
+		t.Fatal("mcp weight reconciles, but it is declared unreconciled")
+	}
+	for _, args := range [][]string{
+		{nsSession, verbSeed, "--name", "s1"},
+		{nsSession, verbFork, "--name", "s1"},
+		{nsSession, verbHandoff, "--name", "s1"},
+		{nsSession, verbSeal},
+	} {
+		if h.reconciles(args) {
+			t.Fatalf("%v reconciles, but it is declared unreconciled", args)
 		}
 	}
-	if mounted == 0 {
-		t.Fatal("no mounted leaf in the production registry, the test proves nothing")
+	for args, want := range map[string]time.Duration{
+		nsSession + " " + verbSeed:    seedLimit,
+		nsSession + " " + verbFork:    sessionSpawnLimit,
+		nsSession + " " + verbHandoff: handoffLimit,
+		nsSession + " " + verbSeal:    sessionMergeLimit,
+	} {
+		if got := h.reg.DeclaredBound(strings.Fields(args)); got != want {
+			t.Fatalf("%s bound = %v, want its declared %v", args, got, want)
+		}
+	}
+	if !h.reconciles([]string{"whoami"}) {
+		t.Fatal("whoami does not reconcile, but an ordinary mounted leaf must")
 	}
 }

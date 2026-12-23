@@ -14,7 +14,7 @@ import (
 func TestDeferredWarningsKeepTheOrderOfTheLockHolders(t *testing.T) {
 	gate := newGatedWarnings("blocker")
 	t.Cleanup(gate.open)
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second})
 	if _, err := h.warnings.Write([]byte("blocker\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
 	}
@@ -47,7 +47,7 @@ func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
 		const budget = 50 * time.Millisecond
 		gate := newGatedWarnings("frozen")
 		t.Cleanup(gate.open)
-		h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
+		h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
 		h.sink.Enqueue([]byte("frozen\n"))
 		awaitGatedWrite(t, gate)
 

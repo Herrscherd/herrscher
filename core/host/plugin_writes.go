@@ -3,6 +3,7 @@ package host
 import (
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -57,16 +58,48 @@ func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTool
 	return facts
 }
 
-type connectorClassOf func(path []string) authz.ConnectorClass
+type askPluginWrites func(path []string) bool
 
-func verbClasses(connectors *connectorHost, policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) connectorClassOf {
-	return func(path []string) authz.ConnectorClass {
-		if class := connectors.class(path); class != authz.NotConnector {
-			return class
-		}
-		if policy == pluginWritesAsk && len(path) > 0 && contributed(path[0]) && !readOnly(path) {
-			return authz.ConnectorAsk
-		}
-		return authz.NotConnector
+func asksPluginWrites(policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) askPluginWrites {
+	return func(path []string) bool {
+		return policy == pluginWritesAsk && len(path) > 0 && contributed(path[0]) && !readOnly(path)
 	}
+}
+
+func pluginWriteRule() authz.Rule {
+	return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
+}
+
+func withPluginWrites(verb authz.Verb, asks askPluginWrites) authz.Verb {
+	if !asks(verb.Path) {
+		return verb
+	}
+	switch {
+	case !verb.Rule.Mounted:
+		verb.Rule = pluginWriteRule()
+	case verb.Contributed:
+		verb.Rule = askingRule(verb.Rule)
+	}
+	return verb
+}
+
+func askingRule(rule authz.Rule) authz.Rule {
+	rule.Role = askingRole(rule.Role)
+	rule.Sessions = askingSessions(rule.Sessions)
+	rule.Stewards = askingSessions(rule.Stewards)
+	return rule
+}
+
+func askingRole(role contracts.Role) contracts.Role {
+	if contracts.RoleOperator.Covers(role) {
+		return contracts.RoleOperator
+	}
+	return role
+}
+
+func askingSessions(access contracts.SessionAccess) contracts.SessionAccess {
+	if access == contracts.SessionNever {
+		return access
+	}
+	return contracts.SessionAsks
 }

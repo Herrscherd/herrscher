@@ -474,23 +474,24 @@ func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {
 	return answers && isAccessQuestion(h.sessions, questionID)
 }
 
-func (h *hub) answersApproval(path []string) bool {
+func (h *hub) answeringLeaf(path []string) (contracts.Facts, bool) {
 	facts, mounted := h.reg.Index().Mounted(path)
-	return mounted && facts.Answers
+	return facts, mounted && facts.Answers
 }
 
 func (h *hub) accessAnswerTarget(path []string, input contracts.Input) (string, bool) {
+	facts, answers := h.answeringLeaf(path)
 	switch {
-	case h.answersApproval(path) && slices.Equal(path, []string{nsApprove, verbAllow}):
-		questionID, _, err := allowOperands(input)
-		return questionID, err == nil
-	case h.answersApproval(path) && slices.Equal(path, []string{nsApprove, verbDeny}):
-		return firstOf(input.Get("id"), input.Rest), true
-	case slices.Equal(path, []string{nsSession, verbPick}):
+	case !answers:
+		return "", false
+	case declaresParam(facts, "value"):
 		questionID, _, ok := parseAccessPick(input.Get("value"))
 		return questionID, ok
+	case declaresParam(facts, "always"):
+		questionID, _, err := allowOperands(input)
+		return questionID, err == nil
 	}
-	return "", false
+	return firstOf(input.Get("id"), input.Rest), true
 }
 
 func accessPendingEntries(ctx context.Context, store *state.State, sessions *sessionTable, now time.Time) []PendingApproval {

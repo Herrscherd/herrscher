@@ -2,7 +2,6 @@ package host
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"testing"
 
@@ -35,17 +34,12 @@ func TestEveryCoreToolIsAVerbASessionRunsWithoutAsking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	registered := make([]string, 0, len(specs))
 	for _, spec := range specs {
-		registered = append(registered, strings.Join(spec.Path, " "))
-	}
-	for _, verb := range selftools.CoreVerbs() {
-		path := strings.Fields(verb)
-		if !slices.Contains(registered, verb) {
-			t.Errorf("core tool %q names no verb of the daemon", verb)
+		if !spec.Tool {
+			continue
 		}
-		if !authz.AgentRuns(authz.RequestOf(reg.Index().Verb(path))) {
-			t.Errorf("core tool %q is a verb the agent role does not run: every call would become a question", verb)
+		if !authz.AgentRuns(authz.RequestOf(reg.Index().Verb(spec.Path))) {
+			t.Errorf("core tool %q is a verb the agent role does not run: every call would become a question", strings.Join(spec.Path, " "))
 		}
 	}
 }

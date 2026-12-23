@@ -30,7 +30,7 @@ func approveListRun(hostState *state.State, approvals *approvalTable, sessions *
 }
 
 func toolApprovalListed(ctx context.Context, store *state.State, approvals *approvalTable, tree approval.Tree, entry PendingApproval) bool {
-	if listedForCaller(ctx, store, authz.ListApprovalsVerb, entry.Session) {
+	if listedForCaller(ctx, store, entry.Session) {
 		return true
 	}
 	request, found := approvals.requestOf(entry.ID)
@@ -38,7 +38,7 @@ func toolApprovalListed(ctx context.Context, store *state.State, approvals *appr
 }
 
 func accessQuestionListed(ctx context.Context, store *state.State, question *accessQuestion) bool {
-	if listedForCaller(ctx, store, authz.ListApprovalsVerb, question.session) {
+	if listedForCaller(ctx, store, question.session) {
 		return true
 	}
 	return store != nil && mayAnswer(ctx) && requireManage(ctx, store, question.connection) == nil

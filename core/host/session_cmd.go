@@ -93,7 +93,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 			return contracts.Result{}, err
 		}
 		return contracts.DataResult(outcome), nil
-	}).Bound(seedLimit).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(seedLimit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
@@ -249,7 +249,7 @@ func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Mes
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Answers(true).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true)
 }

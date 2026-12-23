@@ -134,7 +134,7 @@ func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contra
 	}
 	c.closed = append(c.closed, name)
 	if c.store != nil {
-		if err := c.store.RemoveSession(name); err != nil {
+		if _, err := c.store.RemoveSession(name); err != nil {
 			return contracts.Result{}, err
 		}
 	}
@@ -515,7 +515,7 @@ func TestAnEvictedIssueReopensOnlyAfterItsSessionIsRemoved(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := h.store.RemoveSession(SessionName(h.target.Repo, 1)); err != nil {
+	if _, err := h.store.RemoveSession(SessionName(h.target.Repo, 1)); err != nil {
 		t.Fatal(err)
 	}
 	h.forge.touch(1, 5*time.Minute)
@@ -857,7 +857,7 @@ func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testin
 	name := h.creator.sessions[0].Name
 	kept := h.store.IssueTriggerRepo(h.target.Repo.String()).Taken[0].Incarnation
 	h.restart(t)
-	if err := h.store.RemoveSession(name); err != nil {
+	if _, err := h.store.RemoveSession(name); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {

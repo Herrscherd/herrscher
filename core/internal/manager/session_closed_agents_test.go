@@ -72,7 +72,7 @@ func TestClosingASubagentWithoutTranscriptRecordsItAsOpen(t *testing.T) {
 func TestClosingASubagentWhoseParentIsGoneRecordsNothingAndWarnsNothing(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "inventaire-tui")
-	if err := st.RemoveSession("lead"); err != nil {
+	if _, err := st.RemoveSession("lead"); err != nil {
 		t.Fatal(err)
 	}
 	var warnings bytes.Buffer

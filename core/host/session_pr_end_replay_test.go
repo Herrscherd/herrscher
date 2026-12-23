@@ -286,7 +286,7 @@ func heldEndCount(n *sessionNotices) int {
 
 func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.PullRequestRecord) {
 	t.Helper()
-	if err := st.RemoveSession(testSession); err != nil {
+	if _, err := st.RemoveSession(testSession); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {

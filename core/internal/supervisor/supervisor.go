@@ -36,6 +36,7 @@ const remoteCleanupTimeout = 15 * time.Second
 // loop keeps stopping in the background, or a drain at shutdown ran out while a loop was still alive.
 var ErrStillStopping = errors.New("the previous bridge of this session is still stopping")
 
+// ErrNoRemoteRunDir is returned when a remote session has no folder on its host to start its bridge in.
 var ErrNoRemoteRunDir = errors.New("the session has no folder on its host to start its bridge in")
 
 // Supervisor manages one child `herrscher bridge` process per session.

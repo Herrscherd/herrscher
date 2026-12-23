@@ -224,12 +224,12 @@ func (t *sessionTable) claimTurnSlot(session string) (func(), bool) {
 	if driver != nil && !driver.claimTurn() {
 		return nil, false
 	}
-	setFlag(&t.claimed, session, true)
+	t.claimed = setFlag(t.claimed, session, true)
 	return func() {
 		if driver != nil {
 			driver.releaseClaim()
 		}
-		t.setHeld(&t.claimed, session, false)
+		t.clearClaim(session)
 	}, true
 }
 
@@ -239,25 +239,32 @@ func (t *sessionTable) beginStart(session string) (func(), bool) {
 	if t.claimed[session] || t.starting[session] {
 		return nil, false
 	}
-	setFlag(&t.starting, session, true)
-	return func() { t.setHeld(&t.starting, session, false) }, true
+	t.starting = setFlag(t.starting, session, true)
+	return func() { t.clearStart(session) }, true
 }
 
-func (t *sessionTable) setHeld(flags *map[string]bool, session string, held bool) {
+func (t *sessionTable) clearClaim(session string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	setFlag(flags, session, held)
+	t.claimed = setFlag(t.claimed, session, false)
 }
 
-func setFlag(flags *map[string]bool, session string, held bool) {
-	if *flags == nil {
-		*flags = make(map[string]bool)
+func (t *sessionTable) clearStart(session string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.starting = setFlag(t.starting, session, false)
+}
+
+func setFlag(flags map[string]bool, session string, held bool) map[string]bool {
+	if !held {
+		delete(flags, session)
+		return flags
 	}
-	if held {
-		(*flags)[session] = true
-		return
+	if flags == nil {
+		flags = make(map[string]bool)
 	}
-	delete(*flags, session)
+	flags[session] = true
+	return flags
 }
 
 func (t *sessionTable) Interrupt(session string) bool {

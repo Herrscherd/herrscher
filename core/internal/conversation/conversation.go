@@ -204,8 +204,8 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 	if err != nil {
 		return "", err
 	}
-	if err = CheckToken(newToken); err != nil {
-		return "", err
+	if tokenErr := CheckToken(newToken); tokenErr != nil {
+		return "", tokenErr
 	}
 	target, err := dst.TranscriptPath(dstDir, newToken)
 	if err != nil {

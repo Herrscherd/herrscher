@@ -109,3 +109,9 @@ func TestCheckAccountChoiceSkipsTheCheckForTheVendorDefaultAndNative(t *testing.
 		t.Fatalf("checked = %v, want %v", end.checked, want)
 	}
 }
+
+func TestTheCarryBoundOfAnAccountChangeIsTwoMinutes(t *testing.T) {
+	if got := defaultAccountBounds().carry; got != 2*time.Minute {
+		t.Fatalf("carry bound = %v, want 2m0s", got)
+	}
+}

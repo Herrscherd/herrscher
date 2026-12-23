@@ -13,7 +13,7 @@ require (
 	github.com/Herrscherd/herrscher-contracts v0.124.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.12.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.52.1
-	github.com/Herrscherd/herrscher-github-forge v0.16.0
+	github.com/Herrscherd/herrscher-github-forge v0.17.1
 	github.com/Herrscherd/herrscher-grok-backend v0.5.0
 	github.com/Herrscherd/herrscher-imagebank v0.1.0
 	github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45

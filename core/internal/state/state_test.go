@@ -27,7 +27,7 @@ func TestSessionIncarnationIsStableUntilRecreation(t *testing.T) {
 		t.Fatalf("incarnation after reload = %q, want %q", stable.Incarnation, first.Incarnation)
 	}
 
-	if err := reloaded.RemoveSession("alpha"); err != nil {
+	if _, err := reloaded.RemoveSession("alpha"); err != nil {
 		t.Fatal(err)
 	}
 	if err := reloaded.AddSessionInSlot(Session{
@@ -108,7 +108,7 @@ func TestSessionMutations(t *testing.T) {
 	if err := s.AddSessionInSlot(Session{Name: "a"}, nil); err == nil {
 		t.Fatal("duplicate session name should error")
 	}
-	if err := s.RemoveSession("a"); err != nil {
+	if _, err := s.RemoveSession("a"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.FindSession("a"); ok {

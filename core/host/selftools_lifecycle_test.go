@@ -18,7 +18,7 @@ func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
 	}
 	drift := bindSelfToolsDrift(store)
 	drift.record("s1", []string{".mcp.json"})
-	if err := store.RemoveSession("s1"); err != nil {
+	if _, err := store.RemoveSession("s1"); err != nil {
 		t.Fatal(err)
 	}
 	if missing := drift.missing(); len(missing) != 0 {

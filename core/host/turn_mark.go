@@ -67,7 +67,7 @@ func (h *hub) interruptionAnnounced(name, turnID string) bool {
 
 func interruptedTurnEntry(turnID string) state.TranscriptEntry {
 	return state.TranscriptEntry{
-		Ts:     time.Now().UTC().Format(time.RFC3339),
+		Ts:     time.Now().UTC().Format(time.RFC3339Nano),
 		Role:   "notice",
 		Kind:   turnInterruptedKind,
 		TurnID: turnID,

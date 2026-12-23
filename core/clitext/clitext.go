@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -97,8 +98,8 @@ func (t HostTexts) Untexted(key Key) []i18n.Language {
 
 // DeclaredKeys returns the keys the keys files declare, by name, with their named parameters.
 func DeclaredKeys() map[string][]string {
-	out := make(map[string][]string, len(declaredKeys()))
-	for key, fields := range declaredKeys() {
+	out := make(map[string][]string, len(sharedDeclaredKeys()))
+	for key, fields := range sharedDeclaredKeys() {
 		out[string(key)] = fields
 	}
 	return out
@@ -369,7 +370,8 @@ const (
 // catalogs of the plugins registered when it was built. Its owner builds it once,
 // after its registrations, and passes it to every caller that renders a message.
 type Messages struct {
-	catalogue localized.Catalogue
+	catalogue   localized.Catalogue
+	pluginTexts func() (HostTexts, error)
 }
 
 // NewMessages reads the catalog of the command line from the locales and from the
@@ -377,13 +379,60 @@ type Messages struct {
 func NewMessages() *Messages {
 	cat, err := loadCatalog()
 	if err != nil {
-		return &Messages{catalogue: localized.Broken(err)}
+		return &Messages{catalogue: localized.Broken(err), pluginTexts: func() (HostTexts, error) { return nil, err }}
 	}
-	declared := declaredKeys()
-	return &Messages{catalogue: localized.NewCatalogue(cat, func(key Key) ([]string, bool) {
-		fields, found := declared[key]
-		return fields, found
-	})}
+	return newMessages(cat, pluginCatalogs())
+}
+
+// MessagesWithCatalogs reads the catalog of the command line from the locales and from
+// the given plugin catalogs, keyed by plugin kind, instead of contracts.Default.
+func MessagesWithCatalogs(catalogs map[string]fs.FS) (*Messages, error) {
+	plugins := make([]namedCatalog, 0, len(catalogs))
+	for kind, fsys := range catalogs {
+		plugins = append(plugins, namedCatalog{kind: kind, fsys: fsys})
+	}
+	slices.SortFunc(plugins, func(a, b namedCatalog) int { return strings.Compare(a.kind, b.kind) })
+	cat, err := catalogWith(plugins)
+	if err != nil {
+		return nil, err
+	}
+	return newMessages(cat, plugins), nil
+}
+
+func newMessages(cat *i18n.Catalog, plugins []namedCatalog) *Messages {
+	declared := sharedDeclaredKeys()
+	return &Messages{
+		catalogue: localized.NewCatalogue(cat, func(key Key) ([]string, bool) {
+			fields, found := declared[key]
+			return fields, found
+		}),
+		pluginTexts: sync.OnceValues(func() (HostTexts, error) { return pluginTexts(plugins) }),
+	}
+}
+
+func pluginTexts(plugins []namedCatalog) (HostTexts, error) {
+	texts := make(HostTexts, len(i18n.Languages()))
+	for _, lang := range i18n.Languages() {
+		sources := make([]fs.FS, 0, len(plugins))
+		for idx := range plugins {
+			sources = append(sources, plugins[idx].fsys)
+		}
+		messages, err := i18n.Messages(lang, sources...)
+		if err != nil {
+			return nil, fmt.Errorf("plugin message catalogs in %s: %w", lang, err)
+		}
+		texts[lang] = messages
+	}
+	return texts, nil
+}
+
+// Untexted lists the languages in which a plugin catalog key has no message of its own.
+func (m *Messages) Untexted(key Key) ([]i18n.Language, error) {
+	texts, err := m.pluginTexts()
+	if err != nil {
+		return nil, err
+	}
+	return texts.Untexted(key), nil
 }
 
 // Err returns the failure that kept the catalog from being built, or nil.

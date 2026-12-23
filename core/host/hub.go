@@ -144,6 +144,7 @@ func (h *hub) bindSessionState() {
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, classOf connectorClassOf, opts ...hubOption) *hub {
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), classOf: classOf}
 	created.bindSessionState()
+	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -296,10 +297,6 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 
 	if !h.reconciles(args) {
 		return h.dispatchBounded(ctx, args)
-	}
-
-	if h.connectors.isAdd(args) {
-		return h.reg.Dispatch(ctx, args)
 	}
 
 	return h.reconciling(ctx, h.reg.DeclaredBound(args), func(runCtx context.Context) (contracts.Result, error) {

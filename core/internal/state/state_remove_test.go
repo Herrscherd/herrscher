@@ -21,7 +21,7 @@ func TestRemoveSessionStaysInPlaceWhenTheWriteFails(t *testing.T) {
 	s.OnSessionRemoved(func(string) { told++ })
 	makeDirUnwritable(t, dir)
 
-	if err := s.RemoveSession("kept"); err == nil {
+	if _, err := s.RemoveSession("kept"); err == nil {
 		t.Fatal("RemoveSession must return the write failure")
 	}
 	if _, ok := s.FindSession("kept"); !ok {

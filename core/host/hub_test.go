@@ -281,7 +281,7 @@ func TestHubReconcileGoLiveGoDead(t *testing.T) {
 		t.Fatalf("reconcile not idempotent; live=%d", n)
 	}
 
-	if err := h.st.RemoveSession("live1"); err != nil {
+	if _, err := h.st.RemoveSession("live1"); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())

@@ -233,7 +233,7 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	if _, err = joinOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{tokenOfInviteText(t, text)}, nil)); err != nil {
 		t.Fatalf("join: %v", err)
 	}
-	members, err := listOrgMembers(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil))
+	members, err := renderedText(listOrgMembers(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil)))
 	if err != nil {
 		t.Fatalf("members: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	report, err := orgUsage(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &usageSource{ledger: ledger}, orgTestInput([]string{orgTestName}, nil))
+	report, err := renderedText(orgUsage(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &usageSource{ledger: ledger}, orgTestInput([]string{orgTestName}, nil)))
 	if err != nil {
 		t.Fatalf("usage: %v", err)
 	}

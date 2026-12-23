@@ -298,22 +298,26 @@ func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contract
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	if input.JSON {
-		views := make([]prCheckView, 0, len(checks))
-		for index := range checks {
-			views = append(views, checkView(checks[index]))
-		}
-		return cli.Data(marshalJSON(views))
+	views := make([]prCheckView, 0, len(checks))
+	for index := range checks {
+		views = append(views, checkView(checks[index]))
 	}
+	text, err := p.checksText(target, checks)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(jsonAndText[[]prCheckView]{value: views, text: text}), nil
+}
+
+func (p sessionPRs) checksText(target prTarget, checks []contracts.Check) (string, error) {
 	if len(checks) == 0 {
-		text, err := p.messages.Text(target.language, clitext.SessionPRChecksEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
-		return cli.Data(text, err)
+		return p.messages.Text(target.language, clitext.SessionPRChecksEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
 	}
 	lines := make([]string, 0, len(checks))
 	for index := range checks {
 		word, err := p.checkWord(target.language, checks[index])
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		line, err := p.messages.Text(target.language, clitext.SessionPRCheck, clitext.Params{
 			clitext.ParamStatus: word,
@@ -321,11 +325,11 @@ func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contract
 			clitext.ParamURL:    escapeLine(checks[index].URL),
 		})
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		lines = append(lines, line)
 	}
-	return cli.Data(strings.Join(lines, "\n"), nil)
+	return strings.Join(lines, "\n"), nil
 }
 
 func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -342,27 +346,31 @@ func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, p.failure(target.language, err)
 	}
 	slices.SortStableFunc(threads, compareThreads)
-	if input.JSON {
-		trust := reviewTrust()
-		views := make([]prThreadView, 0, len(threads))
-		for _, thread := range threads {
-			views = append(views, threadView(thread, trust))
-		}
-		return cli.Data(marshalJSON(views))
+	trust := reviewTrust()
+	views := make([]prThreadView, 0, len(threads))
+	for _, thread := range threads {
+		views = append(views, threadView(thread, trust))
 	}
+	text, err := p.threadsText(target.language, target.ref.Number(), threads)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(jsonAndText[[]prThreadView]{value: views, text: text}), nil
+}
+
+func (p sessionPRs) threadsText(language i18n.Language, number int, threads []contracts.ReviewThread) (string, error) {
 	if len(threads) == 0 {
-		text, err := p.messages.Text(target.language, clitext.SessionPRCommentsEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
-		return cli.Data(text, err)
+		return p.messages.Text(language, clitext.SessionPRCommentsEmpty, clitext.Params{clitext.ParamNumber: number})
 	}
 	blocks := make([]string, 0, len(threads))
 	for _, thread := range threads {
-		block, err := p.threadText(target.language, thread)
+		block, err := p.threadText(language, thread)
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		blocks = append(blocks, block)
 	}
-	return cli.Data(strings.Join(blocks, "\n"), nil)
+	return strings.Join(blocks, "\n"), nil
 }
 
 func (p sessionPRs) threadText(language i18n.Language, thread contracts.ReviewThread) (string, error) {

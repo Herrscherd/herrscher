@@ -149,7 +149,7 @@ func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input
 	if saved != nil {
 		return contracts.Result{}, h.projectFault(project.Name, saved)
 	}
-	return h.projectReply(input, project, text)
+	return h.projectReply(project, text)
 }
 
 type projectFaultRow struct {

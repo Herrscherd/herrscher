@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 )
@@ -102,7 +101,7 @@ func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.
 	if pending[0].Session != "s1" {
 		t.Fatalf("the request was asked for session %q, want s1: the payload must not choose the session", pending[0].Session)
 	}
-	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", pending[0].ID})); err != nil {
+	if _, err := dispatchText(reg, context.Background(), []string{"approve", "allow", pending[0].ID}); err != nil {
 		t.Fatalf("allow: %v", err)
 	}
 

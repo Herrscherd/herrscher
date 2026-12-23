@@ -52,7 +52,7 @@ func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) 
 	if visibility == state.VisibilityPublic {
 		text += "\n" + h.text(clitext.ProjectElementLink, clitext.Params{clitext.ParamToken: token})
 	}
-	return h.projectElementReply(input, project, projectElementView{Kind: string(kind), Ref: ref, Visibility: string(visibility), Token: token}, text)
+	return h.projectElementReply(project, projectElementView{Kind: string(kind), Ref: ref, Visibility: string(visibility), Token: token}, text)
 }
 
 type projectElementView struct {
@@ -64,16 +64,13 @@ type projectElementView struct {
 	Token      string   `json:"token,omitempty"`
 }
 
-func (h *Handler) projectElementReply(input contracts.Input, project state.Project, element projectElementView, text string) (contracts.Result, error) {
-	if !input.JSON {
-		return contracts.DataResult(text), nil
-	}
+func (h *Handler) projectElementReply(project state.Project, element projectElementView, text string) (contracts.Result, error) {
 	element.Name = project.Name
 	element.Repos = project.Repos
 	if element.Repos == nil {
 		element.Repos = []string{}
 	}
-	return jsonResult(element)
+	return jsonAndTextResult(element, text)
 }
 
 func (h *Handler) projectElementKindInput(input contracts.Input) (state.ElementKind, error) {

@@ -5,6 +5,10 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,12 +20,12 @@ func TestGrantedTextCountsTodaysApprovals(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := grantedText(st, now, false)
+	got, err := cli.Render(clitext.NewMessages(), contracts.DataResult(grantedToday{Granted: st.ApprovalsOn(now)}), nil, false, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != "2" {
-		t.Fatalf("grantedText = %q, want 2", got)
+		t.Fatalf("granted = %q, want 2", got)
 	}
 }
 
@@ -31,11 +35,11 @@ func TestGrantedJSONCarriesTheCount(t *testing.T) {
 	if err := st.RecordApproval(now); err != nil {
 		t.Fatal(err)
 	}
-	got, err := grantedText(st, now, true)
+	got, err := cli.Render(clitext.NewMessages(), contracts.DataResult(grantedToday{Granted: st.ApprovalsOn(now)}), nil, true, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != `{"granted":1}` {
-		t.Fatalf("grantedText JSON = %s, want granted 1", got)
+		t.Fatalf("granted JSON = %s, want granted 1", got)
 	}
 }

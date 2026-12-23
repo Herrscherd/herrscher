@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -51,7 +50,7 @@ func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, stor
 			return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultExecutionSession, nil)}
 		}
 		if !wantsExecutionChange(input) {
-			return cli.Data(renderExecutionDefaults(cliMessages, operator, store.ExecutionDefaults(), input.JSON))
+			return contracts.DataResult(executionDefaultsView{defaults: store.ExecutionDefaults()}), nil
 		}
 		var previous state.ExecutionDefaults
 		next, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
@@ -64,11 +63,7 @@ func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, stor
 		if next != previous {
 			logExecutionChange(store, next)
 		}
-		reply, err := renderExecutionDefaults(cliMessages, operator, next, input.JSON)
-		if err == nil && !input.JSON && setsSmartMode(input) && !riskModelConfigured() {
-			reply += "\n" + replyText(cliMessages, operator).Text(clitext.HostExecutionSmartNoBackend, nil)
-		}
-		return cli.Data(reply, err)
+		return contracts.DataResult(executionDefaultsView{defaults: next, smartWithoutBackend: setsSmartMode(input) && !riskModelConfigured()}), nil
 	}
 }
 
@@ -246,34 +241,43 @@ func executionFault(cliMessages *clitext.Messages, lang i18n.Language, key clite
 	return localizedHostError{text: renderText(cliMessages, lang, key, params), cause: cause}
 }
 
-func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, defaults state.ExecutionDefaults, asJSON bool) (string, error) {
-	mode := defaults.Mode
-	if mode == "" {
-		mode = approval.ModeAsk.String()
+type executionDefaultsView struct {
+	defaults            state.ExecutionDefaults
+	smartWithoutBackend bool
+}
+
+func (v executionDefaultsView) mode() string {
+	if v.defaults.Mode == "" {
+		return approval.ModeAsk.String()
 	}
-	wait := defaults.ApprovalWait.String()
+	return v.defaults.Mode
+}
+
+func (v executionDefaultsView) MarshalJSON() ([]byte, error) {
+	status := learnedSkillsStatusOf(v.defaults.LearnedSkills)
+	return json.Marshal(executionDefaultsJSON{
+		Wait:           v.defaults.ApprovalWait.String(),
+		Mode:           v.mode(),
+		SessionCost:    v.defaults.SessionCost,
+		DayCost:        v.defaults.DayCost,
+		Subagents:      v.defaults.Subagents,
+		Subscriptions:  v.defaults.Subscriptions,
+		LearnedSkills:  status.daemon,
+		LearnedEffect:  status.effective,
+		LearnedSource:  status.source,
+		WaitMin:        state.MinApprovalWait.String(),
+		WaitMax:        approvalWaitCeiling().String(),
+		SessionCostMax: state.MaxSessionCost,
+		DayCostMax:     state.MaxDayCost,
+	})
+}
+
+func (v executionDefaultsView) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	defaults := v.defaults
 	status := learnedSkillsStatusOf(defaults.LearnedSkills)
-	if asJSON {
-		encoded, err := json.Marshal(executionDefaultsJSON{
-			Wait:           wait,
-			Mode:           mode,
-			SessionCost:    defaults.SessionCost,
-			DayCost:        defaults.DayCost,
-			Subagents:      defaults.Subagents,
-			Subscriptions:  defaults.Subscriptions,
-			LearnedSkills:  status.daemon,
-			LearnedEffect:  status.effective,
-			LearnedSource:  status.source,
-			WaitMin:        state.MinApprovalWait.String(),
-			WaitMax:        approvalWaitCeiling().String(),
-			SessionCostMax: state.MaxSessionCost,
-			DayCostMax:     state.MaxDayCost,
-		})
-		return string(encoded), err
-	}
 	reply := replyText(cliMessages, lang).Text(clitext.HostExecutionDefaults, clitext.Params{
-		clitext.ParamWait:          wait,
-		clitext.ParamMode:          mode,
+		clitext.ParamWait:          defaults.ApprovalWait.String(),
+		clitext.ParamMode:          v.mode(),
 		clitext.ParamCost:          formatCost(defaults.SessionCost),
 		clitext.ParamDay:           formatCost(defaults.DayCost),
 		clitext.ParamSubagents:     onOff(defaults.Subagents),
@@ -285,6 +289,9 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 			clitext.ParamEnv:   status.envName,
 			clitext.ParamValue: status.envValue,
 		})
+	}
+	if v.smartWithoutBackend {
+		reply += "\n" + replyText(cliMessages, lang).Text(clitext.HostExecutionSmartNoBackend, nil)
 	}
 	return reply, nil
 }

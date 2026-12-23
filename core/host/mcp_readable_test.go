@@ -24,7 +24,7 @@ func TestMCPWeightNamesDisabledAndUnusedServersWithTheirOwnCause(t *testing.T) {
 	)
 	useFor(t, store, "withheld", "used", "off")
 	agents := singleAgent{name: "withheld", home: t.TempDir()}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "withheld", asJSON: true})
+	out, err := mcpWeightOut(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "withheld"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

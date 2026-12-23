@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	i18n "github.com/Herrscherd/herrscher-contracts/i18n"
 	"strings"
 	"time"
 
@@ -75,11 +76,15 @@ func (f queueFamily) listRun(_ context.Context, input contracts.Input) (contract
 	if driver := f.sessions.lookup(name); driver != nil {
 		entries = driver.queue.snapshot()
 	}
-	return cli.Data(f.renderList(name, entries, input.JSON))
+	return contracts.DataResult(queueListing{name: name, views: queueViewsOf(entries)}), nil
 }
 
-func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool) (string, error) {
-	lang := f.lang()
+type queueListing struct {
+	name  string
+	views []queueView
+}
+
+func queueViewsOf(entries []pendingInput) []queueView {
 	views := make([]queueView, 0, len(entries))
 	for idx := range entries {
 		entry := &entries[idx]
@@ -92,16 +97,20 @@ func (f queueFamily) renderList(name string, entries []pendingInput, asJSON bool
 			Attachments: len(entry.item.ev.Attachments),
 		})
 	}
-	if asJSON {
-		body, err := json.Marshal(views)
-		return string(body), err
+	return views
+}
+
+func (l queueListing) MarshalJSON() ([]byte, error) {
+	return json.Marshal(l.views)
+}
+
+func (l queueListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	if len(l.views) == 0 {
+		return replyText(cliMessages, lang).Text(clitext.QueueListEmpty, clitext.Params{clitext.ParamName: l.name}), nil
 	}
-	if len(views) == 0 {
-		return replyText(f.cliMessages, lang).Text(clitext.QueueListEmpty, clitext.Params{clitext.ParamName: name}), nil
-	}
-	rows := make([]string, 0, len(views))
-	translator := replyText(f.cliMessages, lang)
-	for _, view := range views {
+	rows := make([]string, 0, len(l.views))
+	translator := replyText(cliMessages, lang)
+	for _, view := range l.views {
 		rows = append(rows, translator.Text(clitext.QueueListRow, clitext.Params{
 			clitext.ParamID:           view.ID,
 			clitext.ParamQueueAuthor:  view.Author,

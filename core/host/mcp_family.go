@@ -86,11 +86,8 @@ func (r mcpRegistry) connectRun(ctx context.Context, input contracts.Input) (con
 	return cli.Data(r.connect(ctx, input))
 }
 
-func (r mcpRegistry) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	if input.JSON {
-		return jsonDataResult(r.listEntries())
-	}
-	return cli.Data(r.list(), nil)
+func (r mcpRegistry) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	return contracts.DataResult(mcpListing{entries: r.listEntries(), text: r.list()}), nil
 }
 
 func (r mcpRegistry) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

@@ -29,14 +29,14 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 
 func TestTheFirstGrantWarnsThatEveryoneElseBecomesAViewer(t *testing.T) {
 	reg, _ := roleRegistry(t)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}))
+	out, err := dispatchText(reg, context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "viewer") {
 		t.Fatalf("the first grant said %q, which does not warn about the cliff", out)
 	}
-	out, err = cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"}))
+	out, err = dispatchText(reg, context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestGrantStoresTheLabelAndListShowsIt(t *testing.T) {
 	if got := st.RoleAssignments()["chat:1"].Label; got != "ada" {
 		t.Fatalf("label = %q, want ada", got)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "list"}))
+	out, err := dispatchText(reg, context.Background(), []string{"role", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestGrantStoresTheLabelAndListShowsIt(t *testing.T) {
 
 func TestListSaysWhenNothingIsAssigned(t *testing.T) {
 	reg, _ := roleRegistry(t)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "list"}))
+	out, err := dispatchText(reg, context.Background(), []string{"role", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 		if _, err = reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}); err != nil {
 			t.Fatal(err)
 		}
-		out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"}))
+		out, err := dispatchText(reg, context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -212,7 +212,7 @@ func TestShowRunsThroughTheLocalRegistry(t *testing.T) {
 	if _, err = reg.Dispatch(t.Context(), []string{"role", "grant", "--principal", "chat:1", "--role", "viewer"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"role", "show", "--principal", "chat:1"}))
+	out, err := dispatchText(reg, t.Context(), []string{"role", "show", "--principal", "chat:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

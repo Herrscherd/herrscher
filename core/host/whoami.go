@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -25,14 +24,14 @@ import (
 // or not a daemon is up. Reading git needs no daemon; requiring one would put
 // the diagnostic behind the thing it is used to diagnose.
 func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
+	return cli.Render(messages, whoamiLocal(ctx, messages, lang), nil, asJSON, lang)
+}
+
+func whoamiLocal(ctx context.Context, messages *clitext.Messages, lang i18n.Language) contracts.Result {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
-	if asJSON {
-		b, err := json.Marshal(who)
-		return string(b), err
-	}
-	return whoamiReport(messages, lang, who), nil
+	return jsonAndTextResult(who, whoamiReport(messages, lang, who))
 }
 
 const whoamiSetCommand = `git config --global user.name "Your Name" && git config --global user.email you@example.com`
@@ -67,28 +66,26 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 	return strings.TrimRight(builder.String(), "\n")
 }
 
-func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool, store *state.State) (string, error) {
+type whoamiDaemonView struct {
+	identity.Identity
+
+	Person        string   `json:"person,omitempty"`
+	PersonName    string   `json:"personName,omitempty"`
+	Role          string   `json:"role"`
+	Organisations []string `json:"organisations"`
+}
+
+func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State) (contracts.Result, error) {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	principal := principalOf(ctx)
 	holder, err := heldBy(principal, store)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	person, name := whoamiPersonOf(store, principal)
 	orgs := whoamiOrgsOf(store, person)
-	if asJSON {
-		body, err := json.Marshal(struct {
-			identity.Identity
-
-			Person        string   `json:"person,omitempty"`
-			PersonName    string   `json:"personName,omitempty"`
-			Role          string   `json:"role"`
-			Organisations []string `json:"organisations"`
-		}{Identity: who, Person: person, PersonName: name, Role: holder.String(), Organisations: orgs})
-		return string(body), err
-	}
 	var builder strings.Builder
 	builder.WriteString(whoamiReport(messages, lang, who))
 	if person != "" {
@@ -100,7 +97,8 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 	} else {
 		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgList, clitext.Params{clitext.ParamNames: clitext.Enumeration(orgs)})))
 	}
-	return builder.String(), nil
+	view := whoamiDaemonView{Identity: who, Person: person, PersonName: name, Role: holder.String(), Organisations: orgs}
+	return jsonAndTextResult(view, builder.String()), nil
 }
 
 func whoamiOrgsOf(store *state.State, person string) []string {
@@ -137,6 +135,6 @@ func whoamiNode(cliMessages *clitext.Messages, lang languageSource, store *state
 		return contracts.LeafNode{}, err
 	}
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-		return cli.Data(whoamiDaemonOut(ctx, cliMessages, lang(), in.JSON, store))
+		return whoamiDaemonOut(ctx, cliMessages, lang(), store)
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
 }

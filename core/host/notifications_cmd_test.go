@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -41,10 +40,10 @@ func TestApproveQuietOffClearsTheWindow(t *testing.T) {
 
 func TestApproveQuietJSONAnswersTheSettingsInForce(t *testing.T) {
 	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "quiet", "--from", "22:00", "--to", "07:00", "--remind", "90s"})); err != nil {
+	if _, err := dispatchText(reg, context.Background(), []string{"approve", "quiet", "--from", "22:00", "--to", "07:00", "--remind", "90s"}); err != nil {
 		t.Fatalf("approve quiet --from --to --remind: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "quiet", "--json"}))
+	out, err := dispatchText(reg, context.Background(), []string{"approve", "quiet", "--json"})
 	if err != nil {
 		t.Fatalf("approve quiet --json: %v", err)
 	}
@@ -60,7 +59,7 @@ func TestApproveQuietJSONAnswersTheSettingsInForce(t *testing.T) {
 
 func TestApproveQuietDefaultAnswerHasNoWindow(t *testing.T) {
 	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "quiet", "--json"}))
+	out, err := dispatchText(reg, context.Background(), []string{"approve", "quiet", "--json"})
 	if err != nil {
 		t.Fatalf("approve quiet --json: %v", err)
 	}

@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -65,20 +64,6 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(prStatusView{
-			Number:     target.ref.Number(),
-			Title:      pullRequest.Title,
-			URL:        pullRequest.URL,
-			State:      clitext.PullRequestStateID(pullRequest.State),
-			Draft:      pullRequest.Draft,
-			Merge:      pullRequest.Merge.String(),
-			Head:       pullRequest.Head,
-			Base:       pullRequest.Base,
-			HeadSHA:    pullRequest.HeadSHA.String(),
-			Unrecorded: unrecorded,
-		}))
-	}
 	stateText, err := p.stateWord(target.language, pullRequest.State)
 	if err != nil {
 		return contracts.Result{}, err
@@ -106,7 +91,19 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 		}
 		text += "\n" + notice
 	}
-	return cli.Data(text, nil)
+	status := prStatusView{
+		Number:     target.ref.Number(),
+		Title:      pullRequest.Title,
+		URL:        pullRequest.URL,
+		State:      clitext.PullRequestStateID(pullRequest.State),
+		Draft:      pullRequest.Draft,
+		Merge:      pullRequest.Merge.String(),
+		Head:       pullRequest.Head,
+		Base:       pullRequest.Base,
+		HeadSHA:    pullRequest.HeadSHA.String(),
+		Unrecorded: unrecorded,
+	}
+	return contracts.DataResult(jsonAndText[prStatusView]{value: status, text: text}), nil
 }
 
 func (p sessionPRs) statusRead(ctx context.Context, target prTarget) (contracts.PullRequest, bool, error) {

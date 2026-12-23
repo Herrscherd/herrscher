@@ -116,7 +116,7 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	h, events := vaultHub(t, verbSentinel)
 	var outputs []string
 	run := func(args ...string) {
-		reply, err := cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), args))
+		reply, err := dispatchText(h, WithLocalOperator(t.Context()), args)
 		if err != nil {
 			outputs = append(outputs, err.Error())
 		} else {

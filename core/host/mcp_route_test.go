@@ -47,7 +47,7 @@ func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	var out string
 	var err error
 	go func() {
-		out, err = cli.Plain(h.Dispatch(WithLocalOperator(context.Background()), []string{nsMCP, verbWeight, "--agent", "arc"}))
+		out, err = dispatchText(h, WithLocalOperator(context.Background()), []string{nsMCP, verbWeight, "--agent", "arc"})
 		close(done)
 	}()
 
@@ -118,7 +118,7 @@ func TestMCPWeightIsAnsweredByTheDaemonWhenOneListens(t *testing.T) {
 	}
 	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", daemon, false)
 
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{nsMCP, verbWeight, "--agent", "arc", "--deep"}))
+	out, err := dispatchText(reg, context.Background(), []string{nsMCP, verbWeight, "--agent", "arc", "--deep"})
 	if err != nil || out != "[]" {
 		t.Fatalf("Dispatch = (%q, %v), want the daemon's answer", out, err)
 	}

@@ -6,7 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -44,33 +43,34 @@ func (p sessionPRs) readShow(ctx context.Context, input contracts.Input) (contra
 	language := namedSessionLanguage(p.store, name, p.lang())
 	record := sess.PullRequestRecord()
 	if record.Number == 0 {
-		return p.showUnrecorded(language, name, input.JSON)
+		return p.showUnrecorded(language, name)
 	}
 	if err := p.admitSession(ctx, language, name, sess, contracts.EffectRead); err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(recordedView(record)))
-	}
-	return p.showRecordedText(language, record)
-}
-
-func (p sessionPRs) showUnrecorded(language i18n.Language, name string, asJSON bool) (contracts.Result, error) {
-	if asJSON {
-		return cli.Data(marshalJSON(prUnrecordedView{Recorded: false}))
-	}
-	text, err := p.messages.Text(language, clitext.SessionPRNoneRecorded, clitext.Params{clitext.ParamName: escapeLine(name)})
-	return cli.Data(text, err)
-}
-
-func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRequestRecord) (contracts.Result, error) {
-	stateText, err := p.stateWord(language, record.State)
+	text, err := p.showRecordedText(language, record)
 	if err != nil {
 		return contracts.Result{}, err
+	}
+	return contracts.DataResult(jsonAndText[prRecordedView]{value: recordedView(record), text: text}), nil
+}
+
+func (p sessionPRs) showUnrecorded(language i18n.Language, name string) (contracts.Result, error) {
+	text, err := p.messages.Text(language, clitext.SessionPRNoneRecorded, clitext.Params{clitext.ParamName: escapeLine(name)})
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(jsonAndText[prUnrecordedView]{value: prUnrecordedView{Recorded: false}, text: text}), nil
+}
+
+func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRequestRecord) (string, error) {
+	stateText, err := p.stateWord(language, record.State)
+	if err != nil {
+		return "", err
 	}
 	mergeText, err := p.mergeWord(language, record.Merge)
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
 	text, err := p.messages.Text(language, clitext.SessionPRShow, clitext.Params{
 		clitext.ParamNumber: record.Number,
@@ -78,7 +78,7 @@ func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRe
 		clitext.ParamMerge:  mergeText,
 		clitext.ParamURL:    escapeLine(record.URL),
 	})
-	return cli.Data(text, err)
+	return text, err
 }
 
 func recordedView(record state.PullRequestRecord) prRecordedView {

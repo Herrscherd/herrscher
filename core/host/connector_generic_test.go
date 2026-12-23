@@ -15,7 +15,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -225,7 +224,7 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 	if _, err = reg.Dispatch(ctx, []string{"role", "grant", "--principal", "chat:1", "--role", "member"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"role", "show", "--principal", "chat:1"}))
+	out, err := dispatchText(reg, ctx, []string{"role", "show", "--principal", "chat:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

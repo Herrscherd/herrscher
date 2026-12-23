@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -12,14 +11,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable, sessions *sessionTable, tree approval.Tree) approveRunner {
+func approveListRun(hostState *state.State, approvals *approvalTable, sessions *sessionTable, tree approval.Tree) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool {
 			return !toolApprovalListed(ctx, hostState, approvals, tree, entry)
@@ -27,7 +25,7 @@ func approveListRun(cliMessages *clitext.Messages, lang languageSource, hostStat
 		pending = append(pending, accessEntriesWhere(sessions, time.Now(), func(question *accessQuestion) bool {
 			return accessQuestionListed(ctx, hostState, question)
 		})...)
-		return cli.Data(listApprovals(cliMessages, lang(), pending, input.JSON))
+		return contracts.DataResult(approvalListing(pending)), nil
 	}
 }
 
@@ -67,17 +65,19 @@ func approvalAnswerPersonOK(holder authz.Holder, person string, request approval
 	return holder == authz.Human(authz.RoleOwner) || request.Person == "" || person == request.Person
 }
 
-func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, pending []PendingApproval, asJSON bool) (string, error) {
+func approvalListing(pending []PendingApproval) approvalList {
 	sort.SliceStable(pending, func(left, job int) bool {
 		if pending[left].Age != pending[job].Age {
 			return pending[left].Age > pending[job].Age
 		}
 		return pending[left].ID < pending[job].ID
 	})
-	if asJSON {
-		body, err := json.Marshal(pending)
-		return string(body), err
-	}
+	return approvalList(pending)
+}
+
+type approvalList []PendingApproval
+
+func (pending approvalList) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(pending) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostApproveNone, nil), nil
 	}

@@ -74,13 +74,13 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 
 func (f connectionFamily) listRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	if input.Bool(connSharedParam) {
-		return cli.Data(listShares(ctx, f.cliMessages, f.lang(), f.store, input))
+		return listShares(ctx, f.store, input)
 	}
-	return cli.Data(listConnections(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.catalog, input.JSON))
+	return listConnections(ctx, f.messages, f.store, f.catalog)
 }
 
 func (f connectionFamily) logRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(connectionLogText(ctx, f.messages, f.cliMessages, f.lang(), f.relay, f.store, input))
+	return connectionLogText(ctx, f.messages, f.relay, f.store, input)
 }
 
 func (f connectionFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

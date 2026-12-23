@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -51,7 +50,7 @@ func approveAskWithToken(t *testing.T, sessionTab *sessionTable, token, session 
 	if token != "" {
 		ctx = withCallerToken(ctx, token)
 	}
-	return cli.Plain(reg.Dispatch(ctx, []string{"approve", "ask", "--session", session, "--tool", "Bash", "--subject", "ls -la"}))
+	return dispatchText(reg, ctx, []string{"approve", "ask", "--session", session, "--tool", "Bash", "--subject", "ls -la"})
 }
 
 func TestApproveAskRefusesASessionWithoutAToken(t *testing.T) {
@@ -117,7 +116,7 @@ func TestApproveAskAcceptsItsOwnSessionsToken(t *testing.T) {
 		t.Fatalf("approve rule: %v", err)
 	}
 	ctx = withCallerToken(ctx, sessionTab.issueToken("s1"))
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"approve", "ask", "--session", "s1", "--tool", "Bash", "--subject", "ls -la"}))
+	out, err := dispatchText(reg, ctx, []string{"approve", "ask", "--session", "s1", "--tool", "Bash", "--subject", "ls -la"})
 	if err != nil {
 		t.Fatalf("approve ask with its own token: %v", err)
 	}

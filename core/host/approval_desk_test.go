@@ -52,7 +52,7 @@ func TestApprovalDeskAskerReturnsTheOperatorsAllow(t *testing.T) {
 			answers <- desk.askerFor(bridgeConsumer, "s1")(context.Background(), contracts.ApprovalRequest{ID: "req-1", Tool: "Bash", Subject: "git push"})
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", id})); err != nil {
+		if _, err := dispatchText(reg, context.Background(), []string{"approve", "allow", id}); err != nil {
 			t.Fatalf("allow: %v", err)
 		}
 		answer := <-answers
@@ -70,7 +70,7 @@ func TestApprovalDeskAskerReturnsTheOperatorsDeny(t *testing.T) {
 			answers <- desk.askerFor(bridgeConsumer, "s1")(context.Background(), contracts.ApprovalRequest{ID: "req-2", Tool: "Bash", Subject: "git push"})
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "deny", id})); err != nil {
+		if _, err := dispatchText(reg, context.Background(), []string{"approve", "deny", id}); err != nil {
 			t.Fatalf("deny: %v", err)
 		}
 		answer := <-answers
@@ -179,7 +179,7 @@ func TestApprovalDeskAskerKeepsTwoConcurrentRequestsApart(t *testing.T) {
 			}()
 		}
 		for _, pending := range awaitPending(t, approvalTab, 2) {
-			if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", pending.ID})); err != nil {
+			if _, err := dispatchText(reg, context.Background(), []string{"approve", "allow", pending.ID}); err != nil {
 				t.Fatalf("allow %s: %v", pending.ID, err)
 			}
 		}

@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -55,43 +54,39 @@ func (t orgUsageTally) rows() []orgUsageRow {
 	return rows
 }
 
-func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (string, error) {
+func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (contracts.Result, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	person, err := actingPerson(ctx, messages, store)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	if roleErr := store.RequireOrgRole(name, person, state.OrgRoleMember); roleErr != nil {
-		return "", orgStoreError(messages, roleErr, name, person)
+		return contracts.Result{}, orgStoreError(messages, roleErr, name, person)
 	}
 	rng, err := usageRange(input)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	member, given := input.Lookup(orgMemberParam)
 	if given && member == "" {
-		return "", usage.ErrEmptyValue
+		return contracts.Result{}, usage.ErrEmptyValue
 	}
 	admin := store.RequireOrgRole(name, person, state.OrgRoleAdmin) == nil
 	if !admin {
 		if given && member != person {
-			return "", orgStoreError(messages, store.RequireOrgRole(name, person, state.OrgRoleAdmin), name, person)
+			return contracts.Result{}, orgStoreError(messages, store.RequireOrgRole(name, person, state.OrgRoleAdmin), name, person)
 		}
 		member = person
 	}
 	records, err := source.ledger.Records(rng)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	report := orgUsageOf(name, records, orgConnectionIDs(store, name), member, admin)
-	if input.JSON {
-		body, marshalErr := json.Marshal(report)
-		return string(body), marshalErr
-	}
-	return orgUsageText(report, cliMessages, lang), nil
+	return jsonAndTextResult(report, orgUsageText(report, cliMessages, lang)), nil
 }
 
 func orgConnectionIDs(store *state.State, org string) map[string]bool {

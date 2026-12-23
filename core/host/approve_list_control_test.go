@@ -52,7 +52,7 @@ func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 		approvals: approvals,
 		sessions:  sessions,
 		tree:      tree,
-		list:      approveListRun(newHostMessages().cliMessages, englishLanguage(), store, approvals, sessions, tree),
+		list:      approveListRun(store, approvals, sessions, tree),
 	}
 }
 
@@ -239,7 +239,7 @@ func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) 
 	now := time.Now()
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.m["alpha"] = &pendingApproval{id: "alpha", session: "alpha", req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
-	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveListRun(st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	if seen := listedApprovalSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
 		t.Fatalf("agent of gamma sees %v, want no entry of alpha, a session of the same person outside its subtree", seen)

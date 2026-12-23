@@ -50,7 +50,7 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 }
 
 func listKeyHintJSON(ctx context.Context, fx tokenFixture) (string, error) {
-	return listConnections(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, true)
+	return listConnectionsRendered(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, true)
 }
 
 func TestConnectionListJSONCarriesAKeyHintNotTheKey(t *testing.T) {

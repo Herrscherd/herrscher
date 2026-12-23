@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -96,7 +97,11 @@ func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.
 	defer cancel()
 
 	started := time.Now()
-	text, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}, JSON: asJSON})
+	rep, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}})
+	var text string
+	if err == nil {
+		text, err = cli.Render(clitext.NewMessages(), contracts.DataResult(rep), nil, asJSON, lang)
+	}
 	elapsed := time.Since(started)
 	host, _ := st.FindHost(name)
 	return checkOutcome{text: text, elapsed: elapsed, host: host, err: err}

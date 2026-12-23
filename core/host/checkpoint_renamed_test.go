@@ -46,7 +46,7 @@ func (f *checkpointFixture) takeAlpha(text string) {
 
 func (f *checkpointFixture) list(name string) []checkpointView {
 	f.t.Helper()
-	out, err := cli.Plain(f.reg.Dispatch(f.t.Context(), []string{nsSession, verbCheckpoints, "--name", name, "--json"}))
+	out, err := dispatchText(f.reg, f.t.Context(), []string{nsSession, verbCheckpoints, "--name", name, "--json"})
 	if err != nil {
 		f.t.Fatal(err)
 	}

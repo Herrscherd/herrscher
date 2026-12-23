@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 	"testing/synctest"
-
-	"github.com/Herrscherd/herrscher/core/cli"
 )
 
 func TestTrackedConsentIsGrantedByTheOperatorsAllow(t *testing.T) {
@@ -16,7 +14,7 @@ func TestTrackedConsentIsGrantedByTheOperatorsAllow(t *testing.T) {
 			answers <- desk.trackedConsent(context.Background(), "s1", ".cypress/mcp.json", true)
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", id})); err != nil {
+		if _, err := dispatchText(reg, context.Background(), []string{"approve", "allow", id}); err != nil {
 			t.Fatalf("allow: %v", err)
 		}
 		if !<-answers {
@@ -33,7 +31,7 @@ func TestTrackedConsentIsRefusedByTheOperatorsDeny(t *testing.T) {
 			answers <- desk.trackedConsent(context.Background(), "s1", ".mcp.json", true)
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "deny", id})); err != nil {
+		if _, err := dispatchText(reg, context.Background(), []string{"approve", "deny", id}); err != nil {
 			t.Fatalf("deny: %v", err)
 		}
 		if <-answers {

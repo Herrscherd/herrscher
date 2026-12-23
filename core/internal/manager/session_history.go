@@ -2,7 +2,6 @@ package manager
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"strings"
 
@@ -32,19 +31,18 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 		}
 		turns = after
 	}
-	if input.JSON {
-		if turns == nil {
-			turns = []sessionturns.Turn{}
-		}
-		payload, err := json.Marshal(turns)
-		return contracts.DataResult(string(payload)), err
+	if turns == nil {
+		turns = []sessionturns.Turn{}
 	}
 	lang := clitext.CallerLanguage(ctx, h.currentLanguage)
 	if len(turns) == 0 {
-		return contracts.DataResult(h.textIn(lang, clitext.SessionHistoryEmpty, nil)), nil
+		return jsonAndTextResult(turns, h.textIn(lang, clitext.SessionHistoryEmpty, nil))
 	}
 	rendered, err := h.renderHistory(turns, lang)
-	return contracts.DataResult(rendered), err
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return jsonAndTextResult(turns, rendered)
 }
 
 func (h *Handler) hasHistory(name string) bool {

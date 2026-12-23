@@ -64,7 +64,7 @@ func connectionInput(args map[string]string) contracts.Input {
 func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
-	text, err := listConnections(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, false)
+	text, err := listConnectionsRendered(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestListShowsAProviderKeyOfTheConfiguration(t *testing.T) {
 }
 
 func TestListIsEmptyWhenNothingIsStored(t *testing.T) {
-	text, err := listConnections(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), false)
+	text, err := listConnectionsRendered(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), false)
 	if err != nil || text == "" {
 		t.Fatalf("list = %q, %v; want the empty reply", text, err)
 	}
@@ -109,7 +109,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 	if err := st.AddDeclaredConnection("testbackend:work", backendfixture.Kind, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
-	text, err := listConnections(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
+	text, err := listConnectionsRendered(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
 	if err != nil {
 		t.Fatal(err)
 	}

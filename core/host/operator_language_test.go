@@ -62,7 +62,7 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 		t.Fatalf("PutSchedule: %v", err)
 	}
 	live.set(i18n.French)
-	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "rm", "--name", "digest"}))
+	out, err := dispatchText(reg, WithLocalOperator(context.Background()), []string{"schedule", "rm", "--name", "digest"})
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "rm", "--name", "digest"}))
+	out, err := dispatchText(reg, WithLocalOperator(t.Context()), []string{"schedule", "rm", "--name", "digest"})
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(t.Context()), []string{"commands"}))
+	out, err := dispatchText(reg, WithLocalOperator(t.Context()), []string{"commands"})
 	if err != nil {
 		t.Fatalf("commands: %v", err)
 	}

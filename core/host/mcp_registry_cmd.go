@@ -315,6 +315,19 @@ func (r mcpRegistry) transportFailure(err error) error {
 	return err
 }
 
+type mcpListing struct {
+	entries []mcpListEntry
+	text    string
+}
+
+func (l mcpListing) MarshalJSON() ([]byte, error) {
+	return jsonRows[mcpListEntry](l.entries).MarshalJSON()
+}
+
+func (l mcpListing) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	return l.text, nil
+}
+
 func (r mcpRegistry) list() string {
 	text := r.text()
 	listing := r.store.MCPListingSnapshot()

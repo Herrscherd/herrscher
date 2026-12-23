@@ -27,7 +27,7 @@ func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"commands", "--json"}))
+	out, err := dispatchText(reg, ctx, []string{"commands", "--json"})
 	if err != nil {
 		t.Fatalf("commands --json: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
 	for _, s := range specs {
 		have[strings.Join(s.Path, " ")] = true
 	}
-	text, textErr := cli.Plain(reg.Dispatch(ctx, []string{"commands"}))
+	text, textErr := dispatchText(reg, ctx, []string{"commands"})
 	if textErr != nil {
 		t.Fatalf("bare commands: %v", textErr)
 	}
@@ -137,7 +137,7 @@ func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"commands"}))
+	out, err := dispatchText(reg, context.Background(), []string{"commands"})
 	if err != nil {
 		t.Fatalf("commands must not fail on a raw help text: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 	mountCommands(t, reg, fixedLanguage(i18n.English))
 	logs := captureDefaultLog(t)
 
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"commands", "--json"}))
+	out, err := dispatchText(reg, context.Background(), []string{"commands", "--json"})
 	if err != nil {
 		t.Fatalf("commands --json must not fail on a raw help text: %v", err)
 	}

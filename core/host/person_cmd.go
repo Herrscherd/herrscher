@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -69,7 +68,7 @@ func (f personFamily) linkRun(_ context.Context, in contracts.Input) (contracts.
 }
 
 func (f personFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(listPeople(f.cliMessages, f.lang(), f.store, in.JSON))
+	return contracts.DataResult(peopleListing(f.store.SnapshotPeople())), nil
 }
 
 func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
@@ -109,12 +108,9 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
 }
 
-func listPeople(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
-	people := store.SnapshotPeople()
-	if asJSON {
-		body, err := json.Marshal(people)
-		return string(body), err
-	}
+type peopleListing []state.Person
+
+func (people peopleListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
 	for _, person := range people {
 		row := replyText(cliMessages, lang).Text(clitext.HostPersonRow, clitext.Params{clitext.ParamID: person.ID, clitext.ParamName: person.Name, clitext.ParamIdentities: strings.Join(person.Identities, ", ")})

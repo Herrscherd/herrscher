@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,40 +28,36 @@ const (
 const MCPWeightDeadline = mcpweight.DefaultBudget + mcpweight.ReplyMargin
 
 type mcpWeightRequest struct {
-	agent  string
-	role   string
-	deep   bool
-	asJSON bool
+	agent string
+	role  string
+	deep  bool
 }
 
 func mcpWeightRun(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) cli.Runner {
 	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-		req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep), asJSON: in.JSON}
-		return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req))
+		req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep)}
+		return mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req)
 	}
 }
 
-func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (string, error) {
+func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (contracts.Result, error) {
 	found, ok := agents.Get(req.agent)
 	if !ok {
-		return "", &UnknownError{Kind: kindAgent, Name: req.agent}
+		return contracts.Result{}, &UnknownError{Kind: kindAgent, Name: req.agent}
 	}
 	found.MCPSource = mcpregistry.InventorySource(ctx, store, keeper, mcpregistry.Scope{Agent: req.agent})
 	declared, err := found.MCPSource()
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	servers, selection, err := weightServers(found, declared, req.role)
 	if err != nil {
-		return "", localizedMCPProfileError(cliMessages, lang, req.agent, err)
+		return contracts.Result{}, localizedMCPProfileError(cliMessages, lang, req.agent, err)
 	}
 	results := mcpWeigh(ctx, measurer, servers, req.deep)
 	results = append(results, withheldResults(declared, selection.Servers)...)
-	if req.asJSON {
-		body, encodeErr := json.Marshal(results)
-		return string(body), encodeErr
-	}
-	return renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection), nil
+	text := renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection)
+	return jsonAndTextResult(results, text), nil
 }
 
 func weightServers(found agent.Agent, declared []agent.MCPServer, role string) ([]agent.MCPServer, agent.MCPSelection, error) {

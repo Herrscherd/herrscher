@@ -49,10 +49,7 @@ func (h *Handler) sessionOpenProjectRun(ctx context.Context, input contracts.Inp
 	}
 	h.redeliverConversation(ctx, req.name)
 	h.announceProject(req.name, req.project)
-	if input.JSON {
-		return jsonResult(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo})
-	}
-	return contracts.DataResult(h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project})), nil
+	return jsonAndTextResult(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo}, h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project}))
 }
 
 func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (openProjectRequest, error) {

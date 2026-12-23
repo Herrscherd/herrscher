@@ -114,7 +114,7 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 	outcome.passed(addStepValidate)
 	outcome.passed(addStepReach)
 	outcome.passed(addStepKey)
-	body, err := outcome.json()
+	body, err := json.Marshal(outcome)
 	if err != nil {
 		t.Fatal(err)
 	}

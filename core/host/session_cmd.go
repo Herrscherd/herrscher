@@ -88,7 +88,11 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 		defer cancel()
-		return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger))
+		outcome, err := runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(outcome), nil
 	}).Bound(seedLimit).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
@@ -96,15 +100,28 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false)
 }
 
-func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (string, error) {
+type seedOutcome struct {
+	session string
+	text    string
+}
+
+func (o seedOutcome) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]string{keySession: o.session, "reply": o.text})
+}
+
+func (o seedOutcome) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	return o.text, nil
+}
+
+func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (seedOutcome, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
-		return "", err
+		return seedOutcome{}, err
 	}
 	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv, messages)
 	if err != nil {
-		return "", err
+		return seedOutcome{}, err
 	}
 	runtime := oneShotSeedRuntimeFrom(ctx, messages, cliMessages, newOneShot)
 	runtime.timeout = timeout
@@ -119,13 +136,9 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 		coord, layout, instID, forwarderFor(messages, layout),
 	)
 	if err != nil {
-		return "", err
+		return seedOutcome{}, err
 	}
-	if input.JSON {
-		b, err := json.Marshal(map[string]string{keySession: input.Get(paramName), "reply": reply})
-		return string(b), err
-	}
-	return reply, nil
+	return seedOutcome{session: input.Get(paramName), text: reply}, nil
 }
 
 func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) contracts.LeafNode {

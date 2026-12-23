@@ -321,7 +321,7 @@ func TestUIContributionsSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	plugin := uiAction(t, "album", connectorVerb...)
 	plugin.Connector = hosted
 	contracts.Default.Register(plugin)
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"ui", "contributions"}))
+	out, err := dispatchText(reg, t.Context(), []string{"ui", "contributions"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,7 +499,7 @@ func TestUICatalogVerbAnswersInTheLanguageOfItsCaller(t *testing.T) {
 		"en.json": {Data: []byte(`[{"id":"catalogdemo.label","other":"Demo"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"catalogdemo.label","other":"Demonstration"}]`)},
 	}))
-	out, err := cli.Plain(reg.Dispatch(clitext.WithCallerLanguage(t.Context(), "fr"), []string{"ui", "catalog"}))
+	out, err := dispatchText(reg, clitext.WithCallerLanguage(t.Context(), "fr"), []string{"ui", "catalog"})
 	if err != nil {
 		t.Fatal(err)
 	}

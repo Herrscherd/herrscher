@@ -153,22 +153,22 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err != nil {
+	if _, err = dispatchText(reg, ctx, []string{"person", "add", "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "chat:1", "wireless:5521"})); err != nil {
+	if _, err = dispatchText(reg, ctx, []string{"person", "link", "sam", "chat:1", "wireless:5521"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err == nil {
+	if _, err = dispatchText(reg, ctx, []string{"person", "add", "sam"}); err == nil {
 		t.Fatal("a second sam was added")
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "alex", "chat:1"})); err == nil {
+	if _, err = dispatchText(reg, ctx, []string{"person", "link", "alex", "chat:1"}); err == nil {
 		t.Fatal("alex took an identity sam holds")
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "not an identity"})); err == nil {
+	if _, err = dispatchText(reg, ctx, []string{"person", "link", "sam", "not an identity"}); err == nil {
 		t.Fatal("a malformed identity was linked")
 	}
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "list"}))
+	out, err := dispatchText(reg, ctx, []string{"person", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestAFreshDaemonListsOnlyTheLocalPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := listPeople(clitext.NewMessages(), i18n.English, st, false)
+	out, err := peopleListing(st.SnapshotPeople()).RenderText(clitext.NewMessages(), i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := whoamiDaemonOut(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, false, st)
+	out, err := renderWhoami(WithLocalOperator(context.Background()), st, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 			t.Fatalf("whoami %q lacks %q", out, want)
 		}
 	}
-	raw, err := whoamiDaemonOut(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, true, st)
+	raw, err := renderWhoami(WithLocalOperator(context.Background()), st, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,4 +319,9 @@ func TestADeviceLinkedToAlexCannotAnswerAnApprovalAddressedToSam(t *testing.T) {
 	if addressed, found := errors.AsType[*approvalPersonError](err); !found || addressed.person != "sam" {
 		t.Fatalf("a device linked to alex answered an approval addressed to sam: %v", err)
 	}
+}
+
+func renderWhoami(ctx context.Context, st *state.State, asJSON bool) (string, error) {
+	res, err := whoamiDaemonOut(ctx, clitext.NewMessages(), i18n.English, st)
+	return cli.Render(clitext.NewMessages(), res, err, asJSON, i18n.English)
 }

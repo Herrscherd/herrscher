@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestModelsListJSONShape(t *testing.T) {
@@ -88,4 +90,14 @@ func TestModelsListJSONCarriesPricesWindowAndHidden(t *testing.T) {
 	if m["outputPrice"] != 25.0 || m["cacheReadPrice"] != 0.5 || m["cacheWritePrice"] != 6.25 || m["contextWindow"] != 1_000_000.0 || m["hidden"] != true {
 		t.Fatalf("payload lacks prices, window or hidden flag: %v", m)
 	}
+}
+
+func modelsListJSON(entries []CatalogEntry, logins []pendingLogin) (string, error) {
+	out, err := json.Marshal(modelsListing{entries: entries, logins: logins})
+	return string(out), err
+}
+
+func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
+	text, _ := modelsListing{entries: entries, logins: logins}.RenderText(cliMessages, lang)
+	return text
 }

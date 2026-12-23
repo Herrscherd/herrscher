@@ -101,19 +101,20 @@ func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contract
 	if err != nil {
 		return cli.Data("", err)
 	}
-	if input.JSON {
-		return cli.Data(outcome.json())
-	}
-	return cli.Data(outcome.render(f.cliMessages, f.lang()), nil)
+	return contracts.DataResult(outcome), nil
 }
 
 func (f hostFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(listHosts(f.cliMessages, f.lang(), f.store, input.JSON))
+	return contracts.DataResult(snapshotHostListing(f.store)), nil
 }
 
 func (f hostFamily) checkRun(plan checkPlan) cli.Runner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(checkRegisteredHost(ctx, plan, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input))
+		rep, err := checkRegisteredHost(ctx, plan, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(rep), nil
 	}
 }
 
@@ -146,5 +147,5 @@ func (f hostFamily) discoverRun(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(discoverHosts(ctx, f.cliMessages, f.lang, port, input.JSON))
+	return contracts.DataResult(discoverHosts(ctx, port)), nil
 }

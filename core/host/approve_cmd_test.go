@@ -49,7 +49,7 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "ask Bash(git push*)"}); err != nil {
 		t.Fatalf("add: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"approve", "rules"}))
+	out, err := dispatchText(reg, ctx, []string{"approve", "rules"})
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "--rm", "ask Bash(git push*)"}); err != nil {
 		t.Fatalf("rm: %v", err)
 	}
-	out, dispatchErr := cli.Plain(reg.Dispatch(ctx, []string{"approve", "rules"}))
+	out, dispatchErr := dispatchText(reg, ctx, []string{"approve", "rules"})
 	logCleanup(dispatchErr)
 	if strings.Contains(out, "git push") {
 		t.Fatalf("list %q must no longer show the rule", out)
@@ -101,14 +101,14 @@ func TestApproveRulesListsOneSession(t *testing.T) {
 	if _, err := st.AddSessionApprovalRule("s1", "allow Read(*)"); err != nil {
 		t.Fatalf("AddSessionApprovalRule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "--session", "s1"}))
+	out, err := dispatchText(reg, context.Background(), []string{"approve", "rules", "--session", "s1"})
 	if err != nil {
 		t.Fatalf("approve rules --session s1: %v", err)
 	}
 	if !strings.Contains(out, "allow Read(*)") {
 		t.Fatalf("out = %q, want the rule of s1", out)
 	}
-	positional, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "s1"}))
+	positional, err := dispatchText(reg, context.Background(), []string{"approve", "rules", "s1"})
 	if err != nil || positional != out {
 		t.Fatalf("approve rules s1 = %q, %v, want the same listing as --session s1", positional, err)
 	}
@@ -191,7 +191,7 @@ func TestApproveEmptyJSONIsAnEmptyList(t *testing.T) {
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	for _, argv := range [][]string{{"approve", "rules", "--json"}, {"approve", "list", "--json"}} {
-		out, err := cli.Plain(reg.Dispatch(context.Background(), argv))
+		out, err := dispatchText(reg, context.Background(), argv)
 		if err != nil {
 			t.Fatalf("%v: %v", argv, err)
 		}
@@ -214,7 +214,7 @@ func TestApproveListEmpty(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "list"}))
+	out, err := dispatchText(reg, context.Background(), []string{"approve", "list"})
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestApproveAllowSettlesAWaitingRequest(t *testing.T) {
 		}()
 
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", id}))
+		out, err := dispatchText(reg, context.Background(), []string{"approve", "allow", id})
 		if err != nil {
 			t.Fatalf("allow: %v", err)
 		}
@@ -309,7 +309,7 @@ func TestApproveAllowUnknownIDReportsIt(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", "nope"}))
+	out, err := dispatchText(reg, context.Background(), []string{"approve", "allow", "nope"})
 	if err == nil {
 		t.Fatalf("out = %q, want an error: claiming success for a request nobody is waiting on reads as an allowed call", out)
 	}
@@ -335,7 +335,7 @@ func TestApproveModeHooksTheSessionItSets(t *testing.T) {
 	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, hook); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"approve", "mode", "s1", "strict"}))
+	out, err := dispatchText(reg, t.Context(), []string{"approve", "mode", "s1", "strict"})
 	if err != nil || !strings.HasSuffix(out, " (ungated)") {
 		t.Fatalf("approve mode = %q, %v, want the hook warning appended", out, err)
 	}

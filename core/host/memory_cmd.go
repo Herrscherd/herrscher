@@ -109,28 +109,32 @@ func memoryLocateRun(messages *hostMessages, store *state.State) cli.Runner {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-			return cli.Data(locateMemoryNode(cmdCtx, mem, input))
+			return locateMemoryNode(cmdCtx, mem, input)
 		})
 	}
 }
 
-func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts.Input) (string, error) {
+type memoryLocation struct {
+	contracts.Location
+}
+
+func (l memoryLocation) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	if l.Link != "" {
+		return l.Link, nil
+	}
+	return l.File, nil
+}
+
+func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
 	loc, ok := mem.(contracts.Locator)
 	if !ok {
-		return "", errMemoryLocateUnsupported
+		return contracts.Result{}, errMemoryLocateUnsupported
 	}
 	line, err := loc.Locate(ctx, input.Get("key"))
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
-	if input.JSON {
-		b, err := json.Marshal(line)
-		return string(b), err
-	}
-	if line.Link != "" {
-		return line.Link, nil
-	}
-	return line.File, nil
+	return contracts.DataResult(memoryLocation{Location: line}), nil
 }
 
 func memoryForgetRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
@@ -243,10 +247,7 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 		family, contracts.RoleViewer,
 		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-				if input.JSON {
-					return listSkillsJSONFromDisk(cmdCtx, mem, input)
-				}
-				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
+				return skillListingResult(cmdCtx, cliMessages, lang(), mem, input)
 			})
 		}).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
 			Param(skillParamLimit, clitext.CmdParamSkillListLimit, false),
@@ -280,10 +281,35 @@ type skillRow struct {
 	projectable bool
 }
 
-func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg *config.Config, input contracts.Input) (contracts.Result, error) {
-	hits, err := mem.Search(ctx, skillsQuery(noLimit))
+type skillListing struct {
+	rows []skillRow
+	text string
+}
+
+func (l skillListing) MarshalJSON() ([]byte, error) {
+	return jsonRows[skillRow](l.rows).MarshalJSON()
+}
+
+func (l skillListing) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	return l.text, nil
+}
+
+func skillListingResult(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+	rows, err := skillRowsFromDisk(ctx, mem, input)
 	if err != nil {
 		return contracts.Result{}, err
+	}
+	text, err := listSkills(ctx, cliMessages, lang, mem, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(skillListing{rows: rows, text: text}), nil
+}
+
+func skillRowsOf(ctx context.Context, mem contracts.Memory, cfg *config.Config, input contracts.Input) ([]skillRow, error) {
+	hits, err := mem.Search(ctx, skillsQuery(noLimit))
+	if err != nil {
+		return nil, err
 	}
 	learned := make([]skillRow, 0, len(hits))
 	for _, hit := range hits {
@@ -320,7 +346,7 @@ func listSkillsJSON(ctx context.Context, mem contracts.Memory, cfg *config.Confi
 	if limit := limitOf(input.Get(skillParamLimit), defaultListLimit); len(learned) > limit {
 		learned = learned[:limit]
 	}
-	return jsonDataResult(append(learned, others...))
+	return append(learned, others...), nil
 }
 
 func learnedRow(hit contracts.Node) skillRow {
@@ -344,13 +370,13 @@ func learnedRow(hit contracts.Node) skillRow {
 	}
 }
 
-func listSkillsJSONFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+func skillRowsFromDisk(ctx context.Context, mem contracts.Memory, input contracts.Input) ([]skillRow, error) {
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		slog.Default().Warn("skill config unreadable; no skill is offered and no configured root is listed", "err", err)
-		return listSkillsJSON(ctx, mem, nil, input)
+		return skillRowsOf(ctx, mem, nil, input)
 	}
-	return listSkillsJSON(ctx, mem, &cfg, input)
+	return skillRowsOf(ctx, mem, &cfg, input)
 }
 
 func engineRankOf(origin string) int {

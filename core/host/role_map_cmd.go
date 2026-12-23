@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 
@@ -45,7 +44,7 @@ func (f roleFamily) mapRemoveRun(_ context.Context, in contracts.Input) (contrac
 }
 
 func (f roleFamily) mapListRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(listRoleMappings(f.cliMessages, f.lang(), f.store, in.JSON))
+	return contracts.DataResult(roleMappingTable(f.store.RoleMappingTable())), nil
 }
 
 func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
@@ -82,12 +81,9 @@ func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store 
 	return text.Text(clitext.HostRoleMapRemoved, clitext.Params{clitext.ParamGroup: group}), nil
 }
 
-func listRoleMappings(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
-	table := store.RoleMappingTable()
-	if asJSON {
-		body, err := json.Marshal(table)
-		return string(body), err
-	}
+type roleMappingTable map[string]string
+
+func (table roleMappingTable) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(table) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostRoleMapNone, nil), nil
 	}

@@ -80,23 +80,23 @@ type connectionLogGroup struct {
 	Truncated  bool              `json:"truncated"`
 }
 
-func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
+func connectionLogText(ctx context.Context, messages *hostMessages, relay *relayHub, store *state.State, input contracts.Input) (contracts.Result, error) {
 	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	targets, err := connectionLogTargets(ctx, store, input)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	groups, err := readConnectionLogGroups(relay, targets, limit)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	if input.Bool(connGroupParam) {
-		return renderGroupedConnectionLog(input.JSON, cliMessages, lang, groups)
+		return contracts.DataResult(connectionLogGroups(groups)), nil
 	}
-	return renderConnectionLog(input.JSON, cliMessages, lang, groups[0])
+	return contracts.DataResult(connectionLogCalls{group: groups[0]}), nil
 }
 
 func connectionLogTargets(ctx context.Context, store *state.State, input contracts.Input) ([]string, error) {
@@ -153,12 +153,16 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 	return groups, nil
 }
 
-func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
-	if asJSON {
-		body, err := json.Marshal(group.Calls)
-		return string(body), err
-	}
-	return renderConnectionLogText(cliMessages, lang, group), nil
+type connectionLogCalls struct {
+	group connectionLogGroup
+}
+
+func (log connectionLogCalls) MarshalJSON() ([]byte, error) {
+	return json.Marshal(log.group.Calls)
+}
+
+func (log connectionLogCalls) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	return renderConnectionLogText(cliMessages, lang, log.group), nil
 }
 
 func renderConnectionLogText(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
@@ -177,11 +181,9 @@ func withSkippedNote(text string, cliMessages *clitext.Messages, lang i18n.Langu
 	return text + "\n" + note
 }
 
-func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, groups []connectionLogGroup) (string, error) {
-	if asJSON {
-		body, err := json.Marshal(groups)
-		return string(body), err
-	}
+type connectionLogGroups []connectionLogGroup
+
+func (groups connectionLogGroups) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
 		header := replyText(cliMessages, lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
@@ -291,17 +293,19 @@ func optionalConnectionOperand(input contracts.Input) string {
 	return strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
 }
 
-func listConnections(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
+func listConnections(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog) (contracts.Result, error) {
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	rows := connectionRows(sortedConnections(entries), store.SnapshotConnectionMarks())
-	if asJSON {
-		withKeyHints(ctx, store, rows)
-		body, marshalErr := json.Marshal(rows)
-		return string(body), marshalErr
-	}
+	withKeyHints(ctx, store, rows)
+	return contracts.DataResult(connectionListing(rows)), nil
+}
+
+type connectionListing []connectionRow
+
+func (rows connectionListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(rows) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionListEmpty, nil), nil
 	}

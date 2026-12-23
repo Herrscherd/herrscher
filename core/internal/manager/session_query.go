@@ -2,7 +2,6 @@ package manager
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -174,42 +173,46 @@ func sessionJSONRow(store *state.State, session state.Session) sessionJSON {
 	return row
 }
 
-func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionListRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
-	if input.JSON {
-		branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
-		defer cancel()
-		usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
-		defer cancelUsage()
-		rows := make([]sessionJSON, 0, len(sessions))
-		for i := range sessions {
-			session := sessions[i]
-			row := sessionJSONRow(h.st, session)
-			h.attachUsage(usageCtx, &row)
-			h.stampBudget(&row, session)
-			h.stampBranch(branchCtx, &row, session)
-			if h.coord != nil {
-				if view, ok := h.coord.CoordinationView(session.Name); ok {
-					row.Coordination = &coordinationJSON{
-						Role: view.Role, Lead: view.Lead, Reported: view.Reported,
-						Expected: view.Expected, Complete: view.Complete,
-					}
+	return lazyJSONResult(func() []sessionJSON { return h.sessionRows(ctx, sessions) }, h.sessionListText(sessions))
+}
+
+func (h *Handler) sessionRows(ctx context.Context, sessions []state.Session) []sessionJSON {
+	branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+	defer cancel()
+	usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+	defer cancelUsage()
+	rows := make([]sessionJSON, 0, len(sessions))
+	for i := range sessions {
+		session := sessions[i]
+		row := sessionJSONRow(h.st, session)
+		h.attachUsage(usageCtx, &row)
+		h.stampBudget(&row, session)
+		h.stampBranch(branchCtx, &row, session)
+		if h.coord != nil {
+			if view, ok := h.coord.CoordinationView(session.Name); ok {
+				row.Coordination = &coordinationJSON{
+					Role: view.Role, Lead: view.Lead, Reported: view.Reported,
+					Expected: view.Expected, Complete: view.Complete,
 				}
 			}
-			rows = append(rows, row)
 		}
-		b, err := json.Marshal(rows)
-		return contracts.DataResult(string(b)), err
+		rows = append(rows, row)
 	}
+	return rows
+}
+
+func (h *Handler) sessionListText(sessions []state.Session) string {
 	if len(sessions) == 0 {
-		return contracts.DataResult(h.text(clitext.SessionListEmpty, nil)), nil
+		return h.text(clitext.SessionListEmpty, nil)
 	}
 	var out strings.Builder
 	out.WriteString(h.text(clitext.SessionListHeader, nil) + "\n")
 	for i := range sessions {
 		h.writeSessionLine(&out, sessions[i])
 	}
-	return contracts.DataResult(out.String()), nil
+	return out.String()
 }
 
 func (h *Handler) stampBranch(ctx context.Context, row *sessionJSON, session state.Session) {
@@ -236,22 +239,24 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
-	if input.JSON {
+	ids := state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
+	return lazyJSONResult(func() sessionJSON {
 		row := sessionJSONRow(h.st, sess)
 		h.attachUsage(ctx, &row)
-		b, err := json.Marshal(row)
-		return contracts.DataResult(string(b)), err
-	}
-	ids := state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
+		return row
+	}, h.sessionWhoText(name, ids))
+}
+
+func (h *Handler) sessionWhoText(name string, ids []string) string {
 	if len(ids) == 0 {
-		return contracts.DataResult(h.text(clitext.SessionWhoEmpty, nil)), nil
+		return h.text(clitext.SessionWhoEmpty, nil)
 	}
 	var out strings.Builder
 	out.WriteString(h.text(clitext.SessionWhoHeader, clitext.Params{clitext.ParamName: name}) + "\n")
 	for _, id := range ids {
 		fmt.Fprintf(&out, "• <@%s>\n", id)
 	}
-	return contracts.DataResult(out.String()), nil
+	return out.String()
 }
 
 func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -261,24 +266,17 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		if input.JSON {
-			return contracts.DataResult("[]"), nil
-		}
-		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
+		return lazyJSONResult(func() []state.TranscriptEntry { return []state.TranscriptEntry{} }, h.text(clitext.SessionLogEmpty, nil))
 	}
 	entries := transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
-	if input.JSON {
-		if entries == nil {
-			entries = []state.TranscriptEntry{}
-		}
-		b, err := json.Marshal(entries)
-		return contracts.DataResult(string(b)), err
+	if entries == nil {
+		entries = []state.TranscriptEntry{}
 	}
 	rendered := renderShownTranscript(entries, clitext.CallerLanguage(ctx, h.currentLanguage))
 	if rendered == "" {
-		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
+		rendered = h.text(clitext.SessionLogEmpty, nil)
 	}
-	return contracts.DataResult(rendered), nil
+	return jsonAndTextResult(entries, rendered)
 }
 
 func sessionLogLimit(input contracts.Input) int {

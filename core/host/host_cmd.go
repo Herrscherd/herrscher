@@ -69,16 +69,11 @@ func (o *addOutcome) passed(name addStepName) {
 	}
 }
 
-func (o *addOutcome) json() (string, error) {
-	body, err := json.Marshal(o)
-	return string(body), err
-}
-
-func (o *addOutcome) render(cliMessages *clitext.Messages, lang i18n.Language) string {
+func (o addOutcome) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if !o.Registered {
-		return presentedKey(cliMessages, lang, o.Host, o.key)
+		return presentedKey(cliMessages, lang, o.Host, o.key), nil
 	}
-	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", o.Host, o.SSH, o.GOOS, o.GOARCH, o.Version)
+	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", o.Host, o.SSH, o.GOOS, o.GOARCH, o.Version), nil
 }
 
 func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (addOutcome, error) {
@@ -177,19 +172,32 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 	return nil
 }
 
-func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
+type hostListing struct {
+	hosts    []state.Host
+	sessions []int
+}
+
+func snapshotHostListing(store *state.State) hostListing {
 	hosts := store.SnapshotHosts()
 	sort.Slice(hosts, func(i, j int) bool { return hosts[i].Name < hosts[j].Name })
-	if asJSON {
-		body, err := json.Marshal(hosts)
-		return string(body), err
+	sessions := make([]int, len(hosts))
+	for idx := range hosts {
+		sessions[idx] = store.SessionsOn(hosts[idx].Name)
 	}
+	return hostListing{hosts: hosts, sessions: sessions}
+}
+
+func (l hostListing) MarshalJSON() ([]byte, error) {
+	return json.Marshal(l.hosts)
+}
+
+func (l hostListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
 	fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostLocalRow, nil)))
-	for idx := range hosts {
-		host := &hosts[idx]
+	for idx := range l.hosts {
+		host := &l.hosts[idx]
 		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
-		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, store.SessionsOn(host.Name)))
+		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, l.sessions[idx]))
 		fmt.Fprintf(&body, "  %s\n", resourcesText(cliMessages, lang, host.Cores, host.MemoryBytes))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
@@ -222,16 +230,16 @@ func withinRound(ctx context.Context, round time.Duration, step func(context.Con
 	step(ctx)
 }
 
-func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
+func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (hostReport, error) {
 	name := targetHostName(store, input)
 	generation := store.HostGeneration(name)
 	host, ok := store.FindHost(name)
 	if !ok {
-		return "", unknownHost(store, name, "check")
+		return hostReport{}, unknownHost(store, name, "check")
 	}
 	run, err := plan.open(messages, lang, warn, layout, host)
 	if err != nil {
-		return "", err
+		return hostReport{}, err
 	}
 	var version string
 	withinRound(ctx, plan.rounds.version, func(roundCtx context.Context) {
@@ -254,16 +262,16 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHostAt(name, generation, probe.apply)
 	if err != nil {
-		return "", hostLookupError(store, name, "check", err)
+		return hostReport{}, hostLookupError(store, name, "check", err)
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
 	rep.Cores, rep.MemoryBytes, rep.MemoryUsed = host.Cores, host.MemoryBytes, host.MemoryUsedBytes
-	if input.JSON {
-		b, err := json.Marshal(rep)
-		return string(b), err
-	}
-	return formatHostReport(cliMessages, lang(), rep), nil
+	return rep, nil
+}
+
+func (rep hostReport) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	return formatHostReport(cliMessages, lang, rep), nil
 }
 
 func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hostReport) string {

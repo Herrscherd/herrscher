@@ -115,3 +115,17 @@ func TestRetainedKeepsTheFirstOfEachName(t *testing.T) {
 		t.Fatalf("Retained = %v, want %v", got, want)
 	}
 }
+
+func TestDiscoverSkipsUnclosedFrontmatter(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "open")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: open\ndescription: never closed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := Discover([]string{root}); len(got) != 0 {
+		t.Fatalf("unclosed frontmatter must be skipped, got %+v", got)
+	}
+}

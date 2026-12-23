@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -36,7 +35,7 @@ type profileShowJSON struct {
 
 func showProfile(t *testing.T, h *Handler, name string) profileShowJSON {
 	t.Helper()
-	out, err := cli.Plain(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": name}, JSON: true}))
+	out, err := plainJSON(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": name}, JSON: true}))
 	if err != nil {
 		t.Fatalf("show %s: %v", name, err)
 	}
@@ -249,7 +248,7 @@ func TestAgentListJSONCarriesTheProfileFields(t *testing.T) {
 	if err := h.agents.SetDefault("rin"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

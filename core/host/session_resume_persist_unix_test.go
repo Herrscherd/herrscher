@@ -22,7 +22,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", sess.Name))
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 	h.runtime = layout
 	return h, st
 }

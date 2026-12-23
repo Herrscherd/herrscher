@@ -109,7 +109,8 @@ type handoffBrief func(ctx context.Context, source string) (string, error)
 func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) handoffBrief {
 	return func(ctx context.Context, source string) (string, error) {
 		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefWait.String()}}
-		return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
+		outcome, err := runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
+		return outcome.text, err
 	}
 }
 
@@ -134,9 +135,9 @@ func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Me
 			return session.Account
 		},
 		brief: brief,
-		create: func(ctx context.Context, in contracts.Input) (string, error) {
-			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, in)
-			return cli.Render(sessions.cliMessages, res, err, i18n.English)
+		create: func(ctx context.Context, input contracts.Input) (string, error) {
+			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, input)
+			return cli.Render(sessions.cliMessages, res, err, input.JSON, i18n.English)
 		},
 		send: func(ctx context.Context, target, author, text string) error {
 			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})
@@ -179,7 +180,7 @@ func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) cont
 		ctx, cancel := context.WithTimeout(ctx, handoffLimit)
 		defer cancel()
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(handoffLimit).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(handoffLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
 		Param(paramTo, clitext.CmdParamSessionHandoffTo, false).
 		Param("project", clitext.CmdParamSessionHandoffProject, false).
@@ -301,7 +302,7 @@ func handoffAccount(input contracts.Input, inherited string) string {
 
 func isAccountRefusal(err error) bool {
 	return errors.Is(err, accounts.ErrNotFound) || errors.Is(err, manager.ErrAccountVendor) ||
-		errors.Is(err, manager.ErrAccountHost) || errors.Is(err, manager.ErrAccountRemote)
+		errors.Is(err, manager.ErrAccountRemote)
 }
 
 func inheritedAccountError(messages *hostMessages, input contracts.Input, source, account string, err error) error {

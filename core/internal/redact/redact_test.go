@@ -2,6 +2,7 @@ package redact
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -284,5 +285,65 @@ func TestOutputDoesNotReadABearerTokenAcrossALineBreak(t *testing.T) {
 	out := Output([]byte("Bearer\nabc.def-ghi"))
 	if out != "Bearer\nabc.def-ghi" {
 		t.Fatalf("Output = %q, want the token on the next line left alone", out)
+	}
+}
+
+func TestCredentialsReturnOnlyTheCredentialWithItsClass(t *testing.T) {
+	token := "xo" + "xb-1234567890abcdefghij"
+	got := Credentials([]byte("password=hunter2 and " + token + " and https://alice:s3cr3t@forge.test/x"))
+	want := []Credential{
+		{Class: URLUserinfo, Value: "alice:s3cr3t"},
+		{Class: KeyedValue, Value: "hunter2"},
+		{Class: ShapedToken, Value: token},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Credentials() = %+v, want %+v", got, want)
+	}
+}
+
+func TestCredentialsReadQuotedValuesWithoutTheirQuotes(t *testing.T) {
+	cases := map[string]string{
+		`export DB_PASSWORD="S3cr3t value" && run`: "S3cr3t value",
+		`token='abc123def456'`:                     "abc123def456",
+		`api_key="unclosed value`:                  "unclosed value",
+	}
+	for in, want := range cases {
+		got := Credentials([]byte(in))
+		if len(got) != 1 || got[0].Value != want {
+			t.Fatalf("Credentials(%q) = %+v, want the value %q alone", in, got, want)
+		}
+	}
+}
+
+func TestCredentialsReadFieldsThatMaskLeavesReadable(t *testing.T) {
+	cases := map[string]string{
+		`password: S3cr3tValue`:       "S3cr3tValue",
+		`{"api_key": "abc def", "x"}`: "abc def",
+	}
+	for in, want := range cases {
+		got := Credentials([]byte(in))
+		if len(got) != 1 || got[0] != (Credential{Value: want, Class: FieldValue}) {
+			t.Fatalf("Credentials(%q) = %+v, want the field value %q alone", in, got, want)
+		}
+		if masked := Output([]byte(in)); masked != in {
+			t.Fatalf("Output(%q) = %q, want it unchanged", in, masked)
+		}
+	}
+}
+
+func TestOutputMasksQuotedValuesAndKeepsTheRestReadable(t *testing.T) {
+	cases := map[string]string{
+		`export DB_PASSWORD="S3cr3t" && run tests`: `export DB_PASSWORD=REDACTED && run tests`,
+		`export DB_PASSWORD='S3cr3t' ; next`:       `export DB_PASSWORD=REDACTED ; next`,
+		`token="S3cr3t value" failed here`:         `token=REDACTED failed here`,
+		`x-api-key: HDR123 refused`:                `x-api-key: REDACTED refused`,
+		`x-api-key: $(printf S3cr3t) refused`:      `x-api-key: REDACTED refused`,
+		`token=$(printf S3cr3t) failed`:            `token=REDACTED failed`,
+		`token={{ .Token }} failed`:                `token=REDACTED failed`,
+	}
+	for in, want := range cases {
+		if got := Output([]byte(in)); got != want {
+			t.Fatalf("Output(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

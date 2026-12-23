@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -126,7 +125,7 @@ func TestClosedAgentsOmittedWhenNoSubagentClosed(t *testing.T) {
 
 func listJSON(t *testing.T, h *Handler) string {
 	t.Helper()
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}

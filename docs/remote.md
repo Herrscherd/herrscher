@@ -230,6 +230,41 @@ Limits:
 - The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another
   account, and refuse to run against the account that runs them.
 
+## Changing the account of a remote session
+
+A session on an SSH placement changes account with the same command as a local one. The daemon
+asks the remote herrscher to resolve the profile in its own account store, so no account identifier
+or secret crosses the network. The steps, in order:
+
+- Check: the remote herrscher checks that the profile exists under the backend, within 30 seconds. An
+  absent profile is refused with the account name and the remote side named, and the session is unchanged.
+- Carry: the daemon generates the token of the copy itself and sends it with the conversation token. The
+  remote herrscher copies the conversation up to its current position under that token, and answers with
+  the token it used. It refuses to overwrite a transcript that already has the token, and an answer that
+  does not repeat the requested token is refused before anything is recorded. The carry is bounded to 2
+  minutes. A conversation without any message yet makes no copy, and its token is cleared.
+- Record: the daemon records the new account and token only if the session still has the host, the
+  account and the resume token it had when the change started. Otherwise nothing is recorded and the copy
+  is discarded.
+- Undo: when the carry fails, including when its reply is lost (a timeout or a dropped connection), the
+  daemon asks the remote herrscher to discard the copy under the token it sent, within 30 seconds. The undo
+  runs even when the command was cancelled. When recording fails, the copy is discarded the same way.
+- An unreachable host or a missing remote herrscher is reported as a failure of the other machine, and
+  the session stays on its account. An older remote herrscher that does not know the carry step is
+  reported the same way: no dedicated message for it.
+- A conversation the remote backend cannot read is refused with the same message as on a local host.
+- The remote step is named in the error, but the raw stderr of the remote command goes to the daemon log
+  only. The short remote commands of an account change send keepalives every 15 seconds and drop after
+  three missed ones; the long-lived bridge connection of a session sends none.
+- A session in the middle of a turn is refused, as on a local host.
+- The remote directory of a session is its worktree. After a move the run directory follows the worktree,
+  and the account steps and the remote bridge work in that directory. A session with no run directory is
+  refused before ssh runs, since its bridge has no folder to start in.
+
+The remote backend resolves the profile in the environment of the remote herrscher, so the backend
+binary sees the same profile variables as a local launch. A gRPC remote backend (`HERRSCHER_REMOTE`)
+still refuses an account, since its accounts cannot travel to it.
+
 ## Trust model of remote sessions
 
 A session on a remote backend is a runner over there, and the daemon keeps every
@@ -244,7 +279,7 @@ decision. What crosses the network and what stays here:
   answer an approval for any session. The local outbox path is dropped from the
   prompt, because it names a directory of this machine. A gateway model and an
   account are refused on a remote backend, since they resolve in this daemon's
-  store.
+  store. An SSH placement is the exception for accounts: see [Changing the account of a remote session](#changing-the-account-of-a-remote-session).
 - **Who decides an approval:** the daemon, always. The remote backend asks through
   the approval stream the turn carries, and the answer is the daemon's desk
   decision for that session. A turn that reaches the remote backend without an

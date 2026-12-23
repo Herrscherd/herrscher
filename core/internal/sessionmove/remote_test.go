@@ -92,11 +92,22 @@ printf '%s\n' '{"branch":"main","head":"h","snapshot":"s","index":"i","digest":"
 	}
 }
 
-func TestRemoteCaptureReportsTheRemoteFailure(t *testing.T) {
+func TestRemoteCaptureKeepsRawStderrOutOfItsError(t *testing.T) {
 	bin, _ := fakeHerrscher(t, "echo 'not a worktree' >&2\nexit 3")
 	_, err := localRemote(bin).Capture(context.Background(), io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "remote capture: not a worktree") {
-		t.Fatalf("err = %v, want the remote message", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "remote capture: ") {
+		t.Fatalf("err = %v, want the operation named", err)
+	}
+	if strings.Contains(err.Error(), "not a worktree") {
+		t.Fatalf("err = %v, the raw remote stderr must stay out of the error", err)
+	}
+}
+
+func TestRemoteCaptureKeepsAKnownFaultMessage(t *testing.T) {
+	bin, _ := fakeHerrscher(t, "echo 'herrscher-move-fault: not-worktree' >&2\nexit 3")
+	_, err := localRemote(bin).Capture(context.Background(), io.Discard)
+	if !errors.Is(err, ErrNotWorktree) {
+		t.Fatalf("err = %v, want ErrNotWorktree", err)
 	}
 }
 
@@ -136,8 +147,12 @@ func TestRemoteTranscriptCloseReportsAFailedStream(t *testing.T) {
 	if _, readErr := io.ReadAll(reader); readErr != nil {
 		t.Fatalf("read the transcript: %v", readErr)
 	}
-	if err := reader.Close(); err == nil || !strings.Contains(err.Error(), "no transcript") {
-		t.Fatalf("Close = %v, want the remote message", err)
+	err = reader.Close()
+	if err == nil || !strings.HasPrefix(err.Error(), "remote transcript: ") {
+		t.Fatalf("Close = %v, want the failed step named", err)
+	}
+	if strings.Contains(err.Error(), "no transcript") {
+		t.Fatalf("Close = %v, the raw remote stderr must stay out of the error", err)
 	}
 }
 

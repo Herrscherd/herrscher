@@ -16,16 +16,17 @@ type prUnrecordedView struct {
 }
 
 type prRecordedView struct {
-	Recorded     bool   `json:"recorded"`
-	Number       int    `json:"number"`
-	URL          string `json:"url"`
-	State        string `json:"state"`
-	Draft        bool   `json:"draft"`
-	Merge        string `json:"merge"`
-	Checks       string `json:"checks"`
-	HeadSHA      string `json:"headSha"`
-	Revision     string `json:"revision"`
-	LatestReview string `json:"latestReview"`
+	Recorded     bool          `json:"recorded"`
+	Number       int           `json:"number"`
+	URL          string        `json:"url"`
+	State        string        `json:"state"`
+	Draft        bool          `json:"draft"`
+	Merge        string        `json:"merge"`
+	Checks       string        `json:"checks"`
+	HeadSHA      string        `json:"headSha"`
+	Revision     string        `json:"revision"`
+	LatestReview string        `json:"latestReview"`
+	Review       *prReviewView `json:"review,omitempty"`
 }
 
 func (p sessionPRs) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -42,35 +43,32 @@ func (p sessionPRs) readShow(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, err
 	}
 	language := namedSessionLanguage(p.store, name, p.lang())
-	record := sess.PullRequestRecord()
+	record := p.recordOf(sess)
 	if record.Number == 0 {
-		return p.showUnrecorded(language, name, input.JSON)
+		return p.showUnrecorded(language, name)
 	}
-	if err := p.admitSession(ctx, language, name, sess, contracts.EffectRead); err != nil {
-		return contracts.Result{}, err
+	if admitErr := p.admitSession(ctx, language, name, sess, contracts.EffectRead); admitErr != nil {
+		return contracts.Result{}, admitErr
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(recordedView(record)))
-	}
-	return p.showRecordedText(language, record)
+	return cli.Rendered(recordedView(record), func(*clitext.Messages, i18n.Language) (string, error) {
+		return p.showRecordedText(language, record)
+	}), nil
 }
 
-func (p sessionPRs) showUnrecorded(language i18n.Language, name string, asJSON bool) (contracts.Result, error) {
-	if asJSON {
-		return cli.Data(marshalJSON(prUnrecordedView{Recorded: false}))
-	}
-	text, err := p.messages.Text(language, clitext.SessionPRNoneRecorded, clitext.Params{clitext.ParamName: escapeLine(name)})
-	return cli.Data(text, err)
+func (p sessionPRs) showUnrecorded(language i18n.Language, name string) (contracts.Result, error) {
+	return cli.Rendered(prUnrecordedView{Recorded: false}, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return messages.Text(language, clitext.SessionPRNoneRecorded, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}), nil
 }
 
-func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRequestRecord) (contracts.Result, error) {
+func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRequestRecord) (string, error) {
 	stateText, err := p.stateWord(language, record.State)
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
 	mergeText, err := p.mergeWord(language, record.Merge)
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
 	text, err := p.messages.Text(language, clitext.SessionPRShow, clitext.Params{
 		clitext.ParamNumber: record.Number,
@@ -78,7 +76,17 @@ func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRe
 		clitext.ParamMerge:  mergeText,
 		clitext.ParamURL:    escapeLine(record.URL),
 	})
-	return cli.Data(text, err)
+	if err != nil {
+		return "", err
+	}
+	review, err := p.reviewText(language, record.Review, record.HeadSHA)
+	if err != nil {
+		return "", err
+	}
+	if review != "" {
+		text += "\n" + review
+	}
+	return text, nil
 }
 
 func recordedView(record state.PullRequestRecord) prRecordedView {
@@ -93,5 +101,6 @@ func recordedView(record state.PullRequestRecord) prRecordedView {
 		HeadSHA:      record.HeadSHA,
 		Revision:     string(record.Revision),
 		LatestReview: string(record.LatestReview),
+		Review:       reviewViewOf(record.Review, record.HeadSHA),
 	}
 }

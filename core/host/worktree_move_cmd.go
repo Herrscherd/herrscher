@@ -7,7 +7,10 @@ import (
 	"os"
 	"strconv"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -19,33 +22,52 @@ var (
 	errMoveManifest    = localized.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
 )
 
-func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts worktreeFlags) error {
-	if opts.repo == "" || opts.worktreePath == "" {
-		return &worktreeFlagsError{Sub: opts.sub}
+func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, messages *hostMessages, input contracts.Input) error {
+	step := sessionmove.Op(input.Get(worktreeParamOp))
+	repo := input.Get(worktreeParamRepo)
+	instance := input.Get(worktreeParamInstance)
+	worktreePath := input.Get(worktreeParamWorktree)
+	if step != sessionmove.OpAccount && (repo == "" || worktreePath == "") {
+		return &worktreeFlagsError{Sub: worktreeSubMove}
 	}
-	if !instanceid.Validate(opts.instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(opts.instance)})
+	if !instanceid.Validate(instance) {
+		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
 		return &worktreeInstanceError{text: text}
 	}
-	if !worktree.OwnsSessionPath(opts.repo, opts.instance, opts.worktreePath) {
+	if step != sessionmove.OpAccount && !worktree.OwnsSessionPath(repo, instance, worktreePath) {
 		return errMoveForeignPath
-	}
-	want, err := decodeMoveManifest(opts.manifest)
-	if err != nil {
-		return err
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	return sessionmove.Serve(ctx, sessionmove.Request{
-		Op:      sessionmove.Op(opts.op),
-		Dir:     opts.worktreePath,
+	req, err := worktreeMoveRequest(messages, input, home)
+	if err != nil {
+		return err
+	}
+	return sessionmove.Serve(ctx, req, os.Stdin, os.Stdout, os.Stderr)
+}
+
+func worktreeMoveRequest(messages *hostMessages, input contracts.Input, home string) (sessionmove.Request, error) {
+	want, err := decodeMoveManifest(input.Get(worktreeParamManifest))
+	if err != nil {
+		return sessionmove.Request{}, err
+	}
+	backend := input.Get(worktreeParamBackend)
+	return sessionmove.Request{
+		Op:      sessionmove.Op(input.Get(worktreeParamOp)),
+		Dir:     input.Get(worktreeParamWorktree),
 		Home:    home,
-		Backend: opts.backend,
-		Token:   opts.token,
+		Backend: backend,
+		Token:   input.Get(worktreeParamToken),
 		Want:    want,
-	}, os.Stdin, os.Stdout, os.Stderr)
+		Profile: input.Get(worktreeParamProfile),
+		Target:  input.Get(worktreeParamTarget),
+		Copy:    input.Get(worktreeParamCopy),
+		Stores: func(profile string) (conversation.Store, error) {
+			return conversationStoreOf(messages, backend, profile)
+		},
+	}, nil
 }
 
 func decodeMoveManifest(raw string) (sessionmove.Manifest, error) {

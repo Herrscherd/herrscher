@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/internal/filelock"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
@@ -104,6 +105,25 @@ func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testin
 	}
 	if _, err := os.Stat(scratch); err != nil {
 		t.Fatalf("the scratch directory is missing: %v", err)
+	}
+}
+
+func TestMakeScratchStopsWaitingForItsLockWhenTheContextEnds(t *testing.T) {
+	root := openRootAt(t, t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, _, err := makeScratch(ctx, root, "state", "job-", scratchSeams{
+		beforeLock: func(name string) {
+			release, lockErr := filelock.AcquireIn(context.Background(), root, filepath.Join("state", name, scratchLock))
+			if lockErr != nil {
+				t.Fatal(lockErr)
+			}
+			t.Cleanup(release)
+			cancel()
+		},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("makeScratch = %v, want it to stop with the context", err)
 	}
 }
 

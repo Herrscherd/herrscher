@@ -29,7 +29,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = layout
 	err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"})

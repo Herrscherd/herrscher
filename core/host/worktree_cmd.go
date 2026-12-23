@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"os"
 	"strconv"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
@@ -29,21 +31,23 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if len(args) == 0 {
 		return errWorktreeSubcommand
 	}
-	flags, err := parseWorktreeFlags(args[0], args[1:])
+	sub := args[0]
+	input, err := parseWorktree(cliMessages, sub, args[1:])
 	if err != nil {
 		return err
 	}
-	if flags.sub == worktreeSubMove {
-		return runWorktreeMove(ctx, cliMessages, flags)
+	if sub == worktreeSubMove {
+		return runWorktreeMove(ctx, cliMessages, hostMessages.owner, input)
 	}
-	if flags.sub != worktreeSubMaterialize && (flags.repo == "" || flags.name == "") {
-		return &worktreeFlagsError{Sub: flags.sub}
+	if sub != worktreeSubMaterialize && (input.Get(worktreeParamRepo) == "" || input.Get(paramName) == "") {
+		return &worktreeFlagsError{Sub: sub}
 	}
-	if namespacedWorktreeSub(flags.sub) && !instanceid.Validate(flags.instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(flags.instance)})
+	instance := input.Get(worktreeParamInstance)
+	if namespacedWorktreeSub(sub) && !instanceid.Validate(instance) {
+		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
 		return &worktreeInstanceError{text: text}
 	}
-	return runWorktreeSub(ctx, cliMessages, hostMessages, flags)
+	return runWorktreeSub(ctx, cliMessages, hostMessages, sub, input)
 }
 
 const (
@@ -54,86 +58,103 @@ const (
 	worktreeSubMaterialize = "materialize"
 )
 
+const (
+	worktreeParamRepo     = "repo"
+	worktreeParamInstance = "instance"
+	worktreeParamBase     = "base"
+	worktreeParamForce    = "force"
+	worktreeParamWorktree = "worktree"
+	worktreeParamOp       = "op"
+	worktreeParamBackend  = "backend"
+	worktreeParamToken    = "token"
+	worktreeParamManifest = "manifest"
+	worktreeParamProfile  = "profile"
+	worktreeParamTarget   = "target"
+	worktreeParamCopy     = "copy"
+	worktreeParamMCP      = "mcp"
+)
+
+type worktreeDeclaration struct {
+	values []string
+	flags  []string
+}
+
+func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
+	switch sub {
+	case worktreeSubCreate:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}}, true
+	case worktreeSubPreExisting:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}}, true
+	case worktreeSubRemove:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}}, true
+	case worktreeSubMove:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest, worktreeParamProfile, worktreeParamTarget, worktreeParamCopy}}, true
+	case worktreeSubMaterialize:
+		return worktreeDeclaration{values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}}, true
+	}
+	return worktreeDeclaration{}, false
+}
+
 func namespacedWorktreeSub(sub string) bool {
 	return sub == worktreeSubCreate || sub == worktreeSubPreExisting || sub == worktreeSubRemove
 }
 
-type worktreeFlags struct {
-	sub          string
-	repo         string
-	name         string
-	instance     string
-	base         string
-	force        bool
-	worktreePath string
-	op           string
-	backend      string
-	token        string
-	manifest     string
-	mcp          bool
-}
-
-func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
-	flags := flag.NewFlagSet("worktree "+sub, flag.ContinueOnError)
-	repo := flags.String("repo", "", "repository root")
-	name := flags.String(paramName, "", "logical session name")
-	instance := flags.String("instance", "", "daemon instance id (namespaces the layout)")
-	base := flags.String("base", "", "ref the new branch starts at (create only)")
-	force := flags.Bool("force", false, "remove even with local changes (remove only)")
-	worktreePath := flags.String("worktree", "", "worktree to extract into (materialize only), or the session worktree to move")
-	step := flags.String("op", "", "session move step (move only)")
-	backend := flags.String("backend", "", "backend the conversation of the session belongs to (move only)")
-	token := flags.String("token", "", "conversation token of the session (move only)")
-	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
-	mcp := flags.Bool("mcp", false, "regenerate the provider files of the MCP servers read as JSON on stdin (materialize only)")
-	if err := flags.Parse(rest); err != nil {
-		return worktreeFlags{}, err
+func worktreeLeaf(sub string, declaration worktreeDeclaration) (contracts.LeafNode, error) {
+	name, err := contracts.ParseName(sub)
+	if err != nil {
+		return contracts.LeafNode{}, err
 	}
-	return worktreeFlags{
-		sub:          sub,
-		repo:         *repo,
-		name:         *name,
-		instance:     *instance,
-		base:         *base,
-		force:        *force,
-		worktreePath: *worktreePath,
-		op:           *step,
-		backend:      *backend,
-		token:        *token,
-		manifest:     *manifest,
-		mcp:          *mcp,
-	}, nil
+	node := contracts.Leaf(name, contracts.EffectAdmin, parseOnlyRun).Role(contracts.RoleOperator)
+	for _, param := range declaration.values {
+		node = node.ValueParam(param, "", false)
+	}
+	for _, param := range declaration.flags {
+		node = node.Param(param, "", false)
+	}
+	return node, nil
 }
 
-func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, file worktreeFlags) error {
-	worktrees := worktree.NewWorktreer(cliMessages, file.instance)
-	switch file.sub {
+func parseWorktree(messages *clitext.Messages, sub string, args []string) (contracts.Input, error) {
+	declaration, ok := worktreeDeclarationOf(sub)
+	if !ok {
+		return contracts.Input{}, &unknownWorktreeSubcommandError{Sub: sub}
+	}
+	node, err := worktreeLeaf(sub, declaration)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	return parseFamilyLeaf(messages, nsWorktree, sub, node, cli.BareSwitches(args, declaration.flags...))
+}
+
+func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, sub string, input contracts.Input) error {
+	worktrees := worktree.NewWorktreer(cliMessages, input.Get(worktreeParamInstance))
+	switch sub {
 	case worktreeSubCreate:
-		return createWorktree(ctx, worktrees, file)
+		return createWorktree(ctx, worktrees, input)
 	case worktreeSubPreExisting:
-		return emitJSON(map[string]bool{"preExisting": worktrees.PreExisting(ctx, file.repo, file.name)})
+		return emitJSON(map[string]bool{"preExisting": worktrees.PreExisting(ctx, input.Get(worktreeParamRepo), input.Get(paramName))})
 	case worktreeSubRemove:
-		return removeWorktree(ctx, worktrees, file)
+		return removeWorktree(ctx, worktrees, input)
 	case worktreeSubMaterialize:
-		if file.mcp {
-			return provisionWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
+		if input.Bool(worktreeParamMCP) {
+			return provisionWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), input.Get(worktreeParamWorktree), os.Stdin)
 		}
-		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
+		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), input.Get(worktreeParamWorktree), os.Stdin)
 	default:
-		return &unknownWorktreeSubcommandError{Sub: file.sub}
+		return &unknownWorktreeSubcommandError{Sub: sub}
 	}
 }
 
-func createWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags) error {
-	checkout, err := wt.Checkout(ctx, f.repo, f.name, f.base)
+func createWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {
+	checkout, err := wt.Checkout(ctx, input.Get(worktreeParamRepo), input.Get(paramName), input.Get(worktreeParamBase))
 	if err != nil {
 		return err
 	}
 	return emitJSON(map[string]string{"path": checkout.Path, "base": checkout.Base})
 }
 
-func removeWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags) error {
-	if err := wt.Remove(ctx, f.repo, f.name, f.force); err != nil {
+func removeWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {
+	if err := wt.Remove(ctx, input.Get(worktreeParamRepo), input.Get(paramName), input.Bool(worktreeParamForce)); err != nil {
 		return err
 	}
 	return emitJSON(map[string]bool{"removed": true})

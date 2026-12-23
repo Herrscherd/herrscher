@@ -38,8 +38,8 @@ func inboxState(t *testing.T) *state.State {
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
 		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "shan-bot"},
 	}
-	for name, record := range records {
-		if err := st.RecordPullRequest(name, record); err != nil {
+	for name := range records {
+		if err := st.RecordPullRequest(name, records[name]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -93,7 +93,7 @@ func TestPRInboxHidesAnotherPersonsSessionsFromAMember(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestPRInboxShowsEverySessionToTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	for _, session := range []string{"alpha", "beta"} {
 		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: time.Now(), deadline: time.Now().Add(time.Hour)}
 	}
-	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveListRun(st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
 		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)
@@ -152,7 +152,7 @@ func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context
 	if err != nil {
 		t.Fatalf("approve list: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
@@ -220,7 +220,7 @@ func TestPRInboxHidesSessionsOutsideTheCallersLineage(t *testing.T) {
 		t.Fatalf("inbox: %v", err)
 	}
 	var rows []inboxRow
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -256,6 +256,12 @@ func TestAwaitsUserFollowsAnApprovalAcrossAPush(t *testing.T) {
 	}
 }
 
+func reviewedRecord(record state.PullRequestRecord, commit string, reviewState state.AgentReviewState) state.PullRequestRecord {
+	record.HeadSHA = verdictRecordedHead
+	record.Review = &state.AgentReview{Commit: commit, State: reviewState}
+	return record
+}
+
 func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
 	approvedAt := reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved))
@@ -281,6 +287,9 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 		{"a stale approval does not make it ready", ready, reviewersAt("r1", state.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}), false},
 		{"unknown reviewers do not make it ready", ready, state.PullRequestReviewers{Revision: "r1"}, false},
 		{"reviewers read on another revision do not make it ready", ready, reviewersAt("r0"), false},
+		{"a review running on the head does not wait for the user", reviewedRecord(ready, verdictRecordedHead, state.AgentReviewRunning), approvedAt, false},
+		{"a changes verdict on the head hands it back to the agent", reviewedRecord(ready, verdictRecordedHead, state.AgentReviewChanges), approvedAt, false},
+		{"a review of an older head does not hold the pull request", reviewedRecord(ready, "older", state.AgentReviewRunning), approvedAt, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

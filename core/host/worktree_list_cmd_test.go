@@ -75,7 +75,7 @@ func listWorktreesOutput(t *testing.T, reg *cli.Registry) []listedWorktree {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, true)
 	if err != nil {
 		t.Fatal(err)
 	}

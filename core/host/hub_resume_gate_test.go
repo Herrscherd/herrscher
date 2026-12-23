@@ -38,6 +38,8 @@ func (f *resumeHosts) Ready(context.Context, string) (*state.HostSlot, error) {
 	return nil, errResumeReady
 }
 
+func (f *resumeHosts) CheckAccount(context.Context, string, string, string) error { return nil }
+
 func (f *resumeHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
 	return f.Ready(ctx, name)
 }
@@ -57,6 +59,8 @@ func (stallHosts) Ready(ctx context.Context, _ string) (*state.HostSlot, error) 
 	}
 }
 
+func (s stallHosts) CheckAccount(context.Context, string, string, string) error { return nil }
+
 func (s stallHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
 	return s.Ready(ctx, name)
 }
@@ -66,7 +70,7 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 	hosts := &resumeHosts{allowed: "app"}
 	h.hosts = hosts
 	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
@@ -86,7 +90,7 @@ func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs, withLifetime(lifetime))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites, withLifetime(lifetime))
 	h.hosts = stallHosts{}
 	stop()
 	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {

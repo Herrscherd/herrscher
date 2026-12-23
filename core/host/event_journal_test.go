@@ -566,7 +566,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		}
 	}
 	mountSessionSettingsForTest(t, reg, st, hdl)
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	events := newJournaledEventSocket(h.eventJournal())
@@ -625,7 +625,7 @@ func TestSessionWatchVerb(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		data, isText := res.Data().(string)
+		data, isText := renderedOK(res, true)
 		if !isText {
 			t.Fatalf("session watch data = %T, want JSON text", res.Data())
 		}

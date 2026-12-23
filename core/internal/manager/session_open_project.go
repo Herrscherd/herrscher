@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -49,10 +50,7 @@ func (h *Handler) sessionOpenProjectRun(ctx context.Context, input contracts.Inp
 	}
 	h.redeliverConversation(ctx, req.name)
 	h.announceProject(req.name, req.project)
-	if input.JSON {
-		return jsonResult(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo})
-	}
-	return contracts.DataResult(h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project})), nil
+	return cli.Rendered(sessionProjectView{Session: req.name, Project: req.project, Repo: req.repo}, staticText(h.text(clitext.SessionProjectOpened, clitext.Params{clitext.ParamName: req.name, clitext.ParamProject: req.project}))), nil
 }
 
 func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (openProjectRequest, error) {
@@ -154,6 +152,11 @@ func (h *Handler) attachSession(name, project, repo string, space workspace, act
 }
 
 func (h *Handler) restartAttached(ctx context.Context, sess state.Session) error {
+	release, startErr := h.claimStart(sess.Name)
+	if startErr != nil {
+		return startErr
+	}
+	defer release()
 	if err := h.prepareSwitched(ctx, sess); err != nil {
 		return err
 	}

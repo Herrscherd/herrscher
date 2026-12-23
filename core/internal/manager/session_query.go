@@ -2,7 +2,6 @@ package manager
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -10,6 +9,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -178,41 +179,58 @@ func sessionJSONRow(store *state.State, session state.Session) sessionJSON {
 
 func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
+	rows := h.sessionBaseRows(sessions)
 	if input.JSON {
-		branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
-		defer cancel()
-		usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
-		defer cancelUsage()
-		rows := make([]sessionJSON, 0, len(sessions))
-		for i := range sessions {
-			session := sessions[i]
-			row := sessionJSONRow(h.st, session)
-			h.attachUsage(usageCtx, &row)
-			h.stampBudget(&row, session)
-			h.stampBranch(branchCtx, &row, session)
-			h.stampTurn(&row, session.Name)
-			if h.coord != nil {
-				if view, ok := h.coord.CoordinationView(session.Name); ok {
-					row.Coordination = &coordinationJSON{
-						Role: view.Role, Lead: view.Lead, Reported: view.Reported,
-						Expected: view.Expected, Complete: view.Complete,
-					}
-				}
-			}
-			rows = append(rows, row)
-		}
-		b, err := json.Marshal(rows)
-		return contracts.DataResult(string(b)), err
+		h.enrichSessionRows(ctx, sessions, rows)
 	}
+	return cli.Rendered(cli.Rows(rows), staticText(h.sessionListText(sessions))), nil
+}
+
+func (h *Handler) sessionBaseRows(sessions []state.Session) []sessionJSON {
+	rows := make([]sessionJSON, 0, len(sessions))
+	for i := range sessions {
+		rows = append(rows, sessionJSONRow(h.st, sessions[i]))
+	}
+	return rows
+}
+
+func (h *Handler) enrichSessionRows(ctx context.Context, sessions []state.Session, rows []sessionJSON) {
+	branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+	defer cancel()
+	usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+	defer cancelUsage()
+	for idx := range rows {
+		session := sessions[idx]
+		h.attachUsage(usageCtx, &rows[idx])
+		h.stampBudget(&rows[idx], session)
+		h.stampBranch(branchCtx, &rows[idx], session)
+		h.stampTurn(&rows[idx], session.Name)
+		h.stampCoordination(&rows[idx], session.Name)
+	}
+}
+
+func (h *Handler) stampCoordination(row *sessionJSON, name string) {
+	if h.coord == nil {
+		return
+	}
+	if view, ok := h.coord.CoordinationView(name); ok {
+		row.Coordination = &coordinationJSON{
+			Role: view.Role, Lead: view.Lead, Reported: view.Reported,
+			Expected: view.Expected, Complete: view.Complete,
+		}
+	}
+}
+
+func (h *Handler) sessionListText(sessions []state.Session) string {
 	if len(sessions) == 0 {
-		return contracts.DataResult(h.text(clitext.SessionListEmpty, nil)), nil
+		return h.text(clitext.SessionListEmpty, nil)
 	}
 	var out strings.Builder
 	out.WriteString(h.text(clitext.SessionListHeader, nil) + "\n")
 	for i := range sessions {
 		h.writeSessionLine(&out, sessions[i])
 	}
-	return contracts.DataResult(out.String()), nil
+	return out.String()
 }
 
 func (h *Handler) stampTurn(row *sessionJSON, name string) {
@@ -248,23 +266,27 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
+	row := sessionJSONRow(h.st, sess)
+	var ids []string
 	if input.JSON {
-		row := sessionJSONRow(h.st, sess)
 		h.attachUsage(ctx, &row)
 		h.stampTurn(&row, sess.Name)
-		b, err := json.Marshal(row)
-		return contracts.DataResult(string(b)), err
+	} else {
+		ids = state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
 	}
-	ids := state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
+	return cli.Rendered(row, staticText(h.sessionWhoText(name, ids))), nil
+}
+
+func (h *Handler) sessionWhoText(name string, ids []string) string {
 	if len(ids) == 0 {
-		return contracts.DataResult(h.text(clitext.SessionWhoEmpty, nil)), nil
+		return h.text(clitext.SessionWhoEmpty, nil)
 	}
 	var out strings.Builder
 	out.WriteString(h.text(clitext.SessionWhoHeader, clitext.Params{clitext.ParamName: name}) + "\n")
 	for _, id := range ids {
 		fmt.Fprintf(&out, "• <@%s>\n", id)
 	}
-	return contracts.DataResult(out.String()), nil
+	return out.String()
 }
 
 func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -274,24 +296,17 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		if input.JSON {
-			return contracts.DataResult("[]"), nil
-		}
-		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
+		return cli.Rendered([]state.TranscriptEntry{}, staticText(h.text(clitext.SessionLogEmpty, nil))), nil
 	}
 	entries := transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
-	if input.JSON {
-		if entries == nil {
-			entries = []state.TranscriptEntry{}
-		}
-		b, err := json.Marshal(entries)
-		return contracts.DataResult(string(b)), err
+	if entries == nil {
+		entries = []state.TranscriptEntry{}
 	}
 	rendered := renderShownTranscript(entries, clitext.CallerLanguage(ctx, h.currentLanguage))
 	if rendered == "" {
-		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
+		rendered = h.text(clitext.SessionLogEmpty, nil)
 	}
-	return contracts.DataResult(rendered), nil
+	return cli.Rendered(entries, staticText(rendered)), nil
 }
 
 func sessionLogLimit(input contracts.Input) int {

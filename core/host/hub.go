@@ -46,7 +46,7 @@ type hub struct {
 	sup         *supervisor.Supervisor
 	gws         []Deps
 	connectors  *connectorHost
-	classOf     connectorClassOf
+	asks        askPluginWrites
 	partDir     string
 	reg         *cli.Registry
 	metrics     *metrics.Registry
@@ -141,8 +141,8 @@ func (h *hub) bindSessionState() {
 	}
 }
 
-func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, classOf connectorClassOf, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), classOf: classOf}
+func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, asks askPluginWrites, opts ...hubOption) *hub {
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), asks: asks}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -210,6 +210,10 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 		return contracts.CodeUnexpected
 	}
 	return contracts.CodeSessionLaunchFailed
+}
+
+func (h *hub) WantsJSON(args []string) bool {
+	return h.reg.WantsJSON(args)
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
@@ -281,15 +285,9 @@ func selfFailedCode(how string) contracts.Code {
 }
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
+	ctx = withOneShotSeedRuntime(ctx, h.daemonSeedRuntime)
+	ctx = withForker(ctx, h.forkSession)
 	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
-
-	if isSessionSeedCommand(args) || isSessionHandoffCommand(args) || isSessionCoordinationCommand(args) {
-		return h.reg.Dispatch(withOneShotSeedRuntime(ctx, h.daemonSeedRuntime()), args)
-	}
-
-	if isSessionForkCommand(args) {
-		return h.reg.Dispatch(withForker(ctx, h.forkSession), args)
-	}
 
 	if h.isContributedCommand(args) {
 		return h.reg.Dispatch(ctx, args)
@@ -350,14 +348,6 @@ func (h *hub) isContributedCommand(args []string) bool {
 	return len(args) > 0 && h.contributedKinds[args[0]]
 }
 
-func isSessionSeedCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && args[1] == verbSeed
-}
-
-func isSessionHandoffCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && args[1] == verbHandoff
-}
-
 func (h *hub) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
 	return h.create(ctx, spec, "", "")
 }
@@ -375,7 +365,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 		spec, vendor, model = guestSpec(spec), "", ""
 	}
 	args := createArgs(spec, vendor, model)
-	createPath := []string{nsSession, "create"}
+	createPath := []string{nsSession, verbCreate}
 	res, err := h.reconciling(ctx, h.reg.DeclaredBound(createPath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, createPath, contracts.Input{Args: args})
 	})
@@ -465,7 +455,7 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 	if force {
 		args["force"] = valueTrue
 	}
-	closePath := []string{nsSession, "close"}
+	closePath := []string{nsSession, verbClose}
 	notifyKept := h.sessions.keptTurnsAbandonment(name)
 	result, err := h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})

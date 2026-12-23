@@ -12,10 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
+// Parameter names of the health command, shared by its declaration and the forge source.
 const (
 	forgeRefreshEvery = 5 * time.Minute
 	repoRetryEvery    = time.Minute
-	healthParamOrigin = "repo"
+	HealthParamOrigin = "repo"
 )
 
 type repoProbe func(ctx context.Context, forge contracts.Forge, host contracts.ForgeHost, origin string) (string, *contracts.RepoPermission, error)

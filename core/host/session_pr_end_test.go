@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -235,7 +234,7 @@ func TestSessionEndClosesAndDeletesTheMergedBranches(t *testing.T) {
 	if localHasBranch(t, dir) {
 		t.Fatal("local branch feat still exists after a merged end")
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +263,7 @@ func TestSessionEndKeepsTheRemoteBranchOfAClosedPullRequest(t *testing.T) {
 	if !localHasBranch(t, dir) {
 		t.Fatal("local branch feat was deleted although git refuses to delete an unmerged branch")
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +333,7 @@ func pushPullRequestHead(t *testing.T, dir, head string) {
 
 func endOutput(t *testing.T, res contracts.Result) string {
 	t.Helper()
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, false)
 	if err != nil {
 		t.Fatal(err)
 	}

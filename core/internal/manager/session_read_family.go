@@ -14,13 +14,13 @@ func (h *Handler) SessionReadLeaves() ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	commands := []contracts.Command{
-		contracts.Leaf(name("list"), contracts.EffectRead, h.sessionListRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Reach(contracts.UIReachAll()),
-		contracts.Leaf(name("who"), contracts.EffectRead, h.sessionWhoRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(nameParam).
+		contracts.Leaf(name("list"), contracts.EffectRead, h.sessionListRun).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Reach(contracts.UIReachAll()),
+		contracts.Leaf(name("who"), contracts.EffectRead, h.sessionWhoRun).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true),
-		contracts.Leaf(name("log"), contracts.EffectRead, h.sessionLogRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(nameParam).
+		contracts.Leaf(name("log"), contracts.EffectRead, h.sessionLogRun).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("limit", clitext.CmdParamSessionLogLimit, false),
-		contracts.Leaf(name("history"), contracts.EffectRead, h.sessionHistoryRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(nameParam).
+		contracts.Leaf(name("history"), contracts.EffectRead, h.sessionHistoryRun).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("since", clitext.CmdParamSessionHistorySince, false),
 		contracts.Leaf(name("get-mode"), contracts.EffectRead, h.sessionGetModeRun).Role(contracts.RoleViewer).SessionParam(nameParam).

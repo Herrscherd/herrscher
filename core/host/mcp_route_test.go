@@ -35,7 +35,7 @@ func weighedRunner(context.Context, contracts.Input) (contracts.Result, error) {
 func mcpRouteHub(t *testing.T) *hub {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpRouteRegistry(t, weighedRunner), live: make(map[string]liveSession)})
+	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpRouteRegistry(t, weighedRunner), live: make(map[string]liveSession)})
 }
 
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
@@ -47,7 +47,7 @@ func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {
 	var out string
 	var err error
 	go func() {
-		out, err = cli.Plain(h.Dispatch(WithLocalOperator(context.Background()), []string{nsMCP, verbWeight, "--agent", "arc"}))
+		out, err = dispatchText(WithLocalOperator(context.Background()), h, []string{nsMCP, verbWeight, "--agent", "arc"})
 		close(done)
 	}()
 
@@ -118,7 +118,7 @@ func TestMCPWeightIsAnsweredByTheDaemonWhenOneListens(t *testing.T) {
 	}
 	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", daemon, false)
 
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{nsMCP, verbWeight, "--agent", "arc", "--deep"}))
+	out, err := dispatchText(context.Background(), reg, []string{nsMCP, verbWeight, "--agent", "arc", "--deep"})
 	if err != nil || out != "[]" {
 		t.Fatalf("Dispatch = (%q, %v), want the daemon's answer", out, err)
 	}

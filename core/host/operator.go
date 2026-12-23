@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"slices"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -12,10 +11,6 @@ import (
 
 func forwardedLocally() map[string]bool {
 	return map[string]bool{verbSeed: true}
-}
-
-func daemonOnly() map[string]bool {
-	return map[string]bool{nsMCP + " " + verbWeight: true}
 }
 
 func daemonOwned() [][]string {
@@ -42,17 +37,14 @@ func commandRouteOf(index cli.CommandIndex, path []string, readOnly bool) comman
 }
 
 func nativeRoute(path []string, readOnly bool) commandRoute {
-	verb := strings.Join(path, " ")
 	return commandRoute{
-		daemon: nativeDaemon(path, verb),
+		daemon: nativeDaemon(path),
 		writes: authz.Writes(authz.Request{Path: path, ReadOnly: readOnly}),
 	}
 }
 
-func nativeDaemon(path []string, verb string) contracts.Daemon {
+func nativeDaemon(path []string) contracts.Daemon {
 	switch {
-	case daemonOnly()[verb]:
-		return contracts.DaemonRequired
 	case !daemonOwnedPath(path), len(path) > 1 && forwardedLocally()[path[1]]:
 		return contracts.DaemonNone
 	}

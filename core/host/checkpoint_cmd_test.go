@@ -102,7 +102,7 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 	writeFrame(t, repo, "v2\nv2b\n")
 	reg := checkpointRegistry(st, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"}))
+	out, err := dispatchText(ctx, reg, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,12 +260,12 @@ func TestForkCreatesOwnWorktreeAtCheckpointAndLeavesOriginal(t *testing.T) {
 	writeFrame(t, repo, "v2\n")
 	host := &fakeForkHost{t: t, repo: repo, st: st}
 
-	out, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
+	res, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out != "alpha-fork" {
-		t.Fatalf("fork name = %q", out)
+	if out, isForked := res.Data().(forkedCheckpoint); !isForked || out.Name != "alpha-fork" {
+		t.Fatalf("fork name = %q", out.Name)
 	}
 	fork, ok := st.FindSession("alpha-fork")
 	if !ok || fork.Worktree == "" || fork.Worktree == repo {
@@ -420,4 +420,27 @@ func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang 
 		return err
 	}
 	return mountSessionFamily(reg, repo...)
+}
+
+func TestHubDispatchForkReceivesTheForker(t *testing.T) {
+	reg := cli.NewRegistry(clitext.NewMessages())
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	var failures []error
+	hadForker := false
+	fork := contracts.Leaf(sessionLeafNames(&failures)(verbFork), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		_, hadForker = forkerFrom(ctx)
+		return contracts.DataResult("forked"), nil
+	}).Bound(sessionSpawnLimit).Reconciled(false)
+	if err := mountNative(reg, contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, fork)); err != nil {
+		t.Fatal(err)
+	}
+	if len(failures) > 0 {
+		t.Fatal(failures)
+	}
+	if _, err := h.Dispatch(WithLocalOperator(context.Background()), []string{"session", "fork"}); err != nil {
+		t.Fatal(err)
+	}
+	if !hadForker {
+		t.Fatal("session fork ran without the forker the hub hands it")
+	}
 }

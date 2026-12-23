@@ -33,7 +33,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	if err := reg.Add(list); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 	h.runtime = layout
 	h.teardownGrace = time.Hour
 	settling := make(chan struct{})
@@ -65,7 +65,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	var out string
 	var dispatchErr error
 	dispatched := runInBackground(func() {
-		out, dispatchErr = cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), []string{"session", "list"}))
+		out, dispatchErr = dispatchText(WithLocalOperator(t.Context()), h, []string{"session", "list"})
 	})
 	awaitBackground(t, dispatched, "Dispatch waited on the stopping bridge of the refused session")
 

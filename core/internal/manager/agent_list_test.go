@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -33,7 +32,7 @@ func TestAgentListJSONKeepsTheOtherAgentsWhenOneSoulCannotBeRead(t *testing.T) {
 	}
 	h.agents = unreadableSoul{agentStore: h.agents, broken: "beta"}
 
-	out, err := cli.Plain(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatalf("agent list must not fail for one unreadable soul: %v", err)
 	}

@@ -117,7 +117,7 @@ func TestAnUndeliveredNoticeAfterTheStopIsLoggedAndNotEmitted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver := undeliveredDriver(gateway)
 	driver.stopHeld(t.Context())
-	driver.countUndelivered(0, contracts.GatewaySet{Gateway: gateway})
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: gateway}, 1)
 	if got := undeliveredCountsOf(gateway); len(got) != 0 {
 		t.Fatalf("reported counts = %v, want none after the stop", got)
 	}
@@ -245,7 +245,7 @@ func TestAStalledStopLogsTheTimeoutAndAfterwardsEmitsNothingMore(t *testing.T) {
 		t.Fatalf("logs = %q, want the stalled report to be logged", logs.String())
 	}
 	before := gateway.calls.Load()
-	driver.countUndelivered(0, contracts.GatewaySet{Gateway: gateway})
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: gateway}, 1)
 	driver.flushUndelivered(t.Context())
 	if after := gateway.calls.Load(); after != before {
 		t.Fatalf("gateway emits went from %d to %d after the stop, want none", before, after)

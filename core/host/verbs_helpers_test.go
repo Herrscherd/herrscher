@@ -69,8 +69,8 @@ func productionSessionLeaves() map[string]contracts.Command {
 		verbSend:    sessionSendLeaf(names, nil),
 		verbPick:    sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, nil),
 		verbSeen:    sessionSeenLeaf(names, newSeenTable(time.Now())),
-		"follow":    sessionFollowLeaf(names, nil, nil),
-		"unfollow":  sessionUnfollowLeaf(names, nil, nil),
+		"follow":    sessionFollowLeaf(names, nil, nil, nil),
+		"unfollow":  sessionUnfollowLeaf(names, nil, nil, nil),
 		verbHandoff: sessionHandoffLeaf(names, handoffDeps{}),
 	}
 }

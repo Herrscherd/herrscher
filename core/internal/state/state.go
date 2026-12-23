@@ -133,6 +133,7 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
+	PullRequestReviewers    PullRequestReviewers       `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
@@ -575,23 +576,24 @@ func (s *State) addSessionLocked(sess Session) error {
 	return nil
 }
 
-// RemoveSession drops name and persists it; observers hear of it only once saved.
-func (s *State) RemoveSession(name string) error {
+// RemoveSession drops name and persists it; observers hear of it only once saved. It returns the archived transcripts that only the dropped session named as closed sub-agents, once the save is written.
+func (s *State) RemoveSession(name string) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	kept := make([]Session, 0, len(s.Sessions))
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Name != name {
-			kept = append(kept, s.Sessions[idx])
+	previous := s.Sessions
+	kept := make([]Session, 0, len(previous))
+	for idx := range previous {
+		if previous[idx].Name != name {
+			kept = append(kept, previous[idx])
 		}
 	}
 	if err := setAndSaveLocked(s, &s.Sessions, kept); err != nil {
-		return err
+		return nil, err
 	}
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
-	return nil
+	return releasedTranscripts(previous, kept), nil
 }
 
 // OnSessionRemoved registers observe to run with the name of each session

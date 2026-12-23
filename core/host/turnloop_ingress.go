@@ -72,6 +72,16 @@ func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason
 
 type handoffSender struct {
 	delegated bool
+	exchange  exchange
+}
+
+type exchange struct {
+	from  string
+	genre state.ExchangeGenre
+}
+
+func (e exchange) sentBySession() bool {
+	return e.from != ""
 }
 
 func (d *sessionDriver) Seed(task string) bool {
@@ -79,11 +89,11 @@ func (d *sessionDriver) Seed(task string) bool {
 }
 
 func (d *sessionDriver) SeedFrom(task string, sender handoffSender) bool {
-	return d.enqueue(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+	return d.enqueue(queued{ev: handoffEvent(task, sender), exchange: sender.exchange, guaranteed: true}) == nil
 }
 
 func (d *sessionDriver) SeedAttempt(task string, sender handoffSender) bool {
-	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), guaranteed: true}) == nil
+	return d.enqueueAttempt(queued{ev: handoffEvent(task, sender), exchange: sender.exchange, guaranteed: true}) == nil
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
@@ -295,14 +305,14 @@ func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Mess
 		if d.relayMention(ctx, origin.Gateway, inbound) {
 			continue
 		}
-		if err := d.submit(ctx, inbound); err != nil {
+		if err := d.submit(ctx, inbound, exchange{}); err != nil {
 			return last, false
 		}
 	}
 	return last, true
 }
 
-func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) error {
+func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound, sent exchange) error {
 	d.journal(inbound.AuthorID)
 	atts := d.resolveAttachments(ctx, contracts.Message{
 		ID:          string(inbound.MessageID),
@@ -314,6 +324,7 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) e
 	item := queued{
 		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
 		origin:     inbound.Conversation,
+		exchange:   sent,
 		interrupts: d.interrupts.Load(),
 	}
 	err := d.queue.push(ctx.Done(), item, nil)

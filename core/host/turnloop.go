@@ -174,6 +174,7 @@ type sessionDriver struct {
 type queued struct {
 	ev         contracts.Event
 	origin     contracts.Conversation
+	exchange   exchange
 	interrupts uint64
 	guaranteed bool
 	resumed    bool

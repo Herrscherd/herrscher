@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionRepoCommands(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) ([]contracts.Command, error) {
+func sessionRepoCommands(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery) ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	commands := []contracts.Command{
@@ -24,6 +24,7 @@ func sessionRepoCommands(cliMessages *clitext.Messages, lang languageSource, sto
 		rewindVerb(name, sessions.messages, cliMessages, lang, store, sessions, models).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		undoVerb(name, sessions.messages, cliMessages, lang, store, sessions).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		forkVerb(name).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
+		backstageVerb(name, store, partDir, sessions),
 	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)

@@ -44,7 +44,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 }
 
 func (d *sessionDriver) recordTurnTrace(event, shown contracts.Event, turnStart time.Time, live int) bool {
-	err := d.recordEntry("assistant", "", event.Text, shown.Text, event.Cost, turnUsage{
+	err := d.recordEntry("assistant", "", exchange{}, event.Text, shown.Text, event.Cost, turnUsage{
 		InTokens:    event.TokensIn,
 		OutTokens:   event.Tokens,
 		CacheRead:   event.CacheRead,

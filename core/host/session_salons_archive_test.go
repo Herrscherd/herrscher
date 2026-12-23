@@ -175,7 +175,7 @@ func TestFollowOfAVanishedSessionArchivesItsSalonAndRefuses(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	salons := salonsOf(t, table)
 	salons.beforeOpen = func() {
-		if err := st.RemoveSession("alpha"); err != nil {
+		if _, err := st.RemoveSession("alpha"); err != nil {
 			t.Fatal(err)
 		}
 	}

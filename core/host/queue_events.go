@@ -34,5 +34,9 @@ func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
 		return
 	}
 	d.failAwaitedReply(item.ev.TurnID, errSeedAbandoned)
+	if item.exchange.sentBySession() {
+		d.tapEvent(d.stamp(abandonedEvent(item)))
+		return
+	}
 	d.fanOut(context.WithoutCancel(ctx), abandonedEvent(item))
 }

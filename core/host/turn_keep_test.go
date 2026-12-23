@@ -239,7 +239,7 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 
 	notifyKept := table.keptTurnsAbandonment("s1")
 	table.unregister("s1", d)
-	if err := st.RemoveSession("s1"); err != nil {
+	if _, err := st.RemoveSession("s1"); err != nil {
 		t.Fatalf("RemoveSession: %v", err)
 	}
 	notifyKept(context.Background())

@@ -604,7 +604,7 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 }
 
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, commands []contracts.Command) error {
-	repo, err := sessionRepoCommands(sessions.cliMessages, options.live.Get, hostState, sessions, options.modelDiscovery(sessions.messages))
+	repo, err := sessionRepoCommands(sessions.cliMessages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.modelDiscovery(sessions.messages))
 	if err != nil {
 		return err
 	}

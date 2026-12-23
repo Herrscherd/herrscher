@@ -23,32 +23,33 @@ var (
 )
 
 type sessionTable struct {
-	mu           sync.Mutex
-	rebindMu     sync.Mutex
-	access       *accessTable
-	liveness     func() (map[string]bool, error)
-	transcriptTs func(name string) string
-	onRegister   func(name string)
-	m            map[string]*sessionDriver
-	watchers     map[string]*sessionDriver
-	messages     *hostMessages
-	cliMessages  *clitext.Messages
-	checkpoints  checkpoint.Store
-	prSightings  *prSightings
-	persists     *persistWrites
-	compaction   compactionPolicy
-	store        *state.State
-	quiet        noticeGate
-	outboxRoot   string
-	signIns      *signInWaits
-	ledger       *operatorPostLedger
-	recalls      *memoryRecalls
-	keeper       *mcpregistry.Keeper
-	relay        relayHub
-	salons       gatewaySalons
-	followGate   sync.Mutex
-	followLocks  map[string]*sync.Mutex
-	routes       mentionResolver
+	mu            sync.Mutex
+	rebindMu      sync.Mutex
+	access        *accessTable
+	liveness      func() (map[string]bool, error)
+	transcriptTs  func(name string) string
+	onRegister    func(name string)
+	m             map[string]*sessionDriver
+	watchers      map[string]*sessionDriver
+	messages      *hostMessages
+	cliMessages   *clitext.Messages
+	checkpoints   checkpoint.Store
+	prSightings   *prSightings
+	persists      *persistWrites
+	compaction    compactionPolicy
+	store         *state.State
+	quiet         noticeGate
+	outboxRoot    string
+	signIns       *signInWaits
+	ledger        *operatorPostLedger
+	recalls       *memoryRecalls
+	keeper        *mcpregistry.Keeper
+	relay         relayHub
+	readAdmission func(ctx context.Context, session string) error
+	salons        gatewaySalons
+	followGate    sync.Mutex
+	followLocks   map[string]*sync.Mutex
+	routes        mentionResolver
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
@@ -403,9 +404,20 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
+	return t.SubmitFrom(ctx, session, inbound, exchange{})
+}
+
+func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange) error {
 	driver := t.lookup(session)
 	if driver == nil {
 		return &NotFoundError{Kind: liveSessionKind, Name: session}
 	}
-	return driver.submit(ctx, inbound)
+	return driver.submit(ctx, inbound, sent)
+}
+
+func (t *sessionTable) admitRead(ctx context.Context, session string) error {
+	if t.readAdmission == nil {
+		return &accessDeniedError{}
+	}
+	return t.readAdmission(ctx, session)
 }

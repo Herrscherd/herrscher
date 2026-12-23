@@ -19,62 +19,72 @@ const initialWindowBytes = 64 << 10
 
 // Last returns the newest limit entries of the transcript at path in file order, the same entries state.ReadTranscript(path, limit) returns.
 func Last(log *slog.Logger, path string, limit int) []state.TranscriptEntry {
-	if limit <= 0 {
-		return state.ReadTranscript(log, path, 0)
-	}
-	var newest []state.TranscriptEntry
-	backward(log, path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
-		newest = append(newest, entry)
-		return len(newest) < limit
-	})
-	slices.Reverse(newest)
-	return newest
+	entries, _ := LastMatching(log, path, limit, func(state.TranscriptEntry) bool { return true })
+	return entries
 }
 
-func backward(log *slog.Logger, path string, maxWindow int64, yield func(state.TranscriptEntry) bool) {
+// LastMatching returns the newest limit entries that keep accepts, in file order (every match when limit is 0), and how many unreadable lines the scanned tail held.
+func LastMatching(log *slog.Logger, path string, limit int, keep func(state.TranscriptEntry) bool) ([]state.TranscriptEntry, int) {
+	var newest []state.TranscriptEntry
+	unreadable := backward(log, path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
+		if keep(entry) {
+			newest = append(newest, entry)
+		}
+		return limit <= 0 || len(newest) < limit
+	})
+	slices.Reverse(newest)
+	return newest, unreadable
+}
+
+func backward(log *slog.Logger, path string, maxWindow int64, yield func(state.TranscriptEntry) bool) int {
 	yielded := 0
 	window := min(initialWindowBytes, maxWindow)
 	for {
-		entries, whole := tailEntries(log, path, window)
+		entries, unreadable, whole := tailEntries(log, path, window)
 		for idx := len(entries) - 1 - yielded; idx >= 0; idx-- {
 			if !yield(entries[idx]) {
-				return
+				return unreadable
 			}
 		}
 		yielded = len(entries)
 		if whole || window >= maxWindow {
-			return
+			return unreadable
 		}
 		window = min(window+window, maxWindow)
 	}
 }
 
-func tailEntries(log *slog.Logger, path string, window int64) ([]state.TranscriptEntry, bool) {
+func tailEntries(log *slog.Logger, path string, window int64) ([]state.TranscriptEntry, int, bool) {
 	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
-		return nil, true
+		return nil, 0, true
 	}
 	defer state.CloseLogged(log, file)
 	info, err := file.Stat()
 	if err != nil {
-		return nil, true
+		return nil, 0, true
 	}
 	start := max(info.Size()-window, 0)
 	buf := make([]byte, info.Size()-start)
 	if _, err := file.ReadAt(buf, start); err != nil && !errors.Is(err, io.EOF) {
-		return nil, true
+		return nil, 0, true
 	}
 	lines := bytes.Split(buf, []byte{'\n'})
 	if start > 0 {
 		lines = lines[1:]
 	}
 	var entries []state.TranscriptEntry
+	unreadable := 0
 	for _, line := range lines {
-		if entry, ok := parseEntry(line); ok {
+		entry, ok := parseEntry(line)
+		switch {
+		case ok:
 			entries = append(entries, entry)
+		case len(bytes.TrimSpace(line)) > 0:
+			unreadable++
 		}
 	}
-	return entries, start == 0
+	return entries, unreadable, start == 0
 }
 
 func parseEntry(line []byte) (state.TranscriptEntry, bool) {

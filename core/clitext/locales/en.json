@@ -2635,6 +2635,16 @@
     "other": "list the participants observed in a session"
   },
   {
+    "id": "cli.help.cmd.session.backstage",
+    "description": "Help of the command session backstage",
+    "other": "exchanges between a session and its sub-agents (briefs, reports, merges), in time order; --json"
+  },
+  {
+    "id": "cli.help.param.session.backstage.limit",
+    "description": "Help of the --limit param of the command session backstage",
+    "other": "maximum number of exchanges to return (default 200, the most recent kept)"
+  },
+  {
     "id": "cli.help.cmd.session.log",
     "description": "Help of the command session log",
     "other": "dump a session's recorded transcript (scrollback); --json for the app"
@@ -4326,6 +4336,11 @@
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "the daemon is shutting down and starts no session"
+  },
+  {
+    "id": "cli.host.fault.backstage_limit",
+    "description": "The --limit of session backstage is not a non-negative integer",
+    "other": "the --limit of session backstage must be a non-negative integer, 0 for every entry"
   },
   {
     "id": "cli.host.fault.delegate_posture_escalation",
@@ -6836,6 +6851,16 @@
     "other": "list the review threads of a session's pull request, unresolved first"
   },
   {
+    "id": "cli.help.cmd.session.pr.reviewers",
+    "description": "Help of the command session pr reviewers",
+    "other": "list the reviewers of a session's pull request and their approval state, read from the forge now"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.commits",
+    "description": "Help of the command session pr commits",
+    "other": "list one page of the commits of a session's pull request, oldest first"
+  },
+  {
     "id": "cli.help.param.session.pr.title",
     "description": "Help of the --title param of the command session pr open",
     "other": "title of the pull request"
@@ -6874,6 +6899,46 @@
     "id": "cli.session.pr.checks_empty",
     "description": "Message: a pull request has no checks yet",
     "other": "pull request #{{.Number}} has no checks yet"
+  },
+  {
+    "id": "cli.session.pr.reviewer",
+    "description": "One reviewer of a pull request: its account and approval state",
+    "other": "{{.Account}} {{.State}}"
+  },
+  {
+    "id": "cli.session.pr.reviewer_stale",
+    "description": "One reviewer of a pull request whose approval is on an older commit than its head",
+    "other": "{{.Account}} {{.State}} on an older commit, not the head"
+  },
+  {
+    "id": "cli.session.pr.reviewers_empty",
+    "description": "Message: a pull request has no reviewer yet",
+    "other": "pull request #{{.Number}} has no reviewer yet"
+  },
+  {
+    "id": "cli.session.pr.reviewers_unknown",
+    "description": "Message: the reviewers of a pull request cannot be read from the forge",
+    "other": "the reviewers of pull request #{{.Number}} are unknown, the forge does not list them"
+  },
+  {
+    "id": "cli.session.pr.commit",
+    "description": "One commit of a pull request: its SHA, date, author and title",
+    "other": "{{.SHA}} {{.Date}} {{.Author}} {{.Title}}"
+  },
+  {
+    "id": "cli.session.pr.commits_empty",
+    "description": "Message: a pull request has no commit to list",
+    "other": "pull request #{{.Number}} has no commit to list"
+  },
+  {
+    "id": "cli.session.pr.commits_next",
+    "description": "Message: more commits follow, with the page token that reads the next page",
+    "other": "more commits follow, read them with --page {{.Page}}"
+  },
+  {
+    "id": "cli.session.pr.commits_unsupported",
+    "description": "Error: the forge of the session cannot list the commits of a pull request",
+    "other": "the forge cannot list the commits of a pull request"
   },
   {
     "id": "cli.session.pr.thread",
@@ -7709,6 +7774,16 @@
     "id": "cli.help.param.session.pr.line",
     "description": "Help of the parameter line of session pr comment-line",
     "other": "the line number in the file, from 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.page",
+    "description": "Help of the parameter page of session pr commits",
+    "other": "the page token of the page to read, as printed after the previous page"
+  },
+  {
+    "id": "cli.help.param.session.pr.limit",
+    "description": "Help of the parameter limit of session pr commits",
+    "other": "the number of commits to read in this page"
   },
   {
     "id": "cli.help.param.session.pr.side",

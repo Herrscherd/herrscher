@@ -56,6 +56,17 @@ func (s *State) FindProject(name string) (Project, bool) {
 	return cloneProject(s.Projects[idx]), true
 }
 
+// ProjectNameByID returns the name of the project whose stable identifier is id.
+func (s *State) ProjectNameByID(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexByIDLocked(id)
+	if !ok {
+		return "", false
+	}
+	return s.Projects[idx].Name, true
+}
+
 // ProjectGoverned reports whether the project named name has members, so its memory is written explicitly only.
 func (s *State) ProjectGoverned(name string) bool {
 	s.mu.Lock()

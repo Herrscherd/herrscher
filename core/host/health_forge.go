@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
+// Parameter names of the health command, shared by its declaration and the forge source.
 const (
 	forgeRefreshEvery = 5 * time.Minute
 	repoRetryEvery    = time.Minute

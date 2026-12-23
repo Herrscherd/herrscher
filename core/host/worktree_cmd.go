@@ -76,12 +76,20 @@ type worktreeDeclaration struct {
 	flags  []string
 }
 
-var worktreeDeclarations = map[string]worktreeDeclaration{
-	worktreeSubCreate:      {values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}},
-	worktreeSubPreExisting: {values: []string{worktreeParamRepo, paramName, worktreeParamInstance}},
-	worktreeSubRemove:      {values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}},
-	worktreeSubMove:        {values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest}},
-	worktreeSubMaterialize: {values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}},
+func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
+	switch sub {
+	case worktreeSubCreate:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}}, true
+	case worktreeSubPreExisting:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}}, true
+	case worktreeSubRemove:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}}, true
+	case worktreeSubMove:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest}}, true
+	case worktreeSubMaterialize:
+		return worktreeDeclaration{values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}}, true
+	}
+	return worktreeDeclaration{}, false
 }
 
 func namespacedWorktreeSub(sub string) bool {
@@ -104,7 +112,7 @@ func worktreeLeaf(sub string, declaration worktreeDeclaration) (contracts.LeafNo
 }
 
 func parseWorktree(messages *clitext.Messages, sub string, args []string) (contracts.Input, error) {
-	declaration, ok := worktreeDeclarations[sub]
+	declaration, ok := worktreeDeclarationOf(sub)
 	if !ok {
 		return contracts.Input{}, &unknownWorktreeSubcommandError{Sub: sub}
 	}

@@ -65,7 +65,7 @@ func TestParseWatchArgs(t *testing.T) {
 		t.Fatalf("a bare name = %+v, rest %q", opts, input.Rest)
 	}
 	for _, args := range [][]string{{"--name"}, {"--deep"}, {"a", "b"}} {
-		input, err := host.ParseSessionFollow(clitext.NewMessages(), watchVerb, args)
+		input, err := host.ParseSessionFollow(clitext.NewMessages(), args)
 		if err == nil && len(input.Rest) == 0 {
 			t.Fatalf("%v must be refused", args)
 		}

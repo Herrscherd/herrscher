@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
+// Parameter names of the vault command, shared by its declaration and the client parser.
 const (
 	nsVault          = "vault"
 	paramVaultType   = "type"

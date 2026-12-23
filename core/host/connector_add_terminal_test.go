@@ -2,8 +2,9 @@ package host
 
 import (
 	"errors"
+	"maps"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -25,7 +26,7 @@ func TestTheAddArgvHasTheSameInputInTheTerminalAndOnTheDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("daemon parse: %v", err)
 	}
-	if !reflect.DeepEqual(terminal, daemon) {
+	if !maps.Equal(terminal.Args, daemon.Args) || !slices.Equal(terminal.Rest, daemon.Rest) || terminal.JSON != daemon.JSON {
 		t.Fatalf("terminal input %+v, daemon input %+v: want the same", terminal, daemon)
 	}
 }

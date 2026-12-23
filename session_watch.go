@@ -48,7 +48,7 @@ func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
 	lang := clitext.ClientLanguage()
-	input, err := host.ParseSessionFollow(messages, verb, args)
+	input, err := host.ParseSessionFollow(messages, args)
 	if err != nil {
 		return cli.Localize(messages, err, lang)
 	}

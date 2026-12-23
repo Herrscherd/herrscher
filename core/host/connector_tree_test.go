@@ -150,9 +150,9 @@ func TestAMountedVerbWithoutFrenchTextIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	delete(texts[i18n.French], string(clitext.CmdHelpConnectorList))
-	if err := reg.Index().Check(texts); err == nil || !strings.Contains(err.Error(), string(clitext.CmdHelpConnectorList)) {
-		t.Errorf("Check = %v, want a refusal naming %q", err, clitext.CmdHelpConnectorList)
+	delete(texts[i18n.French], string(clitext.ConnectorHelpKey(verbList)))
+	if err := reg.Index().Check(texts); err == nil || !strings.Contains(err.Error(), string(clitext.ConnectorHelpKey(verbList))) {
+		t.Errorf("Check = %v, want a refusal naming %q", err, clitext.ConnectorHelpKey(verbList))
 	}
 }
 

@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/route"
 )
 
 func worktreeListArgs() []string {
@@ -38,7 +37,7 @@ func TestAViewerAndAMemberReadTheMountedWorktreesAndWriteNothing(t *testing.T) {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); routing.writes {
+		if routing := mountedRoute(t, reg, args[:2]); routing.writes {
 			t.Fatalf("%v routed as a write: %+v", args[:2], routing)
 		}
 	}
@@ -57,7 +56,7 @@ func TestOnlyAnOperatorDeletesABranchThroughTheMountedWorktree(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteBranchArgs()); err != nil {
 		t.Fatalf("an operator was refused worktree delete-branch through the hub: %v", err)
 	}
-	if routing := mountedRouteOf(reg, mountedLeaf(t, reg, []string{nsWorktree, verbWorktreeDeleteBranch})); !routing.writes {
+	if routing := mountedRoute(t, reg, []string{nsWorktree, verbWorktreeDeleteBranch}); !routing.writes {
 		t.Fatalf("worktree delete-branch routed as a read: %+v", routing)
 	}
 }
@@ -94,13 +93,16 @@ func TestASessionRunsTheMountedWorktreeOnlyWhenTheOperatorAllowsIt(t *testing.T)
 	}
 }
 
+func worktreeFacadeSubs() []string {
+	return []string{worktreeSubCreate, worktreeSubPreExisting, worktreeSubRemove, worktreeSubMove, worktreeSubMaterialize}
+}
+
 func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 	reg := productionRegistry(t)
-	noTerminal := func(string) bool { return false }
-	for _, sub := range route.WorktreeFacades() {
+	for _, sub := range worktreeFacadeSubs() {
 		args := []string{sub, "--repo", "/r", "--name", "n"}
-		if target := route.Resolve(nsWorktree, args, noTerminal); target != route.TargetWorktreeFacade {
-			t.Fatalf("worktree %s routed to %v, want the facade", sub, target)
+		if !IsWorktreeFacade(args) {
+			t.Fatalf("worktree %s is not served by the facade", sub)
 		}
 		full := append([]string{nsWorktree}, args...)
 		if path, _, found := reg.Index().Resolve(full); found {
@@ -110,8 +112,8 @@ func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 			t.Fatalf("worktree %s dispatched on the host: err = %v, want the unknown command refusal", sub, err)
 		}
 	}
-	if target := route.Resolve(nsWorktree, []string{verbWorktreeList}, noTerminal); target != route.TargetVerb {
-		t.Fatalf("worktree list routed to %v, want the verb handler", target)
+	if IsWorktreeFacade([]string{verbWorktreeList}) || IsWorktreeFacade(nil) {
+		t.Fatal("the facade serves worktree list or a bare worktree, want the registry")
 	}
 	if _, mounted := reg.Index().Mounted(worktreeListArgs()); !mounted {
 		t.Fatal("worktree list is not a mounted leaf")

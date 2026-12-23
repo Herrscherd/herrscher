@@ -120,9 +120,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if principal.Session == "" {
 		path = choiceAnsweredAsMessage(path, input)
 	}
-	verb := verbFacts(h.reg.Index(), h.asks, path)
-	verb.Contributed = verb.Contributed || h.isContributedCommand(args)
-	req := authz.RequestOf(verb)
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.writes, path))
 	req.Principal = principal
 	req.Subject = h.subjectOf(principal, path, input)
 	req.Person = personOf(h.st, principal)
@@ -137,8 +135,8 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	return h.verdict(ctx, args, holder, path, input, req)
 }
 
-func verbFacts(index cli.CommandIndex, asks askPluginWrites, path []string) authz.Verb {
-	return withPluginWrites(index.Verb(path), asks)
+func verbFacts(index cli.CommandIndex, writes pluginWrites, path []string) authz.Verb {
+	return withPluginWrites(index.Verb(path), writes)
 }
 
 func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, args []string) error {
@@ -177,9 +175,6 @@ func (h *hub) verdict(ctx context.Context, args []string, holder authz.Holder, p
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, holder)
 	escalable := !allowed && authz.Escalable(req, holder) && h.desk != nil
-	if !allowed && authz.Undeclared(req, holder) {
-		return admission{}, h.localized(errVerbUndeclared)
-	}
 	if !allowed && !escalable {
 		return admission{}, h.localized(&accessDeniedError{Refusal: why})
 	}
@@ -521,7 +516,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	req := authz.RequestOf(verbFacts(h.reg.Index(), h.asks, []string{nsSession, "watch"}))
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.writes, []string{nsSession, "watch"}))
 	req.Principal = principal
 	allowed, _ := authz.Decide(req, holder)
 	return allowed

@@ -1,11 +1,12 @@
 package host
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -49,43 +50,48 @@ func TestCapabilitySummaryIsStable(t *testing.T) {
 }
 
 func TestCapabilityEnvPairEmptyWithoutCommands(t *testing.T) {
-	if got := CapabilityEnvPair(nil, nil, nil); got != "" {
+	if got := CapabilityEnvPair(nil, nil); got != "" {
 		t.Fatalf("no commands must produce no env pair, got %q", got)
 	}
 	specs := []contracts.Spec{{Path: []string{"memory", "restore"}}}
 	mounted := func([]string) authz.Verb {
-		return authz.Verb{Path: []string{"memory", "restore"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionAll}}
+		return authz.Verb{Path: []string{"memory", "restore"}, Rule: authz.Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionAll}}
 	}
-	pair := CapabilityEnvPair(specs, mounted, nil)
+	pair := CapabilityEnvPair(specs, mounted)
 	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "memory: restore") {
 		t.Fatalf("env pair: %q", pair)
 	}
 }
 
 func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
+	reg := operatorRegistryForTest(t)
+	mountPluginLeaves(
+		t, reg, "chat", "channel",
+		pluginLeaf(t, "read", contracts.EffectRead),
+	)
+	mountPluginLeaves(
+		t, reg, "record", "entry",
+		pluginLeaf(t, "read", contracts.EffectRead).Sessions(contracts.SessionReads),
+		pluginLeaf(t, "write", contracts.EffectWrite).Sessions(contracts.SessionAsks),
+		pluginLeaf(t, "grant", contracts.EffectAdmin),
+	)
 	specs := []contracts.Spec{
 		{Path: []string{"session", "send"}},
 		{Path: []string{"session", "close"}},
 		{Path: []string{"approve", "rule"}},
 		{Path: []string{"role", "grant"}},
-		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
-		{Path: []string{"record", "read"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelRead)},
-		{Path: []string{"record", "write"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelWrite)},
-		{Path: []string{"record", "grant"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelAdmin)},
+		{Path: []string{"chat", "channel", "read"}},
+		{Path: []string{"record", "entry", "read"}},
+		{Path: []string{"record", "entry", "write"}},
+		{Path: []string{"record", "entry", "grant"}},
 	}
-	rule := func(path []string) authz.Rule {
-		switch strings.Join(path, " ") {
-		case "record read":
-			return authz.Rule{Mounted: true, Role: contracts.RoleViewer, Sessions: contracts.SessionReads, Stewards: contracts.SessionAll, Level: contracts.LevelRead}
-		case "record write":
-			return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
-		case "record grant":
-			return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever, Level: contracts.LevelAdmin}
+	for _, spec := range specs {
+		if _, mounted := reg.Index().Mounted(spec.Path); !mounted {
+			t.Fatalf("%v is not mounted, the block would leave it out for that reason alone", spec.Path)
 		}
-		return authz.Rule{}
 	}
-	pair := CapabilityEnvPair(specs, mountedSessionVerbOf(t, withRules(specVerbs(specs, nil), rule), verbSend), func(family string) bool { return family == "chat" })
-	for _, promised := range []string{"send", "chat: channel read", "record: read"} {
+	pair := CapabilityEnvPair(specs, reg.Index().Verb)
+	for _, promised := range []string{"send", "chat: channel read", "record: entry read"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)
 		}
@@ -98,57 +104,33 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 }
 
 func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
-	specs := []contracts.Spec{
-		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
-		{Path: []string{"chat", "channel", "post"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelSend)},
+	reg := cli.NewRegistry(clitext.NewMessages())
+	mountPluginLeaves(
+		t, reg, "chat", "channel",
+		pluginLeaf(t, "read", contracts.EffectRead),
+		pluginLeaf(t, "post", contracts.EffectSend),
+	)
+	specs := []contracts.Spec{{Path: []string{"chat", "channel", "read"}}, {Path: []string{"chat", "channel", "post"}}}
+	blockUnder := func(policy pluginWrites) string {
+		return CapabilityEnvPair(specs, func(path []string) authz.Verb { return withPluginWrites(reg.Index().Verb(path), policy) })
 	}
-	contributed := func(family string) bool { return family == "chat" }
-	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
-	asked := CapabilityEnvPair(specs, specVerbs(specs, asksPluginWrites(pluginWritesAsk, contributed, readOnly)), contributed)
-	if !strings.Contains(asked, "chat: channel read") || strings.Contains(asked, "post") {
+	if asked := blockUnder(pluginWritesAsk); !strings.Contains(asked, "chat: channel read") || strings.Contains(asked, "post") {
 		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
 	}
-	allowed := CapabilityEnvPair(specs, specVerbs(specs, asksPluginWrites(pluginWritesAllow, contributed, readOnly)), contributed)
-	if !strings.Contains(allowed, "chat: channel post") {
+	if allowed := blockUnder(pluginWritesAllow); !strings.Contains(allowed, "chat: channel post") {
 		t.Fatalf("under allow the block = %q, want the post promised", allowed)
 	}
 }
 
-func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
-	specs := []contracts.Spec{
-		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
-		{Path: []string{"chat", "channel", "pin"}},
-	}
-	contributed := func(family string) bool { return family == "chat" }
-	pair := CapabilityEnvPair(specs, specVerbs(specs, nil), contributed)
-	if !strings.Contains(pair, "chat: channel read") || strings.Contains(pair, "pin") {
-		t.Fatalf("block = %q, want the declared read promised and the undeclared pin left out", pair)
-	}
+func pluginLeaf(t *testing.T, name string, effect contracts.Effect) contracts.LeafNode {
+	t.Helper()
+	return contracts.Leaf(mustName(t, name), effect, keyedRun).Access(contracts.ResourceConnection)
 }
 
-func specVerbs(specs []contracts.Spec, asks askPluginWrites) func(path []string) authz.Verb {
-	return func(path []string) authz.Verb {
-		verb := authz.Verb{Path: path}
-		for _, spec := range specs {
-			if slices.Equal(spec.Path, path) {
-				verb.Access = spec.Access
-			}
-		}
-		if asks != nil {
-			verb = withPluginWrites(verb, asks)
-		}
-		return verb
+func mountPluginLeaves(t *testing.T, reg *cli.Registry, family, group string, leaves ...contracts.LeafNode) {
+	t.Helper()
+	node := contracts.Family(mustName(t, family), contracts.RoleOperator, contracts.Group(mustName(t, group), leaves...))
+	if err := reg.Mount(contracts.PluginRoot(), node); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func withRules(verbOf func(path []string) authz.Verb, rule func(path []string) authz.Rule) func(path []string) authz.Verb {
-	return func(path []string) authz.Verb {
-		verb := verbOf(path)
-		verb.Rule = rule(path)
-		return verb
-	}
-}
-
-func testAccess(resource contracts.Resource, level contracts.Level) *contracts.Access {
-	return &contracts.Access{Resource: resource, Level: level}
 }

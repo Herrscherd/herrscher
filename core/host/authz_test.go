@@ -80,7 +80,7 @@ func testVerbNodes(t *testing.T, verbs ...[]string) []contracts.TreeNode {
 		if _, seen := families[path[0]]; !seen {
 			order = append(order, path[0])
 		}
-		families[path[0]] = append(families[path[0]], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, testVerbRun).Help(clitext.CmdHelpHealthDeep))
+		families[path[0]] = append(families[path[0]], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, testVerbRun).Help(clitext.CmdParamHealthDeep))
 	}
 	nodes := make([]contracts.TreeNode, 0, len(order))
 	for _, name := range order {
@@ -95,7 +95,7 @@ func testVerbRun(context.Context, contracts.Input) (contracts.Result, error) {
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func lifecycleHub(t *testing.T, st *state.State, approvals *approvalTable) *hub {
@@ -413,11 +413,11 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	approveRule := contracts.Leaf(mustName(t, "rule"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.DataResult("ran"), nil
-	}).Help(clitext.CmdHelpHealthDeep)
+	}).Help(clitext.CmdParamHealthDeep)
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	if _, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), []string{"approve", "rule", "allow Bash(*)"}); err == nil {
 		t.Fatal("Dispatch must refuse")
 	}
@@ -647,7 +647,7 @@ func declaredSessionHub(t *testing.T, st *state.State) *hub {
 		verb   string
 		effect contracts.Effect
 	}{{"send", contracts.EffectSend}, {"close", contracts.EffectAdmin}} {
-		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdHelpHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(sessionResource)
+		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(sessionResource)
 		sessionLeaves = append(sessionLeaves, leaf)
 	}
 	if err := mountSessionFamily(reg, sessionLeaves...); err != nil {

@@ -1,8 +1,8 @@
 package host
 
 import (
+	"context"
 	"io"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,16 +24,56 @@ func productionRegistry(t *testing.T) *cli.Registry {
 	return reg
 }
 
-func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
+type mountedCommand struct {
+	contracts.Facts
+
+	reg *cli.Registry
+}
+
+func (c mountedCommand) Run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return c.reg.Run(ctx, c.Path, input)
+}
+
+func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) mountedCommand {
 	t.Helper()
-	commands := reg.Commands()
-	for index := range commands {
-		if slices.Equal(commands[index].Path, path) {
-			return commands[index]
-		}
+	facts, ok := reg.Index().Mounted(path)
+	if !ok {
+		t.Fatalf("%v is not mounted", path)
 	}
-	t.Fatalf("%v is not mounted", path)
-	return contracts.Cmd{}
+	return mountedCommand{Facts: facts, reg: reg}
+}
+
+func mountedCommandsBy(reg *cli.Registry, name func(path []string) string) map[string]mountedCommand {
+	leaves := reg.Index().Leaves()
+	commands := make(map[string]mountedCommand, len(leaves))
+	for index := range leaves {
+		commands[name(leaves[index].Path)] = mountedCommand{Facts: leaves[index], reg: reg}
+	}
+	return commands
+}
+
+func spacedPath(path []string) string {
+	return strings.Join(path, " ")
+}
+
+func mountedFamilies(reg *cli.Registry) map[string]bool {
+	families := make(map[string]bool)
+	for _, declared := range reg.Index().Verbs() {
+		families[declared.Path[0]] = true
+	}
+	return families
+}
+
+type leafRoute struct {
+	daemon      contracts.Daemon
+	stateLocked bool
+	writes      bool
+}
+
+func mountedRoute(t *testing.T, reg *cli.Registry, path []string) leafRoute {
+	t.Helper()
+	leaf := mountedLeaf(t, reg, path)
+	return leafRoute{daemon: leaf.Daemon, stateLocked: leaf.StateLocked, writes: leaf.Effect != contracts.EffectRead}
 }
 
 func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot(t *testing.T) {

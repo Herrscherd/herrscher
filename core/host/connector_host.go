@@ -17,7 +17,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/route"
 )
 
 type connectorHost struct {
@@ -141,7 +140,7 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 }
 
 func (o Options) hostedConnectors(families []string, cliMessages *clitext.Messages) []*contracts.Connector {
-	reserved := slices.Concat(families, clientFamilies())
+	reserved := slices.Concat(families, ReservedFamilies())
 	refused := warnRefusedConnector(o.Warnings, cliMessages, o.languageSource())
 	if o.Connectors == nil {
 		return Connectors(o.StatePath, reserved, refused)
@@ -180,12 +179,9 @@ func refusedConnectorKey(err error) clitext.Key {
 	return clitext.HostWarnConnectorDeclared
 }
 
-func clientFamilies() []string {
-	return slices.Concat(route.ClientNames(), TerminalFamilies(), hostMountedFamilies(), []string{"help", "version"})
-}
-
-func hostMountedFamilies() []string {
-	return []string{"commands", "config", "device", "routes", "schedule", "settings", "skill", "ui"}
+// ReservedFamilies names the words no connector can take: the native families, and the words the client reads outside the tree.
+func ReservedFamilies() []string {
+	return append(clitext.CommandFamilies(), "bridge", "help", "install", "plugin-host", "serve", "update", "version")
 }
 
 func (c *connectorHost) probes() []health.Probe {
@@ -232,7 +228,7 @@ func connectorProbe(service connectors.Service) health.Probe {
 // TerminalConnectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
 func TerminalConnectors() []*contracts.Connector {
-	return Connectors(DefaultStatePath(), clientFamilies(), func(string, error) {})
+	return Connectors(DefaultStatePath(), ReservedFamilies(), func(string, error) {})
 }
 
 // ConnectorTerminalService is the service of connector on the catalogue

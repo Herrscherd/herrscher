@@ -20,23 +20,21 @@ const EnvCapabilities = "HERRSCHER_CAPABILITIES"
 // CapabilityEnvPair renders the KEY=VALUE entry for a registry's summary, or ""
 // when there is nothing to say. verbOf gives the facts of a verb at a path, the
 // same facts the hub authorizes it with.
-func CapabilityEnvPair(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) string {
-	summary := CapabilitySummary(callableSpecs(specs, verbOf, contributed))
+func CapabilityEnvPair(specs []contracts.Spec, verbOf func(path []string) authz.Verb) string {
+	summary := CapabilitySummary(callableSpecs(specs, verbOf))
 	if summary == "" {
 		return ""
 	}
 	return EnvCapabilities + "=" + summary
 }
 
-func callableSpecs(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) []contracts.Spec {
+func callableSpecs(specs []contracts.Spec, verbOf func(path []string) authz.Verb) []contracts.Spec {
 	out := make([]contracts.Spec, 0, len(specs))
 	for _, spec := range specs {
 		if len(spec.Path) == 0 {
 			continue
 		}
-		verb := verbOf(spec.Path)
-		verb.Contributed = verb.Contributed || (contributed != nil && contributed(spec.Path[0]))
-		req := authz.RequestOf(verb)
+		req := authz.RequestOf(verbOf(spec.Path))
 		req.Principal = authz.SessionPrincipal("any")
 		ok, _ := authz.Decide(req, authz.Agent())
 		if ok {

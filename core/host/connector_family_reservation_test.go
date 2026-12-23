@@ -26,7 +26,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	if !slices.Contains(deps.connectors.familyNames(), "alpha") {
 		t.Fatalf("the healthy connector alpha was left out because a refused memory verb reserved its family: %q", warnings.String())
 	}
-	if !reg.Families()["alpha"] {
+	if !mountedFamilies(reg)["alpha"] {
 		t.Fatal("the family of the healthy connector alpha is not registered")
 	}
 	if strings.Contains(warnings.String(), "was left out") {
@@ -176,7 +176,7 @@ func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 			continue
 		}
 		mounted++
-		if !verb.Rule.Mounted {
+		if _, ok := reg.Index().Mounted(verb.Path); !ok {
 			t.Fatalf("the local registry leaves the connector verb %q unmounted", strings.Join(verb.Path, " "))
 		}
 	}

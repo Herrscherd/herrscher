@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-// CommandIndex is the one resolver of the host: it reads the mounted tree, then the registry.
+// CommandIndex is the one resolver of the host: it reads the mounted tree.
 type CommandIndex struct {
 	reg *Registry
 }
@@ -19,8 +19,7 @@ func (r *Registry) Index() CommandIndex {
 	return CommandIndex{reg: r}
 }
 
-// Resolve reports the command path args address, the Input parsed for it and whether a command matched. The tree and the
-// registry are read by one lookup, so a mounted leaf and a registered command parse their arguments the same way.
+// Resolve reports the command path args address, the Input parsed for it and whether a command matched.
 func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool) {
 	return x.reg.resolve(args)
 }
@@ -30,46 +29,52 @@ func (x CommandIndex) Rejects(args []string) bool {
 	return x.reg.rejects(args)
 }
 
-// Verbs lists every command the host knows, once each: the mounted leaves, the natives and the paths authz still lists.
-func (x CommandIndex) Verbs() []authz.Verb {
-	var verbs []authz.Verb
-	seen := make(map[string]bool)
-	add := func(path []string) {
-		key := strings.Join(path, " ")
-		if seen[key] {
-			return
+// Leaves returns the facts of every mounted leaf, in the order the tree declares them.
+func (x CommandIndex) Leaves() []contracts.Facts {
+	specs := x.reg.tree.Specs()
+	leaves := make([]contracts.Facts, 0, len(specs))
+	for index := range specs {
+		if facts, ok := x.Mounted(specs[index].Path); ok {
+			leaves = append(leaves, facts)
 		}
-		seen[key] = true
-		verbs = append(verbs, x.Verb(path))
 	}
-	for _, spec := range x.reg.tree.Specs() {
-		add(spec.Path)
-	}
-	for i := range x.reg.cmds {
-		add(x.reg.cmds[i].Path)
+	return leaves
+}
+
+// Verbs lists the verb of every mounted leaf, once each.
+func (x CommandIndex) Verbs() []authz.Verb {
+	leaves := x.Leaves()
+	verbs := make([]authz.Verb, 0, len(leaves))
+	for index := range leaves {
+		verbs = append(verbs, verbOf(leaves[index]))
 	}
 	return verbs
 }
 
-// Verb reports the facts of the command at path: those of its mounted leaf when the tree holds one, otherwise those of the
-// native registry. Every listing and every decision reads a command's facts through here.
+// Verb reports the verb of the leaf mounted at path, and a verb nobody runs when there is none.
 func (x CommandIndex) Verb(path []string) authz.Verb {
-	if facts, ok := x.Mounted(path); ok {
-		return authz.Verb{Path: path, Contributed: facts.Contributed, ReadOnly: facts.Effect == contracts.EffectRead, Access: mountedAccess(facts), Rule: mountedRule(facts)}
+	facts, ok := x.Mounted(path)
+	if !ok {
+		return authz.Verb{Path: path}
 	}
-	return authz.Verb{Path: path, Contributed: x.reg.Contributed(path), ReadOnly: x.reg.ReadOnly(path), Access: x.reg.AccessOf(path)}
+	return verbOf(facts)
+}
+
+func verbOf(facts contracts.Facts) authz.Verb {
+	return authz.Verb{Path: facts.Path, Contributed: facts.Contributed, Rule: mountedRule(facts)}
 }
 
 func mountedRule(facts contracts.Facts) authz.Rule {
-	return authz.Rule{Mounted: true, Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Identified: facts.Identified, Lifecycle: facts.Lifecycle, Unnamed: facts.Unnamed, SessionRefusal: facts.SessionRefusal, AcrossPersons: facts.AcrossPersons}
+	return authz.Rule{Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Identified: facts.Identified, Lifecycle: facts.Lifecycle, Unnamed: facts.Unnamed, SessionRefusal: facts.SessionRefusal, AcrossPersons: facts.AcrossPersons}
 }
 
 // OpenFamilies returns the first word of every mounted family whose commands declare it open to plugins.
 func (x CommandIndex) OpenFamilies() map[string]bool {
 	open := make(map[string]bool)
-	for _, spec := range x.reg.tree.Specs() {
-		if facts, ok := x.Mounted(spec.Path); ok && len(spec.Path) > 1 && facts.Plugins {
-			open[spec.Path[0]] = true
+	leaves := x.Leaves()
+	for index := range leaves {
+		if len(leaves[index].Path) > 1 && leaves[index].Plugins {
+			open[leaves[index].Path[0]] = true
 		}
 	}
 	return open

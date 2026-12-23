@@ -50,7 +50,33 @@ var sharedDeclaredKeys = sync.OnceValue(declaredKeys)
 // CommandHelpKey is the help key of the command at path. It is derived from the path, so a mounted command declares no
 // key of its own: the startup check verifies that every language has its text.
 func CommandHelpKey(path []string) Key {
-	return Key("cli.help.cmd." + strings.ReplaceAll(strings.Join(path, "."), "-", "_"))
+	return Key(commandHelpPrefix + strings.ReplaceAll(strings.Join(path, "."), "-", "_"))
+}
+
+const commandHelpPrefix = "cli.help.cmd."
+
+var commandFamilies = sync.OnceValue(func() []string {
+	host, err := Locales()
+	if err != nil {
+		return nil
+	}
+	texts, err := i18n.Messages(i18n.English, host)
+	if err != nil {
+		return nil
+	}
+	families := make(map[string]bool)
+	for key := range texts {
+		if path, isHelp := strings.CutPrefix(key, commandHelpPrefix); isHelp {
+			family, _, _ := strings.Cut(path, ".")
+			families[strings.ReplaceAll(family, "_", "-")] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(families))
+})
+
+// CommandFamilies names the families the host catalog documents, which is every native one: a command without its help text stops the host at start, and so does a catalog that cannot be read.
+func CommandFamilies() []string {
+	return slices.Clone(commandFamilies())
 }
 
 // Params carries the named arguments of a message. Each entry fills the

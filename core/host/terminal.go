@@ -79,7 +79,7 @@ func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *Messages, 
 	if err := mountTerminalFamilies(reg, runs); err != nil {
 		return nil, localizeHostError(hostMessages.owner, cliMessages, lang, err)
 	}
-	reg.Intercept(nil, func(_ contracts.Cmd, next cli.Runner) cli.Runner {
+	reg.Intercept(nil, func(_ contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
 			return res, localizeHostError(hostMessages.owner, cliMessages, lang, err)

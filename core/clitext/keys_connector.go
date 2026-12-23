@@ -3,17 +3,6 @@ package clitext
 // Keys of the verbs every connector family gets, of `herrscher <family> add`
 // and of the line of a connector family in health.
 const (
-	CmdHelpConnectorList                    = "cli.help.cmd.connector.list"
-	CmdHelpConnectorLog                     = "cli.help.cmd.connector.log"
-	CmdHelpConnectorGrant                   = "cli.help.cmd.connector.grant"
-	CmdHelpConnectorRemove                  = "cli.help.cmd.connector.remove"
-	CmdHelpConnectorAdd                     = "cli.help.cmd.connector.add"
-	CmdHelpConnectorUsage                   = "cli.help.cmd.connector.usage"
-	CmdHelpConnectorPrune                   = "cli.help.cmd.connector.prune"
-	CmdHelpConnectorPropose                 = "cli.help.cmd.connector.propose"
-	CmdHelpConnectorProposals               = "cli.help.cmd.connector.proposals"
-	CmdHelpConnectorKeep                    = "cli.help.cmd.connector.keep"
-	CmdHelpConnectorIgnore                  = "cli.help.cmd.connector.ignore"
 	CmdParamConnectorProposal               = "cli.help.param.connector.proposal"
 	CmdParamConnectorPruneSession           = "cli.help.param.connector.prune_session"
 	CmdParamConnectorPruneGone              = "cli.help.param.connector.prune_gone"
@@ -166,19 +155,26 @@ const (
 	ParamHelp = "Help"
 )
 
+const connectorTemplate = "connector"
+
+// ConnectorHelpKey is the help key of a verb the host gives every connector family. The families share one text per verb.
+func ConnectorHelpKey(verb string) Key {
+	return CommandHelpKey([]string{connectorTemplate, verb})
+}
+
 func connectorKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpConnectorList:                    nil,
-		CmdHelpConnectorLog:                     nil,
-		CmdHelpConnectorGrant:                   {ParamChoices},
-		CmdHelpConnectorRemove:                  nil,
-		CmdHelpConnectorAdd:                     nil,
-		CmdHelpConnectorUsage:                   nil,
-		CmdHelpConnectorPrune:                   nil,
-		CmdHelpConnectorPropose:                 nil,
-		CmdHelpConnectorProposals:               nil,
-		CmdHelpConnectorKeep:                    nil,
-		CmdHelpConnectorIgnore:                  nil,
+		ConnectorHelpKey(listWord):              nil,
+		ConnectorHelpKey("log"):                 nil,
+		ConnectorHelpKey("grant"):               {ParamChoices},
+		ConnectorHelpKey("remove"):              nil,
+		ConnectorHelpKey("add"):                 nil,
+		ConnectorHelpKey("usage"):               nil,
+		ConnectorHelpKey("prune"):               nil,
+		ConnectorHelpKey("propose"):             nil,
+		ConnectorHelpKey("proposals"):           nil,
+		ConnectorHelpKey("keep"):                nil,
+		ConnectorHelpKey("ignore"):              nil,
 		CmdParamConnectorProposal:               nil,
 		CmdParamConnectorPruneSession:           nil,
 		CmdParamConnectorPruneGone:              nil,

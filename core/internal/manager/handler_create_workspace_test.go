@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -214,7 +213,7 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	h, d, sup, _, _, st := newTestHandler(t, "")
 	st.Home = state.TerminalHome()
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "ch-123", "channel-id", "123", "shared", "true")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "ch-123", "channel-id", "123", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create with channel-id failed: %v", err)
 	}
@@ -243,7 +242,7 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 	own := &fakeChannelAdmin{}
 	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"wireless": own, "chat": home})
 
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -263,7 +262,7 @@ func TestASessionAdoptingAConversationWithNoAdminAtAllStillStarts(t *testing.T) 
 	st := state.NewState(t.TempDir() + "/s.json")
 	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
-	if _, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true"))); err != nil {
+	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if _, ok := st.FindSession("tg-42"); !ok {
@@ -275,7 +274,7 @@ func TestASessionAdoptedForAGatewayThatIsNotRunningSaysNothingThroughTheHome(t *
 	h, home, _, _, _, st := newTestHandler(t, "")
 	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"chat": home})
 
-	if _, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "tg-43", "channel-id", "43", "gateways", "wireless", "shared", "true"))); err != nil {
+	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-43", "channel-id", "43", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if len(home.sent) != 0 {

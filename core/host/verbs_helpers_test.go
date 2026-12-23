@@ -9,10 +9,9 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
+func leavesOf(t *testing.T, nodes ...contracts.TreeNode) []contracts.Facts {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	for _, node := range nodes {
@@ -20,23 +19,11 @@ func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
 			t.Fatal(err)
 		}
 	}
-	return reg.Commands()
+	return reg.Index().Leaves()
 }
 
-func mustCmds(cmds []contracts.Cmd, err error) []contracts.Cmd {
-	if err != nil {
-		panic(err)
-	}
-	return cmds
-}
-
-func registerVerbs(reg *cli.Registry, cmds ...contracts.Cmd) error {
-	for index := range cmds {
-		if err := reg.Add(cmds[index]); err != nil {
-			return err
-		}
-	}
-	return nil
+func plain(res contracts.Result, err error) (string, error) {
+	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }
 
 type sessionLeafRunner struct {
@@ -79,27 +66,16 @@ func productionSessionLeaves() map[string]contracts.Command {
 	}
 }
 
-func mountedSessionVerbOf(t *testing.T, fallback func([]string) authz.Verb, verbs ...string) func([]string) authz.Verb {
-	t.Helper()
-	var leaves []contracts.Command
-	for _, verb := range verbs {
-		leaf, ok := sessionAuthzLeaf(verb)
-		if !ok {
-			t.Fatalf("no production leaf for session %s", verb)
-		}
-		leaves = append(leaves, leaf)
+func mountedAccess(reg *cli.Registry, path ...string) *contracts.Access {
+	facts, _ := reg.Index().Mounted(path)
+	return accessOf(facts)
+}
+
+func accessOf(facts contracts.Facts) *contracts.Access {
+	if facts.Resource == "" {
+		return nil
 	}
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSessionFamily(reg, leaves...); err != nil {
-		t.Fatal(err)
-	}
-	index := reg.Index()
-	return func(path []string) authz.Verb {
-		if _, mounted := index.Mounted(path); mounted {
-			return index.Verb(path)
-		}
-		return fallback(path)
-	}
+	return &contracts.Access{Resource: facts.Resource, Level: facts.Effect.Level()}
 }
 
 func mountTestFamily(t *testing.T, reg *cli.Registry, family string, commands ...contracts.Command) {

@@ -38,7 +38,7 @@ func runBranches(t *testing.T, reg *cli.Registry, args ...string) (string, error
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return plain(res, nil)
 }
 
 func TestWorktreeBranchesListsCurrentDefaultAndCheckedOut(t *testing.T) {

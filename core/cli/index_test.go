@@ -276,8 +276,8 @@ func TestVerbsReadAccessAndContributedOfAMountedLeaf(t *testing.T) {
 	if leaf == nil {
 		t.Fatal("Verbs lacks the mounted leaf probe write")
 	}
-	if leaf.Access == nil || leaf.Access.Resource != contracts.ResourceConnection || leaf.Access.Level != contracts.EffectWrite.Level() {
-		t.Fatalf("Verb.Access = %+v, want the connection resource at the write level of the mounted leaf", leaf.Access)
+	if leaf.Rule.Level != contracts.EffectWrite.Level() || leaf.Rule.Role != contracts.RoleOperator {
+		t.Fatalf("Verb.Rule = %+v, want the operator role at the write level of the mounted leaf", leaf.Rule)
 	}
 	if !leaf.Contributed {
 		t.Fatal("Verb.Contributed = false for a leaf under the plugin root, want true")

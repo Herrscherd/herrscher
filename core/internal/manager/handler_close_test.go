@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -195,7 +194,7 @@ func TestClosingAGuestSessionLeavesTheChannelAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := cli.Plain(h.sessionCloseRun(context.Background(), args("name", "ch-42")))
+	out, err := plain(h.sessionCloseRun(context.Background(), args("name", "ch-42")))
 	if err != nil {
 		t.Fatalf("close: %v", err)
 	}

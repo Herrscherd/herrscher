@@ -50,32 +50,28 @@ func uiTestApps(t *testing.T, plugins ...contracts.Plugin) *uiApps {
 	return uiTestAppsOwned(t, nil, plugins...)
 }
 
-func uiTestAppsOwned(t *testing.T, cmds []contracts.Cmd, plugins ...contracts.Plugin) *uiApps {
+func uiTestAppsOwned(t *testing.T, leaves []contracts.Facts, plugins ...contracts.Plugin) *uiApps {
 	t.Helper()
 	dir := t.TempDir()
 	store := uiTestPeople(t, dir)
 	verbs := func() []contracts.UIVerb {
-		return verbOwners{contributed: func([]string) bool { return true }}.verbs(cmds, plugins)
+		return uiVerbs(leaves, nil, plugins)
 	}
 	return newUIApps(filepath.Join(dir, uiAppsDir), store, func() []contracts.Plugin { return plugins }, verbs)
 }
 
-func uiTestVerbs(t *testing.T, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
+func uiTestVerbs(t *testing.T, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]mountedCommand {
 	t.Helper()
 	return uiTestVerbsIn(t, cli.NewRegistry(clitext.NewMessages()), stateDir, store, plugins...)
 }
 
-func uiTestVerbsIn(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
+func uiTestVerbsIn(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]mountedCommand {
 	t.Helper()
-	cmds := uiTestMounted(t, reg, stateDir, store, plugins...)
-	verbs := make(map[string]contracts.Cmd, len(cmds))
-	for index := range cmds {
-		verbs[strings.Join(cmds[index].Path, " ")] = cmds[index]
-	}
-	return verbs
+	uiTestMounted(t, reg, stateDir, store, plugins...)
+	return mountedCommandsBy(reg, spacedPath)
 }
 
-func uiTestMounted(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) []contracts.Cmd {
+func uiTestMounted(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) {
 	t.Helper()
 	node, _, err := uiFamilyNode(reg, func() []contracts.Plugin { return plugins }, func() []string { return nil }, store, stateDir, func() i18n.Language { return i18n.English }, slog.New(slog.DiscardHandler))
 	if err != nil {
@@ -84,12 +80,11 @@ func uiTestMounted(t *testing.T, reg *cli.Registry, stateDir string, store *stat
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
-	return reg.Commands()
 }
 
-func uiTestRun(ctx context.Context, t *testing.T, verbs map[string]contracts.Cmd, verb string, args map[string]string) string {
+func uiTestRun(ctx context.Context, t *testing.T, verbs map[string]mountedCommand, verb string, args map[string]string) string {
 	t.Helper()
-	text, err := cli.Plain(verbs[verb].Run(ctx, contracts.Input{Args: args}))
+	text, err := plain(verbs[verb].Run(ctx, contracts.Input{Args: args}))
 	if err != nil {
 		t.Fatalf("%s = %v", verb, err)
 	}
@@ -195,7 +190,7 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 
 func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	cmds := mountedCmds(t,
+	leaves := leavesOf(t,
 		contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
 		contracts.Family(mustName(t, "ui"), contracts.RoleOperator, contracts.Group(mustName(t, "prefs"), contracts.Leaf(mustName(t, "set"), contracts.EffectWrite, noop))),
 		contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
@@ -222,7 +217,7 @@ func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			apps := uiTestAppsOwned(t, cmds, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+			apps := uiTestAppsOwned(t, leaves, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
 			err := uiAppSet(uiAppCaller("alex"), apps, "chess", uiTestChessDocument(tc.block))
 			if tc.refused && !errors.Is(err, errUIAppInvalid) {
 				t.Fatalf("set = %v, want %v", err, errUIAppInvalid)
@@ -238,14 +233,14 @@ func TestUIAppsAcceptAValidDeclarationAndReturnItsRevision(t *testing.T) {
 	apps := uiTestApps(t)
 	ctx := uiAppCaller("alex")
 	want := uiRevisionOf([]byte(uiTestAppDocument))
-	setText, err := cli.Plain(apps.set(ctx, contracts.Input{Args: uiAppSetArgs(uiTestAppDocument)}))
+	setText, err := plain(apps.set(ctx, contracts.Input{Args: uiAppSetArgs(uiTestAppDocument)}))
 	if err != nil {
 		t.Fatalf("set = %v", err)
 	}
 	if setText != want {
 		t.Fatalf("set answered revision %q, want %q", setText, want)
 	}
-	text, err := cli.Plain(apps.get(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: "chess"}}))
+	text, err := plain(apps.get(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: "chess"}}))
 	if err != nil {
 		t.Fatalf("get = %v", err)
 	}

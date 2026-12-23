@@ -63,7 +63,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, noPluginWrites)
+	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.coordinator = &recordingCoord{}
 	if withDesk {

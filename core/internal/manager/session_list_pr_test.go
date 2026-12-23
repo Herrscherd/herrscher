@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -20,7 +19,7 @@ func TestSessionListShowsTheStateOfThePullRequest(t *testing.T) {
 		{Name: "gamma", PullRequest: 9},
 		{Name: "delta"},
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{}))
+	out, err := plain(h.sessionListRun(context.Background(), contracts.Input{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -232,24 +232,21 @@ type Subject struct {
 	Person    string
 }
 
-// Request is one invocation awaiting a verdict, with the access its verb declares.
+// Request is one invocation awaiting a verdict, with the rule its leaf declares.
 type Request struct {
 	Principal    Principal
 	Path         []string
 	Contributed  bool
-	ReadOnly     bool
-	Access       *contracts.Access
 	Rule         Rule
 	Subject      Subject
 	Person       string
 	AccessAnswer bool
 }
 
-// Rule is the access a mounted command declares in the command tree. A Request whose Rule is mounted is decided by it, not by
-// the lists of this package: its Level is the level of the leaf's effect, which every holder must hold unless the leaf acts on
-// the caller itself (Self).
+// Rule is the access a leaf declares in the command tree, and the only thing a Request is decided by. Its Level is the level of
+// the leaf's effect, which every holder must hold unless the leaf acts on the caller itself (Self). The zero Rule is the rule of
+// a command the tree does not hold: it reaches no holder, the owner included, and no approval runs it.
 type Rule struct {
-	Mounted        bool
 	Role           contracts.Role
 	Sessions       contracts.SessionAccess
 	Stewards       contracts.SessionAccess
@@ -265,7 +262,7 @@ type Rule struct {
 func (rule Rule) reaches(holder Holder) bool {
 	switch holder {
 	case Agent():
-		return rule.Sessions == contracts.SessionAll || rule.Sessions == contracts.SessionOwn || rule.Sessions == contracts.SessionReads && rule.Level == contracts.LevelRead
+		return rule.Sessions == contracts.SessionAll || rule.Sessions == contracts.SessionOwn || rule.Sessions == contracts.SessionReads && rule.reads()
 	case Steward():
 		return rule.Stewards == contracts.SessionAll || rule.Stewards == contracts.SessionOwn
 	}
@@ -287,20 +284,20 @@ func contractRole(role Role) contracts.Role {
 	return contracts.RoleNone
 }
 
+func (rule Rule) reads() bool {
+	return rule.Level == contracts.LevelRead
+}
+
+func (rule Rule) neverForSessions(holder Holder) bool {
+	access := rule.sessionAccess(holder)
+	return access == contracts.SessionNever || access == 0
+}
+
 func (rule Rule) sessionAccess(holder Holder) contracts.SessionAccess {
 	if holder == Steward() {
 		return rule.Stewards
 	}
 	return rule.Sessions
-}
-
-func (req Request) operatorOnlyPlugin() bool {
-	return req.Contributed && req.Access != nil && req.Access.Level == contracts.LevelAdmin
-}
-
-// Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
-func Undeclared(req Request, holder Holder) bool {
-	return req.Contributed && req.Access == nil && holder != Human(RoleOwner) && holder != Human(RoleNone)
 }
 
 // RefusalKind names why Decide refuses a call, so the host words the refusal in the caller's language.
@@ -348,52 +345,9 @@ type Refusal struct {
 	Level      contracts.Level
 }
 
-type definition struct {
-	allowAll bool
-	plugins  bool
-}
-
-func definitionOf(holder Holder) (definition, bool) {
-	switch holder {
-	case Human(RoleOwner):
-		return definition{allowAll: true, plugins: true}, true
-	case Human(RoleOperator):
-		return definition{allowAll: true, plugins: true}, true
-	case Human(RoleMember):
-		return definition{}, true
-	case Human(RoleViewer):
-		return definition{}, true
-	case Agent():
-		return definition{plugins: true}, true
-	case Steward():
-		return definition{allowAll: true, plugins: true}, true
-	}
-	return definition{}, false
-}
-
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
 func StewardAct(holder Holder, req Request) bool {
 	return holder == Steward() && (!AgentRuns(req) || req.Rule.Lifecycle)
-}
-
-func (req Request) level() (contracts.Level, bool) {
-	if req.Rule.Mounted {
-		return req.Rule.Level, !req.Rule.Self
-	}
-	if req.Access == nil || req.Contributed {
-		return 0, false
-	}
-	return req.Access.Level, true
-}
-
-func isNeverForSessions(req Request, holder Holder) bool {
-	if req.operatorOnlyPlugin() {
-		return true
-	}
-	if req.Rule.Mounted {
-		return req.Rule.sessionAccess(holder) == contracts.SessionNever
-	}
-	return false
 }
 
 // Escalable reports whether a request the role refuses may be put to the operator instead:
@@ -404,16 +358,13 @@ func Escalable(req Request, holder Holder) bool {
 	if !holder.isSession() || req.Principal.Session == "" {
 		return false
 	}
-	if Undeclared(req, holder) {
-		return false
-	}
 	if req.Rule.Unnamed && req.Subject.Session == "" {
 		return false
 	}
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return req.Rule.Lifecycle && !req.Contributed && !otherPerson(req)
 	}
-	return !permits(holder, req) && !isNeverForSessions(req, holder)
+	return !req.Rule.reaches(holder) && !req.Rule.neverForSessions(holder)
 }
 
 func otherPerson(req Request) bool {
@@ -432,19 +383,16 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 		}
 		return false, Refusal{Kind: RefusalNeverForSession, Verb: verb}
 	}
-	if Undeclared(req, holder) {
-		return false, Refusal{}
-	}
 	if req.Principal.Session != "" && req.Rule.Unnamed && req.Subject.Session == "" {
 		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
-	if !permits(holder, req) {
+	if !req.Rule.reaches(holder) {
 		return false, refusal(req, holder, verb)
 	}
-	if level, judged := req.level(); judged && !slices.Contains(holder.Levels(), level) {
-		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: level}
+	if !req.Rule.Self && !slices.Contains(holder.Levels(), req.Rule.Level) {
+		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: req.Rule.Level}
 	}
-	if req.Principal.Session != "" && req.Rule.Mounted && req.Rule.sessionAccess(holder) == contracts.SessionOwn && req.Subject.Session != req.Principal.Session {
+	if req.Principal.Session != "" && req.Rule.sessionAccess(holder) == contracts.SessionOwn && req.Subject.Session != req.Principal.Session {
 		return false, Refusal{Kind: RefusalAttachOther, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
@@ -474,27 +422,10 @@ func PersonVisibleInList(holder Holder, caller, owner string) bool {
 }
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {
-	if req.Principal.ID == "" && (!req.ReadOnly || req.Rule.Identified) {
+	if req.Principal.ID == "" && (!req.Rule.reads() || req.Rule.Identified) {
 		return false, Refusal{Kind: RefusalNoPrincipal, Verb: verb}
 	}
 	return true, Refusal{}
-}
-
-func permits(holder Holder, req Request) bool {
-	if req.operatorOnlyPlugin() {
-		return holder == Human(RoleOwner) || holder == Human(RoleOperator)
-	}
-	if req.Rule.Mounted {
-		return req.Rule.reaches(holder)
-	}
-	def, ok := definitionOf(holder)
-	if !ok {
-		return false
-	}
-	if def.allowAll {
-		return true
-	}
-	return req.Contributed && def.plugins
 }
 
 func refusal(req Request, holder Holder, verb string) Refusal {
@@ -502,7 +433,7 @@ func refusal(req Request, holder Holder, verb string) Refusal {
 		return sessionRefusal(req, holder)
 	}
 	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
-		if permits(Human(candidate), req) {
+		if req.Rule.reaches(Human(candidate)) {
 			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: holder, Needed: candidate}
 		}
 	}
@@ -511,7 +442,7 @@ func refusal(req Request, holder Holder, verb string) Refusal {
 
 func sessionRefusal(req Request, holder Holder) Refusal {
 	verb := strings.Join(req.Path, " ")
-	if isNeverForSessions(req, holder) {
+	if req.Rule.neverForSessions(holder) {
 		return Refusal{Kind: RefusalNeverForSession, Verb: verb}
 	}
 	if req.Rule.SessionRefusal != "" {
@@ -704,42 +635,33 @@ func GrantableRoles() []Role {
 	return sortedByName([]Role{RoleOwner, RoleOperator, RoleMember, RoleViewer})
 }
 
-// Scope is what a role runs, as data: the verbs it allows and refuses, and what it adds beyond them.
+// Scope is what a role runs, as data: the verbs it allows and the ones it refuses. ByExceptions reports that the refused verbs
+// are the shorter list, so the role is told by them.
 type Scope struct {
-	Defined        bool
-	AllowAll       bool
-	Allow          []string
-	Deny           []string
-	Plugins        bool
-	ConnectorReads bool
+	Defined      bool
+	ByExceptions bool
+	Allow        []string
+	Deny         []string
 }
 
 // Verb is one command as the host knows it: the facts a Request is built from.
 type Verb struct {
 	Path        []string
 	Contributed bool
-	ReadOnly    bool
-	Access      *contracts.Access
 	Rule        Rule
 }
 
 // RequestOf is the one construction of the Request a verb is judged by. authorize adds the caller's principal, subject and
 // person to it; Describe judges the bare verb.
 func RequestOf(verb Verb) Request {
-	return Request{Path: verb.Path, Contributed: verb.Contributed, ReadOnly: verb.ReadOnly, Access: verb.Access, Rule: verb.Rule}
+	return Request{Path: verb.Path, Contributed: verb.Contributed, Rule: verb.Rule}
 }
 
 // Describe returns what a holder runs among verbs, for `role show`. A verb is in Allow when Decide allows RequestOf(verb) for
 // the holder, and in Deny otherwise. That request names no principal, session or argument, so the guards that depend on one
 // are not in the description (command-tree.md, « Décisions hors arbre »). The caller puts it in words.
 func Describe(holder Holder, verbs []Verb) Scope {
-	def, ok := definitionOf(holder)
-	scope := Scope{Defined: ok}
-	if ok {
-		scope.AllowAll = def.allowAll
-		scope.Plugins = def.plugins && !def.allowAll
-		scope.ConnectorReads = !def.allowAll
-	}
+	scope := Scope{Defined: holder != Holder{} && holder != Human(RoleNone)}
 	for _, verb := range verbs {
 		name := strings.Join(verb.Path, " ")
 		if allowed, _ := Decide(RequestOf(verb), holder); allowed {
@@ -750,22 +672,17 @@ func Describe(holder Holder, verbs []Verb) Scope {
 	}
 	slices.Sort(scope.Allow)
 	slices.Sort(scope.Deny)
+	scope.ByExceptions = len(scope.Deny) < len(scope.Allow)
 	return scope
 }
 
-// Writes reports whether a verb changes something, which the daemon announces when a session runs it. A verb declared read
-// only is a read, a mounted verb is a read when its effect is, and a verb that is not mounted counts as a write.
+// Writes reports whether a verb changes something, which the daemon announces when a session runs it: every verb whose rule is
+// not a read.
 func Writes(req Request) bool {
-	if req.ReadOnly || len(req.Path) == 0 {
-		return false
-	}
-	if req.Contributed || !req.Rule.Mounted {
-		return true
-	}
-	return req.Rule.Level != contracts.LevelRead
+	return len(req.Path) > 0 && !req.Rule.reads()
 }
 
 // AgentRuns reports whether a plain session runs the verb without asking, which is what tells a read from a configuration change.
 func AgentRuns(req Request) bool {
-	return permits(Agent(), req)
+	return req.Rule.reaches(Agent())
 }

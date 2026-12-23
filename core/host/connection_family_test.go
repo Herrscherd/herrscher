@@ -84,7 +84,7 @@ func TestTheAgentBlockPromisesConnectionRequestAndNothingElseOfTheFamily(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	pair := CapabilityEnvPair(specs, func(path []string) authz.Verb { return reg.Index().Verb(path) }, nil)
+	pair := CapabilityEnvPair(specs, reg.Index().Verb)
 	if !strings.Contains(pair, "connection: request") {
 		t.Fatalf("the agent block does not promise connection request: %s", pair)
 	}

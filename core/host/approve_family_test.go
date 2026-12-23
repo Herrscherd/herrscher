@@ -118,7 +118,7 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	if err := mountNative(reg, node); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)
@@ -126,7 +126,7 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 }
 
 func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
-	index := productionRegistry(t).Index()
+	reg := productionRegistry(t)
 	for _, tc := range []struct {
 		verb   string
 		daemon contracts.Daemon
@@ -141,7 +141,7 @@ func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
 		{"rule", contracts.DaemonIfRunning},
 		{"mode", contracts.DaemonIfRunning},
 	} {
-		if got := commandRouteOf(index, []string{nsApprove, tc.verb}, false).daemon; got != tc.daemon {
+		if got := mountedRoute(t, reg, []string{nsApprove, tc.verb}).daemon; got != tc.daemon {
 			t.Errorf("approve %s routes to %v, want %v", tc.verb, got, tc.daemon)
 		}
 	}

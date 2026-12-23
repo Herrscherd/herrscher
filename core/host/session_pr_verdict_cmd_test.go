@@ -318,23 +318,16 @@ func TestMergeDeclaresConfirmAsRequiredAndRefusesItsAbsenceAtParse(t *testing.T)
 
 func requireRequiredParam(t *testing.T, reg *cli.Registry, path []string, name string) {
 	t.Helper()
-	commands := reg.Commands()
-	for i := range commands {
-		cmd := &commands[i]
-		if !slices.Equal(cmd.Path, path) {
+	for _, param := range mountedLeaf(t, reg, path).Params {
+		if param.Name != name {
 			continue
 		}
-		for _, param := range cmd.Params {
-			if param.Name == name {
-				if !param.Required {
-					t.Fatalf("%v declares %s as optional, want required", path, name)
-				}
-				return
-			}
+		if !param.Required {
+			t.Fatalf("%v declares %s as optional, want required", path, name)
 		}
-		t.Fatalf("%v declares no parameter %s", path, name)
+		return
 	}
-	t.Fatalf("no command %v is registered", path)
+	t.Fatalf("%v declares no parameter %s", path, name)
 }
 
 func TestMergeWithoutAConfirmedHeadSendsNothing(t *testing.T) {

@@ -26,7 +26,7 @@ import (
 
 const (
 	verbPropose            = "propose"
-	proposeVerbPrefix      = "propose-"
+	proposeVerbPrefix      = verbPropose + "-"
 	verbProposals          = "proposals"
 	verbKeep               = "keep"
 	verbIgnore             = "ignore"

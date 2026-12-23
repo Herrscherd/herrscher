@@ -68,29 +68,29 @@ func (t *connectorTree) leaf(verb string, effect contracts.Effect, gate connecto
 		Role(gate.role).Sessions(gate.sessions).Stewards(gate.stewards).Tool(gate.tool)
 }
 
-func hostLeaf(tree *connectorTree, verb string, effect contracts.Effect, gate connectorGate, help string, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+func hostLeaf(tree *connectorTree, verb string, effect contracts.Effect, gate connectorGate, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
 	tree.hosted[verb] = true
-	return tree.leaf(verb, effect, gate, help, run)
+	return tree.leaf(verb, effect, gate, string(clitext.ConnectorHelpKey(verb)), run)
 }
 
 func (v *connectorVerbs) node() (contracts.FamilyNode, error) {
 	tree := newConnectorTree()
 	leaves := []contracts.Command{
-		hostLeaf(tree, verbList, contracts.EffectRead, gateRead(), clitext.CmdHelpConnectorList, v.list),
-		hostLeaf(tree, verbLog, contracts.EffectRead, gateRead(), clitext.CmdHelpConnectorLog, v.log).
+		hostLeaf(tree, verbList, contracts.EffectRead, gateRead(), v.list),
+		hostLeaf(tree, verbLog, contracts.EffectRead, gateRead(), v.log).
 			ValueParam(v.family, clitext.CmdParamConnectorInstance, false).
 			ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
 			ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
 			ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false),
-		hostLeaf(tree, verbGrant, contracts.EffectAdmin, gateClosed(), clitext.CmdHelpConnectorGrant, v.grant).
+		hostLeaf(tree, verbGrant, contracts.EffectAdmin, gateClosed(), v.grant).
 			ValueParam(v.family, clitext.CmdParamConnectorInstance, false).
 			Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
 			Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true),
-		hostLeaf(tree, verbRemove, contracts.EffectWrite, gateAsk(), clitext.CmdHelpConnectorRemove, v.remove).
+		hostLeaf(tree, verbRemove, contracts.EffectWrite, gateAsk(), v.remove).
 			ValueParam(v.family, clitext.CmdParamConnectorInstance, false),
 		v.addLeaf(tree),
-		hostLeaf(tree, verbUsage, contracts.EffectRead, gateClosed(), clitext.CmdHelpConnectorUsage, v.usage),
-		hostLeaf(tree, verbPrune, contracts.EffectAdmin, gateClosed(), clitext.CmdHelpConnectorPrune, v.prune).
+		hostLeaf(tree, verbUsage, contracts.EffectRead, gateClosed(), v.usage),
+		hostLeaf(tree, verbPrune, contracts.EffectAdmin, gateClosed(), v.prune).
 			ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
 			Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false),
 	}
@@ -128,7 +128,7 @@ func withOperationParams(leaf contracts.LeafNode, spec contracts.OperationSpec) 
 }
 
 func (v *connectorVerbs) proposeLeaf(tree *connectorTree, spec contracts.OperationSpec) contracts.LeafNode {
-	leaf := tree.leaf(proposeVerbPrefix+spec.Name, contracts.EffectWrite, gatePropose(), clitext.CmdHelpConnectorPropose, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	leaf := tree.leaf(proposeVerbPrefix+spec.Name, contracts.EffectWrite, gatePropose(), string(clitext.ConnectorHelpKey(verbPropose)), func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.propose(ctx, spec, input)
 	})
 	return withOperationParams(leaf, spec)
@@ -136,8 +136,8 @@ func (v *connectorVerbs) proposeLeaf(tree *connectorTree, spec contracts.Operati
 
 func (v *connectorVerbs) proposalLeaves(tree *connectorTree) []contracts.Command {
 	return []contracts.Command{
-		hostLeaf(tree, verbProposals, contracts.EffectRead, gateClosed(), clitext.CmdHelpConnectorProposals, v.listProposals),
-		hostLeaf(tree, verbKeep, contracts.EffectAdmin, gateClosed(), clitext.CmdHelpConnectorKeep, v.keep).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
-		hostLeaf(tree, verbIgnore, contracts.EffectAdmin, gateClosed(), clitext.CmdHelpConnectorIgnore, v.ignore).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
+		hostLeaf(tree, verbProposals, contracts.EffectRead, gateClosed(), v.listProposals),
+		hostLeaf(tree, verbKeep, contracts.EffectAdmin, gateClosed(), v.keep).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
+		hostLeaf(tree, verbIgnore, contracts.EffectAdmin, gateClosed(), v.ignore).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
 	}
 }

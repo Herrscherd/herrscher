@@ -113,23 +113,23 @@ func TestSessionVerbsDeclareTheLevelTheyUse(t *testing.T) {
 	levels := sessionLevels()
 	reads := sessionReads()
 	found := make(map[string]bool)
-	cmds := reg.Commands()
-	for i := range cmds {
-		cmd := &cmds[i]
-		if cmd.Path[0] != nsSession {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		declared := leaves[index]
+		if declared.Path[0] != nsSession {
 			continue
 		}
-		verb := strings.Join(cmd.Path, " ")
+		verb := strings.Join(declared.Path, " ")
 		found[verb] = true
-		checkSessionDeclaration(t, verb, cmd, levels, reads)
+		checkSessionDeclaration(t, verb, declared, levels, reads)
 	}
 	checkSessionTables(t, found, levels, reads)
 }
 
-func checkSessionDeclaration(t *testing.T, verb string, cmd *contracts.Cmd, levels map[string]contracts.Level, reads []string) {
+func checkSessionDeclaration(t *testing.T, verb string, declared contracts.Facts, levels map[string]contracts.Level, reads []string) {
 	t.Helper()
 	if slices.Contains(reads, verb) {
-		if !cmd.ReadOnly || cmd.Access.Valid() {
+		if declared.Effect != contracts.EffectRead || declared.Resource != "" {
 			t.Errorf("%q is a read: it must declare Reads() and no Access", verb)
 		}
 		return
@@ -139,8 +139,8 @@ func checkSessionDeclaration(t *testing.T, verb string, cmd *contracts.Cmd, leve
 		t.Errorf("%q is not in the level table: declare its level and add it", verb)
 		return
 	}
-	if !cmd.Access.Valid() || cmd.Access.Level != want {
-		t.Errorf("%q declares level %q, want %q", verb, cmd.Access.Level, want)
+	if access := accessOf(declared); access == nil || access.Level != want {
+		t.Errorf("%q declares %+v, want level %q", verb, access, want)
 	}
 }
 
@@ -181,25 +181,21 @@ func TestSessionDecisionsMatchTheBaseline(t *testing.T) {
 
 func sessionDecisions(reg *cli.Registry) []string {
 	var lines []string
-	cmds := reg.Commands()
-	for i := range cmds {
-		cmd := &cmds[i]
-		if cmd.Path[0] != nsSession {
-			continue
+	for _, declared := range reg.Index().Verbs() {
+		if declared.Path[0] == nsSession {
+			lines = append(lines, sessionRoleDecisions(declared)...)
 		}
-		lines = append(lines, sessionRoleDecisions(reg, cmd)...)
 	}
 	return lines
 }
 
-func sessionRoleDecisions(reg *cli.Registry, cmd *contracts.Cmd) []string {
+func sessionRoleDecisions(declared authz.Verb) []string {
 	roles := []authz.Holder{authz.Human(authz.RoleOwner), authz.Human(authz.RoleOperator), authz.Steward(), authz.Human(authz.RoleMember), authz.Human(authz.RoleViewer), authz.Agent()}
-	verb := strings.Join(cmd.Path, " ")
+	verb := strings.Join(declared.Path, " ")
 	lines := make([]string, 0, len(roles))
 	for _, role := range roles {
-		req := authz.RequestOf(reg.Index().Verb(cmd.Path))
+		req := authz.RequestOf(declared)
 		req.Principal = sessionDecisionPrincipal(role)
-		req.Access = reg.AccessOf(cmd.Path)
 		ok, why := authz.Decide(req, role)
 		lines = append(lines, fmt.Sprintf("%s\t%s\t%t\t%d", verb, role, ok, why.Kind))
 	}
@@ -227,17 +223,17 @@ func sessionVerbRegistry(t *testing.T) *cli.Registry {
 }
 
 func TestSessionCreateNeedsWriteAccessLikeFollow(t *testing.T) {
-	cmds := sessionVerbRegistry(t).Commands()
-	if create, follow := levelOfSessionVerb(t, cmds, "session create"), levelOfSessionVerb(t, cmds, "session follow"); create != contracts.LevelWrite || create != follow {
+	reg := sessionVerbRegistry(t)
+	if create, follow := levelOfSessionVerb(t, reg, "create"), levelOfSessionVerb(t, reg, "follow"); create != contracts.LevelWrite || create != follow {
 		t.Fatalf("session create needs %v, want write access like session follow (%v)", create, follow)
 	}
 }
 
 func TestFollowAndUnfollowNeedWriteAccessToTheSession(t *testing.T) {
-	cmds := sessionVerbRegistry(t).Commands()
-	for _, verb := range []string{"session follow", "session unfollow"} {
-		if level := levelOfSessionVerb(t, cmds, verb); level != contracts.LevelWrite {
-			t.Fatalf("%s needs %v, want write access", verb, level)
+	reg := sessionVerbRegistry(t)
+	for _, verb := range []string{"follow", "unfollow"} {
+		if level := levelOfSessionVerb(t, reg, verb); level != contracts.LevelWrite {
+			t.Fatalf("session %s needs %v, want write access", verb, level)
 		}
 	}
 }
@@ -247,17 +243,12 @@ func TestAdoptSalonRefusesAMember(t *testing.T) {
 	member := authz.Human(authz.RoleMember)
 	req := authz.RequestOf(reg.Index().Verb([]string{nsSession, "adopt-salon"}))
 	req.Principal = sessionDecisionPrincipal(member)
-	req.Access = reg.AccessOf([]string{nsSession, "adopt-salon"})
 	if ok, _ := authz.Decide(req, member); ok {
 		t.Fatal("a member may adopt a salon, want refusal like follow")
 	}
 }
 
-func levelOfSessionVerb(t *testing.T, cmds []contracts.Cmd, verb string) contracts.Level {
+func levelOfSessionVerb(t *testing.T, reg *cli.Registry, verb string) contracts.Level {
 	t.Helper()
-	index := slices.IndexFunc(cmds, func(cmd contracts.Cmd) bool { return strings.Join(cmd.Path, " ") == verb })
-	if index < 0 {
-		t.Fatalf("%q is not declared", verb)
-	}
-	return cmds[index].Access.Level
+	return mountedLeaf(t, reg, []string{nsSession, verb}).Effect.Level()
 }

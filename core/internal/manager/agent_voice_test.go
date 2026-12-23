@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -94,7 +93,7 @@ func TestAgentShowReportsVoiceAndTokenStateWithoutAnyToken(t *testing.T) {
 	if _, err := h.agentSetReplyRun(context.Background(), contracts.Input{Rest: []string{"rin", "channels", "chat:111"}}); err != nil {
 		t.Fatalf("set-reply: %v", err)
 	}
-	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
+	out, err := plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}

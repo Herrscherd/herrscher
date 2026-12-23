@@ -52,11 +52,3 @@ func contributedFamilyOf(kind string, src contracts.CommandSource) (ContributedF
 	}
 	return ContributedFamily{Kind: kind, Node: contracts.Family(name, contracts.RoleOperator, commands...)}, nil
 }
-
-func contributedKinds(families []ContributedFamily) map[string]bool {
-	kinds := make(map[string]bool, len(families))
-	for index := range families {
-		kinds[families[index].Kind] = true
-	}
-	return kinds
-}

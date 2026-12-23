@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -30,7 +29,7 @@ func TestAgentShowReportsEachSwitchValue(t *testing.T) {
 	createRin(t, h)
 	writeRinSwitchFile(t, h, agent.ContextDeltaFile, "on")
 	writeRinSwitchFile(t, h, agent.StablePrefixFile, "maybe")
-	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
+	out, err := plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
@@ -45,7 +44,7 @@ func TestAgentShowCapsAnOversizedSwitchValue(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
 	writeRinSwitchFile(t, h, agent.StablePrefixFile, strings.Repeat("x", 100000))
-	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
+	out, err := plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
@@ -57,7 +56,7 @@ func TestAgentShowCapsAnOversizedSwitchValue(t *testing.T) {
 func TestAgentShowReportsAnAbsentSwitchAsInherited(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
-	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
+	out, err := plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
@@ -92,7 +91,7 @@ func TestAgentShowRendersOnAndOffThroughTheCatalogue(t *testing.T) {
 	h.SetLanguage(i18n.French)
 	writeRinSwitchFile(t, h, agent.ContextDeltaFile, "on")
 	writeRinSwitchFile(t, h, agent.StablePrefixFile, "off")
-	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
+	out, err := plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}

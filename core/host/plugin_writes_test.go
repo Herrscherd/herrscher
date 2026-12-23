@@ -30,20 +30,20 @@ type chatVerbs struct {
 
 func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
-	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
+	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
 	post := contracts.Leaf(mustName(t, "post"), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
-	}).Access(contracts.ResourceConnection).Param("text", "chat.text", false).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Param("text", "chat.text", false).Help(clitext.CmdParamHealthDeep)
 	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
-	}).Access(contracts.ResourceConnection).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
 	wipe := contracts.Leaf(mustName(t, "wipe"), contracts.EffectAdmin, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("wiped"), nil
-	}).Access(contracts.ResourceConnection).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
 	chat := contracts.Family(mustName(t, "chat"), contracts.RoleOperator, contracts.Group(mustName(t, "channel"), post, read, wipe))
 	if err := rig.hub.reg.Mount(contracts.PluginRoot(), chat); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *cha
 
 func newDeclaredPluginWritesRig(t *testing.T, policy pluginWrites, declare func(contracts.LeafNode) contracts.LeafNode) (connRig, *chatVerbs) {
 	t.Helper()
-	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
+	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
 	post := declare(contracts.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)

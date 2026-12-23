@@ -15,7 +15,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/core/route"
 )
 
 func expectedLocalVerbs() []string {
@@ -91,10 +90,10 @@ func stringLabels(exprs []ast.Expr) []string {
 }
 
 func TestKnownVerbsKeepTheirLocalPath(t *testing.T) {
-	none := func(string) bool { return false }
+	handlers := verbHandlers()
 	for _, v := range expectedLocalVerbs() {
-		if route.Resolve(v, nil, none) == route.TargetForwarded {
-			t.Errorf("verb %q is not in core/route: it would forward to the daemon", v)
+		if handlers[v] == nil {
+			t.Errorf("verb %q has no handler: it would forward to the daemon", v)
 		}
 	}
 }
@@ -112,12 +111,24 @@ func TestHelpFlagsKeepTheirCase(t *testing.T) {
 	}
 }
 
-func TestRouteNamesAndHandlersMatchBothWays(t *testing.T) {
-	verbs := route.ClientNames()
-	handlers := verbHandlers()
-	for name := range handlers {
-		if !slices.Contains(verbs, name) {
-			t.Errorf("handler for %q has no name in core/route", name)
+func TestNoConnectorCanTakeAWordTheClientServes(t *testing.T) {
+	reserved := host.ReservedFamilies()
+	served := append(slices.Concat(helpFlags()[2:], host.TerminalFamilies()), "version")
+	for name := range verbHandlers() {
+		served = append(served, name)
+	}
+	for _, name := range served {
+		if !slices.Contains(reserved, name) {
+			t.Errorf("a connector named %q would never be reached: the client serves that word", name)
+		}
+	}
+}
+
+func TestEveryNativeFamilyIsReservedFromConnectors(t *testing.T) {
+	reserved := host.ReservedFamilies()
+	for _, verb := range mkReg(t).Index().Verbs() {
+		if !verb.Contributed && !slices.Contains(reserved, verb.Path[0]) {
+			t.Errorf("a connector could take the native family of %v", verb.Path)
 		}
 	}
 }

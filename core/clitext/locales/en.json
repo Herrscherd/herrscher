@@ -3391,16 +3391,6 @@
     "other": "runs {{.Verbs}}"
   },
   {
-    "id": "cli.host.role.plugins",
-    "description": "Role description, appended when plugins contribute verbs to the role",
-    "other": ", and the verbs plugins contribute"
-  },
-  {
-    "id": "cli.host.role.connector_reads",
-    "description": "Role description, appended when the role reads every connector",
-    "other": ", and the reads of every connector"
-  },
-  {
     "id": "cli.host.role.never",
     "description": "Role description, the verbs the role never runs; Verbs is the list",
     "other": "never runs {{.Verbs}}"
@@ -4713,22 +4703,22 @@
     "other": "show the health of the daemon services, by group"
   },
   {
-    "id": "cli.help.cmd.health.deep",
+    "id": "cli.help.param.health.deep",
     "description": "Help of the health --deep parameter",
     "other": "run real round trips instead of the cheap checks"
   },
   {
-    "id": "cli.help.cmd.health.repo",
+    "id": "cli.help.param.health.repo",
     "description": "Help of the --repo flag of health",
     "other": "Repository of the current directory, the session worktree when an agent runs it: the right the account holds on it is reported"
   },
   {
-    "id": "cli.help.cmd.health.watch",
+    "id": "cli.help.param.health.watch",
     "description": "Help of the --watch flag of health",
     "other": "Keep the forge facts for five minutes between checks, so a watch spends the forge rate limit once"
   },
   {
-    "id": "cli.help.cmd.health.quiet",
+    "id": "cli.help.param.health.quiet",
     "description": "Help of the --quiet flag of health",
     "other": "Print nothing and only set the exit code"
   },
@@ -5452,17 +5442,17 @@
     "other": "show the limits of the accounts, the spend, the tokens and the compaction of a period"
   },
   {
-    "id": "cli.help.cmd.usage.range",
+    "id": "cli.help.param.usage.range",
     "description": "Help of the usage --range parameter",
     "other": "the period to report: 24h, 7d, 30d, month or 90d"
   },
   {
-    "id": "cli.help.cmd.usage.account",
+    "id": "cli.help.param.usage.account",
     "description": "Help of the usage --account parameter",
     "other": "one account, as vendor:name (native for the vendor's own account)"
   },
   {
-    "id": "cli.help.cmd.usage.vendor",
+    "id": "cli.help.param.usage.vendor",
     "description": "Help of the usage --vendor parameter",
     "other": "a vendor, to keep its accounts only"
   },
@@ -9175,11 +9165,6 @@
     "other": "a request about herrscher's devices or roles is answered by the owner only"
   },
   {
-    "id": "cli.host.fault.verb_undeclared",
-    "description": "Error of a host command: FaultVerbUndeclared",
-    "other": "this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it"
-  },
-  {
     "id": "cli.host.fault.role_needs_local",
     "description": "Error of a host command: FaultRoleNeedsLocal",
     "other": "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`"
@@ -10732,11 +10717,6 @@
     "id": "cli.tree.fault.key_text",
     "description": "Error of the command tree: a help key of a mounted command has no text in every language",
     "other": "a help key of a mounted command has no text in every language"
-  },
-  {
-    "id": "cli.tree.fault.overlap",
-    "description": "Error of the command tree: a mounted command overlaps a registered command",
-    "other": "a mounted command overlaps a registered command"
   },
   {
     "id": "cli.host.fault.identity_unlinked",

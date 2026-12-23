@@ -34,7 +34,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/core/route"
 	"github.com/Herrscherd/herrscher/manage"
 )
 
@@ -223,17 +222,12 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 	return runDaemonStatus(ctx, messages, hostMessages, onTerminal)
 }
 
-func manageCommand(ctx context.Context, messages *clitext.Messages, cmd string, args []string) int {
-	if cmd == "install" {
-		return manage.InstallCmd(ctx, messages, args)
-	}
-	return manage.UpdateCmd(ctx, messages, args)
-}
-
 type verbHandler func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error
 
 func verbHandlers() map[string]verbHandler {
 	return map[string]verbHandler{
+		"install": runManage(manage.InstallCmd),
+		"update":  runManage(manage.UpdateCmd),
 		"bridge": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runBridge(ctx, messages, hostMessages, args)
 		},
@@ -243,6 +237,12 @@ func verbHandlers() map[string]verbHandler {
 		"plugin-host": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runPluginHost(ctx, messages, hostMessages, args)
 		},
+		"agent":        runOnClient("agent"),
+		"host":         runOnClient("host"),
+		"memory":       runOnClient("memory"),
+		"models":       runOnClient("models"),
+		"role":         runOnClient("role"),
+		"worktree":     runWorktree,
 		"session":      runSession,
 		attachVerbName: runAttach,
 		"approve":      runApprove,
@@ -262,25 +262,36 @@ func verbHandlers() map[string]verbHandler {
 	}
 }
 
-func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
-	switch route.Resolve(cmd, args, isTerminalFamily) {
-	case route.TargetManage:
-		return exitCodeError(manageCommand(ctx, messages, cmd, args))
-	case route.TargetWorktreeFacade:
+func runManage(command func(ctx context.Context, messages *clitext.Messages, args []string) int) verbHandler {
+	return func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
+		return exitCodeError(command(ctx, messages, args))
+	}
+}
+
+func runOnClient(family string) verbHandler {
+	return func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+		return runRegistryVerb(ctx, layout, messages, hostMessages, family, args)
+	}
+}
+
+func runWorktree(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+	if host.IsWorktreeFacade(args) {
 		return host.RunWorktree(ctx, messages, hostMessages, args)
-	case route.TargetTerminal:
-		if connector, ok := terminalConnector(cmd); ok {
-			return runConnector(ctx, layout, messages, hostMessages, connector, args)
-		}
+	}
+	return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
+}
+
+func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
+	if handler, ok := verbHandlers()[cmd]; ok {
+		return handler(ctx, layout, messages, hostMessages, args)
+	}
+	if connector, ok := terminalConnector(cmd); ok {
+		return runConnector(ctx, layout, messages, hostMessages, connector, args)
+	}
+	if slices.Contains(host.TerminalFamilies(), cmd) {
 		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, append([]string{cmd}, args...)); handled {
 			return err
 		}
-	case route.TargetStart, route.TargetVerb:
-		if handler, ok := verbHandlers()[cmd]; ok {
-			return handler(ctx, layout, messages, hostMessages, args)
-		}
-		return runRegistryVerb(ctx, layout, messages, hostMessages, cmd, args)
-	case route.TargetForwarded:
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }
@@ -294,11 +305,6 @@ func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, er
 		return err != nil, err
 	}
 	return true, writeCLIText(os.Stdout, text)
-}
-
-func isTerminalFamily(family string) bool {
-	_, ok := terminalConnector(family)
-	return ok || slices.Contains(host.TerminalFamilies(), family)
 }
 
 func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) (bool, error) {

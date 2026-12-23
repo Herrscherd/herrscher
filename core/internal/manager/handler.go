@@ -20,8 +20,6 @@ import (
 )
 
 // Handler holds the dependencies the session/service/agent commands act on.
-// Commands (commands.go) turns its methods into declared contracts.Cmd values
-// the CLI dispatches.
 type Handler struct {
 	log                *slog.Logger
 	accountCheckBound  time.Duration

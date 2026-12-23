@@ -27,18 +27,34 @@ const shapeDigit = `[0-9]`
 
 const shortShapeBodyMinLen = 20
 
-type rule struct {
-	re   *regexp.Regexp
-	repl string
+type Class uint8
+
+const (
+	ShapedToken Class = iota + 1
+	URLUserinfo
+	KeyedValue
+)
+
+type Credential struct {
+	Class Class
+	Value string
 }
 
+type rule struct {
+	re    *regexp.Regexp
+	repl  string
+	class Class
+}
+
+const keyedValue = `=(?:"[^"\n]*"?|'[^'\n]*'?|[^\s&"']+)`
+
 var rules = []rule{
-	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`},
-	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
-	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
-	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
-	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask},
-	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask},
+	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`, URLUserinfo},
+	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)` + keyedValue), `${1}=` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))` + keyedValue), `${1}=` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask, KeyedValue},
 }
 
 // TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.
@@ -132,24 +148,36 @@ func Mask(b []byte) string {
 	return text
 }
 
-// Values returns the credential values found in b, each without the key or prefix that introduces it, so a caller can inspect them and must never display them.
-func Values(b []byte) []string {
+// Credentials returns the credential values found in b with the class of the rule that found each, so a caller can inspect them and must never display them.
+func Credentials(b []byte) []Credential {
 	text := string(b)
-	var values []string
+	var credentials []Credential
 	for _, r := range rules {
-		values = appendValues(values, text, r.re)
+		credentials = appendCredentials(credentials, text, r.re, r.class)
 	}
 	for _, re := range ShapeRegexps() {
-		values = appendValues(values, text, re)
+		credentials = appendCredentials(credentials, text, re, ShapedToken)
 	}
-	return values
+	return credentials
 }
 
-func appendValues(values []string, text string, re *regexp.Regexp) []string {
+func appendCredentials(credentials []Credential, text string, re *regexp.Regexp, class Class) []Credential {
 	for _, match := range re.FindAllStringSubmatchIndex(text, -1) {
-		values = append(values, strings.TrimPrefix(text[match[3]:match[1]], "="))
+		if value := credentialValue(text[match[3]:match[1]], class); value != "" {
+			credentials = append(credentials, Credential{Class: class, Value: value})
+		}
 	}
-	return values
+	return credentials
+}
+
+func credentialValue(raw string, class Class) string {
+	switch class {
+	case URLUserinfo:
+		return strings.TrimSuffix(raw, "@")
+	case KeyedValue:
+		return strings.Trim(strings.TrimPrefix(raw, "="), `"'`)
+	}
+	return raw
 }
 
 // Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.

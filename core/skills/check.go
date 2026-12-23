@@ -19,7 +19,7 @@ var ErrRefused = errors.New("skill refused on write")
 // Kind is the closed genre of a finding a skill check reports.
 type Kind uint8
 
-// The genres of finding a skill check reports; all but Link refuse the write.
+// The genres of finding a skill check reports; PossibleSecret and Link are advisory, the others refuse the write.
 const (
 	FrontmatterAbsent Kind = iota + 1
 	FrontmatterUnclosed
@@ -29,6 +29,8 @@ const (
 	DescriptionMissing
 	DescriptionEmpty
 	Secret
+	PossibleSecret
+	SkillBinary
 	SpecialFile
 	Unreadable
 	Bounded
@@ -37,7 +39,7 @@ const (
 
 // Blocks reports whether a finding of this genre refuses the write.
 func (k Kind) Blocks() bool {
-	return k != Link
+	return k != PossibleSecret && k != Link
 }
 
 // String returns the stable identifier of the genre.
@@ -59,6 +61,10 @@ func (k Kind) String() string {
 		return "description-empty"
 	case Secret:
 		return "secret"
+	case PossibleSecret:
+		return "possible-secret"
+	case SkillBinary:
+		return "skill-binary"
 	case SpecialFile:
 		return "special-file"
 	case Unreadable:
@@ -115,15 +121,18 @@ const (
 	maxCheckedFileBytes    = 1 << 20
 	maxCheckedTotalBytes   = 4 << 20
 	binarySniffBytes       = 8000
+	minSecretLen           = 16
+	secretPunctuation      = "_-+/=~"
 	substitutionTrimCutset = "\"'`,;.)"
 )
 
 var (
-	nameShape = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-	linkShape = regexp.MustCompile(`https?://(?:[^\s/@<>"'\x60)\]]*@)?([^\s/:<>"'\x60)\]?#@]+)`)
+	nameShape         = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	linkShape         = regexp.MustCompile(`(?i)https?://(?:[^\s/@<>"'\x60)\]]*@)?([^\s/:<>"'\x60)\]?#@]+)`)
+	substitutionShape = regexp.MustCompile(`^(?:\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\}|<[^<>]*>)$`)
 )
 
-// Check reads the skill held at the root of fsys and reports what would stop it from being written: a frontmatter that is missing, unclosed or incomplete, a name that is not the expected one, an empty description, a credential in any text file, or a file the check cannot read or must not follow. Outbound links are reported without blocking.
+// Check reads the skill held at the root of fsys and reports what would stop it from being written, or what a reader should look at.
 func Check(fsys fs.FS, expectedName string) Report {
 	scan := checker{fsys: fsys, expectedName: expectedName}
 	scan.walk()
@@ -140,7 +149,7 @@ type checker struct {
 }
 
 func (c *checker) add(kind Kind, file string, line int) {
-	c.report(Finding{Kind: kind, File: file, Line: line})
+	c.findings = append(c.findings, Finding{Kind: kind, File: file, Line: line})
 }
 
 func (c *checker) report(finding Finding) {
@@ -184,9 +193,6 @@ func (c *checker) checkFile(name string) {
 		c.add(Unreadable, name, 1)
 		return
 	}
-	if isBinary(content) {
-		return
-	}
 	if len(content) > maxCheckedFileBytes {
 		c.add(Bounded, name, 1)
 		return
@@ -197,9 +203,20 @@ func (c *checker) checkFile(name string) {
 		return
 	}
 	if name == skillFile {
-		c.checkFrontmatter(content)
+		c.checkSkill(content)
+		return
 	}
-	c.checkLines(name, content)
+	c.checkLines(name, content, isBinary(content))
+}
+
+func (c *checker) checkSkill(content []byte) {
+	if containsNUL(content) {
+		c.add(SkillBinary, skillFile, 1)
+		c.checkLines(skillFile, content, true)
+		return
+	}
+	c.checkFrontmatter(content)
+	c.checkLines(skillFile, content, false)
 }
 
 func readBounded(fsys fs.FS, name string) ([]byte, error) {
@@ -211,12 +228,16 @@ func readBounded(fsys fs.FS, name string) ([]byte, error) {
 	return content, errors.Join(readErr, file.Close())
 }
 
+func containsNUL(content []byte) bool {
+	return bytes.IndexByte(content, 0) >= 0
+}
+
 func isBinary(content []byte) bool {
 	sniff := content
 	if len(sniff) > binarySniffBytes {
 		sniff = sniff[:binarySniffBytes]
 	}
-	return bytes.IndexByte(sniff, 0) >= 0
+	return containsNUL(sniff)
 }
 
 func (c *checker) checkFrontmatter(content []byte) {
@@ -252,22 +273,81 @@ func (c *checker) checkDescription(front frontmatter) {
 	}
 }
 
-func (c *checker) checkLines(name string, content []byte) {
+func (c *checker) checkLines(name string, content []byte, binary bool) {
 	for idx, line := range bytes.Split(content, []byte{'\n'}) {
 		number := idx + 1
-		if slices.ContainsFunc(redact.Values(line), isCredential) {
-			c.add(Secret, name, number)
+		if kind, found := lineSecretKind(line, binary); found {
+			c.add(kind, name, number)
 		}
-		for _, match := range linkShape.FindAllSubmatch(line, -1) {
-			c.report(Finding{Kind: Link, File: name, Line: number, Host: string(match[1])})
+		if !binary {
+			c.checkLinks(name, number, line)
 		}
 	}
 }
 
-func isCredential(value string) bool {
-	trimmed := strings.Trim(value, substitutionTrimCutset)
-	if strings.HasPrefix(trimmed, "$") || strings.HasPrefix(trimmed, "{{") {
+func (c *checker) checkLinks(name string, number int, line []byte) {
+	for _, match := range linkShape.FindAllSubmatch(line, -1) {
+		c.report(Finding{Kind: Link, File: name, Line: number, Host: string(match[1])})
+	}
+}
+
+func lineSecretKind(line []byte, binary bool) (Kind, bool) {
+	var kind Kind
+	found := false
+	for _, credential := range redact.Credentials(line) {
+		if binary && credential.Class != redact.ShapedToken {
+			continue
+		}
+		credentialKind, ok := kindOfCredential(credential)
+		if !ok {
+			continue
+		}
+		if credentialKind == Secret {
+			return Secret, true
+		}
+		kind, found = credentialKind, true
+	}
+	return kind, found
+}
+
+func kindOfCredential(credential redact.Credential) (Kind, bool) {
+	value := strings.Trim(credential.Value, substitutionTrimCutset)
+	if credential.Class == redact.URLUserinfo {
+		_, value, _ = strings.Cut(value, ":")
+		value = strings.Trim(value, substitutionTrimCutset)
+	}
+	fields := strings.Fields(value)
+	switch {
+	case len(fields) == 0 || isSubstitution(fields[0]):
+		return 0, false
+	case credential.Class != redact.KeyedValue:
+		return Secret, true
+	case slices.ContainsFunc(fields, looksLikeSecret):
+		return Secret, true
+	}
+	return PossibleSecret, true
+}
+
+func isSubstitution(word string) bool {
+	return strings.HasPrefix(word, "$(") || strings.HasPrefix(word, "{{") || substitutionShape.MatchString(word)
+}
+
+func looksLikeSecret(value string) bool {
+	if len(value) < minSecretLen {
 		return false
 	}
-	return !strings.HasPrefix(trimmed, "<") || !strings.HasSuffix(trimmed, ">")
+	letters, digits := false, false
+	for idx := range len(value) {
+		char := value[idx]
+		switch {
+		case 'a' <= char && char <= 'z', 'A' <= char && char <= 'Z':
+			letters = true
+		case '0' <= char && char <= '9':
+			digits = true
+		case strings.IndexByte(secretPunctuation, char) >= 0:
+		default:
+			return false
+		}
+	}
+	return letters && digits
 }

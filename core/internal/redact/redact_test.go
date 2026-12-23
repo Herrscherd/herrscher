@@ -288,11 +288,43 @@ func TestOutputDoesNotReadABearerTokenAcrossALineBreak(t *testing.T) {
 	}
 }
 
-func TestValuesReturnsOnlyTheCredential(t *testing.T) {
+func TestCredentialsReturnOnlyTheCredentialWithItsClass(t *testing.T) {
 	token := "xo" + "xb-1234567890abcdefghij"
-	got := Values([]byte("password=hunter2 and " + token))
-	want := []string{"hunter2", token}
+	got := Credentials([]byte("password=hunter2 and " + token + " and https://alice:s3cr3t@forge.test/x"))
+	want := []Credential{
+		{Class: URLUserinfo, Value: "alice:s3cr3t"},
+		{Class: KeyedValue, Value: "hunter2"},
+		{Class: ShapedToken, Value: token},
+	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("Values() = %q, want %q", got, want)
+		t.Fatalf("Credentials() = %+v, want %+v", got, want)
+	}
+}
+
+func TestCredentialsReadQuotedValuesWithoutTheirQuotes(t *testing.T) {
+	cases := map[string]string{
+		`export DB_PASSWORD="S3cr3t value" && run`: "S3cr3t value",
+		`token='abc123def456'`:                     "abc123def456",
+		`api_key="unclosed value`:                  "unclosed value",
+	}
+	for in, want := range cases {
+		got := Credentials([]byte(in))
+		if len(got) != 1 || got[0].Value != want {
+			t.Fatalf("Credentials(%q) = %+v, want the value %q alone", in, got, want)
+		}
+	}
+}
+
+func TestOutputMasksQuotedValuesAndKeepsTheRestReadable(t *testing.T) {
+	cases := map[string]string{
+		`export DB_PASSWORD="S3cr3t" && run tests`: `export DB_PASSWORD=REDACTED && run tests`,
+		`export DB_PASSWORD='S3cr3t' ; next`:       `export DB_PASSWORD=REDACTED ; next`,
+		`token="S3cr3t value" failed here`:         `token=REDACTED failed here`,
+		`x-api-key: HDR123 refused`:                `x-api-key: REDACTED refused`,
+	}
+	for in, want := range cases {
+		if got := Output([]byte(in)); got != want {
+			t.Fatalf("Output(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

@@ -134,28 +134,31 @@ func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 		if x.reg.Contributed(spec.Path) {
 			continue
 		}
-		name := strings.Join(spec.Path, " ")
-		key, err := x.reg.mountedHelpKey(spec.Path, spec.Help)
-		if err != nil {
-			return fmt.Errorf("%q %w", name, err)
-		}
-		if err := x.reg.checkHelpText(texts, spec.Path, key); err != nil {
-			return fmt.Errorf("%q %w", name, err)
-		}
-		for _, param := range spec.Params {
-			if err := x.reg.checkParamText(texts, spec.Path, param.Help); err != nil {
-				return fmt.Errorf("%q %q %w", name, param.Name, err)
-			}
-		}
-		facts, _ := x.Mounted(spec.Path)
-		if facts.SessionRefusal == "" {
-			continue
-		}
-		if err := checkKeyText(texts, facts.SessionRefusal); err != nil {
-			return fmt.Errorf("%q %w", name, err)
+		if err := x.checkSpecKeys(texts, spec); err != nil {
+			return fmt.Errorf("%q %w", strings.Join(spec.Path, " "), err)
 		}
 	}
 	return nil
+}
+
+func (x CommandIndex) checkSpecKeys(texts clitext.HostTexts, spec contracts.Spec) error {
+	key, err := x.reg.mountedHelpKey(spec.Path, spec.Help)
+	if err != nil {
+		return err
+	}
+	if err := x.reg.checkHelpText(texts, spec.Path, key); err != nil {
+		return err
+	}
+	for _, param := range spec.Params {
+		if err := x.reg.checkParamText(texts, spec.Path, param.Help); err != nil {
+			return fmt.Errorf("%q %w", param.Name, err)
+		}
+	}
+	facts, _ := x.Mounted(spec.Path)
+	if facts.SessionRefusal == "" {
+		return nil
+	}
+	return checkKeyText(texts, facts.SessionRefusal)
 }
 
 func checkKeyText(texts clitext.HostTexts, raw string) error {

@@ -61,13 +61,13 @@ func TestRemovingAGatewayKeepsTheLossesAndTheFlightOfTheOthers(t *testing.T) {
 	go driver.emitLoss(t.Context(), blockedAt, setB, 1)
 	awaitFlightAt(t, driver, blockedAt)
 
-	driver.countUndelivered(slotIndexOf(driver, "c"), setC)
+	driver.countUndelivered(slotIndexOf(driver, "c"), setC, 1)
 	driver.bind([]contracts.GatewaySet{setB, setC}, nil, nil)
 
 	if moved := slotIndexOf(driver, "b"); moved != blockedAt {
 		t.Fatalf("gateway b moved from slot %d to %d when a is removed, its flight and losses would follow the wrong gateway", blockedAt, moved)
 	}
-	driver.countUndelivered(blockedAt, setB)
+	driver.countUndelivered(blockedAt, setB, 1)
 	driver.flushUndelivered(t.Context())
 
 	if got := gatewayC.undeliveredCounts(); len(got) != 1 || got[0] != 1 {

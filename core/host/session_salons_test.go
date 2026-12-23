@@ -23,6 +23,8 @@ type fakeSalons struct {
 	checkErr   error
 	discardErr error
 	beforeOpen func()
+
+	beforeDiscard func()
 }
 
 func followLanguage() i18n.Language { return i18n.English }
@@ -47,6 +49,9 @@ func (f *fakeSalons) OpenGatewaySalon(_ context.Context, kind, _, _ string) (str
 }
 
 func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string) error {
+	if f.beforeDiscard != nil {
+		f.beforeDiscard()
+	}
 	f.discarded = append(f.discarded, channelID)
 	return f.discardErr
 }

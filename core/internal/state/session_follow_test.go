@@ -165,6 +165,17 @@ func TestAdoptOrFollowRefusesAChannelAnotherSessionHolds(t *testing.T) {
 	}
 }
 
+func TestASessionCannotHoldOneSalonForTwoGateways(t *testing.T) {
+	st := newTestState(t)
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Gateways: []string{"chat"}, Salons: map[string]string{"chat": "S1"}})
+	if _, err := st.AdoptSessionGateway("alpha", "relay", followAll, "S1"); !errors.Is(err, ErrSalonInUse) {
+		t.Fatalf("adopt of the chat salon for relay = %v, want ErrSalonInUse", err)
+	}
+	if _, err := st.AdoptSessionGateway("alpha", "chat", followAll, "S1"); err != nil {
+		t.Fatalf("adopt again of the chat salon for chat = %v, want no error", err)
+	}
+}
+
 func TestConcurrentAdoptionsOfOneSalonLetOneWin(t *testing.T) {
 	st := newTestState(t)
 	st.Sessions = append(st.Sessions, Session{Name: "alpha"}, Session{Name: "beta"})

@@ -98,3 +98,47 @@ func TestANoticeForAReleasedGatewayIsNotSentAndCountedOnTheSurvivor(t *testing.T
 		t.Fatalf("survivor undelivered counts = %v, want one report of 1", got)
 	}
 }
+
+func lossReportsOfThree() map[string]contracts.Event {
+	return map[string]contracts.Event{"held notices lost": heldLossEvent(3), "undelivered notices": undeliveredEvent(3)}
+}
+
+func TestALossReportDroppedForAReleasedGatewayKeepsItsCount(t *testing.T) {
+	for name, report := range lossReportsOfThree() {
+		t.Run(name, func(t *testing.T) {
+			survivor := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "survivor"}}
+			released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
+			driver := newReleasedDropDriver(contracts.GatewaySet{Gateway: survivor})
+			driver.released = map[string]bool{"departed": true}
+			driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, report)
+			driver.flushUndelivered(context.Background())
+			if got := undeliveredCountsIn(survivor.events); len(got) != 1 || got[0] != 3 {
+				t.Fatalf("survivor undelivered counts = %v, want one report of 3", got)
+			}
+		})
+	}
+}
+
+func TestALossReportDroppedWithNoGatewayLeftKeepsItsCount(t *testing.T) {
+	for name, report := range lossReportsOfThree() {
+		t.Run(name, func(t *testing.T) {
+			released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
+			driver := newReleasedDropDriver()
+			driver.released = map[string]bool{"departed": true}
+			driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, report)
+			if driver.held.stranded != 3 {
+				t.Fatalf("texts counted on the session = %d, want 3", driver.held.stranded)
+			}
+		})
+	}
+}
+
+func TestAnUnreadLossReportKeepsItsCount(t *testing.T) {
+	for name, report := range lossReportsOfThree() {
+		t.Run(name, func(t *testing.T) {
+			if got := unreadCount(relayedEvent{event: report}); got != 3 {
+				t.Fatalf("unread report counts %d texts, want 3", got)
+			}
+		})
+	}
+}

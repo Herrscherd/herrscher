@@ -12,11 +12,26 @@ func displaysOrApplies(event contracts.Event) bool {
 	return event.Text != "" || event.Notice != nil || event.Project != ""
 }
 
+func lostTexts(event contracts.Event) int {
+	if !displaysOrApplies(event) {
+		return 0
+	}
+	if event.Notice == nil || (event.Notice.Code != contracts.CodeHeldNoticesLost && event.Notice.Code != contracts.CodeNoticesUndelivered) {
+		return 1
+	}
+	for _, arg := range event.Notice.Args {
+		if count, ok := arg.Value().(int); ok && arg.Kind() == contracts.ArgCount {
+			return count
+		}
+	}
+	return 1
+}
+
 func undeliveredEvent(count int) contracts.Event {
 	return contracts.Event{T: eventwire.EventStatus, Notice: &contracts.Notice{Code: contracts.CodeNoticesUndelivered, Args: []contracts.Arg{contracts.Count(count)}}}
 }
 
-func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet) {
+func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet, count int) {
 	if gateway.Gateway == nil {
 		return
 	}
@@ -29,7 +44,7 @@ func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet
 	if d.held.undelivered == nil {
 		d.held.undelivered = make(map[int]*heldLoss)
 	}
-	addCount(d.held.undelivered, index, gateway, 1)
+	addCount(d.held.undelivered, index, gateway, count)
 	d.held.mu.Unlock()
 	d.signalUndelivered()
 }
@@ -41,8 +56,8 @@ func (d *sessionDriver) signalUndelivered() {
 	}
 }
 
-func (d *sessionDriver) countReleasedDrop(displayed bool) {
-	if !displayed {
+func (d *sessionDriver) countReleasedDrop(count int) {
+	if count == 0 {
 		return
 	}
 	d.bindMu.RLock()
@@ -51,21 +66,21 @@ func (d *sessionDriver) countReleasedDrop(displayed bool) {
 	d.bindMu.RUnlock()
 	for position, survivor := range bound {
 		if survivor.Gateway != nil {
-			d.countUndelivered(slots[position], survivor)
+			d.countUndelivered(slots[position], survivor, count)
 			return
 		}
 	}
-	d.countStranded()
+	d.countStranded(count)
 }
 
-func (d *sessionDriver) countStranded() {
+func (d *sessionDriver) countStranded(count int) {
 	d.held.mu.Lock()
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("text dropped after the session stopped with no gateway left, not reported", keySession, d.name)
 		return
 	}
-	d.held.stranded++
+	d.held.stranded += count
 	d.held.mu.Unlock()
 }
 

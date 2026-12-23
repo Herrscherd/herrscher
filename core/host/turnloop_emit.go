@@ -60,7 +60,7 @@ func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway co
 	kind := gateway.Gateway.Manifest().Kind
 	if d.releasedKind(kind) {
 		d.noticeLog.Warn("event for a gateway no longer followed not sent", keySession, d.name, "gateway", kind, "event", event.T)
-		d.countReleasedDrop(displaysOrApplies(event))
+		d.countReleasedDrop(lostTexts(event))
 		return
 	}
 	channel := d.renderChannel(gateway)

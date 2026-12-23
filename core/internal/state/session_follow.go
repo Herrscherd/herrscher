@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// ErrSalonInUse reports that a salon is already held by another session or channel.
+// ErrSalonInUse reports that a salon is already held by a session, a channel or another gateway of the session.
 var ErrSalonInUse = errors.New("the salon is already used by a session")
 
 // FollowSessionGateway binds kind to session at level in the salon it was given, which must not be in use elsewhere.
@@ -26,7 +26,7 @@ func (s *State) bindGatewaySalon(session, kind, level, salon string, transfer, a
 	if !ok {
 		return false, nil
 	}
-	if salon != "" && s.salonOccupiedLocked(salon, session) {
+	if salon != "" && s.salonOccupiedLocked(salon, session, kind) {
 		return false, ErrSalonInUse
 	}
 	return true, s.rebindGatewaysLocked(idx, func(sess *Session) {
@@ -109,17 +109,14 @@ func (s *State) rebindGatewaysLocked(idx int, change func(sess *Session)) error 
 	})
 }
 
-func (s *State) salonOccupiedLocked(salon, session string) bool {
+func (s *State) salonOccupiedLocked(salon, session, kind string) bool {
 	for i := range s.Sessions {
 		sess := &s.Sessions[i]
 		if sess.ChannelID == salon {
 			return true
 		}
-		if sess.Name == session {
-			continue
-		}
-		for _, used := range sess.Salons {
-			if used == salon {
+		for usedKind, used := range sess.Salons {
+			if used == salon && (sess.Name != session || usedKind != kind) {
 				return true
 			}
 		}

@@ -91,8 +91,8 @@ func sessionUnfollowLeaf(name func(string) contracts.Name, store *state.State, s
 		if !released {
 			return contracts.Result{}, errFollowUnbound
 		}
-		warning := sessions.archiveSalons(ctx, map[string]string{kind: opened[kind]}, lang())
 		live := sessions.Rebind(store, name)
+		warning := sessions.archiveSalons(ctx, map[string]string{kind: opened[kind]}, lang())
 		return followReply(store, name, followResult{Session: name, Gateway: kind, Warning: warning}, live)
 	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -292,7 +292,7 @@ func (t *sessionTable) follow(ctx context.Context, store *state.State, req follo
 		}
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: req.name}
 	}
-	warning := t.archiveSalons(ctx, released, lang())
 	live := t.Rebind(store, req.name)
+	warning := t.archiveSalons(ctx, released, lang())
 	return followReply(store, req.name, followResult{Session: req.name, Gateway: req.kind, Mode: req.mode, Level: req.level, Warning: warning}, live)
 }

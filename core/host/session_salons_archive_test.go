@@ -67,6 +67,35 @@ func TestTransferArchivesTheSalonsItDrops(t *testing.T) {
 	}
 }
 
+func TestASalonIsArchivedOnceTheSessionNoLongerWritesToIt(t *testing.T) {
+	for _, verb := range []string{"unfollow", "transfer"} {
+		t.Run(verb, func(t *testing.T) {
+			st, table := followVerbFixture(t, true, nil)
+			contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followTargetKind, Category: contracts.CategoryGateway}})
+			table.gateways = append(table.gateways, kindedDep(followTargetKind))
+			follow := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
+			if _, err := follow.Run(context.Background(), followArgs(nil)); err != nil {
+				t.Fatal(err)
+			}
+			driver := table.lookup("alpha")
+			var releasedAtArchive []bool
+			salonsOf(t, table).beforeDiscard = func() {
+				releasedAtArchive = append(releasedAtArchive, driver.releasedKind(followProbeKind))
+			}
+			leaf, input := follow, followArgs(map[string]string{paramGateway: followTargetKind, paramFollowMode: followTransfer})
+			if verb == "unfollow" {
+				leaf, input = sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)), followArgs(nil)
+			}
+			if _, err := leaf.Run(context.Background(), input); err != nil {
+				t.Fatal(err)
+			}
+			if len(releasedAtArchive) != 1 || !releasedAtArchive[0] {
+				t.Fatalf("gateway released when its salon is archived = %v, want one archive after the release", releasedAtArchive)
+			}
+		})
+	}
+}
+
 func TestConcurrentFollowsOpenOneSalon(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	fake := salonsOf(t, table)

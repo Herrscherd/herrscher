@@ -313,10 +313,10 @@ func unreadCount(relay relayedEvent) int {
 	if relay.lost > 0 {
 		return relay.lost
 	}
-	if relay.released || relay.notice != nil || displaysOrApplies(relay.event) {
+	if relay.released || relay.notice != nil {
 		return 1
 	}
-	return 0
+	return lostTexts(relay.event)
 }
 
 func (d *sessionDriver) emitLoss(ctx context.Context, index int, gateway contracts.GatewaySet, count int) {

@@ -477,9 +477,17 @@ func usageNode(source *usageSource) (contracts.LeafNode, error) {
 		raw, encodeErr := usage.Encode(snapshot)
 		return cli.Data(string(raw), encodeErr)
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Bound(maxLimitsTimeout).
-		Param(usageParamRange, clitext.CmdHelpUsageRange, false).
-		Param(usageParamAccount, clitext.CmdHelpUsageAccount, false).
-		Param(usageParamVendor, clitext.CmdHelpUsageVendor, false), nil
+		ValueParam(usageParamRange, clitext.CmdHelpUsageRange, false).
+		ValueParam(usageParamAccount, clitext.CmdHelpUsageAccount, false).
+		ValueParam(usageParamVendor, clitext.CmdHelpUsageVendor, false), nil
+}
+
+func ParseUsage(messages *clitext.Messages, args []string) (contracts.Input, error) {
+	node, err := usageNode(nil)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	return cli.ParseLeaf(messages, node, args)
 }
 
 func usageRange(input contracts.Input) (usage.Range, error) {

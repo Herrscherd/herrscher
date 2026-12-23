@@ -175,6 +175,17 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 	return &Registry{messages: messages}
 }
 
+// ParseLeaf parses args against the parameters declared on node, without mounting it in a registry or touching any state.
+func ParseLeaf(messages *clitext.Messages, node contracts.LeafNode, args []string) (contracts.Input, error) {
+	var tree contracts.Tree
+	if err := tree.Insert(contracts.Native(), node); err != nil {
+		return contracts.Input{}, err
+	}
+	mounted, _, _ := tree.Lookup(tree.Specs()[0].Path)
+	facts := mounted.Facts()
+	return NewRegistry(messages).parse(contracts.Cmd{Path: facts.Path, Params: facts.Params}, args)
+}
+
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
 // the node, or when a mounted path overlaps a registered command.
 func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {

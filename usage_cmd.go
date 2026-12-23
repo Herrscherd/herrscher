@@ -13,6 +13,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -79,61 +80,36 @@ func usageDaemonDown(layout host.RuntimeLayout, messages *clitext.Messages, lang
 }
 
 func parseUsageArgs(messages *clitext.Messages, lang i18n.Language, args []string) (usageOptions, error) {
-	opts := usageOptions{view: usageViewLimits}
-	for index := 0; index < len(args); index++ {
-		name, value, inline := strings.Cut(args[index], "=")
-		switch name {
-		case argJSON:
-			opts.asJSON = true
-		case usageParamRange, usageParamAccount, usageParamVendor:
-			var err error
-			value, index, err = usageFlagValue(messages, lang, args, index, name, value, inline)
-			if err != nil {
-				return opts, err
-			}
-			if value == "" {
-				return opts, renderError(messages, lang, usagecore.ErrEmptyValue, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: strings.TrimPrefix(name, "--")})
-			}
-			setUsageParam(&opts, name, value)
-		default:
-			if err := applyUsageArg(messages, lang, &opts, name); err != nil {
-				return opts, err
-			}
+	input, err := host.ParseUsage(messages, args)
+	if err != nil {
+		return usageOptions{}, cli.Localize(messages, err, lang)
+	}
+	opts := usageOptions{view: usageViewLimits, asJSON: input.JSON}
+	for _, name := range input.Rest {
+		if !isUsageView(name) {
+			return opts, renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: clitext.Choices(usageViews())})
 		}
+		opts.view = name
+	}
+	values := []struct {
+		name string
+		dst  *string
+	}{{usageParam(usageParamRange), &opts.rng}, {usageParam(usageParamAccount), &opts.account}, {usageParam(usageParamVendor), &opts.vendor}}
+	for _, value := range values {
+		text, given := input.Lookup(value.name)
+		if !given {
+			continue
+		}
+		if text == "" {
+			return opts, renderError(messages, lang, usagecore.ErrEmptyValue, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: value.name})
+		}
+		*value.dst = text
 	}
 	return opts, validateUsageOptions(messages, lang, opts)
 }
 
-func usageFlagValue(messages *clitext.Messages, lang i18n.Language, args []string, index int, name, value string, inline bool) (string, int, error) {
-	if inline {
-		return value, index, nil
-	}
-	if index+1 >= len(args) {
-		return "", index, renderError(messages, lang, errUnknownArgument, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: strings.TrimPrefix(name, "--")})
-	}
-	return args[index+1], index + 1, nil
-}
-
-func setUsageParam(opts *usageOptions, name, value string) {
-	switch name {
-	case usageParamRange:
-		opts.rng = value
-	case usageParamVendor:
-		opts.vendor = value
-	default:
-		opts.account = value
-	}
-}
-
-func applyUsageArg(messages *clitext.Messages, lang i18n.Language, opts *usageOptions, name string) error {
-	if strings.HasPrefix(name, "--") {
-		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: strconv.Quote(name)})
-	}
-	if !isUsageView(name) {
-		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: clitext.Choices(usageViews())})
-	}
-	opts.view = name
-	return nil
+func usageParam(flag string) string {
+	return strings.TrimPrefix(flag, "--")
 }
 
 func validateUsageOptions(messages *clitext.Messages, lang i18n.Language, opts usageOptions) error {

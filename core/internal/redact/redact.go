@@ -132,6 +132,26 @@ func Mask(b []byte) string {
 	return text
 }
 
+// Values returns the credential values found in b, each without the key or prefix that introduces it, so a caller can inspect them and must never display them.
+func Values(b []byte) []string {
+	text := string(b)
+	var values []string
+	for _, r := range rules {
+		values = appendValues(values, text, r.re)
+	}
+	for _, re := range ShapeRegexps() {
+		values = appendValues(values, text, re)
+	}
+	return values
+}
+
+func appendValues(values []string, text string, re *regexp.Regexp) []string {
+	for _, match := range re.FindAllStringSubmatchIndex(text, -1) {
+		values = append(values, strings.TrimPrefix(text[match[3]:match[1]], "="))
+	}
+	return values
+}
+
 // Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.
 func Output(b []byte) string {
 	text := strings.TrimSpace(Mask(b))

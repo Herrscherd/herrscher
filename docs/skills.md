@@ -225,6 +225,31 @@ The cut is a fallback, not a filter: the engine never removes a skill from the a
 because of the budget, and the full text is always reachable by reading the file.
 The menu and the expansions are part of each turn's context. The switch that turns them off, and the other switches that touch the context, are in [Context tokens](context.md#other-switches-that-touch-the-context).
 
+## Checks on write
+
+`skills.Check` reads one skill as a file tree with `SKILL.md` at its root and returns a
+report. It is a pure function over an `fs.FS`: it runs no command and writes nothing, so the
+caller decides what to do with the result. The report blocks the write when it holds a
+refusal; an advisory finding never does.
+
+Refusals, each by a closed genre with its file and line:
+
+- `SKILL.md` missing, without a frontmatter block, or with an unclosed one.
+- `name` missing or empty, not lowercase letters, digits and single hyphens (at most 64
+  characters), or different from the name the caller expects.
+- `description` missing, or empty once its words are joined with single spaces.
+- A credential in any text file of the skill. The shapes are the ones `redact` masks
+  everywhere, and the value is never reported: only the genre, the file and the line.
+- A file that is not a regular file (a symbolic link is never followed), a text file over
+  1 MiB, more than 256 files, more than 4 MiB of text, or a file that cannot be read.
+
+A value that is a substitution marker does not block: `$NAME`, `${NAME}`, `{{ ... }}` and
+`<placeholder>` pass, so a skill can show `TOKEN=<your-token>` or `Authorization: Bearer $KEY`.
+Binary files are skipped, since they are not text the model reads.
+
+Advisory: every `http://` or `https://` link in a text file is reported with its file, line
+and host. A link never blocks the write.
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

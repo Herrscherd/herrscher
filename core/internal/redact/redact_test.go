@@ -2,6 +2,7 @@ package redact
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -284,5 +285,14 @@ func TestOutputDoesNotReadABearerTokenAcrossALineBreak(t *testing.T) {
 	out := Output([]byte("Bearer\nabc.def-ghi"))
 	if out != "Bearer\nabc.def-ghi" {
 		t.Fatalf("Output = %q, want the token on the next line left alone", out)
+	}
+}
+
+func TestValuesReturnsOnlyTheCredential(t *testing.T) {
+	token := "xo" + "xb-1234567890abcdefghij"
+	got := Values([]byte("password=hunter2 and " + token))
+	want := []string{"hunter2", token}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Values() = %q, want %q", got, want)
 	}
 }

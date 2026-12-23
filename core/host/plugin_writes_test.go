@@ -33,15 +33,20 @@ func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs)
 	t.Helper()
 	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
 	verbs := &chatVerbs{}
-	post := mustCmd(contracts.New("chat", "channel", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := contracts.Leaf(mustName(t, "post"), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
-	}))
-	read := mustCmd(contracts.New("chat", "channel", "read").Access(contracts.ResourceConnection, contracts.LevelRead).Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	}).Access(contracts.ResourceConnection).Param("text", "chat.text", false).Help(clitext.CmdHelpHealthDeep)
+	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
-	}))
-	if err := registerVerbs(rig.hub.reg, post, read); err != nil {
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdHelpHealthDeep)
+	wipe := contracts.Leaf(mustName(t, "wipe"), contracts.EffectAdmin, func(context.Context, contracts.Input) (contracts.Result, error) {
+		verbs.posts.Add(1)
+		return contracts.DataResult("wiped"), nil
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdHelpHealthDeep)
+	chat := contracts.Family(mustName(t, "chat"), contracts.RoleOperator, contracts.Group(mustName(t, "channel"), post, read, wipe))
+	if err := rig.hub.reg.Mount(contracts.PluginRoot(), chat); err != nil {
 		t.Fatal(err)
 	}
 	return rig, verbs
@@ -247,13 +252,6 @@ func adminHolderCase(policy pluginWrites, steward bool) string {
 func assertAdminPluginVerbRefused(t *testing.T, policy pluginWrites, steward bool) {
 	t.Helper()
 	rig, verbs := newPluginWritesRig(t, policy)
-	wipe := mustCmd(contracts.New("chat", "channel", "wipe").Access(contracts.ResourceConnection, contracts.LevelAdmin).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		verbs.posts.Add(1)
-		return contracts.DataResult("wiped"), nil
-	}))
-	if err := registerVerbs(rig.hub.reg, wipe); err != nil {
-		t.Fatal(err)
-	}
 	if steward {
 		if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 			t.Fatal(err)

@@ -108,3 +108,10 @@ func mountedSessionVerbOf(t *testing.T, fallback func([]string) authz.Verb, verb
 		return fallback(path)
 	}
 }
+
+func mountTestFamily(t *testing.T, reg *cli.Registry, family string, commands ...contracts.Command) {
+	t.Helper()
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, family), contracts.RoleOperator, commands...)); err != nil {
+		t.Fatal(err)
+	}
+}

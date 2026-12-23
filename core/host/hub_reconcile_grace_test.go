@@ -16,15 +16,17 @@ import (
 
 const reconcileGrace = 300 * time.Millisecond
 
+func sessionListLeaf(t *testing.T) contracts.Command {
+	t.Helper()
+	return contracts.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("listed"), nil
+	}).Help(clitext.CmdHelpHealthDeep)
+}
+
 func sessionListRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	list := mustCmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.DataResult("listed"), nil
-	}))
-	if err := reg.Add(list); err != nil {
-		t.Fatal(err)
-	}
+	mountTestFamily(t, reg, "session", sessionListLeaf(t))
 	return reg
 }
 

@@ -19,6 +19,7 @@ var (
 	errQueueClosed         = localized.NewSentinel(clitext.HostFaultQueueClosed, "session is closing: the message was not kept")
 	errQueueFull           = localized.NewSentinel(clitext.HostFaultTurnQueueFull, "the turn queue filled up")
 	errQueueCanceled       = localized.NewSentinel(clitext.HostFaultQueueCanceled, "the send was cancelled before the session had room")
+	errQueueKeptNotSaved   = localized.NewSentinel(clitext.HostFaultQueueKeptNotSaved, "the kept turn could not be written to the store, nothing was changed")
 )
 
 type queueError struct {
@@ -202,15 +203,14 @@ func (q *inputQueue) snapshot() []pendingInput {
 	return out
 }
 
-func (q *inputQueue) drop(messageID string) (queued, error) {
+func (q *inputQueue) peek(messageID string) (queued, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	entry, _, err := q.withdrawLocked(messageID)
-	if err != nil {
-		return queued{}, err
+	idx := q.indexOf(messageID)
+	if idx < 0 || q.entries[idx].item.ev.T != eventwire.EventInput {
+		return queued{}, errQueueNotWaiting
 	}
-	q.announce(contracts.QueueDropped, messageID)
-	return entry.item, nil
+	return q.entries[idx].item, nil
 }
 
 func (q *inputQueue) withdraw(messageID string) (*pendingInput, int, error) {

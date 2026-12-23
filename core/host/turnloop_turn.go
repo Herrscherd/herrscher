@@ -16,18 +16,19 @@ import (
 
 func (d *sessionDriver) pump(ctx context.Context) {
 	defer func() {
+		d.retryRemovals()
 		d.abandonDrained(ctx, d.queue.drain())
 	}()
 	if !d.startReader(ctx) {
 		return
 	}
+	d.flushDrops(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case drop := <-d.drops:
-			d.fanOut(ctx, d.discardNotice(drop))
-			d.abandonItem(ctx, drop.item)
+		case <-d.drops.wakeup():
+			d.flushDrops(ctx)
 		case relay := <-d.relays:
 			if ctx.Err() != nil {
 				d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
@@ -41,6 +42,13 @@ func (d *sessionDriver) pump(ctx context.Context) {
 				return
 			}
 		}
+	}
+}
+
+func (d *sessionDriver) flushDrops(ctx context.Context) {
+	for _, drop := range d.drops.take() {
+		d.fanOut(ctx, d.discardNotice(drop))
+		d.abandonItem(ctx, drop.item)
 	}
 }
 

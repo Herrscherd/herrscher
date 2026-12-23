@@ -2,8 +2,12 @@ package manager
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -61,5 +65,38 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	}
 	if got := state.ReadTranscript(quietLog(), tp, 0); got != nil {
 		t.Fatalf("close must purge the transcript, got %v", got)
+	}
+}
+
+func TestArchiveNoticeCountsTheKeptTurns(t *testing.T) {
+	cases := []struct {
+		kept int
+		want string
+	}{
+		{kept: 1, want: "1 kept turn will be resent when the session is unarchived"},
+		{kept: 2, want: "2 kept turns will be resent when the session is unarchived"},
+	}
+	for _, tc := range cases {
+		h, _, _, _, _, st := newTestHandler(t, "category")
+		if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
+			t.Fatal(err)
+		}
+		for index := range tc.kept {
+			turn := state.ParkedTurn{ID: fmt.Sprint(index), Event: contracts.Event{T: eventwire.EventInput, Text: "kept"}}
+			if _, err := st.AddParkedTurn("keep", turn, 8); err != nil {
+				t.Fatal(err)
+			}
+		}
+		res, err := h.sessionArchiveRun(context.Background(), args("name", "keep"))
+		if err != nil {
+			t.Fatalf("archive: %v", err)
+		}
+		text, _ := res.Data().(string)
+		if !strings.Contains(text, tc.want) {
+			t.Fatalf("archive with %d kept turns = %q, want the notice %q", tc.kept, text, tc.want)
+		}
 	}
 }

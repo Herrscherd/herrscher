@@ -69,13 +69,12 @@ func seedItem(task, turnID string) queued {
 
 func expectDrop(t *testing.T, d *sessionDriver, key messageKey) {
 	t.Helper()
-	select {
-	case drop := <-d.drops:
-		if drop.key != key {
-			t.Fatalf("drop key = %q, want %q", drop.key, key)
-		}
-	case <-time.After(5 * time.Second):
+	drops := d.drops.take()
+	if len(drops) == 0 {
 		t.Fatalf("no drop notice %q", key)
+	}
+	if drops[0].key != key {
+		t.Fatalf("drop key = %q, want %q", drops[0].key, key)
 	}
 }
 
@@ -192,18 +191,6 @@ func TestInterruptDiscardsTheParkedTurnWithANotice(t *testing.T) {
 		t.Fatal("parked turn kept after an interrupt")
 	}
 	expectDrop(t, d, msgTurnParkInterrupted)
-}
-
-func TestDiscardWithAFullNoticeQueueIsCountedAsUndelivered(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &switchGate{})
-	for range parkedDropCapacity {
-		d.drops <- parkedDrop{}
-	}
-	d.discard(inputItem("lost"), msgTurnParkInterrupted, discardInterrupted)
-	loss := d.held.undelivered[0]
-	if loss == nil || loss.count != 1 {
-		t.Fatalf("undelivered count = %+v, want one notice counted for gateway 0", loss)
-	}
 }
 
 func TestResumedTurnSupersededOnlyByAnInterrupt(t *testing.T) {

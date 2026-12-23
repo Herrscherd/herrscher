@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -15,7 +16,8 @@ import (
 type dropFailingStore struct {
 	*state.State
 
-	fail bool
+	fail     bool
+	failEdit bool
 }
 
 func (s *dropFailingStore) DropParkedTurn(name, id string) (bool, error) {
@@ -23,6 +25,13 @@ func (s *dropFailingStore) DropParkedTurn(name, id string) (bool, error) {
 		return false, errors.New("store unavailable")
 	}
 	return s.State.DropParkedTurn(name, id)
+}
+
+func (s *dropFailingStore) EditParkedTurn(name, id string, event contracts.Event) (bool, error) {
+	if s.failEdit {
+		return false, errors.New("store unavailable")
+	}
+	return s.State.EditParkedTurn(name, id, event)
 }
 
 func countAbandoned(sink *sinkRecorder) int {
@@ -184,7 +193,7 @@ func TestKeptRefusalEmitsNoAbandonUntilRemoved(t *testing.T) {
 	if err := d.enqueue(inputItem("hello")); err != nil {
 		t.Fatal(err)
 	}
-	awaitParked(t, d)
+	awaitRefusalStatus(t, sink)
 	if got := countAbandoned(sink); got != 0 {
 		t.Fatalf("abandoned notices while kept = %d, want 0", got)
 	}
@@ -341,4 +350,171 @@ func TestACapRaisedWhileATurnIsBeingKeptRelaunchesItOnce(t *testing.T) {
 	if waiting := d.queue.pending(); waiting != 1 {
 		t.Fatalf("the kept turn waits %d times in the queue, want once", waiting)
 	}
+}
+
+func awaitRefusalStatus(t *testing.T, sink *sinkRecorder) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for countStatus(sink) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the refusal was never announced")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func countStatus(sink *sinkRecorder) int {
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	n := 0
+	for index := range sink.emitted {
+		if sink.emitted[index].T == eventwire.EventStatus {
+			n++
+		}
+	}
+	return n
+}
+
+func drainInputs(toBridge <-chan contracts.Event) int {
+	n := 0
+	for {
+		select {
+		case ev := <-toBridge:
+			if ev.T == eventwire.EventInput {
+				n++
+			}
+		default:
+			return n
+		}
+	}
+}
+
+func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
+	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
+	d, toBridge, _ := parkingDriverOn(st, "s1", &switchGate{})
+	d.park(inputItem("kept"), state.PausedCost)
+	if !d.claimTurn() {
+		t.Fatal("the turn slot is busy")
+	}
+	item, ok := d.nextQueued()
+	if !ok || !item.resumed {
+		t.Fatal("the kept turn was not relaunched")
+	}
+	done := make(chan bool, 1)
+	go func() { done <- d.handleQueued(context.Background(), item) }()
+	d.Interrupt()
+	d.releaseClaim()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relaunched turn ran after an interrupt")
+	}
+	if n := drainInputs(toBridge); n != 0 {
+		t.Fatalf("inputs sent to the bridge = %d, want 0", n)
+	}
+	if d.hasParked() {
+		t.Fatal("the interrupted turn is still kept")
+	}
+	expectDrop(t, d, msgTurnParkInterrupted)
+}
+
+func TestQueueDropKeepsTheTurnWhenTheStoreRefuses(t *testing.T) {
+	base := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
+	store := &dropFailingStore{State: base, fail: true}
+	d, sink := recordedParkingDriver(base, &switchGate{})
+	d.parkStore = store
+	d.park(inputItem("kept"), state.PausedCost)
+	d.resumeParked()
+	id := d.queue.snapshot()[0].id
+	err := d.dropMessage(context.Background(), id)
+	if !errors.Is(err, errQueueKeptNotSaved) {
+		t.Fatalf("drop = %v, want errQueueKeptNotSaved", err)
+	}
+	if waiting := d.queue.pending(); waiting != 1 {
+		t.Fatalf("queued after the refusal = %d, want the turn kept in the queue", waiting)
+	}
+	if got := countAbandoned(sink); got != 0 {
+		t.Fatalf("abandoned notices after the refusal = %d, want 0", got)
+	}
+	store.fail = false
+	if err := d.dropMessage(context.Background(), id); err != nil {
+		t.Fatalf("drop once the store works = %v", err)
+	}
+	if got := countAbandoned(sink); got != 1 {
+		t.Fatalf("abandoned notices after removal = %d, want 1", got)
+	}
+}
+
+func TestInterruptRemovalRetriedAtTheNextTriggerDoesNotReturnAfterRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	base := openParkingState(t, path, "s1")
+	store := &dropFailingStore{State: base, fail: true}
+	d, _ := recordedParkingDriver(base, &switchGate{})
+	d.parkStore = store
+	d.park(inputItem("kept"), state.PausedCost)
+	d.Interrupt()
+	if len(base.ParkedTurns("s1")) != 1 {
+		t.Fatal("the store lost the turn before its removal succeeded")
+	}
+	store.fail = false
+	d.resumeParkedOnTrigger()
+	if len(base.ParkedTurns("s1")) != 0 {
+		t.Fatal("the trigger did not retry the store removal")
+	}
+	restarted, _ := recordedParkingDriver(openParkingState(t, path, "s1"), &switchGate{})
+	restarted.resumeParkedOnTrigger()
+	if restarted.queue.pending() != 0 || restarted.hasUnclaimedParked() {
+		t.Fatal("the interrupted turn came back after a restart")
+	}
+}
+
+func TestEditOfARelaunchedKeptTurnSurvivesARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	d, _ := recordedParkingDriver(openParkingState(t, path, "s1"), &switchGate{})
+	d.park(inputItem("old"), state.PausedCost)
+	d.resumeParked()
+	id := d.queue.snapshot()[0].id
+	if err := d.editQueued(id, "new"); err != nil {
+		t.Fatalf("edit = %v", err)
+	}
+	restarted, _ := recordedParkingDriver(openParkingState(t, path, "s1"), &switchGate{})
+	item, ok := restarted.nextQueued()
+	if !ok || item.ev.Text != "new" {
+		t.Fatalf("after a restart the turn reads %q, want the edited text", item.ev.Text)
+	}
+}
+
+func TestEditOfAKeptTurnWhoseStoreRefusesChangesNothing(t *testing.T) {
+	base := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
+	store := &dropFailingStore{State: base, failEdit: true}
+	d, _ := recordedParkingDriver(base, &switchGate{})
+	d.parkStore = store
+	d.park(inputItem("old"), state.PausedCost)
+	d.resumeParked()
+	id := d.queue.snapshot()[0].id
+	if err := d.editQueued(id, "new"); !errors.Is(err, errQueueKeptNotSaved) {
+		t.Fatalf("edit = %v, want errQueueKeptNotSaved", err)
+	}
+	if text := d.queue.snapshot()[0].item.ev.Text; text != "old" {
+		t.Fatalf("queued text = %q, want the unchanged text", text)
+	}
+}
+
+func TestDiscardsBeyondTheOldCapacityAllArrive(t *testing.T) {
+	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
+	d, sink := recordedParkingDriver(st, &switchGate{})
+	const rounds = 3
+	for range rounds {
+		for range maxParkedTurns {
+			d.park(inputItem("kept"), state.PausedCost)
+		}
+		d.Interrupt()
+	}
+	if want := rounds * maxParkedTurns; want <= parkedDropCapacity {
+		t.Fatalf("the test discards %d turns, it must exceed the old capacity %d", want, parkedDropCapacity)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	startDriver(ctx, t, d)
+	awaitAbandoned(t, sink, rounds*maxParkedTurns)
 }

@@ -12954,6 +12954,11 @@
     "other": "un message qui doit atteindre son tour ne peut pas être retiré, modifie-le plutôt"
   },
   {
+    "id": "cli.host.fault.queue_kept_not_saved",
+    "description": "Erreur d'une commande de file, le tour gardé n'a pas pu être écrit dans le stockage, la commande n'a rien modifié",
+    "other": "le tour gardé n'a pas pu être écrit dans le stockage, rien n'a été modifié"
+  },
+  {
     "id": "cli.queue.list.empty",
     "description": "Réponse de la commande queue list, aucun message n'attend, Name nomme la session",
     "other": "aucun message n'attend dans la file de {{.Name}}"

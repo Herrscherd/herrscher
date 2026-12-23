@@ -132,7 +132,7 @@ type sessionDriver struct {
 	seenMu       sync.Mutex
 	seen         map[string]bool
 	pendingReply *awaitedReply
-	drops        chan parkedDrop
+	drops        *dropQueue
 
 	metrics *metrics.Registry
 
@@ -218,7 +218,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		held:         heldTexts{done: make(chan struct{}), undeliveredSignal: make(chan struct{}, 1)},
 		notices:      make(chan noticeDelivery, noticeQueueCapacity),
 		relays:       make(chan relayedEvent, noticeQueueCapacity),
-		drops:        make(chan parkedDrop, parkedDropCapacity),
+		drops:        newDropQueue(),
 		noticeLog:    obs.Stderr(false),
 		gate:         noBudgetGate{},
 		persists:     newPersistWrites(),

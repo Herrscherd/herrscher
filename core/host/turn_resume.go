@@ -27,6 +27,7 @@ type parkedTurnStore interface {
 	ParkedTurns(name string) []state.ParkedTurn
 	AddParkedTurn(name string, turn state.ParkedTurn, limit int) (bool, error)
 	DropParkedTurn(name, id string) (bool, error)
+	EditParkedTurn(name, id string, event contracts.Event) (bool, error)
 }
 
 type parkedDrop struct {
@@ -217,6 +218,18 @@ func (d *sessionDriver) removeParkedInMemory(parkID string) {
 	d.removedParked[parkID] = true
 }
 
+func (d *sessionDriver) retryRemovals() {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	for parkID := range d.removedParked {
+		if _, err := d.parkStore.DropParkedTurn(d.name, parkID); err != nil {
+			slog.Error("a removed turn is still in the store", "session", d.name, "err", err)
+			continue
+		}
+		delete(d.removedParked, parkID)
+	}
+}
+
 func (d *sessionDriver) keptItems() []queued {
 	d.stateMu.Lock()
 	defer d.stateMu.Unlock()
@@ -243,6 +256,7 @@ func (t *sessionTable) keptTurnsAbandonment(name string) func(context.Context) {
 }
 
 func (d *sessionDriver) resumeParked() {
+	d.retryRemovals()
 	if !d.hasUnclaimedParked() {
 		return
 	}
@@ -353,18 +367,10 @@ func (d *sessionDriver) retire(item queued) {
 	}
 }
 
-func (d *sessionDriver) retireKept(ctx context.Context, item queued) {
-	d.retire(item)
-	d.abandonItem(ctx, item)
-}
-
 func (d *sessionDriver) dropMessage(ctx context.Context, messageID string) error {
-	item, err := d.queue.drop(messageID)
+	entry, idx, err := d.queue.withdraw(messageID)
 	if err == nil {
-		if item.parkID != "" {
-			d.retireKept(ctx, item)
-		}
-		return nil
+		return d.dropWithdrawn(ctx, entry, idx)
 	}
 	if !errors.Is(err, errQueueNotWaiting) {
 		return err
@@ -372,31 +378,67 @@ func (d *sessionDriver) dropMessage(ctx context.Context, messageID string) error
 	return d.dropUnclaimedKept(ctx, messageID)
 }
 
+func (d *sessionDriver) dropWithdrawn(ctx context.Context, entry *pendingInput, idx int) error {
+	if err := d.forgetParked(entry.item.parkID); err != nil {
+		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
+		d.queue.restore(idx, entry)
+		return errQueueKeptNotSaved
+	}
+	d.queue.announceMoved(entry.id)
+	if entry.item.parkID != "" {
+		d.abandonItem(ctx, entry.item)
+	}
+	return nil
+}
+
 func (d *sessionDriver) dropUnclaimedKept(ctx context.Context, messageID string) error {
 	unclaimed := d.unclaimedParked()
 	for index := range unclaimed {
 		if unclaimed[index].parkID == messageID {
-			d.retireKept(ctx, unclaimed[index])
-			return nil
+			return d.dropStoredUnclaimed(ctx, unclaimed[index])
 		}
 	}
 	return errQueueNotWaiting
 }
 
+func (d *sessionDriver) dropStoredUnclaimed(ctx context.Context, item queued) error {
+	if err := d.forgetParked(item.parkID); err != nil {
+		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
+		return errQueueKeptNotSaved
+	}
+	d.abandonItem(ctx, item)
+	return nil
+}
+
+func (d *sessionDriver) editQueued(messageID, text string) error {
+	item, err := d.queue.peek(messageID)
+	if err != nil {
+		return err
+	}
+	if item.parkID != "" {
+		if err := d.editKept(item.parkID, item.ev, text); err != nil {
+			return err
+		}
+	}
+	return d.queue.edit(messageID, text)
+}
+
+func (d *sessionDriver) editKept(parkID string, ev contracts.Event, text string) error {
+	ev.Text = text
+	d.stateMu.Lock()
+	edited, err := d.parkStore.EditParkedTurn(d.name, parkID, ev)
+	d.stateMu.Unlock()
+	if err != nil || !edited {
+		slog.Error("a kept turn cannot be edited in the store", "session", d.name, "err", err)
+		return errQueueKeptNotSaved
+	}
+	return nil
+}
+
 func (d *sessionDriver) discard(item queued, key messageKey, reason string) {
 	logDiscard(d.name, item, reason)
 	d.retire(item)
-	select {
-	case d.drops <- parkedDrop{item: item, key: key}:
-	default:
-		d.countDropUndelivered()
-	}
-}
-
-func (d *sessionDriver) countDropUndelivered() {
-	for index, gateway := range d.boundGateways() {
-		d.countUndelivered(index, gateway)
-	}
+	d.drops.push(parkedDrop{item: item, key: key})
 }
 
 func (d *sessionDriver) discardNotice(drop parkedDrop) contracts.Event {

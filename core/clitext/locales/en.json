@@ -12954,6 +12954,11 @@
     "other": "a message that must reach its turn cannot be dropped, edit it instead"
   },
   {
+    "id": "cli.host.fault.queue_kept_not_saved",
+    "description": "Error of a queue command, the kept turn could not be written to the store so the command changed nothing",
+    "other": "the kept turn could not be written to the store, nothing was changed"
+  },
+  {
     "id": "cli.queue.list.empty",
     "description": "Reply of the command queue list, no message waits, Name names the session",
     "other": "no message waits in the queue of {{.Name}}"

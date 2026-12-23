@@ -93,6 +93,31 @@ func (s *State) DropParkedTurn(name, parkID string) (bool, error) {
 	return dropped, nil
 }
 
+// EditParkedTurn replaces the event kept under parkID and reports whether there was one.
+func (s *State) EditParkedTurn(name, parkID string, event contracts.Event) (bool, error) {
+	edited := false
+	err := s.commit(func() (func(), bool) {
+		idx, ok := s.sessionIndexLocked(name)
+		if !ok {
+			return nil, false
+		}
+		previous := s.Sessions[idx].ParkedTurns
+		position := slices.IndexFunc(previous, sameParkedTurn(parkID))
+		if position < 0 {
+			return nil, false
+		}
+		edited = true
+		next := slices.Clone(previous)
+		next[position].Event = event
+		s.Sessions[idx].ParkedTurns = next
+		return s.restoreParkedTurns(name, previous), true
+	})
+	if err != nil {
+		return false, err
+	}
+	return edited, nil
+}
+
 func (s *State) restoreParkedTurns(name string, previous []ParkedTurn) func() {
 	return func() {
 		if idx, ok := s.sessionIndexLocked(name); ok {

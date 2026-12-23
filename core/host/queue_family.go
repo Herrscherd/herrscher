@@ -182,7 +182,7 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 		if err := f.moveToChild(ctx, driver, messageID, child, rest); err != nil {
 			return contracts.Result{}, f.refusal(err, messageID)
 		}
-	} else if err := driver.queue.edit(messageID, text); err != nil {
+	} else if err := driver.editQueued(messageID, text); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
@@ -218,6 +218,8 @@ func (f queueFamily) refusal(err error, messageID string) error {
 	switch {
 	case errors.Is(err, errQueueGuaranteedDrop):
 		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueGuaranteedDrop, nil), cause: err}
+	case errors.Is(err, errQueueKeptNotSaved):
+		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueKeptNotSaved, nil), cause: err}
 	case errors.Is(err, errQueueNotWaiting):
 		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
 	}

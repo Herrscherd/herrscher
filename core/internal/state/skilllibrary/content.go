@@ -154,8 +154,10 @@ func writeNewFile(dst *os.Root, name string, payload []byte, mode fs.FileMode) e
 	if err != nil {
 		return err
 	}
-	_, err = file.Write(payload)
-	return errors.Join(err, file.Close())
+	if _, err := file.Write(payload); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	return errors.Join(file.Sync(), file.Close())
 }
 
 func openVersion(root *os.Root, name string, number int) (*os.Root, error) {

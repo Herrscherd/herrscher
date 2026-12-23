@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -19,19 +20,28 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
+// Parameter names of the connector add command that the terminal reads by name.
 const (
-	paramConnectorKind      = "kind"
-	paramConnectorFolders   = "folders"
-	paramConnectorAgents    = "agents"
-	paramGlobalJSON         = "json"
-	connectorSignInWait     = 10 * time.Minute
-	operatorWithdrawWait    = 30 * time.Second
-	plainSettingPunctuation = "._/:@+=-"
-	noticeParamFamily       = "Family"
-	noticeParamInstance     = "Instance"
-	noticeParamKind         = "Kind"
-	noticeParamLink         = "Link"
-	noticeParamCommand      = "Command"
+	ConnectorAddParamKind    = paramConnectorKind
+	ConnectorAddParamFolders = paramConnectorFolders
+	ConnectorAddParamAgents  = paramConnectorAgents
+	ConnectorAddParamDefault = connDefaultParam
+)
+
+const (
+	connectorSecretEnvSuffix = "-env"
+	paramConnectorKind       = "kind"
+	paramConnectorFolders    = "folders"
+	paramConnectorAgents     = "agents"
+	paramGlobalJSON          = "json"
+	connectorSignInWait      = 10 * time.Minute
+	operatorWithdrawWait     = 30 * time.Second
+	plainSettingPunctuation  = "._/:@+=-"
+	noticeParamFamily        = "Family"
+	noticeParamInstance      = "Instance"
+	noticeParamKind          = "Kind"
+	noticeParamLink          = "Link"
+	noticeParamCommand       = "Command"
 )
 
 var (
@@ -59,9 +69,9 @@ type addSetting struct {
 	value string
 }
 
-func (v *connectorVerbs) settingKeys() []string {
+func addSettingKeys(connector *contracts.Connector) []string {
 	var keys []string
-	kinds := v.connector().Kinds()
+	kinds := connector.Kinds()
 	for index := range kinds {
 		for _, setting := range kinds[index].Settings {
 			if !setting.Secret && !slices.Contains(keys, setting.Key) {
@@ -72,8 +82,21 @@ func (v *connectorVerbs) settingKeys() []string {
 	return keys
 }
 
-func (v *connectorVerbs) settingHelp(key string) string {
-	kinds := v.connector().Kinds()
+func addSecretKeys(connector *contracts.Connector) []string {
+	var keys []string
+	kinds := connector.Kinds()
+	for index := range kinds {
+		for _, setting := range kinds[index].Settings {
+			if setting.Secret && !slices.Contains(keys, setting.Key) {
+				keys = append(keys, setting.Key)
+			}
+		}
+	}
+	return keys
+}
+
+func addSettingHelp(connector *contracts.Connector, key string) string {
+	kinds := connector.Kinds()
 	for index := range kinds {
 		for _, setting := range kinds[index].Settings {
 			if setting.Key == key {
@@ -84,23 +107,56 @@ func (v *connectorVerbs) settingHelp(key string) string {
 	return ""
 }
 
-func (v *connectorVerbs) addDeclared() []string {
-	return append([]string{paramName, paramConnectorKind, paramConnectorFolders, paramConnectorAgents, connDefaultParam, paramGlobalJSON}, v.settingKeys()...)
+// ConnectorSecretEnvParam names the terminal flag that carries the environment variable of a secret setting.
+func ConnectorSecretEnvParam(key string) string {
+	return key + connectorSecretEnvSuffix
 }
 
-func (v *connectorVerbs) addLeaf(tree *connectorTree) contracts.LeafNode {
-	leaf := hostLeaf(tree, verbAdd, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorAdd, v.add).
-		ValueParam(paramName, clitext.CmdParamConnectorNew, false).
+func (v *connectorVerbs) addDeclared() []string {
+	return append([]string{paramName, paramConnectorKind, paramConnectorFolders, paramConnectorAgents, connDefaultParam, paramGlobalJSON}, addSettingKeys(v.connector())...)
+}
+
+func declareAddParams(leaf contracts.LeafNode, connector *contracts.Connector, terminal bool) contracts.LeafNode {
+	leaf = leaf.ValueParam(paramName, clitext.CmdParamConnectorNew, false).
 		ValueParam(paramConnectorKind, clitext.CmdParamConnectorKind, false).
 		ValueParam(paramConnectorFolders, clitext.CmdParamConnectorFolders, false).
 		ValueParam(paramConnectorAgents, clitext.CmdParamConnectorAgents, false).
-		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
-		Bound(connectorSignInWait + operatorWithdrawWait).
-		Reconciled(false)
-	for _, key := range v.settingKeys() {
-		leaf = leaf.ValueParam(key, v.settingHelp(key), false)
+		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false)
+	for _, key := range addSettingKeys(connector) {
+		leaf = leaf.ValueParam(key, addSettingHelp(connector, key), false)
+	}
+	if terminal {
+		for _, key := range addSecretKeys(connector) {
+			leaf = leaf.ValueParam(ConnectorSecretEnvParam(key), "", false)
+		}
 	}
 	return leaf
+}
+
+func (v *connectorVerbs) addLeaf(tree *connectorTree) contracts.LeafNode {
+	leaf := hostLeaf(tree, verbAdd, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorAdd, v.add)
+	return declareAddParams(leaf, v.connector(), false).
+		Bound(connectorSignInWait + operatorWithdrawWait).
+		Reconciled(false)
+}
+
+func terminalAddLeaf(connector *contracts.Connector) (contracts.LeafNode, error) {
+	name, err := contracts.ParseName(verbAdd)
+	if err != nil {
+		return contracts.LeafNode{}, err
+	}
+	leaf := contracts.Leaf(name, contracts.EffectWrite, parseOnlyRun).Role(contracts.RoleOperator)
+	return declareAddParams(leaf, connector, true), nil
+}
+
+// ParseConnectorAdd analyses the arguments of a terminal connector add against its declaration, without any daemon state.
+func ParseConnectorAdd(messages *clitext.Messages, connector *contracts.Connector, args []string) (contracts.Input, error) {
+	node, err := terminalAddLeaf(connector)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	_, input, err := cli.ParseNode(messages, node, append([]string{verbAdd}, args...))
+	return input, err
 }
 
 func (v *connectorVerbs) refuseUndeclaredAddFlags(args []string) error {
@@ -169,7 +225,7 @@ func (v *connectorVerbs) parseAddInput(input contracts.Input) (addRequest, error
 
 func (v *connectorVerbs) addSettings(input contracts.Input) ([]addSetting, error) {
 	var settings []addSetting
-	for _, key := range v.settingKeys() {
+	for _, key := range addSettingKeys(v.connector()) {
 		value := strings.TrimSpace(input.Get(key))
 		if value == "" {
 			continue

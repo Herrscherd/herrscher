@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -17,11 +18,17 @@ func TestARefusedMountLeavesTheTreeUnchanged(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), sessionListFamily()); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Mount(contracts.Native(), sessionListFamily()); err == nil {
-		t.Fatal("a second mount of session list was accepted")
+	clash := contracts.Family(mustName("session"), contracts.RoleOperator,
+		contracts.Leaf(mustName("kill"), contracts.EffectWrite, noopHandler),
+		contracts.Leaf(mustName("list"), contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection),
+	)
+	err := reg.Mount(contracts.Native(), clash)
+	if !errors.Is(err, contracts.ErrPathTaken) {
+		t.Fatalf("Mount(clash) = %v, want contracts.ErrPathTaken", err)
 	}
-	if specs := reg.tree.Specs(); len(specs) != 1 {
-		t.Fatalf("a refused mount changed the tree: %v", specs)
+	specs := reg.tree.Specs()
+	if len(specs) != 1 || specs[0].Path[len(specs[0].Path)-1] != "list" {
+		t.Fatalf("a refused mount changed the tree, Specs = %v", specs)
 	}
 }
 

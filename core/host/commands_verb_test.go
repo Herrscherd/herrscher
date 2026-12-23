@@ -131,9 +131,9 @@ func TestSkillVerbsAreRegistered(t *testing.T) {
 
 func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := mustCmd(contracts.New("rawdemo", "show").Help("rawdemo.help.undeclared").
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
-	if err := reg.Add(raw); err != nil {
+	raw := contracts.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
+		contracts.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
+	if err := reg.Mount(contracts.Native(), raw); err != nil {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))
@@ -151,9 +151,9 @@ func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 
 func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := mustCmd(contracts.New("rawdemo", "show").Help("rawdemo.help.undeclared").
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
-	if err := reg.Add(raw); err != nil {
+	raw := contracts.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
+		contracts.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
+	if err := reg.Mount(contracts.Native(), raw); err != nil {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))

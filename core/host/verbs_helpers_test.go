@@ -19,6 +19,17 @@ func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
 	return cmd
 }
 
+func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, node := range nodes {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return reg.Commands()
+}
+
 func mustCmds(cmds []contracts.Cmd, err error) []contracts.Cmd {
 	if err != nil {
 		panic(err)

@@ -195,15 +195,17 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 
 func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	cmds := []contracts.Cmd{
-		mustCmd(contracts.New("album", "count").Reads().Do(noop)),
-		mustCmd(contracts.New("ui", "prefs", "set").Do(noop)),
-		mustCmd(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop)),
-		mustCmd(contracts.New("memory", "list").Reads().Do(noop)),
-		mustCmd(contracts.New("memo", "put").Reach(contracts.UIReachAll()).Do(noop)),
-		mustCmd(contracts.New("notes", "find").Reads().Reach(contracts.UIReachPlugins("chess")).Do(noop)),
-		mustCmd(contracts.New("notes", "probe").Reads().Reach(contracts.UIReachPlugins("*", "chess")).Do(noop)),
-	}
+	cmds := mountedCmds(t,
+		contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
+		contracts.Family(mustName(t, "ui"), contracts.RoleOperator, contracts.Group(mustName(t, "prefs"), contracts.Leaf(mustName(t, "set"), contracts.EffectWrite, noop))),
+		contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
+		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop)),
+		contracts.Family(mustName(t, "memo"), contracts.RoleOperator, contracts.Leaf(mustName(t, "put"), contracts.EffectWrite, noop).Reach(contracts.UIReachAll())),
+		contracts.Family(mustName(t, "notes"), contracts.RoleOperator,
+			contracts.Leaf(mustName(t, "find"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("chess")),
+			contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("*", "chess")),
+		),
+	)
 	cases := []struct {
 		name    string
 		block   string

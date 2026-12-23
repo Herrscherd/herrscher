@@ -74,17 +74,6 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 	}
 }
 
-func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
-	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	for _, node := range nodes {
-		if err := reg.Mount(contracts.Native(), node); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return reg.Commands()
-}
-
 func rejectedInterfaceCheck(t *testing.T, cmds []contracts.Cmd, plugin contracts.Plugin) health.Check {
 	t.Helper()
 	_, rejected := uiServedBy(cmds, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.DiscardHandler))

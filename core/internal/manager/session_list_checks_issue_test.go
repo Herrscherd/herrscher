@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +23,7 @@ func TestSessionListJSONCarriesTheChecksOfThePullRequestAndTheIssueOfTheSession(
 	if err := st.SetIssueTasks(repo, 276, 3, 8); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}

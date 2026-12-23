@@ -205,7 +205,7 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
-	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pendingApprovals(approvals, nil), true)
+	listed, err := renderApprovalListing(i18n.English, pendingApprovals(approvals, nil), true)
 	if err != nil {
 		t.Fatal(err)
 	}

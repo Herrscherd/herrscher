@@ -247,7 +247,7 @@ func TestTurnSelectorRefusesABadHistoryCount(t *testing.T) {
 
 func parseWatch(t *testing.T, args ...string) (watchOptions, contracts.Input) {
 	t.Helper()
-	input, err := host.ParseSessionFollow(clitext.NewMessages(), watchVerb, args)
+	input, err := host.ParseSessionFollow(clitext.NewMessages(), args)
 	if err != nil {
 		t.Fatalf("ParseSessionFollow(%q): %v", args, err)
 	}

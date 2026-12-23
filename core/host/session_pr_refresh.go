@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -70,31 +71,35 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 		return contracts.Result{}, err
 	}
 	review := p.store.SettleAgentReview(sess.AgentReview)
-	if input.JSON {
-		return cli.Data(marshalJSON(prStatusView{
-			Number:     target.ref.Number(),
-			Title:      pullRequest.Title,
-			URL:        pullRequest.URL,
-			State:      clitext.PullRequestStateID(pullRequest.State),
-			Draft:      pullRequest.Draft,
-			Merge:      pullRequest.Merge.String(),
-			Head:       pullRequest.Head,
-			Author:     pullRequest.Author.Login,
-			Base:       pullRequest.Base,
-			HeadSHA:    pullRequest.HeadSHA.String(),
-			Unrecorded: unrecorded,
-			Review:     reviewViewOf(review, pullRequest.HeadSHA.String()),
-		}))
+	status := prStatusView{
+		Number:     target.ref.Number(),
+		Title:      pullRequest.Title,
+		URL:        pullRequest.URL,
+		State:      clitext.PullRequestStateID(pullRequest.State),
+		Draft:      pullRequest.Draft,
+		Merge:      pullRequest.Merge.String(),
+		Head:       pullRequest.Head,
+		Author:     pullRequest.Author.Login,
+		Base:       pullRequest.Base,
+		HeadSHA:    pullRequest.HeadSHA.String(),
+		Unrecorded: unrecorded,
+		Review:     reviewViewOf(review, pullRequest.HeadSHA.String()),
 	}
+	return cli.Rendered(status, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return p.statusText(messages, target, pullRequest, review, unrecorded)
+	}), nil
+}
+
+func (p sessionPRs) statusText(messages *clitext.Messages, target prTarget, pullRequest contracts.PullRequest, review *state.AgentReview, unrecorded bool) (string, error) {
 	stateText, err := p.stateWord(target.language, pullRequest.State)
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
 	mergeText, err := p.mergeWord(target.language, pullRequest.Merge)
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
-	text, err := p.messages.Text(target.language, clitext.SessionPRStatus, clitext.Params{
+	text, err := messages.Text(target.language, clitext.SessionPRStatus, clitext.Params{
 		clitext.ParamNumber: target.ref.Number(),
 		clitext.ParamState:  stateText,
 		clitext.ParamMerge:  mergeText,
@@ -104,23 +109,23 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 		clitext.ParamURL:    escapeLine(pullRequest.URL),
 	})
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
 	reviewText, err := p.reviewText(target.language, review, pullRequest.HeadSHA.String())
 	if err != nil {
-		return contracts.Result{}, err
+		return "", err
 	}
 	if reviewText != "" {
 		text += "\n" + reviewText
 	}
 	if unrecorded {
-		notice, err := p.unrecordedNotice(target)
+		notice, err := p.unrecordedNotice(messages, target)
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		text += "\n" + notice
 	}
-	return cli.Data(text, nil)
+	return text, nil
 }
 
 func (p sessionPRs) statusRead(ctx context.Context, target prTarget) (contracts.PullRequest, bool, error) {
@@ -151,8 +156,8 @@ func (p sessionPRs) refresh(ctx context.Context, target prTarget) (contracts.Pul
 	return pullRequest, false, nil
 }
 
-func (p sessionPRs) unrecordedNotice(target prTarget) (string, error) {
-	return p.messages.Text(target.language, clitext.SessionPRRefreshUnrecorded, clitext.Params{
+func (p sessionPRs) unrecordedNotice(messages *clitext.Messages, target prTarget) (string, error) {
+	return messages.Text(target.language, clitext.SessionPRRefreshUnrecorded, clitext.Params{
 		clitext.ParamName:   escapeLine(target.name),
 		clitext.ParamNumber: target.ref.Number(),
 	})

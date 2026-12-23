@@ -88,7 +88,7 @@ func runHeaderArgs(t *testing.T, fx headerFixture, args map[string]string, token
 	if err != nil {
 		return nil, err
 	}
-	text, ok := res.Data().(string)
+	text, ok := renderedOK(res, true)
 	if !ok {
 		t.Fatal("the header verb returned no text")
 	}

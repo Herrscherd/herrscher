@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -27,7 +26,7 @@ func TestTheAddArgvHasTheSameInputInTheTerminalAndOnTheDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("daemon parse: %v", err)
 	}
-	if !sameInput(terminal, daemon) {
+	if !maps.Equal(terminal.Args, daemon.Args) || !slices.Equal(terminal.Rest, daemon.Rest) || terminal.JSON != daemon.JSON {
 		t.Fatalf("terminal input %+v, daemon input %+v: want the same", terminal, daemon)
 	}
 }
@@ -63,8 +62,4 @@ func TestTheTerminalAddParsesWithItsRole(t *testing.T) {
 	if _, _, err := cli.ParseNode(clitext.NewMessages(), node, []string{verbAdd, "pd", "--kind", connectorstest.KindKeyed}); err != nil {
 		t.Fatalf("the terminal add leaf must carry a role: %v", err)
 	}
-}
-
-func sameInput(a, b contracts.Input) bool {
-	return a.JSON == b.JSON && maps.Equal(a.Args, b.Args) && slices.Equal(a.Rest, b.Rest)
 }

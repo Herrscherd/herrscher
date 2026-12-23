@@ -39,10 +39,7 @@ func newHomeFixture(t *testing.T) homeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply, ok := res.Data().(string)
-	if !ok {
-		t.Fatalf("session create reply = %T, want a string", res.Data())
-	}
+	reply := mustText(t, res)
 	return homeFixture{h: h, sup: sup, wt: wt, st: st, rec: rec, reply: reply}
 }
 

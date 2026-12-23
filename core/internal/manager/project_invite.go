@@ -6,6 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -43,7 +45,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 		clitext.ParamExpires: expires.Format(time.RFC3339),
 		clitext.ParamToken:   token,
 	})
-	return h.projectInviteReply(input, project, role, expires, token, reply+"\n"+h.text(clitext.ProjectInviteWarning, nil))
+	return h.projectInviteReply(project, role, expires, token, reply+"\n"+h.text(clitext.ProjectInviteWarning, nil))
 }
 
 type projectInviteView struct {
@@ -54,15 +56,12 @@ type projectInviteView struct {
 	Token   string   `json:"token"`
 }
 
-func (h *Handler) projectInviteReply(input contracts.Input, project state.Project, role state.ProjectRole, expires time.Time, token, text string) (contracts.Result, error) {
-	if !input.JSON {
-		return contracts.DataResult(text), nil
-	}
+func (h *Handler) projectInviteReply(project state.Project, role state.ProjectRole, expires time.Time, token, text string) (contracts.Result, error) {
 	repos := project.Repos
 	if repos == nil {
 		repos = []string{}
 	}
-	return jsonResult(projectInviteView{Name: project.Name, Repos: repos, Role: string(role), Expires: expires.Format(time.RFC3339), Token: token})
+	return cli.Rendered(projectInviteView{Name: project.Name, Repos: repos, Role: string(role), Expires: expires.Format(time.RFC3339), Token: token}, staticText(text)), nil
 }
 
 func (h *Handler) projectInviteRevokeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

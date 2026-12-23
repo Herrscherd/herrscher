@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
+// Parameter names of the vault command, shared by its declaration and the client parser.
 const (
 	nsVault        = "vault"
 	paramVaultType = "type"
@@ -135,8 +136,7 @@ func ParseVaultExport(messages *clitext.Messages, args []string) (contracts.Inpu
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, vaultExportLeaf(name, parseOnlyRun), append([]string{VaultVerbExport}, args...))
-	return input, err
+	return parseFamilyLeaf(messages, nsVault, VaultVerbExport, vaultExportLeaf(name, parseOnlyRun), args)
 }
 
 func (v vaultFamily) exportRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

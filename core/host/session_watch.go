@@ -3,8 +3,8 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -29,18 +29,30 @@ const (
 	SessionWatchParamSinceTurn = paramSinceTurn
 )
 
-// ParseSessionFollow analyses the arguments of the session watch or attach command against its declaration. A first positional token is the session name, read as --name.
-func ParseSessionFollow(messages *clitext.Messages, verb string, args []string) (contracts.Input, error) {
-	name, err := contracts.ParseName(verb)
+const sessionWatchVerb = "watch"
+
+// ParseSessionFollow analyses the arguments of session watch and attach against the declaration of the watch command, without any daemon state.
+func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.Input, error) {
+	name, err := contracts.ParseName(sessionWatchVerb)
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	node := watchLeaf(name, parseOnlyRun).Role(contracts.RoleViewer)
-	tokens := args
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		tokens = append(cli.FlagArg(paramName, args[0]), args[1:]...)
+	leaf := sessionWatchLeaf(name, parseOnlyRun)
+	input, err := parseFamilyLeaf(messages, nsSession, sessionWatchVerb, leaf, args)
+	if _, named := input.Lookup(paramName); named || len(input.Rest) == 0 {
+		return input, err
 	}
-	_, input, err := cli.ParseNode(messages, node, append([]string{verb}, tokens...))
+	input, err = parseFamilyLeaf(messages, nsSession, sessionWatchVerb, leaf, slices.Concat(args, cli.FlagArg(paramName, input.Rest[0])))
+	input.Rest = input.Rest[1:]
+	return input, err
+}
+
+func parseFamilyLeaf(messages *clitext.Messages, family, verb string, leaf contracts.LeafNode, args []string) (contracts.Input, error) {
+	name, err := contracts.ParseName(family)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	_, input, err := cli.ParseNode(messages, contracts.Family(name, contracts.RoleViewer, leaf), slices.Concat([]string{family, verb}, args))
 	return input, err
 }
 

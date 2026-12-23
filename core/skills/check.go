@@ -127,6 +127,7 @@ const (
 	minSecretLen           = 16
 	secretPunctuation      = "_-+/=~"
 	substitutionTrimCutset = "\"'`,;.)"
+	wordShape              = `(?:[0-9]{0,4}[A-Za-z]+[0-9]{0,4}|[0-9]{1,4})`
 )
 
 var (
@@ -134,7 +135,7 @@ var (
 	linkShape         = regexp.MustCompile(`(?i)https?://(?:[^\s/@<>"'\x60)\]]*@)?([^\s/:<>"'\x60)\]?#@]+)`)
 	substitutionShape = regexp.MustCompile(`^(?:\$[A-Z_][A-Z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\}|<[^<>]*>)$`)
 	templateShape     = regexp.MustCompile("\\{\\{[^{}\"'`]*(?:\\}\\})?")
-	wordsShape        = regexp.MustCompile(`^[-_/+=~]*[A-Za-z]+[0-9]{0,3}(?:[-_/+=~]+[A-Za-z]+[0-9]{0,3})*[-_/+=~]*$`)
+	wordsShape        = regexp.MustCompile(`^[-_/+=~]*` + wordShape + `(?:[-_/+=~]+` + wordShape + `)*[-_/+=~]*$`)
 )
 
 // Check reads the skill held at the root of fsys and reports what would stop it from being written, or what a reader should look at.
@@ -260,6 +261,23 @@ func utf16Order(content []byte) binary.ByteOrder {
 	case bytes.HasPrefix(content, []byte{0xfe, 0xff}):
 		return binary.BigEndian
 	}
+	return guessedUTF16Order(content)
+}
+
+func guessedUTF16Order(content []byte) binary.ByteOrder {
+	var zeros [utf16UnitBytes]int
+	for idx, char := range content {
+		if char == 0 {
+			zeros[idx%utf16UnitBytes]++
+		}
+	}
+	mostUnits := len(content) / utf16UnitBytes / utf16UnitBytes
+	switch {
+	case zeros[0] == 0 && zeros[1] > mostUnits:
+		return binary.LittleEndian
+	case zeros[1] == 0 && zeros[0] > mostUnits:
+		return binary.BigEndian
+	}
 	return nil
 }
 
@@ -356,7 +374,7 @@ func kindOfCredential(credential redact.Credential) (Kind, bool) {
 	case len(fields) == 0 || substitutionShape.MatchString(fields[0]):
 		return 0, false
 	case opensSubstitution(value):
-		return Secret, slices.ContainsFunc(literalsAround(value), looksLikeSecret)
+		return PossibleSecret, slices.ContainsFunc(literalsAround(value), looksLikeSecret)
 	case credential.Class != redact.KeyedValue:
 		return Secret, true
 	case slices.ContainsFunc(fields, looksLikeSecret):

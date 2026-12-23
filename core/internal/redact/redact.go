@@ -49,14 +49,16 @@ type rule struct {
 	class Class
 }
 
-const keyedValue = `=(?:"[^"\n]*"?|'[^'\n]*'?|(?:\$\([^)\n]*\)?|\{\{[^}\n]*(?:\}\})?|[^\s&"'])+)`
+const substitution = `\$\([^)\n]*\)?|\{\{[^}\n]*(?:\}\})?`
+
+const keyedValue = `=(?:"[^"\n]*"?|'[^'\n]*'?|(?:` + substitution + `|[^\s&"'])+)`
 
 var rules = []rule{
 	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`, URLUserinfo},
 	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask, KeyedValue},
 	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)` + keyedValue), `${1}=` + mask, KeyedValue},
 	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))` + keyedValue), `${1}=` + mask, KeyedValue},
-	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)(?:` + substitution + `|[^\s"'])+`), `${1}` + mask, KeyedValue},
 	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask, KeyedValue},
 }
 

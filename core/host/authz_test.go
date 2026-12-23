@@ -71,7 +71,7 @@ func sessionLeafOfPath(path []string) (contracts.Command, bool) {
 
 func testVerbNodes(t *testing.T, verbs ...[]string) []contracts.TreeNode {
 	t.Helper()
-	families := map[string][]contracts.Command{}
+	families := make(map[string][]contracts.Command)
 	var order []string
 	for _, path := range verbs {
 		if len(path) != 2 {

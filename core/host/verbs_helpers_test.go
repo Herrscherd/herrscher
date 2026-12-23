@@ -12,13 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
-	if err != nil {
-		panic(err)
-	}
-	return cmd
-}
-
 func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())

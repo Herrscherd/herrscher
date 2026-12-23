@@ -90,10 +90,13 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 
 func TestAnUndeclaredPluginVerbIsRefusedToEveryRoleButTheOwner(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
-	comment := mustCmd(contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	comment, commentErr := contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("commented"), nil
-	}))
+	})
+	if commentErr != nil {
+		t.Fatal(commentErr)
+	}
 	if err := registerVerbs(rig.hub.reg, comment); err != nil {
 		t.Fatal(err)
 	}

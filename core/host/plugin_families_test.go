@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -176,11 +177,13 @@ func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
 }
 
 func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "sync"}); err == nil {
-		t.Fatal("a memory admin leaf ran for a session")
+	for _, session := range []string{"revue", "agent"} {
+		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{"memory", "sync"}); err == nil {
+			t.Fatalf("a memory admin leaf ran for the session %s", session)
+		}
 	}
 }
 
@@ -247,11 +250,10 @@ func TestAGatewayCommandsMountAsOneFamilyNamedByItsKindUnderThePluginRoot(t *tes
 	}
 }
 
-func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
+func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 	channel := mustName(t, "channel")
-	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
 	post := contracts.Leaf(mustName(t, "post"), contracts.EffectRead, keyedRun).Access(contracts.ResourceFolder)
-	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Command{contracts.Group(channel, read, post)}}
+	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Command{contracts.Group(channel, post)}}
 	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
 	if err != nil {
 		t.Fatalf("collect: %v", err)
@@ -279,11 +281,67 @@ func TestAGatewayVerbWithoutAccessCannotBeMounted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collect: %v", err)
 	}
+	if len(families) != 1 {
+		t.Fatalf("families = %v, want the gateway's one family", families)
+	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	for _, family := range families {
-		if err := reg.Mount(contracts.PluginRoot(), family.Node); !errors.Is(err, contracts.ErrPluginAccess) {
-			t.Fatalf("mount = %v, want ErrPluginAccess", err)
+	if err := reg.Mount(contracts.PluginRoot(), families[0].Node); !errors.Is(err, contracts.ErrPluginAccess) {
+		t.Fatalf("mount = %v, want ErrPluginAccess", err)
+	}
+}
+
+func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
+	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	var received contracts.Memory
+	plugin := memoryPlugin(func(lend contracts.MemoryLender) ([]contracts.FamilyNode, error) {
+		run := func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			return lend(ctx, func(m contracts.Memory) (contracts.Result, error) {
+				received = m
+				return contracts.Result{}, nil
+			})
 		}
+		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, run).Access(contracts.ResourceConnection))}, nil
+	})
+	reg := memoryRegistry(t)
+	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{plugin}); err != nil {
+		t.Fatalf("mountPluginMemoryCommands: %v", err)
+	}
+	if _, err := reg.Dispatch(context.Background(), []string{"memory", "probe"}); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if received != mem {
+		t.Fatalf("verb ran against %v, want the first memory %v", received, mem)
+	}
+}
+
+type unexpectedNoticeError struct {
+	cause error
+}
+
+func (e unexpectedNoticeError) Error() string { return e.cause.Error() }
+
+func (e unexpectedNoticeError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.cause.Error())}}
+}
+
+func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	failing := func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.Result{}, unexpectedNoticeError{cause: errors.New("store locked")}
+	}
+	plugin := memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) {
+		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, failing).Access(contracts.ResourceConnection))}, nil
+	})
+	reg := memoryRegistry(t)
+	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{plugin}); err != nil {
+		t.Fatalf("mountPluginMemoryCommands: %v", err)
+	}
+	_, err := reg.Dispatch(context.Background(), []string{"memory", "probe"})
+	if err == nil {
+		t.Fatal("the failing plugin verb returned no error")
+	}
+	if got := cli.Localize(clitext.NewMessages(), err, i18n.French).Error(); !strings.Contains(got, "erreur inattendue") {
+		t.Fatalf("the failure reached the operator as %q, want the French unexpected notice", got)
 	}
 }
 

@@ -111,7 +111,7 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, newBackend BackendFac
 	if err != nil {
 		cwd = "."
 	}
-	return RunUntilClosedIn(ctx, log, cwd, nil, nil, newBackend, orch, channel, input, out)
+	return RunUntilClosedIn(ctx, log, cwd, nil, nil, nil, newBackend, orch, channel, input, out)
 }
 
 func orStderr(log *slog.Logger) *slog.Logger {
@@ -122,7 +122,7 @@ func orStderr(log *slog.Logger) *slog.Logger {
 }
 
 // RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
-func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, hidden HiddenReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
 	resp, err := newBackend(channel)
 	if err != nil {
@@ -131,7 +131,7 @@ func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget 
 	defer closeAndWarn(log, resp)
 
 	var lang i18n.Language
-	skill := newSkillSession(log, resp, dir, budget)
+	skill := newSkillSession(log, resp, dir, budget, hidden)
 	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
 	for {
 		select {

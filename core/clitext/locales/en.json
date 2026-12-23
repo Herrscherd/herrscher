@@ -13107,5 +13107,90 @@
     "id": "cli.queue.edited",
     "description": "Reply of the command queue edit, ID and Name",
     "other": "message {{.ID}} edited in the queue of {{.Name}}"
+  },
+  {
+    "id": "cli.help.param.skill.name",
+    "description": "Help of the skill name of skill activate",
+    "other": "the library skill to activate or deactivate"
+  },
+  {
+    "id": "cli.help.param.skill.agent",
+    "description": "Help of the --agent flag of skill activate",
+    "other": "change the set of the named agent"
+  },
+  {
+    "id": "cli.help.param.skill.default",
+    "description": "Help of the --default flag of skill activate",
+    "other": "change the set used by sessions without agent"
+  },
+  {
+    "id": "cli.help.param.skill.when",
+    "description": "Help of the --when flag of skill activate",
+    "other": "activate the skill only when this relative path exists in the session directory, glob wildcards allowed"
+  },
+  {
+    "id": "cli.help.param.skill.off",
+    "description": "Help of the --off flag of skill activate",
+    "other": "deactivate the skill instead of activating it"
+  },
+  {
+    "id": "cli.skill.on.agent",
+    "description": "Reply of skill activate --agent",
+    "other": "skill {{.Name}} is active for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.agent_when",
+    "description": "Reply of skill activate --agent with --when",
+    "other": "skill {{.Name}} is active for agent {{.Agent}} when {{.When}} exists"
+  },
+  {
+    "id": "cli.skill.off.agent",
+    "description": "Reply of skill activate --agent --off",
+    "other": "skill {{.Name}} is inactive for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.default",
+    "description": "Reply of skill activate --default",
+    "other": "skill {{.Name}} is active for sessions without agent"
+  },
+  {
+    "id": "cli.skill.on.default_when",
+    "description": "Reply of skill activate --default with --when",
+    "other": "skill {{.Name}} is active for sessions without agent when {{.When}} exists"
+  },
+  {
+    "id": "cli.skill.off.default",
+    "description": "Reply of skill activate --default --off",
+    "other": "skill {{.Name}} is inactive for sessions without agent"
+  },
+  {
+    "id": "cli.skill.error.no_name",
+    "description": "Refusal of skill activate without a skill name",
+    "other": "name the skill to activate"
+  },
+  {
+    "id": "cli.skill.error.scope",
+    "description": "Refusal of skill activate naming neither or both of --agent and --default",
+    "other": "choose one scope: --agent or --default"
+  },
+  {
+    "id": "cli.skill.error.when_off",
+    "description": "Refusal of skill activate --off with --when",
+    "other": "--when conditions an activation, not a deactivation: drop --when or --off"
+  },
+  {
+    "id": "cli.skill.error.condition",
+    "description": "Refusal of a --when value that is not a relative path",
+    "other": "{{.When}} is not a relative path inside the session directory, with optional glob wildcards"
+  },
+  {
+    "id": "cli.skill.error.unknown",
+    "description": "Refusal of skill activate naming a skill absent from the library",
+    "other": "no skill {{.Name}} in the library"
+  },
+  {
+    "id": "cli.skill.error.library",
+    "description": "Refusal of skill activate when the library cannot give the skill",
+    "other": "the library cannot give skill {{.Name}}"
   }
 ]

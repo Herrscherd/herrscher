@@ -5,8 +5,6 @@ import (
 	"slices"
 )
 
-const maxMCPParentDepth = 64
-
 // MCPUseCapture is the state of the MCP sets at one moment, agents without a declared set included, to be put back exactly.
 type MCPUseCapture struct {
 	agents   map[string][]string
@@ -14,21 +12,29 @@ type MCPUseCapture struct {
 	cuts     map[string][]string
 }
 
+func identityName(name string) string {
+	return name
+}
+
+func mcpCutOf(session *Session) []string {
+	return session.MCPOff
+}
+
+func (s *State) mcpUse() useSets[string] {
+	return useSets[string]{keyOf: identityName, agents: &s.MCPAgentUse, defaults: &s.MCPDefaultUse}
+}
+
 func (s *State) snapshotMCPUse() MCPUseCapture {
 	cuts := make(map[string][]string, len(s.Sessions))
 	for idx := range s.Sessions {
 		cuts[s.Sessions[idx].Name] = slices.Clone(s.Sessions[idx].MCPOff)
 	}
-	return MCPUseCapture{
-		agents:   cloneAgentUse(s.MCPAgentUse),
-		defaults: slices.Clone(s.MCPDefaultUse),
-		cuts:     cuts,
-	}
+	sets := s.mcpUse().capture()
+	return MCPUseCapture{agents: sets.agents, defaults: sets.defaults, cuts: cuts}
 }
 
 func (s *State) restoreMCPUse(previous MCPUseCapture) {
-	s.MCPAgentUse = cloneAgentUse(previous.agents)
-	s.MCPDefaultUse = slices.Clone(previous.defaults)
+	s.mcpUse().restore(useCapture[string]{agents: previous.agents, defaults: previous.defaults})
 	for idx := range s.Sessions {
 		if cut, found := previous.cuts[s.Sessions[idx].Name]; found {
 			s.Sessions[idx].MCPOff = slices.Clone(cut)
@@ -51,36 +57,11 @@ func (s *State) RestoreMCPUse(previous MCPUseCapture) error {
 	return s.saveLocked()
 }
 
-func cloneAgentUse(uses map[string][]string) map[string][]string {
-	if uses == nil {
-		return nil
-	}
-	cloned := make(map[string][]string, len(uses))
-	for agentName := range uses {
-		cloned[agentName] = slices.Clone(uses[agentName])
-	}
-	return cloned
-}
-
 func (s *State) pruneMCPUse(name string) {
-	for agentName := range s.MCPAgentUse {
-		s.MCPAgentUse[agentName] = withoutName(s.MCPAgentUse[agentName], name)
-	}
-	s.MCPDefaultUse = withoutName(s.MCPDefaultUse, name)
+	s.mcpUse().prune(name)
 	for idx := range s.Sessions {
-		s.Sessions[idx].MCPOff = withoutName(s.Sessions[idx].MCPOff, name)
+		s.Sessions[idx].MCPOff = withoutEntry(s.Sessions[idx].MCPOff, name, identityName)
 	}
-}
-
-func withoutName(names []string, name string) []string {
-	return slices.DeleteFunc(slices.Clone(names), func(listed string) bool { return listed == name })
-}
-
-func withName(names []string, name string) []string {
-	if slices.Contains(names, name) {
-		return slices.Clone(names)
-	}
-	return append(slices.Clone(names), name)
 }
 
 func (s *State) registeredLocked(name string) bool {
@@ -95,23 +76,8 @@ func (s *State) SetMCPAgentUse(agentName, server string, use bool) error {
 		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
 	}
 	previous := s.snapshotMCPUse()
-	if s.MCPAgentUse == nil {
-		s.MCPAgentUse = make(map[string][]string)
-	}
-	current := s.MCPAgentUse[agentName]
-	if current == nil {
-		current = []string{}
-	}
-	if use {
-		s.MCPAgentUse[agentName] = withName(current, server)
-	} else {
-		s.MCPAgentUse[agentName] = withoutName(current, server)
-	}
-	if err := s.saveLocked(); err != nil {
-		s.restoreMCPUse(previous)
-		return err
-	}
-	return nil
+	s.mcpUse().setAgent(agentName, server, use)
+	return s.commitUseLocked(func() { s.restoreMCPUse(previous) })
 }
 
 // SetMCPDefaultUse adds server to the default set, which every session without an agent uses, or removes it.
@@ -122,16 +88,8 @@ func (s *State) SetMCPDefaultUse(server string, use bool) error {
 		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
 	}
 	previous := s.snapshotMCPUse()
-	if use {
-		s.MCPDefaultUse = withName(s.MCPDefaultUse, server)
-	} else {
-		s.MCPDefaultUse = withoutName(s.MCPDefaultUse, server)
-	}
-	if err := s.saveLocked(); err != nil {
-		s.restoreMCPUse(previous)
-		return err
-	}
-	return nil
+	s.mcpUse().setDefault(server, use)
+	return s.commitUseLocked(func() { s.restoreMCPUse(previous) })
 }
 
 // SetSessionMCPCut cuts server for the session named session, or lets it back in. The agent's set is left as it is.
@@ -147,15 +105,11 @@ func (s *State) SetSessionMCPCut(session, server string, cut bool) error {
 	}
 	previous := s.snapshotMCPUse()
 	if cut {
-		s.Sessions[idx].MCPOff = withName(s.Sessions[idx].MCPOff, server)
+		s.Sessions[idx].MCPOff = withEntry(s.Sessions[idx].MCPOff, server, identityName)
 	} else {
-		s.Sessions[idx].MCPOff = withoutName(s.Sessions[idx].MCPOff, server)
+		s.Sessions[idx].MCPOff = withoutEntry(s.Sessions[idx].MCPOff, server, identityName)
 	}
-	if err := s.saveLocked(); err != nil {
-		s.restoreMCPUse(previous)
-		return err
-	}
-	return nil
+	return s.commitUseLocked(func() { s.restoreMCPUse(previous) })
 }
 
 // MarkMCPPending records the sessions a change of the MCP sets may regenerate, and saves the record before the change writes anything.
@@ -186,7 +140,7 @@ func (s *State) MCPPendingSessions() []string {
 func (s *State) MCPUseSnapshot() (map[string][]string, []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return cloneAgentUse(s.MCPAgentUse), slices.Clone(s.MCPDefaultUse)
+	return cloneUses(s.MCPAgentUse), slices.Clone(s.MCPDefaultUse)
 }
 
 // MCPListing is the registry with the sets that decide its use, read together.
@@ -202,7 +156,7 @@ func (s *State) MCPListingSnapshot() MCPListing {
 	defer s.mu.Unlock()
 	return MCPListing{
 		Servers:  s.sortedMCPServersLocked(),
-		AgentUse: cloneAgentUse(s.MCPAgentUse),
+		AgentUse: cloneUses(s.MCPAgentUse),
 		Defaults: slices.Clone(s.MCPDefaultUse),
 	}
 }
@@ -215,24 +169,5 @@ func (s *State) ActiveMCPNames(agentName, parent, session string) []string {
 	if idx, found := s.sessionIndexLocked(session); found {
 		cut = s.Sessions[idx].MCPOff
 	}
-	return s.activeLocked(agentName, parent, cut, 0)
-}
-
-func (s *State) activeLocked(agentName, parent string, cut []string, depth int) []string {
-	names := s.inheritedLocked(agentName, parent, depth)
-	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return slices.Contains(cut, name) })
-}
-
-func (s *State) inheritedLocked(agentName, parent string, depth int) []string {
-	if declared, ok := s.MCPAgentUse[agentName]; agentName != "" && ok {
-		return declared
-	}
-	idx, found := s.sessionIndexLocked(parent)
-	if found && depth < maxMCPParentDepth {
-		return s.activeLocked(s.Sessions[idx].Agent, s.Sessions[idx].Parent, s.Sessions[idx].MCPOff, depth+1)
-	}
-	if agentName == "" {
-		return s.MCPDefaultUse
-	}
-	return nil
+	return s.mcpUse().active(s, agentName, parent, cut, 0, mcpCutOf)
 }

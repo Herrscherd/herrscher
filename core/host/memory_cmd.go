@@ -242,7 +242,7 @@ const (
 	skillParamLimit = "limit"
 )
 
-func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, extra ...contracts.Command) (contracts.FamilyNode, error) {
 	family, err := contracts.ParseName(skillFamily)
 	if err != nil {
 		return contracts.FamilyNode{}, err
@@ -251,18 +251,16 @@ func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang
 	if err != nil {
 		return contracts.FamilyNode{}, err
 	}
-	return contracts.Family(
-		family, contracts.RoleViewer,
-		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-				if input.JSON {
-					return listSkillsJSONFromDisk(cmdCtx, mem, input)
-				}
-				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
-			})
-		}).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
-			Param(skillParamLimit, clitext.CmdParamSkillListLimit, false),
-	).Plugins(true), nil
+	listLeaf := contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
+			if input.JSON {
+				return listSkillsJSONFromDisk(cmdCtx, mem, input)
+			}
+			return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
+		})
+	}).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
+		Param(skillParamLimit, clitext.CmdParamSkillListLimit, false)
+	return contracts.Family(family, contracts.RoleViewer, append([]contracts.Command{listLeaf}, extra...)...).Plugins(true), nil
 }
 
 const (

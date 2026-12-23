@@ -13107,5 +13107,90 @@
     "id": "cli.queue.edited",
     "description": "Réponse de la commande queue edit, ID et Name",
     "other": "message {{.ID}} modifié dans la file de {{.Name}}"
+  },
+  {
+    "id": "cli.help.param.skill.name",
+    "description": "Help of the skill name of skill activate",
+    "other": "la compétence de la bibliothèque à activer ou désactiver"
+  },
+  {
+    "id": "cli.help.param.skill.agent",
+    "description": "Help of the --agent flag of skill activate",
+    "other": "modifier l'ensemble de l'agent nommé"
+  },
+  {
+    "id": "cli.help.param.skill.default",
+    "description": "Help of the --default flag of skill activate",
+    "other": "modifier l'ensemble utilisé par les sessions sans agent"
+  },
+  {
+    "id": "cli.help.param.skill.when",
+    "description": "Help of the --when flag of skill activate",
+    "other": "activer la compétence seulement si ce chemin relatif existe dans le dossier de la session, jokers glob permis"
+  },
+  {
+    "id": "cli.help.param.skill.off",
+    "description": "Help of the --off flag of skill activate",
+    "other": "désactiver la compétence au lieu de l'activer"
+  },
+  {
+    "id": "cli.skill.on.agent",
+    "description": "Reply of skill activate --agent",
+    "other": "la compétence {{.Name}} est active pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.agent_when",
+    "description": "Reply of skill activate --agent with --when",
+    "other": "la compétence {{.Name}} est active pour l'agent {{.Agent}} quand {{.When}} existe"
+  },
+  {
+    "id": "cli.skill.off.agent",
+    "description": "Reply of skill activate --agent --off",
+    "other": "la compétence {{.Name}} est inactive pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.default",
+    "description": "Reply of skill activate --default",
+    "other": "la compétence {{.Name}} est active pour les sessions sans agent"
+  },
+  {
+    "id": "cli.skill.on.default_when",
+    "description": "Reply of skill activate --default with --when",
+    "other": "la compétence {{.Name}} est active pour les sessions sans agent quand {{.When}} existe"
+  },
+  {
+    "id": "cli.skill.off.default",
+    "description": "Reply of skill activate --default --off",
+    "other": "la compétence {{.Name}} est inactive pour les sessions sans agent"
+  },
+  {
+    "id": "cli.skill.error.no_name",
+    "description": "Refusal of skill activate without a skill name",
+    "other": "nommez la compétence à activer"
+  },
+  {
+    "id": "cli.skill.error.scope",
+    "description": "Refusal of skill activate naming neither or both of --agent and --default",
+    "other": "choisissez une seule portée : --agent ou --default"
+  },
+  {
+    "id": "cli.skill.error.when_off",
+    "description": "Refusal of skill activate --off with --when",
+    "other": "--when conditionne une activation, pas une désactivation : retirez --when ou --off"
+  },
+  {
+    "id": "cli.skill.error.condition",
+    "description": "Refusal of a --when value that is not a relative path",
+    "other": "{{.When}} n'est pas un chemin relatif dans le dossier de la session, jokers glob permis"
+  },
+  {
+    "id": "cli.skill.error.unknown",
+    "description": "Refusal of skill activate naming a skill absent from the library",
+    "other": "aucune compétence {{.Name}} dans la bibliothèque"
+  },
+  {
+    "id": "cli.skill.error.library",
+    "description": "Refusal of skill activate when the library cannot give the skill",
+    "other": "la bibliothèque ne peut pas donner la compétence {{.Name}}"
   }
 ]

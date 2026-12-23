@@ -11,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -27,6 +29,21 @@ var errSkillsOff = errors.New("skills are off for this backend or configuration"
 
 // BudgetReader returns the skills budget of a session. The bridge calls it on every turn, so an edit to the budget applies from the next turn on.
 type BudgetReader func() (skills.Budget, error)
+
+// HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.
+type HiddenReader func() (map[string]bool, error)
+
+// LibraryHiddenReader hides every skill of the library that is not active for the session of the named agent and parent, when dir is the session's skill directory and libraryDir the library's.
+func LibraryHiddenReader(statePath, libraryDir, dir, agentName, parent string) HiddenReader {
+	return func() (map[string]bool, error) {
+		live, err := state.ReadState(statePath)
+		if err != nil {
+			return nil, err
+		}
+		standings, err := skilllibrary.Standings(skilllibrary.Open(libraryDir, nil), live.SkillActivationsFor(agentName, parent), dir)
+		return skilllibrary.Hidden(standings), err
+	}
+}
 
 // AgentBudgetReader reads the skills budget stored for the named agent on every call.
 func AgentBudgetReader(agentsRoot, name string) BudgetReader {
@@ -116,17 +133,19 @@ func (n skillNotices) ExpansionCut(name, path string) string {
 }
 
 type skillSession struct {
-	backend  contracts.Backend
-	dir      string
-	budget   BudgetReader
-	log      *slog.Logger
-	messages *bridgeMessages
-	engine   *skills.Engine
-	warned   string
+	backend      contracts.Backend
+	dir          string
+	budget       BudgetReader
+	hidden       HiddenReader
+	log          *slog.Logger
+	messages     *bridgeMessages
+	engine       *skills.Engine
+	warned       string
+	hiddenWarned string
 }
 
-func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
-	return &skillSession{backend: backend, dir: dir, budget: budget, log: log, messages: newBridgeMessages(log)}
+func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader, hidden HiddenReader) *skillSession {
+	return &skillSession{backend: backend, dir: dir, budget: budget, hidden: hidden, log: log, messages: newBridgeMessages(log)}
 }
 
 func (s *skillSession) resolve() (*skills.Engine, error) {
@@ -149,6 +168,7 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 		s.engine = skills.NewEngine(skills.Roots(s.dir, cfg.SkillRoots()))
 	}
 	s.engine.SetBudget(budget)
+	s.applyHidden()
 	if err := checkMenuFloor(s.engine, budget, s.messages); err != nil {
 		return nil, err
 	}
@@ -160,6 +180,24 @@ func (s *skillSession) currentBudget() (skills.Budget, error) {
 		return skills.Budget{}, nil
 	}
 	return s.budget()
+}
+
+func (s *skillSession) applyHidden() {
+	if s.hidden == nil {
+		return
+	}
+	hidden, err := s.hidden()
+	if hidden != nil {
+		s.engine.SetHidden(hidden)
+	}
+	if err == nil {
+		s.hiddenWarned = ""
+		return
+	}
+	if msg := err.Error(); msg != s.hiddenWarned {
+		s.hiddenWarned = msg
+		s.log.Warn("skill activation unreadable; previous skills kept", "err", err)
+	}
 }
 
 func (s *skillSession) unreadable(err error) error {

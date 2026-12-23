@@ -16,15 +16,13 @@ import (
 )
 
 const (
-	verbPRReview              = "review"
-	verbPRVerdict             = "verdict"
-	paramVerdict              = "verdict"
-	paramHead                 = "head"
-	maxAgentReviewSummary     = 2000
-	agentVerdictApprove       = "approve"
-	agentVerdictChanges       = "changes"
-	reviewSummaryClose        = "</review>"
-	reviewSummaryCloseEscaped = "&lt;/review&gt;"
+	verbPRReview          = "review"
+	verbPRVerdict         = "verdict"
+	paramVerdict          = "verdict"
+	paramHead             = "head"
+	maxAgentReviewSummary = 2000
+	agentVerdictApprove   = "approve"
+	agentVerdictChanges   = "changes"
 )
 
 var (
@@ -179,16 +177,6 @@ func (p sessionPRs) failReview(name string, review *state.AgentReview) error {
 	return err
 }
 
-func failOrphanedAgentReviews(store *state.State) error {
-	var errs []error
-	for _, reviewer := range store.RunningAgentReviewers() {
-		if _, err := store.FailAgentReviewBy(reviewer); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
 func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	reviewer := principalOf(ctx).Session
 	name := input.Get(paramName)
@@ -287,7 +275,7 @@ func (p sessionPRs) reviewLineText(language i18n.Language, word string, review *
 	return p.messages.Text(language, clitext.SessionPRReviewLineSummary, clitext.Params{
 		clitext.ParamState:   word,
 		clitext.ParamHead:    review.Commit,
-		clitext.ParamSummary: strings.ReplaceAll(escapeLine(review.Summary), reviewSummaryClose, reviewSummaryCloseEscaped),
+		clitext.ParamSummary: neutralizeTags(escapeLine(review.Summary)),
 	})
 }
 
@@ -328,4 +316,17 @@ func (p sessionPRs) recordOf(sess state.Session) state.PullRequestRecord {
 	record := sess.PullRequestRecord()
 	record.Review = p.store.SettleAgentReview(record.Review)
 	return record
+}
+
+func neutralizeTags(text string) string {
+	return strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(text)
+}
+
+func sessionTableAfterRestart(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
+	if _, err := store.FailRunningAgentReviews(); err != nil {
+		return nil, err
+	}
+	sessions := newSessionTable(messages, cliMessages, lang, store)
+	store.SetSessionLiveness(sessions.runLoopHeld)
+	return sessions, nil
 }

@@ -245,7 +245,8 @@ func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
 	}
 	warnings := &lockedBuffer{}
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
-	h.markTurnFinished(reviewerSession, "turn-1", "")
+	reviewer, _ := st.FindSession(reviewerSession)
+	h.markTurnFinishedOf(reviewer, "turn-1", "")
 	awaitSinkQuiet(t, h.sink)
 	want, err := h.messages.Text(h.sessionLanguageSource(reviewerSession)(), catalogKey(msgWarnSessionReviewFailed), map[string]any{nameParam: reviewerSession})
 	if err != nil {

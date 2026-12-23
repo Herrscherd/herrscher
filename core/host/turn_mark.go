@@ -22,6 +22,7 @@ func (h *hub) openTurnMark(session, turnID string) {
 
 func (h *hub) markTurnFinishedOf(origin state.Session, turnID, token string) {
 	h.markTurnFinished(origin.Name, turnID, h.tokenStillCurrent(origin, token))
+	h.failUnfinishedReview(origin)
 }
 
 func (h *hub) tokenStillCurrent(origin state.Session, token string) string {
@@ -42,12 +43,13 @@ func (h *hub) markTurnFinished(session, turnID, token string) {
 	if err := h.st.SetFinishedTurnAndResumeToken(session, turnID, token); err != nil {
 		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkSet, map[string]any{nameParam: session, detailParam: err})
 	}
-	h.failUnfinishedReview(session)
 }
 
-func (h *hub) failUnfinishedReview(session string) {
-	if _, err := h.st.FailAgentReviewBy(session); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionReviewFailed, map[string]any{nameParam: session, detailParam: err})
+func (h *hub) failUnfinishedReview(reviewer state.Session) {
+	end := h.persists.begin()
+	defer end()
+	if _, err := h.st.FailAgentReviewBy(reviewer.Name, reviewer.Incarnation); err != nil {
+		warnLive(h.messages, h.warnings, h.sessionLanguageSource(reviewer.Name), msgWarnSessionReviewFailed, map[string]any{nameParam: reviewer.Name, detailParam: err})
 	}
 }
 

@@ -3,7 +3,6 @@ package state
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 )
 
@@ -145,25 +144,42 @@ func (s *State) FinishAgentReview(name, reviewer, incarnation, commit string, ve
 	return s.compareAndSetSession(name, holds, next, restore)
 }
 
-// FailAgentReviewBy marks the running review that reviewer was given as failed, once the reviewer's turn has ended without a verdict.
-func (s *State) FailAgentReviewBy(reviewer string) (bool, error) {
+// FailAgentReviewBy marks the running review given to that incarnation of the reviewer as failed, once its turn has ended without a verdict.
+func (s *State) FailAgentReviewBy(reviewer, incarnation string) (bool, error) {
+	return s.failRunningAgentReviews(func(review *AgentReview) bool {
+		return review.Session == reviewer && review.Incarnation == incarnation
+	})
+}
+
+// FailRunningAgentReviews marks every running review as failed, since no reviewer turn survives a restart of the daemon.
+func (s *State) FailRunningAgentReviews() (bool, error) {
+	return s.failRunningAgentReviews(func(*AgentReview) bool { return true })
+}
+
+func (s *State) failRunningAgentReviews(concerned func(*AgentReview) bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previous := make(map[int]*AgentReview)
 	for idx := range s.Sessions {
 		review := s.Sessions[idx].AgentReview
-		if review == nil || review.State != AgentReviewRunning || review.Session != reviewer {
+		if review == nil || review.State != AgentReviewRunning || !concerned(review) {
 			continue
 		}
 		failed := *review
 		failed.State = AgentReviewFailed
+		previous[idx] = review
 		s.Sessions[idx].AgentReview = &failed
-		if err := s.saveLocked(); err != nil {
-			s.Sessions[idx].AgentReview = review
-			return false, err
-		}
-		return true, nil
 	}
-	return false, nil
+	if len(previous) == 0 {
+		return false, nil
+	}
+	if err := s.saveLocked(); err != nil {
+		for idx, review := range previous {
+			s.Sessions[idx].AgentReview = review
+		}
+		return false, err
+	}
+	return true, nil
 }
 
 // FailAgentReviewOf marks the review as failed when it is still the running review that its reviewer started on that commit, so a verdict already recorded is never overwritten.
@@ -184,18 +200,4 @@ func (s *State) FailAgentReviewOf(name string, started AgentReview) (bool, error
 	}
 	restore := func(session *Session) { session.AgentReview = previous }
 	return s.compareAndSetSession(name, holds, next, restore)
-}
-
-// RunningAgentReviewers lists the reviewers that hold a running agent review, once each.
-func (s *State) RunningAgentReviewers() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var reviewers []string
-	for idx := range s.Sessions {
-		review := s.Sessions[idx].AgentReview
-		if review != nil && review.State == AgentReviewRunning && !slices.Contains(reviewers, review.Session) {
-			reviewers = append(reviewers, review.Session)
-		}
-	}
-	return reviewers
 }

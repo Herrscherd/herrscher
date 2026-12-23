@@ -223,17 +223,17 @@ func TestFailAgentReviewByFailsTheRunningReviewOfAReviewerWhoEndedItsTurnWithout
 	s, _ := reviewSetup(t)
 	must(t, s.SetAgentReview("main", runningReview(s)))
 
-	if ok, err := s.FailAgentReviewBy("main"); ok || err != nil {
+	if ok, err := s.FailAgentReviewBy("main", s.SessionIncarnation("main")); ok || err != nil {
 		t.Fatalf("turn end of the session that asked for the review = %v, %v, want nothing changed", ok, err)
 	}
-	if ok, err := s.FailAgentReviewBy("rev"); !ok || err != nil {
+	if ok, err := s.FailAgentReviewBy("rev", s.SessionIncarnation("rev")); !ok || err != nil {
 		t.Fatalf("turn end of the reviewer = %v, %v, want the review failed", ok, err)
 	}
 	stored, _ := s.FindSession("main")
 	if stored.AgentReview.State != AgentReviewFailed {
 		t.Fatalf("stored state = %v, want failed", stored.AgentReview.State)
 	}
-	if ok, err := s.FailAgentReviewBy("rev"); ok || err != nil {
+	if ok, err := s.FailAgentReviewBy("rev", s.SessionIncarnation("rev")); ok || err != nil {
 		t.Fatalf("second turn end = %v, %v, want nothing changed", ok, err)
 	}
 	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev"), "aaa", AgentReviewApproved, "late", time.Unix(9, 0)); ok || err != nil {
@@ -247,7 +247,7 @@ func TestFailAgentReviewByKeepsAReviewerWhoGaveItsVerdict(t *testing.T) {
 	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev"), "aaa", AgentReviewApproved, "fine", time.Unix(9, 0)); !ok || err != nil {
 		t.Fatalf("verdict = %v, %v, want recorded", ok, err)
 	}
-	if ok, err := s.FailAgentReviewBy("rev"); ok || err != nil {
+	if ok, err := s.FailAgentReviewBy("rev", s.SessionIncarnation("rev")); ok || err != nil {
 		t.Fatalf("turn end after the verdict = %v, %v, want the approval kept", ok, err)
 	}
 	stored, _ := s.FindSession("main")
@@ -272,5 +272,17 @@ func mustRemoveSession(t *testing.T, s *State, name string) {
 	t.Helper()
 	if _, err := s.RemoveSession(name); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFailAgentReviewByKeepsTheReviewOfAnotherIncarnation(t *testing.T) {
+	s, _ := reviewSetup(t)
+	must(t, s.SetAgentReview("main", runningReview(s)))
+	if ok, err := s.FailAgentReviewBy("rev", s.SessionIncarnation("rev")+"-replaced"); ok || err != nil {
+		t.Fatalf("turn end of a replaced reviewer = %v, %v, want nothing changed", ok, err)
+	}
+	stored, _ := s.FindSession("main")
+	if stored.AgentReview.State != AgentReviewRunning {
+		t.Fatalf("stored state = %v, want running", stored.AgentReview.State)
 	}
 }

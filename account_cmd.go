@@ -25,39 +25,8 @@ var errAccountUsage = errors.New("account usage")
 
 func rootTerminals(layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRunner {
 	return func(path []string) host.TerminalRun {
-		switch strings.Join(path, " ") {
-		case "account list":
-			return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-					return listAccounts(ctx, messages, store, os.Stdout)
-				})
-			}
-		case "account add":
-			return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-					vendor, name, err := accountArgs(messages, input.Rest)
-					if err != nil {
-						return err
-					}
-					return addAccount(ctx, messages, store, vendor, name, modelReload(messages, hostMessages), os.Stdin, os.Stdout)
-				})
-			}
-		case "account remove":
-			return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-					vendor, name, err := accountArgs(messages, input.Rest)
-					if err != nil {
-						return err
-					}
-					return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
-				})
-			}
-		case "account default":
-			return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-					return setAccountDefault(ctx, messages, hostMessages, store, input.Rest)
-				})
-			}
+		if run := accountTerminal(messages, hostMessages, path); run != nil {
+			return run
 		}
 		if run, ok := connectTerminal(messages, path); ok {
 			return run
@@ -67,6 +36,44 @@ func rootTerminals(layout host.RuntimeLayout, messages *clitext.Messages, hostMe
 		}
 		return host.RefuseTerminal(path)
 	}
+}
+
+func accountTerminal(messages *clitext.Messages, hostMessages *host.Messages, path []string) host.TerminalRun {
+	switch strings.Join(path, " ") {
+	case "account list":
+		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+				return listAccounts(ctx, messages, store, os.Stdout)
+			})
+		}
+	case "account add":
+		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+				vendor, name, err := accountArgs(messages, input.Rest)
+				if err != nil {
+					return err
+				}
+				return addAccount(ctx, messages, store, vendor, name, modelReload(messages, hostMessages), os.Stdin, os.Stdout)
+			})
+		}
+	case "account remove":
+		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+				vendor, name, err := accountArgs(messages, input.Rest)
+				if err != nil {
+					return err
+				}
+				return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
+			})
+		}
+	case "account default":
+		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+				return setAccountDefault(ctx, messages, hostMessages, store, input.Rest)
+			})
+		}
+	}
+	return nil
 }
 
 func accountStoreRun(messages *clitext.Messages, run func(accounts.Store) error) error {

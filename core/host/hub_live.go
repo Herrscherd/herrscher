@@ -26,7 +26,7 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 		TurnFinished: func(turnID, token string) {
 			h.markTurnFinishedOf(sess, turnID, token)
 		},
-		TurnInterrupted: func(turnID string) {
+		TurnInterrupted: func(string) {
 			end := h.persists.begin()
 			defer end()
 			h.failUnfinishedReview(sess.Name)

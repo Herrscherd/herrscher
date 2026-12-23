@@ -179,10 +179,10 @@ func (p sessionPRs) failReview(name string, review *state.AgentReview) error {
 	return err
 }
 
-func failOrphanedAgentReviews(st *state.State) error {
+func failOrphanedAgentReviews(store *state.State) error {
 	var errs []error
-	for _, reviewer := range st.RunningAgentReviewers() {
-		if _, err := st.FailAgentReviewBy(reviewer); err != nil {
+	for _, reviewer := range store.RunningAgentReviewers() {
+		if _, err := store.FailAgentReviewBy(reviewer); err != nil {
 			errs = append(errs, err)
 		}
 	}

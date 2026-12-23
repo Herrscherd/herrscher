@@ -2166,12 +2166,12 @@
   {
     "id": "cli.help.cmd.session.follow",
     "description": "Help of the command session follow",
-    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. The binding applies at the next start of the session"
+    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. A running session takes the binding at once; otherwise it applies at the next start"
   },
   {
     "id": "cli.help.cmd.session.unfollow",
     "description": "Help of the command session unfollow",
-    "other": "release a gateway from a session; the binding stops at the next start of the session"
+    "other": "release a gateway from a session; a running session stops at once; otherwise the binding stops at the next start"
   },
   {
     "id": "cli.help.param.session.follow.gateway",
@@ -2182,6 +2182,16 @@
     "id": "cli.help.param.session.follow.mode",
     "description": "Help or reply text of a session command, follow mode",
     "other": "mirror (default) keeps the other gateways, transfer releases them"
+  },
+  {
+    "id": "cli.help.cmd.session.adopt_salon",
+    "description": "Help of the command session adopt-salon",
+    "other": "bind a gateway to a session in an existing channel it did not open; releasing the gateway leaves that channel open"
+  },
+  {
+    "id": "cli.help.param.session.adopt-salon.salon",
+    "description": "Help or reply text of a session command, the salon to adopt",
+    "other": "identifier of the existing channel to adopt"
   },
   {
     "id": "cli.help.param.session.follow.level",
@@ -3740,6 +3750,11 @@
     "id": "cli.host.err.inspect_channel",
     "description": "Reply of a host command, err inspect channel",
     "other": "inspect channel"
+  },
+  {
+    "id": "cli.host.err.salon_not_text",
+    "description": "Reply of a host command, the channel named as a gateway's salon is a category or a forum and cannot hold a conversation",
+    "other": "this channel cannot receive messages, pick a text channel"
   },
   {
     "id": "cli.host.err.read_soul",
@@ -8635,6 +8650,36 @@
     "other": "no gateway of this kind is installed"
   },
   {
+    "id": "cli.host.fault.follow_salon",
+    "description": "Error of a host command, the gateway's salon could not be opened",
+    "other": "the gateway's salon could not be opened, the session keeps its gateways"
+  },
+  {
+    "id": "cli.host.fault.follow_salon_in_use",
+    "description": "Error of a host command, the gateway's salon already belongs to another session or channel",
+    "other": "the gateway's salon already belongs to another session, the session keeps its gateways"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon",
+    "description": "Error of a host command, the salon to adopt is missing or unknown to the gateway",
+    "other": "the salon to adopt is missing or unknown to this gateway"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon_in_use",
+    "description": "Error of a host command, the salon to adopt already belongs to another session",
+    "other": "this salon already belongs to another session"
+  },
+  {
+    "id": "cli.host.fault.adopt_bound",
+    "description": "Error of a host command, the gateway already follows the session",
+    "other": "this gateway already follows the session, release it before adopting a salon"
+  },
+  {
+    "id": "cli.host.warn.salon_archive",
+    "description": "Warning of a host command, a released gateway's salon could not be archived",
+    "other": "the gateway's salon could not be archived, it stays open and must be closed by hand"
+  },
+  {
     "id": "cli.host.fault.follow_unbound",
     "description": "Error of a host command, gateway not bound",
     "other": "this gateway does not follow the session"
@@ -12497,6 +12542,11 @@
     "id": "cli.state.err.project_not_governed",
     "description": "Message of the state failure ErrProjectNotGoverned, rendered at the operator boundary",
     "other": "the project has no member yet, so nobody can be invited to it"
+  },
+  {
+    "id": "cli.state.err.salon_in_use",
+    "description": "Message of the state failure ErrSalonInUse, rendered at the operator boundary",
+    "other": "the channel already belongs to another session, pick another one"
   },
   {
     "id": "cli.state.err.project_not_member",

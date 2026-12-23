@@ -107,6 +107,8 @@ type sessionDriver struct {
 	grantMu        sync.Mutex
 	grants         map[approval.Request]bool
 	verdicts       map[approval.Request]approval.Risk
+	slots          map[string]int
+	nextSlot       int
 
 	hangup         chan struct{}
 	enqueueTimeout time.Duration
@@ -123,9 +125,11 @@ type sessionDriver struct {
 
 	attachHosts map[string]bool
 	levels      map[string]string
-	startPoll   func(contracts.ChannelReader, string) context.CancelFunc
+	salons      map[string]string
+	released    map[string]bool
+	startPoll   func(pollKey, string) context.CancelFunc
+	pollers     map[pollKey]context.CancelFunc
 	sessions    *sessionTable
-	pollers     map[contracts.ChannelReader]context.CancelFunc
 
 	participants string
 	persists     *persistWrites
@@ -189,11 +193,19 @@ func (d *sessionDriver) attachmentAllowlist() map[string]bool {
 	return d.attachHosts
 }
 
-func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels map[string]string) {
+func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels, salons map[string]string) {
+	d.bindLocked(gws, levels, salons)
+	d.reportStranded()
+}
+
+func (d *sessionDriver) bindLocked(gws []contracts.GatewaySet, levels, salons map[string]string) {
 	d.bindMu.Lock()
 	defer d.bindMu.Unlock()
+	d.noteBindChange(d.gateways, gws)
+	d.assignSlots(gws)
 	d.gateways = gws
 	d.levels = levels
+	d.salons = salons
 	d.attachHosts = attachmentHosts(gws)
 	d.reconcilePollersLocked(gws)
 }
@@ -229,6 +241,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 
 		attachHosts: attachmentHosts(gws),
 	}
+	driver.assignSlots(gws)
 	driver.replies.wake = make(chan struct{}, 1)
 	driver.queue.changed = driver.announceQueue
 	return driver

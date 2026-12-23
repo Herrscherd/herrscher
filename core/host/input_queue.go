@@ -74,6 +74,10 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 			q.mu.Unlock()
 			return errQueueClosed
 		}
+		if isDone(done) {
+			q.mu.Unlock()
+			return errQueueCanceled
+		}
 		if len(q.entries) < q.limit {
 			entry := &pendingInput{id: newQueueID(), item: item, since: time.Now()}
 			q.entries = append(q.entries, entry)
@@ -106,6 +110,15 @@ const (
 	roomExpired
 	roomCanceled
 )
+
+func isDone(done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
+}
 
 func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) roomOutcome {
 	select {

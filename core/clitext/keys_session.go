@@ -22,7 +22,13 @@ const (
 	HostFaultFollowLevel          = "cli.host.fault.follow_level"
 	HostFaultFollowGateway        = "cli.host.fault.follow_gateway"
 	HostFaultFollowUnbound        = "cli.host.fault.follow_unbound"
+	HostFaultFollowSalon          = "cli.host.fault.follow_salon"
+	HostFaultFollowSalonInUse     = "cli.host.fault.follow_salon_in_use"
 	HostFaultFollowUnlinked       = "cli.host.fault.follow_unlinked"
+	HostFaultAdoptSalon           = "cli.host.fault.adopt_salon"
+	HostFaultAdoptSalonInUse      = "cli.host.fault.adopt_salon_in_use"
+	HostFaultAdoptBound           = "cli.host.fault.adopt_bound"
+	HostWarnSalonArchive          = "cli.host.warn.salon_archive"
 	SessionWatchStatus            = "cli.session.watch.status"
 	SessionWatchSubagent          = "cli.session.watch.subagent"
 	SessionWatchNotice            = "cli.session.watch.notice"
@@ -112,7 +118,13 @@ func sessionKeys() map[Key][]string {
 		HostFaultFollowLevel:          nil,
 		HostFaultFollowGateway:        nil,
 		HostFaultFollowUnbound:        nil,
+		HostFaultFollowSalon:          nil,
+		HostFaultFollowSalonInUse:     nil,
 		HostFaultFollowUnlinked:       nil,
+		HostFaultAdoptSalon:           nil,
+		HostFaultAdoptSalonInUse:      nil,
+		HostFaultAdoptBound:           nil,
+		HostWarnSalonArchive:          nil,
 		SessionWatchStatus:            {ParamMessage},
 		SessionWatchSubagent:          {ParamName, ParamState},
 		SessionWatchNotice:            {ParamMessage},

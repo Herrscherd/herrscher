@@ -423,10 +423,10 @@ func (d *sessionDriver) editQueued(messageID, text string) error {
 	return d.queue.edit(messageID, text)
 }
 
-func (d *sessionDriver) editKept(parkID string, ev contracts.Event, text string) error {
-	ev.Text = text
+func (d *sessionDriver) editKept(parkID string, event contracts.Event, text string) error {
+	event.Text = text
 	d.stateMu.Lock()
-	edited, err := d.parkStore.EditParkedTurn(d.name, parkID, ev)
+	edited, err := d.parkStore.EditParkedTurn(d.name, parkID, event)
 	d.stateMu.Unlock()
 	if err != nil || !edited {
 		slog.Error("a kept turn cannot be edited in the store", "session", d.name, "err", err)

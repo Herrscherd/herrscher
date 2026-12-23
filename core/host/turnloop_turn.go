@@ -46,9 +46,10 @@ func (d *sessionDriver) pump(ctx context.Context) {
 }
 
 func (d *sessionDriver) flushDrops(ctx context.Context) {
-	for _, drop := range d.drops.take() {
-		d.fanOut(ctx, d.discardNotice(drop))
-		d.abandonItem(ctx, drop.item)
+	drops := d.drops.take()
+	for index := range drops {
+		d.fanOut(ctx, d.discardNotice(drops[index]))
+		d.abandonItem(ctx, drops[index].item)
 	}
 }
 

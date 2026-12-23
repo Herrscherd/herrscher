@@ -60,7 +60,7 @@ func TestInputQueueDropRemovesAWaitingMessage(t *testing.T) {
 	mustPush(t, q, inputFrame("à retirer"))
 	mustPush(t, q, inputFrame("à garder"))
 	id := q.snapshot()[0].id
-	if _, err := dropFromQueue(q, id); err != nil {
+	if err := dropFromQueue(q, id); err != nil {
 		t.Fatalf("drop of a waiting message: %v", err)
 	}
 	got, ok := q.take()
@@ -97,7 +97,7 @@ func TestInputQueueRefusesEditAndDropOnceTheTurnHasTakenIt(t *testing.T) {
 	if err := q.edit(id, "trop tard"); !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("edit after the take = %v, want errQueueNotWaiting", err)
 	}
-	if _, err := dropFromQueue(q, id); !errors.Is(err, errQueueNotWaiting) {
+	if err := dropFromQueue(q, id); !errors.Is(err, errQueueNotWaiting) {
 		t.Fatalf("drop after the take = %v, want errQueueNotWaiting", err)
 	}
 }
@@ -107,7 +107,7 @@ func TestInputQueueRefusesToDropAGuaranteedMessage(t *testing.T) {
 		q := newInputQueue(4)
 		mustPush(t, q, queued{ev: contracts.Event{T: eventwire.EventInput, Who: who, Text: "tâche"}, guaranteed: true})
 		id := q.snapshot()[0].id
-		if _, err := dropFromQueue(q, id); !errors.Is(err, errQueueGuaranteedDrop) {
+		if err := dropFromQueue(q, id); !errors.Is(err, errQueueGuaranteedDrop) {
 			t.Fatalf("drop of a guaranteed %s message = %v, want errQueueGuaranteedDrop", who, err)
 		}
 		if n := q.pending(); n != 1 {
@@ -238,7 +238,7 @@ func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
 	mustPush(t, q, inputFrame("trois"))
 	mustTake(t, q)
 	third := q.snapshot()[0].id
-	if _, err := dropFromQueue(q, third); err != nil {
+	if err := dropFromQueue(q, third); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
 	mustPush(t, q, inputFrame("quatre"))
@@ -327,11 +327,23 @@ func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
 	})
 }
 
-func dropFromQueue(q *inputQueue, id string) (queued, error) {
-	entry, _, err := q.withdraw(id)
+func dropFromQueue(q *inputQueue, id string) error {
+	_, _, err := q.withdraw(id)
 	if err != nil {
-		return queued{}, err
+		return err
 	}
 	q.announceMoved(id)
-	return entry.item, nil
+	return nil
+}
+
+func TestInputQueueRefusesAnInputCancelledBeforeItIsAdded(t *testing.T) {
+	queue := newInputQueue(4)
+	done := make(chan struct{})
+	close(done)
+	if err := queue.push(done, queued{}, nil); !errors.Is(err, errQueueCanceled) {
+		t.Fatalf("push with a cancelled context = %v, want errQueueCanceled", err)
+	}
+	if queue.pending() != 0 {
+		t.Fatalf("a cancelled input was queued: %d pending, want none", queue.pending())
+	}
 }

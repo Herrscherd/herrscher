@@ -388,57 +388,70 @@ func TestReservedNamesAreNeverClaimedByAGateway(t *testing.T) {
 	}
 }
 
-func TestAConnectorVerbIsGatedByItsClassAlone(t *testing.T) {
+type gate struct {
+	role     contracts.Role
+	sessions contracts.SessionAccess
+	stewards contracts.SessionAccess
+	level    contracts.Level
+}
+
+func (g gate) rule() Rule {
+	return Rule{Mounted: true, Role: g.role, Sessions: g.sessions, Stewards: g.stewards, Level: g.level}
+}
+
+func TestAMountedVerbIsGatedByItsRuleAlone(t *testing.T) {
 	session := SessionPrincipal("s1")
 	human := Principal{ID: "chat:42"}
+	read := gate{contracts.RoleViewer, contracts.SessionReads, contracts.SessionAll, contracts.LevelRead}
+	ask := gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}
+	send := gate{contracts.RoleOperator, contracts.SessionAll, contracts.SessionAll, contracts.LevelSend}
+	operatorOnly := gate{contracts.RoleOperator, contracts.SessionNever, contracts.SessionNever, contracts.LevelAdmin}
 	cases := []struct {
 		role      Holder
 		principal Principal
-		class     ConnectorClass
+		gate      gate
 		runs      bool
 		escalable bool
 	}{
-		{Agent(), session, ConnectorRead, true, false},
-		{Agent(), session, ConnectorAsk, false, true},
-		{Agent(), session, ConnectorOperatorOnly, false, false},
-		{Steward(), session, ConnectorRead, true, false},
-		{Steward(), session, ConnectorAsk, false, true},
-		{Steward(), session, ConnectorOperatorOnly, false, false},
-		{Agent(), session, ConnectorPropose, true, false},
-		{Steward(), session, ConnectorPropose, true, false},
-		{Agent(), session, ConnectorSend, true, false},
-		{Steward(), session, ConnectorSend, true, false},
-		{Human(RoleViewer), human, ConnectorSend, false, false},
-		{Human(RoleMember), human, ConnectorSend, false, false},
-		{Human(RoleOperator), human, ConnectorSend, true, false},
-		{Human(RoleViewer), human, ConnectorRead, true, false},
-		{Human(RoleViewer), human, ConnectorAsk, false, false},
-		{Human(RoleViewer), human, ConnectorPropose, false, false},
-		{Human(RoleViewer), human, ConnectorOperatorOnly, false, false},
-		{Human(RoleMember), human, ConnectorAsk, false, false},
-		{Human(RoleMember), human, ConnectorPropose, false, false},
-		{Human(RoleMember), human, ConnectorOperatorOnly, false, false},
-		{Human(RoleOperator), human, ConnectorAsk, true, false},
-		{Human(RoleOperator), human, ConnectorOperatorOnly, true, false},
-		{Human(RoleOwner), human, ConnectorOperatorOnly, true, false},
+		{Agent(), session, read, true, false},
+		{Agent(), session, ask, false, true},
+		{Agent(), session, operatorOnly, false, false},
+		{Steward(), session, read, true, false},
+		{Steward(), session, ask, false, true},
+		{Steward(), session, operatorOnly, false, false},
+		{Agent(), session, send, true, false},
+		{Steward(), session, send, true, false},
+		{Human(RoleViewer), human, send, false, false},
+		{Human(RoleMember), human, send, false, false},
+		{Human(RoleOperator), human, send, true, false},
+		{Human(RoleViewer), human, read, true, false},
+		{Human(RoleViewer), human, ask, false, false},
+		{Human(RoleViewer), human, operatorOnly, false, false},
+		{Human(RoleMember), human, ask, false, false},
+		{Human(RoleMember), human, operatorOnly, false, false},
+		{Human(RoleOperator), human, ask, true, false},
+		{Human(RoleOperator), human, operatorOnly, true, false},
+		{Human(RoleOwner), human, operatorOnly, true, false},
 	}
 	for _, tc := range cases {
-		req := Request{Principal: tc.principal, Path: []string{"agenda", "invite"}, Connector: tc.class}
+		req := Request{Principal: tc.principal, Path: []string{"agenda", "invite"}, Rule: tc.gate.rule()}
 		if runs, _ := Decide(req, tc.role); runs != tc.runs {
-			t.Errorf("%s on a %d verb runs %v, want %v", tc.role, tc.class, runs, tc.runs)
+			t.Errorf("%s on a %+v verb runs %v, want %v", tc.role, tc.gate, runs, tc.runs)
 		}
 		if escalable := Escalable(req, tc.role); escalable != tc.escalable {
-			t.Errorf("%s on a %d verb is escalable %v, want %v", tc.role, tc.class, escalable, tc.escalable)
+			t.Errorf("%s on a %+v verb is escalable %v, want %v", tc.role, tc.gate, escalable, tc.escalable)
 		}
 	}
 }
 
-func TestAConnectorVerbNeverRunsAsAContributedOne(t *testing.T) {
-	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "write"}, Contributed: true, Connector: ConnectorAsk}
+func TestAMountedWriteNeverRunsAsAContributedOne(t *testing.T) {
+	ask := gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}
+	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "write"}, Contributed: true, Rule: ask.rule()}
 	if runs, _ := Decide(req, Agent()); runs {
-		t.Fatal("a connector write ran for the agent role because its family looked contributed")
+		t.Fatal("a mounted write ran for the agent role because its family looked contributed")
 	}
-	_, why := Decide(Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "grant"}, Connector: ConnectorOperatorOnly}, Steward())
+	operatorOnly := gate{contracts.RoleOperator, contracts.SessionNever, contracts.SessionNever, contracts.LevelAdmin}
+	_, why := Decide(Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "grant"}, Rule: operatorOnly.rule()}, Steward())
 	if why.Kind != RefusalNeverForSession {
 		t.Fatalf("refusal = %+v, want the operator-only reason", why)
 	}
@@ -480,7 +493,7 @@ func TestOnlyOwnerAndOperatorRunAnOAuthSignIn(t *testing.T) {
 		{Agent(), SessionPrincipal("s1"), false},
 	}
 	for _, tc := range cases {
-		req := Request{Principal: tc.principal, Path: []string{"oauthdrive", "add"}, Connector: ConnectorAsk}
+		req := Request{Principal: tc.principal, Path: []string{"oauthdrive", "add"}, Rule: gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}.rule()}
 		if runs, why := Decide(req, tc.role); runs != tc.runs {
 			t.Errorf("%+v runs an oauth sign in = %v, want %v: %+v", tc.role, runs, tc.runs, why)
 		}
@@ -523,7 +536,7 @@ func TestDeclaredPluginVerbKeepsTheRoleRule(t *testing.T) {
 }
 
 func TestUndeclaredConnectorVerbIsNotPutToTheOperator(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "write"}, Contributed: true, Connector: ConnectorAsk}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "write"}, Contributed: true, Rule: gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}.rule()}
 	for _, role := range []Holder{Agent(), Steward()} {
 		if Escalable(r, role) {
 			t.Fatalf("%s may put an undeclared connector verb to the operator", role)
@@ -631,8 +644,8 @@ func TestAContributedVerbIsNotJudgedByTheLevelTable(t *testing.T) {
 	}
 }
 
-func TestAConnectorVerbIsNotJudgedByTheLevelTable(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "read"}, Connector: ConnectorRead, Access: declaredAt(contracts.ResourceConnection, contracts.LevelWrite)}
+func TestAMountedVerbIsNotJudgedByItsAccessLevel(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "read"}, Rule: gate{contracts.RoleViewer, contracts.SessionReads, contracts.SessionAll, contracts.LevelRead}.rule(), Access: declaredAt(contracts.ResourceConnection, contracts.LevelWrite)}
 	if ok, why := Decide(r, Agent()); !ok {
 		t.Fatalf("agent refused a connector verb declared write: %+v", why)
 	}

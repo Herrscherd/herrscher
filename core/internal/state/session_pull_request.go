@@ -66,11 +66,19 @@ func (s Session) PullRequestRecord() PullRequestRecord {
 		Checks:       s.PullRequestChecks,
 		LatestReview: s.PullRequestLatestReview,
 		Author:       s.PullRequestAuthor,
-		Review:       s.AgentReview,
+		Review:       s.reviewOfPullRequest(),
 	}
 }
 
+func (s Session) reviewOfPullRequest() *AgentReview {
+	if s.AgentReview == nil || s.AgentReview.PullRequest != s.PullRequest {
+		return nil
+	}
+	return s.AgentReview
+}
+
 func setSessionPullRequest(session *Session, record PullRequestRecord) {
+	session.AgentReview = record.Review
 	session.PullRequest = record.Number
 	session.PullRequestState = record.State
 	session.PullRequestDraft = record.Draft

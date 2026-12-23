@@ -183,6 +183,7 @@ type State struct {
 	hostTokens      map[string]uint64                                      `json:"-"`
 	hostTokenSeq    uint64                                                 `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
+	sessionLive     func(name string) bool                                 `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
 	Source          string                                                 `json:"source,omitempty"`

@@ -64,6 +64,7 @@ func (s AgentReviewState) word() (string, bool) {
 
 // AgentReview is the review an agent made of a session's pull request at one commit.
 type AgentReview struct {
+	PullRequest int              `json:"pullRequest"`
 	Session     string           `json:"session"`
 	Incarnation string           `json:"incarnation"`
 	Agent       string           `json:"agent"`
@@ -73,13 +74,27 @@ type AgentReview struct {
 	At          time.Time        `json:"at"`
 }
 
-// SettleAgentReview returns the review as it stands now, a running review whose reviewer is gone becoming failed.
+// SetSessionLiveness tells the state whether a session's run loop is held by this daemon, so a killed reviewer is seen as gone.
+func (s *State) SetSessionLiveness(live func(name string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionLive = live
+}
+
+func (s *State) reviewerLive(name string) bool {
+	s.mu.Lock()
+	live := s.sessionLive
+	s.mu.Unlock()
+	return live == nil || live(name)
+}
+
+// SettleAgentReview returns the review as it stands now, a running review whose reviewer is gone or killed becoming failed.
 func (s *State) SettleAgentReview(review *AgentReview) *AgentReview {
 	if review == nil || review.State != AgentReviewRunning {
 		return review
 	}
 	reviewer, ok := s.FindSession(review.Session)
-	if ok && !reviewer.Archived && reviewer.Incarnation == review.Incarnation {
+	if ok && !reviewer.Archived && reviewer.Incarnation == review.Incarnation && s.reviewerLive(review.Session) {
 		return review
 	}
 	settled := *review
@@ -105,14 +120,14 @@ func (s *State) SetAgentReview(name string, review *AgentReview) error {
 }
 
 // FinishAgentReview records a verdict once, from the reviewer of the running review on its commit.
-func (s *State) FinishAgentReview(name, reviewer, commit string, verdict AgentReviewState, summary string, decidedAt time.Time) (bool, error) {
+func (s *State) FinishAgentReview(name, reviewer, incarnation, commit string, verdict AgentReviewState, summary string, decidedAt time.Time) (bool, error) {
 	if verdict != AgentReviewApproved && verdict != AgentReviewChanges {
 		return false, fmt.Errorf("%w: %s", ErrAgentReviewState, verdict)
 	}
 	var previous *AgentReview
 	holds := func(session *Session) bool {
 		review := session.AgentReview
-		if review == nil || review.State != AgentReviewRunning || review.Session != reviewer || review.Commit != commit {
+		if review == nil || review.State != AgentReviewRunning || review.Session != reviewer || review.Incarnation != incarnation || review.Commit != commit {
 			return false
 		}
 		previous = review
@@ -127,4 +142,25 @@ func (s *State) FinishAgentReview(name, reviewer, commit string, verdict AgentRe
 	}
 	restore := func(session *Session) { session.AgentReview = previous }
 	return s.compareAndSetSession(name, holds, next, restore)
+}
+
+// FailAgentReviewBy marks the running review that reviewer was given as failed, once the reviewer's turn has ended without a verdict.
+func (s *State) FailAgentReviewBy(reviewer string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		review := s.Sessions[idx].AgentReview
+		if review == nil || review.State != AgentReviewRunning || review.Session != reviewer {
+			continue
+		}
+		failed := *review
+		failed.State = AgentReviewFailed
+		s.Sessions[idx].AgentReview = &failed
+		if err := s.saveLocked(); err != nil {
+			s.Sessions[idx].AgentReview = review
+			return false, err
+		}
+		return true, nil
+	}
+	return false, nil
 }

@@ -16,13 +16,15 @@ import (
 )
 
 const (
-	verbPRReview          = "review"
-	verbPRVerdict         = "verdict"
-	paramVerdict          = "verdict"
-	paramHead             = "head"
-	maxAgentReviewSummary = 2000
-	agentVerdictApprove   = "approve"
-	agentVerdictChanges   = "changes"
+	verbPRReview              = "review"
+	verbPRVerdict             = "verdict"
+	paramVerdict              = "verdict"
+	paramHead                 = "head"
+	maxAgentReviewSummary     = 2000
+	agentVerdictApprove       = "approve"
+	agentVerdictChanges       = "changes"
+	reviewSummaryClose        = "</review>"
+	reviewSummaryCloseEscaped = "&lt;/review&gt;"
 )
 
 var (
@@ -32,11 +34,16 @@ var (
 	errSessionPRVerdictNoReview = sessionPRError{clitext.SessionPRVerdictNoReview}
 	errSessionPRVerdictNotRev   = sessionPRError{clitext.SessionPRVerdictNotReviewer}
 	errSessionPRVerdictDecided  = sessionPRError{clitext.SessionPRVerdictDecided}
+	errSessionPRVerdictFailed   = sessionPRError{clitext.SessionPRVerdictFailed}
 	errSessionPRVerdictHead     = sessionPRError{clitext.SessionPRVerdictHeadMismatch}
 	errSessionPRVerdictUnknown  = sessionPRError{clitext.SessionPRVerdictUnknown}
 	errSessionPRVerdictSummary  = sessionPRError{clitext.SessionPRVerdictSummaryNeeded}
 	errSessionPRVerdictLong     = sessionPRError{clitext.SessionPRVerdictSummaryLong}
 )
+
+type recordingCoordinator interface {
+	DelegateRecording(ctx context.Context, req contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error)
+}
 
 type prReviewView struct {
 	Session string    `json:"session"`
@@ -110,7 +117,7 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if running := p.store.SettleAgentReview(sess.AgentReview); running != nil && running.State == state.AgentReviewRunning && running.Commit == head {
+	if running := p.store.SettleAgentReview(sess.PullRequestRecord().Review); running != nil && running.State == state.AgentReviewRunning && running.Commit == head {
 		return contracts.Result{}, p.messages.Failure(target.language, errSessionPRReviewRunning, errSessionPRReviewRunning.key, clitext.Params{clitext.ParamNumber: number, clitext.ParamHead: head})
 	}
 	brief, err := p.messages.Text(target.language, clitext.SessionPRReviewBrief, clitext.Params{
@@ -123,31 +130,49 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	coord, err := p.coordinator()
+	coord, err := p.recordingCoordinator()
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	spawnCtx, cancelSpawn := context.WithTimeout(ctx, sessionSpawnLimit)
 	defer cancelSpawn()
-	reviewer, err := coord.Delegate(spawnCtx, contracts.DelegateRequest{FromSession: name, ToAgent: agent, Task: brief})
+	var review *state.AgentReview
+	record := func(reviewer string) error {
+		next := &state.AgentReview{
+			PullRequest: number,
+			Session:     reviewer,
+			Incarnation: p.store.SessionIncarnation(reviewer),
+			Agent:       agent,
+			Commit:      head,
+			State:       state.AgentReviewRunning,
+			At:          time.Now(),
+		}
+		if err := p.store.SetAgentReview(name, next); err != nil {
+			return err
+		}
+		review = next
+		return nil
+	}
+	reviewer, err := coord.DelegateRecording(spawnCtx, contracts.DelegateRequest{FromSession: name, ToAgent: agent, Task: brief}, record)
 	if err != nil {
+		if failErr := p.failReview(name, review); failErr != nil {
+			return contracts.Result{}, p.failure(target.language, failErr)
+		}
 		if isUnknownAgent(err) {
 			return contracts.Result{}, p.messages.Failure(target.language, errSessionPRReviewAgent, errSessionPRReviewAgent.key, clitext.Params{clitext.ParamAgent: escapeLine(agent)})
 		}
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	review := &state.AgentReview{
-		Session:     reviewer,
-		Incarnation: p.store.SessionIncarnation(reviewer),
-		Agent:       agent,
-		Commit:      head,
-		State:       state.AgentReviewRunning,
-		At:          time.Now(),
-	}
-	if err := p.store.SetAgentReview(name, review); err != nil {
-		return contracts.Result{}, p.failure(target.language, err)
-	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRReviewStarted, clitext.Params{clitext.ParamName: reviewer, clitext.ParamNumber: number}))
+}
+
+func (p sessionPRs) failReview(name string, review *state.AgentReview) error {
+	if review == nil {
+		return nil
+	}
+	failed := *review
+	failed.State = state.AgentReviewFailed
+	return p.store.SetAgentReview(name, &failed)
 }
 
 func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -158,13 +183,16 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 	}
 	language := namedSessionLanguage(p.store, name, p.lang())
 	number := sess.PullRequest
-	review := p.store.SettleAgentReview(sess.AgentReview)
+	review := p.store.SettleAgentReview(sess.PullRequestRecord().Review)
 	if review == nil {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNoReview, errSessionPRVerdictNoReview.key, clitext.Params{clitext.ParamName: escapeLine(name)})
 	}
 	caller := principalOf(ctx).Session
 	if caller == "" || caller != review.Session {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNotRev, errSessionPRVerdictNotRev.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
+	if review.State == state.AgentReviewFailed {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictFailed, errSessionPRVerdictFailed.key, clitext.Params{clitext.ParamNumber: number})
 	}
 	if review.State != state.AgentReviewRunning {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictDecided, errSessionPRVerdictDecided.key, clitext.Params{clitext.ParamNumber: number})
@@ -184,7 +212,7 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 	if utf8.RuneCountInString(summary) > maxAgentReviewSummary {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictLong, errSessionPRVerdictLong.key, clitext.Params{clitext.ParamLimit: maxAgentReviewSummary})
 	}
-	recorded, err := p.store.FinishAgentReview(name, caller, head, verdict, summary, time.Now())
+	recorded, err := p.store.FinishAgentReview(name, caller, p.store.SessionIncarnation(caller), head, verdict, summary, time.Now())
 	if err != nil {
 		return contracts.Result{}, p.failure(language, err)
 	}
@@ -198,11 +226,15 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 	return cli.Data(p.messages.Text(language, clitext.SessionPRVerdictRecorded, clitext.Params{clitext.ParamNumber: number, clitext.ParamState: word}))
 }
 
-func (p sessionPRs) coordinator() (contracts.Coordinator, error) {
+func (p sessionPRs) recordingCoordinator() (recordingCoordinator, error) {
 	if p.coord == nil || p.coord.coord == nil {
 		return nil, errCoordinationNoCoordinator
 	}
-	return p.coord.coord, nil
+	coord, ok := p.coord.coord.(recordingCoordinator)
+	if !ok {
+		return nil, errCoordinationNoCoordinator
+	}
+	return coord, nil
 }
 
 func (p sessionPRs) reviewText(language i18n.Language, review *state.AgentReview, head string) (string, error) {
@@ -213,11 +245,7 @@ func (p sessionPRs) reviewText(language i18n.Language, review *state.AgentReview
 	if err != nil {
 		return "", err
 	}
-	text, err := p.messages.Text(language, clitext.SessionPRReviewLine, clitext.Params{
-		clitext.ParamState:   word,
-		clitext.ParamHead:    review.Commit,
-		clitext.ParamSummary: escapeLine(review.Summary),
-	})
+	text, err := p.reviewLineText(language, word, review)
 	if err != nil {
 		return "", err
 	}
@@ -229,6 +257,17 @@ func (p sessionPRs) reviewText(language i18n.Language, review *state.AgentReview
 		return "", err
 	}
 	return text + "\n" + stale, nil
+}
+
+func (p sessionPRs) reviewLineText(language i18n.Language, word string, review *state.AgentReview) (string, error) {
+	if review.Summary == "" {
+		return p.messages.Text(language, clitext.SessionPRReviewLine, clitext.Params{clitext.ParamState: word, clitext.ParamHead: review.Commit})
+	}
+	return p.messages.Text(language, clitext.SessionPRReviewLineSummary, clitext.Params{
+		clitext.ParamState:   word,
+		clitext.ParamHead:    review.Commit,
+		clitext.ParamSummary: strings.ReplaceAll(escapeLine(review.Summary), reviewSummaryClose, reviewSummaryCloseEscaped),
+	})
 }
 
 func (p sessionPRs) reviewStateWord(language i18n.Language, review state.AgentReviewState) (string, error) {

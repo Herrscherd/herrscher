@@ -136,6 +136,10 @@ func (t *sessionTable) lookup(name string) *sessionDriver {
 	return t.m[name]
 }
 
+func (t *sessionTable) runLoopHeld(name string) bool {
+	return t.lookup(name) != nil
+}
+
 func (t *sessionTable) observe(name string, driver *sessionDriver) {
 	if t == nil {
 		return

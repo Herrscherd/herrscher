@@ -38,8 +38,8 @@ func inboxState(t *testing.T) *state.State {
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
 		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "shan-bot"},
 	}
-	for name, record := range records {
-		if err := st.RecordPullRequest(name, record); err != nil {
+	for name := range records {
+		if err := st.RecordPullRequest(name, records[name]); err != nil {
 			t.Fatal(err)
 		}
 	}

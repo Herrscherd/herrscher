@@ -9,6 +9,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
+func forwardedLocally() map[string]bool {
+	return map[string]bool{verbSeed: true}
+}
+
 func daemonOwned() [][]string {
 	return [][]string{{nsSession}, {nsHost}, {nsApprove}, {nsRole}, {nsMCP}, {paramProject}}
 }
@@ -40,7 +44,8 @@ func nativeRoute(path []string, readOnly bool) commandRoute {
 }
 
 func nativeDaemon(path []string) contracts.Daemon {
-	if !daemonOwnedPath(path) {
+	switch {
+	case !daemonOwnedPath(path), len(path) > 1 && forwardedLocally()[path[1]]:
 		return contracts.DaemonNone
 	}
 	return contracts.DaemonIfRunning

@@ -27,14 +27,17 @@ const shapeDigit = `[0-9]`
 
 const shortShapeBodyMinLen = 20
 
+// Class tells which rule read a credential value.
 type Class uint8
 
+// Class values: a token of a known shape, the password of a URL, or the value of a keyed assignment.
 const (
 	ShapedToken Class = iota + 1
 	URLUserinfo
 	KeyedValue
 )
 
+// Credential is a value read from a text, with the class of the rule that found it.
 type Credential struct {
 	Class Class
 	Value string
@@ -172,12 +175,14 @@ func appendCredentials(credentials []Credential, text string, re *regexp.Regexp,
 
 func credentialValue(raw string, class Class) string {
 	switch class {
+	case ShapedToken:
+		return raw
 	case URLUserinfo:
 		return strings.TrimSuffix(raw, "@")
 	case KeyedValue:
 		return strings.Trim(strings.TrimPrefix(raw, "="), `"'`)
 	}
-	return raw
+	return ""
 }
 
 // Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.

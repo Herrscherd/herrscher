@@ -8,7 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -173,13 +177,18 @@ func TestConnectionListTextDoesNotOpenTheVault(t *testing.T) {
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	if _, err := listConnectionsRendered(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, false); err != nil {
+	family := connectionFamily{messages: newHostMessages(), store: fx.store, catalog: fx.catalog}
+	text, err := family.listRun(WithLocalOperator(t.Context()), contracts.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Render(clitext.NewMessages(), text, nil, false, i18n.English); err != nil {
 		t.Fatal(err)
 	}
 	if logs.Len() != 0 {
 		t.Fatalf("connection list in text read the vault: %s", logs.String())
 	}
-	if _, err := listConnectionsRendered(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, true); err != nil {
+	if _, err := family.listRun(WithLocalOperator(t.Context()), contracts.Input{JSON: true}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(logs.String(), "vault cannot be read") {

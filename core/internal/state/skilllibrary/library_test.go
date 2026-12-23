@@ -15,17 +15,19 @@ import (
 	"time"
 )
 
-var testClock = time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+func testClock() time.Time {
+	return time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+}
 
 func openTemp(t *testing.T) (*Library, string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "skill-library")
-	return Open(dir, func() time.Time { return testClock }), dir
+	return Open(dir, testClock), dir
 }
 
-func mustAuthor(t *testing.T, person string) Author {
+func mustAuthor(t *testing.T) Author {
 	t.Helper()
-	by, err := NewAuthor(person)
+	by, err := NewAuthor("local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,18 +56,18 @@ func body(text string) fstest.MapFS {
 	}
 }
 
-func readContent(t *testing.T, lib *Library, name string, number int) map[string]string {
+func readContent(t *testing.T, lib *Library, number int) map[string]string {
 	t.Helper()
-	content, err := lib.OpenVersion(name, number)
+	content, err := lib.OpenVersion("demo", number)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := content.Close(); err != nil {
-			t.Fatal(err)
+		if closeErr := content.Close(); closeErr != nil {
+			t.Fatal(closeErr)
 		}
 	}()
-	files := map[string]string{}
+	files := make(map[string]string)
 	err = fs.WalkDir(content.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -80,9 +82,9 @@ func readContent(t *testing.T, lib *Library, name string, number int) map[string
 	return files
 }
 
-func recordBytes(t *testing.T, dir, name string) string {
+func recordBytes(t *testing.T, dir string) string {
 	t.Helper()
-	payload, err := os.ReadFile(filepath.Join(dir, name, recordFile))
+	payload, err := os.ReadFile(filepath.Join(dir, "demo", recordFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +107,7 @@ func TestOpenTouchesNoDisk(t *testing.T) {
 
 func TestCreateThenReadBack(t *testing.T) {
 	lib, _ := openTemp(t)
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	created, err := lib.Create(context.Background(), personSpec(t, "demo"), by, body("v1"), "first")
 	if err != nil {
 		t.Fatal(err)
@@ -118,13 +120,13 @@ func TestCreateThenReadBack(t *testing.T) {
 		t.Fatalf("Get = %+v; want the created skill", got)
 	}
 	current := got.Current()
-	if current.Number != 1 || current.Author.Person() != "local" || current.Note != "first" || !current.At.Equal(testClock) {
+	if current.Number != 1 || current.Author.Person() != "local" || current.Note != "first" || !current.At.Equal(testClock()) {
 		t.Fatalf("current version = %+v; want number 1 by local at the clock", current)
 	}
 	if current != created.Current() {
 		t.Fatalf("Create returned %+v and Get holds %+v", created.Current(), current)
 	}
-	files := readContent(t, lib, "demo", 1)
+	files := readContent(t, lib, 1)
 	if files["scripts/run.sh"] != "echo v1" || files["SKILL.md"] != "---\nname: demo\n---\nv1" {
 		t.Fatalf("content of version 1 = %v", files)
 	}
@@ -133,7 +135,7 @@ func TestCreateThenReadBack(t *testing.T) {
 func TestAddVersionKeepsHistory(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -151,10 +153,10 @@ func TestAddVersionKeepsHistory(t *testing.T) {
 	if len(skill.Versions()) != 2 || skill.Current().Number != 2 {
 		t.Fatalf("versions = %+v", skill.Versions())
 	}
-	if readContent(t, lib, "demo", 1)["scripts/run.sh"] != "echo v1" {
+	if readContent(t, lib, 1)["scripts/run.sh"] != "echo v1" {
 		t.Fatal("version 1 changed after version 2 was added")
 	}
-	if readContent(t, lib, "demo", 2)["scripts/run.sh"] != "echo v2" {
+	if readContent(t, lib, 2)["scripts/run.sh"] != "echo v2" {
 		t.Fatal("version 2 does not hold its content")
 	}
 }
@@ -162,7 +164,7 @@ func TestAddVersionKeepsHistory(t *testing.T) {
 func TestRevertCreatesNewVersionAndKeepsHistory(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -183,10 +185,10 @@ func TestRevertCreatesNewVersionAndKeepsHistory(t *testing.T) {
 	if len(skill.Versions()) != 3 || skill.Current().Digest != skill.Versions()[0].Digest {
 		t.Fatalf("after revert: versions = %+v", skill.Versions())
 	}
-	if readContent(t, lib, "demo", 3)["scripts/run.sh"] != "echo v1" {
+	if readContent(t, lib, 3)["scripts/run.sh"] != "echo v1" {
 		t.Fatal("version 3 does not hold the content of version 1")
 	}
-	if readContent(t, lib, "demo", 2)["scripts/run.sh"] != "echo v2" {
+	if readContent(t, lib, 2)["scripts/run.sh"] != "echo v2" {
 		t.Fatal("reverting removed version 2")
 	}
 }
@@ -194,15 +196,15 @@ func TestRevertCreatesNewVersionAndKeepsHistory(t *testing.T) {
 func TestRevertToCurrentContentCreatesNothing(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
-	before := recordBytes(t, dir, "demo")
+	before := recordBytes(t, dir)
 	if _, err := lib.Revert(ctx, "demo", 1, 1, by, ""); !errors.Is(err, ErrSameContent) {
 		t.Fatalf("Revert to the current content = %v; want ErrSameContent", err)
 	}
-	if recordBytes(t, dir, "demo") != before {
+	if recordBytes(t, dir) != before {
 		t.Fatal("a refused revert changed the record")
 	}
 }
@@ -210,20 +212,20 @@ func TestRevertToCurrentContentCreatesNothing(t *testing.T) {
 func TestStaleExpectedVersionIsRefusedWithoutWrite(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), ""); err != nil {
 		t.Fatal(err)
 	}
-	before := recordBytes(t, dir, "demo")
+	before := recordBytes(t, dir)
 	_, err := lib.AddVersion(ctx, "demo", 1, by, body("v3"), "")
 	moved, ok := errors.AsType[*VersionMovedError](err)
 	if !ok || moved.Expected != 1 || moved.Current != 2 {
 		t.Fatalf("AddVersion with a stale expected version = %v; want VersionMovedError{1, 2}", err)
 	}
-	if recordBytes(t, dir, "demo") != before {
+	if recordBytes(t, dir) != before {
 		t.Fatal("a refused version changed the record")
 	}
 	if _, err := lib.OpenVersion("demo", 3); !errors.Is(err, ErrUnknownVersion) {
@@ -234,7 +236,7 @@ func TestStaleExpectedVersionIsRefusedWithoutWrite(t *testing.T) {
 func TestSameContentCreatesNoVersion(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +255,7 @@ func TestSameContentCreatesNoVersion(t *testing.T) {
 func TestConcurrentWritersLoseNothing(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +289,7 @@ func TestConcurrentWritersLoseNothing(t *testing.T) {
 	if len(skill.Versions()) != 2 {
 		t.Fatalf("versions after the race = %d; want 2", len(skill.Versions()))
 	}
-	if !strings.HasPrefix(readContent(t, lib, "demo", 2)["SKILL.md"], "---") {
+	if !strings.HasPrefix(readContent(t, lib, 2)["SKILL.md"], "---") {
 		t.Fatal("version 2 is not readable")
 	}
 }
@@ -295,7 +297,7 @@ func TestConcurrentWritersLoseNothing(t *testing.T) {
 func TestInterruptedWriteIsIgnoredThenReplaced(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +321,7 @@ func TestInterruptedWriteIsIgnoredThenReplaced(t *testing.T) {
 	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), ""); err != nil {
 		t.Fatal(err)
 	}
-	files := readContent(t, lib, "demo", 2)
+	files := readContent(t, lib, 2)
 	if files["SKILL.md"] == "half written" || files["scripts/run.sh"] != "echo v2" {
 		t.Fatalf("version 2 kept the orphan: %v", files)
 	}
@@ -328,7 +330,7 @@ func TestInterruptedWriteIsIgnoredThenReplaced(t *testing.T) {
 func TestUnreadableRecordIsReportedAndKept(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +350,7 @@ func TestUnreadableRecordIsReportedAndKept(t *testing.T) {
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v9"), ""); !isCorrupt(err) {
 		t.Fatalf("Create over an unreadable record = %v; want CorruptError", err)
 	}
-	if recordBytes(t, dir, "demo") != broken {
+	if recordBytes(t, dir) != broken {
 		t.Fatal("an unreadable record was replaced")
 	}
 }
@@ -366,7 +368,7 @@ func isCorrupt(err error) bool {
 func TestSymlinkContentIsRefusedBeforeAnyWrite(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	linked := fstest.MapFS{
 		"SKILL.md": {Data: []byte("x")},
 		"escape":   {Data: []byte("/etc/passwd"), Mode: fs.ModeSymlink},
@@ -382,7 +384,7 @@ func TestSymlinkContentIsRefusedBeforeAnyWrite(t *testing.T) {
 func TestNamesStayInsideTheLibrary(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	for _, name := range []string{"", "..", "../escape", "a/b", `a\b`, ".hidden"} {
 		if _, err := lib.Create(ctx, personSpec(t, name), by, body("v1"), ""); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("Create(%q) = %v; want ErrInvalidName", name, err)
@@ -396,7 +398,7 @@ func TestNamesStayInsideTheLibrary(t *testing.T) {
 func TestBoundsRefuseOversizedContent(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	tooManyFiles := fstest.MapFS{"SKILL.md": {Data: []byte("x")}}
 	for i := range maxFiles {
 		tooManyFiles[fmt.Sprintf("f%03d.md", i)] = &fstest.MapFile{Data: []byte("x")}
@@ -428,7 +430,7 @@ func TestBoundsRefuseOversizedContent(t *testing.T) {
 func TestFileModesArePrivate(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +455,7 @@ func TestFileModesArePrivate(t *testing.T) {
 func TestPluginSkillIsReadOnly(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	spec := Spec{Name: "from-plugin", Owner: mustOwner(t, OwnerOrg, "acme"), Source: SourcePlugin}
 	if _, err := lib.Create(ctx, spec, by, body("v1"), ""); err != nil {
 		t.Fatal(err)
@@ -485,7 +487,7 @@ func TestAuthorIsRequired(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "demo")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a refused author left the skill directory: %v", err)
 	}
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -500,7 +502,7 @@ func TestAuthorIsRequired(t *testing.T) {
 func TestCreateRefusesAnExistingName(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -511,7 +513,7 @@ func TestCreateRefusesAnExistingName(t *testing.T) {
 
 func TestContentNeedsSkillFile(t *testing.T) {
 	lib, _ := openTemp(t)
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	bare := fstest.MapFS{"notes.md": {Data: []byte("x")}}
 	if _, err := lib.Create(context.Background(), personSpec(t, "demo"), by, bare, ""); !errors.Is(err, ErrNoSkillFile) {
 		t.Fatalf("Create without SKILL.md = %v; want ErrNoSkillFile", err)
@@ -547,7 +549,7 @@ func TestOwnerVisibilityFollowsKind(t *testing.T) {
 func TestListReturnsSkillsByName(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
-	by := mustAuthor(t, "local")
+	by := mustAuthor(t)
 	for _, name := range []string{"zeta", "alpha"} {
 		if _, err := lib.Create(ctx, personSpec(t, name), by, body(name), ""); err != nil {
 			t.Fatal(err)

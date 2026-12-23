@@ -1,17 +1,16 @@
 package skilllibrary
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strconv"
 
 	"github.com/Herrscherd/herrscher/core/skills"
-	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -33,26 +32,14 @@ func inspect(content fs.FS) (inspection, error) {
 	var files []string
 	var total int64
 	err := fs.WalkDir(content, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		size, err := regularFileSize(name, entry)
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() {
-			return nil
-		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("%s: %w", name, ErrSymlink)
-		}
-		if !entry.Type().IsRegular() {
-			return fmt.Errorf("%s: %w", name, ErrNotRegular)
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if info.Size() > maxFileBytes {
-			return &LimitError{Measure: "the size of one file", Limit: maxFileBytes}
-		}
-		total += info.Size()
+		total += size
 		if total > maxTotalBytes {
 			return &LimitError{Measure: "the total size", Limit: maxTotalBytes}
 		}
@@ -75,30 +62,58 @@ func inspect(content fs.FS) (inspection, error) {
 	return inspection{files: files, digest: digest}, nil
 }
 
+func regularFileSize(name string, entry fs.DirEntry) (int64, error) {
+	if entry.Type()&fs.ModeSymlink != 0 {
+		return 0, fmt.Errorf("%s: %w", name, ErrSymlink)
+	}
+	if !entry.Type().IsRegular() {
+		return 0, fmt.Errorf("%s: %w", name, ErrNotRegular)
+	}
+	info, err := entry.Info()
+	if err != nil {
+		return 0, err
+	}
+	if info.Size() > maxFileBytes {
+		return 0, &LimitError{Measure: "the size of one file", Limit: maxFileBytes}
+	}
+	return info.Size(), nil
+}
+
 func versionPath(name string, number int) string {
 	return path.Join(name, versionsDir, strconv.Itoa(number))
 }
 
 func writeVersion(root *os.Root, name string, number int, content fs.FS, ins inspection) error {
-	stage := path.Join(name, versionsDir)
-	scratch, cleanup, err := atomicfile.MakeScratchIn(root, stage, scratchPrefix)
+	scratch, err := makeStaging(root, path.Join(name, versionsDir))
 	if err != nil {
 		return err
 	}
-	defer cleanup()
-	scratchName := path.Join(stage, filepath.Base(scratch))
-	staging, err := root.OpenRoot(scratchName)
+	return errors.Join(stageVersion(root, scratch, name, number, content, ins), root.RemoveAll(scratch))
+}
+
+func stageVersion(root *os.Root, scratch, name string, number int, content fs.FS, ins inspection) error {
+	staging, err := root.OpenRoot(scratch)
 	if err != nil {
 		return err
 	}
-	err = errors.Join(copyFiles(staging, content, ins.files), staging.Close())
-	if err != nil {
+	if err := errors.Join(copyFiles(staging, content, ins.files), staging.Close()); err != nil {
 		return err
 	}
 	if err := root.RemoveAll(versionPath(name, number)); err != nil {
 		return err
 	}
-	return root.Rename(path.Join(scratchName, contentDir), versionPath(name, number))
+	return root.Rename(path.Join(scratch, contentDir), versionPath(name, number))
+}
+
+func makeStaging(root *os.Root, stage string) (string, error) {
+	if err := root.MkdirAll(stage, dirMode); err != nil {
+		return "", err
+	}
+	scratch := path.Join(stage, scratchPrefix+rand.Text())
+	if err := root.Mkdir(scratch, dirMode); err != nil {
+		return "", err
+	}
+	return scratch, nil
 }
 
 func copyFiles(dst *os.Root, content fs.FS, files []string) error {

@@ -56,16 +56,22 @@ const (
 	OwnerOrg
 )
 
-var ownerKindWords = map[OwnerKind]string{
-	OwnerPerson:  "person",
-	OwnerProject: "project",
-	OwnerOrg:     "org",
+func ownerKindWord(kind OwnerKind) (string, bool) {
+	switch kind {
+	case OwnerPerson:
+		return "person", true
+	case OwnerProject:
+		return "project", true
+	case OwnerOrg:
+		return "org", true
+	}
+	return "", false
 }
 
 // ParseOwnerKind returns the owner kind spelled text, or ErrInvalidOwner.
 func ParseOwnerKind(text string) (OwnerKind, error) {
-	for kind, word := range ownerKindWords {
-		if word == text {
+	for kind := OwnerPerson; kind <= OwnerOrg; kind++ {
+		if word, _ := ownerKindWord(kind); word == text {
 			return kind, nil
 		}
 	}
@@ -89,11 +95,11 @@ type Owner struct {
 }
 
 // NewOwner returns the owner of the given kind and id, or ErrInvalidOwner when either is missing.
-func NewOwner(kind OwnerKind, id string) (Owner, error) {
-	if _, ok := ownerKindWords[kind]; !ok || strings.TrimSpace(id) == "" {
+func NewOwner(kind OwnerKind, value string) (Owner, error) {
+	if _, ok := ownerKindWord(kind); !ok || strings.TrimSpace(value) == "" {
 		return Owner{}, ErrInvalidOwner
 	}
-	return Owner{kind: kind, id: id}, nil
+	return Owner{kind: kind, id: value}, nil
 }
 
 // Kind returns the kind of the owner.
@@ -113,9 +119,10 @@ func (o Owner) Visibility() Visibility {
 		return VisibilityProject
 	case OwnerOrg:
 		return VisibilityOrg
-	default:
+	case OwnerPerson:
 		return VisibilityPrivate
 	}
+	return VisibilityPrivate
 }
 
 type ownerJSON struct {
@@ -125,7 +132,7 @@ type ownerJSON struct {
 
 // MarshalJSON writes the owner as its kind word and its id.
 func (o Owner) MarshalJSON() ([]byte, error) {
-	word, ok := ownerKindWords[o.kind]
+	word, ok := ownerKindWord(o.kind)
 	if !ok {
 		return nil, ErrInvalidOwner
 	}
@@ -162,18 +169,26 @@ const (
 	SourceLearned
 )
 
-var sourceWords = map[Source]string{
-	SourceCreated:  "created",
-	SourceImported: "imported",
-	SourceRepo:     "repo",
-	SourcePlugin:   "plugin",
-	SourceLearned:  "learned",
+func sourceWord(source Source) (string, bool) {
+	switch source {
+	case SourceCreated:
+		return "created", true
+	case SourceImported:
+		return "imported", true
+	case SourceRepo:
+		return "repo", true
+	case SourcePlugin:
+		return "plugin", true
+	case SourceLearned:
+		return "learned", true
+	}
+	return "", false
 }
 
 // ParseSource returns the source spelled text, or ErrInvalidSource.
 func ParseSource(text string) (Source, error) {
-	for source, word := range sourceWords {
-		if word == text {
+	for source := SourceCreated; source <= SourceLearned; source++ {
+		if word, _ := sourceWord(source); word == text {
 			return source, nil
 		}
 	}
@@ -181,13 +196,13 @@ func ParseSource(text string) (Source, error) {
 }
 
 func (s Source) valid() bool {
-	_, ok := sourceWords[s]
+	_, ok := sourceWord(s)
 	return ok
 }
 
 // MarshalText writes the source as its word.
 func (s Source) MarshalText() ([]byte, error) {
-	word, ok := sourceWords[s]
+	word, ok := sourceWord(s)
 	if !ok {
 		return nil, ErrInvalidSource
 	}

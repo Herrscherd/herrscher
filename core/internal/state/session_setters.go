@@ -5,6 +5,9 @@ import (
 	"fmt"
 )
 
+// ErrAccountChanged reports an account change refused because the session changed while the change was being decided.
+var ErrAccountChanged = errors.New("the session changed while its account was being set, so nothing was recorded: rerun the command")
+
 // ErrPullRequestRecorded reports a session that already holds a pull request.
 var ErrPullRequestRecorded = errors.New("session already has a pull request")
 
@@ -185,8 +188,24 @@ func (s *State) SetCompactPercent(name string, percent *int) (bool, error) {
 	return false, nil
 }
 
-// SetAccount sets a session account profile, dropping its resume token and interrupted-turn mark when fresh; false when no session matches.
-func (s *State) SetAccount(name, account string, fresh bool) (bool, error) {
+// AccountRecord is what an account change read from a session; the setters write only while the session still holds it.
+type AccountRecord struct {
+	Host        string
+	Account     string
+	ResumeToken string
+}
+
+// AccountRecordOf returns the account record of sess.
+func AccountRecordOf(sess Session) AccountRecord {
+	return AccountRecord{Host: sess.Host, Account: sess.Account, ResumeToken: sess.ResumeToken}
+}
+
+func (r AccountRecord) holds(sess *Session) bool {
+	return sess.Host == r.Host && sess.Account == r.Account && sess.ResumeToken == r.ResumeToken
+}
+
+// SetAccount sets a session account profile, dropping its resume token and interrupted-turn mark when fresh; false when no session matches, and [ErrAccountChanged] when the session no longer holds read.
+func (s *State) SetAccount(name string, read AccountRecord, account string, fresh bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -194,6 +213,9 @@ func (s *State) SetAccount(name, account string, fresh bool) (bool, error) {
 			continue
 		}
 		sess := &s.Sessions[idx]
+		if !read.holds(sess) {
+			return true, ErrAccountChanged
+		}
 		previous := *sess
 		sess.Account = account
 		if fresh {
@@ -209,8 +231,8 @@ func (s *State) SetAccount(name, account string, fresh bool) (bool, error) {
 	return false, nil
 }
 
-// SetAccountCarried sets a session's account and the resume token of the conversation carried there in one save, and drops the interrupted-turn mark of the conversation it leaves.
-func (s *State) SetAccountCarried(name, account, token string) (bool, error) {
+// SetAccountCarried sets a session's account and the resume token of the conversation carried there in one save, and drops the interrupted-turn mark of the conversation it leaves. It returns [ErrAccountChanged] when the session no longer holds read.
+func (s *State) SetAccountCarried(name string, read AccountRecord, account, token string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -218,6 +240,9 @@ func (s *State) SetAccountCarried(name, account, token string) (bool, error) {
 			continue
 		}
 		sess := &s.Sessions[idx]
+		if !read.holds(sess) {
+			return true, ErrAccountChanged
+		}
 		previous := *sess
 		sess.Account = account
 		sess.ResumeToken = token
@@ -272,7 +297,7 @@ func (s *State) SetArchived(name string, archived bool) error {
 			if s.Sessions[idx].Archived == archived {
 				return nil
 			}
-			return setAndSaveLocked(s, &s.Sessions[idx].Archived, archived)
+			return s.setArchivedLocked(&s.Sessions[idx], archived)
 		}
 	}
 	return nil

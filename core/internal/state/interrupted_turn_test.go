@@ -41,7 +41,7 @@ func TestSetInterruptedTurnUnchangedIsNoop(t *testing.T) {
 func TestFreshAccountClearsInterruptedTurn(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}, nil))
-	if _, err := s.SetAccount("main", "work", true); err != nil {
+	if _, err := s.SetAccount("main", AccountRecord{ResumeToken: "sid-1"}, "work", true); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.FindSession("main"); got.InterruptedTurn != "" {
@@ -52,7 +52,7 @@ func TestFreshAccountClearsInterruptedTurn(t *testing.T) {
 func TestSameAccountKeepsInterruptedTurn(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "sid-1", InterruptedTurn: "turn-1"}, nil))
-	if _, err := s.SetAccount("main", "work", false); err != nil {
+	if _, err := s.SetAccount("main", AccountRecord{ResumeToken: "sid-1"}, "work", false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.FindSession("main"); got.InterruptedTurn != "turn-1" {

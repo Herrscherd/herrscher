@@ -65,7 +65,7 @@ func TestSetAccountOnARemoteSessionIgnoresTheLocalBackendCLI(t *testing.T) {
 	f := newCarryFixture(t, sess)
 	released := false
 
-	_, err := setSessionAccount(context.Background(), f.messages, clitext.NewMessages(), i18n.French, f.store, trackedClaim(&released), "alpha", "", false)
+	_, err := setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, trackedClaim(&released), localEnds(f.messages), "alpha", "", false)
 	if errors.Is(err, errBackendCLIMissing) {
 		t.Fatal("a remote session runs its backend on the other machine: the local absence of the command must not refuse the change")
 	}
@@ -86,5 +86,28 @@ func TestRequireBackendCLIResolvesARelativeCommandFromTheSessionDirectory(t *tes
 	absent := state.Session{Name: "alpha", Dir: t.TempDir(), Cmd: "./backend-7f3a --model m"}
 	if err := requireBackendCLI(absent); !errors.Is(err, errBackendCLIMissing) {
 		t.Fatalf("err = %v, want errBackendCLIMissing when the session directory lacks the script", err)
+	}
+}
+
+func TestBackendCLIIsFoundInTheWorktreeOfAWorktreeOnlySession(t *testing.T) {
+	worktree := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(worktree, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree, "bin", "backend"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sess := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Worktree: worktree, Cmd: "./bin/backend --model m"}
+
+	if err := requireBackendCLI(sess); err != nil {
+		t.Fatalf("a backend that lives in the session worktree must be found there: %v", err)
+	}
+}
+
+func TestBackendCLIMissingFromTheWorktreeOfAWorktreeOnlySessionIsRefused(t *testing.T) {
+	sess := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Worktree: t.TempDir(), Cmd: "./bin/backend --model m"}
+
+	if err := requireBackendCLI(sess); !errors.Is(err, errBackendCLIMissing) {
+		t.Fatalf("err = %v, want errBackendCLIMissing", err)
 	}
 }

@@ -888,6 +888,16 @@
     "other": "herrscher serve : session \"{{.Name}}\" : point de contrôle non pris, /rewind ne pourra pas revenir à ce message"
   },
   {
+    "id": "warn.session_read_cursor",
+    "description": "The read position of a followed channel could not be saved; a restart may replay or skip its messages",
+    "other": "herrscher serve : session \"{{.Name}}\" : position de lecture d'un canal suivi non enregistrée, un redémarrage peut relire ou sauter ses messages"
+  },
+  {
+    "id": "warn.session_read_empty",
+    "description": "Le premier lot d'un canal repris sans position de lecture est plein ; des messages plus anciens n'ont peut-être pas été lus",
+    "other": "herrscher serve : session \"{{.Name}}\" : canal \"{{.Channel}}\" repris sans position de lecture enregistrée avec un premier lot plein ; des messages plus anciens de ce canal n'ont peut-être pas été lus"
+  },
+  {
     "id": "warn.session_resume_token",
     "description": "The resume token of a session could not be saved; a restart loses its conversation",
     "other": "herrscher serve : session \"{{.Name}}\" : jeton de reprise non enregistré, un redémarrage perdra la conversation"

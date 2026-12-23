@@ -45,7 +45,7 @@ func trackedClaim(released *bool) turnClaim {
 }
 
 func setAccountWith(ctx context.Context, f carryFixture, claim turnClaim) (string, error) {
-	return setSessionAccount(ctx, f.messages, clitext.NewMessages(), i18n.French, f.store, claim, "alpha", "pro", false)
+	return setSessionAccount(ctx, clitext.NewMessages(), i18n.French, f.store, claim, localEnds(f.messages), "alpha", "pro", false)
 }
 
 func TestSetAccountRestartsTheBridgeOnlyOnceTheNewAccountAndTokenAreSaved(t *testing.T) {
@@ -104,22 +104,6 @@ func TestSetAccountWithoutADaemonSavesTheAccountAndRestartsNothing(t *testing.T)
 	}
 	if sess := f.session(); sess.Account != "pro" {
 		t.Fatalf("account = %q, want pro", sess.Account)
-	}
-}
-
-func TestSetAccountRefusesAProfileChangeOnAnotherMachine(t *testing.T) {
-	sess := state.Session{Name: "alpha", Vendor: "testbackend", Account: "perso", Dir: carryDir, Host: "remote-box"}
-	f := newCarryFixture(t, sess)
-	released := false
-
-	if _, err := setAccountWith(context.Background(), f, trackedClaim(&released)); err == nil {
-		t.Fatal("a profile change on a remote session must be refused: the remote resolves accounts in its own store")
-	}
-	if got := f.session(); got.Account != "perso" {
-		t.Fatalf("a refused change must leave the account as it was: %q", got.Account)
-	}
-	if !released {
-		t.Fatal("a refused change must release the turn claim")
 	}
 }
 

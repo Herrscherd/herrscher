@@ -66,6 +66,7 @@ type SSH struct {
 	KnownHosts  string
 	Forwards    []Forward
 	Version     *SSHVersion
+	longLived   bool
 }
 
 // Describe names the SSH runner for logs and status.
@@ -75,6 +76,7 @@ func (s SSH) Describe() string { return s.Target }
 // multiplexed one, so the forwards it requests end with that connection.
 func (s SSH) OwnConnection() SSH {
 	s.ControlPath = ""
+	s.longLived = true
 	return s
 }
 
@@ -84,6 +86,9 @@ func (s SSH) options(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
+	if !s.longLived {
+		opts = append(opts, "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
+	}
 	opts = append(opts, noAgentOrX11()...)
 	opts = append(opts, algorithms...)
 	opts = append(opts, s.hostKeyPolicy(ctx)...)

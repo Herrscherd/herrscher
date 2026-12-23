@@ -37,7 +37,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return err
 	}
 	if sub == worktreeSubMove {
-		return runWorktreeMove(ctx, cliMessages, input)
+		return runWorktreeMove(ctx, cliMessages, hostMessages.owner, input)
 	}
 	if sub != worktreeSubMaterialize && (input.Get(worktreeParamRepo) == "" || input.Get(paramName) == "") {
 		return &worktreeFlagsError{Sub: sub}
@@ -68,6 +68,9 @@ const (
 	worktreeParamBackend  = "backend"
 	worktreeParamToken    = "token"
 	worktreeParamManifest = "manifest"
+	worktreeParamProfile  = "profile"
+	worktreeParamTarget   = "target"
+	worktreeParamCopy     = "copy"
 	worktreeParamMCP      = "mcp"
 )
 
@@ -85,7 +88,7 @@ func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
 	case worktreeSubRemove:
 		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}}, true
 	case worktreeSubMove:
-		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest}}, true
+		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest, worktreeParamProfile, worktreeParamTarget, worktreeParamCopy}}, true
 	case worktreeSubMaterialize:
 		return worktreeDeclaration{values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}}, true
 	}

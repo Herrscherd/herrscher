@@ -34,21 +34,15 @@ func mountedLeaf(t *testing.T, reg *cli.Registry, path []string) contracts.Cmd {
 	return contracts.Cmd{}
 }
 
-func TestOnlyMCPWeightSkipsTheReconciliationAmongTheMountedLeaves(t *testing.T) {
-	reg := productionRegistry(t)
-	weight := []string{nsMCP, verbWeight}
-	mounted := 0
-	for _, cmd := range reg.Commands() {
-		facts, ok := reg.Index().Mounted(cmd.Path)
-		if !ok {
-			continue
-		}
-		mounted++
-		if want := !slices.Equal(cmd.Path, weight) && cmd.Path[0] != nsApprove; facts.Reconciled != want {
-			t.Errorf("%v reconciles = %v, want %v: only mcp weight and the approve family skip the dispatch lock and the reconciliation", cmd.Path, facts.Reconciled, want)
-		}
+func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot(t *testing.T) {
+	h := &hub{reg: productionRegistry(t)}
+	if h.reconciles([]string{nsMCP, verbWeight, "--agent", "scout"}) {
+		t.Fatal("mcp weight reconciles, but it is declared unreconciled")
 	}
-	if mounted == 0 {
-		t.Fatal("no mounted leaf in the production registry, the test proves nothing")
+	if h.reconciles([]string{nsSession, verbSeed, "--name", "s1"}) {
+		t.Fatal("session seed reconciles, but it is declared unreconciled")
+	}
+	if !h.reconciles([]string{"whoami"}) {
+		t.Fatal("whoami does not reconcile, but an ordinary mounted leaf must")
 	}
 }

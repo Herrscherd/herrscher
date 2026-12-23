@@ -14,7 +14,7 @@ import (
 )
 
 func hostVerbReads() [][]string {
-	return [][]string{setupCheckPath(), {nsSetup, verbScreen}, {nsPlugin, verbList}}
+	return [][]string{setupCheckPath(), {nsPlugin, verbList}}
 }
 
 func pluginChanges() [][]string {
@@ -84,6 +84,15 @@ func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
 	}
 }
 
+func TestASessionIsNeverAdmittedToTheTerminalOnlyVerbs(t *testing.T) {
+	h, _ := sessionAndSteward(t)
+	for _, args := range [][]string{{nsSetup, verbScreen}, {nsSetup, verbRun}, {nsPlugin, verbPin, "example.test/acme/beta"}, {nsPlugin, verbUnpin, "example.test/acme/beta"}} {
+		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalNeverForSession {
+			t.Fatalf("a session running %v: refusal = %v, want never-for-session", args[:2], kind)
+		}
+	}
+}
+
 func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *testing.T) {
 	h, reg := sessionAndSteward(t)
 	for _, args := range pluginChanges() {
@@ -114,7 +123,6 @@ func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
 	}{
 		{connectStatusPath(), hostVerbReadWait, false},
 		{setupCheckPath(), hostVerbReadWait, true},
-		{[]string{nsSetup, verbScreen}, hostVerbReadWait, false},
 		{[]string{nsPlugin, verbList}, hostVerbReadWait, false},
 		{[]string{nsPlugin, verbAdd}, hostVerbBuildWait, false},
 		{[]string{nsPlugin, verbRm}, hostVerbBuildWait, false},
@@ -148,8 +156,8 @@ func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
 		}
 	}
 	if !slices.ContainsFunc(add.Params, func(param contracts.Param) bool {
-		return param.Name == paramModule && param.ValueRequired
+		return param.Name == ModuleParam && param.ValueRequired
 	}) {
-		t.Fatalf("plugin add declares no %s value parameter", paramModule)
+		t.Fatalf("plugin add declares no %s value parameter", ModuleParam)
 	}
 }

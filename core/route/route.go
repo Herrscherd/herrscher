@@ -17,7 +17,7 @@ const (
 )
 
 func manageNames() []string {
-	return []string{"setup", "plugin", "update", "install"}
+	return []string{"update", "install"}
 }
 
 func startNames() []string {

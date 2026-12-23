@@ -3,10 +3,11 @@ package manage
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -133,17 +134,11 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 	return model.modules.has(mod) && mode.Check.Run != nil && mode.Check.Background && !model.lacksRequired(mod)
 }
 
-func setupCheckCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) int {
+func SetupCheck(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
-	flags := flag.NewFlagSet("setup check", flag.ContinueOnError)
-	probe := flags.Bool("probe", false, msg(messages, clitext.ManageFlagSetupProbe, nil))
-	asJSON := flags.Bool("json", false, msg(messages, clitext.ManageFlagJSON, nil))
-	if err := flags.Parse(args); err != nil {
-		return parseExit(err)
-	}
-	report := CheckSetup(ctx, messages, hostMessages, *probe)
+	report := CheckSetup(ctx, messages, hostMessages, input.Bool(host.ProbeParam))
 	text := report.Text()
-	if *asJSON {
+	if input.JSON {
 		encoded, err := report.JSON()
 		if err != nil {
 			errOut.Println(err)

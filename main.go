@@ -218,7 +218,7 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 	onTerminal := term.IsTerminal(int(os.Stdout.Fd()))
 	firstRun := manage.FirstRun()
 	if firstRun && onTerminal && term.IsTerminal(int(os.Stdin.Fd())) {
-		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
+		return exitCodeError(manage.SetupRun(ctx, messages, hostMessages, contracts.Input{}))
 	}
 	if firstRun {
 		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
@@ -231,10 +231,6 @@ type manageHandler func(ctx context.Context, messages *clitext.Messages, hostMes
 
 func manageHandlers() map[string]manageHandler {
 	return map[string]manageHandler{
-		"setup": manage.SetupCmd,
-		"plugin": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
-			return manage.PluginCmd(ctx, messages, args)
-		},
 		"update": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
 			return manage.UpdateCmd(ctx, messages, args)
 		},
@@ -467,5 +463,5 @@ func commandName() string {
 }
 
 func setupCommand() string {
-	return commandName() + " setup"
+	return commandName() + " setup run"
 }

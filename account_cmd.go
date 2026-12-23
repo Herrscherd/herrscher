@@ -59,6 +59,9 @@ func rootTerminals(layout host.RuntimeLayout, messages *clitext.Messages, hostMe
 				})
 			}
 		}
+		if run, ok := manageTerminal(messages, hostMessages, path); ok {
+			return run
+		}
 		if run, ok := connectTerminal(messages, path); ok {
 			return run
 		}

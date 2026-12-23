@@ -91,6 +91,7 @@ func selfToolsKeys() map[Key][]string {
 		ManageFlagSetupProbe:                        nil,
 		CommandHelpKey([]string{"setup", "check"}):  {ParamChoices},
 		CommandHelpKey([]string{"setup", "screen"}): nil,
+		CommandHelpKey([]string{"setup", "run"}):    nil,
 		ManageFlagJSON:                              nil,
 		HostFaultHostVerbBinary:                     nil,
 		HostFaultPluginModuleFlag:                   nil,

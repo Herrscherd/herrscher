@@ -152,6 +152,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 UsePAM no
 StrictModes no
+Subsystem sftp internal-sftp
 `, s.port, filepath.Join(s.dir, "hostkey"), filepath.Join(s.dir, "authorized_keys"))
 	if err := os.WriteFile(filepath.Join(s.dir, "sshd_config"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
@@ -360,4 +361,28 @@ func TestStopProcessIsSafeToCallTwice(t *testing.T) {
 	}
 	stopProcess(t, cmd)
 	stopProcess(t, cmd)
+}
+
+func TestE2EHostAddProvisionsOverAnSSHURITarget(t *testing.T) {
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	installDir := filepath.Join(current.HomeDir, ".herrscher")
+	if _, statErr := os.Stat(installDir); statErr == nil {
+		t.Skip("a ~/.herrscher already exists on this machine: the bench would provision into it")
+	}
+	t.Cleanup(func() { logCleanup(os.RemoveAll(installDir)) })
+	target, hostKey := matchingTarget(t, startTestSSHD(t))
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.SetSource(sourceRoot(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs(target, hostKey)); err != nil {
+		t.Fatalf("a host that presents the given key must provision: %v", err)
+	}
+	added, ok := st.FindHost("build1")
+	if !ok || added.Bin == "" || added.BinSHA256 == "" {
+		t.Fatalf("the added host is not provisioned: %+v", added)
+	}
 }

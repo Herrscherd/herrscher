@@ -47,6 +47,24 @@ func putTranscript(t *testing.T, store conversation.Store, token, content string
 	return path
 }
 
+func mustStore(t *testing.T, stores func(string) (conversation.Store, error), profile string) conversation.Store {
+	t.Helper()
+	store, err := stores(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func mustRead(t *testing.T, path string) string {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(got)
+}
+
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -54,8 +72,8 @@ func exists(path string) bool {
 
 func TestServeUncarryDiscardsTheCopyFromTheTargetProfileOnly(t *testing.T) {
 	stores := profileStores(t)
-	source, _ := stores("perso")
-	target, _ := stores("pro")
+	source := mustStore(t, stores, "perso")
+	target := mustStore(t, stores, "pro")
 	sourceCopy := putTranscript(t, source, "copy", "{}\n")
 	targetCopy := putTranscript(t, target, "copy", "{}\n")
 
@@ -73,8 +91,8 @@ func TestServeUncarryDiscardsTheCopyFromTheTargetProfileOnly(t *testing.T) {
 
 func TestServeCarryCopiesFromTheSourceProfileIntoTheTargetUnderTheGivenToken(t *testing.T) {
 	stores := profileStores(t)
-	source, _ := stores("perso")
-	target, _ := stores("pro")
+	source := mustStore(t, stores, "perso")
+	target := mustStore(t, stores, "pro")
 	putTranscript(t, source, "old", carryLines+"\n")
 
 	var stdout bytes.Buffer
@@ -92,15 +110,15 @@ func TestServeCarryCopiesFromTheSourceProfileIntoTheTargetUnderTheGivenToken(t *
 	if err != nil || !exists(copied) {
 		t.Fatalf("the target profile must hold the copy, path %q, err %v", copied, err)
 	}
-	if got, _ := os.ReadFile(copied); !strings.Contains(string(got), `"sessionId":"new"`) {
+	if got := mustRead(t, copied); !strings.Contains(got, `"sessionId":"new"`) {
 		t.Fatalf("the copy must carry the new token, got %q", got)
 	}
 }
 
 func TestServeCarryRefusesToOverwriteAnExistingTranscript(t *testing.T) {
 	stores := profileStores(t)
-	source, _ := stores("perso")
-	target, _ := stores("pro")
+	source := mustStore(t, stores, "perso")
+	target := mustStore(t, stores, "pro")
 	putTranscript(t, source, "old", carryLines+"\n")
 	existing := putTranscript(t, target, "new", "{\"keep\":true}\n")
 
@@ -109,14 +127,14 @@ func TestServeCarryRefusesToOverwriteAnExistingTranscript(t *testing.T) {
 	if !errors.Is(err, conversation.ErrTokenTaken) {
 		t.Fatalf("Serve carry err = %v, want ErrTokenTaken", err)
 	}
-	if got, _ := os.ReadFile(existing); string(got) != "{\"keep\":true}\n" {
+	if got := mustRead(t, existing); got != "{\"keep\":true}\n" {
 		t.Fatalf("the existing transcript was overwritten: %q", got)
 	}
 }
 
 func TestServeCarryRefusesAnInvalidCopyToken(t *testing.T) {
 	stores := profileStores(t)
-	source, _ := stores("perso")
+	source := mustStore(t, stores, "perso")
 	putTranscript(t, source, "old", carryLines+"\n")
 
 	req := Request{Op: OpCarry, Dir: "/src", Profile: "perso", Target: "pro", Token: "old", Copy: "../escape", Stores: stores}

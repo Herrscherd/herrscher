@@ -241,7 +241,7 @@ or secret crosses the network. The steps, in order:
 - Carry: the daemon generates the token of the copy itself and sends it with the conversation token. The
   remote herrscher copies the conversation up to its current position under that token, and answers with
   the token it used. It refuses to overwrite a transcript that already has the token, and an answer that
-  does not repeat the requested token is refused before anything is recorded. The carry is bounded to 10
+  does not repeat the requested token is refused before anything is recorded. The carry is bounded to 2
   minutes. A conversation without any message yet makes no copy, and its token is cleared.
 - Record: the daemon records the new account and token only if the session still has the host, the
   account and the resume token it had when the change started. Otherwise nothing is recorded and the copy
@@ -254,11 +254,12 @@ or secret crosses the network. The steps, in order:
   reported the same way: no dedicated message for it.
 - A conversation the remote backend cannot read is refused with the same message as on a local host.
 - The remote step is named in the error, but the raw stderr of the remote command goes to the daemon log
-  only. The SSH connection sends keepalives every 15 seconds and drops after three missed ones.
+  only. The short remote commands of an account change send keepalives every 15 seconds and drop after
+  three missed ones; the long-lived bridge connection of a session sends none.
 - A session in the middle of a turn is refused, as on a local host.
 - The remote directory of a session is its worktree. After a move the run directory follows the worktree,
-  and the account steps and the remote bridge work in that directory. A session whose run directory
-  differed from its worktree now runs its remote bridge in the worktree.
+  and the account steps and the remote bridge work in that directory. A session with no run directory is
+  refused before ssh runs, since its bridge has no folder to start in.
 
 The remote backend resolves the profile in the environment of the remote herrscher, so the backend
 binary sees the same profile variables as a local launch. A gRPC remote backend (`HERRSCHER_REMOTE`)

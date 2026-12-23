@@ -305,7 +305,7 @@ func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	return remoteAccounts{remote: remote, bounds: defaultAccountBounds}, nil
+	return remoteAccounts{remote: remote, bounds: defaultAccountBounds()}, nil
 }
 
 func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (sessionmove.RemoteWorktree, error) {

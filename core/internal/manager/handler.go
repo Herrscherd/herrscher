@@ -24,6 +24,7 @@ import (
 // the CLI dispatches.
 type Handler struct {
 	log                *slog.Logger
+	accountCheckBound  time.Duration
 	d                  channelAdmin
 	td                 channelAdmin
 	gatewayAdmins      map[string]contracts.ChannelAdmin
@@ -56,6 +57,7 @@ type Handler struct {
 	validateAccount    func(vendor, profile string) error
 	vendorInstalled    func(vendor string) bool
 	sessionClaim       func(name string) (release func(), ok bool)
+	sessionStart       func(name string) (release func(), ok bool)
 	validateConnection func(ctx context.Context, vendor, connID string) error
 	gate               func(vendor string) (grain, why string)
 	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool
@@ -356,6 +358,11 @@ func (h *Handler) SetSessionClaim(fn func(name string) (release func(), ok bool)
 	h.sessionClaim = fn
 }
 
+// SetSessionStart wires the start guard of a session: a start the operator asks for holds it while the session comes up, and a refused guard means an account change or a runtime switch holds the session; nil skips the guard.
+func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)) {
+	h.sessionStart = fn
+}
+
 // SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
 func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
 
@@ -462,8 +469,6 @@ func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runti
 	return h.checkAccountOnHost(ctx, hostName, runtime, account)
 }
 
-var accountCheckBound = AccountCheckTimeout
-
 func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
 	if h.hs == nil {
 		return h.failure(clitext.HostErrAccountCheckUnavailable, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrNoHostRegistered)
@@ -475,7 +480,7 @@ func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runti
 	if vendor == "" {
 		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, ErrAccountVendor)
 	}
-	checkCtx, cancel := context.WithTimeout(ctx, accountCheckBound)
+	checkCtx, cancel := context.WithTimeout(ctx, h.accountCheckBound)
 	defer cancel()
 	if err := h.hs.CheckAccount(checkCtx, hostName, vendor, account); err != nil {
 		return h.causedBy(clitext.HostErrAccountOnHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, err)
@@ -513,6 +518,7 @@ type coordinationReader interface {
 func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error)) *Handler {
 	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpKeeper: mcpregistry.NewKeeper(vault.DefaultDir()), mcpSource: mcpregistry.Source, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
+	handler.accountCheckBound = AccountCheckTimeout
 	return handler
 }
 

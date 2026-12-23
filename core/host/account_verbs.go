@@ -41,7 +41,7 @@ var (
 )
 
 const (
-	accountCarryTimeout   = 10 * time.Minute
+	accountCarryTimeout   = 2 * time.Minute
 	accountUncarryTimeout = 30 * time.Second
 )
 
@@ -51,13 +51,15 @@ type accountBounds struct {
 	uncarry time.Duration
 }
 
-var defaultAccountBounds = accountBounds{check: manager.AccountCheckTimeout, carry: accountCarryTimeout, uncarry: accountUncarryTimeout}
+func defaultAccountBounds() accountBounds {
+	return accountBounds{check: manager.AccountCheckTimeout, carry: accountCarryTimeout, uncarry: accountUncarryTimeout}
+}
 
 type turnClaim func(name string) (release func(), ok bool)
 
 type accountEnd interface {
 	check(ctx context.Context, profile string) error
-	carry(ctx context.Context, from, to, token, copyToken string) (string, error)
+	carry(ctx context.Context, from, target, token, copyToken string) (string, error)
 	uncarry(ctx context.Context, profile, token string) error
 }
 
@@ -108,10 +110,10 @@ func (r remoteAccounts) check(ctx context.Context, profile string) error {
 	return remoteAccountFault(r.remote.CheckProfile(ctx, profile))
 }
 
-func (r remoteAccounts) carry(ctx context.Context, from, to, token, copyToken string) (string, error) {
+func (r remoteAccounts) carry(ctx context.Context, from, target, token, copyToken string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.bounds.carry)
 	defer cancel()
-	carried, err := r.remote.CarryProfile(ctx, from, to, token, copyToken)
+	carried, err := r.remote.CarryProfile(ctx, from, target, token, copyToken)
 	return carried, remoteAccountFault(err)
 }
 
@@ -306,6 +308,9 @@ func carryAccount(ctx context.Context, store *state.State, end accountEnd, sess 
 		return err
 	}
 	carried, err := end.carry(ctx, sess.Account, profile, sess.ResumeToken, copyToken)
+	if errors.Is(err, conversation.ErrTokenTaken) {
+		return fmt.Errorf("%s: %w", sess.Name, err)
+	}
 	if err != nil {
 		return errors.Join(fmt.Errorf("%s: %w", sess.Name, err), end.uncarry(ctx, profile, copyToken))
 	}

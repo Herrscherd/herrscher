@@ -19,6 +19,7 @@ type runtimeChoice struct {
 	model    string
 }
 
+// AccountCheckTimeout bounds the account check a session start runs on a remote host.
 const AccountCheckTimeout = 30 * time.Second
 
 func (h *Handler) checkSessionAccount(ctx context.Context, input contracts.Input, runtime runtimeChoice) (string, string, error) {

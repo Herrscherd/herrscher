@@ -3,13 +3,10 @@ package state
 import (
 	"errors"
 	"fmt"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // ErrAccountChanged reports an account change refused because the session changed while the change was being decided.
-var ErrAccountChanged = localized.NewSentinel(clitext.HostFaultAccountChanged, "the session changed while its account was being set, so nothing was recorded: rerun the command")
+var ErrAccountChanged = errors.New("the session changed while its account was being set, so nothing was recorded: rerun the command")
 
 // ErrPullRequestRecorded reports a session that already holds a pull request.
 var ErrPullRequestRecorded = errors.New("session already has a pull request")

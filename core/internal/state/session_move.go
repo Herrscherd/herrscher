@@ -2,6 +2,14 @@ package state
 
 import "fmt"
 
+// RunDir is the folder a session's bridge starts in: its run directory, or its worktree when no run directory is set.
+func (s Session) RunDir() string {
+	if s.Dir != "" {
+		return s.Dir
+	}
+	return s.Worktree
+}
+
 // RemoteDir is the worktree of a session on its host: the directory the account and move steps address there.
 func (s Session) RemoteDir() string {
 	return s.Worktree

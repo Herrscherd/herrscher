@@ -204,14 +204,14 @@ func (s Store) Carry(srcDir, token, position string, dst Store, dstDir, newToken
 	if err != nil {
 		return "", err
 	}
-	if err := CheckToken(newToken); err != nil {
+	if err = CheckToken(newToken); err != nil {
 		return "", err
 	}
 	target, err := dst.TranscriptPath(dstDir, newToken)
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Stat(target); err == nil {
+	if _, statErr := os.Stat(target); statErr == nil {
 		return "", fmt.Errorf("%w: %s", ErrTokenTaken, newToken)
 	}
 	cut, err := kept.cutLine(source, token, position)

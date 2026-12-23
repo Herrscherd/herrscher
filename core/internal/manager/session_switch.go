@@ -92,6 +92,17 @@ func (h *Handler) claimSession(name string) (func(), error) {
 	return release, nil
 }
 
+func (h *Handler) claimStart(name string) (func(), error) {
+	if h.sessionStart == nil {
+		return func() {}, nil
+	}
+	release, ok := h.sessionStart(name)
+	if !ok {
+		return nil, ErrSessionInTurn
+	}
+	return release, nil
+}
+
 func (h *Handler) prepareSwitched(ctx context.Context, sess state.Session) error {
 	err := h.prepareHooked(ctx, sess.Name)
 	if err == nil || h.needsItsWorkspace(sess, err) {

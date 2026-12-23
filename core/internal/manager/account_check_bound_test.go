@@ -21,11 +21,8 @@ func (stalledHosts) CheckAccount(ctx context.Context, _, _, _ string) error {
 }
 
 func TestAccountCheckOnAHostStopsAtItsBound(t *testing.T) {
-	saved := accountCheckBound
-	accountCheckBound = 50 * time.Millisecond
-	t.Cleanup(func() { accountCheckBound = saved })
-
 	h := newAccountHandler(t, func(string, string) error { return nil }, nil)
+	h.accountCheckBound = 50 * time.Millisecond
 	h.SetHosts(stalledHosts{&fakeHosts{name: "box"}})
 
 	started := time.Now()

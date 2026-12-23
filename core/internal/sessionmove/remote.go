@@ -16,6 +16,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
+// ErrCopyTokenMismatch reports a remote conversation copy answered under a token other than the one requested.
+var ErrCopyTokenMismatch = errors.New("the remote conversation copy has another token than the one requested")
+
 // Op names one step a remote worktree runs on its own machine through the `worktree move` verb.
 type Op string
 
@@ -177,7 +180,7 @@ func (r RemoteWorktree) CarryProfile(ctx context.Context, from, target, token, c
 		return "", nil
 	}
 	if answer.Token != copyToken {
-		return "", fmt.Errorf("read the conversation copy made on %s: token %q is not the requested %q", r.Dir, answer.Token, copyToken)
+		return "", fmt.Errorf("read the conversation copy made on %s: %w", r.Dir, ErrCopyTokenMismatch)
 	}
 	if err := conversation.CheckToken(answer.Token); err != nil {
 		return "", err
@@ -244,9 +247,7 @@ func remoteError(operation Op, stderr *bytes.Buffer, err error) error {
 	if fault := faultIn(stderr.String()); fault != nil {
 		return &remoteFaultError{fault: fault, err: err}
 	}
-	if msg := strings.TrimSpace(stderr.String()); msg != "" {
-		slog.Warn("remote move step failed", "operation", string(operation), "stderr", msg, "error", err)
-	}
+	slog.Warn("remote move step failed", "operation", string(operation), "stderr", strings.TrimSpace(stderr.String()), "error", err)
 	return fmt.Errorf("remote %s: %w", operation, err)
 }
 

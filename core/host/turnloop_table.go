@@ -31,6 +31,8 @@ type sessionTable struct {
 	onRegister   func(name string)
 	m            map[string]*sessionDriver
 	watchers     map[string]*sessionDriver
+	claimed      map[string]bool
+	starting     map[string]bool
 	messages     *hostMessages
 	cliMessages  *clitext.Messages
 	checkpoints  checkpoint.Store
@@ -205,14 +207,49 @@ func (t *sessionTable) pick(session, value string) bool {
 }
 
 func (t *sessionTable) claimTurnSlot(session string) (func(), bool) {
-	driver := t.lookup(session)
-	if driver == nil {
-		return func() {}, true
-	}
-	if !driver.claimTurn() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.claimed[session] || t.starting[session] {
 		return nil, false
 	}
-	return driver.releaseClaim, true
+	driver := t.m[session]
+	if driver != nil && !driver.claimTurn() {
+		return nil, false
+	}
+	setFlag(&t.claimed, session, true)
+	return func() {
+		if driver != nil {
+			driver.releaseClaim()
+		}
+		t.setHeld(&t.claimed, session, false)
+	}, true
+}
+
+func (t *sessionTable) beginStart(session string) (func(), bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.claimed[session] || t.starting[session] {
+		return nil, false
+	}
+	setFlag(&t.starting, session, true)
+	return func() { t.setHeld(&t.starting, session, false) }, true
+}
+
+func (t *sessionTable) setHeld(flags *map[string]bool, session string, held bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	setFlag(flags, session, held)
+}
+
+func setFlag(flags *map[string]bool, session string, held bool) {
+	if *flags == nil {
+		*flags = make(map[string]bool)
+	}
+	if held {
+		(*flags)[session] = true
+		return
+	}
+	delete(*flags, session)
 }
 
 func (t *sessionTable) Interrupt(session string) bool {

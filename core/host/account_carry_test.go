@@ -226,6 +226,18 @@ func TestSetAccountOnAnotherMachineLeavesTheSessionWhenTheHostFails(t *testing.T
 	}
 }
 
+func TestSetAccountNeverUndoesACopyWhoseTokenWasTaken(t *testing.T) {
+	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
+	end := &fakeEnd{carryErr: fmt.Errorf("%w: taken", conversation.ErrTokenTaken)}
+
+	if _, err := f.runWith(end); !errors.Is(err, conversation.ErrTokenTaken) {
+		t.Fatalf("err = %v, want ErrTokenTaken", err)
+	}
+	if len(end.uncarried) != 0 {
+		t.Fatalf("uncarried = %v: an undo under a taken token would delete another conversation", end.uncarried)
+	}
+}
+
 func TestSetAccountOnAnotherMachineUndoesTheCopyWhenTheSaveFails(t *testing.T) {
 	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
 	blocker := filepath.Join(t.TempDir(), "blocker")

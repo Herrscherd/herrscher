@@ -36,6 +36,8 @@ const remoteCleanupTimeout = 15 * time.Second
 // loop keeps stopping in the background, or a drain at shutdown ran out while a loop was still alive.
 var ErrStillStopping = errors.New("the previous bridge of this session is still stopping")
 
+var ErrNoRemoteRunDir = errors.New("the session has no folder on its host to start its bridge in")
+
 // Supervisor manages one child `herrscher bridge` process per session.
 type Supervisor struct {
 	ctx              context.Context
@@ -405,11 +407,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 	}
 	cmd := exec.CommandContext(ctx, s.selfBin, args...)
 	configureBridgeCommand(ctx, cmd)
-	if dir := sess.Dir; dir != "" {
-		cmd.Dir = dir
-	} else if sess.Worktree != "" {
-		cmd.Dir = sess.Worktree
-	}
+	cmd.Dir = sess.RunDir()
 	cmd.Env = append(gitenv.Environ(), s.bridgeEnv...)
 	cmd.Env = append(cmd.Env, control.SessionVar+"="+sess.Name)
 	if s.sessionToken != nil {
@@ -434,6 +432,9 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	if err != nil {
 		return nil, err
 	}
+	if sess.RunDir() == "" {
+		return nil, ErrNoRemoteRunDir
+	}
 	dir, transport, err := s.remoteSite(ctx, placement)
 	if err != nil {
 		return nil, err
@@ -453,7 +454,7 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	if err != nil {
 		return nil, err
 	}
-	cmd := transport.OwnConnection().Command(ctx, sess.RemoteDir(), append([]string{placement.Bin}, args...)...)
+	cmd := transport.OwnConnection().Command(ctx, sess.RunDir(), append([]string{placement.Bin}, args...)...)
 	cmd.Stdin = stdin
 	tieRemoteToDaemon(cmd)
 	return cmd, nil

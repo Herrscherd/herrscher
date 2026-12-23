@@ -18,19 +18,32 @@ func healthNode(source *healthSource) (contracts.LeafNode, error) {
 		return contracts.LeafNode{}, err
 	}
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-		snapshot, err := source.run(ctx, in.Bool(healthParamDeep), in.Get(healthParamOrigin), in.Bool(healthParamWatch))
+		snapshot, err := source.run(ctx, in.Bool(HealthParamDeep), in.Get(HealthParamOrigin), in.Bool(HealthParamWatch))
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		raw, encodeErr := health.Encode(snapshot)
 		return cli.Data(string(raw), encodeErr)
 	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
-		Param(healthParamDeep, clitext.CmdHelpHealthDeep, false).
-		Param(healthParamOrigin, clitext.CmdHelpHealthRepo, false).
-		Param(healthParamWatch, clitext.CmdHelpHealthWatch, false), nil
+		Param(HealthParamDeep, clitext.CmdHelpHealthDeep, false).
+		Param(HealthParamOrigin, clitext.CmdHelpHealthRepo, false).
+		Param(HealthParamWatch, clitext.CmdHelpHealthWatch, false).
+		Param(HealthParamQuiet, clitext.CmdHelpHealthQuiet, false), nil
 }
 
+// Parameter names of the health command, shared by its declaration, the client parser and the daemon call.
 const (
-	healthParamDeep  = "deep"
-	healthParamWatch = "watch"
+	HealthParamDeep  = "deep"
+	HealthParamWatch = "watch"
+	HealthParamQuiet = "quiet"
 )
+
+// ParseHealth analyses the health arguments against the declaration of the health command, without any daemon state.
+func ParseHealth(messages *clitext.Messages, args []string) (contracts.Input, error) {
+	node, err := healthNode(nil)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	_, input, err := cli.ParseNode(messages, node, append([]string{healthName}, cli.BareSwitches(args, HealthParamDeep, HealthParamWatch, HealthParamQuiet)...))
+	return input, err
+}

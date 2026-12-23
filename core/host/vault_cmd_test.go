@@ -161,7 +161,7 @@ func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Chdir(dir)
-	reply, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: postQuantumRecipient(t)})
+	reply, err := runVaultVerb(t, "", VaultVerbExport, map[string]string{VaultParamTo: postQuantumRecipient(t)})
 	if err != nil {
 		t.Fatalf("vault export: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	keyring.MockInit()
-	_, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: classicRecipient})
+	_, err := runVaultVerb(t, "", VaultVerbExport, map[string]string{VaultParamTo: classicRecipient})
 	if !errors.Is(err, vault.ErrNotPostQuantum) {
 		t.Fatalf("export to a classic recipient on an absent vault: %v, want ErrNotPostQuantum", err)
 	}

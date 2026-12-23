@@ -138,6 +138,16 @@ func whoamiPersonOf(store *state.State, principal authz.Principal) (string, stri
 
 const whoamiName = "whoami"
 
+// ParseWhoami analyses the whoami arguments against the declaration of the whoami command, without any daemon state.
+func ParseWhoami(messages *clitext.Messages, args []string) (contracts.Input, error) {
+	node, err := whoamiNode(nil, nil, nil)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	_, input, err := cli.ParseNode(messages, node, append([]string{whoamiName}, args...))
+	return input, err
+}
+
 func whoamiNode(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.LeafNode, error) {
 	name, err := contracts.ParseName(whoamiName)
 	if err != nil {

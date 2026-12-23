@@ -157,6 +157,23 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 	return &Registry{messages: messages}
 }
 
+// ParseNode resolves args against the family or leaf node, as a registry would, and parses the arguments that follow the
+// longest declared path. It mounts nothing in any registry and touches no state. It returns the resolved path, or the
+// usage error a registry would report for an unknown command.
+func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []string) ([]string, contracts.Input, error) {
+	var tree contracts.Tree
+	if err := tree.Insert(contracts.Native(), node); err != nil {
+		return nil, contracts.Input{}, err
+	}
+	leaf, rest, ok := tree.Lookup(args)
+	if !ok {
+		return nil, contracts.Input{}, usageFailure(messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
+	}
+	facts := leaf.Facts()
+	input, err := NewRegistry(messages).parse(contracts.Cmd{Path: facts.Path, Params: facts.Params}, rest)
+	return facts.Path, input, err
+}
+
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
 // the node, or when a mounted path overlaps a registered command.
 func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
@@ -475,6 +492,18 @@ func FlagArg(name, value string) []string {
 		return []string{"--" + name + "=" + value}
 	}
 	return []string{"--" + name, value}
+}
+
+// BareSwitches writes every bare --name of names as --name=true, so that the token that follows a switch stays a
+// positional instead of becoming its value.
+func BareSwitches(args []string, names ...string) []string {
+	explicit := slices.Clone(args)
+	for index, token := range explicit {
+		if name, ok := strings.CutPrefix(token, "--"); ok && slices.Contains(names, name) {
+			explicit[index] = token + "=true"
+		}
+	}
+	return explicit
 }
 
 func isParam(c contracts.Cmd, name string) (contracts.Param, bool) {

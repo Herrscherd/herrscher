@@ -124,7 +124,7 @@ func TestASessionRenamedToAFreedNameInheritsNoCheckpoint(t *testing.T) {
 func TestANewSessionNamedLikeAClosedOneInheritsNoCheckpoint(t *testing.T) {
 	f := newCheckpointFixture(t)
 	f.takeAlpha("premier")
-	if err := f.st.RemoveSession("alpha"); err != nil {
+	if _, err := f.st.RemoveSession("alpha"); err != nil {
 		t.Fatal(err)
 	}
 	f.addSessionIn("alpha")

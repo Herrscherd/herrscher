@@ -415,7 +415,7 @@ func testConversations(home string) conversation.Store {
 }
 
 func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
-	repo, err := sessionRepoCommands(cliMessages, lang, store, sessions, models)
+	repo, err := sessionRepoCommands(cliMessages, lang, store, "", sessions, models)
 	if err != nil {
 		return err
 	}

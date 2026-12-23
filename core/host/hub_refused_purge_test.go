@@ -24,7 +24,7 @@ func TestRemovedSessionDropsItsRefusal(t *testing.T) {
 	if err := st.SetArchived("archived", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RemoveSession("gone"); err != nil {
+	if _, err := st.RemoveSession("gone"); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())

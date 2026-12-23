@@ -538,6 +538,11 @@ func (h *hub) admitChat(ctx context.Context, name string) error {
 	return nil
 }
 
+func (h *hub) admitTranscriptRead(ctx context.Context, name string) error {
+	_, err := h.authorize(ctx, []string{nsSession, "log", "--" + paramName, name})
+	return err
+}
+
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
 	guest, err := h.admitSpeaker(ctx, "create", name)
 	return guest, h.accessRefused(ctx, name, err)

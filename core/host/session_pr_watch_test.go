@@ -164,7 +164,7 @@ func TestRemovedSessionStopsItsWatch(t *testing.T) {
 	})
 	follow, _ := followOf(w, "beta")
 
-	if err := st.RemoveSession("beta"); err != nil {
+	if _, err := st.RemoveSession("beta"); err != nil {
 		t.Fatal(err)
 	}
 	w.scan(ctx)
@@ -221,7 +221,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 	})
 	old, _ := followOf(w, "beta")
 
-	if err := st.RemoveSession("beta"); err != nil {
+	if _, err := st.RemoveSession("beta"); err != nil {
 		t.Fatal(err)
 	}
 	addPRSession(t, st, "beta", dir, prTestNumber+1)

@@ -43,7 +43,7 @@ func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testi
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}); !errors.Is(err, errQueueCanceled) {
+	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange{}); !errors.Is(err, errQueueCanceled) {
 		t.Fatalf("submit on a full queue with a cancelled context = %v, want errQueueCanceled", err)
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {

@@ -442,3 +442,15 @@ session relay	steward	true	0
 session relay	member	true	0
 session relay	agent	true	0
 session relay	viewer	false	6
+session pr commits	owner	true	0
+session pr commits	operator	true	0
+session pr commits	steward	true	0
+session pr commits	member	true	0
+session pr commits	viewer	true	0
+session pr commits	agent	true	0
+session pr reviewers	owner	true	0
+session pr reviewers	operator	true	0
+session pr reviewers	steward	true	0
+session pr reviewers	member	true	0
+session pr reviewers	viewer	true	0
+session pr reviewers	agent	true	0

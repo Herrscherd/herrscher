@@ -66,7 +66,7 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 		"native verb out of reach": {
-			cmds:   []contracts.Cmd{mustCmd(contracts.New("usage").Reads().Do(uiNoop))},
+			cmds:   mountedCmds(t, contracts.Leaf(mustName(t, "usage"), contracts.EffectRead, uiNoop).Role(contracts.RoleViewer)),
 			plugin: uiBinding(t, "album", "usage"),
 			want:   contracts.CodeHealthInterfaceVerb,
 		},

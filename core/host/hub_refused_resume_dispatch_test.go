@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"io"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -27,12 +25,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 		}
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	list := mustCmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.DataResult("listed"), nil
-	}))
-	if err := reg.Add(list); err != nil {
-		t.Fatal(err)
-	}
+	mountTestFamily(t, reg, "session", sessionListLeaf(t))
 	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 	h.runtime = layout
 	h.teardownGrace = time.Hour

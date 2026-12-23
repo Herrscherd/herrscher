@@ -14,20 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func noopCommand(path []string, params ...string) contracts.Cmd {
-	return noopWith(path, true, params)
-}
-
-func noopWith(path []string, required bool, params []string) contracts.Cmd {
-	builder := contracts.New(path...)
-	for _, name := range params {
-		builder = builder.Param(name, "", required)
-	}
-	return mustCmd(builder.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, nil
-	}))
-}
-
 func redactionHub(t *testing.T) *hub {
 	t.Helper()
 	return &hub{reg: realRegistry(t)}
@@ -102,7 +88,8 @@ func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
 
 func TestSessionSwitchShowsItsCommand(t *testing.T) {
 	reg := newRegistry(clitext.NewMessages())
-	if err := reg.Add(noopCommand([]string{nsSession, "switch"}, "cmd")); err != nil {
+	switching := contracts.Leaf(mustName(t, "switch"), contracts.EffectWrite, noopRun).Param("cmd", "", true)
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
 		t.Fatal(err)
 	}
 	h := &hub{reg: reg}

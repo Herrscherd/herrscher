@@ -199,11 +199,11 @@ func TestTheAuditedDurationIsTheTimeTheCommandTook(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1000, 0)}
 	rig := auditedRigAt(t, spans, nil, clock.Now)
 	const took = 2 * time.Second
-	timed := mustCmd(contracts.New("timed", "run").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	timed := contracts.Family(mustName(t, "timed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "run"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		clock.advance(took)
 		return contracts.Result{}, nil
 	}))
-	if err := registerVerbs(rig.reg, timed); err != nil {
+	if err := rig.reg.Mount(contracts.Native(), timed); err != nil {
 		t.Fatal(err)
 	}
 	creds, _ := rig.pairAndApprove("owner")
@@ -405,7 +405,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	rig := auditedRig(t, spans, nil)
 	creds, _ := rig.pairAndApprove("owner")
 	outcome := make(chan error, 1)
-	slow := mustCmd(contracts.New("slow", "wait").Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	slow := contracts.Family(mustName(t, "slow"), contracts.RoleOperator, contracts.Leaf(mustName(t, "wait"), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		select {
 		case <-ctx.Done():
 			outcome <- ctx.Err()
@@ -415,7 +415,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 			return contracts.Result{}, errNeverCancelled
 		}
 	}))
-	if err := registerVerbs(rig.reg, slow); err != nil {
+	if err := rig.reg.Mount(contracts.Native(), slow); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)

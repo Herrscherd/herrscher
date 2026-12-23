@@ -41,9 +41,8 @@ func TestReconcilingDeclaredBoundEndsTheWaitOnDispatchLock(t *testing.T) {
 
 func TestDispatchOfDeclaredBoundCommandEndsItsWaitOnDispatchLock(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.reg.Add(mustCmd(contracts.New("probe", "bounded").Bound(30 * time.Millisecond).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, nil
-	}))); err != nil {
+	bounded := contracts.Family(mustName(t, "probe"), contracts.RoleOperator, contracts.Leaf(mustName(t, "bounded"), contracts.EffectWrite, noopRun).Bound(30*time.Millisecond))
+	if err := h.reg.Mount(contracts.Native(), bounded); err != nil {
 		t.Fatal(err)
 	}
 	h.dispatchMu.Lock()

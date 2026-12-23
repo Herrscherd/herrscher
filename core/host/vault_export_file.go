@@ -21,11 +21,14 @@ const VaultVerbExport = "export"
 
 // ExportVaultFile writes the armored export to the file named by --out on this machine. It refuses an existing path before the daemon is asked, and reports handled false when no daemon answers so that the caller can report it.
 func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
+	out, given := input.Lookup(VaultParamOut)
+	if !given {
+		return "", false, nil
+	}
 	recipient := input.Get(VaultParamTo)
 	if _, parseErr := vault.ParseExportRecipient(recipient); parseErr != nil {
 		return "", true, parseErr
 	}
-	out := input.Get(VaultParamOut)
 	if out == "" {
 		return "", true, fmt.Errorf("%w: empty path", vault.ErrExportWrite)
 	}

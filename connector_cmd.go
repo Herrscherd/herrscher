@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,11 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-const (
-	connectorSubAdd = "add"
-	envFlagSuffix   = "-env"
-	flagPrefix      = "--"
-)
+const connectorSubAdd = "add"
 
 var (
 	errConnectorUsage   = errors.New("connector add usage")
@@ -68,7 +62,7 @@ func localParams(connector *contracts.Connector) []string {
 	for _, spec := range connector.Operations() {
 		for _, param := range spec.Params {
 			if param.Role == contracts.ParamLocalSource || param.Role == contracts.ParamLocalSink {
-				flags = append(flags, flagPrefix+param.Name)
+				flags = append(flags, "--"+param.Name)
 			}
 		}
 	}
@@ -121,11 +115,11 @@ func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *c
 		for _, setting := range kind.Settings {
 			switch {
 			case setting.Secret:
-				words = append(words, "["+flagPrefix+setting.Key+envFlagSuffix+" VAR]")
+				words = append(words, "["+"--"+host.ConnectorSecretEnvParam(setting.Key)+" VAR]")
 			case setting.Required:
-				words = append(words, flagPrefix+setting.Key, "<"+setting.Key+">")
+				words = append(words, "--"+setting.Key, "<"+setting.Key+">")
 			default:
-				words = append(words, "["+flagPrefix+setting.Key+" <"+setting.Key+">]")
+				words = append(words, "["+"--"+setting.Key+" <"+setting.Key+">]")
 			}
 		}
 		lines.WriteString(strings.Join(words, " ") + "\n")
@@ -134,79 +128,47 @@ func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *c
 	return renderError(messages, lang, errConnectorUsage, clitext.ConnectorUsage, params)
 }
 
-func settingKeys(connector *contracts.Connector) []contracts.ConnectorSetting {
-	var settings []contracts.ConnectorSetting
-	kinds := connector.Kinds()
-	for index := range kinds {
-		for _, setting := range kinds[index].Settings {
-			if !slices.ContainsFunc(settings, func(known contracts.ConnectorSetting) bool {
-				return known.Key == setting.Key && known.Secret == setting.Secret
-			}) {
-				settings = append(settings, setting)
-			}
-		}
-	}
-	return settings
-}
-
-func parseConnectorAdd(messages *clitext.Messages, lang i18n.Language, connector *contracts.Connector, args []string) (connectorAdd, error) {
-	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+func connectorAddFromArgs(messages *clitext.Messages, lang i18n.Language, connector *contracts.Connector, args []string) (connectorAdd, error) {
+	input, err := host.ParseConnectorAdd(messages, connector, args)
+	if err != nil || len(input.Rest) != 1 {
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
-	flags := flag.NewFlagSet(connector.Family()+" "+connectorSubAdd, flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	kind := flags.String("kind", "", "")
-	folders := flags.String("folders", "", "")
-	agents := flags.String("agents", "none", "")
-	makeDefault := flags.Bool("default", false, "")
-	values := make(map[string]*string)
-	for _, setting := range settingKeys(connector) {
-		name := setting.Key
-		if setting.Secret {
-			name += envFlagSuffix
-		}
-		if flags.Lookup(name) == nil {
-			values[name] = flags.String(name, "", "")
-		}
-	}
-	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 0 {
-		return connectorAdd{}, connectorUsage(messages, lang, connector)
-	}
-	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string), makeDefault: *makeDefault}
-	var err error
-	if request.name, err = contracts.ParseConnectorName(args[0]); err != nil {
+	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string), makeDefault: input.Bool(host.ConnectorAddParamDefault)}
+	if request.name, err = contracts.ParseConnectorName(input.Rest[0]); err != nil {
 		return connectorAdd{}, err
 	}
+	rawKind := input.Get(host.ConnectorAddParamKind)
 	kinds := connector.Kinds()
-	index := slices.IndexFunc(kinds, func(declared contracts.ConnectorKind) bool { return declared.Name == *kind })
+	index := slices.IndexFunc(kinds, func(declared contracts.ConnectorKind) bool { return declared.Name == rawKind })
 	if index < 0 {
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
 	request.kind = kinds[index]
-	if request.access, err = connectors.ParseAccess(*agents); err != nil {
+	agents := input.Get(host.ConnectorAddParamAgents)
+	if agents == "" {
+		agents = "none"
+	}
+	if request.access, err = connectors.ParseAccess(agents); err != nil {
 		return connectorAdd{}, err
 	}
-	if request.folders, err = connectors.ParseFolders(*folders); err != nil {
+	if request.folders, err = connectors.ParseFolders(input.Get(host.ConnectorAddParamFolders)); err != nil {
 		return connectorAdd{}, err
 	}
-	if err := request.takeSettings(messages, lang, connector.Family(), values); err != nil {
+	if err := request.takeSettings(messages, lang, connector.Family(), input); err != nil {
 		return connectorAdd{}, err
 	}
 	return request, nil
 }
 
-func (r *connectorAdd) takeSettings(messages *clitext.Messages, lang i18n.Language, family string, values map[string]*string) error {
+func (r *connectorAdd) takeSettings(messages *clitext.Messages, lang i18n.Language, family string, input contracts.Input) error {
 	for _, setting := range r.kind.Settings {
 		if setting.Secret {
-			if named := values[setting.Key+envFlagSuffix]; named != nil && *named != "" {
-				r.envs[setting.Key] = *named
+			if named := input.Get(host.ConnectorSecretEnvParam(setting.Key)); named != "" {
+				r.envs[setting.Key] = named
 			}
 			continue
 		}
-		value := ""
-		if given := values[setting.Key]; given != nil {
-			value = strings.TrimSpace(*given)
-		}
+		value := strings.TrimSpace(input.Get(setting.Key))
 		switch {
 		case value == "" && setting.Required:
 			return renderError(messages, lang, errConnectorSetting, clitext.ConnectorSettingMissing, clitext.Params{clitext.ParamKind: r.kind.Name, clitext.ParamFamily: family, clitext.ParamName: setting.Key})
@@ -236,7 +198,7 @@ func (r *connectorAdd) instance() connectors.Instance {
 
 func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
 	lang := clitext.ClientLanguage()
-	request, err := parseConnectorAdd(messages, lang, connector, args)
+	request, err := connectorAddFromArgs(messages, lang, connector, args)
 	if err != nil {
 		return err
 	}
@@ -336,7 +298,7 @@ func askSecret(messages *clitext.Messages, lang i18n.Language, setting contracts
 		return "", err
 	}
 	if setting.Required && (!typed || secret == "") {
-		return "", renderError(messages, lang, errConnectorSecret, clitext.ConnectorSecretMissing, clitext.Params{clitext.ParamName: flagPrefix + setting.Key + envFlagSuffix})
+		return "", renderError(messages, lang, errConnectorSecret, clitext.ConnectorSecretMissing, clitext.Params{clitext.ParamName: "--" + host.ConnectorSecretEnvParam(setting.Key)})
 	}
 	return secret, nil
 }

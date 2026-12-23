@@ -189,7 +189,7 @@ func (s *Staged) located(err error) error {
 
 func (s *Staged) createStaging() (*os.File, string, error) {
 	for range stagingAttempts {
-		name := "." + s.name + "." + strconv.FormatInt(time.Now().UnixNano(), 10)
+		name := filepath.Join(filepath.Dir(s.name), "."+filepath.Base(s.name)+"."+strconv.FormatInt(time.Now().UnixNano(), 10))
 		file, err := s.root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, stagingMode)
 		if errors.Is(err, fs.ErrExist) {
 			continue
@@ -260,14 +260,14 @@ func SweepIn(root *os.Root, name string) error {
 }
 
 func sweepNamedStaging(root *os.Root, name string) error {
-	return sweepStagingIn(root, func(entry string) bool {
-		return isStagingName(entry, name)
+	return sweepStagingIn(root, filepath.Dir(name), func(entry string) bool {
+		return isStagingName(entry, filepath.Base(name))
 	})
 }
 
 // SweepDirIn removes the stale staging files of the files inside root whose names end with suffix, with the same rules as SweepIn.
 func SweepDirIn(root *os.Root, suffix string) error {
-	return sweepStagingIn(root, func(entry string) bool {
+	return sweepStagingIn(root, ".", func(entry string) bool {
 		return isSuffixedStagingName(entry, suffix)
 	})
 }
@@ -290,8 +290,11 @@ func sweepStaleStaging(root *os.Root, name string) {
 	}
 }
 
-func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
-	entries, err := fs.ReadDir(root.FS(), ".")
+func sweepStagingIn(root *os.Root, dir string, isStaging func(name string) bool) error {
+	entries, err := fs.ReadDir(root.FS(), dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("sweep %s: %w", root.Name(), err)
 	}
@@ -309,7 +312,7 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 			continue
 		}
 		if time.Since(info.ModTime()) >= abandonedAfter {
-			errs = append(errs, removeIn(root, entry.Name()))
+			errs = append(errs, removeIn(root, filepath.Join(dir, entry.Name())))
 		}
 	}
 	return errors.Join(errs...)

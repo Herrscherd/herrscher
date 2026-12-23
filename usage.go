@@ -91,6 +91,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("device     <pair|list|revoke|…>", clitext.UsageDeviceVerbs),
 			row("role       <list|show|grant|revoke>", clitext.UsageRoleVerbs),
 			row("approve    <list|allow|deny|rule|mode>", clitext.UsageApproveVerbs),
+			row("account    <list|add|remove|default>", clitext.UsageAccountVerbs),
 		),
 		"",
 		group(

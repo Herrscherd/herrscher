@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -258,11 +259,8 @@ func verbHandlers() map[string]verbHandler {
 		"session":      runSession,
 		attachVerbName: runSessionWatch,
 		"agent":        runAgent,
-		"account": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runAccount(ctx, messages, hostMessages, args)
-		},
-		"host":    runHost,
-		"approve": runApprove,
+		"host":         runHost,
+		"approve":      runApprove,
 		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, _ *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runCondense(ctx, hostMessages, args)
 		},
@@ -303,6 +301,9 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		if connector, ok := terminalConnector(cmd); ok {
 			return runConnector(ctx, layout, messages, hostMessages, connector, args)
 		}
+		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, args); handled {
+			return err
+		}
 	case route.TargetStart, route.TargetVerb:
 		return verbHandlers()[cmd](ctx, layout, messages, hostMessages, args)
 	case route.TargetForwarded:
@@ -312,7 +313,22 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 
 func isTerminalFamily(family string) bool {
 	_, ok := terminalConnector(family)
-	return ok
+	return ok || slices.Contains(host.RootTerminalFamilies(), family)
+}
+
+func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) (bool, error) {
+	cfg, langs, err := loadOperator(messages, hostMessages)
+	if err != nil {
+		return true, err
+	}
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
+	if err != nil {
+		return true, err
+	}
+	if _, _, found := reg.Index().Resolve(args); !found {
+		return false, nil
+	}
+	return true, dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, args, langs.Client)
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

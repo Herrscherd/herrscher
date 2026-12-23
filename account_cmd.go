@@ -19,49 +19,71 @@ import (
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
-const accountArgCount = 3
+const accountArgCount = 2
 
 var errAccountUsage = errors.New("account usage")
 
-func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func rootTerminals(messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRunner {
+	return func(path []string) host.TerminalRun {
+		switch strings.Join(path, " ") {
+		case "account list":
+			return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+					return listAccounts(ctx, messages, store, os.Stdout)
+				})
+			}
+		case "account add":
+			return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+					vendor, name, err := accountArgs(messages, input.Rest)
+					if err != nil {
+						return err
+					}
+					return addAccount(ctx, messages, store, vendor, name, modelReload(messages, hostMessages), os.Stdin, os.Stdout)
+				})
+			}
+		case "account remove":
+			return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+					vendor, name, err := accountArgs(messages, input.Rest)
+					if err != nil {
+						return err
+					}
+					return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
+				})
+			}
+		case "account default":
+			return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+				return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
+					return setAccountDefault(ctx, messages, hostMessages, store, input.Rest)
+				})
+			}
+		}
+		return host.RefuseTerminal(path)
+	}
+}
+
+func accountStoreRun(messages *clitext.Messages, run func(accounts.Store) error) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return messages.CausedFailure(clitext.ClientLanguage(), err, clitext.AccountResolveHome, clitext.Params{})
 	}
-	store := accounts.Store{Root: accounts.DefaultRoot(home)}
-	if len(args) == 0 {
-		return accountUsage(messages, clitext.ClientLanguage())
+	return run(accounts.Store{Root: accounts.DefaultRoot(home)})
+}
+
+func setAccountDefault(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, rest []string) error {
+	vendor, name, err := accountArgs(messages, rest)
+	if err != nil {
+		return err
 	}
-	switch args[0] {
-	case "list":
-		return listAccounts(ctx, messages, store, os.Stdout)
-	case "add":
-		vendor, name, err := accountArgs(messages, args)
-		if err != nil {
-			return err
-		}
-		return addAccount(ctx, messages, store, vendor, name, modelReload(messages, hostMessages), os.Stdin, os.Stdout)
-	case "remove":
-		vendor, name, err := accountArgs(messages, args)
-		if err != nil {
-			return err
-		}
-		return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
-	case "default":
-		vendor, name, err := accountArgs(messages, args)
-		if err != nil {
-			return err
-		}
-		if setErr := store.SetDefault(ctx, vendor, name); setErr != nil {
-			return setErr
-		}
-		translator := messages.For(clitext.ClientLanguage())
-		if defaultErr := writeText(os.Stdout, translator, clitext.AccountDefault, clitext.Params{clitext.ParamVendor: vendor, clitext.ParamName: string(name)}); defaultErr != nil {
-			return defaultErr
-		}
-		return warnResumingSessions(messages, hostMessages, vendor, os.Stdout)
+	if setErr := store.SetDefault(ctx, vendor, name); setErr != nil {
+		return setErr
 	}
-	return accountUsage(messages, clitext.ClientLanguage())
+	translator := messages.For(clitext.ClientLanguage())
+	if defaultErr := writeText(os.Stdout, translator, clitext.AccountDefault, clitext.Params{clitext.ParamVendor: vendor, clitext.ParamName: string(name)}); defaultErr != nil {
+		return defaultErr
+	}
+	return warnResumingSessions(messages, hostMessages, vendor, os.Stdout)
 }
 
 func accountUsage(messages *clitext.Messages, lang i18n.Language) error {
@@ -72,14 +94,14 @@ func accountArgs(messages *clitext.Messages, args []string) (string, contracts.P
 	if len(args) != accountArgCount {
 		return "", "", accountUsage(messages, clitext.ClientLanguage())
 	}
-	if _, err := declaration.HomeEnv(args[1]); err != nil {
+	if _, err := declaration.HomeEnv(args[0]); err != nil {
 		return "", "", err
 	}
-	name, err := contracts.ParseProfileName(args[2])
+	name, err := contracts.ParseProfileName(args[1])
 	if err != nil {
 		return "", "", err
 	}
-	return args[1], name, nil
+	return args[0], name, nil
 }
 
 func emitf(output io.Writer, format string, values ...any) error {

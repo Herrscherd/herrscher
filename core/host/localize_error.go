@@ -139,6 +139,9 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	if refusedText, ok := authzRefusalText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: refusedText, cause: err}
 	}
+	if terminalText, ok := terminalOnlyText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: terminalText, cause: err}
+	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}
 	}

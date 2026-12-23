@@ -9407,6 +9407,31 @@
     "other": "name what to prune: --session <name>, or --gone for every session the daemon no longer holds"
   },
   {
+    "id": "cli.help.cmd.account.list",
+    "description": "Help of the command account list",
+    "other": "list the accounts of each vendor, their login state and the default one"
+  },
+  {
+    "id": "cli.help.cmd.account.add",
+    "description": "Help of the command account add",
+    "other": "add an account of a vendor and log it in"
+  },
+  {
+    "id": "cli.help.cmd.account.remove",
+    "description": "Help of the command account remove",
+    "other": "remove an account of a vendor"
+  },
+  {
+    "id": "cli.help.cmd.account.default",
+    "description": "Help of the command account default",
+    "other": "make an account the default one of its vendor"
+  },
+  {
+    "id": "cli.host.fault.terminal_only",
+    "description": "Refusal of a command the daemon does not run, because it runs in a terminal",
+    "other": "this command runs in a terminal: {{.Path}}"
+  },
+  {
     "id": "cli.host.fault.host_verb_binary",
     "description": "Error of a host verb the daemon runs as a child process",
     "other": "herrscher: this binary cannot name itself, so the daemon cannot run the verb"
@@ -11961,6 +11986,11 @@
     "id": "cli.usage.env.verbs",
     "description": "Usage line: the env verbs",
     "other": "variables of the daemon's settings file, secrets hidden"
+  },
+  {
+    "id": "cli.usage.account.verbs",
+    "description": "Usage line: the account verbs",
+    "other": "accounts of each vendor, with their login state"
   },
   {
     "id": "cli.usage.config.verbs",

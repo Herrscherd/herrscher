@@ -13,6 +13,7 @@ const (
 	ManageFlagJSON            = "cli.manage.flag.json"
 	HostFaultHostVerbBinary   = "cli.host.fault.host_verb_binary"
 	HostFaultPluginModuleFlag = "cli.host.fault.plugin_module_flag"
+	HostFaultTerminalOnly     = "cli.host.fault.terminal_only"
 
 	CmdParamSessionIssueName    = "cli.help.param.session.issue.name"
 	CmdParamSessionIssueState   = "cli.help.param.session.issue.state"
@@ -93,6 +94,7 @@ func selfToolsKeys() map[Key][]string {
 		ManageFlagJSON:                              nil,
 		HostFaultHostVerbBinary:                     nil,
 		HostFaultPluginModuleFlag:                   nil,
+		HostFaultTerminalOnly:                       {ParamPath},
 
 		CommandHelpKey([]string{sessionWord, issueWord, "list"}):    nil,
 		CommandHelpKey([]string{sessionWord, issueWord, "show"}):    nil,

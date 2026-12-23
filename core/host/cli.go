@@ -169,6 +169,9 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options)
+	if err := mountTerminalFamilies(reg, options); err != nil {
+		return hostDeps{}, err
+	}
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.cliMessages, instID)
 	upCfg, cfgErr := service.DefaultConfig(sessions.cliMessages)
@@ -569,6 +572,19 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
+}
+
+func mountTerminalFamilies(reg *cli.Registry, options Options) error {
+	runs := terminalRunsOf(options)
+	account, err := accountFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, account)
+}
+
+func RootTerminalFamilies() []string {
+	return []string{nsAccount}
 }
 
 func loadOperatorState(options Options) (*state.State, error) {

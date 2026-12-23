@@ -6835,6 +6835,11 @@
     "other": "{{.Account}} {{.State}}"
   },
   {
+    "id": "cli.session.pr.reviewer_stale",
+    "description": "Un relecteur de pull request dont l'approbation porte sur un commit antérieur à la tête",
+    "other": "{{.Account}} {{.State}} sur un commit antérieur, pas la tête"
+  },
+  {
     "id": "cli.session.pr.reviewers_empty",
     "description": "Message: a pull request has no reviewer yet",
     "other": "la pull request #{{.Number}} n'a encore aucun relecteur"

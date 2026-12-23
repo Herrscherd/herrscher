@@ -15,6 +15,7 @@ import (
 type prReviewerView struct {
 	Account string `json:"account"`
 	State   string `json:"state"`
+	Stale   bool   `json:"stale"`
 }
 
 type prReviewersView struct {
@@ -55,7 +56,11 @@ func (p sessionPRs) reviewers(ctx context.Context, input contracts.Input) (contr
 	}
 	lines := make([]string, 0, len(reviewers))
 	for _, reviewer := range reviewers {
-		line, err := p.messages.Text(target.language, clitext.SessionPRReviewer, clitext.Params{
+		key := clitext.Key(clitext.SessionPRReviewer)
+		if reviewer.Stale() {
+			key = clitext.Key(clitext.SessionPRReviewerStale)
+		}
+		line, err := p.messages.Text(target.language, key, clitext.Params{
 			clitext.ParamAccount: escapeLine(reviewer.Account()),
 			clitext.ParamState:   reviewer.State().String(),
 		})
@@ -78,7 +83,7 @@ func (p sessionPRs) unknownReviewers(target prTarget, asJSON bool) (contracts.Re
 func reviewersView(reviewers []contracts.PullRequestReviewer) prReviewersView {
 	view := prReviewersView{Known: true, Reviewers: make([]prReviewerView, 0, len(reviewers))}
 	for _, reviewer := range reviewers {
-		view.Reviewers = append(view.Reviewers, prReviewerView{Account: reviewer.Account(), State: reviewer.State().String()})
+		view.Reviewers = append(view.Reviewers, prReviewerView{Account: reviewer.Account(), State: reviewer.State().String(), Stale: reviewer.Stale()})
 	}
 	return view
 }
@@ -128,7 +133,7 @@ func readReviewers(ctx context.Context, forge contracts.Forge, pull contracts.Pu
 func stateReviewers(reviewers []contracts.PullRequestReviewer) []state.PullRequestReviewer {
 	out := make([]state.PullRequestReviewer, 0, len(reviewers))
 	for _, reviewer := range reviewers {
-		out = append(out, state.PullRequestReviewer{Account: reviewer.Account(), State: reviewer.State()})
+		out = append(out, state.PullRequestReviewer{Account: reviewer.Account(), State: reviewer.State(), Stale: reviewer.Stale()})
 	}
 	return out
 }

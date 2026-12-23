@@ -44,7 +44,16 @@ func (f *commitsForge) PullRequestCommits(_ context.Context, _ contracts.PullReq
 
 func mustReviewer(t *testing.T, account string, reviewerState contracts.ReviewerState) contracts.PullRequestReviewer {
 	t.Helper()
-	reviewer, err := contracts.NewPullRequestReviewer(account, reviewerState)
+	reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerStanding{State: reviewerState})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reviewer
+}
+
+func mustStaleApproval(t *testing.T, account string) contracts.PullRequestReviewer {
+	t.Helper()
+	reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerStanding{State: contracts.ReviewerApproved, Stale: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +101,37 @@ func TestPRReviewersListsTheForgeReviewersInOrder(t *testing.T) {
 	}
 	if !view.Known || len(view.Reviewers) != len(want) || view.Reviewers[0] != want[0] || view.Reviewers[1] != want[1] {
 		t.Fatalf("reviewers = %+v, want known with %+v", view, want)
+	}
+}
+
+func TestPRReviewersMarksAStaleApprovalInTextAndJSON(t *testing.T) {
+	st := prState(t, prFixtureRepo(t), "")
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+		t.Fatal(err)
+	}
+	fake := &reviewersForge{
+		fakePRForge: &fakePRForge{pullRequest: prNumbered(t)},
+		reviewers:   []contracts.PullRequestReviewer{mustStaleApproval(t, "ana")},
+	}
+	reg := prRegistry(t, st, prForgeOpener(fake))
+
+	text, err := runPR(t, reg, verbPRReviewers, "--name", "alpha")
+	if err != nil {
+		t.Fatalf("reviewers: %v", err)
+	}
+	if !strings.Contains(text, "ana approved on an older commit, not the head") {
+		t.Fatalf("reviewers text = %q, want the stale approval named", text)
+	}
+	out, err := runPR(t, reg, verbPRReviewers, "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("reviewers --json: %v", err)
+	}
+	var view prReviewersView
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("reviewers --json %q does not decode: %v", out, err)
+	}
+	if len(view.Reviewers) != 1 || !view.Reviewers[0].Stale {
+		t.Fatalf("reviewers --json = %+v, want the approval stale", view)
 	}
 }
 

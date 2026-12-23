@@ -24,6 +24,7 @@ const (
 	SessionPRCheck              = "cli.session.pr.check"
 	SessionPRChecksEmpty        = "cli.session.pr.checks_empty"
 	SessionPRReviewer           = "cli.session.pr.reviewer"
+	SessionPRReviewerStale      = "cli.session.pr.reviewer_stale"
 	SessionPRReviewersEmpty     = "cli.session.pr.reviewers_empty"
 	SessionPRReviewersUnknown   = "cli.session.pr.reviewers_unknown"
 	SessionPRCommit             = "cli.session.pr.commit"
@@ -171,6 +172,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRUnresolved:         nil,
 		SessionPRCommentsEmpty:      {ParamNumber},
 		SessionPRReviewer:           {ParamAccount, ParamState},
+		SessionPRReviewerStale:      {ParamAccount, ParamState},
 		SessionPRReviewersEmpty:     {ParamNumber},
 		SessionPRReviewersUnknown:   {ParamNumber},
 		SessionPRCommit:             {ParamSHA, ParamDate, ParamAuthor, ParamTitle},

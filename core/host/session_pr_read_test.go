@@ -240,15 +240,32 @@ func reviewerIn(account string, reviewerState contracts.ReviewerState) state.Pul
 	return state.PullRequestReviewer{Account: account, State: reviewerState}
 }
 
+func TestAwaitsUserFollowsAnApprovalAcrossAPush(t *testing.T) {
+	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+	pushed := state.PullRequestRecord{Revision: "r2", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+	approved := reviewerIn("ana", contracts.ReviewerApproved)
+	staleApproval := state.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}
+	if !awaitsUser(ready, reviewersAt("r1", approved)) {
+		t.Fatal("an approval on the head must make the pull request ready")
+	}
+	if awaitsUser(pushed, reviewersAt("r2", staleApproval)) {
+		t.Fatal("a reread after a push must not count the approval on the previous head")
+	}
+	if !awaitsUser(pushed, reviewersAt("r2", approved)) {
+		t.Fatal("an approval on the new head must make the pull request ready again")
+	}
+}
+
 func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+	approvedAt := reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved))
 	cases := []struct {
 		name      string
 		record    state.PullRequestRecord
 		reviewers state.PullRequestReviewers
 		want      bool
 	}{
-		{"clean and ready with current reviewers", ready, reviewersAt("r1"), true},
+		{"clean and ready with current reviewers", ready, approvedAt, true},
 		{"draft stays with the agent", state.PullRequestRecord{Revision: "r1", Draft: true, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
 		{"blocked waits on checks or reviews", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateBlocked}, reviewersAt("r1"), false},
 		{"conflicting waits on the agent", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateConflicting}, reviewersAt("r1"), false},
@@ -256,10 +273,12 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 		{"clean with a pending check waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), false},
 		{"clean with an action-required check waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), false},
 		{"clean with unknown checks waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), false},
-		{"clean without any check is ready", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, reviewersAt("r1"), true},
+		{"clean without any check is ready", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, approvedAt, true},
 		{"a changes request from a reviewer hands it back to the agent", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerChangesRequested)), false},
 		{"a changes request among approvals still hands it back", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerChangesRequested)), false},
 		{"approvals, comments and pending reviews keep it ready", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerCommented), reviewerIn("cy", contracts.ReviewerPending)), true},
+		{"a clean pull request without any approval waits", ready, reviewersAt("r1"), false},
+		{"a stale approval does not make it ready", ready, reviewersAt("r1", state.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}), false},
 		{"unknown reviewers do not make it ready", ready, state.PullRequestReviewers{Revision: "r1"}, false},
 		{"reviewers read on another revision do not make it ready", ready, reviewersAt("r0"), false},
 	}

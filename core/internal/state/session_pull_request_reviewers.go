@@ -11,6 +11,7 @@ import (
 type PullRequestReviewer struct {
 	Account string                  `json:"account"`
 	State   contracts.ReviewerState `json:"state"`
+	Stale   bool                    `json:"stale,omitempty"`
 }
 
 // PullRequestReviewers is the reviewer snapshot of a pull request at one revision.
@@ -23,6 +24,13 @@ type PullRequestReviewers struct {
 // CurrentFor reports whether the snapshot was read for the given revision.
 func (r PullRequestReviewers) CurrentFor(revision contracts.Revision) bool {
 	return r.Known && r.Revision == revision
+}
+
+// CurrentApproval reports whether a reviewer approved the head of the pull request, an approval on an older commit not counting.
+func (r PullRequestReviewers) CurrentApproval() bool {
+	return slices.ContainsFunc(r.Reviewers, func(reviewer PullRequestReviewer) bool {
+		return reviewer.State == contracts.ReviewerApproved && !reviewer.Stale
+	})
 }
 
 // ChangesRequested reports whether a reviewer asked for changes.

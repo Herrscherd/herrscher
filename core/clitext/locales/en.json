@@ -6850,6 +6850,11 @@
     "other": "{{.Account}} {{.State}}"
   },
   {
+    "id": "cli.session.pr.reviewer_stale",
+    "description": "One reviewer of a pull request whose approval is on an older commit than its head",
+    "other": "{{.Account}} {{.State}} on an older commit, not the head"
+  },
+  {
     "id": "cli.session.pr.reviewers_empty",
     "description": "Message: a pull request has no reviewer yet",
     "other": "pull request #{{.Number}} has no reviewer yet"

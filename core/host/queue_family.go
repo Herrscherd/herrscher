@@ -197,6 +197,11 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 	if err != nil {
 		return err
 	}
+	if err := driver.forgetParked(entry.item.parkID); err != nil {
+		driver.queue.restore(idx, entry)
+		return err
+	}
+	entry.item = entry.item.unparked()
 	moved := entry.item
 	moved.ev.Text = rest
 	if err := target.enqueueAttempt(moved); err != nil {

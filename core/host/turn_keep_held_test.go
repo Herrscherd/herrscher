@@ -256,3 +256,49 @@ func TestPumpRunsRelaunchableKeptTurnBeforeNewerMessage(t *testing.T) {
 		t.Fatal("no turn reached the bridge")
 	}
 }
+
+func relayWithRelaunchedKeptTurn(t *testing.T, store func(*state.State) parkedTurnStore) (*relayFixture, *state.State, string) {
+	t.Helper()
+	st := mentionState(t)
+	fx := newRelayFixtureOver(t, st)
+	fx.lead.gate = &switchGate{}
+	fx.lead.parkStore = store(st)
+	fx.worker.parkStore = st
+	if !fx.lead.park(inputItem("relis"), state.PausedDayCost) {
+		t.Fatal("the refused turn was not kept")
+	}
+	fx.lead.resumeParked()
+	waiting := fx.lead.queue.snapshot()
+	if len(waiting) != 1 || waiting[0].item.parkID == "" {
+		t.Fatalf("parent queue = %v, want the relaunched kept turn", queuedTexts(fx.lead))
+	}
+	return fx, st, waiting[0].id
+}
+
+func TestAKeptTurnMovedToAChildIsNoLongerKeptByItsParent(t *testing.T) {
+	fx, st, messageID := relayWithRelaunchedKeptTurn(t, func(st *state.State) parkedTurnStore { return st })
+	if err := (queueFamily{sessions: fx.table}).moveToChild(t.Context(), fx.lead, messageID, "worker", "relis"); err != nil {
+		t.Fatal(err)
+	}
+	if kept := st.ParkedTurns("lead"); len(kept) != 0 {
+		t.Fatalf("the parent still keeps %v and would run the moved turn again", kept)
+	}
+	moved := fx.worker.queue.snapshot()
+	if len(moved) != 1 || moved[0].item.parkID != "" || moved[0].item.resumed || fx.worker.supersededResume(moved[0].item) {
+		t.Fatalf("child queue = %+v, want one ordinary turn", moved)
+	}
+}
+
+func TestAKeptTurnTheStoreCannotForgetIsNotMovedToAChild(t *testing.T) {
+	fx, _, messageID := relayWithRelaunchedKeptTurn(t, func(st *state.State) parkedTurnStore { return &dropFailingStore{State: st, fail: true} })
+	if err := (queueFamily{sessions: fx.table}).moveToChild(t.Context(), fx.lead, messageID, "worker", "relis"); err == nil {
+		t.Fatal("a turn still kept by its parent was moved")
+	}
+	if moved := queuedTexts(fx.worker); len(moved) != 0 {
+		t.Fatalf("child queue = %v, want nothing", moved)
+	}
+	waiting := fx.lead.queue.snapshot()
+	if len(waiting) != 1 || waiting[0].id != messageID || waiting[0].item.parkID == "" {
+		t.Fatalf("parent queue = %+v, want the kept turn unchanged", waiting)
+	}
+}

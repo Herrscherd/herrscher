@@ -282,16 +282,30 @@ func (d *sessionDriver) discardQueuedKept() {
 }
 
 func (d *sessionDriver) settleParked(item queued) bool {
-	if item.parkID == "" {
-		return true
-	}
-	if _, err := d.parkStore.DropParkedTurn(d.name, item.parkID); err != nil {
+	if err := d.forgetParked(item.parkID); err != nil {
 		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
 		d.holdParked(item.parkID)
 		return false
 	}
-	d.unclaimParked(item.parkID)
 	return true
+}
+
+func (d *sessionDriver) forgetParked(parkID string) error {
+	if parkID == "" {
+		return nil
+	}
+	if _, err := d.parkStore.DropParkedTurn(d.name, parkID); err != nil {
+		return err
+	}
+	d.unclaimParked(parkID)
+	return nil
+}
+
+func (item queued) unparked() queued {
+	item.resumed = false
+	item.parkID = ""
+	item.parkEpoch = 0
+	return item
 }
 
 func (d *sessionDriver) keepRefused(item queued, reason state.PauseReason) (messageKey, bool) {

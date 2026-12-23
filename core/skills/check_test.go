@@ -221,14 +221,14 @@ func TestCheckReportsKeyedSecretInBinaryFileWithoutBlocking(t *testing.T) {
 }
 
 func TestCheckRefusesOversizedBinaryFile(t *testing.T) {
-	report := checkPdfFill(skillFiles(map[string]string{"blob.dat": "\x00" + strings.Repeat("a", maxCheckedFileBytes)}))
+	report := checkPdfFill(skillFiles(map[string]string{"blob.dat": "\x00" + strings.Repeat("a", MaxSkillFileBytes)}))
 	if got := kindsOf(report); !slices.Equal(got, []Kind{Bounded}) {
 		t.Fatalf("findings = %v, want [bounded]", got)
 	}
 }
 
 func TestCheckRefusesOversizedTextFile(t *testing.T) {
-	report := checkPdfFill(skillFiles(map[string]string{"big.txt": strings.Repeat("a", maxCheckedFileBytes+1)}))
+	report := checkPdfFill(skillFiles(map[string]string{"big.txt": strings.Repeat("a", MaxSkillFileBytes+1)}))
 	if got := kindsOf(report); !slices.Equal(got, []Kind{Bounded}) {
 		t.Fatalf("findings = %v, want [bounded]", got)
 	}
@@ -361,8 +361,8 @@ func TestCheckReportsUppercaseLinks(t *testing.T) {
 }
 
 func TestCheckRefusesTooManyFiles(t *testing.T) {
-	extra := make(map[string]string, maxCheckedFiles)
-	for idx := range maxCheckedFiles {
+	extra := make(map[string]string, MaxSkillFiles)
+	for idx := range MaxSkillFiles {
 		extra[fmt.Sprintf("f%03d.txt", idx)] = "x\n"
 	}
 	report := checkPdfFill(skillFiles(extra))
@@ -436,14 +436,14 @@ func TestCheckAcceptsRepoSkills(t *testing.T) {
 }
 
 func TestCheckRefusesTooMuchText(t *testing.T) {
-	chunk := strings.Repeat("a", maxCheckedFileBytes)
+	chunk := strings.Repeat("a", MaxSkillFileBytes)
 	extra := make(map[string]string, 5)
 	for idx := range 5 {
 		extra[fmt.Sprintf("part%d.txt", idx)] = chunk
 	}
 	report := checkPdfFill(skillFiles(extra))
 	if got := kindsOf(report); !slices.Contains(got, Bounded) {
-		t.Fatalf("findings = %v, want a bounded finding for more than %d bytes", got, maxCheckedTotalBytes)
+		t.Fatalf("findings = %v, want a bounded finding for more than %d bytes", got, MaxSkillBytes)
 	}
 }
 

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -154,17 +156,34 @@ func hashFS(src fs.FS, root string) (map[string]string, error) {
 		if err != nil || d.IsDir() {
 			return err
 		}
+		name := rel
+		if root != "." {
+			name = strings.TrimPrefix(rel, root+"/")
+		}
 		payload, err := fs.ReadFile(src, rel)
 		if err != nil {
 			return err
 		}
-		out[strings.TrimPrefix(strings.TrimPrefix(rel, root), "/")] = sum(payload)
+		out[name] = sum(payload)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// TreeDigest returns the sha256 fingerprint of every regular file under root of src, each named relative to root.
+func TreeDigest(src fs.FS, root string) (string, error) {
+	files, err := hashFS(src, root)
+	if err != nil {
+		return "", err
+	}
+	var listing strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		listing.WriteString(name + "\x00" + files[name] + "\n")
+	}
+	return sum([]byte(listing.String())), nil
 }
 
 var errLinked = errors.New("a symbolic link sits in the skill directory")

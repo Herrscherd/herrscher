@@ -120,9 +120,6 @@ func (r Report) Err() error {
 const (
 	skillFile              = "SKILL.md"
 	maxNameLen             = 64
-	maxCheckedFiles        = 256
-	maxCheckedFileBytes    = 1 << 20
-	maxCheckedTotalBytes   = 4 << 20
 	utf16UnitBytes         = 2
 	minSecretLen           = 16
 	minSecretAlternations  = 3
@@ -175,7 +172,7 @@ func (c *checker) walk() {
 			c.sawSkill = true
 		}
 		c.files++
-		if c.files > maxCheckedFiles {
+		if c.files > MaxSkillFiles {
 			c.add(Bounded, name, 1)
 			return fs.SkipAll
 		}
@@ -200,12 +197,12 @@ func (c *checker) checkFile(name string) {
 		c.add(Unreadable, name, 1)
 		return
 	}
-	if len(content) > maxCheckedFileBytes {
+	if len(content) > MaxSkillFileBytes {
 		c.add(Bounded, name, 1)
 		return
 	}
 	c.totalBytes += len(content)
-	if c.totalBytes > maxCheckedTotalBytes {
+	if c.totalBytes > MaxSkillBytes {
 		c.add(Bounded, name, 1)
 		return
 	}
@@ -230,7 +227,7 @@ func readBounded(fsys fs.FS, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	content, readErr := io.ReadAll(io.LimitReader(file, maxCheckedFileBytes+1))
+	content, readErr := io.ReadAll(io.LimitReader(file, MaxSkillFileBytes+1))
 	return content, errors.Join(readErr, file.Close())
 }
 

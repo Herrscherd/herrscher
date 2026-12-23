@@ -225,6 +225,38 @@ The cut is a fallback, not a filter: the engine never removes a skill from the a
 because of the budget, and the full text is always reachable by reading the file.
 The menu and the expansions are part of each turn's context. The switch that turns them off, and the other switches that touch the context, are in [Context tokens](context.md#other-switches-that-touch-the-context).
 
+## Shared skill library: what is stored and where
+
+The skill library is kept in `skill-library/` beside `state.json`, one directory per skill:
+
+```
+skill-library/
+  <name>/
+    skill.json        the record: owner, source and the history of versions
+    versions/
+      <n>/            the content of version n, read-only once written
+        SKILL.md
+        ...
+```
+
+`skill.json` is the only authority on which versions exist. A `versions/<n>/` directory that
+no record lists is an interrupted write: it is ignored and replaced by the next write of that
+version. A record that cannot be read is reported and never overwritten.
+
+Directories are created `0700`. A file keeps mode `0700` when its owner can execute it and
+`0600` otherwise. Content is bounded to 256 files (`skills.MaxSkillFiles`), 1 MiB per file
+(`skills.MaxSkillFileBytes`) and 4 MiB in total (`skills.MaxSkillBytes`), counted on the bytes
+actually read, never on the size a file announces. Symbolic links and non-regular files are
+refused, and `SKILL.md` must sit at the root of the content. Each version carries its author,
+its creation time, the digest of its content, an optional note, and, for a revert, the version
+it restores (`origin`). Versions are never changed: a revert adds a new version, and a revert
+whose stored content no longer matches the digest of its record is refused.
+
+The digest covers the names and bytes of the files, not their modes: a change of the execute
+bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
+plugin skill, but the directories themselves are not protected from another process. Empty
+directories are not kept.
+
 ## Checks on write
 
 `skills.Check` reads one skill as a file tree with `SKILL.md` at its root and returns a
@@ -244,12 +276,12 @@ Refusals, each by a closed genre with its file and line:
   the value of a `password`, `token`, `key` or `api_key` assignment, of the same field in YAML
   or JSON, or of an `Authorization` or `x-api-key` header, when the value looks like a secret:
   at least 16 characters, letters and digits alternating three times or more, no code syntax,
-  and not a run of plain words such as `user_record_lookup_v2` or `/run/secrets/token2`. UTF-16 text, and text whose only
-  control byte is a stray NUL, are read as text. In a binary file only the token forms block.
+  and not a run of plain words such as `user_record_lookup_v2` or `/run/secrets/token2`.
+  UTF-16 text, and text whose only control byte is a stray NUL, are read as text. In a binary
+  file only the token forms block.
   The value is never reported: only the genre, the file and the line.
-- A file that is not a regular file (a symbolic link is never followed), a file over 1 MiB,
-  more than 256 files, more than 4 MiB of content, or a file that cannot be read. These bounds
-  apply to text and binary files alike.
+- A file that is not a regular file (a symbolic link is never followed), a file that cannot be
+  read, or content over the bounds of the library (see above), text and binary files alike.
 
 A value that is a substitution marker gives no finding at all: `$NAME`, `${NAME}`, `{{ ... }}`,
 `$(...)` and `<placeholder>`, quoted or not, so a skill can show `TOKEN=<your-token>`,

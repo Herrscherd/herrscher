@@ -54,8 +54,7 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 		parkID = newRecordToken()
 	}
 	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, Refusal: reason}
-	kept, err := d.parkStore.AddParkedTurn(d.name, turn, maxParkedTurns)
-	d.unclaimParked(parkID)
+	kept, err := d.recordParked(&turn)
 	if err != nil {
 		slog.Error("a refused turn cannot be kept", "session", d.name, "err", err)
 		return false
@@ -68,6 +67,14 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 		d.wakeDayCapRelief()
 	}
 	return true
+}
+
+func (d *sessionDriver) recordParked(turn *state.ParkedTurn) (bool, error) {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	kept, err := d.parkStore.AddParkedTurn(d.name, *turn, maxParkedTurns)
+	delete(d.parkedClaims, turn.ID)
+	return kept, err
 }
 
 func (d *sessionDriver) wakeDayCapRelief() {

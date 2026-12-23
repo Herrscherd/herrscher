@@ -302,3 +302,43 @@ func TestAKeptTurnTheStoreCannotForgetIsNotMovedToAChild(t *testing.T) {
 		t.Fatalf("parent queue = %+v, want the kept turn unchanged", waiting)
 	}
 }
+
+type resumingStore struct {
+	*state.State
+
+	resume  func()
+	resumed chan struct{}
+}
+
+func (s *resumingStore) AddParkedTurn(name string, turn state.ParkedTurn, limit int) (bool, error) {
+	kept, err := s.State.AddParkedTurn(name, turn, limit)
+	go func() {
+		defer close(s.resumed)
+		s.resume()
+	}()
+	select {
+	case <-s.resumed:
+	case <-time.After(50 * time.Millisecond):
+	}
+	return kept, err
+}
+
+func TestACapRaisedWhileATurnIsBeingKeptRelaunchesItOnce(t *testing.T) {
+	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
+	d, _, _ := parkingDriverOn(st, "s1", &switchGate{})
+	store := &resumingStore{State: st, resume: d.resumeParked, resumed: make(chan struct{})}
+	d.parkStore = store
+
+	if !d.park(inputItem("human"), state.PausedCost) {
+		t.Fatal("refused turn not kept")
+	}
+	select {
+	case <-store.resumed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relaunch never finished")
+	}
+	d.resumeParked()
+	if waiting := d.queue.pending(); waiting != 1 {
+		t.Fatalf("the kept turn waits %d times in the queue, want once", waiting)
+	}
+}

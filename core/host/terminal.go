@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -24,6 +25,11 @@ const (
 
 // TerminalRun is the client-side run of a command that only a terminal can execute.
 type TerminalRun = func(context.Context, contracts.Input) (contracts.Result, error)
+
+var (
+	errTerminalRunMissing = localized.NewSentinel(clitext.HostFaultTerminalRunMissing, "terminal command without run")
+	errTerminalRunOrphan  = localized.NewSentinel(clitext.HostFaultTerminalRunOrphan, "run without terminal command")
+)
 
 // TerminalRuns gives the client run of each terminal command, keyed by TerminalKey of its path.
 type TerminalRuns map[string]TerminalRun
@@ -56,12 +62,12 @@ func ValidateTerminalRuns(runs TerminalRuns) error {
 		key := TerminalKey(path...)
 		declared[key] = true
 		if runs[key] == nil {
-			failures = append(failures, fmt.Errorf("terminal command without run: %s", key))
+			failures = append(failures, fmt.Errorf("%w: %s", errTerminalRunMissing, key))
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(runs)) {
 		if !declared[key] {
-			failures = append(failures, fmt.Errorf("run without terminal command: %s", key))
+			failures = append(failures, fmt.Errorf("%w: %s", errTerminalRunOrphan, key))
 		}
 	}
 	return errors.Join(failures...)
@@ -113,7 +119,7 @@ func terminalRunsOf(options Options) TerminalRuns {
 func terminalLeaf(runs TerminalRuns, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
 	run, ok := runs[TerminalKey(path...)]
 	if !ok || run == nil {
-		*failures = append(*failures, fmt.Errorf("terminal command without run: %s", TerminalKey(path...)))
+		*failures = append(*failures, fmt.Errorf("%w: %s", errTerminalRunMissing, TerminalKey(path...)))
 		run = RefuseTerminal(path)
 	}
 	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, run).Help(string(clitext.CommandHelpKey(path)))

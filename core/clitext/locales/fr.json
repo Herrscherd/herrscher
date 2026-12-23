@@ -8170,6 +8170,16 @@
     "other": "canal de proxy inconnu : utilisez command ou events"
   },
   {
+    "id": "cli.host.fault.terminal_run_missing",
+    "description": "Erreur : une commande terminal est déclarée sans exécution côté client",
+    "other": "commande terminal sans exécution"
+  },
+  {
+    "id": "cli.host.fault.terminal_run_orphan",
+    "description": "Erreur : une exécution côté client est donnée pour une commande qu'aucun terminal ne déclare",
+    "other": "exécution sans commande terminal"
+  },
+  {
     "id": "cli.host.fault.proxy_dial_failed",
     "description": "Erreur : le socket du démon d'un canal de proxy existe mais ne peut pas être ouvert",
     "other": "le socket du démon herrscher ne peut pas être ouvert"

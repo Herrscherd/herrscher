@@ -8185,6 +8185,16 @@
     "other": "unknown proxy channel: use command or events"
   },
   {
+    "id": "cli.host.fault.terminal_run_missing",
+    "description": "Error: a terminal command is declared without a client run",
+    "other": "terminal command without run"
+  },
+  {
+    "id": "cli.host.fault.terminal_run_orphan",
+    "description": "Error: a client run is given for a command that no terminal declares",
+    "other": "run without terminal command"
+  },
+  {
     "id": "cli.host.fault.proxy_dial_failed",
     "description": "Error: the daemon socket of a proxy channel exists but cannot be opened",
     "other": "the herrscher daemon socket cannot be opened"

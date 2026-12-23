@@ -241,6 +241,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgWarnSessionResumeToken):          {"Name"},
 		string(msgWarnSessionTurnMarkSet):          {"Name"},
 		string(msgWarnSessionTurnMarkClear):        {"Name"},
+		string(msgWarnSessionReviewFailed):         {"Name"},
 		string(msgWarnSessionProjectPin):           {"Name"},
 		string(msgWarnSessionTranscript):           {"Name"},
 		string(msgWarnSessionAcceptFailed):         {"Name"},

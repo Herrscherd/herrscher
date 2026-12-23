@@ -30,6 +30,8 @@ func (p sessionPRs) commands() ([]contracts.Command, error) {
 			p.resolveLeaf(name),
 			p.commentLineLeaf(name),
 			p.approveLeaf(name),
+			p.reviewLeaf(name),
+			p.verdictLeaf(name),
 			p.requestChangesLeaf(name),
 			p.mergeLeaf(name),
 			p.inboxLeaf(name),

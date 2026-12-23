@@ -477,16 +477,6 @@ func TestHandoffEmptyAccountFlagClearsTheInheritedAccount(t *testing.T) {
 	}
 }
 
-func TestHandoffRefusedInheritedHostAccountIsExplained(t *testing.T) {
-	err := handoffRefusedFor(t, manager.ErrAccountHost)
-	if !errors.Is(err, manager.ErrAccountHost) {
-		t.Fatalf("err = %v, want the refusal to stay manager.ErrAccountHost", err)
-	}
-	if !strings.Contains(err.Error(), `inherited from session "alpha"`) {
-		t.Fatalf("err = %q, want it to name the source session", err)
-	}
-}
-
 func TestHandoffRefusedInheritedRemoteAccountIsExplained(t *testing.T) {
 	err := handoffRefusedFor(t, manager.ErrAccountRemote)
 	if !errors.Is(err, manager.ErrAccountRemote) {

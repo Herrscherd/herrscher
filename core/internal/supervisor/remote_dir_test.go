@@ -13,7 +13,7 @@ import (
 
 func TestRemoteSocketsLiveInTheRemotePrivateDir(t *testing.T) {
 	s := remoteSupervisor(t)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestRemoteRuntimeDirIsResolvedAtEverySessionStart(t *testing.T) {
 		return remoteDirForTest, nil
 	}
 	for _, name := range []string{"s1", "s2"} {
-		if _, err := s.bridgeCommand(context.Background(), state.Session{Name: name, ChannelID: "c", Cmd: "banyan", Host: "build1"}); err != nil {
+		if _, err := s.bridgeCommand(context.Background(), state.Session{Name: name, ChannelID: "c", Cmd: "banyan", Host: "build1", Dir: "/srv/work/" + name}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -50,7 +50,7 @@ func TestALaunchRefusesWhenTheRemoteDirCannotBePrepared(t *testing.T) {
 	s.remoteDirOf = func(context.Context, runner.SSH) (string, error) {
 		return "", runner.ErrRemoteRuntimeDir
 	}
-	_, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
+	_, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/s1"})
 	if !errors.Is(err, runner.ErrRemoteRuntimeDir) {
 		t.Fatalf("bridgeCommand = %v, want the remote runtime dir refusal", err)
 	}

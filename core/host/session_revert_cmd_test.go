@@ -78,7 +78,7 @@ func runSessionRevertWith(t *testing.T, st *state.State, seams revertSeams, path
 	if err != nil {
 		return sessionRevertView{}, err
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, true)
 	if err != nil {
 		t.Fatal(err)
 	}

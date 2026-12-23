@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -50,13 +51,22 @@ func configuredTailnetPort(messages *hostMessages) (int, error) {
 	return cfg.DeviceTailscale.Port, nil
 }
 
-func discoverHosts(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, tailnetPort int, asJSON bool) (string, error) {
+type hostDiscovery struct {
+	report        discovery.Report
+	tailnetProbed bool
+}
+
+func discoverHosts(ctx context.Context, tailnetPort int) hostDiscovery {
 	report := discovery.Discover(ctx, discovery.DefaultSources(sshConfigPath(), tailnetPort))
-	if asJSON {
-		body, err := json.Marshal(report)
-		return string(body), err
-	}
-	return formatDiscovery(replyText(cliMessages, lang()), report, tailnetPort > 0), nil
+	return hostDiscovery{report: report, tailnetProbed: tailnetPort > 0}
+}
+
+func (d hostDiscovery) MarshalJSON() ([]byte, error) {
+	return json.Marshal(d.report)
+}
+
+func (d hostDiscovery) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	return formatDiscovery(replyText(cliMessages, lang), d.report, d.tailnetProbed), nil
 }
 
 func sshConfigPath() string {

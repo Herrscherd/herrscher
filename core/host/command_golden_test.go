@@ -592,19 +592,55 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 	}
 	for _, sub := range route.WorktreeFacades() {
 		for _, argv := range goldenWorktreeArgvs() {
-			flags, err := parseWorktreeFlags(sub, argv)
+			flags, err := goldenWorktreeFlags(sub, argv)
 			lines = append(lines, fmt.Sprintf("worktree-flags\t%s\t%s\t%+v\terr=%s", sub, strings.Join(argv, " "), flags, goldenErrorType(err)))
 		}
 	}
 	for _, argv := range goldenExportArgvs() {
-		request, ok := parseExportFileArgs(argv)
-		lines = append(lines, fmt.Sprintf("export-file\t%s\t%+v\tok=%t", strings.Join(argv, " "), request, ok))
+		input, err := ParseVaultExport(clitext.NewMessages(), argv)
+		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(VaultParamTo), input.Get(VaultParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		claimed := &pluginKindClaimedError{messages: newHostMessages(), Kind: "golden-kind"}
 		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.render(claimed.messages, lang)))
 	}
 	return lines
+}
+
+type goldenWorktreeFlagSet struct {
+	sub          string
+	repo         string
+	name         string
+	instance     string
+	base         string
+	force        bool
+	worktreePath string
+	op           string
+	backend      string
+	token        string
+	manifest     string
+	mcp          bool
+}
+
+func goldenWorktreeFlags(sub string, argv []string) (goldenWorktreeFlagSet, error) {
+	input, err := parseWorktree(clitext.NewMessages(), sub, argv)
+	if err != nil {
+		return goldenWorktreeFlagSet{}, err
+	}
+	return goldenWorktreeFlagSet{
+		sub:          sub,
+		repo:         input.Get(worktreeParamRepo),
+		name:         input.Get(paramName),
+		instance:     input.Get(worktreeParamInstance),
+		base:         input.Get(worktreeParamBase),
+		force:        input.Bool(worktreeParamForce),
+		worktreePath: input.Get(worktreeParamWorktree),
+		op:           input.Get(worktreeParamOp),
+		backend:      input.Get(worktreeParamBackend),
+		token:        input.Get(worktreeParamToken),
+		manifest:     input.Get(worktreeParamManifest),
+		mcp:          input.Bool(worktreeParamMCP),
+	}, nil
 }
 
 func goldenWorktreeArgvs() [][]string {
@@ -619,11 +655,10 @@ func goldenWorktreeArgvs() [][]string {
 
 func goldenExportArgvs() [][]string {
 	return [][]string{
-		{"export", "--to=golden", "--out=/golden/out"},
-		{"export", "--to=golden"},
-		{"export", "--out=/golden/out"},
-		{"export", "--to", "golden", "--out", "/golden/out", "extra"},
-		{"import", "--to=golden", "--out=/golden/out"},
+		{"--to=golden", "--out=/golden/out"},
+		{"--to=golden"},
+		{"--out=/golden/out"},
+		{"--to", "golden", "--out", "/golden/out", "extra"},
 		{},
 	}
 }

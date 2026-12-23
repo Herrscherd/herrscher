@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -33,12 +32,14 @@ func (talker) Menu(context.Context, contracts.Conversation, contracts.MessageID,
 	return nil
 }
 
-func (talker) Commands() []contracts.Cmd {
-	return []contracts.Cmd{mustCmd(contracts.New("channel", "read").Help("fake").Do(
-		func(context.Context, contracts.Input) (contracts.Result, error) {
-			return contracts.DataResult("ok"), nil
-		},
-	))}
+func (talker) Commands() ([]contracts.Command, error) {
+	read, err := contracts.ParseName("read")
+	if err != nil {
+		return nil, err
+	}
+	return []contracts.Command{contracts.Leaf(read, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ok"), nil
+	})}, nil
 }
 
 type operatorTalker struct{ talker }
@@ -54,7 +55,7 @@ func (operatorTalker) WithdrawForOperator(context.Context, contracts.Conversatio
 func TestContributedCommandsSurviveDegrading(t *testing.T) {
 	sets := []host.Deps{{Gateway: talker{}}}
 
-	gws, _, extra, err := bindGateways(testMessages(), sets, i18n.English)
+	gws, _, extra, err := bindGateways(sets)
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}
@@ -70,18 +71,14 @@ func TestContributedCommandsSurviveDegrading(t *testing.T) {
 		t.Fatal("collecting after wrapping is expected to yield nothing")
 	}
 
-	var got []string
-	for _, c := range extra {
-		got = append(got, strings.Join(c.Path, " "))
-	}
-	if len(got) != 1 || got[0] != "fake channel read" {
-		t.Fatalf("the plugin's verb must reach the daemon namespaced under its kind, got %v", got)
+	if len(extra) != 1 || extra[0].Kind != "fake" {
+		t.Fatalf("the plugin's family must reach the daemon named by its kind, got %v", extra)
 	}
 }
 
 func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 	sets := []host.Deps{{Gateway: operatorTalker{}}, {Gateway: talker{}}}
-	gws, _, _, err := bindGateways(testMessages(), sets, i18n.English)
+	gws, _, _, err := bindGateways(sets)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,11 +87,4 @@ func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 			t.Fatalf("gateway %d: OperatorPosterOf after binding = %v, want %v", index, got, want)
 		}
 	}
-}
-
-func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
-	if err != nil {
-		panic(err)
-	}
-	return cmd
 }

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -16,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -36,16 +36,17 @@ var (
 )
 
 type prInboxView struct {
-	Host         string `json:"host"`
-	Session      string `json:"session"`
-	Number       int    `json:"number"`
-	URL          string `json:"url"`
-	Draft        bool   `json:"draft"`
-	Merge        string `json:"merge"`
-	Checks       string `json:"checks"`
-	Author       string `json:"author"`
-	LatestReview string `json:"latestReview"`
-	AwaitsUser   bool   `json:"awaitsUser"`
+	Host         string        `json:"host"`
+	Session      string        `json:"session"`
+	Number       int           `json:"number"`
+	URL          string        `json:"url"`
+	Draft        bool          `json:"draft"`
+	Merge        string        `json:"merge"`
+	Checks       string        `json:"checks"`
+	Author       string        `json:"author"`
+	LatestReview string        `json:"latestReview"`
+	AwaitsUser   bool          `json:"awaitsUser"`
+	Review       *prReviewView `json:"review,omitempty"`
 }
 
 type prFileView struct {
@@ -56,6 +57,9 @@ type prFileView struct {
 }
 
 func awaitsUser(record state.PullRequestRecord, reviewers state.PullRequestReviewers) bool {
+	if reviewHoldsUser(record) {
+		return false
+	}
 	return !record.Draft && record.Merge == contracts.MergeStateClean && (record.Checks == contracts.ChecksPassed || record.Checks == contracts.ChecksNone) && reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && !reviewers.StaleApprovalOnly()
 }
 
@@ -64,7 +68,7 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 	sessions := p.store.SnapshotSessions()
 	for i := range sessions {
 		sess := &sessions[i]
-		record := sess.PullRequestRecord()
+		record := p.recordOf(*sess)
 		if record.Number == 0 || record.State != contracts.PullRequestOpen {
 			continue
 		}
@@ -74,8 +78,7 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 		views = append(views, inboxViewOf(*sess, record))
 	}
 	slices.SortStableFunc(views, compareInbox)
-	b, err := json.Marshal(views)
-	return contracts.DataResult(string(b)), err
+	return cli.JSONText(views), nil
 }
 
 func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView {
@@ -90,6 +93,7 @@ func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView
 		Author:       record.Author,
 		LatestReview: string(record.LatestReview),
 		AwaitsUser:   awaitsUser(record, sess.PullRequestReviewers),
+		Review:       reviewViewOf(record.Review, record.HeadSHA),
 	}
 }
 
@@ -129,8 +133,7 @@ func (p sessionPRs) file(ctx context.Context, input contracts.Input) (contracts.
 	if lineErr := p.checkFileLine(ctx, language, raw, absolute, line, nil); lineErr != nil {
 		return contracts.Result{}, lineErr
 	}
-	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Line: line})
-	return contracts.DataResult(string(b)), err
+	return cli.JSONText(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Line: line}), nil
 }
 
 func (p sessionPRs) fileFailure(language i18n.Language, raw string, err error) error {

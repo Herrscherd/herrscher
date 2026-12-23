@@ -377,11 +377,11 @@ func (e noticedError) Notice() contracts.Notice { return e.notice }
 
 func TestTextRendersANoticeInTheRequestedLanguage(t *testing.T) {
 	res := contracts.NoticeResult(closedNotice())
-	en, err := cli.Text(res, i18n.English)
+	en, err := cli.Render(clitext.NewMessages(), res, nil, false, i18n.English)
 	if err != nil || !strings.Contains(en, "session demo closed") {
 		t.Fatalf("English = %q (%v), want the English notice", en, err)
 	}
-	fr, err := cli.Text(res, i18n.French)
+	fr, err := cli.Render(clitext.NewMessages(), res, nil, false, i18n.French)
 	if err != nil || !strings.Contains(fr, "fermée") || strings.Contains(fr, "closed") {
 		t.Fatalf("French = %q (%v), want the French notice", fr, err)
 	}
@@ -401,9 +401,9 @@ func TestLocalizeRendersANoticeErrorInTheRequestedLanguage(t *testing.T) {
 
 func TestZeroLanguageFallsBackToEnglish(t *testing.T) {
 	res := contracts.NoticeResult(closedNotice())
-	text, err := cli.Text(res, 0)
+	text, err := cli.Render(clitext.NewMessages(), res, nil, false, 0)
 	if err != nil || !strings.Contains(text, "session demo closed") {
-		t.Fatalf("Text with no language = %q (%v), want English", text, err)
+		t.Fatalf("Render with no language = %q (%v), want English", text, err)
 	}
 	out := cli.Localize(clitext.NewMessages(), noticedError{notice: closedNotice()}, 0)
 	if !strings.Contains(out.Error(), "session demo closed") {
@@ -412,11 +412,11 @@ func TestZeroLanguageFallsBackToEnglish(t *testing.T) {
 }
 
 func TestRenderPicksTheErrorOrTheResult(t *testing.T) {
-	text, err := cli.Render(clitext.NewMessages(), contracts.DataResult("ok"), nil, i18n.French)
+	text, err := cli.Render(clitext.NewMessages(), contracts.DataResult("ok"), nil, false, i18n.French)
 	if err != nil || text != "ok" {
 		t.Fatalf("Render of a result = %q (%v), want ok", text, err)
 	}
-	_, err = cli.Render(clitext.NewMessages(), contracts.Result{}, noticedError{notice: closedNotice()}, i18n.French)
+	_, err = cli.Render(clitext.NewMessages(), contracts.Result{}, noticedError{notice: closedNotice()}, false, i18n.French)
 	if err == nil || !strings.Contains(err.Error(), "fermée") {
 		t.Fatalf("Render of a failure = %v, want the French error", err)
 	}
@@ -467,10 +467,7 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 	if err := r.Add(mustCmd(contracts.New("session", "set-account").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Add(mustCmd(contracts.New("chat", "read").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
-		t.Fatal(err)
-	}
-	r.MarkContributed([]string{"chat", "read"})
+	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Access(contracts.ResourceConnection))
 	specs := mustSpecs(t, r, i18n.French)
 	for _, spec := range specs {
 		if !strings.Contains(spec.Help, "profil de compte") {
@@ -483,16 +480,29 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 }
 
 func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
+	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd := leaf("chat", "read")
-	cmd.Help = "chat.help.never_declared"
-	if err := r.Add(cmd); err != nil {
-		t.Fatal(err)
-	}
-	r.MarkContributed([]string{"chat", "read"})
+	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help("chat.help.never_declared").Access(contracts.ResourceConnection))
 	if _, err := r.Specs(i18n.French); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Specs error = %v, want ErrUndeclaredKey for a contributed key", err)
 	}
+}
+
+func mountPluginLeaf(t *testing.T, r *cli.Registry, family string, leafNode contracts.LeafNode) {
+	t.Helper()
+	node := contracts.Family(mustParseName(t, family), contracts.RoleOperator, leafNode)
+	if err := r.Mount(contracts.PluginRoot(), node); err != nil {
+		t.Fatalf("mount %s: %v", family, err)
+	}
+}
+
+func mustParseName(t *testing.T, text string) contracts.Name {
+	t.Helper()
+	name, err := contracts.ParseName(text)
+	if err != nil {
+		t.Fatalf("ParseName(%q): %v", text, err)
+	}
+	return name
 }
 
 func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []contracts.Spec {
@@ -541,5 +551,25 @@ func TestUnderscoreFlagSpellingParsesAsItsHyphenatedParam(t *testing.T) {
 		if in.Get("cost-cap") != "5" || !in.Bool("dry-run") {
 			t.Fatalf("%v: args = %+v", args, in.Args)
 		}
+	}
+}
+
+func TestWantsJSONReadsTheFlagTheParserReads(t *testing.T) {
+	r := build(t, mustCmd(contracts.New("show").Param("text", "", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ok"), nil
+	})))
+	if !r.WantsJSON([]string{"show", "--json"}) {
+		t.Fatal("a bare --json must ask for JSON")
+	}
+	if r.WantsJSON([]string{"show", "--text=--json"}) {
+		t.Fatal("a --json taken as the value of a parameter must not ask for JSON")
+	}
+}
+
+func TestTypedDataWithoutTextIsRefusedAsText(t *testing.T) {
+	type bare struct{ N int }
+	_, err := cli.Render(clitext.NewMessages(), contracts.DataResult(bare{N: 1}), nil, false, i18n.English)
+	if err == nil || !strings.HasPrefix(err.Error(), "cli.data-not-textual") {
+		t.Fatalf("typed data without text in text mode = %v, want the not-textual refusal", err)
 	}
 }

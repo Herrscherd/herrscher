@@ -304,7 +304,7 @@ func TestInterfaceProfilesSweepTheStagingFilesAWriteLeftBehind(t *testing.T) {
 
 func TestUIContributionsSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	hosted := connectorstest.New(t, "alpha").Connector()
-	reg, _, err := buildRegistryWithConnectors(t, i18n.English, io.Discard, []*contracts.Connector{hosted}, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, []*contracts.Connector{hosted}, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -321,7 +321,7 @@ func TestUIContributionsSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	plugin := uiAction(t, "album", connectorVerb...)
 	plugin.Connector = hosted
 	contracts.Default.Register(plugin)
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"ui", "contributions"}))
+	out, err := dispatchText(t.Context(), reg, []string{"ui", "contributions"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,7 +491,7 @@ func TestUICatalogIsBuiltOncePerLanguage(t *testing.T) {
 }
 
 func TestUICatalogVerbAnswersInTheLanguageOfItsCaller(t *testing.T) {
-	reg, _, err := buildRegistryWithConnectors(t, i18n.English, io.Discard, nil, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -499,7 +499,7 @@ func TestUICatalogVerbAnswersInTheLanguageOfItsCaller(t *testing.T) {
 		"en.json": {Data: []byte(`[{"id":"catalogdemo.label","other":"Demo"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"catalogdemo.label","other":"Demonstration"}]`)},
 	}))
-	out, err := cli.Plain(reg.Dispatch(clitext.WithCallerLanguage(t.Context(), "fr"), []string{"ui", "catalog"}))
+	out, err := dispatchText(clitext.WithCallerLanguage(t.Context(), "fr"), reg, []string{"ui", "catalog"})
 	if err != nil {
 		t.Fatal(err)
 	}

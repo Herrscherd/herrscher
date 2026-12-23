@@ -2,12 +2,12 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,16 +16,11 @@ type grantedToday struct {
 }
 
 func approveGrantedRun(hostState *state.State) approveRunner {
-	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(grantedText(hostState, time.Now(), input.JSON))
+	return func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult(grantedToday{Granted: hostState.ApprovalsOn(time.Now())}), nil
 	}
 }
 
-func grantedText(store *state.State, now time.Time, asJSON bool) (string, error) {
-	today := grantedToday{Granted: store.ApprovalsOn(now)}
-	if asJSON {
-		body, err := json.Marshal(today)
-		return string(body), err
-	}
+func (today grantedToday) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
 	return strconv.Itoa(today.Granted), nil
 }

@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -35,7 +36,7 @@ func listedApprovalRows(t *testing.T, listed string) []listedApprovalRow {
 
 func listPendingApprovalsJSON(t *testing.T, approvals *approvalTable, sessions *sessionTable) string {
 	t.Helper()
-	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pendingApprovals(approvals, sessions), true)
+	listed, err := renderApprovalListing(i18n.English, pendingApprovals(approvals, sessions), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	}
 
 	pending := accessPendingEntries(WithLocalOperator(context.Background()), fx.store, sessions, clock)
-	listed, err := listApprovals(clitext.NewMessages(), i18n.English, pending, true)
+	listed, err := renderApprovalListing(i18n.English, pending, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +207,7 @@ func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 	if listed := listPendingApprovalsJSON(t, approvals, sessions); !strings.Contains(listed, `"deadline":"2026-12-21T10:00:00Z"`) {
 		t.Fatalf("approve list --json = %s, want the deadline in UTC with the Z suffix", listed)
 	}
-	listed, err := listApprovals(clitext.NewMessages(), i18n.French, pendingApprovals(approvals, sessions), false)
+	listed, err := renderApprovalListing(i18n.French, pendingApprovals(approvals, sessions), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +223,7 @@ func TestApproveListTextNamesTheDeadlineAndRiskInFrench(t *testing.T) {
 		{ID: "a1", Session: "s1", Tool: "Bash", Subject: "make test", Age: time.Minute, Deadline: deadline, Risk: &high},
 		{ID: "b2", Session: "s2", Tool: "Bash", Subject: "make lint", Age: time.Minute, Deadline: deadline},
 	}
-	listed, err := listApprovals(clitext.NewMessages(), i18n.French, pending, false)
+	listed, err := renderApprovalListing(i18n.French, pending, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,4 +248,8 @@ func TestApproveListNamesEveryRiskLevelApartFromUnknown(t *testing.T) {
 		}
 		seen[text] = risk
 	}
+}
+
+func renderApprovalListing(lang i18n.Language, pending []PendingApproval, asJSON bool) (string, error) {
+	return cli.Render(clitext.NewMessages(), contracts.DataResult(approvalListing(pending)), nil, asJSON, lang)
 }

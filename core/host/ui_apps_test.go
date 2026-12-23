@@ -142,7 +142,7 @@ func uiTestRevision(ctx context.Context, t *testing.T, apps *uiApps, id string) 
 	if err != nil {
 		t.Fatalf("get %s = %v", id, err)
 	}
-	text, err := cli.Plain(result, nil)
+	text, err := renderResult(result, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func uiTestListed(ctx context.Context, t *testing.T, apps *uiApps) []uiAppSummar
 	if err != nil {
 		t.Fatalf("list = %v", err)
 	}
-	text, err := cli.Plain(result, nil)
+	text, err := renderResult(result, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,12 +496,14 @@ func TestUIAppsBindOnlyToVerbsOpenToEveryInterfaceInTheRegistry(t *testing.T) {
 	store := uiTestPeople(t, stateDir)
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	reg := cli.NewRegistry(clitext.NewMessages())
-	for _, cmd := range []contracts.Cmd{mustCmd(contracts.New("album", "count").Reads().Do(noop)), mustCmd(contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop))} {
-		if err := reg.Add(cmd); err != nil {
-			t.Fatal(err)
-		}
+	sessionList := contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop).Reach(contracts.UIReachAll()))
+	if err := reg.Mount(contracts.Native(), sessionList); err != nil {
+		t.Fatal(err)
 	}
-	reg.MarkContributed([]string{"album", "count"})
+	albumCount := contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop).Access(contracts.ResourceConnection))
+	if err := reg.Mount(contracts.PluginRoot(), albumCount); err != nil {
+		t.Fatal(err)
+	}
 	verbs := uiTestVerbsIn(t, reg, stateDir, store, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
 	ctx := uiAppCaller("alex")
 	cases := []struct {

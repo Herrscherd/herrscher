@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -41,7 +42,7 @@ func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, l
 			Param("cron", clitext.CmdParamScheduleAddCron, false).
 			Param("task", clitext.CmdParamScheduleAddTask, true).
 			Param("grace", clitext.CmdParamScheduleAddGrace, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, scheduleListRun(messages, cliMessages, lang, store)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(name("list"), contracts.EffectRead, scheduleListRun(messages, store)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(name("rm"), contracts.EffectWrite, scheduleRmRun(cliMessages, lang, store)).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
 		contracts.Leaf(name("pause"), contracts.EffectWrite, schedulePauseRun(messages, cliMessages, lang, store, true)).Access(scheduleResource).
@@ -177,21 +178,20 @@ func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time
 	return nil
 }
 
-func scheduleListRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
-	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func scheduleListRun(messages *hostMessages, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 		now, err := currentScheduleTime(messages)
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		if input.JSON {
-			return jsonDataResult(store.SnapshotSchedules())
-		}
-		return contracts.DataResult(listSchedules(cliMessages, lang(), store, now)), nil
+		rows := store.SnapshotSchedules()
+		return cli.Rendered(cli.Rows(rows), func(messages *clitext.Messages, lang i18n.Language) (string, error) {
+			return listSchedules(messages, lang, rows, now), nil
+		}), nil
 	}
 }
 
-func listSchedules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, now time.Time) string {
-	rows := st.SnapshotSchedules()
+func listSchedules(cliMessages *clitext.Messages, lang i18n.Language, rows []schedule.Schedule, now time.Time) string {
 	if len(rows) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostScheduleNone, nil)
 	}

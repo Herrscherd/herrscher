@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -137,7 +138,7 @@ func TestMembersListsTheRosterForAMemberOnly(t *testing.T) {
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	text, err := listOrgMembers(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil))
+	text, err := renderedText(listOrgMembers(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,4 +252,11 @@ func TestAMemberOfTheOrganisationHoldsItsConnection(t *testing.T) {
 	if lease.Level != contracts.LevelSend {
 		t.Fatalf("member level = %q, want %q", lease.Level, contracts.LevelSend)
 	}
+}
+
+func renderedText(res contracts.Result, err error) (string, error) {
+	if err != nil {
+		return "", err
+	}
+	return cli.Render(clitext.NewMessages(), res, nil, false, i18n.English)
 }

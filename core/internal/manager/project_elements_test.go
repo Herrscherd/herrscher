@@ -37,15 +37,15 @@ func TestAPrivateRepositoryIsHiddenFromAReadOnlyMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, ok := res.Data().(string)
-	if !ok || strings.Contains(row, "web") || !strings.Contains(row, "api") {
+	row := mustText(t, res)
+	if strings.Contains(row, "web") || !strings.Contains(row, "api") {
 		t.Fatalf("read-only member sees %q, want api only", row)
 	}
 	admin, err := h.projectShowRun(asPrincipal("chat:1"), args("name", "shop"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, isText := admin.Data().(string); !isText || !strings.Contains(got, "web") {
+	if got := mustText(t, admin); !strings.Contains(got, "web") {
 		t.Fatalf("admin sees %q, want web too", got)
 	}
 }
@@ -67,8 +67,8 @@ func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text, isText := res.Data().(string)
-	if !isText || !strings.Contains(text, "lnk_") {
+	text := mustText(t, res)
+	if !strings.Contains(text, "lnk_") {
 		t.Fatalf("reply %q carries no link token", text)
 	}
 	if st.ProjectElementVisibility("shop", state.ElementSession, "lead") != state.VisibilityPublic {
@@ -113,8 +113,8 @@ func TestAPrivateRepositoryIsHiddenFromAReadOnlyMemberInJSONToo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, ok := res.Data().(string)
-	if !ok || strings.Contains(body, "web") || !strings.Contains(body, "api") {
+	body := mustJSON(t, res)
+	if strings.Contains(body, "web") || !strings.Contains(body, "api") {
 		t.Fatalf("read-only member's JSON shows %q, want api only", body)
 	}
 }

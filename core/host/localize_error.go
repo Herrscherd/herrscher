@@ -61,6 +61,7 @@ func externalSentinels() []externalSentinel {
 		{vault.ErrBadRecipient, clitext.HostFaultVaultBadRecipient},
 		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
 		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
+		{errVaultExportOut, clitext.HostFaultVaultExportOut},
 		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
 		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},
 		{vault.ErrKeyAbsent, clitext.HostFaultVaultKeyAbsent},
@@ -142,18 +143,7 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}
 	}
-	if clashText, ok := contributedClashText(messages, resolved, err); ok {
-		return localizedHostError{text: clashText, cause: err}
-	}
 	return localizeResolvedHostError(messages, cliMessages, resolved, err)
-}
-
-func contributedClashText(messages *hostMessages, lang i18n.Language, err error) (string, bool) {
-	clash, found := errors.AsType[*cli.ContributedClashError](err)
-	if !found {
-		return "", false
-	}
-	return messages.text(lang, msgRegistryClash, map[string]any{pathParam: strings.Join(clash.Path, " "), "Existing": strings.Join(clash.Existing, " ")}), true
 }
 
 func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Messages, resolved i18n.Language, err error) error {

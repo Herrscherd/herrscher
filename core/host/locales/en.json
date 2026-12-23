@@ -688,6 +688,11 @@
     "other": "scheduler tick"
   },
   {
+    "id": "plugin.refused",
+    "description": "A plugin whose commands cannot be read or mounted is set aside whole at startup, Name carries the plugin Kind and Reason the cause",
+    "other": "plugin {{.Name}} is set aside, its commands are not mounted: {{.Reason}}"
+  },
+  {
     "id": "plugin.kind_reserved",
     "description": "A plugin Kind equal to a core command family is refused at registry construction, Name carries the Kind",
     "other": "plugin kind {{.Name}} reuses a core command family, so it is refused"
@@ -706,11 +711,6 @@
     "id": "plugin.memory_family_closed",
     "description": "A plugin memory verb outside the families open to plugins is set aside at registration, Path carries the plugin verb and Families the open families",
     "other": "plugin memory verb {{.Path}} is set aside: the memory channel only admits the families {{.Families}}"
-  },
-  {
-    "id": "registry.clash",
-    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
-    "other": "host command {{.Path}} overlaps the contributed command {{.Existing}}, so the host cannot build its command registry"
   },
   {
     "id": "serve.registry",
@@ -911,6 +911,11 @@
     "id": "warn.session_turn_mark_clear",
     "description": "The interrupted turn mark of a session could not be cleared; the next start would announce a turn that was settled",
     "other": "herrscher serve: session \"{{.Name}}\": interrupted turn mark not cleared, the next start will announce it again"
+  },
+  {
+    "id": "warn.session_review_failed",
+    "description": "The agent review of a session could not be marked failed when its reviewer's turn ended; it may keep showing as running",
+    "other": "herrscher serve: session \"{{.Name}}\": agent review not marked failed at the end of its reviewer's turn, it may keep showing as running"
   },
   {
     "id": "warn.session_project_pin",

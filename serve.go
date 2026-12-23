@@ -179,10 +179,11 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 }
 
 type startedGateways struct {
-	gws     []host.Deps
-	closers []contracts.Gateway
-	extra   []contracts.Cmd
-	live    func() []host.Deps
+	gws      []host.Deps
+	closers  []contracts.Gateway
+	families []host.ContributedFamily
+	refusals error
+	live     func() []host.Deps
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
@@ -208,20 +209,18 @@ func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params, cause string) {
 		reportGatewayLine(stderr, renderCausedLine(messages, lang, key, params, cause))
 	})
-	return startedFrom(messages, hub, lang)
+	return startedFrom(hub)
 }
 
-func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Language) (startedGateways, error) {
+func startedFrom(hub *host.GatewayHub) (startedGateways, error) {
 	raw := hubGateways(hub)
-	gws, closers, extra, err := bindGateways(messages, raw, lang)
-	if err != nil {
-		return startedGateways{}, err
-	}
-	return startedGateways{gws: gws, closers: closers, extra: extra, live: liveGateways(hub)}, nil
+	gws, closers, families, refusals := bindGateways(raw)
+	return startedGateways{gws: gws, closers: closers, families: families, refusals: refusals, live: liveGateways(hub)}, nil
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
-	opts.ContributedCommands = started.extra
+	opts.ContributedFamilies = started.families
+	opts.ContributedRefusals = started.refusals
 	opts.LiveGateways = started.live
 	return opts
 }
@@ -250,11 +249,8 @@ func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *host.
 	return host.RunHub(ctx, messages, hostMessages, gws, closers, opts)
 }
 
-func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Language) ([]host.Deps, []contracts.Gateway, []contracts.Cmd, error) {
-	extra, err := host.CollectCommands(sets)
-	if err != nil {
-		return nil, nil, nil, renderCaused(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{})
-	}
+func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, []host.ContributedFamily, error) {
+	families, refusals := host.CollectCommands(sets)
 	gws := make([]host.Deps, 0, len(sets))
 	closers := make([]contracts.Gateway, 0, len(sets))
 	for _, set := range sets {
@@ -262,7 +258,7 @@ func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Langua
 		set.Gateway = contracts.Degrade(set.Gateway)
 		gws = append(gws, set)
 	}
-	return gws, closers, extra, nil
+	return gws, closers, families, refusals
 }
 
 func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (config.Config, language.Languages, error) {
@@ -322,7 +318,7 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
 	res, dispatchErr := reg.Dispatch(ctx, argv)
-	out, err := cli.Render(messages, res, dispatchErr, lang)
+	out, err := cli.Render(messages, res, dispatchErr, reg.WantsJSON(argv), lang)
 	if err != nil {
 		return err
 	}
@@ -336,6 +332,7 @@ const promptTimeout = 30 * time.Minute
 
 type verbDispatcher interface {
 	Dispatch(context.Context, []string) (contracts.Result, error)
+	WantsJSON([]string) bool
 }
 
 func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
@@ -387,7 +384,7 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 		localized := cli.Localize(messages, err, lang)
 		return renderCaused(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
 	}
-	reply, err := cli.Text(res, lang)
+	reply, err := cli.Render(messages, res, nil, dispatcher.WantsJSON(argv), lang)
 	if err != nil {
 		return err
 	}

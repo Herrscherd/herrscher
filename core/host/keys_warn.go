@@ -28,6 +28,7 @@ const (
 	msgWarnSessionReadCursor         messageKey = "warn.session_read_cursor"
 	msgWarnSessionReadEmpty          messageKey = "warn.session_read_empty"
 	msgWarnSessionResumeToken        messageKey = "warn.session_resume_token"
+	msgWarnSessionReviewFailed       messageKey = "warn.session_review_failed"
 	msgWarnSessionSeedTranscript     messageKey = "warn.session_seed_transcript"
 	msgWarnSessionStart              messageKey = "warn.session_start"
 	msgWarnSessionStartRecovered     messageKey = "warn.session_start_recovered"

@@ -6,6 +6,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -42,32 +44,13 @@ type Registry struct {
 	secrets     map[string]map[string]bool
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
-	contributed map[string]bool
 	catalogs    map[string]bool
 }
 
-// MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
-func (r *Registry) MarkContributed(path []string) {
-	if r.contributed == nil {
-		r.contributed = make(map[string]bool)
-	}
-	r.contributed[key(path)] = true
-}
-
-// Contributed reports whether the command at path was marked as contributed by a plugin.
+// Contributed reports whether the command at path is a leaf mounted from a plugin.
 func (r *Registry) Contributed(path []string) bool {
-	return r.contributed[key(path)]
-}
-
-// Overlap returns the registered path that path extends, or that extends path, when one exists.
-func (r *Registry) Overlap(path []string) ([]string, bool) {
-	commands := r.Commands()
-	for index := range commands {
-		if overlapping(commands[index].Path, path) {
-			return commands[index].Path, true
-		}
-	}
-	return nil, false
+	facts, mounted := r.Index().Mounted(path)
+	return mounted && facts.Contributed
 }
 
 func overlapping(a, b []string) bool {
@@ -166,16 +149,51 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 	return &Registry{messages: messages}
 }
 
+// ParseNode resolves args against the family or leaf node, as a registry would, and parses the arguments that follow the
+// longest declared path. It mounts nothing in any registry and touches no state. It returns the resolved path, or the
+// usage error a registry would report for an unknown command.
+func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []string) ([]string, contracts.Input, error) {
+	var tree contracts.Tree
+	if err := tree.Insert(contracts.Native(), node); err != nil {
+		return nil, contracts.Input{}, err
+	}
+	leaf, rest, ok := tree.Lookup(args)
+	if !ok {
+		return nil, contracts.Input{}, usageFailure(messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
+	}
+	facts := leaf.Facts()
+	input, err := NewRegistry(messages).parse(contracts.Cmd{Path: facts.Path, Params: facts.Params}, rest)
+	return facts.Path, input, err
+}
+
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
 // the node, or when a mounted path overlaps a registered command.
 func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
+	return r.MountAll(root, []contracts.TreeNode{node}, nil)
+}
+
+// MountAll mounts every node under root, all or none: the registry is left unchanged when the tree refuses one of them,
+// when a mounted path overlaps a registered command, or when admit refuses a leaf path that the nodes add.
+func (r *Registry) MountAll(root contracts.Root, nodes []contracts.TreeNode, admit func(path []string) error) error {
 	candidate := r.tree
-	if err := candidate.Insert(root, node); err != nil {
-		return err
+	for _, node := range nodes {
+		if err := candidate.Insert(root, node); err != nil {
+			return err
+		}
+	}
+	known := make(map[string]bool)
+	for _, spec := range r.tree.Specs() {
+		known[key(spec.Path)] = true
 	}
 	for _, spec := range candidate.Specs() {
 		if path, overlap := r.registeredOverlap(spec.Path); overlap {
 			return fmt.Errorf("%w %q %q", errMountOverlap, key(spec.Path), key(path))
+		}
+		if known[key(spec.Path)] || admit == nil {
+			continue
+		}
+		if err := admit(spec.Path); err != nil {
+			return err
 		}
 	}
 	r.tree = candidate
@@ -219,7 +237,7 @@ func (r *Registry) SetHelpParams(key clitext.Key, params clitext.Params) {
 
 func key(path []string) string { return strings.Join(path, " ") }
 
-// Add registers a command. It rejects an empty path, a duplicate path, or a path that overlaps a contributed one, whatever the order of registration.
+// Add registers a command. It rejects an empty path, a duplicate path, or a path that overlaps a mounted one.
 func (r *Registry) Add(cmd contracts.Cmd) error {
 	if len(cmd.Path) == 0 {
 		return errEmptyPath
@@ -227,11 +245,6 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 	for index := range r.cmds {
 		if key(r.cmds[index].Path) == key(cmd.Path) {
 			return fmt.Errorf("%w %q", errDuplicateCommand, key(cmd.Path))
-		}
-	}
-	for index := range r.cmds {
-		if r.contributed[key(r.cmds[index].Path)] && overlapping(r.cmds[index].Path, cmd.Path) {
-			return &ContributedClashError{Path: cmd.Path, Existing: r.cmds[index].Path}
 		}
 	}
 	for _, spec := range r.tree.Specs() {
@@ -315,30 +328,57 @@ func (r *Registry) runnerAt(path []string) Runner {
 	}
 }
 
-// Text renders result in lang: its notice when it has one, otherwise its data.
-func Text(result contracts.Result, lang i18n.Language) (string, error) {
-	lang = orEnglish(lang)
-	notice, ok := result.Notice()
-	if ok {
-		return contracts.NewRenderer().Render(lang, notice)
-	}
-	data := result.Data()
-	if data == nil {
-		return "", nil
-	}
-	if text, isText := data.(string); isText {
-		return text, nil
-	}
-	return fmt.Sprint(data), nil
+// TextRenderer is a data value that knows its text form. It receives the messages and the language it needs to translate its own labels.
+type TextRenderer interface {
+	RenderText(messages *clitext.Messages, lang i18n.Language) (string, error)
 }
 
-// Render returns the text of a command outcome in lang: the error rendered in lang when it failed,
-// otherwise the result rendered by Text.
-func Render(messages *clitext.Messages, res contracts.Result, err error, lang i18n.Language) (string, error) {
+var errNotTextual = errors.New("cli.data-not-textual")
+
+const flagJSON = "--json"
+
+// WantsJSON reports whether an argv asks for the JSON form of its result, as the parser reads it: a --json token that
+// a flag takes as its value does not count.
+func (r *Registry) WantsJSON(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
+	}
+	input, err := r.parse(cmd, rest)
+	return err == nil && input.JSON
+}
+
+// Render is the single point that chooses the format of a command outcome.
+func Render(messages *clitext.Messages, res contracts.Result, err error, asJSON bool, lang i18n.Language) (string, error) {
 	if err != nil {
 		return "", Localize(messages, err, lang)
 	}
-	return Text(res, lang)
+	if text, ok := res.Rendered(); ok {
+		return text, nil
+	}
+	lang = orEnglish(lang)
+	if notice, ok := res.Notice(); ok {
+		return contracts.NewRenderer().Render(lang, notice)
+	}
+	return renderData(messages, res.Data(), asJSON, lang)
+}
+
+func renderData(messages *clitext.Messages, data any, asJSON bool, lang i18n.Language) (string, error) {
+	switch value := data.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return value, nil
+	}
+	if asJSON {
+		encoded, err := json.Marshal(data)
+		return string(encoded), err
+	}
+	renderer, ok := data.(TextRenderer)
+	if !ok {
+		return "", fmt.Errorf("%w: %T", errNotTextual, data)
+	}
+	return renderer.RenderText(messages, lang)
 }
 
 func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
@@ -463,6 +503,18 @@ func FlagArg(name, value string) []string {
 	return []string{"--" + name, value}
 }
 
+// BareSwitches writes every bare --name of names as --name=true, so that the token that follows a switch stays a
+// positional instead of becoming its value.
+func BareSwitches(args []string, names ...string) []string {
+	explicit := slices.Clone(args)
+	for index, token := range explicit {
+		if name, ok := strings.CutPrefix(token, "--"); ok && slices.Contains(names, name) {
+			explicit[index] = token + "=true"
+		}
+	}
+	return explicit
+}
+
 func isParam(c contracts.Cmd, name string) (contracts.Param, bool) {
 	for _, param := range c.Params {
 		if param.Name == name {
@@ -495,7 +547,7 @@ func (r *Registry) parseTokens(cmd contracts.Cmd, rest []string) (contracts.Inpu
 	for index := 0; index < len(rest); index++ {
 		tok := rest[index]
 		switch {
-		case tok == "--json":
+		case tok == flagJSON:
 			input.JSON = true
 		case !strings.HasPrefix(tok, "--"):
 			input.Rest = append(input.Rest, tok)
@@ -852,18 +904,7 @@ func renderNoticeText(messages *clitext.Messages, notice contracts.Notice, keptB
 	return text + "\n" + kept, nil
 }
 
-// Handler adapts a text handler to the Result form a command runs.
-func Handler(handle func(context.Context, contracts.Input) (string, error)) func(context.Context, contracts.Input) (contracts.Result, error) {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return Data(handle(ctx, input))
-	}
-}
-
 // Plain renders res or err as the English text a text-only caller expects.
 func Plain(res contracts.Result, err error) (string, error) {
-	messages := clitext.NewMessages()
-	if err != nil {
-		return "", Localize(messages, err, i18n.English)
-	}
-	return Text(res, i18n.English)
+	return Render(clitext.NewMessages(), res, err, false, i18n.English)
 }

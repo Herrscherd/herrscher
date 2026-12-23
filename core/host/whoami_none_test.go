@@ -6,13 +6,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestWhoamiNamesAHumanWithNoAssignmentNone(t *testing.T) {
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	out, err := whoamiDaemonOut(ctx, clitext.NewMessages(), i18n.English, true, nil)
+	out, err := renderWhoami(ctx, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}

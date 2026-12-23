@@ -173,7 +173,7 @@ func (v *connectorVerbs) proposable() bool {
 }
 
 func (v *connectorVerbs) proposedOperation(path []string) (contracts.OperationSpec, bool) {
-	if len(path) != familyVerbWords || path[0] != v.family || !strings.HasPrefix(path[1], proposeVerbPrefix) {
+	if len(path) != familyVerbWords || !strings.HasPrefix(path[1], proposeVerbPrefix) {
 		return contracts.OperationSpec{}, false
 	}
 	spec, ok := v.connector().Operation(strings.TrimPrefix(path[1], proposeVerbPrefix))

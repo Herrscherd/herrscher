@@ -52,10 +52,11 @@ func isToolClass(class authz.ConnectorClass) bool {
 type connectorTree struct {
 	failures []error
 	classes  map[string]authz.ConnectorClass
+	hosted   map[string]bool
 }
 
 func newConnectorTree() *connectorTree {
-	return &connectorTree{classes: make(map[string]authz.ConnectorClass)}
+	return &connectorTree{classes: make(map[string]authz.ConnectorClass), hosted: make(map[string]bool)}
 }
 
 func (t *connectorTree) name(text string) contracts.Name {
@@ -69,28 +70,29 @@ func (t *connectorTree) leaf(verb string, effect contracts.Effect, class authz.C
 		Role(gate.role).Sessions(gate.sessions).Stewards(gate.stewards).Tool(isToolClass(class))
 }
 
-func (v *connectorVerbs) hostLeaf(tree *connectorTree, verb string, effect contracts.Effect, class authz.ConnectorClass, help string, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+func hostLeaf(tree *connectorTree, verb string, effect contracts.Effect, class authz.ConnectorClass, help string, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+	tree.hosted[verb] = true
 	return tree.leaf(verb, effect, class, help, run)
 }
 
 func (v *connectorVerbs) node() (contracts.FamilyNode, error) {
 	tree := newConnectorTree()
 	leaves := []contracts.Command{
-		v.hostLeaf(tree, verbList, contracts.EffectRead, authz.ConnectorRead, clitext.CmdHelpConnectorList, v.list),
-		v.hostLeaf(tree, verbLog, contracts.EffectRead, authz.ConnectorRead, clitext.CmdHelpConnectorLog, v.log).
+		hostLeaf(tree, verbList, contracts.EffectRead, authz.ConnectorRead, clitext.CmdHelpConnectorList, v.list),
+		hostLeaf(tree, verbLog, contracts.EffectRead, authz.ConnectorRead, clitext.CmdHelpConnectorLog, v.log).
 			ValueParam(v.family, clitext.CmdParamConnectorInstance, false).
 			ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
 			ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
 			ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false),
-		v.hostLeaf(tree, verbGrant, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorGrant, v.grant).
+		hostLeaf(tree, verbGrant, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorGrant, v.grant).
 			ValueParam(v.family, clitext.CmdParamConnectorInstance, false).
 			Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
 			Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true),
-		v.hostLeaf(tree, verbRemove, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorRemove, v.remove).
+		hostLeaf(tree, verbRemove, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorRemove, v.remove).
 			ValueParam(v.family, clitext.CmdParamConnectorInstance, false),
 		v.addLeaf(tree),
-		v.hostLeaf(tree, verbUsage, contracts.EffectRead, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorUsage, v.usage),
-		v.hostLeaf(tree, verbPrune, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorPrune, v.prune).
+		hostLeaf(tree, verbUsage, contracts.EffectRead, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorUsage, v.usage),
+		hostLeaf(tree, verbPrune, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorPrune, v.prune).
 			ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
 			Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false),
 	}
@@ -107,6 +109,7 @@ func (v *connectorVerbs) node() (contracts.FamilyNode, error) {
 		return contracts.FamilyNode{}, errors.Join(tree.failures...)
 	}
 	v.classes = tree.classes
+	v.hosted = tree.hosted
 	return contracts.Family(tree.name(v.family), contracts.RoleOperator, leaves...), nil
 }
 
@@ -136,8 +139,8 @@ func (v *connectorVerbs) proposeLeaf(tree *connectorTree, spec contracts.Operati
 
 func (v *connectorVerbs) proposalLeaves(tree *connectorTree) []contracts.Command {
 	return []contracts.Command{
-		v.hostLeaf(tree, verbProposals, contracts.EffectRead, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorProposals, v.listProposals),
-		v.hostLeaf(tree, verbKeep, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorKeep, v.keep).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
-		v.hostLeaf(tree, verbIgnore, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorIgnore, v.ignore).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
+		hostLeaf(tree, verbProposals, contracts.EffectRead, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorProposals, v.listProposals),
+		hostLeaf(tree, verbKeep, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorKeep, v.keep).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
+		hostLeaf(tree, verbIgnore, contracts.EffectAdmin, authz.ConnectorOperatorOnly, clitext.CmdHelpConnectorIgnore, v.ignore).ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false),
 	}
 }

@@ -25,6 +25,7 @@ const (
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
+	CmdParamSessionAdoptSalon             = "cli.help.param.session.adopt-salon.salon"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
 	CmdParamAgentCreateCmd                = "cli.help.param.agent.create.cmd"
 	CmdParamAgentCreateHost               = "cli.help.param.agent.create.host"
@@ -183,6 +184,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,
 		CmdParamSessionFollowLevel:                           nil,
+		CmdParamSessionAdoptSalon:                            nil,
 		CommandHelpKey([]string{sessionWord, "set-account"}): nil,
 		CommandHelpKey([]string{sessionWord, "set-budget"}):  nil,
 		CommandHelpKey([]string{sessionWord, "set-compact"}): nil,

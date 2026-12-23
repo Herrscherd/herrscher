@@ -77,3 +77,31 @@ func TestAMountedLeafRunsUnderTheBoundItsFactsCarry(t *testing.T) {
 		}
 	}
 }
+
+func TestARefusedMountLeavesNoLeafOfItsFamilyMounted(t *testing.T) {
+	reg := NewRegistry(clitext.NewMessages())
+	if err := reg.Add(mustCmd(contracts.New("session", "list").Do(nil))); err != nil {
+		t.Fatal(err)
+	}
+	session, err := contracts.ParseName("session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := contracts.ParseName("list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put, err := contracts.ParseName("put")
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := contracts.Family(session, contracts.RoleOperator,
+		contracts.Leaf(list, contracts.EffectRead, noopHandler),
+		contracts.Leaf(put, contracts.EffectWrite, noopHandler))
+	if err := reg.Mount(contracts.Native(), node); !errors.Is(err, errMountOverlap) {
+		t.Fatalf("Mount = %v, want errMountOverlap", err)
+	}
+	if _, mounted := reg.Index().Mounted([]string{"session", "put"}); mounted {
+		t.Fatal("a refused mount left the non colliding leaf mounted")
+	}
+}

@@ -50,7 +50,7 @@ func backstageVerb(name func(string) contracts.Name, store *state.State, partDir
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(marshalJSON(view))
+		return cli.JSONText(view), nil
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(backstageLimitParam, clitext.CmdParamSessionBackstageLimit, false)

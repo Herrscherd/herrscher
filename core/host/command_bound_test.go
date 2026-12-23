@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -30,7 +29,7 @@ func declaredBounds(t *testing.T) map[string]*int64 {
 		t.Fatal(err)
 	}
 
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"commands", "--json"}))
+	out, err := dispatchText(ctx, reg, []string{"commands", "--json"})
 	if err != nil {
 		t.Fatalf("commands --json: %v", err)
 	}

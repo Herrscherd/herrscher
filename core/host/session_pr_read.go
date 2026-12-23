@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -16,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -78,8 +78,7 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 		views = append(views, inboxViewOf(*sess, record))
 	}
 	slices.SortStableFunc(views, compareInbox)
-	b, err := json.Marshal(views)
-	return contracts.DataResult(string(b)), err
+	return cli.JSONText(views), nil
 }
 
 func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView {
@@ -134,8 +133,7 @@ func (p sessionPRs) file(ctx context.Context, input contracts.Input) (contracts.
 	if lineErr := p.checkFileLine(ctx, language, raw, absolute, line, nil); lineErr != nil {
 		return contracts.Result{}, lineErr
 	}
-	b, err := json.Marshal(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Line: line})
-	return contracts.DataResult(string(b)), err
+	return cli.JSONText(prFileView{Host: hostOfSession(sess), Session: name, Path: relative, Line: line}), nil
 }
 
 func (p sessionPRs) fileFailure(language i18n.Language, raw string, err error) error {

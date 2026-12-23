@@ -24,6 +24,7 @@ import (
 
 type resultDispatcher interface {
 	Dispatch(context.Context, []string) (contracts.Result, error)
+	WantsJSON([]string) bool
 }
 
 type dispatcher interface {

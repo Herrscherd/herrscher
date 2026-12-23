@@ -27,11 +27,12 @@ func commitsRegistry(t *testing.T, st *state.State) *cli.Registry {
 
 func runCommits(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, "commits"}, args...))
+	argv := append([]string{nsSession, "commits"}, args...)
+	res, err := reg.Dispatch(t.Context(), argv)
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, reg.WantsJSON(argv))
 }
 
 func TestSessionCommitsListsTheBranchCommitsAsJSON(t *testing.T) {

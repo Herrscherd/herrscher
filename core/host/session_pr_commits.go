@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -55,10 +56,9 @@ func (p sessionPRs) commits(ctx context.Context, input contracts.Input) (contrac
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(commitsView(page)))
-	}
-	return p.commitsText(target, page)
+	return cli.Rendered(commitsView(page), func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return commitsText(messages, target, page)
+	}), nil
 }
 
 func commitsLimit(raw string) (int, error) {
@@ -73,32 +73,31 @@ func commitsLimit(raw string) (int, error) {
 	return limit, nil
 }
 
-func (p sessionPRs) commitsText(target prTarget, page contracts.Page[contracts.PullRequestCommit]) (contracts.Result, error) {
+func commitsText(messages *clitext.Messages, target prTarget, page contracts.Page[contracts.PullRequestCommit]) (string, error) {
 	if len(page.Items) == 0 {
-		text, err := p.messages.Text(target.language, clitext.SessionPRCommitsEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
-		return cli.Data(text, err)
+		return messages.Text(target.language, clitext.SessionPRCommitsEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
 	}
 	lines := make([]string, 0, len(page.Items)+1)
 	for _, commit := range page.Items {
-		line, err := p.messages.Text(target.language, clitext.SessionPRCommit, clitext.Params{
+		line, err := messages.Text(target.language, clitext.SessionPRCommit, clitext.Params{
 			clitext.ParamSHA:    commit.SHA().String(),
 			clitext.ParamDate:   commitDate(commit.Date()),
 			clitext.ParamAuthor: escapeLine(commit.Author()),
 			clitext.ParamTitle:  escapeLine(commit.Title()),
 		})
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		lines = append(lines, line)
 	}
 	if page.Next != "" {
-		next, err := p.messages.Text(target.language, clitext.SessionPRCommitsNext, clitext.Params{clitext.ParamPage: escapeLine(string(page.Next))})
+		next, err := messages.Text(target.language, clitext.SessionPRCommitsNext, clitext.Params{clitext.ParamPage: escapeLine(string(page.Next))})
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		lines = append(lines, next)
 	}
-	return cli.Data(strings.Join(lines, "\n"), nil)
+	return strings.Join(lines, "\n"), nil
 }
 
 func commitsView(page contracts.Page[contracts.PullRequestCommit]) prCommitsView {

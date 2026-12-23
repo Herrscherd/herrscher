@@ -28,7 +28,7 @@ func historyFixture() []state.TranscriptEntry {
 
 func historyJSON(t *testing.T, h *Handler, args map[string]string) []sessionturns.Turn {
 	t.Helper()
-	out, err := cli.Plain(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
+	out, err := plainJSON(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)
 	}
@@ -42,7 +42,7 @@ func historyJSON(t *testing.T, h *Handler, args map[string]string) []sessionturn
 func TestSessionHistoryGroupsEntriesIntoTurns(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, historyFixture())
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 3 {
 		t.Fatalf("want 3 turns, got %d: %+v", len(turns), turns)
 	}
@@ -61,11 +61,11 @@ func TestSessionHistoryGroupsEntriesIntoTurns(t *testing.T) {
 func TestSessionHistorySinceKeepsTheTurnsAfter(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, historyFixture())
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha", "since": "turn_a"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha", "since": "turn_a"})
 	if len(turns) != 2 || turns[0].TurnID != "turn_b" {
 		t.Fatalf("since turn_a = %+v, want turn_b and turn_c", turns)
 	}
-	if latest := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha", "since": "turn_c"}); len(latest) != 0 {
+	if latest := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha", "since": "turn_c"}); len(latest) != 0 {
 		t.Fatalf("since the last turn = %+v, want nothing", latest)
 	}
 }
@@ -73,7 +73,7 @@ func TestSessionHistorySinceKeepsTheTurnsAfter(t *testing.T) {
 func TestSessionHistoryRefusesAnUnknownSince(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, historyFixture())
-	h := &Handler{partDir: dir}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	_, err := h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha", "since": "turn_zz"}})
 	var invalid *InvalidValueError
 	if !errors.As(err, &invalid) || invalid.Value != "turn_zz" {
@@ -88,7 +88,7 @@ func TestSessionHistoryNumbersTurnsWithoutID(t *testing.T) {
 		{Ts: "t2", Role: "assistant", Text: "b"},
 		{Ts: "t3", Role: "user", Text: "c"},
 	})
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 2 || turns[0].TurnID != "1" || turns[1].TurnID != "2" || turns[0].Reply != "b" {
 		t.Fatalf("turns = %+v", turns)
 	}
@@ -118,7 +118,7 @@ func TestSessionHistoryAttachesALateEntryToItsTurn(t *testing.T) {
 		{Ts: "t3", Role: "assistant", Text: "late", TurnID: "turn_a"},
 		{Ts: "t4", Role: "assistant", Text: "two", TurnID: "turn_b"},
 	})
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 2 || turns[0].Reply != "late" || turns[1].Reply != "two" {
 		t.Fatalf("a late reply must join its own turn: %+v", turns)
 	}
@@ -151,7 +151,7 @@ func TestSessionHistoryOfAnUnknownSession(t *testing.T) {
 func TestSessionHistoryMarksTheTurnsWhoseEndIsRecorded(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, append(historyFixture(), state.TranscriptEntry{Ts: "t6", Role: "user", Text: "running", TurnID: "turn_d"}))
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 4 {
 		t.Fatalf("want 4 turns, got %d", len(turns))
 	}

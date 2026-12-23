@@ -12,12 +12,9 @@ import (
 
 var inviteToken = regexp.MustCompile(`[0-9a-f]{64}`)
 
-func issuedToken(t *testing.T, reply any) string {
+func issuedToken(t *testing.T, res contracts.Result) string {
 	t.Helper()
-	text, ok := reply.(string)
-	if !ok {
-		t.Fatalf("the invitation answered %T, want text", reply)
-	}
+	text := mustText(t, res)
 	token := inviteToken.FindString(text)
 	if token == "" {
 		t.Fatalf("the invitation carries no token: %q", text)
@@ -34,7 +31,7 @@ func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the admin issues an invitation: %v", err)
 	}
-	token := issuedToken(t, res.Data())
+	token := issuedToken(t, res)
 	if _, err := h.projectJoinRun(asPrincipal("chat:3"), contracts.Input{Rest: []string{token}}); err != nil {
 		t.Fatalf("the invited person joins: %v", err)
 	}
@@ -63,7 +60,7 @@ func TestAnAdminRevokesAnInvitationSoItCannotBeJoined(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the admin issues an invitation: %v", err)
 	}
-	token := issuedToken(t, res.Data())
+	token := issuedToken(t, res)
 	if _, err := h.projectInviteRevokeRun(asPrincipal("chat:1"), contracts.Input{Rest: []string{token}}); err != nil {
 		t.Fatalf("the admin revokes the invitation: %v", err)
 	}
@@ -78,7 +75,7 @@ func TestAReadOnlyMemberCannotRevokeAnInvitation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the admin issues an invitation: %v", err)
 	}
-	token := issuedToken(t, res.Data())
+	token := issuedToken(t, res)
 	_, err = h.projectInviteRevokeRun(asPrincipal("chat:2"), contracts.Input{Rest: []string{token}})
 	if !errors.Is(err, state.ErrProjectRole) {
 		t.Fatalf("a read-only member revokes: got %v, want ErrProjectRole", err)

@@ -61,7 +61,7 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		return "", errors.New("vault export replied with no armored text")
 	}

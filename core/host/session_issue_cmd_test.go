@@ -64,11 +64,12 @@ func pullRequestNumbered(t *testing.T, number int) contracts.Issue {
 
 func runIssue(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(WithLocalOperator(t.Context()), append([]string{nsSession, verbIssue}, args...))
+	argv := append([]string{nsSession, verbIssue}, args...)
+	res, err := reg.Dispatch(WithLocalOperator(t.Context()), argv)
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, reg.WantsJSON(argv))
 }
 
 func TestIssueListReadsEveryPageOfTheSessionsRepository(t *testing.T) {

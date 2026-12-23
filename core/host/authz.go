@@ -539,7 +539,7 @@ func (h *hub) admitChat(ctx context.Context, name string) error {
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
-	guest, err := h.admitSpeaker(ctx, "create", name)
+	guest, err := h.admitSpeaker(ctx, verbCreate, name)
 	return guest, h.accessRefused(ctx, name, err)
 }
 

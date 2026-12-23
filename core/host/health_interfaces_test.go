@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health"
 )
@@ -66,11 +67,22 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 		"native verb out of reach": {
-			cmds:   []contracts.Cmd{mustCmd(contracts.New("usage").Reads().Do(uiNoop))},
+			cmds:   mountedCmds(t, contracts.Leaf(mustName(t, "usage"), contracts.EffectRead, uiNoop).Role(contracts.RoleViewer)),
 			plugin: uiBinding(t, "album", "usage"),
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 	}
+}
+
+func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, node := range nodes {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return reg.Commands()
 }
 
 func rejectedInterfaceCheck(t *testing.T, cmds []contracts.Cmd, plugin contracts.Plugin) health.Check {

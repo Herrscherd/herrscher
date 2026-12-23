@@ -46,15 +46,6 @@ func worktreeFacades() []string {
 	return []string{WorktreeSubCreate, WorktreeSubPreExisting, WorktreeSubRemove, WorktreeSubMove, WorktreeSubMaterialize}
 }
 
-// ManageNames lists the command names served by the manage handlers.
-func ManageNames() []string { return manageNames() }
-
-// StartNames lists the command names that start a long-running process.
-func StartNames() []string { return startNames() }
-
-// VerbNames lists the command names served by a registry verb handler, worktree included.
-func VerbNames() []string { return verbNames() }
-
 // WorktreeFacades lists the worktree subcommands served by the facade rather than the registry.
 func WorktreeFacades() []string { return worktreeFacades() }
 

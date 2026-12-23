@@ -33,7 +33,7 @@ Once the settings are written, `setup run` sends each chosen backend CLI one sho
 prompt and waits for its answer. A backend that does not answer is shown with its
 output and the remedy: install the CLI when it is missing, or sign in again with
 `herrscher setup run claude` (or `codex`, `cursor`, `grok`, `antigravity`). The settings stay written and
-`setup` exits with status 1, so a script sees the failure.
+`setup run` exits with status 1, so a script sees the failure.
 
 On a machine with no settings file and no host state yet, a bare `herrscher` in a
 terminal opens `setup run` instead of serving. Without a terminal it prints the

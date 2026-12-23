@@ -1,9 +1,6 @@
 package route
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
 func TestResolve(t *testing.T) {
 	terminal := func(family string) bool { return family == "family-one" || family == "family-two" }
@@ -34,17 +31,17 @@ func TestResolve(t *testing.T) {
 
 func TestEveryNameIsRoutedToItsOwnTarget(t *testing.T) {
 	none := func(string) bool { return false }
-	for _, name := range ManageNames() {
+	for _, name := range manageNames() {
 		if got := Resolve(name, nil, none); got != TargetManage {
 			t.Errorf("manage name %q resolves to %s", name, got)
 		}
 	}
-	for _, name := range StartNames() {
+	for _, name := range startNames() {
 		if got := Resolve(name, nil, none); got != TargetStart {
 			t.Errorf("start name %q resolves to %s", name, got)
 		}
 	}
-	for _, name := range VerbNames() {
+	for _, name := range verbNames() {
 		if got := Resolve(name, nil, none); got != TargetVerb && got != TargetWorktreeFacade {
 			t.Errorf("verb name %q resolves to %s", name, got)
 		}
@@ -53,14 +50,6 @@ func TestEveryNameIsRoutedToItsOwnTarget(t *testing.T) {
 		if got := Resolve("worktree", []string{sub}, none); got != TargetWorktreeFacade {
 			t.Errorf("worktree %q resolves to %s, want the facade", sub, got)
 		}
-	}
-}
-
-func TestNameListsAreCopies(t *testing.T) {
-	names := ManageNames()
-	names[0] = "changed"
-	if !slices.Contains(ManageNames(), "update") {
-		t.Fatal("ManageNames returned the package list, not a copy")
 	}
 }
 

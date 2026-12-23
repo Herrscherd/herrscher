@@ -113,27 +113,11 @@ func TestHelpFlagsKeepTheirCase(t *testing.T) {
 }
 
 func TestRouteNamesAndHandlersMatchBothWays(t *testing.T) {
-	verbs := append(route.VerbNames(), route.StartNames()...)
+	verbs := route.ClientNames()
 	handlers := verbHandlers()
-	for _, name := range verbs {
-		if _, ok := handlers[name]; !ok {
-			t.Errorf("core/route names %q but no handler serves it", name)
-		}
-	}
 	for name := range handlers {
 		if !slices.Contains(verbs, name) {
 			t.Errorf("handler for %q has no name in core/route", name)
-		}
-	}
-	manages := manageHandlers()
-	for _, name := range route.ManageNames() {
-		if _, ok := manages[name]; !ok {
-			t.Errorf("core/route manages %q but no manage handler serves it", name)
-		}
-	}
-	for name := range manages {
-		if !slices.Contains(route.ManageNames(), name) {
-			t.Errorf("manage handler for %q has no name in core/route", name)
 		}
 	}
 }

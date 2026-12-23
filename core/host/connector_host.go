@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/route"
 )
 
 type connectorHost struct {
@@ -189,11 +190,11 @@ func refusedConnectorKey(err error) clitext.Key {
 }
 
 func clientFamilies() []string {
-	return []string{
-		"account", "agent", "bridge", "commands", "condense", "config", "connect", "device",
-		"help", "health", "host", "install", "mcp", "memory", "models", "plugin", "plugin-host", "proxy", "routes",
-		"schedule", "serve", "service", "settings", "setup", "skill", "ui", "update", "usage", "version", "whoami", "worktree",
-	}
+	return slices.Concat(route.ClientNames(), RootTerminalFamilies(), hostMountedFamilies, []string{"help", "version"})
+}
+
+var hostMountedFamilies = []string{
+	"commands", "config", "device", "routes", "schedule", "settings", "skill", "ui",
 }
 
 func (c *connectorHost) probes() []health.Probe {

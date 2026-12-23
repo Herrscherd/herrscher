@@ -16,6 +16,11 @@ const (
 	TargetForwarded
 )
 
+// ClientNames are the first words of the commands the client runs itself, through the tree or outside it.
+func ClientNames() []string {
+	return slices.Concat(manageNames(), startNames(), verbNames())
+}
+
 func manageNames() []string {
 	return []string{"setup", "plugin", "update", "install"}
 }

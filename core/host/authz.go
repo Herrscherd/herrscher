@@ -111,6 +111,9 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if !ok {
 		return admission{}, nil
 	}
+	if namesNoRule(path, input) {
+		return admission{}, errApproveRuleUsesRules
+	}
 	if guardErr := h.guardSession(ctx, principal, path, input, args); guardErr != nil {
 		return admission{}, guardErr
 	}
@@ -239,6 +242,13 @@ func withoutHostHead(text string) string {
 		}
 	}
 	return text
+}
+
+func namesNoRule(path []string, input contracts.Input) bool {
+	if strings.Join(path, " ") != "approve rule" {
+		return false
+	}
+	return noRuleNamed(ruleArgs(input))
 }
 
 func declaresParam(facts contracts.Facts, name string) bool {

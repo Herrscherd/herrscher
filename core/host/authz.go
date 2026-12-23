@@ -70,23 +70,12 @@ func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error)
 	return cli.Render(a.messages, res, err, a.lang())
 }
 
-func sessionArgs() map[string]string {
-	return map[string]string{
-		"session scrollback": paramName,
-		"session who":        paramName,
-		"session log":        paramName,
-		"session history":    paramName,
-		"session context":    paramName,
-		"session accounts":   paramName,
-		"session get-mode":   paramName,
-	}
-}
-
 type admission struct {
 	session  string
 	subject  string
 	how      string
 	restarts bool
+	holder   authz.Holder
 }
 
 const (
@@ -193,20 +182,20 @@ func (h *hub) verdict(ctx context.Context, args []string, holder authz.Holder, p
 
 func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.Request) (admission, error) {
 	if session == "" {
-		return admission{}, nil
+		return admission{holder: holder}, nil
 	}
 	restarts, err := h.admitRestart(session, req.Path)
 	if err != nil {
 		return admission{}, err
 	}
 	if !authz.Writes(req) || !announcedRun(h.reg.Index(), req.Path) {
-		return admission{}, nil
+		return admission{holder: holder}, nil
 	}
 	how := admittedDirect
 	if authz.StewardAct(holder, req) {
 		how = admittedSteward
 	}
-	return admission{session: session, subject: subject, how: how, restarts: restarts}, nil
+	return admission{session: session, subject: subject, how: how, restarts: restarts, holder: holder}, nil
 }
 
 func (h *hub) admitRestart(session string, path []string) (bool, error) {
@@ -296,10 +285,11 @@ func verbSubject(args []string) string {
 }
 
 func sessionParamOf(index cli.CommandIndex, path []string) string {
-	if facts, mounted := index.Mounted(path); mounted {
-		return facts.SessionParam
+	facts, mounted := index.Mounted(path)
+	if !mounted {
+		return ""
 	}
-	return sessionArgs()[strings.Join(path, " ")]
+	return facts.SessionParam
 }
 
 func namedSession(index cli.CommandIndex, path []string, input contracts.Input) string {
@@ -435,7 +425,7 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if err != nil || !answers {
 		return err
 	}
-	if (scope == scopeSession || scope == scopeAlways) && holder != authz.Human(authz.RoleOwner) && holder != authz.Human(authz.RoleOperator) {
+	if (scope == scopeSession || scope == scopeAlways) && !approvalAllowRoleOK(holder) {
 		return h.localized(errScopedAnswerRole)
 	}
 	if h.approvals == nil {
@@ -445,10 +435,10 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if !found {
 		return nil
 	}
-	if approval.RequiresHuman(request, h.reg.Index()) && holder != authz.Human(authz.RoleOwner) {
+	if !approvalAnswerRoleOK(holder, request, h.reg.Index()) {
 		return h.localized(errHumanAnswerRole)
 	}
-	if holder != authz.Human(authz.RoleOwner) && request.Person != "" && personOf(h.st, principal) != request.Person {
+	if !approvalAnswerPersonOK(holder, personOf(h.st, principal), request) {
 		return h.localized(&approvalPersonError{person: request.Person})
 	}
 	return nil
@@ -470,6 +460,32 @@ func (h *hub) answeredApproval(path []string, input contracts.Input) (string, ap
 
 func (h *hub) localized(err error) error {
 	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
+}
+
+type holderKey struct{}
+
+func withCallerHolder(ctx context.Context, holder authz.Holder) context.Context {
+	return context.WithValue(ctx, holderKey{}, holder)
+}
+
+func callerHolder(ctx context.Context) authz.Holder {
+	var holder authz.Holder
+	if stored, ok := ctx.Value(holderKey{}).(authz.Holder); ok {
+		holder = stored
+	}
+	return holder
+}
+
+func listedForCaller(ctx context.Context, store *state.State, verb, session string) bool {
+	principal := principalOf(ctx)
+	if principal.Session != "" && !inSubtreeOf(store, principal.Session, session) {
+		return false
+	}
+	owner := ""
+	if store != nil {
+		owner = store.PersonOfSession(session)
+	}
+	return authz.PersonVisible(callerHolder(ctx), verb, personOf(store, principal), owner)
 }
 
 func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {

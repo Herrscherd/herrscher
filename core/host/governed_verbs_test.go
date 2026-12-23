@@ -69,6 +69,7 @@ func governedReads() []string {
 		"settings describe",
 		"settings get",
 		"setup check",
+		"setup screen",
 		"skill list",
 		"ui apps get",
 		"ui apps list",

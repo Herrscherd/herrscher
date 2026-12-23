@@ -37,7 +37,7 @@ func mountedSessionList(t *testing.T) *Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpSessionList))
+	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler))
 	if err := reg.tree.Insert(contracts.Native(), family); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
@@ -183,7 +183,7 @@ func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Help(clitext.CmdHelpSessionList).Param("name", clitext.CmdParamMCPName, true)
+	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Param("name", clitext.CmdParamMCPName, true)
 	if err := reg.tree.Insert(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatalf("insert: %v", err)
 	}

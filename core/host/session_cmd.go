@@ -54,22 +54,18 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 	if err := errors.Join(failures...); err != nil {
 		return nil, err
 	}
-	{
-		var verbs cli.Declared
-
-		verbs.Add(sessionInfoVerb(store, partDir, sessions, models, folds, branches))
-		verbs.Add(sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}))
-		verbs.Add(sessionScrollbackVerb(store.Log(), partDir, lang))
-		verbs.Add(sessionContextVerb(store, sessions))
-		verbs.Add(sessionAccountsVerb(sessions.messages, cliMessages, lang, store))
-		if err := verbs.AddTo(reg); err != nil {
-			return nil, err
-		}
-	}
 	if err := mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, cliMessages: cliMessages, lang: lang}); err != nil {
 		return nil, err
 	}
-	return lot, nil
+	reads, err := sessionReadCommands(sessionReadSource{
+		store: store, partDir: partDir, sessions: sessions, models: models, folds: folds, branches: branches,
+		overview:    overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen},
+		cliMessages: cliMessages, lang: lang,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return append(lot, reads...), nil
 }
 
 func sessionLeafNames(failures *[]error) func(string) contracts.Name {
@@ -197,38 +193,6 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	})
 }
 
-func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "info").Reads().
-		Help(clitext.CmdHelpSessionInfo).
-		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
-			defer cancel()
-			b, err := json.Marshal(sessionInfos(budgeted, store, partDir, folds, branches, sessions.compaction, modelTermsFor(models)))
-			return contracts.DataResult(string(b)), err
-		})
-}
-
-func sessionOverviewVerb(src overviewSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "overview").Reads().Reach(contracts.UIReachAll()).
-		Help(clitext.CmdHelpSessionOverview).
-		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
-			defer cancel()
-			b, err := json.Marshal(src.overviews(budgeted))
-			return contracts.DataResult(string(b)), err
-		})
-}
-
-func sessionScrollbackVerb(log *slog.Logger, partDir string, lang languageSource) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "scrollback").Reads().
-		Help(clitext.CmdHelpSessionScrollback).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(cliScrollback(log, partDir, in.Get(paramName), clitext.CallerLanguage(ctx, lang)))
-			return contracts.DataResult(string(b)), err
-		})
-}
-
 func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) []contracts.ScrollbackLine {
 	lines := scrollbackOf(log, partDir, name)
 	for idx := range lines {
@@ -313,15 +277,6 @@ func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18
 		return mergedCompactNotice(cliMessages, lang, name, input.Get("instruction")), nil
 	}
 	return "", nil
-}
-
-func sessionContextVerb(store *state.State, sessions *sessionTable) (contracts.Cmd, error) {
-	return contracts.New(nsSession, "context").Reads().
-		Help(clitext.CmdHelpSessionContext).
-		Param(paramName, clitext.CmdParamSessionName, true).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(sizeSessionContext(ctx, store, sessions, in.Get(paramName)))
-		})
 }
 
 func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessionTable, name string) (string, error) {

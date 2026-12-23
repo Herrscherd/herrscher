@@ -142,22 +142,6 @@ func TestRevokeReportsAPrincipalThatHeldNothing(t *testing.T) {
 	}
 }
 
-func TestShowNamesTheRoleAndWhatItRuns(t *testing.T) {
-	reg, _ := roleRegistry(t)
-	if _, err := reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "viewer"}); err != nil {
-		t.Fatal(err)
-	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "show", "--principal", "chat:1"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"viewer", "session list"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("role show %q must mention %q", out, want)
-		}
-	}
-}
-
 func TestRoleGrantHelpListsTheGrantableRolesInEachLanguage(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
@@ -231,6 +215,9 @@ func TestShowRunsThroughTheLocalRegistry(t *testing.T) {
 	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"role", "show", "--principal", "chat:1"}))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(out, "viewer") {
+		t.Fatalf("role show through the local registry %q must name the viewer role", out)
 	}
 	if !strings.Contains(out, "session list") {
 		t.Fatalf("role show through the local registry %q must list what a viewer runs", out)

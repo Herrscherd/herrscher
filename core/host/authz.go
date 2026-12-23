@@ -120,7 +120,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	if principal.Session == "" {
 		path = choiceAnsweredAsMessage(path, input)
 	}
-	verb := verbFacts(h.reg.Index(), h.classOf, path)
+	verb := verbFacts(h.reg.Index(), h.asks, path)
 	verb.Contributed = verb.Contributed || h.isContributedCommand(args)
 	req := authz.RequestOf(verb)
 	req.Principal = principal
@@ -137,10 +137,8 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	return h.verdict(ctx, args, holder, path, input, req)
 }
 
-func verbFacts(index cli.CommandIndex, classOf connectorClassOf, path []string) authz.Verb {
-	verb := index.Verb(path)
-	verb.Connector = classOf(path)
-	return verb
+func verbFacts(index cli.CommandIndex, asks askPluginWrites, path []string) authz.Verb {
+	return withPluginWrites(index.Verb(path), asks)
 }
 
 func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, args []string) error {
@@ -522,7 +520,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	req := authz.RequestOf(verbFacts(h.reg.Index(), h.classOf, []string{nsSession, "watch"}))
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.asks, []string{nsSession, "watch"}))
 	req.Principal = principal
 	allowed, _ := authz.Decide(req, holder)
 	return allowed

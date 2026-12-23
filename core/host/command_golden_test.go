@@ -150,7 +150,7 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := classedVerbs(reg.Index(), deps.classOf)
+	verbs := pluginVerbs(reg.Index(), deps.asks)
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
@@ -319,10 +319,8 @@ func goldenProbeShape(reg *cli.Registry, path []string, name string) (bool, stri
 }
 
 type dispatchProbe struct {
-	ran         bool
-	restarter   bool
-	forker      bool
-	seedRuntime bool
+	ran       bool
+	restarter bool
 }
 
 func (p *dispatchProbe) install(reg *cli.Registry) {
@@ -330,8 +328,6 @@ func (p *dispatchProbe) install(reg *cli.Registry) {
 		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			p.ran = true
 			_, p.restarter = restarterFrom(ctx)
-			_, p.forker = forkerFrom(ctx)
-			p.seedRuntime = ctx.Value(oneShotSeedRuntimeKey{}) != nil
 			return contracts.DataResult("golden"), nil
 		}
 	})
@@ -348,8 +344,8 @@ func goldenDispatchLines(t *testing.T, reg *cli.Registry, keys []string, paths m
 	for _, key := range keys {
 		*probe = dispatchProbe{}
 		_, err := h.Dispatch(ctx, paths[key])
-		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\tforker=%t\tseed_runtime=%t\terr=%s",
-			key, probe.ran, probe.restarter, probe.forker, probe.seedRuntime, goldenErrorType(err)))
+		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\terr=%s",
+			key, probe.ran, probe.restarter, goldenErrorType(err)))
 		*probe = dispatchProbe{}
 		bogus := append(slices.Clone(paths[key]), "--golden-unknown-flag")
 		_, err = h.Dispatch(ctx, bogus)
@@ -477,7 +473,6 @@ func goldenTerminalFamilies() []string {
 
 func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	routing := commandRouteOf(reg.Index(), path, false)
-	seedLocal := len(path) > 1 && forwardedLocally()[path[1]]
 	owned := "-"
 	for _, prefix := range daemonOwned() {
 		if len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix) {
@@ -489,8 +484,8 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
-		key, seedLocal, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
+	return fmt.Sprintf("daemon\t%s\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
 }
 

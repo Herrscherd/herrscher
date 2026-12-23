@@ -180,7 +180,7 @@ func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) cont
 		ctx, cancel := context.WithTimeout(ctx, handoffLimit)
 		defer cancel()
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(handoffLimit).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(handoffLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
 		Param(paramTo, clitext.CmdParamSessionHandoffTo, false).
 		Param("project", clitext.CmdParamSessionHandoffProject, false).

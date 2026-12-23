@@ -15,7 +15,7 @@ import (
 )
 
 const specsJSON = `[
- {"path":["session","list"],"help":"List the sessions."},
+ {"path":["session","list"],"help":"List the sessions.","tool":true},
  {"path":["schedule","add"],"help":"Add a schedule.","params":[
   {"name":"name","help":"Schedule name","required":true,"value":true},
   {"name":"task","help":"Task","required":true,"value":true},

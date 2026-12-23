@@ -187,6 +187,19 @@ func TestRecordPullRequestKeepsTheAgentReviewAcrossAReload(t *testing.T) {
 	}
 }
 
+func TestRecordPullRequestDropsAStoredAgentReviewOfAnotherPullRequest(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	stale := &AgentReview{PullRequest: 7, Session: "rev", Commit: "aaa", State: AgentReviewRunning}
+	must(t, s.AddSessionInSlot(Session{Name: "main", AgentReview: stale}, nil))
+	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 8, State: contracts.PullRequestOpen, HeadSHA: "ccc"}))
+
+	sess, _ := s.FindSession("main")
+	if sess.AgentReview != nil {
+		t.Fatalf("stored review after recording another pull request = %+v, want none", sess.AgentReview)
+	}
+}
+
 func TestFinishAgentReviewRefusesAReviewerOfAnotherIncarnation(t *testing.T) {
 	s, _ := reviewSetup(t)
 	must(t, s.SetAgentReview("main", runningReview(s)))

@@ -351,6 +351,12 @@ func TestTwoSimultaneousReviewRequestsDelegateOnce(t *testing.T) {
 		}()
 	}
 	<-coord.entered
+	select {
+	case <-coord.entered:
+		close(coord.release)
+		t.Fatal("a second review was delegated while the first was still starting")
+	case <-time.After(200 * time.Millisecond):
+	}
 	close(coord.release)
 	first, second := <-results, <-results
 	if n := coord.calls.Load(); n != 1 {

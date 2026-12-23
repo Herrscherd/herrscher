@@ -38,6 +38,8 @@ func (f *resumeHosts) Ready(context.Context, string) (*state.HostSlot, error) {
 	return nil, errResumeReady
 }
 
+func (f *resumeHosts) CheckAccount(context.Context, string, string, string) error { return nil }
+
 func (f *resumeHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
 	return f.Ready(ctx, name)
 }
@@ -56,6 +58,8 @@ func (stallHosts) Ready(ctx context.Context, _ string) (*state.HostSlot, error) 
 		return nil, errResumeWaitedOut
 	}
 }
+
+func (s stallHosts) CheckAccount(context.Context, string, string, string) error { return nil }
 
 func (s stallHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
 	return s.Ready(ctx, name)

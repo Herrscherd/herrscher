@@ -40,10 +40,10 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd := mustCmd(contracts.New(path...).Param("name", "", true).Do(run))
-	if err := r.Add(cmd); err != nil {
-		t.Fatal(err)
+	if len(path) != 2 {
+		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
 	}
+	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdHelpHealthDeep))
 	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, noPluginWrites)
 	h.runtime = isolatedRuntimeDir(t)
 	return h
@@ -56,19 +56,16 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
 	r := cli.NewRegistry(clitext.NewMessages())
-	slow := mustCmd(contracts.New("plug", "read").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	slow := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		close(entered)
 		<-release
 		return contracts.DataResult("slow"), nil
-	}))
-	quick := mustCmd(contracts.New("session", "list").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	}).Help(clitext.CmdHelpHealthDeep)
+	quick := contracts.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("quick"), nil
-	}))
-	for _, c := range []contracts.Cmd{slow, quick} {
-		if err := r.Add(c); err != nil {
-			t.Fatal(err)
-		}
-	}
+	}).Help(clitext.CmdHelpHealthDeep)
+	mountTestFamily(t, r, "plug", slow)
+	mountTestFamily(t, r, "session", quick)
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
 		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, noPluginWrites)
 	h.runtime = isolatedRuntimeDir(t)

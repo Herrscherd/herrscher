@@ -3,6 +3,7 @@ package supervisor
 import (
 	"bufio"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -74,7 +75,7 @@ func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := remoteSupervisor(t)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
+	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 func TestTwoSessionsOnOneHostGetDistinctCommandSockets(t *testing.T) {
 	s := remoteSupervisor(t)
 	for _, name := range []string{"s1", "s2"} {
-		cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: name, ChannelID: "c", Cmd: "banyan", Host: "build1"})
+		cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: name, ChannelID: "c", Cmd: "banyan", Host: "build1", Dir: "/srv/work/" + name})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,6 +135,18 @@ func TestTwoSessionsOnOneHostGetDistinctCommandSockets(t *testing.T) {
 	}
 	if control.RemoteCommandSocketPath(remoteDirForTest, "inst", "s1") == control.RemoteCommandSocketPath(remoteDirForTest, "inst", "s2") {
 		t.Fatal("two sessions share one remote command socket path")
+	}
+}
+
+func TestARemoteSessionWithoutARunDirRefusesBeforeSSH(t *testing.T) {
+	s := remoteSupervisor(t)
+	s.remoteDirOf = func(context.Context, runner.SSH) (string, error) {
+		t.Fatal("the remote runtime dir was probed, so ssh would run")
+		return "", nil
+	}
+	_, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
+	if !errors.Is(err, ErrNoRemoteRunDir) {
+		t.Fatalf("err = %v, want ErrNoRemoteRunDir", err)
 	}
 }
 

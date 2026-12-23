@@ -32,6 +32,8 @@ func (f *projectGate) Ready(context.Context, string) (*state.HostSlot, error) {
 	return nil, errReadyCalled
 }
 
+func (f *projectGate) CheckAccount(context.Context, string, string, string) error { return nil }
+
 func (f *projectGate) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
 	return f.Ready(ctx, name)
 }

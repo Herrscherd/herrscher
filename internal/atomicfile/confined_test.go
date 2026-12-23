@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWriteInStaysInsideItsRoot(t *testing.T) {
@@ -88,4 +89,31 @@ func openTestRoot(t *testing.T, dir string) *os.Root {
 		}
 	})
 	return root
+}
+
+func TestWriteInNestedNameStagesBesideItsTarget(t *testing.T) {
+	dir := t.TempDir()
+	root := openTestRoot(t, dir)
+	if err := os.Mkdir(filepath.Join(dir, "versions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(dir, "versions", ".SKILL.md.4242520")
+	if err := os.WriteFile(stale, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteIn(root, "versions/SKILL.md", []byte("new\n"), 0o600); err != nil {
+		t.Fatalf("WriteIn nested: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "versions", "SKILL.md"))
+	if err != nil || string(raw) != "new\n" {
+		t.Fatalf("content = %q, %v; want new", raw, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(dir, "versions"))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries = %v, %v; want only SKILL.md", entries, err)
+	}
 }

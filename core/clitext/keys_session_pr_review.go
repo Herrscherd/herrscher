@@ -5,8 +5,10 @@ const (
 	CmdParamSessionPRReviewAgent = "cli.help.param.session.pr.review_agent"
 	// CmdParamSessionPRVerdict is the help key of the --verdict parameter of session pr verdict.
 	CmdParamSessionPRVerdict = "cli.help.param.session.pr.verdict"
+	// CmdParamSessionPRSummary is the help key of the --summary parameter of session pr verdict.
 	CmdParamSessionPRSummary = "cli.help.param.session.pr.summary"
-	CmdParamSessionPRHead    = "cli.help.param.session.pr.head"
+	// CmdParamSessionPRHead is the help key of the --head parameter of session pr verdict.
+	CmdParamSessionPRHead = "cli.help.param.session.pr.head"
 
 	SessionPRReviewStarted        = "cli.session.pr.review_started"
 	SessionPRReviewEnded          = "cli.session.pr.review_ended"

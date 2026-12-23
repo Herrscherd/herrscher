@@ -28,6 +28,7 @@ const (
 	StateFaultProjectNotMember       = "cli.state.err.project_not_member"
 	StateFaultProjectRole            = "cli.state.err.project_role"
 	StateFaultPullRequestMismatch    = "cli.state.err.pull_request_mismatch"
+	StateFaultSalonInUse             = "cli.state.err.salon_in_use"
 	StateFaultPullRequestOpening     = "cli.state.err.pull_request_opening"
 	StateFaultPullRequestRecorded    = "cli.state.err.pull_request_recorded"
 	StateFaultRepoNotListed          = "cli.state.err.repo_not_listed"
@@ -74,6 +75,7 @@ func stateErrKeys() map[Key][]string {
 		StateFaultProjectNotMember:       nil,
 		StateFaultProjectRole:            nil,
 		StateFaultPullRequestMismatch:    nil,
+		StateFaultSalonInUse:             nil,
 		StateFaultPullRequestOpening:     nil,
 		StateFaultPullRequestRecorded:    nil,
 		StateFaultRepoNotListed:          nil,

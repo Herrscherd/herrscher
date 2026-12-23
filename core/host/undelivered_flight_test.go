@@ -121,10 +121,10 @@ func TestABusyGatewayDoesNotDelayAHealthyOneOutsideTheStop(t *testing.T) {
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
-	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked})
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked}, 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
-	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy})
+	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy}, 1)
 	go driver.flushUndelivered(t.Context())
 	awaitWithin(t, func() bool { return len(healthy.undeliveredCounts()) == 1 })
 	if got := healthy.undeliveredCounts(); !slices.Equal(got, []int{1}) {
@@ -137,10 +137,10 @@ func TestABusyGatewayDoesNotDelayAHealthyOneAtTheStop(t *testing.T) {
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
-	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked})
+	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked}, 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
-	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy})
+	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy}, 1)
 
 	returned := make(chan struct{})
 	go func() {

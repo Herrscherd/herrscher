@@ -39,11 +39,7 @@ func sessionLogOfInterruptedTurn(t *testing.T, lang i18n.Language) string {
 	if err != nil {
 		t.Fatalf("session log: %v", err)
 	}
-	got, ok := res.Data().(string)
-	if !ok {
-		t.Fatalf("session log data = %T, want a string", res.Data())
-	}
-	return got
+	return mustText(t, res)
 }
 
 func interruptionTextIn(t *testing.T, lang i18n.Language) string {

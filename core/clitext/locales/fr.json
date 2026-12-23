@@ -4743,6 +4743,11 @@
     "other": "Garder les faits de la forge cinq minutes entre deux relevés, pour qu'une surveillance ne consomme la limite de la forge qu'une fois"
   },
   {
+    "id": "cli.help.cmd.health.quiet",
+    "description": "Help of the --quiet flag of health",
+    "other": "N'afficher rien, seulement le code de sortie"
+  },
+  {
     "id": "cli.health.summary.down",
     "description": "Health summary segment, the count of the checks in the state",
     "one": "{{.Count}} panne",
@@ -9928,6 +9933,11 @@
     "other": "écrire chaque entrée, valeurs comprises, chiffrée pour un destinataire post-quantique ; --out écrit un fichier au lieu de la sortie standard"
   },
   {
+    "id": "cli.help.param.vault.out",
+    "description": "Help of the parameter out of vault export",
+    "other": "le fichier de cette machine qui reçoit l'export armuré, jamais par-dessus un fichier existant"
+  },
+  {
     "id": "cli.help.param.vault.to",
     "description": "Aide du paramètre to de vault export",
     "other": "le destinataire post-quantique, une clé age1pq1 produite par age-keygen -pq"
@@ -10552,6 +10562,11 @@
     "id": "cli.host.fault.vault_export_write",
     "description": "Erreur du coffre : export non écrit",
     "other": "l'export du coffre n'a pas pu être chiffré ou écrit"
+  },
+  {
+    "id": "cli.host.fault.vault_export_out",
+    "description": "Vault error: export --out refused by the daemon",
+    "other": "l'export est écrit par le client ; le démon n'écrit pas de fichier pour vault export --out"
   },
   {
     "id": "cli.host.fault.vault_export_exists",

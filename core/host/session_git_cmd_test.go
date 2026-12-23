@@ -58,7 +58,7 @@ func runSessionGitRaw(t *testing.T, st *state.State) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, err := cli.Plain(res, nil)
+	out, err := renderResult(res, true)
 	if err != nil {
 		t.Fatal(err)
 	}

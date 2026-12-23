@@ -97,7 +97,7 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("set-budget: %v", err)
 	}
-	got, ok := result.Data().(string)
+	got, ok := renderedOK(result, false)
 	if !ok || !strings.Contains(got, "budget mis à jour") {
 		t.Fatalf("set-budget reply = %q, want it rendered in the operator language (French)", got)
 	}

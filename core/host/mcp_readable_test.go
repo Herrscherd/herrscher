@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
@@ -24,7 +25,7 @@ func TestMCPWeightNamesDisabledAndUnusedServersWithTheirOwnCause(t *testing.T) {
 	)
 	useFor(t, store, "withheld", "used", "off")
 	agents := singleAgent{name: "withheld", home: t.TempDir()}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "withheld", asJSON: true})
+	out, err := mcpWeightOut(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "withheld"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestMCPListEntriesExposeTheDefaultUseOfEachServer(t *testing.T) {
 	if err := store.SetMCPDefaultUse("shared", true); err != nil {
 		t.Fatal(err)
 	}
-	entries := mcpRegistry{store: store}.listEntries()
+	entries := mcpListEntries(store.MCPListingSnapshot())
 	got := make(map[string]bool, len(entries))
 	for _, entry := range entries {
 		got[entry.Name] = entry.DefaultUse

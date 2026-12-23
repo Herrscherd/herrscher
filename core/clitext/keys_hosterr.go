@@ -55,6 +55,7 @@ const (
 	HostFaultVaultExportTooLarge          = "cli.host.fault.vault_export_too_large"
 	HostFaultVaultExportWrite             = "cli.host.fault.vault_export_write"
 	HostFaultVaultExportExists            = "cli.host.fault.vault_export_exists"
+	HostFaultVaultExportOut               = "cli.host.fault.vault_export_out"
 	HostFaultCheckpointNumber             = "cli.host.fault.checkpoint_number"
 	HostFaultNotCheckpointable            = "cli.host.fault.not_checkpointable"
 	HostFaultForkNoWorktree               = "cli.host.fault.fork_no_worktree"
@@ -251,6 +252,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultVaultExportTooLarge:          nil,
 		HostFaultVaultExportWrite:             nil,
 		HostFaultVaultExportExists:            nil,
+		HostFaultVaultExportOut:               nil,
 		HostFaultCheckpointNumber:             nil,
 		HostFaultNotCheckpointable:            nil,
 		HostFaultForkNoWorktree:               nil,

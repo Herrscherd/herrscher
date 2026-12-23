@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -41,7 +40,7 @@ func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "rule", "ask Bash(git push*)"}); err != nil {
 		t.Fatalf("approve rule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "--json"}))
+	out, err := dispatchText(context.Background(), reg, []string{"approve", "rules", "--json"})
 	if err != nil {
 		t.Fatalf("approve rules --json: %v", err)
 	}
@@ -83,7 +82,7 @@ func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "--json"}))
+	out, err := dispatchText(context.Background(), reg, []string{"approve", "rules", "--json"})
 	if err != nil {
 		t.Fatalf("approve rules --json: %v", err)
 	}

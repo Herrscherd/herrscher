@@ -27,7 +27,7 @@ func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 	var out string
 	var err error
 	go func() {
-		out, err = cli.Plain(h.Dispatch(WithLocalOperator(context.Background()), []string{"session", "seed"}))
+		out, err = dispatchText(WithLocalOperator(context.Background()), h, []string{"session", "seed"})
 		close(done)
 	}()
 

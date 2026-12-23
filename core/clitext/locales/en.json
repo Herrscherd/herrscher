@@ -4743,6 +4743,11 @@
     "other": "Keep the forge facts for five minutes between checks, so a watch spends the forge rate limit once"
   },
   {
+    "id": "cli.help.cmd.health.quiet",
+    "description": "Help of the --quiet flag of health",
+    "other": "Print nothing and only set the exit code"
+  },
+  {
     "id": "cli.health.summary.down",
     "description": "Health summary segment, the count of the checks in the state",
     "one": "{{.Count}} down",
@@ -9943,6 +9948,11 @@
     "other": "write every entry, values included, encrypted to a post-quantum recipient; --out writes a file instead of standard output"
   },
   {
+    "id": "cli.help.param.vault.out",
+    "description": "Help of the parameter out of vault export",
+    "other": "the file on this machine that receives the armored export, never over an existing file"
+  },
+  {
     "id": "cli.help.param.vault.to",
     "description": "Help of the parameter to of vault export",
     "other": "the post-quantum recipient, an age1pq1 key made by age-keygen -pq"
@@ -10567,6 +10577,11 @@
     "id": "cli.host.fault.vault_export_write",
     "description": "Vault error: export could not be written",
     "other": "vault export could not be written"
+  },
+  {
+    "id": "cli.host.fault.vault_export_out",
+    "description": "Vault error: export --out refused by the daemon",
+    "other": "the export file is written by the client; the daemon does not write files for vault export --out"
   },
   {
     "id": "cli.host.fault.vault_export_exists",

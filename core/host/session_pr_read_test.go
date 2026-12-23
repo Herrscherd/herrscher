@@ -93,7 +93,7 @@ func TestPRInboxHidesAnotherPersonsSessionsFromAMember(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestPRInboxShowsEverySessionToTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	for _, session := range []string{"alpha", "beta"} {
 		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: time.Now(), deadline: time.Now().Add(time.Hour)}
 	}
-	list := approveListRun(newHostMessages().cliMessages, englishLanguage(), st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveListRun(st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
 		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)
@@ -152,7 +152,7 @@ func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context
 	if err != nil {
 		t.Fatalf("approve list: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
@@ -220,7 +220,7 @@ func TestPRInboxHidesSessionsOutsideTheCallersLineage(t *testing.T) {
 		t.Fatalf("inbox: %v", err)
 	}
 	var rows []inboxRow
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}

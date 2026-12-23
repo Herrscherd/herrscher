@@ -2,12 +2,13 @@ package manager
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
@@ -32,19 +33,16 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 		}
 		turns = after
 	}
-	if input.JSON {
-		if turns == nil {
-			turns = []sessionturns.Turn{}
-		}
-		payload, err := json.Marshal(turns)
-		return contracts.DataResult(string(payload)), err
+	if turns == nil {
+		turns = []sessionturns.Turn{}
 	}
 	lang := clitext.CallerLanguage(ctx, h.currentLanguage)
 	if len(turns) == 0 {
-		return contracts.DataResult(h.textIn(lang, clitext.SessionHistoryEmpty, nil)), nil
+		return cli.Rendered(turns, func(*clitext.Messages, i18n.Language) (string, error) {
+			return h.textIn(lang, clitext.SessionHistoryEmpty, nil), nil
+		}), nil
 	}
-	rendered, err := h.renderHistory(turns, lang)
-	return contracts.DataResult(rendered), err
+	return cli.Rendered(turns, func(*clitext.Messages, i18n.Language) (string, error) { return h.renderHistory(turns, lang) }), nil
 }
 
 func (h *Handler) hasHistory(name string) bool {

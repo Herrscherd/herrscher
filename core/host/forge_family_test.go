@@ -58,11 +58,12 @@ func forgeRegistry(t *testing.T, st *state.State, client contracts.Forge) *cli.R
 
 func runForge(t *testing.T, reg *cli.Registry, verb string, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(WithLocalOperator(t.Context()), append([]string{nsForge, verb}, args...))
+	argv := append([]string{nsForge, verb}, args...)
+	res, err := reg.Dispatch(WithLocalOperator(t.Context()), argv)
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, reg.WantsJSON(argv))
 }
 
 func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *testing.T) {

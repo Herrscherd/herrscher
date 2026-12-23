@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -42,7 +43,8 @@ func orgUsageFixture(t *testing.T) (*state.State, *usageSource) {
 
 func orgUsageRun(t *testing.T, store *state.State, source *usageSource, person string, args map[string]string) (string, error) {
 	t.Helper()
-	return orgUsage(principalCtx(t, person), newHostMessages(), clitext.NewMessages(), i18n.English, store, source, orgTestInput([]string{orgTestName}, args))
+	res, err := orgUsage(principalCtx(t, person), newHostMessages(), clitext.NewMessages(), i18n.English, store, source, orgTestInput([]string{orgTestName}, args))
+	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }
 
 func TestOrgUsageAnAdministratorSeesEachConnectionAndMember(t *testing.T) {

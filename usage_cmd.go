@@ -7,7 +7,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"golang.org/x/term"
@@ -21,15 +20,12 @@ import (
 )
 
 const (
-	usageVerb         = "usage"
-	usageViewLimits   = "limits"
-	usageViewCost     = "cost"
-	usageViewTokens   = "tokens"
-	usageViewCompact  = "compaction"
-	usageParamRange   = "--range"
-	usageParamAccount = "--account"
-	usageParamVendor  = "--vendor"
-	usageExitDown     = 1
+	usageVerb        = "usage"
+	usageViewLimits  = "limits"
+	usageViewCost    = "cost"
+	usageViewTokens  = "tokens"
+	usageViewCompact = "compaction"
+	usageExitDown    = 1
 )
 
 type usageOptions struct {
@@ -94,7 +90,7 @@ func parseUsageArgs(messages *clitext.Messages, lang i18n.Language, args []strin
 	values := []struct {
 		name string
 		dst  *string
-	}{{usageParam(usageParamRange), &opts.rng}, {usageParam(usageParamAccount), &opts.account}, {usageParam(usageParamVendor), &opts.vendor}}
+	}{{host.UsageParamRange, &opts.rng}, {host.UsageParamAccount, &opts.account}, {host.UsageParamVendor, &opts.vendor}}
 	for _, value := range values {
 		text, given := input.Lookup(value.name)
 		if !given {
@@ -106,10 +102,6 @@ func parseUsageArgs(messages *clitext.Messages, lang i18n.Language, args []strin
 		*value.dst = text
 	}
 	return opts, validateUsageOptions(messages, lang, opts)
-}
-
-func usageParam(flag string) string {
-	return strings.TrimPrefix(flag, "--")
 }
 
 func validateUsageOptions(messages *clitext.Messages, lang i18n.Language, opts usageOptions) error {
@@ -135,13 +127,13 @@ func isUsageView(name string) bool {
 func fetchUsage(ctx context.Context, hostMessages *host.Messages, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {
 	argv := []string{usageVerb}
 	if opts.rng != "" {
-		argv = append(argv, usageParamRange, opts.rng)
+		argv = append(argv, cli.FlagArg(host.UsageParamRange, opts.rng)...)
 	}
 	if opts.account != "" {
-		argv = append(argv, usageParamAccount, opts.account)
+		argv = append(argv, cli.FlagArg(host.UsageParamAccount, opts.account)...)
 	}
 	if opts.vendor != "" {
-		argv = append(argv, usageParamVendor, opts.vendor)
+		argv = append(argv, cli.FlagArg(host.UsageParamVendor, opts.vendor)...)
 	}
 	out, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, argv)
 	if err != nil {

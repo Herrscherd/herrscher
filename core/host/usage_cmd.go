@@ -28,9 +28,9 @@ const (
 
 const (
 	usageName         = "usage"
-	usageParamRange   = "range"
-	usageParamAccount = "account"
-	usageParamVendor  = "vendor"
+	UsageParamRange   = "range"
+	UsageParamAccount = "account"
+	UsageParamVendor  = "vendor"
 )
 
 func usageDir(partDir string) string {
@@ -469,7 +469,7 @@ func usageNode(source *usageSource) (contracts.LeafNode, error) {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		vendor, given := input.Lookup(usageParamVendor)
+		vendor, given := input.Lookup(UsageParamVendor)
 		if given && vendor == "" {
 			return contracts.Result{}, usage.ErrEmptyValue
 		}
@@ -477,9 +477,9 @@ func usageNode(source *usageSource) (contracts.LeafNode, error) {
 		raw, encodeErr := usage.Encode(snapshot)
 		return cli.Data(string(raw), encodeErr)
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Bound(maxLimitsTimeout).
-		ValueParam(usageParamRange, clitext.CmdHelpUsageRange, false).
-		ValueParam(usageParamAccount, clitext.CmdHelpUsageAccount, false).
-		ValueParam(usageParamVendor, clitext.CmdHelpUsageVendor, false), nil
+		ValueParam(UsageParamRange, clitext.CmdHelpUsageRange, false).
+		ValueParam(UsageParamAccount, clitext.CmdHelpUsageAccount, false).
+		ValueParam(UsageParamVendor, clitext.CmdHelpUsageVendor, false), nil
 }
 
 // ParseUsage analyses the usage arguments against the declaration of the usage command, without any daemon state.
@@ -493,7 +493,7 @@ func ParseUsage(messages *clitext.Messages, args []string) (contracts.Input, err
 }
 
 func usageRange(input contracts.Input) (usage.Range, error) {
-	text, given := input.Lookup(usageParamRange)
+	text, given := input.Lookup(UsageParamRange)
 	if !given {
 		return usage.DefaultRange(), nil
 	}
@@ -504,7 +504,7 @@ func usageRange(input contracts.Input) (usage.Range, error) {
 }
 
 func usageAccount(input contracts.Input) (usage.AccountKey, error) {
-	text, given := input.Lookup(usageParamAccount)
+	text, given := input.Lookup(UsageParamAccount)
 	if given && text == "" {
 		return usage.AccountKey{}, usage.ErrEmptyValue
 	}

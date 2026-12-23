@@ -38,7 +38,7 @@ func (d *sessionDriver) pump(ctx context.Context) {
 		case <-d.queue.wakeup():
 			item, ok := d.nextQueued()
 			if ok && !d.handleQueued(ctx, item) {
-				d.abandonUnstarted(ctx, item)
+				d.retireUnstarted(ctx, item)
 				return
 			}
 		}
@@ -85,6 +85,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		d.releaseTurn()
 		return true
 	}
+	item.read.settle()
 	d.turnReading = 0
 	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)

@@ -47,7 +47,7 @@ func TestAFollowedGatewayPollerReadsItsSalon(t *testing.T) {
 		cancelOnRead := &cancellingReader{salonReader: reader, cancel: cancel}
 		gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: cancelOnRead}
 		driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
-		driver.poll(ctx, pollKey{reader: cancelOnRead, channel: "S1"}, followProbeKind)
+		driver.poll(ctx, pollKey{reader: cancelOnRead, channel: "S1"}, followProbeKind, driver.newReadLedger(followProbeKind, pollKey{reader: cancelOnRead, channel: "S1"}))
 		if got := reader.readChannels(); len(got) != 1 || got[0] != "S1" {
 			t.Fatalf("shared channel %q: the poller of a followed gateway read %v, want [S1] the salon the replies are typed in", shared, got)
 		}
@@ -101,7 +101,7 @@ func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		driver.poll(ctx, pollKey{reader: reader, channel: "S1"}, followProbeKind)
+		driver.poll(ctx, pollKey{reader: reader, channel: "S1"}, followProbeKind, driver.newReadLedger(followProbeKind, pollKey{reader: reader, channel: "S1"}))
 	}()
 	deadline := time.Now().Add(3 * time.Second)
 	for driver.queue.pending() == 0 && time.Now().Before(deadline) {
@@ -123,7 +123,7 @@ func TestPollSubmitsNothingOnceCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}, {ID: "m2", AuthorName: "Shan", AuthorID: "u1", Content: "b"}}
-	_, ok := driver.forwardPolled(ctx, batch, "", contracts.Conversation{Gateway: followProbeKind, ID: "S1"})
+	_, ok := driver.forwardPolled(ctx, batch, "", contracts.Conversation{Gateway: followProbeKind, ID: "S1"}, nil)
 	if ok || driver.queue.pending() != 0 {
 		t.Fatalf("a cancelled poll queued %d messages (ok=%v), want none", driver.queue.pending(), ok)
 	}
@@ -134,7 +134,7 @@ func TestPollCursorStaysBehindAMessageCancelledBeforeItIsForwarded(t *testing.T)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}}
-	last, ok := driver.forwardPolled(ctx, batch, "seed", contracts.Conversation{Gateway: followProbeKind, ID: "S1"})
+	last, ok := driver.forwardPolled(ctx, batch, "seed", contracts.Conversation{Gateway: followProbeKind, ID: "S1"}, nil)
 	if ok || last != "seed" {
 		t.Fatalf("a cancelled poll moved the cursor to %q (ok=%v), want seed kept", last, ok)
 	}

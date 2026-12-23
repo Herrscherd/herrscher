@@ -56,51 +56,60 @@ func (g *tokenGuard) trips(event contracts.Event) (uint64, bool) {
 }
 
 type sessionSink struct {
-	Resume       func(token string)
-	Project      func(project string)
-	Transcript   func(state.TranscriptEntry) error
-	Checkpoint   func(turnID, text string)
-	Usage        func(context.Context, []usage.Record)
-	TurnOpened   func(turnID string)
-	TurnFinished func(turnID, token string)
-	TurnSettled  func(turnID string)
+	Resume          func(token string)
+	Project         func(project string)
+	Transcript      func(state.TranscriptEntry) error
+	Checkpoint      func(turnID, text string)
+	Usage           func(context.Context, []usage.Record)
+	TurnOpened      func(turnID string)
+	TurnFinished    func(turnID, token string)
+	TurnInterrupted func(turnID string)
+	TurnSettled     func(turnID string)
 }
 
 type sessionDriver struct {
-	held          heldTexts
-	name          string
-	renewLease    func(session string)
-	incarnation   string
-	agent         string
-	activeTurnID  string
-	pickTurnID    string
-	turn          chan struct{}
-	running       atomic.Bool
-	compacting    atomic.Bool
-	interrupts    atomic.Uint64
-	historyCalls  atomic.Uint64
-	channel       string
-	outboxRoot    string
-	saidElsewhere bool
-	notices       chan noticeDelivery
-	quiet         noticeGate
-	relays        chan relayedEvent
-	noticeLog     *slog.Logger
-	bindMu        sync.RWMutex
-	gateways      []contracts.GatewaySet
-	slots         map[string]int
-	nextSlot      int
-	toBridge      chan<- contracts.Event
-	bridgeFrames  <-chan contracts.Event
-	inbox         chan contracts.Event
-	replies       replyRouter
-	demuxMu       sync.Mutex
-	demuxDone     chan struct{}
-	queue         *inputQueue
-	renderers     map[string]*gatewayRenderer
-	grantMu       sync.Mutex
-	grants        map[approval.Request]bool
-	verdicts      map[approval.Request]approval.Risk
+	held           heldTexts
+	name           string
+	renewLease     func(session string)
+	incarnation    string
+	agent          string
+	activeTurnID   string
+	pickTurnID     string
+	stateMu        sync.Mutex
+	turnStart      time.Time
+	parkStore      parkedTurnStore
+	parkedClaims   map[string]bool
+	heldParked     map[string]bool
+	removedParked  map[string]bool
+	parkEpoch      atomic.Uint64
+	onDayCapParked func()
+	turn           chan struct{}
+	running        atomic.Bool
+	compacting     atomic.Bool
+	interrupts     atomic.Uint64
+	historyCalls   atomic.Uint64
+	channel        string
+	outboxRoot     string
+	saidElsewhere  bool
+	notices        chan noticeDelivery
+	quiet          noticeGate
+	relays         chan relayedEvent
+	noticeLog      *slog.Logger
+	bindMu         sync.RWMutex
+	gateways       []contracts.GatewaySet
+	toBridge       chan<- contracts.Event
+	bridgeFrames   <-chan contracts.Event
+	inbox          chan contracts.Event
+	replies        replyRouter
+	demuxMu        sync.Mutex
+	demuxDone      chan struct{}
+	queue          *inputQueue
+	renderers      map[string]*gatewayRenderer
+	grantMu        sync.Mutex
+	grants         map[approval.Request]bool
+	verdicts       map[approval.Request]approval.Risk
+	slots          map[string]int
+	nextSlot       int
 
 	hangup         chan struct{}
 	enqueueTimeout time.Duration
@@ -127,7 +136,8 @@ type sessionDriver struct {
 	persists     *persistWrites
 	seenMu       sync.Mutex
 	seen         map[string]bool
-	pendingReply chan string
+	pendingReply *awaitedReply
+	drops        *dropQueue
 
 	metrics *metrics.Registry
 
@@ -168,6 +178,9 @@ type queued struct {
 	exchange   exchange
 	interrupts uint64
 	guaranteed bool
+	resumed    bool
+	parkID     string
+	parkEpoch  uint64
 }
 
 func (d *sessionDriver) boundGateways() []contracts.GatewaySet {
@@ -219,6 +232,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		held:         heldTexts{done: make(chan struct{}), undeliveredSignal: make(chan struct{}, 1)},
 		notices:      make(chan noticeDelivery, noticeQueueCapacity),
 		relays:       make(chan relayedEvent, noticeQueueCapacity),
+		drops:        newDropQueue(),
 		noticeLog:    obs.Stderr(false),
 		gate:         noBudgetGate{},
 		persists:     newPersistWrites(),

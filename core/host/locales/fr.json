@@ -703,6 +703,11 @@
     "other": "cadence du planificateur"
   },
   {
+    "id": "plugin.refused",
+    "description": "Un plugin dont les commandes ne se lisent ni ne se montent est écarté en entier au démarrage, Name porte le Kind du plugin et Reason la cause",
+    "other": "le plugin {{.Name}} est écarté, ses commandes ne sont pas montées : {{.Reason}}"
+  },
+  {
     "id": "plugin.kind_reserved",
     "description": "A plugin Kind equal to a core command family is refused at registry construction, Name carries the Kind",
     "other": "le genre de plugin {{.Name}} reprend une famille de commandes du cœur, il est refusé"
@@ -721,11 +726,6 @@
     "id": "plugin.memory_family_closed",
     "description": "Un verbe mémoire de plugin hors des familles ouvertes aux plugins est écarté à l'enregistrement, Path porte le verbe du plugin et Families les familles ouvertes",
     "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles {{.Families}}"
-  },
-  {
-    "id": "registry.clash",
-    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
-    "other": "la commande de l'hôte « {{.Path}} » chevauche la commande contribuée « {{.Existing}} » : l'hôte ne peut pas construire son registre de commandes"
   },
   {
     "id": "serve.registry",
@@ -843,6 +843,26 @@
     "other": "le plafond de coût du jour"
   },
   {
+    "id": "turn.budget_refused_parked",
+    "description": "Un tour refusé parce que le plafond de budget est atteint, conservé pour être renvoyé dès que le plafond est relevé, Reason donne la raison",
+    "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; le message est conservé et sera renvoyé dès que le plafond sera relevé avec la commande session set-budget ou approve defaults, y compris après un redémarrage du démon"
+  },
+  {
+    "id": "turn.budget_refused_parked_day",
+    "description": "Un tour refusé parce que le plafond de coût du jour est atteint, conservé pour être renvoyé dès que la dépense des 24 dernières heures repasse sous le plafond ou que le plafond est relevé",
+    "other": "tour refusé, plafond de coût du jour atteint ; le message est conservé et sera renvoyé dès que la dépense des 24 dernières heures repassera sous le plafond, ou que le plafond sera relevé, y compris après un redémarrage du démon"
+  },
+  {
+    "id": "turn.parked_interrupted",
+    "description": "Un message conservé après un refus de budget et abandonné parce que le tour a été interrompu, Author est son auteur, Excerpt en est le début",
+    "other": "message de {{.Author}} non renvoyé, le tour a été interrompu : {{.Excerpt}}"
+  },
+  {
+    "id": "turn.park_store_failed",
+    "description": "Un tour non lancé parce que son entrée gardée n'a pas pu être retirée du stockage, il reste gardé",
+    "other": "tour non lancé : son entrée gardée n'a pas pu être retirée du stockage, elle reste gardée et sera retentée une fois au prochain changement explicite du plafond ou des réglages"
+  },
+  {
     "id": "turn.member_left",
     "description": "un tour refusé parce que la connexion de la session appartient à une organisation que sa personne a quittée, Name est la session",
     "other": "session {{.Name}} arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session"
@@ -896,6 +916,11 @@
     "id": "warn.session_turn_mark_clear",
     "description": "La marque de tour interrompu d'une session n'a pas pu être effacée ; le prochain démarrage annoncerait un tour déjà réglé",
     "other": "herrscher serve : session \"{{.Name}}\" : marque de tour interrompu non effacée, le prochain démarrage l'annoncera à nouveau"
+  },
+  {
+    "id": "warn.session_review_failed",
+    "description": "La relecture d'une session n'a pas pu passer à échec à la fin du tour de son relecteur ; elle peut rester affichée en cours",
+    "other": "herrscher serve : session \"{{.Name}}\" : relecture non passée à échec en fin de tour du relecteur, elle peut rester affichée en cours"
   },
   {
     "id": "warn.session_project_pin",

@@ -28,6 +28,9 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	} else if d.sink.Resume != nil && event.Resume != "" {
 		d.sink.Resume(event.Resume)
 	}
+	if event.Outcome == contracts.TurnInterrupted && d.sink.TurnInterrupted != nil {
+		d.sink.TurnInterrupted(d.currentTurnID())
+	}
 	shown := d.deliverReply(ctx, event, files)
 	if d.sink.Project != nil && event.Project != "" {
 		d.sink.Project(event.Project)
@@ -36,7 +39,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	if d.recordTurnTrace(event, shown, turnStart, live) {
 		d.settleTurn()
 	}
-	d.deliverPendingReply(event.Text)
+	d.deliverPendingReply(d.currentTurnID(), event.Text)
 	d.metrics.TurnCompleted()
 	if verdict := d.gate.Check(d.name); verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
@@ -73,11 +76,11 @@ func exportOutcome(outcome contracts.TurnOutcome) otelexport.Outcome {
 	return otelexport.OutcomeCompleted
 }
 
-func (d *sessionDriver) deliverPendingReply(text string) {
+func (d *sessionDriver) deliverPendingReply(turnID, text string) {
 	d.seenMu.Lock()
 	defer d.seenMu.Unlock()
-	if d.pendingReply != nil {
-		d.pendingReply <- text
+	if d.pendingReply != nil && d.pendingReply.turnID == turnID {
+		d.pendingReply.reply <- text
 		d.pendingReply = nil
 	}
 }

@@ -88,9 +88,10 @@ type Session struct {
 	// ResumeToken is the backend's opaque resume id, folded in from each turn's
 	// reply so a restart can resume the conversation with --resume. Empty =
 	// start fresh.
-	ResumeToken     string `json:"resumeToken,omitempty"`
-	InterruptedTurn string `json:"interruptedTurn,omitempty"`
-	FinishedTurn    string `json:"finishedTurn,omitempty"`
+	ResumeToken     string       `json:"resumeToken,omitempty"`
+	InterruptedTurn string       `json:"interruptedTurn,omitempty"`
+	ParkedTurns     []ParkedTurn `json:"parkedTurns,omitempty"`
+	FinishedTurn    string       `json:"finishedTurn,omitempty"`
 
 	// Archived marks a session closed-but-kept (session archive): its row,
 	// transcript and ResumeToken are retained so /resume can revive it, but the
@@ -132,6 +133,7 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
+	AgentReview             *AgentReview               `json:"agentReview,omitempty"`
 	PullRequestReviewers    PullRequestReviewers       `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
@@ -197,6 +199,7 @@ type State struct {
 	hostTokens      map[string]uint64                                      `json:"-"`
 	hostTokenSeq    uint64                                                 `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
+	sessionLive     func(name string) bool                                 `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
 	Source          string                                                 `json:"source,omitempty"`

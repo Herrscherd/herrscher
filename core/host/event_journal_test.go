@@ -407,13 +407,13 @@ func TestEventSocketSignalsADroppedGapToALateCursorBetweenTheMarksOfAMergedChunk
 func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
+	var leaves []contracts.Command
 	for verb, change := range verbs {
-		if err := reg.Add(mustCmd(contracts.New("session", verb).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		leaves = append(leaves, contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, change()
-		}))); err != nil {
-			t.Fatal(err)
-		}
+		}).Help(clitext.CmdHelpHealthDeep))
 	}
+	mountTestFamily(t, reg, "session", leaves...)
 	return reg
 }
 

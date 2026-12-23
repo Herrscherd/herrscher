@@ -1,6 +1,7 @@
 package atomicfile
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/internal/filelock"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
@@ -83,7 +85,7 @@ func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testin
 	rel := filepath.Join("herrscher", "tmp")
 	root := openRootAt(t, base)
 	pruned := false
-	scratch, cleanup, err := makeScratch(root, rel, "job-", scratchSeams{
+	scratch, cleanup, err := makeScratch(context.Background(), root, rel, "job-", scratchSeams{
 		afterMkdir: func() {
 			if pruned {
 				return
@@ -106,6 +108,25 @@ func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testin
 	}
 }
 
+func TestMakeScratchStopsWaitingForItsLockWhenTheContextEnds(t *testing.T) {
+	root := openRootAt(t, t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, _, err := makeScratch(ctx, root, "state", "job-", scratchSeams{
+		beforeLock: func(name string) {
+			release, lockErr := filelock.AcquireIn(context.Background(), root, filepath.Join("state", name, scratchLock))
+			if lockErr != nil {
+				t.Fatal(lockErr)
+			}
+			t.Cleanup(release)
+			cancel()
+		},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("makeScratch = %v, want it to stop with the context", err)
+	}
+}
+
 func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a directory swapped for a symbolic link is not portable to windows")
@@ -118,7 +139,7 @@ func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
 	elsewhere := t.TempDir()
 	moved := filepath.Join(base, "moved")
 	swapped := false
-	scratch, cleanup, err := makeScratch(openRootAt(t, base), "state", "job-", scratchSeams{
+	scratch, cleanup, err := makeScratch(context.Background(), openRootAt(t, base), "state", "job-", scratchSeams{
 		beforeLock: func(name string) {
 			swapped = true
 			swapForLink(t, dir, moved, elsewhere, name)

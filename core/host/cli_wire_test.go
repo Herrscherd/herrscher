@@ -216,7 +216,7 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	}
 }
 
-func TestWiredManagerWrapsEveryRefusalOfAnAgentAccount(t *testing.T) {
+func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	name, err := contracts.ParseProfileName("pro")
@@ -240,10 +240,10 @@ func TestWiredManagerWrapsEveryRefusalOfAnAgentAccount(t *testing.T) {
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
 	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
 	_, runErr := create.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"name": "far-session", "agent": "far", "vendor": backendfixture.Kind}})
-	if !errors.Is(runErr, manager.ErrAccountHost) {
-		t.Fatalf("session create for an agent on another host with its account: err %v, want manager.ErrAccountHost", runErr)
+	if runErr == nil {
+		t.Fatal("session create for an agent on a host that is not registered must be refused")
 	}
-	if !strings.Contains(runErr.Error(), `the account of agent "far"`) {
-		t.Fatalf("err %q must say the host refusal comes from the agent's account", runErr)
+	if !strings.Contains(runErr.Error(), `"elsewhere"`) {
+		t.Fatalf("err %q must name the host the agent wants", runErr)
 	}
 }

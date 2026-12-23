@@ -12,13 +12,10 @@ import (
 
 func TestUndeclaredBoundIsTheDefault(t *testing.T) {
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd, err := contracts.New("probe", "bound").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	leaf := contracts.Leaf(mustName("bound"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = r.Add(cmd); err != nil {
+	}).Help(clitext.CmdHelpHealthDeep)
+	if err := r.Mount(contracts.Native(), contracts.Family(mustName("probe"), contracts.RoleOperator, leaf)); err != nil {
 		t.Fatal(err)
 	}
 	specs, err := r.Specs(i18n.English)

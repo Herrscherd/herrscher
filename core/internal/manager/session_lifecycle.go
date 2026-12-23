@@ -215,6 +215,11 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	if err := refuseResume(ctx, name); err != nil {
 		return contracts.Result{}, err
 	}
+	release, startErr := h.claimStart(name)
+	if startErr != nil {
+		return contracts.Result{}, startErr
+	}
+	defer release()
 	if err := h.admitWorkdir(sess); err != nil {
 		return contracts.Result{}, err
 	}

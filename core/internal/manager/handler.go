@@ -24,6 +24,7 @@ import (
 // the CLI dispatches.
 type Handler struct {
 	log                *slog.Logger
+	accountCheckBound  time.Duration
 	d                  channelAdmin
 	td                 channelAdmin
 	gatewayAdmins      map[string]contracts.ChannelAdmin
@@ -57,6 +58,7 @@ type Handler struct {
 	validateAccount    func(vendor, profile string) error
 	vendorInstalled    func(vendor string) bool
 	sessionClaim       func(name string) (release func(), ok bool)
+	sessionStart       func(name string) (release func(), ok bool)
 	validateConnection func(ctx context.Context, vendor, connID string) error
 	gate               func(vendor string) (grain, why string)
 	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool
@@ -357,6 +359,11 @@ func (h *Handler) SetSessionClaim(fn func(name string) (release func(), ok bool)
 	h.sessionClaim = fn
 }
 
+// SetSessionStart wires the start guard of a session: a start the operator asks for holds it while the session comes up, and a refused guard means an account change or a runtime switch holds the session; nil skips the guard.
+func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)) {
+	h.sessionStart = fn
+}
+
 // SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
 func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
 
@@ -383,10 +390,6 @@ func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
 // ErrAccountVendor is returned when an account is requested for a session whose
 // backend vendor cannot be determined, so the account cannot be checked.
 var ErrAccountVendor = localized.CauseError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
-
-// ErrAccountHost is returned when an account is requested for a session placed on
-// another host, which resolves accounts in its own store.
-var ErrAccountHost = localized.CauseError("an account cannot be used for a session placed on another host; run the session on this host or drop the account")
 
 // ErrAccountConnection is returned when a session names both an account and a connection, which would
 // leave the connection unused by the account the session spends on.
@@ -454,24 +457,36 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 	return h.validateAccount(vendor, profile)
 }
 
-func (h *Handler) checkAccountUsable(hostName, account string) error {
+func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
 	if account == "" {
 		return nil
-	}
-	if err := h.checkAccountHost(hostName, account); err != nil {
-		return err
 	}
 	if h.remoteBackend {
 		return h.failure(clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
 	}
-	return nil
+	if hostName == "" {
+		return h.checkAccount(runtime, account)
+	}
+	return h.checkAccountOnHost(ctx, hostName, runtime, account)
 }
 
-func (h *Handler) checkAccountHost(hostName, account string) error {
-	if hostName == "" || account == "" {
-		return nil
+func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
+	if h.hs == nil {
+		return h.failure(clitext.HostErrAccountCheckUnavailable, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrNoHostRegistered)
 	}
-	return h.failure(clitext.HostErrAccountHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrAccountHost)
+	vendor, err := h.launchVendor(runtime)
+	if err != nil {
+		return h.causedBy(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, err, ErrAccountVendor)
+	}
+	if vendor == "" {
+		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, ErrAccountVendor)
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, h.accountCheckBound)
+	defer cancel()
+	if err := h.hs.CheckAccount(checkCtx, hostName, vendor, account); err != nil {
+		return h.causedBy(clitext.HostErrAccountOnHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, err)
+	}
+	return nil
 }
 
 func (h *Handler) launchVendor(runtime runtimeChoice) (string, error) {
@@ -509,6 +524,7 @@ type turnReader interface {
 func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error)) *Handler {
 	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpKeeper: mcpregistry.NewKeeper(vault.DefaultDir()), mcpSource: mcpregistry.Source, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
+	handler.accountCheckBound = AccountCheckTimeout
 	return handler
 }
 

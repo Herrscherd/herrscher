@@ -113,6 +113,19 @@ func TestSSHCarriesForwards(t *testing.T) {
 	}
 }
 
+func TestServerAliveOptionsApplyOnlyToShortCommands(t *testing.T) {
+	short := SSH{Version: testVersion(), Target: "me@build1", ControlPath: "/run/user/1000/herrscher/cm/build1"}
+	long := short.OwnConnection()
+	shortArgs := strings.Join(short.Command(context.Background(), "", "true").Args, " ")
+	longArgs := strings.Join(long.Command(context.Background(), "", "true").Args, " ")
+	if !strings.Contains(shortArgs, "ServerAliveInterval=15") || !strings.Contains(shortArgs, "ServerAliveCountMax=3") {
+		t.Fatalf("a short command has no keepalive: %s", shortArgs)
+	}
+	if strings.Contains(longArgs, "ServerAlive") {
+		t.Fatalf("the long bridge connection drops on a keepalive it should not have: %s", longArgs)
+	}
+}
+
 func TestOwnConnectionForwardsThroughAConnectionOfItsOwn(t *testing.T) {
 	s := SSH{Version: testVersion(), Target: "me@build1", ControlPath: "/run/user/1000/herrscher/cm/build1", Forwards: []Forward{
 		{Remote: "/tmp/hs-control.sock", Local: "/tmp/local.sock"},

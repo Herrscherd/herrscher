@@ -191,7 +191,7 @@ func (s *Staged) located(err error) error {
 
 func (s *Staged) createStaging() (*os.File, string, error) {
 	for range stagingAttempts {
-		name := "." + s.name + "." + strconv.FormatInt(time.Now().UnixNano(), 10)
+		name := filepath.Join(filepath.Dir(s.name), "."+filepath.Base(s.name)+"."+strconv.FormatInt(time.Now().UnixNano(), 10))
 		file, err := s.root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, stagingMode)
 		if errors.Is(err, fs.ErrExist) {
 			continue
@@ -262,14 +262,14 @@ func SweepIn(root *os.Root, name string) error {
 }
 
 func sweepNamedStaging(root *os.Root, name string) error {
-	return sweepStagingIn(root, func(entry string) bool {
-		return isStagingName(entry, name)
+	return sweepStagingIn(root, filepath.Dir(name), func(entry string) bool {
+		return isStagingName(entry, filepath.Base(name))
 	})
 }
 
 // SweepDirIn removes the stale staging files of the files inside root whose names end with suffix, with the same rules as SweepIn.
 func SweepDirIn(root *os.Root, suffix string) error {
-	return sweepStagingIn(root, func(entry string) bool {
+	return sweepStagingIn(root, ".", func(entry string) bool {
 		return isSuffixedStagingName(entry, suffix)
 	})
 }
@@ -292,8 +292,11 @@ func sweepStaleStaging(root *os.Root, name string) {
 	}
 }
 
-func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
-	entries, err := fs.ReadDir(root.FS(), ".")
+func sweepStagingIn(root *os.Root, dir string, isStaging func(name string) bool) error {
+	entries, err := fs.ReadDir(root.FS(), dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("sweep %s: %w", root.Name(), err)
 	}
@@ -311,7 +314,7 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 			continue
 		}
 		if time.Since(info.ModTime()) >= abandonedAfter {
-			errs = append(errs, removeIn(root, entry.Name()))
+			errs = append(errs, removeIn(root, filepath.Join(dir, entry.Name())))
 		}
 	}
 	return errors.Join(errs...)
@@ -319,11 +322,16 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 
 // MakeScratchIn creates a private directory whose name starts with prefix inside root/rel, creating rel when it is missing, and returns its path with the function that removes it. Every step stays confined to root. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty. The root stays open for the caller, and cleanup must run before the caller closes it.
 func MakeScratchIn(root *os.Root, rel, prefix string) (string, func(), error) {
+	return MakeScratchInContext(context.Background(), root, rel, prefix)
+}
+
+// MakeScratchInContext is MakeScratchIn whose wait for the scratch lock ends when ctx is done.
+func MakeScratchInContext(ctx context.Context, root *os.Root, rel, prefix string) (string, func(), error) {
 	clean := filepath.Clean(rel)
 	if err := localname.Check(clean); err != nil {
 		return "", nil, err
 	}
-	return makeScratch(root, clean, prefix, scratchSeams{})
+	return makeScratch(ctx, root, clean, prefix, scratchSeams{})
 }
 
 type scratchSeams struct {
@@ -331,12 +339,12 @@ type scratchSeams struct {
 	beforeLock func(name string)
 }
 
-func makeScratch(root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
+func makeScratch(ctx context.Context, root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
 	var err error
 	for range stagingAttempts {
 		var scratch string
 		var cleanup func()
-		scratch, cleanup, err = makeScratchOnce(root, rel, prefix, seams)
+		scratch, cleanup, err = makeScratchOnce(ctx, root, rel, prefix, seams)
 		if !errors.Is(err, fs.ErrNotExist) {
 			return scratch, cleanup, err
 		}
@@ -344,7 +352,7 @@ func makeScratch(root *os.Root, rel, prefix string, seams scratchSeams) (string,
 	return "", nil, err
 }
 
-func makeScratchOnce(root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
+func makeScratchOnce(ctx context.Context, root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
 	created := missingBelow(root, rel)
 	fail := func(err error, dir *os.Root) (string, func(), error) {
 		if dir != nil {
@@ -373,7 +381,7 @@ func makeScratchOnce(root *os.Root, rel, prefix string, seams scratchSeams) (str
 	if seams.beforeLock != nil {
 		seams.beforeLock(name)
 	}
-	release, err := filelock.AcquireIn(context.Background(), dir, filepath.Join(name, scratchLock))
+	release, err := filelock.AcquireIn(ctx, dir, filepath.Join(name, scratchLock))
 	if err != nil {
 		return fail(errors.Join(err, dir.RemoveAll(name)), dir)
 	}

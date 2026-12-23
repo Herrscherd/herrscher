@@ -41,6 +41,8 @@ const (
 	HostFaultMoveBundleTooLarge       = "cli.host.fault.move_bundle_too_large"
 	HostFaultMoveTranscriptUnreadable = "cli.host.fault.move_transcript_unreadable"
 	HostFaultMoveTranscriptTooLarge   = "cli.host.fault.move_transcript_too_large"
+	HostFaultMoveProfileUnavailable   = "cli.host.fault.move_profile_unavailable"
+	HostFaultMoveBadValue             = "cli.host.fault.move_bad_value"
 	HostFaultConversationIDRefused    = "cli.host.fault.conversation_token"
 )
 
@@ -85,6 +87,8 @@ func moveKeys() map[Key][]string {
 		HostFaultMoveBundleTooLarge:       nil,
 		HostFaultMoveTranscriptUnreadable: nil,
 		HostFaultMoveTranscriptTooLarge:   nil,
+		HostFaultMoveProfileUnavailable:   nil,
+		HostFaultMoveBadValue:             nil,
 		HostFaultConversationIDRefused:    nil,
 	}
 }

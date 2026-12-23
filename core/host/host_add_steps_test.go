@@ -173,7 +173,7 @@ func TestHostAddRacingTheSameNameKeepsTheWinnersPin(t *testing.T) {
 	targets := []string{target, target}
 	fingerprints := []string{fingerprint, fingerprint}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetSource(sourceRoot(t)); err != nil {
+	if err := st.SetSource(minimalSource(t)); err != nil {
 		t.Fatal(err)
 	}
 	layout := testRuntime(t)

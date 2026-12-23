@@ -24,7 +24,7 @@ func envValues(environ []string, name string) []string {
 func TestTheSetupChildRendersInTheLanguageOfItsCallerWhenTheDaemonIsInAnother(t *testing.T) {
 	t.Setenv(language.EnvVar, "en")
 	ctx := clitext.WithCallerLanguage(context.Background(), "fr")
-	command, err := setupScreenVerb().child(ctx, "herrscher", contracts.Input{})
+	command, err := setupCheckVerb().child(ctx, "herrscher", contracts.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestTheSetupChildRendersInEnglishWhenTheCallerIsEnglishAndTheDaemonIsNot(t 
 
 func TestTheSetupChildKeepsTheDaemonLanguageWithoutACallerLanguage(t *testing.T) {
 	t.Setenv(language.EnvVar, "fr")
-	command, err := setupScreenVerb().child(context.Background(), "herrscher", contracts.Input{})
+	command, err := setupCheckVerb().child(context.Background(), "herrscher", contracts.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}

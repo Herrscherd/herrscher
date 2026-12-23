@@ -10,8 +10,8 @@ import (
 
 func TestDeclaredKeepsARefusedDeclaration(t *testing.T) {
 	var verbs Declared
-	verbs.Add(contracts.New("alpha", "beta").Secret().Do(nil))
-	verbs.Add(contracts.New("alpha", "gamma").Do(nil))
+	verbs.Add(contracts.Cmd{Path: []string{"alpha", "beta"}}, contracts.ErrParam)
+	verbs.Add(contracts.Cmd{Path: []string{"alpha", "gamma"}}, nil)
 	if _, err := verbs.Result(); !errors.Is(err, contracts.ErrParam) {
 		t.Fatalf("Result() error = %v, want contracts.ErrParam", err)
 	}

@@ -23,6 +23,16 @@ type fakeHosts struct {
 	mcpServers   []int
 	mcpAttempts  int
 	mcpFailOnce  error
+	accountErr   error
+	accountSeen  []string
+}
+
+func (f *fakeHosts) CheckAccount(_ context.Context, name, vendor, profile string) error {
+	if err := f.check(name); err != nil {
+		return err
+	}
+	f.accountSeen = append(f.accountSeen, name+"/"+vendor+"/"+profile)
+	return f.accountErr
 }
 
 func (f *fakeHosts) Ready(_ context.Context, name string) (*state.HostSlot, error) {

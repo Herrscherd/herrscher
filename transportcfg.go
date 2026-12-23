@@ -14,8 +14,8 @@ import (
 
 var errAnnounceKeyUnset = errors.New("HERRSCHER_ANNOUNCE_KEY is unset: the remote transport needs it to authenticate announcements")
 
-func announceKeyFromEnv(messages *clitext.Messages) (transport.AnnounceKey, error) {
-	secret := strings.TrimSpace(host.AnnounceKeySecret())
+func announceKeyFromSecret(secret string, messages *clitext.Messages) (transport.AnnounceKey, error) {
+	secret = strings.TrimSpace(secret)
 	if secret == "" {
 		return transport.AnnounceKey{}, messages.Failure(clitext.ClientLanguage(), errAnnounceKeyUnset, clitext.TransportAnnounceKeyUnset, nil)
 	}
@@ -44,7 +44,7 @@ func bindAddr() string {
 	return "127.0.0.1:0"
 }
 
-func newResolver(messages *clitext.Messages, hostMessages *host.Messages, log *slog.Logger) (*host.Resolver, error) {
+func newResolver(messages *clitext.Messages, hostMessages *host.Messages, log *slog.Logger, announceSecret string) (*host.Resolver, error) {
 	categories := remoteCategories()
 	resolver, err := host.NewResolverWithTLS(hostMessages, categories, os.Getenv("HERRSCHER_NATS"), host.RemoteTLSFromEnv())
 	if err != nil {
@@ -54,7 +54,7 @@ func newResolver(messages *clitext.Messages, hostMessages *host.Messages, log *s
 	if len(categories) == 0 {
 		return resolver, nil
 	}
-	key, err := announceKeyFromEnv(messages)
+	key, err := announceKeyFromSecret(announceSecret, messages)
 	if err != nil {
 		return nil, err
 	}

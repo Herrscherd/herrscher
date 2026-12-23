@@ -23,9 +23,11 @@ import (
 
 // Parameter names of the vault command, shared by its declaration and the client parser.
 const (
-	nsVault          = "vault"
-	paramVaultType   = "type"
-	VaultParamTo     = "to"
+	nsVault        = "vault"
+	paramVaultType = "type"
+	// VaultParamTo is the --to param of vault export, the recipient of the file.
+	VaultParamTo = "to"
+	// VaultParamOut is the --out param of vault export, the file written.
 	VaultParamOut    = "out"
 	defaultVaultType = "secret"
 	maxSecretBytes   = 64 << 10

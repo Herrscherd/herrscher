@@ -27,19 +27,43 @@ const shapeDigit = `[0-9]`
 
 const shortShapeBodyMinLen = 20
 
-type rule struct {
-	re   *regexp.Regexp
-	repl string
+// Class tells which rule read a credential value.
+type Class uint8
+
+// Class values: a token of a known shape, the password of a URL, the value of a keyed assignment, or the value of a YAML or JSON field, which Mask leaves alone.
+const (
+	ShapedToken Class = iota + 1
+	URLUserinfo
+	KeyedValue
+	FieldValue
+)
+
+// Credential is a value read from a text, with the class of the rule that found it.
+type Credential struct {
+	Class Class
+	Value string
 }
 
-var rules = []rule{
-	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`},
-	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
-	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
-	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
-	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask},
-	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask},
+type rule struct {
+	re    *regexp.Regexp
+	repl  string
+	class Class
 }
+
+const substitution = `\$\([^)\n]*\)?|\{\{[^}\n]*(?:\}\})?`
+
+const keyedValue = `=(?:"[^"\n]*"?|'[^'\n]*'?|(?:` + substitution + `|[^\s&"'])+)`
+
+var rules = []rule{
+	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`, URLUserinfo},
+	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)` + keyedValue), `${1}=` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))` + keyedValue), `${1}=` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)(?:` + substitution + `|[^\s"'])+`), `${1}` + mask, KeyedValue},
+	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask, KeyedValue},
+}
+
+var fieldValue = regexp.MustCompile(`(?i)((?:token|password|passwd|pwd|secret|api[_-]?key|(?:access|secret|private)[_-]?key)["']?[ \t]*:[ \t]*)(?:"[^"\n]*"?|'[^'\n]*'?|(?:` + substitution + `|[^\s,"'])+)`)
 
 // TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.
 const TruncatedMarker = "… (truncated)"
@@ -130,6 +154,41 @@ func Mask(b []byte) string {
 		text = re.ReplaceAllString(text, `${1}`+mask)
 	}
 	return text
+}
+
+// Credentials returns the credential values found in b with the class of the rule that found each, so a caller can inspect them and must never display them.
+func Credentials(b []byte) []Credential {
+	text := string(b)
+	var credentials []Credential
+	for _, r := range rules {
+		credentials = appendCredentials(credentials, text, r.re, r.class)
+	}
+	credentials = appendCredentials(credentials, text, fieldValue, FieldValue)
+	for _, re := range ShapeRegexps() {
+		credentials = appendCredentials(credentials, text, re, ShapedToken)
+	}
+	return credentials
+}
+
+func appendCredentials(credentials []Credential, text string, re *regexp.Regexp, class Class) []Credential {
+	for _, match := range re.FindAllStringSubmatchIndex(text, -1) {
+		if value := credentialValue(text[match[3]:match[1]], class); value != "" {
+			credentials = append(credentials, Credential{Class: class, Value: value})
+		}
+	}
+	return credentials
+}
+
+func credentialValue(raw string, class Class) string {
+	switch class {
+	case ShapedToken:
+		return raw
+	case URLUserinfo:
+		return strings.TrimSuffix(raw, "@")
+	case KeyedValue, FieldValue:
+		return strings.Trim(strings.TrimPrefix(raw, "="), `"'`)
+	}
+	return ""
 }
 
 // Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.

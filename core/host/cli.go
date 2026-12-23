@@ -645,7 +645,13 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err := mountNative(reg, attach); err != nil {
 		return err
 	}
-	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, end)...)
+	var failures []error
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	adopt := sessionAdoptSalonVerb(name, hostState, sessions)
+	if len(failures) > 0 {
+		return errors.Join(failures...)
+	}
+	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, end, adopt)...)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {

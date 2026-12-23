@@ -73,6 +73,7 @@ func stateFaults() []stateFault {
 		{state.ErrInvalidMCPToolRule, clitext.StateFaultInvalidMCPToolRule},
 		{state.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
 		{state.ErrSessionTitle, clitext.StateFaultSessionTitleInvalid},
+		{state.ErrSalonInUse, clitext.StateFaultSalonInUse},
 	}
 }
 

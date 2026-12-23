@@ -420,11 +420,6 @@
     "other": "herrscher : passerelle refusée, le type {{.Kind}} est déjà déclaré par un plugin précédent"
   },
   {
-    "id": "cli.serve.gateway_commands",
-    "description": "Erreur quand les commandes des passerelles ne peuvent pas être rattachées",
-    "other": "commandes de passerelle"
-  },
-  {
     "id": "cli.serve.session_started",
     "description": "Ligne d'erreur qui nomme la session ouverte par un prompt",
     "other": "session : {{.Name}}"

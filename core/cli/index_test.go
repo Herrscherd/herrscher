@@ -99,7 +99,7 @@ func TestCheckAllowsAPluginPathListedForAuthz(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(memory, contracts.RoleOperator, contracts.Leaf(restore, contracts.EffectWrite, noopHandler).Help(clitext.CmdHelpHealthDeep))
+	family := contracts.Family(memory, contracts.RoleOperator, contracts.Leaf(restore, contracts.EffectWrite, noopHandler).Help(clitext.CmdHelpHealthDeep).Access(contracts.ResourceFolder))
 	if err := reg.tree.Insert(contracts.PluginRoot(), family); err != nil {
 		t.Fatalf("insert: %v", err)
 	}

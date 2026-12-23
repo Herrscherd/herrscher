@@ -19,7 +19,7 @@ func sessionListFamily(t *testing.T) contracts.TreeNode {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler))
+	return contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection))
 }
 
 func TestMountRefusesAPathOverlappingARegisteredCommandAndLeavesTheTreeUnchanged(t *testing.T) {

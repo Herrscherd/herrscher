@@ -467,7 +467,7 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 	if err := r.Add(mustCmd(contracts.New("session", "set-account").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
-	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))))
+	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Access(contracts.ResourceConnection))
 	specs := mustSpecs(t, r, i18n.French)
 	for _, spec := range specs {
 		if !strings.Contains(spec.Help, "profil de compte") {
@@ -482,7 +482,7 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	r := cli.NewRegistry(clitext.NewMessages())
-	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help("chat.help.never_declared"))
+	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help("chat.help.never_declared").Access(contracts.ResourceConnection))
 	if _, err := r.Specs(i18n.French); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Specs error = %v, want ErrUndeclaredKey for a contributed key", err)
 	}

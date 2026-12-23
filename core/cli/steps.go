@@ -98,6 +98,21 @@ func (s *Steps) Text(messages *clitext.Messages, lang i18n.Language) (string, er
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
+// Current returns the first step that has not passed, the one a command is running or stopped at.
+func (s *Steps) Current() (Step, bool) {
+	for _, step := range s.Entries {
+		if step.State != StepDone {
+			return step, true
+		}
+	}
+	return Step{}, false
+}
+
+// Label renders the name of the step in lang.
+func (st Step) Label(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return messages.Text(lang, st.label, nil)
+}
+
 func (s *Steps) failed() (Step, bool) {
 	for _, step := range s.Entries {
 		if step.State == StepFailed {
@@ -108,7 +123,7 @@ func (s *Steps) failed() (Step, bool) {
 }
 
 func (st Step) row(messages *clitext.Messages, lang i18n.Language) (string, error) {
-	label, err := messages.Text(lang, st.label, nil)
+	label, err := st.Label(messages, lang)
 	if err != nil {
 		return "", err
 	}

@@ -18,7 +18,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -86,6 +88,48 @@ func (o *addOutcome) stopped(err error, cliMessages *clitext.Messages, lang i18n
 	return cli.Stopped(err, body)
 }
 
+const cleanupParam = "Cleanup"
+
+func interruptedAdd(messages *hostMessages, cliMessages *clitext.Messages, outcome *addOutcome, err error) error {
+	step, _ := outcome.Current()
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return wrapHostAt(messages, cliMessages, step, err, msgAddDeadline, map[string]any{limitParam: hostAddLimit.String()})
+	case errors.Is(err, context.Canceled):
+		return wrapHostAt(messages, cliMessages, step, err, msgAddCancelled, nil)
+	}
+	return err
+}
+
+type phrasedHostError struct {
+	*hostWrapError
+}
+
+func (e phrasedHostError) Notice() contracts.Notice {
+	return contracts.NoticeOf(e.Unwrap())
+}
+
+func (phrasedHostError) Phrased() {}
+
+func wrapHostAt(messages *hostMessages, cliMessages *clitext.Messages, step cli.Step, cause error, key messageKey, params localized.Params) error {
+	detail := func(lang i18n.Language) string {
+		return stoppedAtStep(cliMessages, step, lang)
+	}
+	return phrasedHostError{&hostWrapError{failure: localized.WrapDetailed(messages, i18n.English, cause, catalogKey(key), params, detail)}}
+}
+
+func stoppedAtStep(cliMessages *clitext.Messages, step cli.Step, lang i18n.Language) string {
+	label, err := step.Label(cliMessages, lang)
+	if err != nil {
+		return ""
+	}
+	stopped, err := cliMessages.Text(lang, clitext.StepStopped, clitext.Params{clitext.ParamStep: label})
+	if err != nil {
+		return ""
+	}
+	return " (" + stopped + ")"
+}
+
 func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (addOutcome, error) {
 	host := state.Host{
 		Name:      hostNameOf(input),
@@ -111,7 +155,7 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	outcome.Pass(addStepValidate)
 	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 	if err != nil {
-		return unreachableRefusalError{cause: err}
+		return reachFailure(ctx, err)
 	}
 	outcome.Pass(addStepReach)
 	if strengthErr := runner.CheckHostKeyStrength(ctx, key); strengthErr != nil {
@@ -128,18 +172,19 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}
 	outcome.Pass(addStepKey)
 	final := hostState.KnownHostsFile(host.Name)
-	if pinErr := pinHostKey(final, key); pinErr != nil {
+	pin, pinErr := runner.StagePinHostKey(final, key)
+	if pinErr != nil {
 		return knownHostsStepFailure(final, pinErr)
 	}
 	outcome.Pass(addStepKnownHosts)
-	host.HostKey, host.KnownHosts = key.Fingerprint, final
+	host.HostKey, host.KnownHosts = key.Fingerprint, pin.Path()
 	provisioned, err := provisionAdded(ctx, messages, cliMessages, lang, warn, layout, *host, hostState.SourceDir())
 	if err != nil {
-		return unpinAfter(final, err)
+		return abandonPin(messages, pin, err)
 	}
 	outcome.Pass(addStepProvision)
 	provisioned.KnownHosts = final
-	if err := registerAdded(hostState, provisioned, final); err != nil {
+	if err := registerAdded(messages, hostState, provisioned, pin); err != nil {
 		return err
 	}
 	outcome.Pass(addStepRegister)
@@ -147,28 +192,44 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	return nil
 }
 
-func pinHostKey(path string, key runner.HostKey) error {
-	staged, err := runner.StagePinHostKey(path, key)
-	if err != nil {
+func reachFailure(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		err = ctxErr
+	}
+	if errors.Is(err, context.Canceled) {
 		return err
 	}
-	defer staged.Abort()
-	return staged.Commit()
+	return unreachableRefusalError{cause: err}
 }
 
-func registerAdded(hostState *state.State, host state.Host, pin string) error {
+func registerAdded(messages *hostMessages, hostState *state.State, host state.Host, pin *atomicfile.Staged) error {
 	if err := hostState.AddHost(host); err != nil {
-		return unpinAfter(pin, hostStepFailure(contracts.CodeHostRegisterFailed, host.Name, err))
+		return abandonPin(messages, pin, registerRefusal(host.Name, err))
+	}
+	if err := pin.Commit(); err != nil {
+		_, removeErr := hostState.RemoveHost(host.Name)
+		return withCleanup(messages, hostStepFailure(contracts.CodeHostRegisterFailed, host.Name, err), removeErr)
 	}
 	return nil
 }
 
-func unpinAfter(path string, cause error) error {
-	removeErr := os.Remove(path)
-	if removeErr == nil || errors.Is(removeErr, os.ErrNotExist) {
+func registerRefusal(name string, err error) error {
+	if errors.Is(err, state.ErrHostExists) {
+		return &hostExistsError{Name: name}
+	}
+	return hostStepFailure(contracts.CodeHostRegisterFailed, name, err)
+}
+
+func abandonPin(messages *hostMessages, pin *atomicfile.Staged, cause error) error {
+	return withCleanup(messages, cause, pin.Abort())
+}
+
+func withCleanup(messages *hostMessages, cause, cleanupErr error) error {
+	if cleanupErr == nil {
 		return cause
 	}
-	return errors.Join(cause, removeErr)
+	failure := localized.Wrap(messages, i18n.English, cause, catalogKey(msgAddCleanup), localized.Params{cleanupParam: cleanupErr.Error(), detailParam: cause})
+	return phrasedHostError{&hostWrapError{failure: failure}}
 }
 
 func provisionAdded(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host, src string) (state.Host, error) {
@@ -191,7 +252,7 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 		return errLocalHostReserved
 	}
 	if host.SSH == "" {
-		return &hostNeedsSSHError{Name: host.Name}
+		return &hostNeedsSSHError{Name: host.Name, Setting: paramSSH}
 	}
 	if strings.HasPrefix(host.SSH, "-") {
 		return fieldRefusalError{field: paramSSH, value: host.SSH, cause: errSSHTargetDash}

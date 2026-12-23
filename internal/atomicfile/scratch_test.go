@@ -289,7 +289,7 @@ func TestNamesOutsideTheRootAreRefusedWithoutLooping(t *testing.T) {
 		"StageIn": func(name string) error {
 			staged, err := StageIn(root, name, []byte("x"), 0o600)
 			if err == nil {
-				staged.Abort()
+				err = staged.Abort()
 			}
 			return err
 		},

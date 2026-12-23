@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -54,6 +55,34 @@ func TestStepsCarryTheRefusalInTheirJSON(t *testing.T) {
 	}
 	if strings.Contains(string(body), "label") {
 		t.Fatalf("the label is a catalog key, it must not leak into the JSON: %s", body)
+	}
+}
+
+type settingNoticeError struct{}
+
+func (settingNoticeError) Error() string { return "a setting is missing" }
+
+func (settingNoticeError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeSettingMissing, Args: []contracts.Arg{contracts.Text("Settings", "ssh")}}
+}
+
+func TestStepsCarryTheRefusalArgsWithTheirValues(t *testing.T) {
+	steps := NewSteps(NewStep("reach", clitext.HostAddStepReach))
+	steps.Refuse(settingNoticeError{}, clitext.NewMessages(), i18n.English)
+	body, err := json.Marshal(steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Refusal struct {
+			Args map[string]any `json:"args"`
+		} `json:"refusal"`
+	}
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Refusal.Args["Settings"] != "ssh" {
+		t.Fatalf("the refusal args must carry the setting name, got %s", body)
 	}
 }
 

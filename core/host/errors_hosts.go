@@ -28,7 +28,8 @@ func (e *gatewayEnvUnsupportedError) render(messages *hostMessages, lang i18n.La
 }
 
 type hostNeedsSSHError struct {
-	Name string
+	Name    string
+	Setting string
 }
 
 func (e *hostNeedsSSHError) Error() string {
@@ -36,7 +37,7 @@ func (e *hostNeedsSSHError) Error() string {
 }
 
 func (e *hostNeedsSSHError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSettingMissing, Args: []contracts.Arg{contracts.Text("Settings", paramSSH)}}
+	return contracts.Notice{Code: contracts.CodeSettingMissing, Args: []contracts.Arg{contracts.Text("Settings", e.Setting)}}
 }
 
 type hostWorkspaceError struct {

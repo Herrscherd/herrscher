@@ -116,15 +116,17 @@ func (s *Staged) Commit() error {
 	return nil
 }
 
-// Abort removes the staging file of a write that was not committed. It does nothing after Commit.
-func (s *Staged) Abort() {
+// Abort removes the staging file of a write that was not committed and reports a removal that failed. It does nothing after Commit.
+func (s *Staged) Abort() error {
 	if s.finished {
-		return
+		return nil
 	}
-	if err := s.removeStaging(); err != nil {
+	err := s.removeStaging()
+	if err != nil {
 		slog.Warn("remove staged file", "file", s.Path(), "err", err)
 	}
 	s.release()
+	return err
 }
 
 func stagePath(path string, fill func(io.Writer) error, perm os.FileMode, replayable bool) (*Staged, error) {

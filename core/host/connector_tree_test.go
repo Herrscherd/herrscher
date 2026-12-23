@@ -49,12 +49,12 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 	reg := mountedConnectorRegistry(t, deskOperations(&memoryRemote{}))
 	st := authzState(t, []state.Session{{Name: "s1"}, {Name: "s2"}}, map[string]string{"chat:1": "viewer", "session:s2": "steward"})
 	h := authzHubOver(t, st, reg)
-	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
-	session := withSessionPrincipal(context.Background(), "s1")
-	steward := withSessionPrincipal(context.Background(), "s2")
+	viewer := func() context.Context { return contracts.WithPrincipal(context.Background(), "chat:1") }
+	session := func() context.Context { return withSessionPrincipal(context.Background(), "s1") }
+	steward := func() context.Context { return withSessionPrincipal(context.Background(), "s2") }
 	cases := []struct {
 		name     string
-		ctx      context.Context
+		who      func() context.Context
 		verb     string
 		admitted bool
 	}{
@@ -66,7 +66,7 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := h.authorize(tc.ctx, []string{deskFamily, tc.verb})
+			_, err := h.authorize(tc.who(), []string{deskFamily, tc.verb})
 			if tc.admitted {
 				if err != nil {
 					t.Fatalf("%s %s: refused: %v", tc.name, tc.verb, err)

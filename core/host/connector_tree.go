@@ -25,7 +25,7 @@ func gateOf(class authz.ConnectorClass) connectorGate {
 		return connectorGate{contracts.RoleOperator, contracts.SessionAll, contracts.SessionAll}
 	case authz.ConnectorAsk:
 		return connectorGate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks}
-	case authz.ConnectorOperatorOnly:
+	case authz.ConnectorOperatorOnly, authz.NotConnector:
 		return closed
 	}
 	return closed

@@ -516,22 +516,20 @@ func PersonVisible(holder Holder, verb, caller, owner string) bool {
 }
 
 func ownerOverridesPerson(holder Holder, verb string) bool {
-	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
+	return holder == Human(RoleOwner) && isFollowVerb(verb)
+}
+
+// PersonVisibleInList reports whether a session of owner is listed to caller: the owner sees the sessions of every person.
+func PersonVisibleInList(holder Holder, caller, owner string) bool {
+	if caller == "" || owner == "" || owner == caller {
+		return true
+	}
+	return holder == Human(RoleOwner)
 }
 
 func isFollowVerb(verb string) bool {
 	return verb == "session follow" || verb == "session unfollow"
 }
-
-func isOwnerListingVerb(verb string) bool {
-	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
-}
-
-// ListPRInboxVerb and ListApprovalsVerb are the listing verbs the owner sees across persons.
-const (
-	ListPRInboxVerb   = "session pr inbox"
-	ListApprovalsVerb = "approve list"
-)
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	if req.Principal.ID == "" && (!req.ReadOnly || req.Rule.Identified) {

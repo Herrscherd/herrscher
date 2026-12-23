@@ -17,7 +17,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -68,7 +67,7 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 		if record.Number == 0 || record.State != contracts.PullRequestOpen {
 			continue
 		}
-		if !listedForCaller(ctx, p.store, authz.ListPRInboxVerb, sess.Name) {
+		if !listedForCaller(ctx, p.store, sess.Name) {
 			continue
 		}
 		views = append(views, inboxViewOf(*sess, record))

@@ -476,7 +476,7 @@ func callerHolder(ctx context.Context) authz.Holder {
 	return holder
 }
 
-func listedForCaller(ctx context.Context, store *state.State, verb, session string) bool {
+func listedForCaller(ctx context.Context, store *state.State, session string) bool {
 	principal := principalOf(ctx)
 	if principal.Session != "" && !inSubtreeOf(store, principal.Session, session) {
 		return false
@@ -485,7 +485,7 @@ func listedForCaller(ctx context.Context, store *state.State, verb, session stri
 	if store != nil {
 		owner = store.PersonOfSession(session)
 	}
-	return authz.PersonVisible(callerHolder(ctx), verb, personOf(store, principal), owner)
+	return authz.PersonVisibleInList(callerHolder(ctx), personOf(store, principal), owner)
 }
 
 func withIdentityPrincipal(ctx context.Context, principal authz.Principal) context.Context {

@@ -93,14 +93,6 @@ type selfExec struct {
 	exitIsVerdict bool
 }
 
-func (verb selfExec) leaf(effect contracts.Effect, failures *[]error) contracts.LeafNode {
-	leaf := contracts.Leaf(cli.TreeName(verb.path[len(verb.path)-1], failures), effect, verb.run).Wait(verb.wait).Bound(verb.wait)
-	if verb.exitIsVerdict {
-		leaf = leaf.ExitIsVerdict(true)
-	}
-	return leaf
-}
-
 func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	if _, given := input.Lookup(HostFlagParam); given {
 		return contracts.Result{}, errHostFlagOnDaemon
@@ -227,21 +219,30 @@ func pluginRemoveVerb() selfExec {
 	}}
 }
 
-func hostVerbLeaf(options Options, verb selfExec, effect contracts.Effect, failures *[]error) contracts.LeafNode {
-	if options.Terminal == nil {
-		return verb.leaf(effect, failures)
-	}
-	return terminalLeaf(options.Terminal, verb.path, effect, failures).Wait(verb.wait).Bound(verb.wait)
+func selfExecs() []selfExec {
+	return []selfExec{setupCheckVerb(), setupScreenVerb(), pluginListVerb(), pluginAddVerb(), pluginRemoveVerb(), connectStatusVerb()}
 }
 
-func setupCheckLeaf(options Options, failures *[]error) contracts.LeafNode {
-	return hostVerbLeaf(options, setupCheckVerb(), contracts.EffectRead, failures).
+func daemonTerminalRuns() TerminalRuns {
+	runs := RefusedTerminals()
+	for _, verb := range selfExecs() {
+		runs[TerminalKey(verb.path...)] = verb.run
+	}
+	return runs
+}
+
+func hostVerbLeaf(runs TerminalRuns, verb selfExec, effect contracts.Effect, failures *[]error) contracts.LeafNode {
+	return terminalLeaf(runs, verb.path, effect, failures).Wait(verb.wait).Bound(verb.wait).ExitIsVerdict(verb.exitIsVerdict)
+}
+
+func setupCheckLeaf(runs TerminalRuns, failures *[]error) contracts.LeafNode {
+	return hostVerbLeaf(runs, setupCheckVerb(), contracts.EffectRead, failures).
 		Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
 		Param(ProbeParam, clitext.ManageFlagSetupProbe, false)
 }
 
-func setupScreenLeaf(options Options, failures *[]error) contracts.LeafNode {
-	return hostVerbLeaf(options, setupScreenVerb(), contracts.EffectRead, failures).
+func setupScreenLeaf(runs TerminalRuns, failures *[]error) contracts.LeafNode {
+	return hostVerbLeaf(runs, setupScreenVerb(), contracts.EffectRead, failures).
 		Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll)
 }
 
@@ -259,13 +260,12 @@ func setupRunLeaf(runs TerminalRuns, failures *[]error) contracts.LeafNode {
 	return leaf.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 }
 
-func setupFamilyNode(options Options) (contracts.FamilyNode, error) {
-	runs := terminalRunsOf(options)
+func setupFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsSetup, &failures), contracts.RoleOperator,
-		setupCheckLeaf(options, &failures),
-		setupScreenLeaf(options, &failures),
+		setupCheckLeaf(runs, &failures),
+		setupScreenLeaf(runs, &failures),
 		setupRunLeaf(runs, &failures),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
@@ -274,16 +274,15 @@ func setupFamilyNode(options Options) (contracts.FamilyNode, error) {
 	return node, nil
 }
 
-func pluginFamilyNode(options Options) (contracts.FamilyNode, error) {
-	runs := terminalRunsOf(options)
+func pluginFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsPlugin, &failures), contracts.RoleOperator,
-		hostVerbLeaf(options, pluginListVerb(), contracts.EffectRead, &failures).
+		hostVerbLeaf(runs, pluginListVerb(), contracts.EffectRead, &failures).
 			ValueParam(HostFlagParam, clitext.ManageFlagHost, false).
 			Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
-		withPluginParams(hostVerbLeaf(options, pluginAddVerb(), contracts.EffectAdmin, &failures)).Access(pluginResource),
-		withPluginParams(hostVerbLeaf(options, pluginRemoveVerb(), contracts.EffectAdmin, &failures)).Access(pluginResource),
+		withPluginParams(hostVerbLeaf(runs, pluginAddVerb(), contracts.EffectAdmin, &failures)).Access(pluginResource),
+		withPluginParams(hostVerbLeaf(runs, pluginRemoveVerb(), contracts.EffectAdmin, &failures)).Access(pluginResource),
 		withPluginPinParams(terminalLeaf(runs, []string{nsPlugin, verbPin}, contracts.EffectAdmin, &failures)).Access(pluginResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
 		withPluginPinParams(terminalLeaf(runs, []string{nsPlugin, verbUnpin}, contracts.EffectAdmin, &failures)).Access(pluginResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
 	)
@@ -308,12 +307,12 @@ func withPluginPinParams(leaf contracts.LeafNode) contracts.LeafNode {
 		Param(YesParam, clitext.ManageFlagYes, false)
 }
 
-func connectFamilyNode(options Options) (contracts.FamilyNode, error) {
-	runs := terminalRunsOf(options)
+func connectFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsConnect, &failures), contracts.RoleOperator,
-		connectStatusLeaf(options, &failures),
+		hostVerbLeaf(runs, connectStatusVerb(), contracts.EffectRead, &failures).
+			Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
 		terminalLeaf(runs, []string{nsConnect, verbLogin}, contracts.EffectWrite, &failures).Bound(terminalInteractiveBound).
 			ValueParam(ConnectHostParam, clitext.CmdParamConnectHost, false).
 			ValueParam(ConnectFoldersParam, clitext.CmdParamConnectFolders, false),
@@ -324,17 +323,6 @@ func connectFamilyNode(options Options) (contracts.FamilyNode, error) {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
-}
-
-func connectStatusLeaf(options Options, failures *[]error) contracts.LeafNode {
-	path := []string{nsConnect, verbStatus}
-	var leaf contracts.LeafNode
-	if options.Terminal == nil {
-		leaf = connectStatusVerb().leaf(contracts.EffectRead, failures)
-	} else {
-		leaf = terminalLeaf(options.Terminal, path, contracts.EffectRead, failures)
-	}
-	return leaf.Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll)
 }
 
 func connectStatusVerb() selfExec {

@@ -298,22 +298,19 @@ func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, er
 
 func isTerminalFamily(family string) bool {
 	_, ok := terminalConnector(family)
-	return ok || slices.Contains(host.RootTerminalFamilies(), family)
+	return ok || slices.Contains(host.TerminalFamilies(), family)
 }
 
 func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) (bool, error) {
-	cfg, langs, err := loadOperator(messages, hostMessages)
-	if err != nil {
-		return true, err
-	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
+	lang := clitext.ClientLanguage()
+	reg, err := host.NewTerminalRegistry(messages, hostMessages, rootTerminalRuns(layout, messages, hostMessages), lang)
 	if err != nil {
 		return true, err
 	}
 	if _, _, found := reg.Index().Resolve(args); !found {
-		return familyUsage(langs.Client, reg, args)
+		return familyUsage(lang, reg, args)
 	}
-	return true, dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, args, langs.Client)
+	return true, dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, args, lang)
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -18,8 +17,7 @@ func TestTheClientPassesTheHostFlagToTheNamedHost(t *testing.T) {
 		received = input
 		return contracts.DataResult("listed"), nil
 	}
-	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English, Warnings: io.Discard, Terminal: runs}
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, options)
+	reg, err := NewTerminalRegistry(clitext.NewMessages(), NewMessages(), runs, i18n.English)
 	if err != nil {
 		t.Fatalf("the registry refused to start: %v", err)
 	}

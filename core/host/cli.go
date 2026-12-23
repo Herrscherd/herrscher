@@ -196,7 +196,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, managerReads...)
-	err = errors.Join(mountTerminalFamilies(reg, options), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID))
+	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -558,39 +558,6 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
-}
-
-func mountTerminalFamilies(reg *cli.Registry, options Options) error {
-	runs := terminalRunsOf(options)
-	if err := ValidateTerminalRuns(runs); err != nil {
-		return err
-	}
-	account, err := accountFamilyNode(runs)
-	if err != nil {
-		return err
-	}
-	connectNode, err := connectFamilyNode(options)
-	if err != nil {
-		return err
-	}
-	proxyNode, err := proxyFamilyNode(runs)
-	if err != nil {
-		return err
-	}
-	setupNode, err := setupFamilyNode(options)
-	if err != nil {
-		return err
-	}
-	pluginNode, err := pluginFamilyNode(options)
-	if err != nil {
-		return err
-	}
-	return mountNative(reg, account, connectNode, proxyNode, setupNode, pluginNode)
-}
-
-// RootTerminalFamilies names the terminal families the root registry runs locally.
-func RootTerminalFamilies() []string {
-	return []string{nsAccount, nsConnect, nsProxy, nsSetup, nsPlugin}
 }
 
 func loadOperatorState(options Options) (*state.State, error) {

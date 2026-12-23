@@ -1,8 +1,12 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 func isolateHome(t *testing.T) {
@@ -51,6 +55,25 @@ func TestSetupCheckThroughTheRootPrintsTheReport(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "modules\t") || strings.Count(stdout, "\t") < 2 {
 		t.Fatalf("setup check printed %q, want the tab separated sections", stdout)
+	}
+}
+
+func TestTheTerminalFamiliesRunWithAnUnreadableConfiguration(t *testing.T) {
+	isolateHome(t)
+	path := config.DefaultPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runCaptured(t, "models", "list"); code == 0 {
+		t.Fatalf("models list accepted the broken configuration, so this test proves nothing: %q", stderr)
+	}
+	for _, args := range [][]string{{"setup", "run", "--list"}, {"plugin", "list"}, {"account", "list"}} {
+		if code, _, stderr := runCaptured(t, args...); code != 0 {
+			t.Fatalf("%v with a broken configuration: code %d stderr %q, want it to run", args, code, stderr)
+		}
 	}
 }
 

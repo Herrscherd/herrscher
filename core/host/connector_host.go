@@ -181,7 +181,7 @@ func refusedConnectorKey(err error) clitext.Key {
 }
 
 func clientFamilies() []string {
-	return slices.Concat(route.ClientNames(), RootTerminalFamilies(), hostMountedFamilies(), []string{"help", "version"})
+	return slices.Concat(route.ClientNames(), TerminalFamilies(), hostMountedFamilies(), []string{"help", "version"})
 }
 
 func hostMountedFamilies() []string {

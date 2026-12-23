@@ -62,6 +62,32 @@ func TerminalPaths() [][]string {
 	}
 }
 
+// TerminalFamilies names the families whose commands only a terminal can run.
+func TerminalFamilies() []string {
+	var families []string
+	for _, path := range TerminalPaths() {
+		if !slices.Contains(families, path[0]) {
+			families = append(families, path[0])
+		}
+	}
+	return families
+}
+
+// NewTerminalRegistry builds the registry of the terminal families alone. It reads neither the configuration nor the state, so a host that cannot start can still be repaired by its setup.
+func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *Messages, runs TerminalRuns, lang i18n.Language) (*cli.Registry, error) {
+	reg := newRegistry(cliMessages)
+	if err := mountTerminalFamilies(reg, runs); err != nil {
+		return nil, localizeHostError(hostMessages.owner, cliMessages, lang, err)
+	}
+	reg.Intercept(nil, func(_ contracts.Cmd, next cli.Runner) cli.Runner {
+		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			res, err := next(ctx, input)
+			return res, localizeHostError(hostMessages.owner, cliMessages, lang, err)
+		}
+	})
+	return reg, nil
+}
+
 // ValidateTerminalRuns reports each terminal command without a run and each run without a terminal command.
 func ValidateTerminalRuns(runs TerminalRuns) error {
 	declared := make(map[string]bool)
@@ -117,13 +143,6 @@ func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err err
 	return renderText(cliMessages, lang, clitext.HostFaultTerminalOnly, refusal.params()), true
 }
 
-func terminalRunsOf(options Options) TerminalRuns {
-	if options.Terminal != nil {
-		return options.Terminal
-	}
-	return RefusedTerminals()
-}
-
 func terminalLeaf(runs TerminalRuns, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
 	run, ok := runs[TerminalKey(path...)]
 	if !ok || run == nil {
@@ -159,4 +178,31 @@ func accountFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
+}
+
+func mountTerminalFamilies(reg *cli.Registry, runs TerminalRuns) error {
+	if err := ValidateTerminalRuns(runs); err != nil {
+		return err
+	}
+	account, err := accountFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	connectNode, err := connectFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	proxyNode, err := proxyFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	setupNode, err := setupFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	pluginNode, err := pluginFamilyNode(runs)
+	if err != nil {
+		return err
+	}
+	return mountNative(reg, account, connectNode, proxyNode, setupNode, pluginNode)
 }

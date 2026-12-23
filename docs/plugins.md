@@ -597,7 +597,7 @@ herrscher setup run --yes --no-build                                       # rew
 | `--extractor K` | Choose the extractor kind (or `none`). |
 | `--skills K` | Choose the skills kind (or `none`). |
 | `--compactor K` | Choose the compactor kind (or `none`). |
-| `--with MODULE` | Pin an extra module path verbatim (repeatable). |
+| `--with MODULE[,MODULE]` | Pin extra module paths verbatim, separated by commas. |
 | `--list` | Print the catalog and exit. |
 | `--no-build` | Stop after writing `plugins.go` (and seeding `.env`). |
 | `--no-trial` | Skip the short prompt sent to each chosen backend at the end. |

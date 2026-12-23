@@ -17,15 +17,17 @@ const (
 
 // ClosedAgent is what a parent session keeps of a sub-agent once that sub-agent is closed.
 type ClosedAgent struct {
-	Name    string      `json:"name"`
-	Status  AgentStatus `json:"status"`
-	EndedAt string      `json:"endedAt"`
-	BusyMs  int         `json:"busyMs,omitempty"`
-	Cost    float64     `json:"cost,omitempty"`
+	Name       string      `json:"name"`
+	Status     AgentStatus `json:"status"`
+	EndedAt    string      `json:"endedAt"`
+	Transcript string      `json:"transcript,omitempty"`
+	BusyMs     int         `json:"busyMs,omitempty"`
+	Cost       float64     `json:"cost,omitempty"`
+	Person     string      `json:"person,omitempty"`
 }
 
-// RemoveSessionRecordingClosedAgent drops the session name and, when it has a parent still present, appends agent to that parent's closed sub-agents. Both change in one save and both revert if the save fails.
-func (s *State) RemoveSessionRecordingClosedAgent(name string, agent ClosedAgent) error {
+// RemoveSessionRecordingClosedAgent drops the session name and, when it has a parent still present, appends agent to that parent's closed sub-agents. Both change in one save and both revert if the save fails. It returns the archived transcripts that no closed sub-agent names any more once the save is written, agent's own archive included when no live parent recorded it.
+func (s *State) RemoveSessionRecordingClosedAgent(name string, agent ClosedAgent) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	previous := s.Sessions
@@ -39,18 +41,24 @@ func (s *State) RemoveSessionRecordingClosedAgent(name string, agent ClosedAgent
 		updated = append(updated, previous[idx])
 	}
 	s.Sessions = updated
+	recorded := false
 	if parentIdx, found := s.sessionIndexLocked(parent); found && parent != "" {
 		s.Sessions[parentIdx].ClosedAgents = withClosedAgent(s.Sessions[parentIdx].ClosedAgents, agent)
+		recorded = true
 	} else if parent != "" {
 		s.logger().Debug("closed sub-agent has no live parent to record it on", "agent", name, "parent", parent)
 	}
+	released := releasedTranscripts(previous, s.Sessions)
+	if !recorded && agent.Transcript != "" {
+		released = append(released, agent.Transcript)
+	}
 	if err := s.saveOrRevertLocked(func() { s.Sessions = previous }); err != nil {
-		return err
+		return nil, err
 	}
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
-	return nil
+	return released, nil
 }
 
 func withClosedAgent(previous []ClosedAgent, agent ClosedAgent) []ClosedAgent {
@@ -59,4 +67,22 @@ func withClosedAgent(previous []ClosedAgent, agent ClosedAgent) []ClosedAgent {
 		kept = kept[over:]
 	}
 	return kept
+}
+
+func releasedTranscripts(before, after []Session) []string {
+	named := make(map[string]bool)
+	for idx := range after {
+		for _, agent := range after[idx].ClosedAgents {
+			named[agent.Transcript] = true
+		}
+	}
+	var released []string
+	for idx := range before {
+		for _, agent := range before[idx].ClosedAgents {
+			if agent.Transcript != "" && !named[agent.Transcript] {
+				released = append(released, agent.Transcript)
+			}
+		}
+	}
+	return released
 }

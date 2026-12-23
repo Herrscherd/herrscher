@@ -13,7 +13,7 @@ import (
 
 func TestStartMovedReportsAMissingSessionAsATypedError(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
-	if err := f.st.RemoveSession("alpha"); err != nil {
+	if _, err := f.st.RemoveSession("alpha"); err != nil {
 		t.Fatal(err)
 	}
 	err := f.deps.startMoved(t.Context(), "alpha", true)

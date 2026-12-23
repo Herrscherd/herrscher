@@ -16,8 +16,8 @@ github.com/Herrscherd/herrscher-claude-backend v0.28.0 h1:FUJQqY9xU5z5MyNv2krQG5
 github.com/Herrscherd/herrscher-claude-backend v0.28.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0 h1:PbyO3vIzPNPmz9WnPbutWSjfgPbp+2iVUxJWuYyIucg=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0/go.mod h1:VRSFWwvKUmZmspg67B/GNAHPvaOPuQ5rro6p6icEjdk=
-github.com/Herrscherd/herrscher-contracts v0.127.0 h1:COZFwCRpoIef4JN0oce6uO4jbGAQZAFD7UsXqUEJcxU=
-github.com/Herrscherd/herrscher-contracts v0.127.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.127.1-0.20261223205746-997d100d1e08 h1:BcgP1EaLOm8x8n0StlDxXXEjhdZU/BpZm6fLtPm7Tz4=
+github.com/Herrscherd/herrscher-contracts v0.127.1-0.20261223205746-997d100d1e08/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.12.0 h1:XobPu7no210FmOVzlV891Bv1e8KJwuetVBwmE/kEYv4=
 github.com/Herrscherd/herrscher-cursor-backend v0.12.0/go.mod h1:iT+33ZzzvLh2pEYStYHmTStnKDHB1+q+v+UnlPD71cw=
 github.com/Herrscherd/herrscher-discord-gateway v0.53.0 h1:c/ypGxrcYXQdPNl6bYwfVxOFnwwBVieMeMZDxCSZIY0=
@@ -88,6 +88,8 @@ github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNU
 github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=
 github.com/danieljoos/wincred v1.2.3 h1:v7dZC2x32Ut3nEfRH+vhoZGvN72+dQ/snVXo/vMFLdQ=
 github.com/danieljoos/wincred v1.2.3/go.mod h1:6qqX0WNrS4RzPZ1tnroDzq9kY3fu1KwE7MRLQK4X0bs=
+github.com/dlclark/regexp2 v1.11.0 h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=
+github.com/dlclark/regexp2 v1.11.0/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f h1:Y/CXytFA4m6baUTXGLOoWe4PQhGxaX0KpnayAqC48p4=
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f/go.mod h1:vw97MGsxSvLiUE2X8qFplwetxpGLQrlU1Q9AUEIzCaM=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=

@@ -10,7 +10,7 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.8.0
 	github.com/Herrscherd/herrscher-claude-backend v0.28.0
 	github.com/Herrscherd/herrscher-codex-backend v0.16.0
-	github.com/Herrscherd/herrscher-contracts v0.127.0
+	github.com/Herrscherd/herrscher-contracts v0.127.1-0.20261223205746-997d100d1e08
 	github.com/Herrscherd/herrscher-cursor-backend v0.12.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.53.0
 	github.com/Herrscherd/herrscher-github-forge v0.18.0
@@ -36,6 +36,7 @@ require (
 	github.com/nats-io/nats-server/v2 v2.15.3
 	github.com/nats-io/nats.go v1.56.0
 	github.com/rogpeppe/go-internal v1.16.0
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/zalando/go-keyring v0.2.8
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.48.0

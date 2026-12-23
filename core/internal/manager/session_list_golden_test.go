@@ -2,17 +2,17 @@ package manager
 
 import (
 	"context"
-	"flag"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/schematest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var updateGolden = flag.Bool("update-golden", false, "rewrite the golden session JSON files under testdata")
+const updateGoldenEnv = "UPDATE_GOLDEN"
 
 type goldenCoordination struct{}
 
@@ -86,6 +86,7 @@ func TestSessionListJSONMatchesTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	schematest.Validate(t, "SessionList", []byte(out))
 	compareGolden(t, "session_list.golden.json", out)
 }
 
@@ -103,7 +104,7 @@ func TestSessionWhoJSONMatchesTheGolden(t *testing.T) {
 func compareGolden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", name)
-	if *updateGolden {
+	if os.Getenv(updateGoldenEnv) != "" {
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}

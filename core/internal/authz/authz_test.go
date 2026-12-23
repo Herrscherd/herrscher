@@ -48,7 +48,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"memory", "restore"},
 	}
 	for _, path := range allowed {
-		if ok, why := Decide(req(p, path...), Agent()); !ok {
+		if ok, why := Decide(Request{Principal: p, Path: path, Rule: agentRule()}, Agent()); !ok {
 			t.Fatalf("agent refused %v: %+v", path, why)
 		}
 	}
@@ -77,15 +77,15 @@ func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
 
 func TestScopeBindsSessionsToTheirOwnSubtree(t *testing.T) {
 	p := SessionPrincipal("revue")
-	own := Request{Principal: p, Path: []string{"memory", "restore"}, Subject: Subject{Session: "revue", InSubtree: true}}
+	own := Request{Principal: p, Path: []string{"memory", "restore"}, Rule: agentRule(), Subject: Subject{Session: "revue", InSubtree: true}}
 	if ok, why := Decide(own, Agent()); !ok {
 		t.Fatalf("a session must reach itself: %+v", why)
 	}
-	child := Request{Principal: p, Path: []string{"memory", "restore"}, Subject: Subject{Session: "revue-worker", InSubtree: true}}
+	child := Request{Principal: p, Path: []string{"memory", "restore"}, Rule: agentRule(), Subject: Subject{Session: "revue-worker", InSubtree: true}}
 	if ok, why := Decide(child, Agent()); !ok {
 		t.Fatalf("a session must reach a session it delegated: %+v", why)
 	}
-	cousin := Request{Principal: p, Path: []string{"memory", "restore"}, Subject: Subject{Session: "release", InSubtree: false}}
+	cousin := Request{Principal: p, Path: []string{"memory", "restore"}, Rule: agentRule(), Subject: Subject{Session: "release", InSubtree: false}}
 	ok, why := Decide(cousin, Agent())
 	if ok {
 		t.Fatal("a session must not drive a session outside its subtree")
@@ -581,6 +581,10 @@ func decideDeclared(role Holder, path []string, access *contracts.Access) (bool,
 	return Decide(Request{Principal: Principal{ID: "chat:1"}, Path: path, Access: access}, role)
 }
 
+func agentRule() Rule {
+	return Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionAll}
+}
+
 func readRule() Rule {
 	return Rule{Mounted: true, Role: contracts.RoleViewer, Level: contracts.LevelRead, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll}
 }
@@ -635,7 +639,7 @@ func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
 }
 
 func TestALevelAloneGrantsNothing(t *testing.T) {
-	ok, why := decideDeclared(Human(RoleViewer), []string{"memory", "restore"}, declaredAt("memory", contracts.LevelRead))
+	ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"memory", "restore"}, Rule: Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelRead, Sessions: contracts.SessionAll}}, Human(RoleViewer))
 	want := Refusal{Kind: RefusalNeedsRole, Verb: "memory restore", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleMember}
 	if ok || why != want {
 		t.Fatalf("a viewer restored memory on a read level: ok=%v %+v, want %+v", ok, why, want)
@@ -680,7 +684,7 @@ func TestVerdictVerbsAreRefusedToASessionOnItsOwnSession(t *testing.T) {
 }
 
 func TestOwnerFollowsAnotherPeoplesSessionOperatorIsRefused(t *testing.T) {
-	follow := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "follow"}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
+	follow := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "follow"}, Rule: Rule{Mounted: true, Role: contracts.RoleOperator, Level: contracts.LevelWrite, AcrossPersons: true}, Subject: Subject{Session: "revue", Person: "sam"}, Person: "alex"}
 	if ok, why := Decide(follow, Human(RoleOwner)); !ok {
 		t.Fatalf("owner refused to follow the session of sam: %+v", why)
 	}

@@ -53,7 +53,10 @@ func TestCapabilityEnvPairEmptyWithoutCommands(t *testing.T) {
 		t.Fatalf("no commands must produce no env pair, got %q", got)
 	}
 	specs := []contracts.Spec{{Path: []string{"memory", "restore"}}}
-	pair := CapabilityEnvPair(specs, specVerbs(specs, nil), nil)
+	mounted := func([]string) authz.Verb {
+		return authz.Verb{Path: []string{"memory", "restore"}, Rule: authz.Rule{Mounted: true, Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionAll}}
+	}
+	pair := CapabilityEnvPair(specs, mounted, nil)
 	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "memory: restore") {
 		t.Fatalf("env pair: %q", pair)
 	}

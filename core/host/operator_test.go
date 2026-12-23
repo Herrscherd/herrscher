@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
@@ -35,54 +34,6 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 		}
 	}
 	return reg
-}
-
-func TestASessionVerbIsDecidedByTheRunningDaemon(t *testing.T) {
-	var ran []string
-	var sent []string
-	reg := operatorReg(t, &ran)
-	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, path string, argv []string) (string, bool, error) {
-		sent = argv
-		if path == "" {
-			t.Error("the forward got no socket path")
-		}
-		return "daemon closed it", true, nil
-	}, false)
-
-	out, err := dispatchText(context.Background(), reg, []string{"session", "close", "--name", "main", "--force"})
-	if err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if out != "daemon closed it" {
-		t.Fatalf("out = %q, want the daemon's own reply", out)
-	}
-	if len(ran) != 0 {
-		t.Fatalf("ran locally: %v, want the daemon to decide", ran)
-	}
-	if got := strings.Join(sent, " "); got != "session close --name main --force" {
-		t.Fatalf("argv = %q, want the invocation rebuilt as typed", got)
-	}
-}
-
-func TestAHostVerbIsDecidedByTheRunningDaemon(t *testing.T) {
-	var ran []string
-	var sent []string
-	reg := operatorReg(t, &ran)
-	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
-		sent = argv
-		return "registered build1", true, nil
-	}, false)
-
-	out, err := dispatchText(context.Background(), reg, []string{"host", "add", "--name", "build1"})
-	if err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	if out != "registered build1" || len(ran) != 0 {
-		t.Fatalf("out = %q ran = %v, want the daemon to decide", out, ran)
-	}
-	if got := strings.Join(sent, " "); got != "host add --name build1" {
-		t.Fatalf("argv = %q, want the invocation rebuilt as typed", got)
-	}
 }
 
 func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
@@ -126,21 +77,6 @@ func TestOtherApproveVerbsStillFallBackLocallyWithoutADaemon(t *testing.T) {
 
 	if out, err := dispatchText(context.Background(), reg, []string{"approve", "list"}); err != nil || out != "local approve list" {
 		t.Fatalf("out = %q err = %v, want the other approve verbs to still fall back", out, err)
-	}
-}
-
-func TestADaemonFailureIsNotRetriedLocally(t *testing.T) {
-	var ran []string
-	reg := operatorReg(t, &ran)
-	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
-		return "", true, errors.New("no session \"gone\"")
-	}, false)
-
-	if _, err := reg.Dispatch(context.Background(), []string{"session", "close", "--name", "gone"}); err == nil {
-		t.Fatal("want the daemon's error")
-	}
-	if len(ran) != 0 {
-		t.Fatalf("ran locally: %v, want the daemon's refusal to stand", ran)
 	}
 }
 

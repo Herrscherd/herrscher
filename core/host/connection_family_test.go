@@ -164,4 +164,3 @@ func paramNames(params []contracts.Param) []string {
 	}
 	return names
 }
-

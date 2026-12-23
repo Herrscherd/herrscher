@@ -13,6 +13,7 @@ import (
 
 type countingBranchWT struct {
 	*fakeWT
+
 	reads *int
 }
 

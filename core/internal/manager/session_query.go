@@ -199,13 +199,13 @@ func (h *Handler) enrichSessionRows(ctx context.Context, sessions []state.Sessio
 	defer cancel()
 	usageCtx, cancelUsage := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 	defer cancelUsage()
-	for i := range rows {
-		session := sessions[i]
-		h.attachUsage(usageCtx, &rows[i])
-		h.stampBudget(&rows[i], session)
-		h.stampBranch(branchCtx, &rows[i], session)
-		h.stampTurn(&rows[i], session.Name)
-		h.stampCoordination(&rows[i], session.Name)
+	for idx := range rows {
+		session := sessions[idx]
+		h.attachUsage(usageCtx, &rows[idx])
+		h.stampBudget(&rows[idx], session)
+		h.stampBranch(branchCtx, &rows[idx], session)
+		h.stampTurn(&rows[idx], session.Name)
+		h.stampCoordination(&rows[idx], session.Name)
 	}
 }
 

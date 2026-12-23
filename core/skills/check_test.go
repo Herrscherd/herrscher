@@ -306,7 +306,7 @@ func TestCheckAcceptsQuotedSubstitutionMarkers(t *testing.T) {
 		`TOKEN=$(cat /run/secrets/deploy_token2)`,
 		`password={{ .Values.database.password }}`,
 		`password=${db_pass}`,
-		`TOKEN=$(pass show github-token-2026)`,
+		`TOKEN=$(pass show deploy-token-2026)`,
 	}, "\n")
 	report := checkPdfFill(skillFiles(map[string]string{"guide.md": body}))
 	if len(report.Findings()) != 0 {

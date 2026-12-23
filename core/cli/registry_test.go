@@ -551,7 +551,7 @@ func TestWantsJSONReadsTheFlagTheParserReads(t *testing.T) {
 	if !r.WantsJSON([]string{"show", "--json"}) {
 		t.Fatal("a bare --json must ask for JSON")
 	}
-	if r.WantsJSON([]string{"show", "--text", "--json"}) {
+	if r.WantsJSON([]string{"show", "--text=--json"}) {
 		t.Fatal("a --json taken as the value of a parameter must not ask for JSON")
 	}
 }

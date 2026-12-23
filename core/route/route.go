@@ -33,8 +33,16 @@ func verbNames() []string {
 	return []string{"worktree", "attach", "session", "agent", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "mcp"}
 }
 
+const (
+	WorktreeSubCreate      = "create"
+	WorktreeSubPreExisting = "pre-existing"
+	WorktreeSubRemove      = "remove"
+	WorktreeSubMove        = "move"
+	WorktreeSubMaterialize = "materialize"
+)
+
 func worktreeFacades() []string {
-	return []string{"create", "pre-existing", "remove", "move", "materialize"}
+	return []string{WorktreeSubCreate, WorktreeSubPreExisting, WorktreeSubRemove, WorktreeSubMove, WorktreeSubMaterialize}
 }
 
 // ManageNames lists the command names served by the manage handlers.

@@ -903,6 +903,11 @@
     "other": "herrscher serve : session \"{{.Name}}\" : marque de tour interrompu non effacée, le prochain démarrage l'annoncera à nouveau"
   },
   {
+    "id": "warn.session_review_failed",
+    "description": "La relecture d'une session n'a pas pu passer à échec à la fin du tour de son relecteur ; elle peut rester affichée en cours",
+    "other": "herrscher serve : session \"{{.Name}}\" : relecture non passée à échec en fin de tour du relecteur, elle peut rester affichée en cours"
+  },
+  {
     "id": "warn.session_project_pin",
     "description": "The pinned memory project of a session could not be saved",
     "other": "herrscher serve : session \"{{.Name}}\" : projet de mémoire non enregistré, le prochain démarrage devinera à nouveau"

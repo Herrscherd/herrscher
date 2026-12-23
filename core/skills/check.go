@@ -91,7 +91,7 @@ func (r Report) Findings() []Finding {
 
 // Blocks reports whether the report refuses the write.
 func (r Report) Blocks() bool {
-	return slices.ContainsFunc(r.findings, func(f Finding) bool { return f.Kind.Blocks() })
+	return slices.ContainsFunc(r.findings, func(finding Finding) bool { return finding.Kind.Blocks() })
 }
 
 // Err returns nil when the report does not block, otherwise an error wrapping ErrRefused that lists each blocking finding by genre, file and line.
@@ -100,9 +100,9 @@ func (r Report) Err() error {
 		return nil
 	}
 	var parts []string
-	for _, f := range r.findings {
-		if f.Kind.Blocks() {
-			parts = append(parts, fmt.Sprintf("%s %s:%d", f.Kind, f.File, f.Line))
+	for _, finding := range r.findings {
+		if finding.Kind.Blocks() {
+			parts = append(parts, fmt.Sprintf("%s %s:%d", finding.Kind, finding.File, finding.Line))
 		}
 	}
 	return fmt.Errorf("%w: %s", ErrRefused, strings.Join(parts, ", "))
@@ -125,9 +125,9 @@ var (
 
 // Check reads the skill held at the root of fsys and reports what would stop it from being written: a frontmatter that is missing, unclosed or incomplete, a name that is not the expected one, an empty description, a credential in any text file, or a file the check cannot read or must not follow. Outbound links are reported without blocking.
 func Check(fsys fs.FS, expectedName string) Report {
-	c := checker{fsys: fsys, expectedName: expectedName}
-	c.walk()
-	return Report{findings: c.findings}
+	scan := checker{fsys: fsys, expectedName: expectedName}
+	scan.walk()
+	return Report{findings: scan.findings}
 }
 
 type checker struct {
@@ -148,26 +148,26 @@ func (c *checker) report(finding Finding) {
 }
 
 func (c *checker) walk() {
-	err := fs.WalkDir(c.fsys, ".", func(p string, entry fs.DirEntry, err error) error {
+	err := fs.WalkDir(c.fsys, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
 			return nil
 		}
-		if p == skillFile {
+		if name == skillFile {
 			c.sawSkill = true
 		}
 		c.files++
 		if c.files > maxCheckedFiles {
-			c.add(Bounded, p, 1)
+			c.add(Bounded, name, 1)
 			return fs.SkipAll
 		}
 		if !entry.Type().IsRegular() {
-			c.add(SpecialFile, p, 1)
+			c.add(SpecialFile, name, 1)
 			return nil
 		}
-		c.checkFile(p)
+		c.checkFile(name)
 		return nil
 	})
 	if err != nil {
@@ -178,32 +178,32 @@ func (c *checker) walk() {
 	}
 }
 
-func (c *checker) checkFile(p string) {
-	content, err := readBounded(c.fsys, p)
+func (c *checker) checkFile(name string) {
+	content, err := readBounded(c.fsys, name)
 	if err != nil {
-		c.add(Unreadable, p, 1)
+		c.add(Unreadable, name, 1)
 		return
 	}
 	if isBinary(content) {
 		return
 	}
 	if len(content) > maxCheckedFileBytes {
-		c.add(Bounded, p, 1)
+		c.add(Bounded, name, 1)
 		return
 	}
 	c.totalBytes += len(content)
 	if c.totalBytes > maxCheckedTotalBytes {
-		c.add(Bounded, p, 1)
+		c.add(Bounded, name, 1)
 		return
 	}
-	if p == skillFile {
+	if name == skillFile {
 		c.checkFrontmatter(content)
 	}
-	c.checkLines(p, content)
+	c.checkLines(name, content)
 }
 
-func readBounded(fsys fs.FS, p string) ([]byte, error) {
-	file, err := fsys.Open(p)
+func readBounded(fsys fs.FS, name string) ([]byte, error) {
+	file, err := fsys.Open(name)
 	if err != nil {
 		return nil, err
 	}
@@ -224,13 +224,12 @@ func (c *checker) checkFrontmatter(content []byte) {
 	switch state {
 	case frontmatterAbsent:
 		c.add(FrontmatterAbsent, skillFile, 1)
-		return
 	case frontmatterUnclosed:
 		c.add(FrontmatterUnclosed, skillFile, 1)
-		return
+	case frontmatterClosed:
+		c.checkName(front)
+		c.checkDescription(front)
 	}
-	c.checkName(front)
-	c.checkDescription(front)
 }
 
 func (c *checker) checkName(front frontmatter) {
@@ -253,14 +252,14 @@ func (c *checker) checkDescription(front frontmatter) {
 	}
 }
 
-func (c *checker) checkLines(p string, content []byte) {
+func (c *checker) checkLines(name string, content []byte) {
 	for idx, line := range bytes.Split(content, []byte{'\n'}) {
 		number := idx + 1
 		if slices.ContainsFunc(redact.Values(line), isCredential) {
-			c.add(Secret, p, number)
+			c.add(Secret, name, number)
 		}
 		for _, match := range linkShape.FindAllSubmatch(line, -1) {
-			c.report(Finding{Kind: Link, File: p, Line: number, Host: string(match[1])})
+			c.report(Finding{Kind: Link, File: name, Line: number, Host: string(match[1])})
 		}
 	}
 }
@@ -270,5 +269,5 @@ func isCredential(value string) bool {
 	if strings.HasPrefix(trimmed, "$") || strings.HasPrefix(trimmed, "{{") {
 		return false
 	}
-	return !(strings.HasPrefix(trimmed, "<") && strings.HasSuffix(trimmed, ">"))
+	return !strings.HasPrefix(trimmed, "<") || !strings.HasSuffix(trimmed, ">")
 }

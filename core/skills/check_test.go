@@ -178,6 +178,7 @@ func TestCheckReportsUnreadableFile(t *testing.T) {
 
 type failingOpen struct {
 	fstest.MapFS
+
 	name string
 }
 
@@ -215,7 +216,7 @@ func TestCheckAcceptsRepoSkills(t *testing.T) {
 		if !entry.IsDir() {
 			continue
 		}
-		report := Check(os.DirFS(filepath.Join("../../skills", entry.Name())), entry.Name())
+		report := Check(os.DirFS(filepath.Join("..", "..", "skills", entry.Name())), entry.Name())
 		if report.Blocks() {
 			t.Errorf("repo skill %s refused: %v", entry.Name(), report.Err())
 		}

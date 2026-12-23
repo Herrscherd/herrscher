@@ -170,7 +170,45 @@ func commandGolden(t *testing.T) string {
 	writeGoldenLines(&b, goldenHelpLines(t, reg))
 	writeGoldenLines(&b, goldenSpecsJSONLines(t, reg))
 	writeGoldenLines(&b, goldenExposureLines(t, reg))
+	writeGoldenLines(&b, goldenHostedConnectorLines(t))
 	return b.String()
+}
+
+func goldenHostedConnectorLines(t *testing.T) []string {
+	t.Helper()
+	reg, _ := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), deskOperations(&memoryRemote{})})
+	specs, err := reg.Specs(i18n.English)
+	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatal(err)
+	}
+	cmds := reg.Commands()
+	byKey := make(map[string]contracts.Cmd, len(cmds))
+	for i := range cmds {
+		byKey[strings.Join(cmds[i].Path, " ")] = cmds[i]
+	}
+	generic, _, err := selftools.Measure([]byte("[]"), selftools.ExposureCore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holders := goldenHolders()
+	var lines []string
+	for _, spec := range specs {
+		if len(spec.Path) == 0 || (spec.Path[0] != "alpha" && spec.Path[0] != deskFamily) {
+			continue
+		}
+		key := strings.Join(spec.Path, " ")
+		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []contracts.Spec{spec}), selftools.ExposureCore)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(
+			lines,
+			goldenNodeLine(reg, key, byKey[key], spec.Path),
+			goldenDecisionLine(reg, key, spec.Path, holders),
+			fmt.Sprintf("connector-exposure\t%s\tcore=%t", key, tools > generic),
+		)
+	}
+	return lines
 }
 
 func goldenSpecsJSONLines(t *testing.T, reg *cli.Registry) []string {
@@ -620,19 +658,27 @@ func goldenConnectorSubjectLines(t *testing.T) []string {
 	t.Helper()
 	connector := connectorstest.New(t, "alpha").Connector()
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
-	cmds, err := verbs.commands()
+	node, err := verbs.node()
 	if err != nil {
 		return []string{"connector-subject\terr=" + goldenErrorType(err)}
 	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err = reg.Mount(contracts.Native(), node); err != nil {
+		return []string{"connector-subject\terr=" + goldenErrorType(err)}
+	}
+	specs, err := reg.Specs(i18n.English)
+	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {
+		return []string{"connector-subject\terr=" + goldenErrorType(err)}
+	}
 	var lines []string
-	for i := range cmds {
-		cmd := cmds[i]
-		args := make(map[string]string, len(cmd.Params))
-		for _, param := range cmd.Params {
+	for i := range specs {
+		spec := specs[i]
+		args := make(map[string]string, len(spec.Params))
+		for _, param := range spec.Params {
 			args[param.Name] = "golden-value"
 		}
-		subject, ok := verbs.subject(cmd.Path, contracts.Input{Args: args})
-		lines = append(lines, fmt.Sprintf("connector-subject\t%s\tok=%t\t%s", strings.Join(cmd.Path, " "), ok, subject))
+		subject, ok := verbs.subject(spec.Path, contracts.Input{Args: args})
+		lines = append(lines, fmt.Sprintf("connector-subject\t%s\tok=%t\t%s", strings.Join(spec.Path, " "), ok, subject))
 	}
 	return lines
 }

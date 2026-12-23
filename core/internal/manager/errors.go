@@ -29,6 +29,8 @@ var (
 	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
 	// ErrNoChannelAdmin is returned when a home is set while no running gateway manages channels.
 	ErrNoChannelAdmin = localized.NewSentinel(clitext.HostErrNoChannelAdmin, "no running gateway manages channels")
+	// ErrSalonNotText is returned when a gateway salon is a category or a forum, which cannot hold a conversation.
+	ErrSalonNotText = localized.NewSentinel(clitext.HostErrSalonNotText, "this channel cannot receive messages, pick a text channel")
 	// ErrMissingChannel is returned when a command omits the channel it targets.
 	ErrMissingChannel = localized.NewSentinel(clitext.HostErrMissingChannel, "missing channel")
 	// ErrMissingName is returned when a command omits the session name.

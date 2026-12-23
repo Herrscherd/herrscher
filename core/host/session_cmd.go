@@ -47,8 +47,8 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionSendLeaf(name, sessions),
 		sessionPickLeaf(name, cliMessages, lang, store, approvals, sessions),
 		sessionSeenLeaf(name, seen),
-		sessionFollowLeaf(name, store, sessions),
-		sessionUnfollowLeaf(name, store, sessions),
+		sessionFollowLeaf(name, store, sessions, lang),
+		sessionUnfollowLeaf(name, store, sessions, lang),
 	}
 	lot = append(lot, sessionCoordinationLeaves(name, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})...)
 	if err := errors.Join(failures...); err != nil {
@@ -129,9 +129,13 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 }
 
 func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) contracts.LeafNode {
-	return contracts.Leaf(name(verbSend), contracts.EffectSend, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+	return sessionSendLeafRunning(name, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, sendToSession(ctx, sessions, in)
-	}).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	})
+}
+
+func sessionSendLeafRunning(name func(string) contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
+	return contracts.Leaf(name(verbSend), contracts.EffectSend, run).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).

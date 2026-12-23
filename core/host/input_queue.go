@@ -73,6 +73,10 @@ func (q *inputQueue) push(done <-chan struct{}, item queued, wait <-chan time.Ti
 			q.mu.Unlock()
 			return errQueueClosed
 		}
+		if isDone(done) {
+			q.mu.Unlock()
+			return errQueueCanceled
+		}
 		if len(q.entries) < q.limit {
 			entry := &pendingInput{id: newQueueID(), item: item, since: time.Now()}
 			q.entries = append(q.entries, entry)
@@ -105,6 +109,15 @@ const (
 	roomExpired
 	roomCanceled
 )
+
+func isDone(done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
+}
 
 func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) roomOutcome {
 	select {
@@ -184,22 +197,55 @@ func (q *inputQueue) snapshot() []pendingInput {
 func (q *inputQueue) drop(messageID string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if _, _, err := q.withdrawLocked(messageID); err != nil {
+		return err
+	}
+	q.announce(contracts.QueueDropped, messageID)
+	return nil
+}
+
+func (q *inputQueue) withdraw(messageID string) (*pendingInput, int, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.withdrawLocked(messageID)
+}
+
+func (q *inputQueue) announceMoved(messageID string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.announce(contracts.QueueDropped, messageID)
+}
+
+func (q *inputQueue) carriesAttachments(messageID string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	idx := q.indexOf(messageID)
+	return idx >= 0 && len(q.entries[idx].item.ev.Attachments) > 0
+}
+
+func (q *inputQueue) restore(idx int, entry *pendingInput) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.entries = slices.Insert(q.entries, min(idx, len(q.entries)), entry)
+	q.signal()
+}
+
+func (q *inputQueue) withdrawLocked(messageID string) (*pendingInput, int, error) {
 	idx := q.indexOf(messageID)
 	if idx < 0 {
-		return errQueueNotWaiting
+		return nil, 0, errQueueNotWaiting
 	}
 	entry := q.entries[idx]
 	if entry.item.ev.T != eventwire.EventInput {
-		return errQueueNotWaiting
+		return nil, 0, errQueueNotWaiting
 	}
 	if entry.item.guaranteed {
-		return errQueueGuaranteedDrop
+		return nil, 0, errQueueGuaranteedDrop
 	}
 	q.entries = slices.Delete(q.entries, idx, idx+1)
 	close(q.freed)
 	q.freed = make(chan struct{})
-	q.announce(contracts.QueueDropped, messageID)
-	return nil
+	return entry, idx, nil
 }
 
 func (q *inputQueue) edit(messageID, text string) error {

@@ -88,17 +88,19 @@ func (v *connectorVerbs) addDeclared() []string {
 	return append([]string{paramName, paramConnectorKind, paramConnectorFolders, paramConnectorAgents, connDefaultParam, paramGlobalJSON}, v.settingKeys()...)
 }
 
-func (v *connectorVerbs) addCommand() (contracts.Cmd, error) {
-	builder := contracts.New(v.family, verbAdd).Help(clitext.CmdHelpConnectorAdd).
+func (v *connectorVerbs) addLeaf(tree *connectorTree) contracts.LeafNode {
+	leaf := hostLeaf(tree, verbAdd, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorAdd, v.add).
 		ValueParam(paramName, clitext.CmdParamConnectorNew, false).
 		ValueParam(paramConnectorKind, clitext.CmdParamConnectorKind, false).
 		ValueParam(paramConnectorFolders, clitext.CmdParamConnectorFolders, false).
 		ValueParam(paramConnectorAgents, clitext.CmdParamConnectorAgents, false).
-		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false)
+		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
+		Bound(connectorSignInWait + operatorWithdrawWait).
+		Reconciled(false)
 	for _, key := range v.settingKeys() {
-		builder = builder.ValueParam(key, v.settingHelp(key), false)
+		leaf = leaf.ValueParam(key, v.settingHelp(key), false)
 	}
-	return builder.Do(v.add)
+	return leaf
 }
 
 func (v *connectorVerbs) refuseUndeclaredAddFlags(args []string) error {

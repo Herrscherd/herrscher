@@ -494,12 +494,21 @@ func (h *hub) accessAnswerTarget(path []string, input contracts.Input) (string, 
 }
 
 func accessPendingEntries(ctx context.Context, store *state.State, sessions *sessionTable, now time.Time) []PendingApproval {
-	if sessions == nil || sessions.access == nil || store == nil {
+	if store == nil {
+		return nil
+	}
+	return accessEntriesWhere(sessions, now, func(question *accessQuestion) bool {
+		return requireManage(ctx, store, question.connection) == nil
+	})
+}
+
+func accessEntriesWhere(sessions *sessionTable, now time.Time, keep func(*accessQuestion) bool) []PendingApproval {
+	if sessions == nil || sessions.access == nil {
 		return nil
 	}
 	var entries []PendingApproval
 	for _, question := range sessions.access.pending() {
-		if requireManage(ctx, store, question.connection) != nil {
+		if !keep(question) {
 			continue
 		}
 		entries = append(entries, PendingApproval{ID: question.id, Session: question.session, Tool: accessTool, Subject: question.connection + " " + question.person, Deadline: approvalDeadline(question.expires), Age: now.Sub(question.asked)})

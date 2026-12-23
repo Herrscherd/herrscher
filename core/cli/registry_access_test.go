@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,10 +10,10 @@ import (
 
 func TestTheRegistryReturnsTheAccessEachCommandDeclares(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(contracts.New("chat", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Do(noopRun))); err != nil {
-		t.Fatal(err)
-	}
-	if err := reg.Add(mustCmd(contracts.New("chat", "list").Do(noopRun))); err != nil {
+	chat := contracts.Family(mustName("chat"), contracts.RoleMember,
+		contracts.Leaf(mustName("post"), contracts.EffectSend, noopHandler).Access(contracts.ResourceConnection),
+		contracts.Leaf(mustName("list"), contracts.EffectRead, noopHandler))
+	if err := reg.Mount(contracts.Native(), chat); err != nil {
 		t.Fatal(err)
 	}
 	access := reg.AccessOf([]string{"chat", "post"})
@@ -31,7 +30,8 @@ func TestTheRegistryReturnsTheAccessEachCommandDeclares(t *testing.T) {
 
 func TestSpecsCarryTheDeclaredAccess(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(contracts.New("chat", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Do(noopRun))); err != nil {
+	post := contracts.Leaf(mustName("post"), contracts.EffectSend, noopHandler).Help(clitext.CmdHelpHealthDeep).Access(contracts.ResourceConnection)
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName("chat"), contracts.RoleMember, post)); err != nil {
 		t.Fatal(err)
 	}
 	specs, err := reg.Specs(i18n.English)
@@ -41,8 +41,4 @@ func TestSpecsCarryTheDeclaredAccess(t *testing.T) {
 	if len(specs) != 1 || specs[0].Access == nil || *specs[0].Access != (contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}) {
 		t.Fatalf("Specs() = %+v, want the declared access on the spec", specs)
 	}
-}
-
-func noopRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-	return contracts.Result{}, nil
 }

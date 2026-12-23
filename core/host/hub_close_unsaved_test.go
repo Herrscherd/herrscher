@@ -21,13 +21,11 @@ import (
 func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closeCmd := mustCmd(contracts.New(nsSession, "close").Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+	closeLeaf := contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
 		return contracts.Result{}, manager.GuardClose(ctx, name, func() error { return closeFn(name) })
-	}))
-	if err := reg.Add(closeCmd); err != nil {
-		t.Fatal(err)
-	}
+	}).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Help(clitext.CmdHelpHealthDeep)
+	mountTestFamily(t, reg, nsSession, closeLeaf)
 	return reg
 }
 

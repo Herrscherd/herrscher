@@ -60,8 +60,8 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 
 func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	taken := mustCmd(contracts.New("alpha", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))
-	if err := registerVerbs(reg, taken); err != nil {
+	taken := contracts.Family(mustName(t, "alpha"), contracts.RoleOperator, contracts.Leaf(mustName(t, "ls"), contracts.EffectWrite, noopRun))
+	if err := reg.Mount(contracts.Native(), taken); err != nil {
 		t.Fatal(err)
 	}
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()})

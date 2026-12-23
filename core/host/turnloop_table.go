@@ -46,6 +46,7 @@ type sessionTable struct {
 	keeper        *mcpregistry.Keeper
 	relay         relayHub
 	readAdmission func(ctx context.Context, session string) error
+	routes        mentionResolver
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

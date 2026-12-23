@@ -115,7 +115,8 @@ type sessionDriver struct {
 
 	attachHosts map[string]bool
 	levels      map[string]string
-	startPoll   func(contracts.ChannelReader) context.CancelFunc
+	startPoll   func(contracts.ChannelReader, string) context.CancelFunc
+	sessions    *sessionTable
 	pollers     map[contracts.ChannelReader]context.CancelFunc
 
 	participants string

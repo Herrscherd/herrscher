@@ -145,6 +145,7 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), classOf: classOf}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
+	sessions.routes = created.routeMention
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
 		opt(created)
@@ -212,6 +213,20 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
+	route, routed, err := h.mentionRouteOf(ctx, args)
+	if err != nil {
+		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
+	}
+	if !routed {
+		return h.dispatchArgs(ctx, args)
+	}
+	if _, err := h.dispatchArgs(ctx, route.args); err != nil {
+		return contracts.Result{}, err
+	}
+	return h.mentionAck(ctx, route.child), nil
+}
+
+func (h *hub) dispatchArgs(ctx context.Context, args []string) (contracts.Result, error) {
 	admitted, err := h.authorize(ctx, args)
 	if err != nil {
 		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
@@ -655,6 +670,14 @@ func (h *hub) Submit(name string, in contracts.Inbound) bool {
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
+	child, rest, routed, err := h.routeMention(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
+	if err != nil {
+		return err
+	}
+	if routed {
+		inbound.Text = rest
+		return h.sessions.sendRouted(ctx, name, child, inbound)
+	}
 	if err := h.admitChat(ctx, name); err != nil {
 		return err
 	}

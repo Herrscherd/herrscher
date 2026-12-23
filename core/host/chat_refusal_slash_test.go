@@ -145,7 +145,7 @@ func TestDeviceRefusalKeepsTheFullTextOutsideChats(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := withDeviceFamily(t, chatHub(t, st))
 	args := []string{nsDevice, "list"}
-	ctx := withDevicePrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
+	ctx := withIdentityPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	_, full := h.authorize(ctx, args)
 	if full == nil {
 		t.Fatal("setup: the device was admitted to device list")
@@ -167,7 +167,7 @@ func TestRoleRefusalsKeepTheirErrorOutsideChats(t *testing.T) {
 	for _, group := range [][]error{needsRoleRefusals(), ownerOrLocalRefusals()} {
 		for _, sentinel := range group {
 			for _, ctx := range []context.Context{
-				withDevicePrincipal(chat, authz.DevicePrincipal("laptop")),
+				withIdentityPrincipal(chat, authz.DevicePrincipal("laptop")),
 				WithLocalOperator(chat),
 			} {
 				got := h.refusedDispatch(ctx, args, sentinel)

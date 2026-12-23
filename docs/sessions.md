@@ -759,8 +759,8 @@ session is always the one that speaks, so a command never names it:
 - `herrscher session relay --agent <agent> --task "<mission>"` hands a task to a
   new session of an agent, with no parent.
 
-Workers inherit their agent's vendor, so one run can mix Claude, Codex,
-Cursor, Grok and Antigravity.
+Workers inherit their agent's vendor, or the lead's when the agent names none, so
+one run can mix Claude, Codex, Cursor, Grok and Antigravity.
 
 Coordination outcomes (a worker started, a refusal, a report) are published on
 the session's event bus: a coordination event for each one, and the status line

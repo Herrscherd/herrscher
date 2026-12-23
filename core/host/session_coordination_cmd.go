@@ -12,21 +12,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
-	verbDelegate = "delegate"
-	verbFanout   = "fanout"
-	verbRoute    = "route"
-	verbSeal     = "seal"
-	verbMerge    = "merge"
-	verbDone     = "done"
-	verbRelay    = "relay"
-	paramTask    = "task"
-	paramRole    = "role"
-	paramWorker  = "worker"
-	paramExpect  = "expected"
+	verbDelegate   = "delegate"
+	verbFanout     = "fanout"
+	verbRoute      = "route"
+	verbSeal       = "seal"
+	verbMerge      = "merge"
+	verbDone       = "done"
+	verbRelay      = "relay"
+	paramTask      = "task"
+	paramRole      = "role"
+	paramWorker    = "worker"
+	paramExpect    = "expected"
+	paramApprovals = "approvals"
 )
 
 func isCoordinationVerb(verb string) bool {
@@ -41,6 +44,7 @@ var (
 	errCoordinationNoCaller      = localized.NewSentinel(clitext.HostFaultCoordinationNoCaller, "this command runs from an agent session: the session that calls it is the lead or the worker it speaks for")
 	errCoordinationExpectNumber  = localized.NewSentinel(clitext.HostFaultCoordinationExpect, "--expected must be a whole number of workers")
 	errCoordinationNoCoordinator = localized.NewSentinel(clitext.HostFaultCoordinationNoCoordinator, "no coordinator is wired on this host")
+	errCoordinationNoPosture     = localized.NewSentinel(clitext.HostFaultCoordinationNoPosture, "this host cannot set the approval mode of a worker, so --approvals is refused")
 )
 
 func isSessionCoordinationCommand(args []string) bool {
@@ -157,15 +161,34 @@ func sessionCoordinationLeaves(name func(string) contracts.Name, messages *hostM
 	}
 }
 
+type postureDelegator interface {
+	DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error)
+}
+
+func delegateWithPosture(ctx context.Context, coord contracts.Coordinator, req contracts.DelegateRequest, approvals string) (string, error) {
+	if approvals == "" {
+		return coord.Delegate(ctx, req)
+	}
+	posted, ok := coord.(postureDelegator)
+	if !ok {
+		return "", errCoordinationNoPosture
+	}
+	return posted.DelegateWithPosture(ctx, req, approvals)
+}
+
 func sessionDelegateLeaf(name func(string) contracts.Name, deps coordinationVerbDeps) contracts.LeafNode {
 	return contracts.Leaf(name(verbDelegate), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
 		defer cancel()
+		approvals := strings.TrimSpace(input.Get(paramApprovals))
+		if _, ok := approval.ParseMode(approvals); approvals != "" && !ok {
+			return contracts.Result{}, &manager.UnknownApprovalModeError{Mode: approvals}
+		}
 		return cli.Data(deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 			agent := input.Get(paramAgent)
-			target, err := coord.Delegate(ctx, contracts.DelegateRequest{
+			target, err := delegateWithPosture(ctx, coord, contracts.DelegateRequest{
 				FromSession: from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
-			})
+			}, approvals)
 			if err != nil {
 				refusal := deps.refused(from, msgCoordinationDelegateRefused, err)
 				deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
@@ -181,7 +204,8 @@ func sessionDelegateLeaf(name func(string) contracts.Name, deps coordinationVerb
 	}).Bound(sessionSpawnLimit).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
-		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false)
+		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
+		ValueParam(paramApprovals, clitext.CmdParamSessionCreateApprovals, false)
 }
 
 func sessionFanoutLeaf(name func(string) contracts.Name, deps coordinationVerbDeps) contracts.LeafNode {

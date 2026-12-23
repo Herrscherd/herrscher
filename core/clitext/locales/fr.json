@@ -1768,6 +1768,11 @@
     "other": " ({{.Vendor}} ne peut pas l'appliquer, donc {{.Name}} tourne sans contrôle)"
   },
   {
+    "id": "cli.session.mode.unsupported",
+    "description": "Le mode d'une session qui ne peut pas l'appliquer est refusé, avec la raison",
+    "other": "la session {{.Name}} ne peut pas tourner en mode {{.Mode}} : {{.Vendor}} ne peut pas l'appliquer ({{.Why}}), le mode ne tiendrait pas ; choisis un autre mode"
+  },
+  {
     "id": "cli.session.picked",
     "description": "Confirmation de session pick : le choix en attente de la session a reçu sa réponse",
     "other": "choix pris pour {{.Name}}"
@@ -3270,6 +3275,16 @@
     "other": "découverte échouée, dernière liste connue conservée"
   },
   {
+    "id": "cli.host.models.signed_out",
+    "description": "A host command names a vendor whose models need a login, Command is its login command",
+    "other": "non connecté : lancez `{{.Command}}`, puis `herrscher models refresh`"
+  },
+  {
+    "id": "cli.host.models.signed_out_bare",
+    "description": "A host command names a vendor whose models need a login and that declares no login command",
+    "other": "non connecté : connectez-vous chez ce fournisseur, puis `herrscher models refresh`"
+  },
+  {
     "id": "cli.host.role.none",
     "description": "Reply of a host command, role none",
     "other": "aucun rôle n'est attribué : herrscher ne décide rien pour les humains, et les règles propres à chaque passerelle s'appliquent seules."
@@ -4280,6 +4295,11 @@
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "le démon s'arrête et ne démarre plus de session"
+  },
+  {
+    "id": "cli.host.fault.delegate_posture_escalation",
+    "description": "Le mode d'approbation demandé pour un délégué est plus permissif que le mode de la session qui délègue",
+    "other": "un délégué ne peut pas tourner sous un mode d'approbation plus permissif que la session qui le délègue"
   },
   {
     "id": "cli.host.fault.seed_timed_out",
@@ -5611,6 +5631,26 @@
     "other": "section inconnue : {{.Name}}"
   },
   {
+    "id": "cli.setup.screen.usage",
+    "description": "Usage de la commande setup screen, qui prend un nom de plugin",
+    "other": "usage : herrscher setup screen <plugin>"
+  },
+  {
+    "id": "cli.setup.screen.unreadable",
+    "description": "Error: setup screen could not read the state of the forge it shows",
+    "other": "l'état de ce forge n'a pas pu être lu"
+  },
+  {
+    "id": "cli.setup.screen.unknown",
+    "description": "Erreur : setup screen a reçu un plugin que ce binaire ne contient pas",
+    "other": "aucun plugin nommé {{.Name}} dans ce binaire"
+  },
+  {
+    "id": "cli.help.param.setup.screen.kind",
+    "description": "Aide du paramètre plugin de setup screen",
+    "other": "le genre du plugin, tel que plugin list le nomme"
+  },
+  {
     "id": "cli.setup.stack_takes_no_section",
     "description": "Error: setup composing a stack was also given a section name",
     "other": "setup --yes et les options de pile ne prennent pas de section (reçu {{.Name}}) ; lancez herrscher setup {{.Name}} seul"
@@ -6735,6 +6775,16 @@
     "other": "lister les contrôles de la pull request d'une session, toutes les pages"
   },
   {
+    "id": "cli.help.cmd.session.pr.inbox",
+    "description": "Help of the command session pr inbox",
+    "other": "lister les pull requests ouvertes des sessions visibles, celles qui attendent ton avis en premier"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.file",
+    "description": "Help of the command session pr file",
+    "other": "résoudre un fichier du worktree d'une session en chemin absolu et ligne, pour l'éditeur"
+  },
+  {
     "id": "cli.help.cmd.session.pr.comments",
     "description": "Help of the command session pr comments",
     "other": "lister les fils de revue de la pull request d'une session, non résolus d'abord"
@@ -6803,6 +6853,31 @@
     "id": "cli.session.pr.comments_empty",
     "description": "Message: a pull request has no review comments",
     "other": "la pull request #{{.Number}} n'a aucun commentaire de revue"
+  },
+  {
+    "id": "cli.session.pr.file_outside",
+    "description": "Error: the path asked by session pr file is not a file inside the session worktree",
+    "other": "« {{.Path}} » n'est pas un fichier du worktree de la session"
+  },
+  {
+    "id": "cli.session.pr.file_missing",
+    "description": "Erreur : le fichier demandé à session pr file n'existe pas dans le worktree de la session",
+    "other": "« {{.Path}} » n'existe pas dans le worktree de la session"
+  },
+  {
+    "id": "cli.session.pr.file_directory",
+    "description": "Erreur : le chemin demandé à session pr file est un dossier, pas un fichier",
+    "other": "« {{.Path}} » est un dossier, pas un fichier"
+  },
+  {
+    "id": "cli.session.pr.file_not_regular",
+    "description": "Erreur : le chemin demandé à session pr file n'est pas un fichier ordinaire (périphérique, tube ou socket)",
+    "other": "« {{.Path}} » n'est pas un fichier ordinaire"
+  },
+  {
+    "id": "cli.session.pr.file_line_past_end",
+    "description": "Erreur : la ligne demandée à session pr file dépasse la fin du fichier",
+    "other": "la ligne {{.Line}} dépasse la fin de « {{.Path}} »"
   },
   {
     "id": "cli.session.pr.none",
@@ -7473,6 +7548,11 @@
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
     "other": "donner l'état de chaque section de la configuration ({{.Choices}}), sans rien changer"
+  },
+  {
+    "id": "cli.help.cmd.setup.screen",
+    "description": "Aide de la commande setup screen",
+    "other": "décrire en JSON l'écran de configuration d'un plugin : ses modes, ses champs, la commande de connexion et s'il est configuré, jamais une valeur secrète"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -9132,6 +9212,11 @@
     "other": "seul l'opérateur lance cette opération"
   },
   {
+    "id": "cli.host.connector.reason.operator_only_param",
+    "description": "Reason of a journal entry, a session gave a parameter kept for the operator",
+    "other": "un paramètre de cette opération n'est donné que par l'opérateur"
+  },
+  {
     "id": "cli.host.connector.reason.journal_full",
     "description": "Reason of a journal entry, the journal is full",
     "other": "le journal est plein"
@@ -9180,12 +9265,12 @@
   {
     "id": "cli.host.connector.reason.local_short_name",
     "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
-    "other": "un segment contient ~ et un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
   },
   {
     "id": "cli.host.connector.reason.local_path_protected",
     "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
-    "other": "le chemin est sous .git ou dans un fichier qu'herrscher écrit pour l'agent, que le connecteur ne lit ni n'envoie jamais"
+    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
   },
   {
     "id": "cli.host.connector.reason.local_path_outside",
@@ -9455,6 +9540,91 @@
     "id": "cli.host.fault.operator_only",
     "description": "A refused operation that only the operator runs",
     "other": "seul l'opérateur lance cette opération, jamais une session, même avec l'accord de l'opérateur"
+  },
+  {
+    "id": "cli.host.fault.operator_only_param",
+    "description": "Refusal of a parameter kept for the operator, after the name of its flag",
+    "other": "seul l'opérateur donne ce paramètre, jamais une session"
+  },
+  {
+    "id": "cli.host.fault.connector_no_default_host",
+    "description": "Refusal of a connector",
+    "other": "aucune connexion par navigateur de ce connecteur ne nomme d'hôte par défaut"
+  },
+  {
+    "id": "cli.host.fault.connector_outside_folders",
+    "description": "Refusal of a connector",
+    "other": "le chemin n'est dans aucun des dossiers que cette instance expose"
+  },
+  {
+    "id": "cli.host.fault.connector_operator_journal",
+    "description": "Refusal of a connector",
+    "other": "le journal de l'opérateur n'est jamais purgé"
+  },
+  {
+    "id": "cli.host.fault.connector_local_protected",
+    "description": "Refusal of a connector",
+    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
+  },
+  {
+    "id": "cli.host.fault.connector_local_short_name",
+    "description": "Refusal of a connector",
+    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+  },
+  {
+    "id": "cli.host.fault.connector_local_symlink",
+    "description": "Refusal of a connector",
+    "other": "le chemin passe par un lien symbolique"
+  },
+  {
+    "id": "cli.host.fault.connector_not_oauth_kind",
+    "description": "Refusal of a connector",
+    "other": "le type de cette instance ne se connecte pas par navigateur"
+  },
+  {
+    "id": "cli.host.fault.connector_grant_tokens",
+    "description": "Refusal of a connector",
+    "other": "la connexion a accordé des jetons qui ne correspondent pas au type de cette instance"
+  },
+  {
+    "id": "cli.host.fault.connector_repository_refused",
+    "description": "Refusal of a connector",
+    "other": "aucune connexion de ce connecteur ne vous donne ce dépôt à ce niveau d'accès"
+  },
+  {
+    "id": "cli.host.fault.connector_repository_malformed",
+    "description": "Refusal of a connector",
+    "other": "le dépôt n'a pas la forme propriétaire/nom"
+  },
+  {
+    "id": "cli.host.fault.connector_no_worktree",
+    "description": "Refusal of a connector",
+    "other": "la session n'a pas de worktree où placer le fichier"
+  },
+  {
+    "id": "cli.host.fault.connector_local_outside",
+    "description": "Refusal of a connector",
+    "other": "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"
+  },
+  {
+    "id": "cli.host.fault.connector_no_directory",
+    "description": "Refusal of a connector",
+    "other": "seul le daemon, qui connaît ses sessions, purge le journal des sessions disparues"
+  },
+  {
+    "id": "cli.host.fault.connector_not_regular_file",
+    "description": "Refusal of a connector",
+    "other": "la source n'est pas un fichier ordinaire"
+  },
+  {
+    "id": "cli.host.fault.connector_path_required",
+    "description": "Refusal of a connector",
+    "other": "nommez un chemin dans l'instance"
+  },
+  {
+    "id": "cli.host.fault.connector_undeclared_secret",
+    "description": "Refusal of a connector",
+    "other": "la connexion a renvoyé un secret que son type ne déclare pas"
   },
   {
     "id": "cli.host.fault.unknown_effect",
@@ -12481,6 +12651,16 @@
     "id": "cli.host.fault.coordination_expect",
     "description": "Erreur de --expected non numérique dans session seal",
     "other": "--expected doit être un nombre entier de workers"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_posture",
+    "description": "session delegate a reçu --approvals mais le coordinateur de cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier",
+    "other": "cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier, --approvals est donc refusé"
+  },
+  {
+    "id": "cli.host.fault.posture_hook",
+    "description": "Le hook d'approbation d'un ouvrier n'a pas pu être écrit après la pose de son mode, l'ouvrier est donc refermé",
+    "other": "le mode d'approbation de l'ouvrier n'a pas pu être appliqué, l'ouvrier a donc été refermé"
   },
   {
     "id": "cli.host.fault.coordination_no_coordinator",

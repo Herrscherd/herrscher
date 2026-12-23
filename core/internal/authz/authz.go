@@ -397,9 +397,9 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOperator):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleMember):
-		return definition{allow: append(viewerVerbs(), agentVerbs()...)}, true
+		return definition{allow: agentVerbs()}, true
 	case Human(RoleViewer):
-		return definition{allow: viewerVerbs()}, true
+		return definition{}, true
 	case Agent():
 		return definition{allow: agentVerbs(), plugins: true}, true
 	case Steward():
@@ -410,7 +410,6 @@ func definitionOf(holder Holder) (definition, bool) {
 
 func agentVerbs() []string {
 	return []string{
-		"session list", "session info", "session log", "session history", "session context", "session who", "session scrollback",
 		"memory restore",
 	}
 }
@@ -418,13 +417,6 @@ func agentVerbs() []string {
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
 func StewardAct(holder Holder, req Request) bool {
 	return holder == Steward() && (!AgentRuns(req) || req.Rule.Lifecycle)
-}
-
-func viewerVerbs() []string {
-	return []string{
-		"session list", "session info", "session log", "session history", "session context", "session who", "session scrollback",
-		"session get-mode",
-	}
 }
 
 func levelRefused(req Request, holder Holder) bool {
@@ -508,19 +500,38 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person && !ownerOverridesPerson(holder, verb) {
+	if !PersonVisible(holder, verb, req.Person, req.Subject.Person) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
 }
 
+// PersonVisible reports whether a session of owner may be acted on or listed by
+// caller. An owner-held human role overrides the rule only for follow and listing verbs.
+func PersonVisible(holder Holder, verb, caller, owner string) bool {
+	if caller == "" || owner == "" || owner == caller {
+		return true
+	}
+	return ownerOverridesPerson(holder, verb)
+}
+
 func ownerOverridesPerson(holder Holder, verb string) bool {
-	return holder == Human(RoleOwner) && isFollowVerb(verb)
+	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
 }
 
 func isFollowVerb(verb string) bool {
 	return verb == "session follow" || verb == "session unfollow"
 }
+
+func isOwnerListingVerb(verb string) bool {
+	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
+}
+
+// ListPRInboxVerb and ListApprovalsVerb are the listing verbs the owner sees across persons.
+const (
+	ListPRInboxVerb   = "session pr inbox"
+	ListApprovalsVerb = "approve list"
+)
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	if req.Principal.ID == "" && (!req.ReadOnly || req.Rule.Identified) {

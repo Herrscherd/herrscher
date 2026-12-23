@@ -298,6 +298,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Workspace:  cfg.Workspace,
 		Source:     cfg.Source,
 		OwnsState:  ownsState,
+		Language:   lang,
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)

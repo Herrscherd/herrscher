@@ -16,7 +16,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -124,6 +123,7 @@ type connectorRemover interface {
 
 type connectorVerbs struct {
 	family    string
+	classes   map[string]authz.ConnectorClass
 	service   connectors.Service
 	remover   connectorRemover
 	store     *state.State
@@ -155,73 +155,15 @@ func (v *connectorVerbs) bindPeers(families []*contracts.Connector) {
 	v.remover = v.service
 }
 
-func (v *connectorVerbs) commands() ([]contracts.Cmd, error) {
-	family := v.family
-	var decls cli.Declared
-	decls.Add(contracts.New(family, verbList).Help(clitext.CmdHelpConnectorList).Reads().Do(v.list))
-	decls.Add(contracts.New(family, verbLog).Help(clitext.CmdHelpConnectorLog).
-		ValueParam(family, clitext.CmdParamConnectorInstance, false).
-		ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
-		ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
-		ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false).
-		Reads().Do(v.log))
-	decls.Add(contracts.New(family, verbGrant).Help(clitext.CmdHelpConnectorGrant).
-		ValueParam(family, clitext.CmdParamConnectorInstance, false).
-		Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
-		Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true).
-		Do(v.grant))
-	decls.Add(contracts.New(family, verbRemove).Help(clitext.CmdHelpConnectorRemove).
-		ValueParam(family, clitext.CmdParamConnectorInstance, false).
-		Do(v.remove))
-	decls.Add(v.addCommand())
-	decls.Add(contracts.New(family, verbUsage).Help(clitext.CmdHelpConnectorUsage).Reads().Do(v.usage))
-	decls.Add(contracts.New(family, verbPrune).Help(clitext.CmdHelpConnectorPrune).
-		ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
-		Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false).
-		Do(v.prune))
-
-	for _, spec := range v.connector().Operations() {
-		decls.Add(v.operationCommand(spec))
-		if spec.Proposable {
-			decls.Add(v.proposeCommand(spec))
-		}
-	}
-	if v.proposable() {
-		decls.All(v.proposalCommands())
-	}
-	return decls.Result()
-}
-
-func (v *connectorVerbs) paramsBuilder(verb, help string, spec contracts.OperationSpec) *contracts.Builder {
-	builder := contracts.New(v.family, verb).Help(help)
-	for _, param := range spec.Params {
-		required := param.Required && (param.Role == contracts.ParamValue || param.Role == contracts.ParamLocalSource)
-		builder = builder.ValueParam(param.Name, param.Help, required)
-	}
-	return builder
-}
-
-func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) (contracts.Cmd, error) {
-	builder := v.paramsBuilder(spec.Name, spec.Help, spec)
-	if spec.Effect == contracts.EffectRead {
-		builder = builder.Reads()
-	}
-	access := spec.Access()
-	builder = builder.Access(access.Resource, access.Level)
-	return builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return v.runOperation(ctx, spec, input)
-	})
-}
-
 func (v *connectorVerbs) operationOf(path []string) (contracts.OperationSpec, bool) {
-	if len(path) != familyVerbWords || path[0] != v.family {
+	if len(path) != familyVerbWords {
 		return contracts.OperationSpec{}, false
 	}
 	return v.connector().Operation(path[1])
 }
 
 func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
-	if len(path) != familyVerbWords || path[0] != v.family {
+	if len(path) != familyVerbWords {
 		return "", false
 	}
 	switch path[1] {
@@ -237,31 +179,14 @@ func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
 }
 
 func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
-	if spec, ok := v.operationOf(path); ok {
-		switch spec.Effect {
-		case contracts.EffectRead:
-			return authz.ConnectorRead
-		case contracts.EffectWrite:
-			return authz.ConnectorAsk
-		case contracts.EffectSend:
-			return authz.ConnectorSend
-		case contracts.EffectAdmin:
-			return authz.ConnectorOperatorOnly
-		}
+	if len(path) != familyVerbWords {
+		return authz.NotConnector
 	}
-	verb, ok := v.hostVerb(path)
+	class, ok := v.classes[path[1]]
 	if !ok {
 		return authz.NotConnector
 	}
-	switch verb {
-	case verbList, verbLog:
-		return authz.ConnectorRead
-	case verbAdd, verbRemove:
-		return authz.ConnectorAsk
-	case verbPropose:
-		return authz.ConnectorPropose
-	}
-	return authz.ConnectorOperatorOnly
+	return class
 }
 
 func (v *connectorVerbs) request(spec contracts.OperationSpec, input contracts.Input) (connectors.Request, error) {
@@ -631,6 +556,8 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 		return clitext.HostConnectorReasonRefused, true
 	case connectors.ReasonOperatorOnly:
 		return clitext.HostConnectorReasonOperatorOnly, true
+	case connectors.ReasonOperatorOnlyParam:
+		return clitext.HostConnectorReasonOperatorOnlyParam, true
 	case connectors.ReasonJournalFull:
 		return clitext.HostConnectorReasonJournalFull, true
 	case connectors.ReasonFailed:

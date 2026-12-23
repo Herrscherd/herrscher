@@ -261,9 +261,14 @@ func hubBridgeEnv(specs []contracts.Spec, kinds map[string]bool, verbOf func(pat
 	return bridgeEnv
 }
 
-func wireCoordination(hubCore *hub, deps hostDeps, st *state.State, sessions *sessionTable) *coordinator {
-	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, st, hubCore, sessions.SeedAttempt)
+func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) *coordinator {
+	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, store, hubCore, sessions.SeedAttempt)
 	coord.refuse = sessions.RefuseSeed
+	coord.posture = postureSetter(store, deps.handler.HookApprovals)
+	coord.workerMode = func(name, vendor, mode string) error {
+		return manager.CheckWorkerMode(GateFor, name, vendor, mode)
+	}
+	coord.daemonMode = func() string { return store.ExecutionDefaults().Mode }
 	hubCore.coordinator = coord
 	deps.seedCoord.coord = coord
 	return coord

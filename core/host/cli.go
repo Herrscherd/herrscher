@@ -203,6 +203,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
+	managerReads, err := hdl.SessionReadLeaves()
+	if err != nil {
+		return hostDeps{}, err
+	}
+	lot = append(lot, managerReads...)
 	err = mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID)
 	if err != nil {
 		return hostDeps{}, err

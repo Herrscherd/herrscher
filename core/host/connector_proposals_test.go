@@ -3,19 +3,18 @@
 package host
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -23,98 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const deskFamily = "desk"
-
 var proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
-
-type memoryRemote struct {
-	mu      sync.Mutex
-	put     []string
-	invites int
-	seen    []contracts.Occupation
-	capped  bool
-}
-
-func (r *memoryRemote) snapshot() ([]string, int) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.put), r.invites
-}
-
-func (r *memoryRemote) occupations() ([]contracts.Occupation, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.seen), r.capped
-}
-
-func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.OperationOutput, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.seen = slices.Clone(call.Occupations)
-	r.capped = call.OccupationsCapped
-	return contracts.OperationOutput{}, nil
-}
-
-func deskOperations(remote *memoryRemote) *contracts.Connector {
-	account := contracts.OperationParam{Name: "account", Help: "desk.param.account", Role: contracts.ParamTarget, Required: true}
-	agendaPath := contracts.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: contracts.ParamScopedPath, Required: true}
-	field := func(name string) contracts.OperationParam {
-		return contracts.OperationParam{Name: name, Help: "desk.param." + name, Role: contracts.ParamValue}
-	}
-	return contracts.NewConnector(
-		deskFamily,
-		[]contracts.ConnectorKind{{Name: "memory", Help: "desk.kind.memory"}},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryRemote, error) {
-			return remote, nil
-		},
-		contracts.NewOperation(contracts.OperationSpec{
-			Resource: contracts.ResourceConnection, Name: "events", Help: "desk.op.events", Effect: contracts.EffectRead,
-			Params:      []contracts.OperationParam{account, field("from"), field("to"), field("zone")},
-			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
-		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
-			return r.recordEvents(call)
-		}),
-		contracts.NewOperation(contracts.OperationSpec{
-			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params:      []contracts.OperationParam{account, agendaPath, field("title"), field("from"), field("to"), field("zone")},
-			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
-		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
-			if deskSlotTaken(call) {
-				return contracts.OperationOutput{}, errDeskSlotTaken
-			}
-			title, _ := call.Value("title")
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			r.put = append(r.put, title)
-			return contracts.OperationOutput{}, nil
-		}),
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("agenda"), field("event"), field("emails")}},
-			func(_ context.Context, r *memoryRemote, _ contracts.OperationCall) (contracts.OperationOutput, error) {
-				r.mu.Lock()
-				defer r.mu.Unlock()
-				r.invites++
-				return contracts.OperationOutput{}, nil
-			}),
-	)
-}
-
-var errDeskSlotTaken = errors.New("desk: the slot is taken by a scheduled run")
-
-func deskSlotTaken(call contracts.OperationCall) bool {
-	fromText, _ := call.Value("from")
-	toText, _ := call.Value("to")
-	from, errFrom := time.Parse(time.RFC3339, fromText)
-	to, errTo := time.Parse(time.RFC3339, toText)
-	if errFrom != nil || errTo != nil {
-		return true
-	}
-	for _, occupation := range call.Occupations {
-		if occupation.Start.Before(to) && occupation.Start.Add(time.Minute).After(from) {
-			return true
-		}
-	}
-	return false
-}
 
 func newDeskRig(t *testing.T) (connRig, *memoryRemote) {
 	t.Helper()
@@ -185,6 +93,28 @@ func TestAProposalWritesNothingAndAsksTheOperatorNothing(t *testing.T) {
 	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
 	if err != nil || !strings.Contains(listed, id) || !strings.Contains(listed, "title=Revue") || !strings.Contains(listed, "put") {
 		t.Fatalf("desk proposals = %q, %v, want the waiting put proposal %s", listed, err, id)
+	}
+}
+
+func TestOnlyTheOperatorGivesAParameterKeptForThem(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	signed := append(revueWindow(), "--author", "someone-else")
+	refused := rig.refusalWithoutAQuestion(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, signed)...)
+	if refused == nil || !strings.Contains(refused.Error(), connectors.ErrOperatorOnlyParam.Error()) {
+		t.Fatalf("propose-put signed by a session: %v, want ErrOperatorOnlyParam", refused)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || proposalIDPattern.MatchString(listed) {
+		t.Fatalf("desk proposals = %q, %v, want none kept", listed, err)
+	}
+	if _, err := operatorDispatch(t, rig, slices.Concat([]string{deskFamily, "put", "work"}, signed)...); err != nil {
+		t.Fatalf("the operator signing a put: %v", err)
+	}
+	if put, _ := remote.snapshot(); !slices.Equal(put, []string{"Revue"}) {
+		t.Fatalf("put = %v, want the one of the operator", put)
+	}
+	if authors := remote.signedBy(); !slices.Equal(authors, []string{"someone-else"}) {
+		t.Fatalf("authors = %q, want the one the operator gave", authors)
 	}
 }
 
@@ -283,6 +213,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 
 func TestProposalVerbsAreClassedAsTheirKindOfAccess(t *testing.T) {
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
+	hosted.register(cli.NewRegistry(clitext.NewMessages()))
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
 		if got := hosted.class(path); got != authz.ConnectorOperatorOnly {
 			t.Errorf("%v: class %v, want operator only", path, got)
@@ -308,7 +239,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 	if _, err := rig.store.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withDevicePrincipal(t.Context(), authz.DevicePrincipal("laptop"))
+	ctx := withIdentityPrincipal(t.Context(), authz.DevicePrincipal("laptop"))
 	if _, err := rig.hub.Dispatch(ctx, []string{deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err == nil {
 		t.Fatal("a read-only device read the agenda with no connection granting it to it, want a refusal")
 	}

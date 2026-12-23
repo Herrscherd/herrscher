@@ -41,9 +41,9 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 		leaf := contracts.Leaf(leafName, verb.effect, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			*seen = contracts.PrincipalFrom(ctx)
 			return contracts.DataResult("ran"), nil
-		}).Access(contracts.ResourceConnection).Help(string(clitext.CmdHelpSessionList))
+		}).Access(contracts.ResourceConnection).Help(string(clitext.CmdHelpHealthDeep))
 		if verb.leaf == "dm" {
-			leaf = leaf.Param("user", string(clitext.CmdHelpSessionList), true).Param("text", string(clitext.CmdHelpSessionList), true)
+			leaf = leaf.Param("user", string(clitext.CmdHelpHealthDeep), true).Param("text", string(clitext.CmdHelpHealthDeep), true)
 		}
 		if err := reg.Mount(contracts.PluginRoot(), contracts.Family(family, contracts.RoleOperator, leaf)); err != nil {
 			t.Fatal(err)

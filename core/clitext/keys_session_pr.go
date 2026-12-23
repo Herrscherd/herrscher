@@ -26,6 +26,11 @@ const (
 	SessionPRUnresolved        = "cli.session.pr.unresolved"
 	SessionPRCommentsEmpty     = "cli.session.pr.comments_empty"
 	SessionPRNone              = "cli.session.pr.none"
+	SessionPRFileOutside       = "cli.session.pr.file_outside"
+	SessionPRFileMissing       = "cli.session.pr.file_missing"
+	SessionPRFileDirectory     = "cli.session.pr.file_directory"
+	SessionPRFileNotRegular    = "cli.session.pr.file_not_regular"
+	SessionPRFileLinePastEnd   = "cli.session.pr.file_line_past_end"
 	SessionPRRecorded          = "cli.session.pr.recorded"
 	SessionPRRemote            = "cli.session.pr.remote"
 	SessionPRNoDir             = "cli.session.pr.no_dir"
@@ -149,6 +154,11 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRUnresolved:        nil,
 		SessionPRCommentsEmpty:     {ParamNumber},
 		SessionPRNone:              {ParamName},
+		SessionPRFileOutside:       {ParamPath},
+		SessionPRFileMissing:       {ParamPath},
+		SessionPRFileDirectory:     {ParamPath},
+		SessionPRFileNotRegular:    {ParamPath},
+		SessionPRFileLinePastEnd:   {ParamPath, ParamLine},
 		SessionPRRecorded:          {ParamName, ParamNumber},
 		SessionPRRemote:            {ParamName},
 		SessionPRNoDir:             {ParamName},

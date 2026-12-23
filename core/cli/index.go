@@ -135,11 +135,15 @@ func (x CommandIndex) checkKeys(texts clitext.HostTexts) error {
 			continue
 		}
 		name := strings.Join(spec.Path, " ")
-		if err := checkUntexted(texts, clitext.CommandHelpKey(spec.Path)); err != nil {
+		key, err := x.reg.mountedHelpKey(spec.Path, spec.Help)
+		if err != nil {
+			return fmt.Errorf("%q %w", name, err)
+		}
+		if err := x.reg.checkHelpText(texts, spec.Path, key); err != nil {
 			return fmt.Errorf("%q %w", name, err)
 		}
 		for _, param := range spec.Params {
-			if err := checkKeyText(texts, param.Help); err != nil {
+			if err := x.reg.checkParamText(texts, spec.Path, param.Help); err != nil {
 				return fmt.Errorf("%q %q %w", name, param.Name, err)
 			}
 		}

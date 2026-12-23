@@ -84,9 +84,9 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	}()
 
 	const supplied = "client.turn-01"
-	reply, ok := d.SeedAndWaitWithTurnID(ctx, "do it", supplied)
-	if !ok || reply != "done" {
-		t.Fatalf("SeedAndWaitWithTurnID = %q, %v, want done, true", reply, ok)
+	reply, err := d.SeedAndWaitWithTurnID(ctx, "do it", supplied)
+	if err != nil || reply != "done" {
+		t.Fatalf("SeedAndWaitWithTurnID = %q, %v, want done, nil", reply, err)
 	}
 	input := receiveTurnEvent(t, inputSeen)
 	assertTurnIdentity(t, input, "incarnation-a", supplied, "reviewer")
@@ -290,7 +290,7 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 
 	frames := make(chan contracts.Event, 2)
 	go relayTurnFrames(cancel, toBridge, frames, fromBridge, 2)
-	if _, ok := d.SeedAndWaitWithTurnID(ctx, "bonjour", "turn-1"); !ok {
+	if _, err := d.SeedAndWaitWithTurnID(ctx, "bonjour", "turn-1"); err != nil {
 		t.Fatal("the seeded turn must complete")
 	}
 
@@ -311,7 +311,7 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 
 	frames := make(chan contracts.Event, 2)
 	go relayTurnFrames(cancel, toBridge, frames, fromBridge, 2)
-	if _, ok := d.SeedAndWaitWithTurnID(ctx, "bonjour", "turn-1"); !ok {
+	if _, err := d.SeedAndWaitWithTurnID(ctx, "bonjour", "turn-1"); err != nil {
 		t.Fatal("the seeded turn must complete")
 	}
 

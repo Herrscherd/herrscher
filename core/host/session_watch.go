@@ -37,12 +37,18 @@ func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.In
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	node := sessionWatchLeaf(name, parseOnlyRun)
-	tokens := args
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		tokens = append(cli.FlagArg(paramName, args[0]), args[1:]...)
+	family, err := contracts.ParseName(nsSession)
+	if err != nil {
+		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, node, append([]string{sessionWatchVerb}, tokens...))
+	node := contracts.Family(family, sessionWatchLeaf(name, parseOnlyRun))
+	argv := append([]string{nsSession, sessionWatchVerb}, args...)
+	_, input, err := cli.ParseNode(messages, node, argv)
+	if _, named := input.Lookup(paramName); named || len(input.Rest) == 0 {
+		return input, err
+	}
+	_, input, err = cli.ParseNode(messages, node, append(argv, cli.FlagArg(paramName, input.Rest[0])...))
+	input.Rest = input.Rest[1:]
 	return input, err
 }
 

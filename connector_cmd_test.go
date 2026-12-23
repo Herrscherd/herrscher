@@ -34,6 +34,18 @@ func TestAConnectorAddReadsTheDefaultFlag(t *testing.T) {
 	}
 }
 
+func TestAConnectorAddKeepsTheNameThatFollowsTheDefaultFlag(t *testing.T) {
+	fake := connectorstest.New(t, "drive")
+	args := []string{"--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--default", "pd"}
+	request, err := connectorAddFromArgs(testMessages(), i18n.English, fake.Connector(), args)
+	if err != nil {
+		t.Fatalf("connectorAddFromArgs: %v", err)
+	}
+	if !request.makeDefault || request.name.String() != "pd" {
+		t.Fatalf("request = %+v, want pd as the default connection", request)
+	}
+}
+
 func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)

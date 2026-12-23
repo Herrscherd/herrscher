@@ -135,7 +135,12 @@ func ParseVaultExport(messages *clitext.Messages, args []string) (contracts.Inpu
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, vaultExportLeaf(name, parseOnlyRun), append([]string{VaultVerbExport}, args...))
+	family, err := contracts.ParseName(nsVault)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	node := contracts.Family(family, vaultExportLeaf(name, parseOnlyRun))
+	_, input, err := cli.ParseNode(messages, node, append([]string{nsVault, VaultVerbExport}, args...))
 	return input, err
 }
 

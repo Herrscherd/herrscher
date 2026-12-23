@@ -144,8 +144,8 @@ func connectorAddFromArgs(messages *clitext.Messages, lang i18n.Language, connec
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
 	request.kind = kinds[index]
-	agents := input.Get(host.ConnectorAddParamAgents)
-	if agents == "" {
+	agents, given := input.Lookup(host.ConnectorAddParamAgents)
+	if !given {
 		agents = "none"
 	}
 	if request.access, err = connectors.ParseAccess(agents); err != nil {

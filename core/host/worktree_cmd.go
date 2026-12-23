@@ -59,6 +59,7 @@ const (
 )
 
 const (
+	nsWorktree            = "worktree"
 	worktreeParamRepo     = "repo"
 	worktreeParamInstance = "instance"
 	worktreeParamBase     = "base"
@@ -120,7 +121,12 @@ func parseWorktree(messages *clitext.Messages, sub string, args []string) (contr
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, node, append([]string{sub}, args...))
+	family, err := contracts.ParseName(nsWorktree)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	argv := append([]string{nsWorktree, sub}, cli.BareSwitches(args, declaration.flags...)...)
+	_, input, err := cli.ParseNode(messages, contracts.Family(family, node), argv)
 	return input, err
 }
 

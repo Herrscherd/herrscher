@@ -474,6 +474,18 @@ func FlagArg(name, value string) []string {
 	return []string{"--" + name, value}
 }
 
+// BareSwitches writes every bare --name of names as --name=true, so that the token that follows a switch stays a
+// positional instead of becoming its value.
+func BareSwitches(args []string, names ...string) []string {
+	explicit := slices.Clone(args)
+	for index, token := range explicit {
+		if name, ok := strings.CutPrefix(token, "--"); ok && slices.Contains(names, name) {
+			explicit[index] = token + "=true"
+		}
+	}
+	return explicit
+}
+
 func isParam(c contracts.Cmd, name string) (contracts.Param, bool) {
 	for _, param := range c.Params {
 		if param.Name == name {

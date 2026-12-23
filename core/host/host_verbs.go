@@ -271,7 +271,7 @@ func connectStatusLeaf(options Options, failures *[]error) contracts.LeafNode {
 	} else {
 		leaf = terminalLeaf(options.Terminal, path, contracts.EffectRead, failures)
 	}
-	return leaf.Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Stewards(contracts.SessionReads)
+	return leaf.Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll)
 }
 
 func connectStatusVerb() selfExec {

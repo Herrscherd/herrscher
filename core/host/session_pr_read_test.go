@@ -38,8 +38,8 @@ func inboxState(t *testing.T) *state.State {
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
 		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "shan-bot"},
 	}
-	for name, record := range records {
-		if err := st.RecordPullRequest(name, record); err != nil {
+	for name := range records {
+		if err := st.RecordPullRequest(name, records[name]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -256,6 +256,12 @@ func TestAwaitsUserFollowsAnApprovalAcrossAPush(t *testing.T) {
 	}
 }
 
+func reviewedRecord(record state.PullRequestRecord, commit string, reviewState state.AgentReviewState) state.PullRequestRecord {
+	record.HeadSHA = verdictRecordedHead
+	record.Review = &state.AgentReview{Commit: commit, State: reviewState}
+	return record
+}
+
 func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
 	approvedAt := reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved))
@@ -281,6 +287,9 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 		{"a stale approval does not make it ready", ready, reviewersAt("r1", state.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}), false},
 		{"unknown reviewers do not make it ready", ready, state.PullRequestReviewers{Revision: "r1"}, false},
 		{"reviewers read on another revision do not make it ready", ready, reviewersAt("r0"), false},
+		{"a review running on the head does not wait for the user", reviewedRecord(ready, verdictRecordedHead, state.AgentReviewRunning), approvedAt, false},
+		{"a changes verdict on the head hands it back to the agent", reviewedRecord(ready, verdictRecordedHead, state.AgentReviewChanges), approvedAt, false},
+		{"a review of an older head does not hold the pull request", reviewedRecord(ready, "older", state.AgentReviewRunning), approvedAt, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

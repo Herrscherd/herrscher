@@ -241,10 +241,10 @@ Refusals, each by a closed genre with its file and line:
 - `description` missing, or empty once its words are joined with single spaces.
 - A credential in any file of the skill, text or binary. In a text file the check looks for
   the token forms `redact` masks everywhere, the credentials of a URL (`user:password@`), and
-  the value of a `password`, `token`, `key` or `api_key` assignment or of an `Authorization`
-  or `x-api-key` header when the value looks like a secret: at least 16 characters, letters
-  and digits mixed, no code syntax, and not a run of plain words such as
-  `user_record_lookup_v2` or `/run/secrets/token2`. UTF-16 text, and text whose only
+  the value of a `password`, `token`, `key` or `api_key` assignment, of the same field in YAML
+  or JSON, or of an `Authorization` or `x-api-key` header, when the value looks like a secret:
+  at least 16 characters, letters and digits alternating three times or more, no code syntax,
+  and not a run of plain words such as `user_record_lookup_v2` or `/run/secrets/token2`. UTF-16 text, and text whose only
   control byte is a stray NUL, are read as text. In a binary file only the token forms block.
   The value is never reported: only the genre, the file and the line.
 - A file that is not a regular file (a symbolic link is never followed), a file over 1 MiB,

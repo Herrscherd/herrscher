@@ -197,6 +197,22 @@ func encodeUTF16(text string, order binary.AppendByteOrder) []byte {
 	return content
 }
 
+func TestCheckRefusesTokenHiddenByAnEncodingGuess(t *testing.T) {
+	token := "xo" + "xb-1234567890abcdefghij"
+	tests := map[string]string{
+		"16-bit integers then text":           strings.Repeat("\x07\x00", 200) + "\n" + token + "\n",
+		"UTF-16 without mark, U+0100 in text": "\n\x00" + string(encodeUTF16("\u0100 "+token+"\n", binary.LittleEndian)),
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			report := checkPdfFill(skillFiles(map[string]string{"data.bin": content}))
+			if !slices.Contains(report.Findings(), Finding{Kind: Secret, File: "data.bin", Line: 2}) {
+				t.Fatalf("the token must block, got %+v", report.Findings())
+			}
+		})
+	}
+}
+
 func TestCheckReportsKeyedSecretInBinaryFileWithoutBlocking(t *testing.T) {
 	report := checkPdfFill(skillFiles(map[string]string{"tool.bin": "\x00\x01 password=S3cr3tPassw0rdValue1\n"}))
 	if want := []Finding{{Kind: PossibleSecret, File: "tool.bin", Line: 1}}; !slices.Equal(report.Findings(), want) || report.Blocks() {
@@ -226,6 +242,9 @@ func TestCheckRefusesQuotedCredentials(t *testing.T) {
 		"url userinfo":      "git clone https://deploy:" + secret + "@forge.test/x.git",
 		"quoted spaces":     `token="` + secret + ` tail"`,
 		"hexadecimal token": "token=9f86d081884c7d659a2feaa0c55ad015",
+		"yaml field":        "  password: " + secret,
+		"json field":        `{"api_key": "` + secret + `", "x": 1}`,
+		"quoted header":     `x-api-key: "` + secret + `"`,
 	}
 	for name, line := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -286,12 +305,14 @@ func TestCheckKeepsCodeAndPlaceholdersAdvisory(t *testing.T) {
 		"sorted(rows, key=userRecordLookupKey2)",
 		"sorted(rows, key=user_records_2024)",
 		"sorted(rows, key=get_user_2fa_lookup)",
+		"sorted(rows, key=user_records_1700000000)",
+		"sorted(files, key=sha256HashOfFile)",
 	}, "\n")
 	report := checkPdfFill(skillFiles(map[string]string{"code.md": body}))
 	if report.Blocks() || report.Err() != nil {
 		t.Fatalf("ordinary code and placeholders must not block, got %+v", report.Findings())
 	}
-	if got := kindsOf(report); !slices.Equal(got, []Kind{PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret}) {
+	if got := kindsOf(report); !slices.Equal(got, []Kind{PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret, PossibleSecret}) {
 		t.Fatalf("findings = %v, want one possible-secret per line", got)
 	}
 }
@@ -306,6 +327,9 @@ func TestCheckAcceptsQuotedSubstitutionMarkers(t *testing.T) {
 		`TOKEN=$(cat /run/secrets/deploy_token2)`,
 		`password={{ .Values.database.password }}`,
 		`password=${db_pass}`,
+		`password: ${DB_PASS}`,
+		`password: changeme`,
+		`"token": "the token of your account"`,
 		`TOKEN=$(pass show deploy-token-2026)`,
 	}, "\n")
 	report := checkPdfFill(skillFiles(map[string]string{"guide.md": body}))

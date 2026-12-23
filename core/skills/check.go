@@ -125,6 +125,7 @@ const (
 	maxCheckedTotalBytes   = 4 << 20
 	utf16UnitBytes         = 2
 	minSecretLen           = 16
+	minSecretAlternations  = 3
 	secretPunctuation      = "_-+/=~"
 	substitutionTrimCutset = "\"'`,;.)"
 	wordShape              = `(?:[0-9]{0,4}[A-Za-z]+[0-9]{0,4}|[0-9]{1,4})`
@@ -212,19 +213,16 @@ func (c *checker) checkFile(name string) {
 		c.checkSkill(content)
 		return
 	}
-	text, opaque := readableText(content)
-	c.checkLines(name, text, opaque)
+	c.checkText(name, content)
 }
 
 func (c *checker) checkSkill(content []byte) {
 	if containsNUL(content) {
 		c.add(SkillBinary, skillFile, 1)
-		text, opaque := readableText(content)
-		c.checkLines(skillFile, text, opaque)
-		return
+	} else {
+		c.checkFrontmatter(content)
 	}
-	c.checkFrontmatter(content)
-	c.checkLines(skillFile, content, false)
+	c.checkText(skillFile, content)
 }
 
 func readBounded(fsys fs.FS, name string) ([]byte, error) {
@@ -249,7 +247,7 @@ func readableText(content []byte) ([]byte, bool) {
 	}
 	text := bytes.ReplaceAll(content, []byte{0}, nil)
 	if bytes.ContainsFunc(text, isBinaryControl) {
-		return content, true
+		return text, true
 	}
 	return text, false
 }
@@ -326,10 +324,20 @@ func (c *checker) checkDescription(front frontmatter) {
 	}
 }
 
-func (c *checker) checkLines(name string, content []byte, opaque bool) {
+func (c *checker) checkText(name string, content []byte) {
+	reported := make(map[int]bool)
+	text, opaque := readableText(content)
+	c.checkLines(name, text, opaque, reported)
+	if containsNUL(content) {
+		c.checkLines(name, content, true, reported)
+	}
+}
+
+func (c *checker) checkLines(name string, content []byte, opaque bool, reported map[int]bool) {
 	for idx, line := range bytes.Split(content, []byte{'\n'}) {
 		number := idx + 1
-		if kind, found := lineSecretKind(line, opaque); found {
+		if kind, found := lineSecretKind(line, opaque); found && !reported[number] {
+			reported[number] = true
 			c.add(kind, name, number)
 		}
 		if !opaque {
@@ -375,12 +383,10 @@ func kindOfCredential(credential redact.Credential) (Kind, bool) {
 		return 0, false
 	case opensSubstitution(value):
 		return PossibleSecret, slices.ContainsFunc(literalsAround(value), looksLikeSecret)
-	case credential.Class != redact.KeyedValue:
-		return Secret, true
-	case slices.ContainsFunc(fields, looksLikeSecret):
+	case credential.Class == redact.ShapedToken, credential.Class == redact.URLUserinfo, slices.ContainsFunc(fields, looksLikeSecret):
 		return Secret, true
 	}
-	return PossibleSecret, true
+	return PossibleSecret, credential.Class == redact.KeyedValue
 }
 
 func opensSubstitution(value string) bool {
@@ -397,18 +403,20 @@ func looksLikeSecret(value string) bool {
 	if len(value) < minSecretLen || wordsShape.MatchString(value) {
 		return false
 	}
-	letters, digits := false, false
+	alternations, inDigits, started := 0, false, false
 	for idx := range len(value) {
 		char := value[idx]
+		digit := '0' <= char && char <= '9'
+		letter := 'a' <= char && char <= 'z' || 'A' <= char && char <= 'Z'
 		switch {
-		case 'a' <= char && char <= 'z', 'A' <= char && char <= 'Z':
-			letters = true
-		case '0' <= char && char <= '9':
-			digits = true
-		case strings.IndexByte(secretPunctuation, char) >= 0:
-		default:
+		case !digit && !letter && strings.IndexByte(secretPunctuation, char) < 0:
 			return false
+		case !digit && !letter:
+			continue
+		case started && digit != inDigits:
+			alternations++
 		}
+		inDigits, started = digit, true
 	}
-	return letters && digits
+	return alternations >= minSecretAlternations
 }

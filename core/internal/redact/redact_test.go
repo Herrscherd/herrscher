@@ -315,6 +315,22 @@ func TestCredentialsReadQuotedValuesWithoutTheirQuotes(t *testing.T) {
 	}
 }
 
+func TestCredentialsReadFieldsThatMaskLeavesReadable(t *testing.T) {
+	cases := map[string]string{
+		`password: S3cr3tValue`:       "S3cr3tValue",
+		`{"api_key": "abc def", "x"}`: "abc def",
+	}
+	for in, want := range cases {
+		got := Credentials([]byte(in))
+		if len(got) != 1 || got[0] != (Credential{Value: want, Class: FieldValue}) {
+			t.Fatalf("Credentials(%q) = %+v, want the field value %q alone", in, got, want)
+		}
+		if masked := Output([]byte(in)); masked != in {
+			t.Fatalf("Output(%q) = %q, want it unchanged", in, masked)
+		}
+	}
+}
+
 func TestOutputMasksQuotedValuesAndKeepsTheRestReadable(t *testing.T) {
 	cases := map[string]string{
 		`export DB_PASSWORD="S3cr3t" && run tests`: `export DB_PASSWORD=REDACTED && run tests`,

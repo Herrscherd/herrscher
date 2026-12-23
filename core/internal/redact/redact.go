@@ -30,11 +30,12 @@ const shortShapeBodyMinLen = 20
 // Class tells which rule read a credential value.
 type Class uint8
 
-// Class values: a token of a known shape, the password of a URL, or the value of a keyed assignment.
+// Class values: a token of a known shape, the password of a URL, the value of a keyed assignment, or the value of a YAML or JSON field, which Mask leaves alone.
 const (
 	ShapedToken Class = iota + 1
 	URLUserinfo
 	KeyedValue
+	FieldValue
 )
 
 // Credential is a value read from a text, with the class of the rule that found it.
@@ -61,6 +62,8 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)(?:` + substitution + `|[^\s"'])+`), `${1}` + mask, KeyedValue},
 	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask, KeyedValue},
 }
+
+var fieldValue = regexp.MustCompile(`(?i)((?:token|password|passwd|pwd|secret|api[_-]?key|(?:access|secret|private)[_-]?key)["']?[ \t]*:[ \t]*)(?:"[^"\n]*"?|'[^'\n]*'?|(?:` + substitution + `|[^\s,"'])+)`)
 
 // TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.
 const TruncatedMarker = "… (truncated)"
@@ -160,6 +163,7 @@ func Credentials(b []byte) []Credential {
 	for _, r := range rules {
 		credentials = appendCredentials(credentials, text, r.re, r.class)
 	}
+	credentials = appendCredentials(credentials, text, fieldValue, FieldValue)
 	for _, re := range ShapeRegexps() {
 		credentials = appendCredentials(credentials, text, re, ShapedToken)
 	}
@@ -181,7 +185,7 @@ func credentialValue(raw string, class Class) string {
 		return raw
 	case URLUserinfo:
 		return strings.TrimSuffix(raw, "@")
-	case KeyedValue:
+	case KeyedValue, FieldValue:
 		return strings.Trim(strings.TrimPrefix(raw, "="), `"'`)
 	}
 	return ""

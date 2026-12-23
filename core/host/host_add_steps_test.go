@@ -298,3 +298,27 @@ func TestHostAddLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 		t.Fatalf("the refused add must not touch the record, got %+v", kept)
 	}
 }
+
+func TestHostAddRunAnswersAFailureAsTheStepReportWhenJSONIsAsked(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: testRuntime(t)}
+	input := addArgs(unreachableTarget(t), "")
+	input.JSON = true
+	_, err := family.addRun(t.Context(), input)
+	partial, ok := errors.AsType[cli.PartialError](err)
+	if !ok {
+		t.Fatalf("a refused add asked as JSON must carry the step report, got %v", err)
+	}
+	var decoded struct {
+		Steps []struct {
+			Step  string `json:"step"`
+			State string `json:"state"`
+		} `json:"steps"`
+	}
+	if decodeErr := json.Unmarshal([]byte(partial.PartialOutput()), &decoded); decodeErr != nil {
+		t.Fatalf("the partial output must be JSON, got %q: %v", partial.PartialOutput(), decodeErr)
+	}
+	if len(decoded.Steps) != 6 || decoded.Steps[1].Step != addStepReach || decoded.Steps[1].State != string(cli.StepFailed) {
+		t.Fatalf("the report must show reach failed, got %+v", decoded.Steps)
+	}
+}

@@ -82,7 +82,7 @@ func (p sessionPRs) reviewLeaf(name func(string) contracts.Name) contracts.LeafN
 }
 
 func (p sessionPRs) verdictLeaf(name func(string) contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name(verbPRVerdict), contracts.EffectSend, p.recordVerdict).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+	return contracts.Leaf(name(verbPRVerdict), contracts.EffectSend, p.recordVerdict).Bound(sessionPRForgeLimit).Sessions(contracts.SessionOwn).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramVerdict, clitext.CmdParamSessionPRVerdict, true).
 		ValueParam(paramHead, clitext.CmdParamSessionPRHead, true).
@@ -175,27 +175,32 @@ func (p sessionPRs) failReview(name string, review *state.AgentReview) error {
 	if review == nil {
 		return nil
 	}
-	failed := *review
-	failed.State = state.AgentReviewFailed
-	return p.store.SetAgentReview(name, &failed)
+	_, err := p.store.FailAgentReviewOf(name, *review)
+	return err
+}
+
+func failOrphanedAgentReviews(st *state.State) error {
+	var errs []error
+	for _, reviewer := range st.RunningAgentReviewers() {
+		if _, err := st.FailAgentReviewBy(reviewer); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	reviewer := principalOf(ctx).Session
 	name := input.Get(paramName)
-	sess, err := p.session(name)
-	if err != nil {
-		return contracts.Result{}, err
-	}
 	language := namedSessionLanguage(p.store, name, p.lang())
-	number := sess.PullRequest
-	review := p.store.SettleAgentReview(sess.PullRequestRecord().Review)
-	if review == nil {
-		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNoReview, errSessionPRVerdictNoReview.key, clitext.Params{clitext.ParamName: escapeLine(name)})
-	}
-	caller := principalOf(ctx).Session
-	if caller == "" || caller != review.Session {
+	if reviewer == "" || name != reviewer {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNotRev, errSessionPRVerdictNotRev.key, clitext.Params{clitext.ParamName: escapeLine(name)})
 	}
+	author, review := p.reviewGivenBy(reviewer)
+	if review == nil {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNoReview, errSessionPRVerdictNoReview.key, clitext.Params{clitext.ParamName: escapeLine(reviewer)})
+	}
+	number := review.PullRequest
 	if review.State == state.AgentReviewFailed {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictFailed, errSessionPRVerdictFailed.key, clitext.Params{clitext.ParamNumber: number})
 	}
@@ -217,7 +222,7 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 	if utf8.RuneCountInString(summary) > maxAgentReviewSummary {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictLong, errSessionPRVerdictLong.key, clitext.Params{clitext.ParamLimit: maxAgentReviewSummary})
 	}
-	recorded, err := p.store.FinishAgentReview(name, caller, p.store.SessionIncarnation(caller), head, verdict, summary, time.Now())
+	recorded, err := p.store.FinishAgentReview(author, reviewer, p.store.SessionIncarnation(reviewer), head, verdict, summary, time.Now())
 	if err != nil {
 		return contracts.Result{}, p.failure(language, err)
 	}
@@ -229,6 +234,17 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 		return contracts.Result{}, err
 	}
 	return cli.Data(p.messages.Text(language, clitext.SessionPRVerdictRecorded, clitext.Params{clitext.ParamNumber: number, clitext.ParamState: word}))
+}
+
+func (p sessionPRs) reviewGivenBy(reviewer string) (string, *state.AgentReview) {
+	sessions := p.store.SnapshotSessions()
+	for idx := range sessions {
+		review := p.store.SettleAgentReview(sessions[idx].AgentReview)
+		if review != nil && review.Session == reviewer {
+			return sessions[idx].Name, review
+		}
+	}
+	return "", nil
 }
 
 func (p sessionPRs) recordingCoordinator() (recordingCoordinator, error) {

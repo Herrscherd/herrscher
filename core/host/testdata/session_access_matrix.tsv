@@ -399,7 +399,7 @@ session pr verdict	operator	true	0
 session pr verdict	steward	true	0
 session pr verdict	member	true	0
 session pr verdict	viewer	false	6
-session pr verdict	agent	true	0
+session pr verdict	agent	false	11
 session pr merge	owner	true	0
 session pr merge	operator	true	0
 session pr merge	steward	false	5

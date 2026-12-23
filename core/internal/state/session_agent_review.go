@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -163,4 +164,38 @@ func (s *State) FailAgentReviewBy(reviewer string) (bool, error) {
 		return true, nil
 	}
 	return false, nil
+}
+
+// FailAgentReviewOf marks the review as failed when it is still the running review that its reviewer started on that commit, so a verdict already recorded is never overwritten.
+func (s *State) FailAgentReviewOf(name string, started AgentReview) (bool, error) {
+	var previous *AgentReview
+	holds := func(session *Session) bool {
+		current := session.AgentReview
+		if current == nil || current.State != AgentReviewRunning || current.Session != started.Session || current.Incarnation != started.Incarnation || current.Commit != started.Commit {
+			return false
+		}
+		previous = current
+		return true
+	}
+	next := func(session *Session) {
+		failed := *session.AgentReview
+		failed.State = AgentReviewFailed
+		session.AgentReview = &failed
+	}
+	restore := func(session *Session) { session.AgentReview = previous }
+	return s.compareAndSetSession(name, holds, next, restore)
+}
+
+// RunningAgentReviewers lists the reviewers that hold a running agent review, once each.
+func (s *State) RunningAgentReviewers() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var reviewers []string
+	for idx := range s.Sessions {
+		review := s.Sessions[idx].AgentReview
+		if review != nil && review.State == AgentReviewRunning && !slices.Contains(reviewers, review.Session) {
+			reviewers = append(reviewers, review.Session)
+		}
+	}
+	return reviewers
 }

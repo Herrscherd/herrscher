@@ -28,6 +28,9 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	} else if d.sink.Resume != nil && event.Resume != "" {
 		d.sink.Resume(event.Resume)
 	}
+	if event.Outcome == contracts.TurnInterrupted && d.sink.TurnInterrupted != nil {
+		d.sink.TurnInterrupted(d.currentTurnID())
+	}
 	shown := d.deliverReply(ctx, event, files)
 	if d.sink.Project != nil && event.Project != "" {
 		d.sink.Project(event.Project)

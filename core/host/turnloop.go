@@ -56,14 +56,15 @@ func (g *tokenGuard) trips(event contracts.Event) (uint64, bool) {
 }
 
 type sessionSink struct {
-	Resume       func(token string)
-	Project      func(project string)
-	Transcript   func(state.TranscriptEntry) error
-	Checkpoint   func(turnID, text string)
-	Usage        func(context.Context, []usage.Record)
-	TurnOpened   func(turnID string)
-	TurnFinished func(turnID, token string)
-	TurnSettled  func(turnID string)
+	Resume          func(token string)
+	Project         func(project string)
+	Transcript      func(state.TranscriptEntry) error
+	Checkpoint      func(turnID, text string)
+	Usage           func(context.Context, []usage.Record)
+	TurnOpened      func(turnID string)
+	TurnFinished    func(turnID, token string)
+	TurnInterrupted func(turnID string)
+	TurnSettled     func(turnID string)
 }
 
 type sessionDriver struct {

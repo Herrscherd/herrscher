@@ -94,7 +94,7 @@ func reviewArgs(agent string) contracts.Input {
 
 func verdictCall(caller string, args map[string]string) (context.Context, contracts.Input) {
 	ctx := withPrincipal(authz.Principal{ID: caller, Session: caller})
-	return ctx, verdictInput("alpha", args)
+	return ctx, verdictInput(caller, args)
 }
 
 func requireRefusalText(t *testing.T, err error, want string) {
@@ -128,7 +128,7 @@ func TestReviewDelegatesABriefAndRecordsTheRunningReview(t *testing.T) {
 	if req.FromSession != "alpha" || req.ToAgent != "reviewer" {
 		t.Fatalf("delegation = from %q to %q, want alpha to reviewer", req.FromSession, req.ToAgent)
 	}
-	for _, want := range []string{"https://forge.example.test/acme/widget/pull/42", verdictRecordedHead} {
+	for _, want := range []string{"https://forge.example.test/acme/widget/pull/42", verdictRecordedHead, "verdict --name=\"$HERRSCHER_SESSION\""} {
 		if !strings.Contains(req.Task, want) {
 			t.Fatalf("brief lacks %q:\n%s", want, req.Task)
 		}
@@ -195,7 +195,6 @@ func TestVerdictComesOnlyFromTheRecordedReviewerOnItsCommit(t *testing.T) {
 	runningReviewOn(t, st, verdictRecordedHead)
 	prs := reviewPRs(t, st, reviewFake(t), &reviewDelegate{})
 	long := strings.Repeat("x", maxAgentReviewSummary+1)
-	name := clitext.Params{clitext.ParamName: "alpha"}
 	refusals := []struct {
 		name   string
 		caller string
@@ -203,14 +202,14 @@ func TestVerdictComesOnlyFromTheRecordedReviewerOnItsCommit(t *testing.T) {
 		want   string
 	}{
 		{
-			"author", "alpha",
+			"author without a review of its own", "alpha",
 			map[string]string{paramVerdict: agentVerdictApprove, paramHead: verdictRecordedHead, paramSummary: "ok"},
-			endText(t, clitext.SessionPRVerdictNotReviewer, name),
+			endText(t, clitext.SessionPRVerdictNoReview, clitext.Params{clitext.ParamName: "alpha"}),
 		},
 		{
 			"another child", "other",
 			map[string]string{paramVerdict: agentVerdictApprove, paramHead: verdictRecordedHead, paramSummary: "ok"},
-			endText(t, clitext.SessionPRVerdictNotReviewer, name),
+			endText(t, clitext.SessionPRVerdictNoReview, clitext.Params{clitext.ParamName: "other"}),
 		},
 		{
 			"moved head", reviewerSession,
@@ -418,5 +417,64 @@ func TestTheTurnEndOfAReviewerWithoutVerdictFailsItsReview(t *testing.T) {
 	sess, _ := st.FindSession("alpha")
 	if sess.AgentReview == nil || sess.AgentReview.State != state.AgentReviewFailed {
 		t.Fatalf("review after the reviewer's turn ended without verdict = %+v, want failed", sess.AgentReview)
+	}
+}
+
+func TestAnInterruptedReviewerTurnFailsItsReview(t *testing.T) {
+	st := verdictSession(t, verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
+	h := hubWarningInto(t, st, t.TempDir(), &lockedBuffer{})
+	reviewer, _ := st.FindSession(reviewerSession)
+	d := interruptionDriver(t, t.TempDir())
+	d.sink = h.liveSink(t.Context(), reviewer)
+	finishTurn(d, "", contracts.TurnInterrupted)
+	requireReviewFailed(t, st)
+}
+
+func TestARestartFailsTheReviewsLeftRunning(t *testing.T) {
+	st := verdictSession(t, verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
+	if err := failOrphanedAgentReviews(st); err != nil {
+		t.Fatal(err)
+	}
+	requireReviewFailed(t, st)
+	if reviewers := st.RunningAgentReviewers(); len(reviewers) != 0 {
+		t.Fatalf("running reviewers after the restart = %v, want none", reviewers)
+	}
+}
+
+func requireReviewFailed(t *testing.T, st *state.State) {
+	t.Helper()
+	sess, _ := st.FindSession("alpha")
+	if sess.AgentReview == nil || sess.AgentReview.State != state.AgentReviewFailed {
+		t.Fatalf("review = %+v, want failed", sess.AgentReview)
+	}
+}
+
+func TestFailReviewMarksTheRunningReviewItStartedFailed(t *testing.T) {
+	st := verdictSession(t, verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
+	prs := reviewPRs(t, st, reviewFake(t), &reviewDelegate{})
+	started := *sessionReview(t, prs)
+	if err := prs.failReview("alpha", &started); err != nil {
+		t.Fatal(err)
+	}
+	requireReviewFailed(t, st)
+}
+
+func TestFailReviewNeverOverwritesARecordedVerdict(t *testing.T) {
+	st := verdictSession(t, verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
+	prs := reviewPRs(t, st, reviewFake(t), &reviewDelegate{})
+	started := *sessionReview(t, prs)
+	ctx, input := verdictCall(reviewerSession, map[string]string{paramVerdict: agentVerdictApprove, paramHead: verdictRecordedHead, paramSummary: "fine"})
+	if _, err := prs.recordVerdict(ctx, input); err != nil {
+		t.Fatal(err)
+	}
+	if err := prs.failReview("alpha", &started); err != nil {
+		t.Fatal(err)
+	}
+	if review := sessionReview(t, prs); review.State != state.AgentReviewApproved {
+		t.Fatalf("review = %+v after a late failure, want the approved verdict kept", review)
 	}
 }

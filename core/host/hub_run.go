@@ -238,6 +238,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	approvals := newApprovalTable(options.Warnings, reg).withRules(store).withLedger(store).withNotifications(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	store.SetSessionLiveness(sessions.runLoopHeld)
+	if err := failOrphanedAgentReviews(store); err != nil {
+		return err
+	}
 	options.health = &healthSource{}
 	options.Models = options.modelDiscovery(messages)
 	options.usage = newUsageSource(messages, partDir, log)

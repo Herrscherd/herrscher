@@ -251,13 +251,17 @@ the same token and only for github.com:
   request, an unknown agent, and a second review of the same commit while one runs.
   It needs the operator role and reads the forge at the `read` level.
 - `herrscher session pr verdict --name <session> --verdict approve|changes --head <sha>
-  --summary <text>` is the verdict the reviewer gives. Only the reviewer session
-  recorded for the review may call it: the author, another child and a human are
+  --summary <text>` is the verdict the reviewer gives. The reviewer runs it on its
+  own session: `--name` is the reviewer's own session name, which the brief gives as
+  `$HERRSCHER_SESSION`, and the access decision refuses any other session, the
+  author included, with `attach-other`. The daemon then records the verdict on the
+  review that this reviewer session runs. A reviewer with no running review is
   refused, and so is a `--head` that differs from the commit under review. The
   summary is required and bounded to 2000 characters. One verdict is accepted per
   review. The verdict stays in the daemon: it publishes nothing to the forge and
-  merges nothing. A review whose reviewer session ends, is closed or is replaced
-  before a verdict reads as `failed`, also after a restart of the daemon. The last
+  merges nothing. A review whose reviewer session ends, is closed, is replaced or is
+  interrupted before a verdict reads as `failed`, also after a restart of the daemon
+  during its turn. A failure never overwrites a verdict already recorded. The last
   review is shown by `session pr status`, `show` and `inbox`, with a `stale` flag
   when the reviewed commit is not the current head.
 

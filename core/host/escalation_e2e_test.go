@@ -87,7 +87,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	mountEnvFamily(t, reg, envFile, notices)
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())

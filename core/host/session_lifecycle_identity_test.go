@@ -19,7 +19,7 @@ func TestGoDeadWaitsForRunSessionTeardown(t *testing.T) {
 	cancelled := make(chan struct{})
 	tornDown := make(chan struct{})
 	returned := make(chan struct{})
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: defaultTeardownGrace, live: map[string]liveSession{
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: defaultTeardownGrace, live: map[string]liveSession{
 		"same-name": {
 			cancel:  func() { close(cancelled) },
 			done:    tornDown,
@@ -87,7 +87,7 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 		nil,
 		approvalTab,
 		sessionTab,
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -136,7 +136,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -158,7 +158,7 @@ func TestGoDeadWaitsForTheCommandSocketRelease(t *testing.T) {
 	done := make(chan struct{})
 	close(done)
 	released := make(chan struct{})
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: 5 * time.Second, live: map[string]liveSession{
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: 5 * time.Second, live: map[string]liveSession{
 		"rebind": {cancel: func() {}, done: done, released: released, release: func() {}},
 	}})
 	returned := make(chan struct{})
@@ -191,7 +191,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -223,7 +223,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		sessionTab,
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0
@@ -307,7 +307,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
-		noConnectorVerbs,
+		noPluginWrites,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0

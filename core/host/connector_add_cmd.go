@@ -134,7 +134,7 @@ func declareAddParams(leaf contracts.LeafNode, connector *contracts.Connector, t
 }
 
 func (v *connectorVerbs) addLeaf(tree *connectorTree) contracts.LeafNode {
-	leaf := hostLeaf(tree, verbAdd, contracts.EffectWrite, authz.ConnectorAsk, clitext.CmdHelpConnectorAdd, v.add)
+	leaf := hostLeaf(tree, verbAdd, contracts.EffectWrite, gateAsk(), clitext.CmdHelpConnectorAdd, v.add)
 	return declareAddParams(leaf, v.connector(), false).
 		Bound(connectorSignInWait + operatorWithdrawWait).
 		Reconciled(false)

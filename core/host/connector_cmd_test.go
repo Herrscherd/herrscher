@@ -109,8 +109,8 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	classOf := verbClasses(hosted, policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, classOf: classOf, contributedKinds: kinds, selfRestarts: newSelfRestarts(st)})
+	asks := asksPluginWrites(policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, asks: asks, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, contributedKinds: kinds, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")

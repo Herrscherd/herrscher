@@ -146,7 +146,7 @@ func TestBotMessagesBehindABlockedMessageShareOneEntryAndAreNotSaved(t *testing.
 }
 
 func relayedMention(id, text string) contracts.Message {
-	return contracts.Message{ID: id, AuthorID: "1", AuthorName: "shan", Content: text}
+	return contracts.Message{ID: id, AuthorID: "1", AuthorName: "ada", Content: text}
 }
 
 func relayBatch(d *sessionDriver, last string, msgs []contracts.Message) {

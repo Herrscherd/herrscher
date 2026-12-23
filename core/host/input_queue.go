@@ -19,6 +19,7 @@ var (
 	errQueueClosed         = localized.NewSentinel(clitext.HostFaultQueueClosed, "session is closing: the message was not kept")
 	errQueueFull           = localized.NewSentinel(clitext.HostFaultTurnQueueFull, "the turn queue filled up")
 	errQueueCanceled       = localized.NewSentinel(clitext.HostFaultQueueCanceled, "the send was cancelled before the session had room")
+	errQueueKeptNotSaved   = localized.NewSentinel(clitext.HostFaultQueueKeptNotSaved, "the kept turn could not be written to the store, nothing was changed")
 )
 
 type queueError struct {
@@ -130,6 +131,27 @@ func waitForRoom(freed, done <-chan struct{}, wait <-chan time.Time) roomOutcome
 	}
 }
 
+func (q *inputQueue) pushFront(items []queued) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return errQueueClosed
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	entries := make([]*pendingInput, 0, len(items))
+	for index := range items {
+		entries = append(entries, &pendingInput{id: newQueueID(), item: items[index], since: time.Now()})
+	}
+	q.entries = append(entries, q.entries...)
+	q.signal()
+	for _, entry := range entries {
+		q.announceInput(contracts.QueueAdded, entry)
+	}
+	return nil
+}
+
 func (q *inputQueue) take() (queued, bool) {
 	q.mu.Lock()
 	if len(q.entries) == 0 {
@@ -194,17 +216,14 @@ func (q *inputQueue) snapshot() []pendingInput {
 	return out
 }
 
-func (q *inputQueue) drop(messageID string) error {
+func (q *inputQueue) peek(messageID string) (queued, error) {
 	q.mu.Lock()
-	entry, _, err := q.withdrawLocked(messageID)
-	if err != nil {
-		q.mu.Unlock()
-		return err
+	defer q.mu.Unlock()
+	idx := q.indexOf(messageID)
+	if idx < 0 || q.entries[idx].item.ev.T != eventwire.EventInput {
+		return queued{}, errQueueNotWaiting
 	}
-	q.announce(contracts.QueueDropped, messageID)
-	q.mu.Unlock()
-	entry.item.read.settle()
-	return nil
+	return q.entries[idx].item, nil
 }
 
 func (q *inputQueue) withdraw(messageID string) (*pendingInput, int, error) {
@@ -249,6 +268,28 @@ func (q *inputQueue) withdrawLocked(messageID string) (*pendingInput, int, error
 	close(q.freed)
 	q.freed = make(chan struct{})
 	return entry, idx, nil
+}
+
+func (q *inputQueue) takeResumed() []queued {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	var taken []queued
+	remaining := make([]*pendingInput, 0, len(q.entries))
+	for _, entry := range q.entries {
+		if !entry.item.resumed {
+			remaining = append(remaining, entry)
+			continue
+		}
+		taken = append(taken, entry.item)
+		q.announceInput(contracts.QueueDropped, entry)
+	}
+	if len(taken) == 0 {
+		return nil
+	}
+	q.entries = remaining
+	close(q.freed)
+	q.freed = make(chan struct{})
+	return taken
 }
 
 func (q *inputQueue) edit(messageID, text string) error {

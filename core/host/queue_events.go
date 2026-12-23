@@ -17,7 +17,11 @@ func (d *sessionDriver) announceQueue(change contracts.QueueOp, messageID string
 
 func (d *sessionDriver) abandonDrained(ctx context.Context, drained []*pendingInput) {
 	for _, entry := range drained {
-		d.abandonItem(ctx, entry.item)
+		if entry.item.parkID != "" {
+			d.unclaimParked(entry.item.parkID)
+			continue
+		}
+		d.retireItem(ctx, entry.item)
 	}
 }
 
@@ -31,11 +35,19 @@ func (d *sessionDriver) retireItem(ctx context.Context, item queued) {
 	}
 }
 
+func (d *sessionDriver) retireUnstarted(ctx context.Context, item queued) {
+	if item.read != nil && !d.closingForGood.Load() {
+		return
+	}
+	d.abandonUnstarted(ctx, item)
+}
+
 func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
 	defer item.read.settle()
 	if item.ev.T != eventwire.EventInput {
 		return
 	}
+	d.failAwaitedReply(item.ev.TurnID, errSeedAbandoned)
 	if item.exchange.sentBySession() {
 		d.tapEvent(d.stamp(abandonedEvent(item)))
 		return

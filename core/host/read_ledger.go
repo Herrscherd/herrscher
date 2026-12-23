@@ -1,6 +1,16 @@
 package host
 
-import "sync"
+import (
+	"context"
+	"sync"
+)
+
+func pollStopper(ledger *readLedger, cancel context.CancelFunc) context.CancelFunc {
+	return func() {
+		ledger.retire()
+		cancel()
+	}
+}
 
 type readLedger struct {
 	mu      sync.Mutex
@@ -24,13 +34,13 @@ func (d *sessionDriver) newReadLedger(kind string, key pollKey) *readLedger {
 	}}
 }
 
-func (l *readLedger) read(id string) *readEntry {
+func (l *readLedger) read(messageID string) *readEntry {
 	if l == nil {
 		return nil
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	entry := &readEntry{ledger: l, id: id}
+	entry := &readEntry{ledger: l, id: messageID}
 	l.pending = append(l.pending, entry)
 	return entry
 }

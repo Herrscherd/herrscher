@@ -44,7 +44,7 @@ func approvalWaitCeiling() time.Duration {
 	return state.MaxApprovalWait
 }
 
-func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
+func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
 		if principalOf(ctx).Session != "" {
@@ -63,6 +63,7 @@ func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, stor
 		}
 		if next != previous {
 			logExecutionChange(store, next)
+			sessions.resumeParkedTurns()
 		}
 		reply, err := renderExecutionDefaults(cliMessages, operator, next, input.JSON)
 		if err == nil && !input.JSON && setsSmartMode(input) && !riskModelConfigured() {

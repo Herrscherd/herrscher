@@ -466,9 +466,14 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 		args["force"] = valueTrue
 	}
 	closePath := []string{nsSession, "close"}
-	return h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
+	notifyKept := h.sessions.keptTurnsAbandonment(name)
+	result, err := h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})
 	})
+	if err == nil {
+		notifyKept(ctx)
+	}
+	return result, err
 }
 
 func (h *hub) Sessions() []contracts.SessionInfo {

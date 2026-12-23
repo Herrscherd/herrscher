@@ -69,30 +69,42 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 	return node, nil
 }
 
-func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
+func mountPluginMemoryCommands(reg *cli.Registry, messages *hostMessages, plugins []contracts.Plugin) error {
 	open := reg.Index().OpenFamilies()
 	families := strings.Join(slices.Sorted(maps.Keys(open)), ", ")
-	cmds := make([]contracts.Cmd, 0, len(verbs))
-	var closed []error
-	for index := range verbs {
-		cmd := memoryVerbCmd(messages, verbs[index])
-		if len(cmd.Path) == 0 || !open[cmd.Path[0]] {
-			closed = append(closed, &pluginMemoryFamilyError{messages: messages, Path: strings.Join(cmd.Path, " "), Families: families})
+	lend := func(ctx context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+		return withFirstMemory(ctx, messages, use)
+	}
+	admit := func(path []string) error {
+		if open[path[0]] {
+			return nil
+		}
+		return &pluginMemoryFamilyError{messages: messages, Path: strings.Join(path, " "), Families: families}
+	}
+	var refused []error
+	for index := range plugins {
+		if plugins[index].MemoryCommands == nil {
 			continue
 		}
-		cmds = append(cmds, cmd)
+		kind := plugins[index].Manifest.Kind
+		nodes, err := plugins[index].MemoryCommands(lend)
+		if err != nil {
+			refused = append(refused, &pluginRefusedError{Kind: kind, Reason: err})
+			continue
+		}
+		if err := reg.MountAll(contracts.PluginRoot(), familyTreeNodes(nodes), admit); err != nil {
+			refused = append(refused, pluginMountRefusal(messages, kind, err))
+		}
 	}
-	return errors.Join(errors.Join(closed...), addContributedVerbs(messages, reg, cmds, open))
+	return errors.Join(refused...)
 }
 
-func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.Cmd {
-	cmd := verb.Cmd
-	cmd.Run = func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-			return verb.Run(cmdCtx, mem, input)
-		})
+func familyTreeNodes(families []contracts.FamilyNode) []contracts.TreeNode {
+	nodes := make([]contracts.TreeNode, 0, len(families))
+	for index := range families {
+		nodes = append(nodes, families[index])
 	}
-	return cmd
+	return nodes
 }
 
 func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {

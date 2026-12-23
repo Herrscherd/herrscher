@@ -304,7 +304,7 @@ func TestInterfaceProfilesSweepTheStagingFilesAWriteLeftBehind(t *testing.T) {
 
 func TestUIContributionsSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	hosted := connectorstest.New(t, "alpha").Connector()
-	reg, _, err := buildRegistryWithConnectors(t, i18n.English, io.Discard, []*contracts.Connector{hosted}, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, []*contracts.Connector{hosted}, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -491,7 +491,7 @@ func TestUICatalogIsBuiltOncePerLanguage(t *testing.T) {
 }
 
 func TestUICatalogVerbAnswersInTheLanguageOfItsCaller(t *testing.T) {
-	reg, _, err := buildRegistryWithConnectors(t, i18n.English, io.Discard, nil, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
